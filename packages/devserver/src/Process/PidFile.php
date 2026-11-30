@@ -11,7 +11,7 @@ class PidFile
     private string $filePath;
 
     public function __construct(
-        private readonly string $projectRoot,
+        string $projectRoot,
     ) {
         $this->filePath = $projectRoot . '/.marko/dev.json';
     }
@@ -89,19 +89,15 @@ class PidFile
     public function isRunning(
         int $pid,
     ): bool {
-        if ($pid <= 0) {
+        if ($pid <= 1) {
             return false;
         }
 
         // Use posix_kill with signal 0 to check if process exists
         if (function_exists('posix_kill')) {
-            try {
-                // Check individual process first, then process group
-                return posix_kill($pid, 0)
-                    || $this->isProcessGroupRunning($pid);
-            } catch (ValueError) {
-                return false;
-            }
+            // Check individual process first, then process group
+            return $this->sendSignal($pid, 0)
+                || $this->isProcessGroupRunning($pid);
         }
 
         // Fallback: check /proc on Linux
@@ -118,44 +114,80 @@ class PidFile
         int $pgid,
     ): bool {
         if (
-            $pgid <= 0
+            $pgid <= 1
             || !function_exists('posix_kill')
         ) {
             return false;
         }
 
+        // Signal 0 to negative PID checks the entire process group
+        return $this->sendSignal(-$pgid, 0);
+    }
+
+    /**
+     * Whether a stored pid is a process group devserver started.
+     *
+     * A detached process leads its own group before its pid is stored. The pid therefore either still leads
+     * that group, or has exited while the group lives on (a wrapper such as npx). A pid that is alive but
+     * leads no group of its own was reused by an unrelated process.
+     */
+    public function ownsProcessGroup(
+        int $pid,
+    ): bool {
+        if ($pid <= 1) {
+            return false;
+        }
+
+        if ($this->sendSignal($pid, 0)) {
+            return $this->processGroupOf($pid) === $pid;
+        }
+
+        return $this->isProcessGroupRunning($pid);
+    }
+
+    /**
+     * Kill all processes in a process group devserver started.
+     */
+    public function killProcessGroup(
+        int $pgid,
+    ): void {
+        if (!$this->ownsProcessGroup($pgid)) {
+            return;
+        }
+
+        $this->sendSignal(-$pgid, 15); // SIGTERM to entire group
+    }
+
+    /**
+     * Send a signal to a process, or to a process group when the target is negative.
+     *
+     * The single place PidFile signals anything, so tests can record signals instead of delivering them.
+     */
+    protected function sendSignal(
+        int $target,
+        int $signal,
+    ): bool {
+        if (!function_exists('posix_kill')) {
+            return false;
+        }
+
         try {
-            // Signal 0 to negative PID checks the entire process group
-            return @posix_kill(-$pgid, 0);
+            return @posix_kill($target, $signal);
         } catch (ValueError) {
             return false;
         }
     }
 
     /**
-     * Kill all processes in a process group.
+     * The process group id of a process, or false when the process does not exist.
      */
-    public function killProcessGroup(
-        int $pgid,
-    ): void {
-        if (
-            $pgid <= 0
-            || !function_exists('posix_kill')
-        ) {
-            return;
-        }
-
+    protected function processGroupOf(
+        int $pid,
+    ): int|false {
         try {
-            @posix_kill(-$pgid, 15); // SIGTERM to entire group
+            return @posix_getpgid($pid);
         } catch (ValueError) {
-            // Process group doesn't exist — already dead
-        }
-
-        // Also kill the individual process as fallback
-        try {
-            @posix_kill($pgid, 15);
-        } catch (ValueError) {
-            // Process doesn't exist — already dead
+            return false;
         }
     }
 }

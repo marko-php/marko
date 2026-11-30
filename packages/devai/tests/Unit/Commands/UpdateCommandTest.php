@@ -6,16 +6,19 @@ use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
+use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\DevAi\Commands\UpdateCommand;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
+use Marko\DevAi\Installation\GlobalLspInstallConsent;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\InstallationOrchestrator;
 use Marko\DevAi\Process\CommandRunnerInterface;
 use Marko\DevAi\Rendering\AgentsMdRenderer;
 use Marko\DevAi\Skills\SkillsDistributor;
+use Marko\Testing\Fake\FakeConfirmationPrompter;
 
 class UpdateCommandTestStubOrchestrator extends InstallationOrchestrator
 {
@@ -38,8 +41,10 @@ class UpdateCommandTestStubOrchestrator extends InstallationOrchestrator
     }
 }
 
+/** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
 class UpdateCommandTestNullWalker extends ModuleWalker
 {
+    /** @noinspection PhpMissingParentConstructorInspection */
     public function __construct() {}
 
     public function walk(): array
@@ -50,6 +55,13 @@ class UpdateCommandTestNullWalker extends ModuleWalker
 
 class UpdateCommandTestNullRunner implements CommandRunnerInterface
 {
+    /**
+     * @param list<string> $onPath binaries that report as installed
+     */
+    public function __construct(
+        private readonly array $onPath = [],
+    ) {}
+
     public function run(
         string $command,
         array $args = [],
@@ -60,8 +72,27 @@ class UpdateCommandTestNullRunner implements CommandRunnerInterface
     public function isOnPath(
         string $binary,
     ): bool {
-        return false;
+        return in_array($binary, $this->onPath, true);
     }
+}
+
+/**
+ * @param list<string> $onPath binaries that report as installed
+ */
+function makeUpdateTestCommand(
+    UpdateCommandTestStubOrchestrator $orchestrator,
+    ?GuidelinesAggregator $aggregator = null,
+    ?ConfirmationPrompterInterface $prompter = null,
+    array $onPath = [],
+): UpdateCommand {
+    return new UpdateCommand(
+        $orchestrator,
+        $aggregator ?? makeUpdateTestAggregator(),
+        new GlobalLspInstallConsent(
+            $prompter ?? new FakeConfirmationPrompter(interactive: false),
+            new UpdateCommandTestNullRunner($onPath),
+        ),
+    );
 }
 
 function makeUpdateTestOrchestrator(): UpdateCommandTestStubOrchestrator
@@ -83,14 +114,18 @@ function makeUpdateTestAggregator(): GuidelinesAggregator
     return new GuidelinesAggregator(new UpdateCommandTestNullWalker(), '/dev/null');
 }
 
-/** @return array{input: Input, output: Output, stream: resource} */
-function makeUpdateTestInputOutput(): array
-{
+/**
+ * @param list<string> $flags e.g. ['--yes']
+ * @return array{input: Input, output: Output, stream: resource}
+ */
+function makeUpdateTestInputOutput(
+    array $flags = [],
+): array {
     $stream = fopen('php://memory', 'rw');
     assert(is_resource($stream));
 
     return [
-        'input' => new Input(['marko', 'devai:update']),
+        'input' => new Input(['marko', 'devai:update', ...$flags]),
         'output' => new Output($stream),
         'stream' => $stream,
     ];
@@ -125,12 +160,10 @@ afterEach(function (): void {
 
 it('is registered via Command attribute with name devai:update', function (): void {
     $reflection = new ReflectionClass(UpdateCommand::class);
-
-    expect($reflection->implementsInterface(CommandInterface::class))->toBeTrue();
-
     $attributes = $reflection->getAttributes(Command::class);
 
-    expect($attributes)->toHaveCount(1)
+    expect($reflection->implementsInterface(CommandInterface::class))->toBeTrue()
+        ->and($attributes)->toHaveCount(1)
         ->and($attributes[0]->newInstance()->name)->toBe('devai:update');
 });
 
@@ -142,7 +175,7 @@ it('reads prior agent selection from .marko/devai.json', function (): void {
     );
 
     $orchestrator = makeUpdateTestOrchestrator();
-    $command = new UpdateCommand($orchestrator, makeUpdateTestAggregator());
+    $command = makeUpdateTestCommand($orchestrator);
     ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput();
     $command->execute($input, $output);
 
@@ -160,7 +193,7 @@ it('re-runs each previously selected adapter', function (): void {
     $orchestrator = makeUpdateTestOrchestrator();
     $orchestrator->installReturn = ['status' => 'installed', 'log' => ['[claude-code] wrote guidelines', '[codex] wrote guidelines']];
 
-    $command = new UpdateCommand($orchestrator, makeUpdateTestAggregator());
+    $command = makeUpdateTestCommand($orchestrator);
     ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput();
     $result = $command->execute($input, $output);
 
@@ -188,9 +221,13 @@ it('detects and reports newly contributed guidelines from new packages', functio
     mkdir($authPkgDir . '/resources/ai', 0755, true);
     file_put_contents($authPkgDir . '/resources/ai/guidelines.md', 'auth guidelines');
 
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     $walker = new class ($authPkgDir) extends ModuleWalker
     {
-        public function __construct(private string $authPath) {}
+        /** @noinspection PhpMissingParentConstructorInspection */
+        public function __construct(
+            private readonly string $authPath,
+        ) {}
 
         public function walk(): array
         {
@@ -203,7 +240,7 @@ it('detects and reports newly contributed guidelines from new packages', functio
     };
     $aggregator = new GuidelinesAggregator($walker, $tempBase);
 
-    $command = new UpdateCommand($orchestrator, $aggregator);
+    $command = makeUpdateTestCommand($orchestrator, $aggregator);
     ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput();
     $command->execute($input, $output);
 
@@ -231,7 +268,7 @@ it('prints a summary of files changed', function (): void {
     $orchestrator = makeUpdateTestOrchestrator();
     $orchestrator->installReturn = ['status' => 'installed', 'log' => ['[claude-code] wrote guidelines']];
 
-    $command = new UpdateCommand($orchestrator, makeUpdateTestAggregator());
+    $command = makeUpdateTestCommand($orchestrator);
     ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput();
     $command->execute($input, $output);
 
@@ -240,9 +277,79 @@ it('prints a summary of files changed', function (): void {
         ->and($captured)->toContain('[claude-code] wrote guidelines');
 });
 
+function writeUpdateTestMarker(
+    string $root,
+): void {
+    mkdir($root . '/.marko', 0755, true);
+    file_put_contents($root . '/.marko/devai.json', json_encode(['agents' => ['claude-code']]));
+}
+
+it('does not run the global npm install during a non-interactive update without --yes', function (): void {
+    writeUpdateTestMarker($this->tempRoot);
+    $orchestrator = makeUpdateTestOrchestrator();
+    $command = makeUpdateTestCommand($orchestrator, onPath: ['npm']);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput();
+
+    $command->execute($input, $output);
+
+    expect($orchestrator->capturedContext->skipLspDeps)->toBeTrue()
+        ->and(readUpdateTestStream($stream))->toContain(
+            'Skipping intelephense. Install it later with `npm install -g',
+        );
+});
+
+it('skips the global npm install when the user declines during update', function (): void {
+    writeUpdateTestMarker($this->tempRoot);
+    $orchestrator = makeUpdateTestOrchestrator();
+    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $command = makeUpdateTestCommand($orchestrator, prompter: $prompter, onPath: ['npm']);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput();
+
+    $command->execute($input, $output);
+
+    expect($orchestrator->capturedContext->skipLspDeps)->toBeTrue()
+        ->and($prompter->asked)->toHaveCount(1)
+        ->and(readUpdateTestStream($stream))->toContain('Skipping intelephense.');
+});
+
+it('installs the LSP dependency during update when the user confirms or passes --yes', function (
+    array $flags,
+    bool $interactive,
+    array $answers,
+): void {
+    writeUpdateTestMarker($this->tempRoot);
+    $orchestrator = makeUpdateTestOrchestrator();
+    $command = makeUpdateTestCommand(
+        $orchestrator,
+        prompter: new FakeConfirmationPrompter(answers: $answers, interactive: $interactive),
+        onPath: ['npm'],
+    );
+    ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput($flags);
+
+    $command->execute($input, $output);
+
+    expect($orchestrator->capturedContext->skipLspDeps)->toBeFalse();
+})->with([
+    'interactive confirm' => [[], true, [true]],
+    '--yes non-interactive' => [['--yes'], false, []],
+]);
+
+it('skips the global npm install during update with --skip-lsp-deps without asking', function (): void {
+    writeUpdateTestMarker($this->tempRoot);
+    $orchestrator = makeUpdateTestOrchestrator();
+    $prompter = new FakeConfirmationPrompter();
+    $command = makeUpdateTestCommand($orchestrator, prompter: $prompter, onPath: ['npm']);
+    ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $command->execute($input, $output);
+
+    $prompter->assertNothingAsked();
+    expect($orchestrator->capturedContext->skipLspDeps)->toBeTrue();
+});
+
 it('errors with helpful suggestion when no prior install config exists', function (): void {
     $orchestrator = makeUpdateTestOrchestrator();
-    $command = new UpdateCommand($orchestrator, makeUpdateTestAggregator());
+    $command = makeUpdateTestCommand($orchestrator);
     ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput();
 
     $result = $command->execute($input, $output);

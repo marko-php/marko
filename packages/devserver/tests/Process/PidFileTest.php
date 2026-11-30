@@ -261,3 +261,19 @@ it('reads entries written without a host', function (): void {
 
     removeDir($tmpDir);
 });
+
+it('sends process signals through the PidFile signal seam', function (): void {
+    $proc = proc_open(['sleep', '60'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $childPid = proc_get_status($proc)['pid'];
+
+    try {
+        $pidFile = new RecordingPidFile(sys_get_temp_dir(), processAlive: true, groupLeader: $childPid);
+
+        $pidFile->killProcessGroup($childPid);
+
+        expect($pidFile->delivered())->toContain([-$childPid, 15]);
+    } finally {
+        proc_terminate($proc, 9);
+        proc_close($proc);
+    }
+});
