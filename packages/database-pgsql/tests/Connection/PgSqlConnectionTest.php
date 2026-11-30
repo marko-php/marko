@@ -14,7 +14,9 @@ use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Exceptions\ConnectionException;
 use PDO;
 use PDOException;
+use ReflectionMethod;
 use RuntimeException;
+use SensitiveParameterValue;
 
 function createTestPgSqlConfig(
     string $host = 'localhost',
@@ -948,5 +950,29 @@ describe('PgSqlConnection', function (): void {
             ->and($connection->isConnected())->toBeFalse()
             ->and(fn () => $connection->connect())->toThrow(ConnectionException::class)
             ->and($connection->pdoCount)->toBe(2);
+    });
+
+    it('hides the database password in the trace of a failed PostgreSQL connection', function (): void {
+        $connection = new PgSqlConnection(createTestPgSqlConfig());
+        $createPdo = new ReflectionMethod(PgSqlConnection::class, 'createPdo');
+        $previous = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $createPdo->invoke($connection, 'nosuchdriver:', 'appuser', 'repro-secret-pw', []);
+            $caught = null;
+        } catch (PDOException $caught) {
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
+
+        $frame = array_find(
+            $caught?->getTrace() ?? [],
+            fn (array $frame): bool => ($frame['function'] ?? null) === 'createPdo',
+        );
+
+        expect($caught)->toBeInstanceOf(PDOException::class)
+            ->and($frame['args'][0])->toBe('nosuchdriver:')
+            ->and($frame['args'][2])->toBeInstanceOf(SensitiveParameterValue::class);
     });
 });

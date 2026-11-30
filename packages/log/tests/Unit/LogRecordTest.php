@@ -149,3 +149,105 @@ it('handles stringable objects in interpolation', function () {
 
     expect($record->interpolatedMessage())->toBe('Value: stringable-value');
 });
+
+const INTERPOLATION_TRACE_SECRET = 'sens-pw-4711';
+const INTERPOLATION_TRACE_PLAIN = 'plain-arg-0815';
+
+function interpolationThrowWith(
+    #[SensitiveParameter] string $secret,
+    string $plain,
+    ?Throwable $previous = null,
+): never {
+    throw new RuntimeException('Boom', 0, $previous);
+}
+
+/**
+ * Builds an exception with zend.exception_ignore_args set as given while it is created.
+ */
+function interpolationCapture(
+    string $ignoreArgs,
+    ?Throwable $previous = null,
+): Throwable {
+    $original = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', $ignoreArgs);
+
+    try {
+        interpolationThrowWith(INTERPOLATION_TRACE_SECRET, INTERPOLATION_TRACE_PLAIN, $previous);
+    } catch (Throwable $throwable) {
+        return $throwable;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $original);
+    }
+}
+
+function interpolationRecord(
+    array $context,
+): LogRecord {
+    return new LogRecord(
+        level: LogLevel::Error,
+        message: 'Failed: {exception}',
+        context: $context,
+        datetime: new DateTimeImmutable(),
+        channel: 'app',
+    );
+}
+
+/**
+ * Interpolates with string arguments shown in traces, whatever php.ini says
+ * (php.ini-production sets zend.exception_string_param_max_len to 0).
+ *
+ * @return array{native: string, interpolated: string}
+ */
+function interpolationRender(
+    Throwable $exception,
+): array {
+    $original = ini_get('zend.exception_string_param_max_len');
+    ini_set('zend.exception_string_param_max_len', '15');
+
+    try {
+        return [
+            'native' => (string) $exception,
+            'interpolated' => interpolationRecord(['exception' => $exception])->interpolatedMessage(),
+        ];
+    } finally {
+        ini_set('zend.exception_string_param_max_len', (string) $original);
+    }
+}
+
+it('interpolates a throwable placeholder in the throwable\'s own string form', function (): void {
+    ['native' => $native, 'interpolated' => $interpolated] = interpolationRender(interpolationCapture('0'));
+
+    expect($native)->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->and($interpolated)->toBe('Failed: ' . $native);
+});
+
+it('masks a SensitiveParameter argument in an interpolated exception', function (): void {
+    ['interpolated' => $interpolated] = interpolationRender(
+        interpolationCapture('0', interpolationCapture('0')),
+    );
+
+    expect($interpolated)->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->toContain('SensitiveParameterValue')
+        ->toContain('Next RuntimeException: Boom')
+        ->not->toContain(INTERPOLATION_TRACE_SECRET);
+});
+
+it('interpolates no call arguments when zend.exception_ignore_args is on', function (): void {
+    ['interpolated' => $interpolated] = interpolationRender(interpolationCapture('1'));
+
+    expect($interpolated)->toContain('interpolationThrowWith()')
+        ->not->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->not->toContain(INTERPOLATION_TRACE_SECRET);
+});
+
+it('still interpolates non-throwable stringable context values with their string form', function (): void {
+    $value = new class () implements Stringable
+    {
+        public function __toString(): string
+        {
+            return 'stringable-form';
+        }
+    };
+
+    expect(interpolationRecord(['exception' => $value])->interpolatedMessage())->toBe('Failed: stringable-form');
+});
