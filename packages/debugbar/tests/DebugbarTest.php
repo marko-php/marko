@@ -27,6 +27,7 @@ beforeEach(function (): void {
         'HTTP_ACCEPT' => 'text/html',
         'HTTP_AUTHORIZATION' => 'Bearer secret-token',
         'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_HOST' => 'localhost',
     ];
     $_GET = ['tab' => 'debug'];
     $_POST = ['password' => 'secret'];
@@ -170,6 +171,17 @@ test('debugbar detects inertia responses without requiring inertia as a dependen
         ->and($dataset['collectors']['inertia']['prop_keys'])->toBe(['users', 'filters']);
 });
 
+test('debugbar redacts sensitive query parameters in the inertia url', function (): void {
+    $json = json_encode([
+        'component' => 'Auth/Reset',
+        'props' => [],
+        'url' => '/reset?token=abc123&page=2',
+        'version' => 'abc123',
+    ], JSON_THROW_ON_ERROR);
+
+    expect(makeDebugbar()->collect($json)['collectors']['inertia']['url'])->toBe('/reset?token=[masked]&page=2');
+});
+
 test('debugbar does not collect or inject when disabled', function (): void {
     $debugbar = makeDebugbar([
         'debugbar' => [
@@ -179,7 +191,7 @@ test('debugbar does not collect or inject when disabled', function (): void {
 
     $debugbar->addMessage('Hidden');
 
-    expect($debugbar->messages())->toBe([])
+    expect($debugbar->messages())->toBeEmpty()
         ->and($debugbar->inject('<html><body>Page</body></html>'))->toBe('<html><body>Page</body></html>');
 });
 
@@ -222,6 +234,48 @@ test('debugbar records database queries', function (): void {
         ->and($dataset['collectors']['database']['count'])->toBe(1)
         ->and($dataset['collectors']['database']['queries'][0]['sql'])->toBe('select * from users where id = ?')
         ->and($dataset['collectors']['database']['queries'][0]['bindings'])->toBe([42]);
+});
+
+test('debugbar masks secret-looking query bindings in the toolbar and the stored profile', function (): void {
+    $sessionId = str_repeat('9f2c', 10);
+    $storage = null;
+    $debugbar = makeDebugbar([], $storage);
+    $debugbar->recordQuery(
+        type: 'query',
+        sql: 'SELECT payload FROM sessions WHERE id = ?',
+        bindings: [$sessionId],
+        start: microtime(true),
+        durationMs: 1.0,
+        rows: 1,
+    );
+
+    $injected = $debugbar->inject('<html><body>Page</body></html>');
+    $stored = $storage?->get($debugbar->id());
+
+    expect($stored['collectors']['database']['queries'][0]['bindings'])->toBe(['[masked string(40)]'])
+        ->and($injected)->not->toContain($sessionId)
+        ->and(json_encode($stored, JSON_THROW_ON_ERROR))->not->toContain($sessionId);
+});
+
+test('debugbar omits query bindings from collected data when with_bindings is not configured', function (): void {
+    $config = new ConfigRepository([
+        'debugbar' => [
+            'enabled' => true,
+            'route' => ['allowed_ips' => ['127.0.0.1', '::1']],
+            'collectors' => ['database' => true],
+        ],
+    ]);
+    $debugbar = new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])));
+    $debugbar->recordQuery(
+        type: 'query',
+        sql: 'select * from users where name = ?',
+        bindings: ['abc'],
+        start: microtime(true),
+        durationMs: 1.0,
+        rows: 1,
+    );
+
+    expect($debugbar->collect()['collectors']['database']['queries'][0]['bindings'])->toBeEmpty();
 });
 
 test('database plugin records query and execute calls', function (): void {
@@ -359,6 +413,26 @@ test('debugbar masks cookie values in the toolbar html and the stored profile', 
         ->and(json_encode($stored, JSON_THROW_ON_ERROR))->not->toContain('sess-abc123');
 });
 
+test('debugbar does not store a response preview by default', function (): void {
+    $storage = null;
+    $debugbar = makeDebugbar([], $storage);
+
+    $debugbar->inject('<html><body>Page</body></html>');
+    $response = $storage?->get($debugbar->id())['collectors']['response'];
+
+    expect($response)->not->toHaveKey('preview')
+        ->and($response['body_type'])->toBe('html')
+        ->and($response['body_size'])->toBe(strlen('<html><body>Page</body></html>'));
+});
+
+test('response collector previews only html bodies when the preview is enabled', function (): void {
+    $json = (new ResponseCollector())->collect('{"token":"abc"}', [], true);
+    $html = (new ResponseCollector())->collect('<html><body>Hi</body></html>', [], true);
+
+    expect($json)->not->toHaveKey('preview')
+        ->and($html['preview'])->toBe('<html><body>Hi</body></html>');
+});
+
 test('response collector masks set-cookie values', function (): void {
     $collected = (new ResponseCollector())->collect('<html></html>', [
         'Content-Type: text/html',
@@ -475,4 +549,29 @@ test('profiler routes return 404 behind an untrusted same-host proxy', function 
 
     expect($controller->index(new Request())->statusCode())->toBe(404)
         ->and($controller->clear(new Request())->statusCode())->toBe(404);
+});
+
+test('profiler routes return 404 for a DNS-rebinding Host', function (): void {
+    $storage = null;
+    $debugbar = makeDebugbar([], $storage);
+    $debugbar->inject('<html><body>Page</body></html>');
+
+    $_SERVER['HTTP_HOST'] = 'attacker.example:8000';
+
+    $controller = makeProfilerController($debugbar->config(), $storage);
+
+    expect($controller->index(new Request())->statusCode())->toBe(404)
+        ->and($controller->json(new Request(), $debugbar->id())->statusCode())->toBe(404)
+        ->and($controller->clear(new Request())->statusCode())->toBe(404);
+});
+
+test('debugbar does not inject or store for a DNS-rebinding Host', function (): void {
+    $_SERVER['HTTP_HOST'] = 'attacker.example';
+
+    $storage = null;
+    $debugbar = makeDebugbar([], $storage);
+    $html = '<html><body>Page</body></html>';
+
+    expect($debugbar->inject($html))->toBe($html)
+        ->and($storage?->get($debugbar->id()))->toBeNull();
 });

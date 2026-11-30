@@ -6,10 +6,10 @@ namespace Marko\Debugbar\Collectors;
 
 use Marko\Debugbar\Support\Redactor;
 
-class ResponseCollector
+readonly class ResponseCollector
 {
     public function __construct(
-        private readonly Redactor $redactor = new Redactor(),
+        private Redactor $redactor = new Redactor(),
     ) {}
 
     /**
@@ -19,19 +19,29 @@ class ResponseCollector
     public function collect(
         string $body,
         ?array $headers = null,
+        bool $withPreview = false,
     ): array {
         $headers = array_map($this->redactor->headerLine(...), $headers ?? headers_list());
         $statusCode = http_response_code();
+        $bodyType = $this->bodyType($body);
 
-        return [
+        $collected = [
             'label' => 'Response',
-            'badge' => $this->bodyType($body),
+            'badge' => $bodyType,
             'status' => is_int($statusCode) ? $statusCode : null,
-            'body_type' => $this->bodyType($body),
+            'body_type' => $bodyType,
             'body_size' => strlen($body),
             'headers' => $headers,
-            'preview' => $this->preview($body),
         ];
+
+        if (
+            $withPreview
+            && $bodyType === 'html'
+        ) {
+            $collected['preview'] = $this->preview($body);
+        }
+
+        return $collected;
     }
 
     private function bodyType(

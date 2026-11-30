@@ -15,6 +15,12 @@ class Redactor
 {
     public const string MASK = '[masked]';
 
+    private const int MAX_READABLE_BINDING_LENGTH = 64;
+
+    private const string PASSWORD_HASH_PATTERN = '/^\$(2[yab]|argon2id?)\$/';
+
+    private const string JWT_PATTERN = '/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]*)?$/';
+
     /** @var list<string> */
     private const array SENSITIVE_FRAGMENTS = [
         'authorization',
@@ -61,6 +67,62 @@ class Redactor
         }
 
         return $values;
+    }
+
+    /**
+     * Mask SQL binding values that look like secrets (hashes, tokens, session ids, long
+     * payloads), keeping ordinary values such as ids, emails, slugs and dates readable.
+     *
+     * @param array<mixed> $bindings
+     * @return array<mixed>
+     */
+    public function bindings(
+        array $bindings,
+    ): array {
+        foreach ($bindings as $key => $value) {
+            if (
+                is_string($key)
+                && $this->isSensitiveKey($key)
+            ) {
+                $bindings[$key] = self::MASK;
+            } elseif (is_array($value)) {
+                $bindings[$key] = $this->bindings($value);
+            } elseif (
+                is_string($value)
+                && $this->looksLikeSecret($value)
+            ) {
+                $bindings[$key] = sprintf('[masked string(%d)]', strlen($value));
+            }
+        }
+
+        return $bindings;
+    }
+
+    private function looksLikeSecret(
+        string $value,
+    ): bool {
+        return strlen($value) > self::MAX_READABLE_BINDING_LENGTH
+            || preg_match(self::PASSWORD_HASH_PATTERN, $value) === 1
+            || $this->isAlphanumericToken($value)
+            || $this->isBase64Token($value)
+            || preg_match(self::JWT_PATTERN, $value) === 1;
+    }
+
+    private function isAlphanumericToken(
+        string $value,
+    ): bool {
+        return preg_match('/^[A-Za-z0-9]{20,}$/', $value) === 1
+            && preg_match('/\d/', $value) === 1
+            && preg_match('/[A-Za-z]/', $value) === 1;
+    }
+
+    private function isBase64Token(
+        string $value,
+    ): bool {
+        return preg_match('/^[A-Za-z0-9+\/_-]{20,}={0,2}$/', $value) === 1
+            && preg_match('/[A-Z]/', $value) === 1
+            && preg_match('/[a-z]/', $value) === 1
+            && preg_match('/\d/', $value) === 1;
     }
 
     /**

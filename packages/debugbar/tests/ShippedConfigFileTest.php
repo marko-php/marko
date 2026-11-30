@@ -10,6 +10,8 @@ const DEBUGBAR_CONFIG_VARIABLES = [
     'APP_DEBUG',
     'DEBUGBAR_STORAGE_MAX_FILES',
     'DEBUGBAR_ALLOW_PRODUCTION',
+    'DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS',
+    'DEBUGBAR_OPTIONS_RESPONSE_PREVIEW',
 ];
 
 beforeEach(function (): void {
@@ -71,7 +73,18 @@ it('keeps production access off by default', function (): void {
     $config = require DEBUGBAR_CONFIG_FILE;
 
     expect($config['allow_production'])->toBeFalse()
-        ->and($config['route']['trusted_proxies'])->toBe([]);
+        ->and($config['route']['trusted_proxies'])->toBeEmpty();
+});
+
+it('ships an empty route.allowed_hosts list', function (): void {
+    expect((require DEBUGBAR_CONFIG_FILE)['route']['allowed_hosts'])->toBeEmpty();
+});
+
+it('ships query bindings and the response preview off by default', function (): void {
+    $config = require DEBUGBAR_CONFIG_FILE;
+
+    expect($config['options']['database']['with_bindings'])->toBeFalse()
+        ->and($config['options']['response']['preview'])->toBeFalse();
 });
 
 it('reads DEBUGBAR_ALLOW_PRODUCTION for debugbar.allow_production', function (): void {

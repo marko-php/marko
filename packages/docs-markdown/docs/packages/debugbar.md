@@ -31,6 +31,7 @@ return [
     'route' => [
         'open' => Env::bool('DEBUGBAR_ROUTE_OPEN', false),
         'allowed_ips' => ['127.0.0.1', '::1'],
+        'allowed_hosts' => [],
         'trusted_proxies' => [],
     ],
     'storage' => [
@@ -71,8 +72,11 @@ return [
             ],
         ],
         'database' => [
-            'with_bindings' => Env::bool('DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS', true),
+            'with_bindings' => Env::bool('DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS', false),
             'slow_threshold_ms' => Env::int('DEBUGBAR_OPTIONS_DATABASE_SLOW_THRESHOLD_MS', 100, min: 0),
+        ],
+        'response' => [
+            'preview' => Env::bool('DEBUGBAR_OPTIONS_RESPONSE_PREVIEW', false),
         ],
     ],
 ];
@@ -89,10 +93,13 @@ Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` 
 | `theme` | Toolbar theme: `auto`, `light`, or `dark`. |
 | `route.open` | When false, the toolbar and profiler routes are restricted to `route.allowed_ips`. Set to `true` only on trusted networks. |
 | `route.allowed_ips` | Client IPs allowed to see the toolbar and reach `/_debugbar`. |
+| `route.allowed_hosts` | Extra `Host` header values accepted for loopback clients, in addition to `localhost` and loopback IP literals. Exact names only, no wildcards. Empty by default. |
 | `route.trusted_proxies` | Reverse-proxy IPs whose `X-Forwarded-For`/`Forwarded` headers are honoured. Empty by default. |
 | `storage.path` | Directory where request snapshots are written. A relative path resolves against the project root; an absolute path (Unix, Windows drive or UNC) is used as given. |
 | `storage.max_files` | Snapshot retention cap. Older files are pruned. |
 | `collectors.*` | Toggle individual collectors. The `config` collector is off by default. |
+| `options.database.with_bindings` | When true, query bindings are captured, with secret-looking values masked. Defaults to `false`. |
+| `options.response.preview` | When true, an HTML response body preview is stored. Defaults to `false` (env `DEBUGBAR_OPTIONS_RESPONSE_PREVIEW`). |
 | `options.database.slow_threshold_ms` | Queries slower than this are highlighted. |
 
 ## Usage
@@ -131,13 +138,13 @@ debugbar()?->stopMeasure('external api');
 
 The package ships three plugins (`DatabaseConnectionPlugin`, `LoggerPlugin`, `ViewPlugin`) that intercept calls through Marko's `ConnectionInterface`, `LoggerInterface`, and `ViewInterface`. Anything that goes through those interfaces is captured automatically — no controller changes required.
 
-Captured query data: type (`query` or `execute`), SQL, bindings (configurable), start offset, duration, and row count. Queries above `options.database.slow_threshold_ms` are highlighted.
+Captured query data: type (`query` or `execute`), SQL, bindings (configurable), start offset, duration, and row count. Bindings are captured only when `options.database.with_bindings` is true; see [Sensitive value masking](#sensitive-value-masking). Queries above `options.database.slow_threshold_ms` are highlighted.
 
 Current limitation: prepared statement execution is captured only when it goes through `ConnectionInterface::query()` or `ConnectionInterface::execute()`.
 
 ### Inertia
 
-The Inertia collector detects Marko Inertia HTML and `X-Inertia` JSON payloads from the final response body — no hard dependency on an Inertia package. It surfaces component name, URL, version, prop count, prop keys, and partial-reload headers when present.
+The Inertia collector detects Marko Inertia HTML and `X-Inertia` JSON payloads from the final response body — no hard dependency on an Inertia package. It surfaces component name, URL, version, prop count, prop keys, and partial-reload headers when present. Sensitive query parameters in the stored `url` are masked.
 
 ### Profiler UI
 
@@ -172,8 +179,9 @@ The same rules gate the injected toolbar, the debug response headers, snapshot s
 1. The debugbar must be enabled and the environment must not be production (see below).
 2. If `route.open` is true, every client is allowed. Otherwise:
 3. A missing or invalid `REMOTE_ADDR` is denied.
-4. If the request carries `X-Forwarded-For` or `Forwarded`, it is denied unless `REMOTE_ADDR` is listed in `route.trusted_proxies`. Behind a trusted proxy, the right-most forwarded hop that is not itself a trusted proxy is treated as the client; any hop that is not a valid IP denies.
+4. If the request carries any proxy marker header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via`), it is denied unless `REMOTE_ADDR` is listed in `route.trusted_proxies`. Behind a trusted proxy, the right-most forwarded hop that is not itself a trusted proxy is treated as the client; any hop that is not a valid IP denies. Only `X-Forwarded-For` and `Forwarded` are parsed as client addresses. `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` and `Via` are markers only, so a trusted proxy that sends only those headers is denied too.
 5. The client IP must be in `route.allowed_ips`.
+6. If the resolved client is loopback (including a forwarded loopback client behind a trusted proxy), the request `Host` header must be `localhost`, a loopback IP literal, or listed in `route.allowed_hosts`. This stops DNS rebinding, where a hostile site resolves its own name to `127.0.0.1` and reads the debugbar from the victim's browser.
 
 Rule 4 matters when a reverse proxy (nginx, Caddy, Traefik) runs on the same host as PHP: every request then arrives from loopback, so without it any internet visitor would pass the loopback allowlist. If you develop behind such a proxy, list it explicitly:
 
@@ -181,6 +189,16 @@ Rule 4 matters when a reverse proxy (nginx, Caddy, Traefik) runs on the same hos
 'route' => [
     'allowed_ips' => ['127.0.0.1', '::1'],
     'trusted_proxies' => ['127.0.0.1'],
+],
+```
+
+The `Host` check (rule 6) reads `HTTP_HOST` only. The port and one trailing dot are stripped and the comparison is case-insensitive and exact. A missing or empty `Host` is denied. `route.open` skips it, along with the other client rules.
+
+If you develop on a custom dev domain such as `myapp.test`, add the host or the toolbar will not appear:
+
+```php title="config/debugbar.php"
+'route' => [
+    'allowed_hosts' => ['myapp.test'],
 ],
 ```
 
@@ -205,6 +223,10 @@ When capturing, every response carries:
 
 Request headers, `$_GET`, `$_POST`, message context and log context are masked when a key contains `authorization`, `password`, `token`, `secret`, `api-key`, `api_key` or `cookie` (case-insensitive, nested arrays included). Sensitive query-string values are also masked inside the captured request URI.
 
+Query bindings are not captured by default. With `options.database.with_bindings` on, secret-looking string values (token-, hash- and session-id-shaped strings, and strings over 64 bytes) are shown as `[masked string(N)]`, where `N` is the byte length. Integers, emails, UUIDs, slugs and dates stay readable.
+
+The response collector stores an HTML body preview only when `options.response.preview` is on and the body is HTML. It is off by default.
+
 The `Cookie` request header and `Set-Cookie` response headers keep cookie names and attributes but every value is replaced with `[masked]`, so session IDs never appear in the toolbar or in stored snapshots.
 
 Snapshots are written with mode `0600` inside a storage directory created with mode `0700`, so other local users cannot read them. A directory created by an older version keeps its existing mode; tighten it with `chmod 700 storage/debugbar` if needed.
@@ -220,6 +242,12 @@ The config collector default mask list covers both top-level and nested keys:
 - `*.private_key`
 
 Top-level entries (e.g. `key`, `password`) match root config keys directly. Wildcard entries (e.g. `*.key`) match the same name at any nesting depth. Override via `debugbar.options.config.masked` in your project `config/debugbar.php` for project-specific rules.
+
+### Upgrade note
+
+- The toolbar and `/_debugbar` routes now disappear on custom hostnames (for example `myapp.test`) until the host is listed in `debugbar.route.allowed_hosts`.
+- `options.database.with_bindings` and `options.response.preview` are now off by default. Set `DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS=true` or `DEBUGBAR_OPTIONS_RESPONSE_PREVIEW=true` to restore them.
+- Requests carrying `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via` from a peer that is not in `route.trusted_proxies` are now denied.
 
 ## API Reference
 
