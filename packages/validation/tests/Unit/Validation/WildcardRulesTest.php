@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Validation\Tests\Support\Growth;
 use Marko\Validation\Tests\Support\TestUploads;
 use Marko\Validation\Validation\DataPath;
 use Marko\Validation\Validation\Validator;
@@ -110,6 +111,92 @@ describe('wildcard keys', function (): void {
         $errors = new Validator()->validate(['a' => 'x', 'b' => 5], ['*' => 'string']);
 
         expect(array_keys($errors->all()))->toBe(['b']);
+    });
+});
+
+describe('unaddressable wildcard keys', function (): void {
+    it('fails validation when a wildcard element key contains a dot', function (): void {
+        $errors = new Validator()->validate(
+            ['tags' => ['a.b' => str_repeat('x', 100)]],
+            ['tags.*' => 'string|max:5'],
+        );
+
+        expect($errors->all())->toBe([
+            'tags' => ['The tags field contains a key that cannot be validated.'],
+        ]);
+    });
+
+    it('fails validation when a nested wildcard element key contains a dot', function (): void {
+        $errors = new Validator()->validate(
+            ['items' => ['x' => ['tags' => ['a.b' => str_repeat('x', 100)]]]],
+            ['items.*.tags.*' => 'string|max:5'],
+        );
+
+        expect($errors->all())->toBe([
+            'items.x.tags' => ['The items.x.tags field contains a key that cannot be validated.'],
+        ]);
+    });
+
+    it('fails validation when a wildcard element key is a star', function (): void {
+        $errors = new Validator()->validate(
+            ['tags' => ['*' => str_repeat('x', 100)]],
+            ['tags.*' => 'string|max:5'],
+        );
+
+        expect($errors->all())->toBe([
+            'tags' => ['The tags field contains a key that cannot be validated.'],
+        ]);
+    });
+
+    it('still validates the other elements of an array that has an invalid key', function (): void {
+        $errors = new Validator()->validate(
+            ['tags' => ['a.b' => 'ok', 'good' => str_repeat('x', 100), 'fine' => 'ok']],
+            ['tags.*' => 'string|max:5'],
+        );
+
+        expect($errors->all())->toBe([
+            'tags' => ['The tags field contains a key that cannot be validated.'],
+            'tags.good' => ['The tags.good field must not exceed 5 characters.'],
+        ]);
+    });
+
+    it('reports one error on the parent field for several invalid keys', function (): void {
+        $errors = new Validator()->validate(
+            ['tags' => ['a.b' => 'x', 'c.d' => 'y', '*' => 'z']],
+            ['tags.*' => 'string'],
+        );
+
+        expect($errors->all())->toBe([
+            'tags' => ['The tags field contains a key that cannot be validated.'],
+        ]);
+    });
+});
+
+describe('wildcard expansion cost', function (): void {
+    it('expands a wildcard key over a large array in roughly linear time', function (): void {
+        $validator = new Validator();
+
+        $ratio = Growth::ratio(
+            static fn (int $size) => $validator->validate(
+                ['tags' => array_fill(0, $size, 'php')],
+                ['tags.*' => 'string'],
+            ),
+            4000,
+        );
+
+        // 8x the elements: about 8 when linear, about 64 when quadratic
+        expect($ratio)->toBeLessThan(24.0, "8x the elements took $ratio times as long");
+    });
+});
+
+describe('expansion order', function (): void {
+    it('keeps the order of expanded fields', function (): void {
+        $errors = new Validator()->validate(
+            ['items' => ['b' => ['n' => ['y' => 1, 'x' => 2]], 'a' => ['n' => ['z' => 3]], 10 => ['n' => ['w' => 4]]]],
+            ['items.*.n.*' => 'string'],
+        );
+
+        expect(array_keys($errors->all()))->toBe(['items.b.n.y', 'items.b.n.x', 'items.a.n.z', 'items.10.n.w']);
     });
 });
 

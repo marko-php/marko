@@ -34,6 +34,10 @@ class RouteDiscovery
     /**
      * Discover routes from a specific class.
      *
+     * An action that overrides an ancestor's method keeps the method-level
+     * middleware and exclusions every ancestor declares on it, root ancestor
+     * first, de-duplicated.
+     *
      * @param class-string $className
      * @return array<RouteDefinition>
      * @throws ReflectionException|RouteException
@@ -43,15 +47,7 @@ class RouteDiscovery
     ): array {
         $routes = [];
         $reflection = new ReflectionClass($className);
-        // Class-level attributes come from the class and every ancestor, so a
-        // #[Preference] subclass keeps its parent's middleware and exclusions.
-        $hierarchy = $this->classHierarchy($reflection);
-        $classMiddleware = array_values(array_unique(array_merge(
-            ...array_map(fn (ReflectionClass $class): array => $this->getClassMiddleware($class), $hierarchy),
-        )));
-        $classWithoutMiddleware = array_merge(
-            ...array_map(fn (ReflectionClass $class): array => $this->getWithoutMiddleware($class), $hierarchy),
-        );
+        $classLevel = $this->classLevelMiddleware($reflection);
 
         foreach ($reflection->getMethods() as $method) {
             if ($this->isRouteDisabled($method)) {
@@ -59,20 +55,9 @@ class RouteDiscovery
             }
 
             foreach ($method->getAttributes() as $attribute) {
-                try {
-                    $instance = $attribute->newInstance();
-                } catch (Error $e) {
-                    $missingClass = MarkoException::extractMissingClass($e);
-                    if ($missingClass !== null) {
-                        // Skip attributes from uninstalled Marko packages
-                        if (MarkoException::inferPackageName($missingClass) !== null) {
-                            continue;
-                        }
-                        throw RouteException::attributeClassNotFound($className, $missingClass, $e);
-                    }
-                    throw $e;
-                }
+                $instance = $this->instantiate($attribute, $className);
                 if ($instance instanceof Route) {
+                    $inherited = $this->ancestorMethodAttributes($method);
                     $methodMiddleware = $this->getMethodMiddleware($method);
                     $prefix = $this->resolvePrefix($method->getDeclaringClass());
                     $routes[] = new RouteDefinition(
@@ -80,10 +65,16 @@ class RouteDiscovery
                         path: $this->joinPrefix($prefix?->prefix ?? '', $instance->path),
                         controller: $className,
                         action: $method->getName(),
-                        middleware: array_merge($classMiddleware, $instance->middleware, $methodMiddleware),
+                        middleware: array_values(array_unique(array_merge(
+                            $classLevel['middleware'],
+                            $inherited['middleware'],
+                            $instance->middleware,
+                            $methodMiddleware,
+                        ))),
                         name: $instance->name === null ? null : ($prefix?->namePrefix ?? '') . $instance->name,
                         withoutMiddleware: array_values(array_unique(array_merge(
-                            $classWithoutMiddleware,
+                            $classLevel['withoutMiddleware'],
+                            $inherited['withoutMiddleware'],
                             $this->getWithoutMiddleware($method),
                         ))),
                     );
@@ -92,6 +83,138 @@ class RouteDiscovery
         }
 
         return $routes;
+    }
+
+    /**
+     * Middleware and exclusions for an #[InheritRoute] override: the class-level
+     * ones of the class and its ancestors, the method-level ones ancestors
+     * declare on the action (root ancestor first), then the override's own,
+     * de-duplicated. This is the same stack the class would get by re-declaring
+     * the parent's route attribute.
+     *
+     * @param class-string $className
+     * @return array{middleware: array<int, string>, withoutMiddleware: array<int, string>}
+     * @throws ReflectionException|RouteException
+     */
+    public function inheritedActionMiddleware(
+        string $className,
+        string $action,
+    ): array {
+        $method = new ReflectionMethod($className, $action);
+        $classLevel = $this->classLevelMiddleware(new ReflectionClass($className));
+        $inherited = $this->ancestorMethodAttributes($method);
+
+        return [
+            'middleware' => array_values(array_unique(array_merge(
+                $classLevel['middleware'],
+                $inherited['middleware'],
+                $this->getMethodMiddleware($method),
+            ))),
+            'withoutMiddleware' => array_values(array_unique(array_merge(
+                $classLevel['withoutMiddleware'],
+                $inherited['withoutMiddleware'],
+                $this->getWithoutMiddleware($method),
+            ))),
+        ];
+    }
+
+    /**
+     * Class-level middleware and exclusions from the class and every ancestor,
+     * so a #[Preference] subclass keeps its parent's middleware and exclusions.
+     *
+     * @return array{middleware: array<int, string>, withoutMiddleware: array<int, string>}
+     * @throws RouteException
+     */
+    private function classLevelMiddleware(
+        ReflectionClass $reflection,
+    ): array {
+        $hierarchy = $this->classHierarchy($reflection);
+
+        return [
+            'middleware' => array_values(array_unique(array_merge(
+                ...array_map(fn (ReflectionClass $class): array => $this->getClassMiddleware($class), $hierarchy),
+            ))),
+            'withoutMiddleware' => array_merge(
+                ...array_map(fn (ReflectionClass $class): array => $this->getWithoutMiddleware($class), $hierarchy),
+            ),
+        ];
+    }
+
+    /**
+     * Instantiate an attribute, or null when it belongs to an uninstalled
+     * Marko package.
+     *
+     * @throws RouteException
+     */
+    private function instantiate(
+        ReflectionAttribute $attribute,
+        string $controller,
+    ): ?object {
+        try {
+            return $attribute->newInstance();
+        } catch (Error $e) {
+            $missingClass = MarkoException::extractMissingClass($e);
+            if ($missingClass === null) {
+                throw $e;
+            }
+            if (MarkoException::inferPackageName($missingClass) !== null) {
+                return null;
+            }
+            throw RouteException::attributeClassNotFound($controller, $missingClass, $e);
+        }
+    }
+
+    /**
+     * Method-level middleware and exclusions that ancestors declare on the same
+     * action, root ancestor first. Starts above the class that declares the
+     * method, so an override keeps what its parent put on the action.
+     *
+     * @return array{middleware: array<int, string>, withoutMiddleware: array<int, string>}
+     * @throws RouteException
+     */
+    private function ancestorMethodAttributes(
+        ReflectionMethod $method,
+    ): array {
+        $declarations = [];
+        $ancestor = $method->getDeclaringClass()->getParentClass();
+
+        while ($ancestor !== false) {
+            if (
+                $ancestor->hasMethod($method->getName())
+                && $ancestor->getMethod($method->getName())->getDeclaringClass()->getName() === $ancestor->getName()
+            ) {
+                array_unshift($declarations, $ancestor->getMethod($method->getName()));
+            }
+
+            $ancestor = $ancestor->getParentClass();
+        }
+
+        $middleware = [];
+        $withoutMiddleware = [];
+
+        foreach ($declarations as $declaration) {
+            $controller = $declaration->getDeclaringClass()->getName();
+
+            foreach ($declaration->getAttributes() as $attribute) {
+                $instance = $this->instantiate($attribute, $controller);
+                if ($instance instanceof Route) {
+                    $middleware = array_merge($middleware, $instance->middleware);
+                }
+            }
+
+            foreach ($declaration->getAttributes(Middleware::class) as $attribute) {
+                $middleware = array_merge($middleware, $this->instantiate($attribute, $controller)?->middleware ?? []);
+            }
+
+            foreach ($declaration->getAttributes(WithoutMiddleware::class) as $attribute) {
+                $withoutMiddleware = array_merge(
+                    $withoutMiddleware,
+                    $this->instantiate($attribute, $controller)?->middleware ?? [],
+                );
+            }
+        }
+
+        return ['middleware' => $middleware, 'withoutMiddleware' => $withoutMiddleware];
     }
 
     /**

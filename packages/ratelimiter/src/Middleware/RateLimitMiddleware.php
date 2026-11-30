@@ -13,19 +13,19 @@ use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\Exceptions\ClientIpException;
 use Marko\RateLimiter\Exceptions\RateLimitException;
+use Marko\Routing\ControllerAttributeReader;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
-use ReflectionClass;
 use ReflectionException;
-use ReflectionMethod;
 
 /**
  * Limits requests per route and client.
  *
  * Limits come from a #[RateLimit] attribute on the controller action (which
- * wins) or the controller class, and fall back to the ratelimiter config
- * defaults. Each route gets its own counter, keyed by the attribute's name or
+ * wins) or the controller class, read across the controller's class hierarchy
+ * so a subclassed controller keeps its parent's limit, and fall back to the
+ * ratelimiter config defaults. Each route gets its own counter, keyed by the attribute's name or
  * by controller::action, combined with the client identity from the bound
  * RateLimitKeyResolverInterface.
  */
@@ -44,6 +44,7 @@ class RateLimitMiddleware implements MiddlewareInterface
         private readonly RateLimiterInterface $rateLimiter,
         private readonly RateLimitKeyResolverInterface $rateLimitKeyResolver,
         private readonly RateLimiterConfig $rateLimiterConfig,
+        private readonly ControllerAttributeReader $controllerAttributeReader = new ControllerAttributeReader(),
     ) {}
 
     /**
@@ -98,11 +99,11 @@ class RateLimitMiddleware implements MiddlewareInterface
         string $action,
     ): ?RateLimit {
         if (!array_key_exists($route, $this->rateLimits)) {
-            $methodAttributes = new ReflectionMethod($controller, $action)->getAttributes(RateLimit::class);
-            $classAttributes = new ReflectionClass($controller)->getAttributes(RateLimit::class);
-            $attribute = $methodAttributes[0] ?? $classAttributes[0] ?? null;
-
-            $this->rateLimits[$route] = $attribute?->newInstance();
+            $this->rateLimits[$route] = $this->controllerAttributeReader->first(
+                $controller,
+                $action,
+                RateLimit::class,
+            );
         }
 
         return $this->rateLimits[$route];

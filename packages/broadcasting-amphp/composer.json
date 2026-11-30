@@ -8,7 +8,7 @@
         "marko/clock": "self.version",
         "amphp/amp": "^3",
         "amphp/byte-stream": "^2",
-        "amphp/http-server": "^3",
+        "amphp/http-server": "^3.4.4",
         "amphp/pipeline": "^1",
         "marko/amphp": "self.version",
         "marko/authentication": "self.version",
