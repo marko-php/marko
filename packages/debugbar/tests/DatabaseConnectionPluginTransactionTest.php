@@ -50,6 +50,7 @@ function makeDebugbarTransactionContainer(): array
         new DebugbarStorage($config, new ProjectPaths($basePath)),
         access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])),
     );
+    (new ReflectionProperty(Debugbar::class, 'capturing'))->setValue($debugbar, true);
 
     $driverBindings = (require dirname(__DIR__, 2) . '/database-sqlite/module.php')['bindings'];
 

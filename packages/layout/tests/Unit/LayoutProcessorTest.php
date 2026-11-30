@@ -15,6 +15,7 @@ use Marko\Layout\LayoutResolver;
 use Marko\Layout\Tests\Unit\Helpers;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\View\Slot;
 use Marko\View\ViewInterface;
 
 // Fixtures
@@ -220,7 +221,8 @@ describe('LayoutProcessor', function (): void {
 
         expect(array_key_exists('components/content.html', $rendered))->toBeTrue()
             ->and(array_key_exists('components/sidebar.html', $rendered))->toBeTrue()
-            ->and($rendered['components/content.html'])->toBe(['title' => 'Hello']);
+            ->and(array_diff_key($rendered['components/content.html'], [Slot::NONCE_VARIABLE => true]))
+            ->toBe(['title' => 'Hello']);
     });
 
     it('assembles rendered HTML into slot buckets', function (): void {
@@ -337,7 +339,8 @@ describe('LayoutProcessor', function (): void {
         $processor = buildProcessor($collection, $view);
         $processor->process(LpFixtureController::class, 'index', '/products', ['id' => '42'], new Request());
 
-        expect($renderedData['components/param.html'])->toBe(['id' => '42']);
+        expect(array_diff_key($renderedData['components/param.html'], [Slot::NONCE_VARIABLE => true]))
+            ->toBe(['id' => '42']);
     });
 
     it('throws SlotNotFoundException when component targets undefined slot', function (): void {

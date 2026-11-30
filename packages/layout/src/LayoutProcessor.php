@@ -14,6 +14,7 @@ use Marko\Routing\Http\Response;
 use Marko\View\Slot;
 use Marko\View\ViewInterface;
 use Psr\Container\ContainerExceptionInterface;
+use Random\RandomException;
 
 readonly class LayoutProcessor implements LayoutProcessorInterface
 {
@@ -31,7 +32,7 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
      *
      * @param class-string $controllerClass
      * @param array<string, mixed> $routeParameters
-     * @throws SlotNotFoundException|CircularSlotException|LayoutNotFoundException|AmbiguousSortOrderException|ContainerExceptionInterface
+     * @throws SlotNotFoundException|CircularSlotException|LayoutNotFoundException|AmbiguousSortOrderException|ContainerExceptionInterface|RandomException
      */
     public function process(
         string $controllerClass,
@@ -75,9 +76,10 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
 
         // 7. Render each top-level slot using multi-pass (fills sub-slots recursively)
         $slots = [];
+        $nonce = bin2hex(random_bytes(8));
 
         foreach ($layoutDefinition->slots as $slotName) {
-            $slots[$slotName] = $this->renderSlot($slotName, $collection, $routeParameters, $request);
+            $slots[$slotName] = $this->renderSlot($slotName, $collection, $routeParameters, $request, $nonce);
         }
 
         // 8. Render the layout template with assembled slots
@@ -91,13 +93,14 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
      * Render all components in a slot and fill any sub-slots they define.
      *
      * @param array<string, mixed> $routeParameters
-     * @throws AmbiguousSortOrderException|ContainerExceptionInterface
+     * @throws AmbiguousSortOrderException|ContainerExceptionInterface|SlotNotFoundException
      */
     private function renderSlot(
         string $slotName,
         ComponentCollection $collection,
         array $routeParameters,
         Request $request,
+        string $nonce,
     ): string {
         $slotComponents = $collection->forSlot($slotName);
         $html = '';
@@ -105,21 +108,46 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
         foreach ($slotComponents as $definition) {
             $componentInstance = $this->container->get($definition->className);
             $data = $this->componentDataResolver->resolve($componentInstance, $routeParameters, $request);
-            $componentHtml = $this->view->renderToString($definition->template, $data);
+            $componentHtml = $this->view->renderToString(
+                $definition->template,
+                [...$data, Slot::NONCE_VARIABLE => $nonce],
+            );
 
             // If this component defines sub-slots, fill them in
             if ($definition->hasSubSlots()) {
                 foreach ($definition->slots as $subSlot) {
-                    $subSlotHtml = $this->renderSlot($subSlot, $collection, $routeParameters, $request);
-                    $placeholder = Slot::placeholder($subSlot);
+                    $subSlotHtml = $this->renderSlot($subSlot, $collection, $routeParameters, $request, $nonce);
+                    $placeholder = Slot::placeholder($subSlot, $nonce);
                     $componentHtml = str_replace($placeholder, $subSlotHtml, $componentHtml);
                 }
             }
+
+            $this->assertNoUndeclaredSubSlots($componentHtml, $definition->className, $nonce);
 
             $html .= $componentHtml;
         }
 
         return $html;
+    }
+
+    /**
+     * A placeholder still carrying the nonce after filling names a sub-slot the component never declared.
+     *
+     * @param class-string $componentClass
+     * @throws SlotNotFoundException
+     */
+    private function assertNoUndeclaredSubSlots(
+        string $componentHtml,
+        string $componentClass,
+        string $nonce,
+    ): void {
+        if (preg_match(
+            '/\{slot ([^{}]*?) ' . preg_quote($nonce, '/') . '\}\{\/slot\}/',
+            $componentHtml,
+            $matches,
+        ) === 1) {
+            throw SlotNotFoundException::forUndeclaredSubSlot($matches[1], $componentClass);
+        }
     }
 
     /**

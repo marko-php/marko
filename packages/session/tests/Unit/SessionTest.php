@@ -127,6 +127,78 @@ function createInMemorySessionHandler(): SessionHandlerInterface
 }
 
 /**
+ * An in-memory handler whose write() throws once $failWrites is switched on.
+ */
+function createWriteFailingSessionHandler(): SessionHandlerInterface
+{
+    return new class () implements SessionHandlerInterface
+    {
+        public bool $failWrites = false;
+
+        /** @var array<string, string> */
+        public array $written = [];
+
+        public function open(
+            string $path,
+            string $name,
+        ): bool {
+            return true;
+        }
+
+        public function close(): bool
+        {
+            return true;
+        }
+
+        public function read(
+            string $id,
+        ): string|false {
+            return $this->written[$id] ?? '';
+        }
+
+        public function write(
+            string $id,
+            string $data,
+        ): bool {
+            if ($this->failWrites) {
+                throw new RuntimeException('Session store is unavailable');
+            }
+
+            $this->written[$id] = $data;
+
+            return true;
+        }
+
+        public function destroy(
+            string $id,
+        ): bool {
+            unset($this->written[$id]);
+
+            return true;
+        }
+
+        public function gc(
+            int $max_lifetime,
+        ): int|false {
+            return 0;
+        }
+
+        public function validateId(
+            string $id,
+        ): bool {
+            return isset($this->written[$id]);
+        }
+
+        public function updateTimestamp(
+            string $id,
+            string $data,
+        ): bool {
+            return isset($this->written[$id]);
+        }
+    };
+}
+
+/**
  * Creates a Session with started=true via reflection so PHP session functions
  * are not required to drive the write-after-close behaviour.
  */
@@ -190,6 +262,83 @@ it('clears the session data when reset', function (): void {
     $dataProperty = new ReflectionProperty(Session::class, 'data');
 
     expect($dataProperty->getValue($session))->toBeEmpty();
+});
+
+it('is not started after reset', function (): void {
+    $session = createStartedSession();
+
+    $session->reset();
+
+    expect($session->started)->toBeFalse();
+});
+
+it('is not started after a save that throws', function (): void {
+    $handler = createWriteFailingSessionHandler();
+    $session = new Session($handler, createTestSessionConfig());
+    $session->start();
+    $session->set('user_id', 42);
+    $handler->failWrites = true;
+
+    try {
+        expect(fn () => $session->save())->toThrow(RuntimeException::class, 'Session store is unavailable')
+            ->and($session->started)->toBeFalse()
+            ->and(session_status())->not->toBe(PHP_SESSION_ACTIVE);
+    } finally {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
+    }
+});
+
+it('loads the next request\'s session after a failed save and reset', function (): void {
+    $handler = createWriteFailingSessionHandler();
+    $session = new Session($handler, createTestSessionConfig());
+
+    // Request A stores a logged-in user
+    $session->start();
+    $idA = $session->getId();
+    $session->set('user_id', 42);
+    $session->save();
+    $session->reset();
+
+    // Request B fails to write
+    $session->start();
+    $session->set('cart', 'x');
+    $handler->failWrites = true;
+
+    try {
+        $session->save();
+    } catch (RuntimeException) {
+        // expected: the store is down
+    }
+
+    $handler->failWrites = false;
+    $session->reset();
+
+    // Request C carries request A's cookie
+    $session->setId($idA);
+    $session->start();
+
+    try {
+        expect($session->get('user_id'))->toBe(42);
+    } finally {
+        $session->save();
+    }
+});
+
+it('starts a fresh session after reset when the native session was left active', function (): void {
+    $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+    $session->start();
+    $session->reset();
+
+    $session->start();
+
+    try {
+        expect($session->started)->toBeTrue()
+            ->and($session->getId())->not->toBeEmpty();
+    } finally {
+        $session->save();
+    }
 });
 
 it('starts a fresh session when a second request arrives with no cookie', function (): void {
@@ -490,7 +639,7 @@ describe('lazy start', function (): void {
         $session->arm();
         $session->discard();
 
-        expect($handler->handlerCalls)->toBe([]);
+        expect($handler->handlerCalls)->toBeEmpty();
     });
 
     it('starts on first get when armed', function (): void {
@@ -542,7 +691,7 @@ describe('lazy start', function (): void {
 
         expect(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class)
             ->and(fn () => $session->flash())->toThrow(SessionNotStartedException::class)
-            ->and($handler->handlerCalls)->toBe([]);
+            ->and($handler->handlerCalls)->toBeEmpty();
     });
 
     it('is no longer available after an armed session is saved', function (): void {
@@ -605,7 +754,7 @@ describe('lazy start', function (): void {
         $session->destroy();
 
         expect($session->isAvailable())->toBeFalse()
-            ->and($handler->handlerCalls)->toBe([]);
+            ->and($handler->handlerCalls)->toBeEmpty();
     });
 
     it('returns an empty id without starting when armed', function (): void {
@@ -615,7 +764,7 @@ describe('lazy start', function (): void {
 
         expect($session->getId())->toBe('')
             ->and($session->started)->toBeFalse()
-            ->and($handler->handlerCalls)->toBe([]);
+            ->and($handler->handlerCalls)->toBeEmpty();
     });
 });
 

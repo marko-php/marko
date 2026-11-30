@@ -13,6 +13,7 @@ use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Support\ErrorCapture;
+use Random\RandomException;
 
 /**
  * Reads and writes the compiled discovery cache file.
@@ -89,14 +90,14 @@ class DiscoveryCache
      * Serializes the discovery payload to a PHP return-array file using var_export.
      *
      * Writes atomically via a temp file in the same directory, then rename().
- * The file is made readable and writable by its owner only (0600), because
- * contributor sections can hold resolved secrets.
+     * The file is made readable and writable by its owner only (0600), because
+     * contributor sections can hold resolved secrets.
      *
      * The fingerprint of the current project is computed and stored with the payload.
      *
      * @param CachePayload $payload
      *
-     * @throws DiscoveryCacheException
+     * @throws DiscoveryCacheException|RandomException
      */
     public function write(
         array $payload,
@@ -168,7 +169,15 @@ class DiscoveryCache
 
         $tmp = $this->tempPath($dir);
 
-        if (ErrorCapture::run($reason, fn (): int|false => file_put_contents($tmp, $content)) === false) {
+        $previousUmask = umask(0077);
+
+        try {
+            $written = ErrorCapture::run($reason, fn (): int|false => $this->writeTempFile($tmp, $content));
+        } finally {
+            umask($previousUmask);
+        }
+
+        if ($written === false) {
             throw DiscoveryCacheException::notWritable($path, $reason);
         }
 
@@ -256,11 +265,24 @@ class DiscoveryCache
     /**
      * Returns an unguessable temp file name in the cache directory, so another
      * local user cannot pre-create it (or a symlink at it) before the write.
+     *
+     * @throws RandomException
      */
     protected function tempPath(
         string $dir,
     ): string {
         return $dir . '/.discovery_cache_' . bin2hex(random_bytes(8)) . '.tmp';
+    }
+
+    /**
+     * Writes the temp file. `write()` calls this under a 0077 umask so the file
+     * is never readable by anyone but its owner, even for an instant.
+     */
+    protected function writeTempFile(
+        string $tmp,
+        string $content,
+    ): int|false {
+        return file_put_contents($tmp, $content);
     }
 
     /**
