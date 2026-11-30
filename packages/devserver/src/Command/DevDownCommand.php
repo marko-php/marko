@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\DevServer\Command;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -22,6 +23,9 @@ readonly class DevDownCommand implements CommandInterface
         private PidFile $pidFile,
     ) {}
 
+    /**
+     * @throws ConfigNotFoundException
+     */
     public function execute(
         Input $input,
         Output $output,
@@ -53,15 +57,24 @@ readonly class DevDownCommand implements CommandInterface
                     $output->writeLine("  Stopping Docker: $downCommand");
                     exec($downCommand);
                 } else {
-                    // Fallback: derive from stored command
-                    $fallback = preg_replace('/ up( -d)?$/', ' down', $entry->command);
-                    $output->writeLine("  Stopping Docker: $fallback");
-                    exec($fallback);
+                    $stored = preg_replace('/[[:cntrl:]]/', '', $entry->command);
+                    $output->writeLine('  Docker was started from the dev file with: ' . $stored);
+                    $output->writeLine(
+                        '  The current dev.docker config gives no down command, so stop it yourself (for example `docker compose down` in the project).',
+                    );
                 }
                 $dockerHandled = true;
+            } elseif ($entry->pid <= 1) {
+                $output->writeLine("  $entry->name has an invalid PID $entry->pid in the dev file; not signalled.");
             } elseif ($this->pidFile->isRunning($entry->pid)) {
-                $output->writeLine("  Stopping $entry->name (PID $entry->pid)...");
-                $this->pidFile->killProcessGroup($entry->pid);
+                if ($this->pidFile->ownsProcessGroup($entry->pid)) {
+                    $output->writeLine("  Stopping $entry->name (PID $entry->pid)...");
+                    $this->pidFile->killProcessGroup($entry->pid);
+                } else {
+                    $output->writeLine(
+                        "  $entry->name (PID $entry->pid) is not a process devserver started; not signalled (stale entry).",
+                    );
+                }
             } else {
                 $output->writeLine("  $entry->name (PID $entry->pid) already stopped.");
             }
@@ -82,6 +95,9 @@ readonly class DevDownCommand implements CommandInterface
         return 0;
     }
 
+    /**
+     * @throws ConfigNotFoundException
+     */
     private function resolveDockerDownCommand(): ?string
     {
         $dockerConfig = $this->config->get('dev.docker');

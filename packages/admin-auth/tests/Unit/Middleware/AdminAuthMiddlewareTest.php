@@ -80,6 +80,58 @@ class TestControllerWithClassPermission
     }
 }
 
+#[RequiresPermission('inherit.class')]
+class InheritanceClassPermissionParent
+{
+    public function index(): Response
+    {
+        return new Response(body: 'index');
+    }
+}
+
+class InheritanceClassPermissionChild extends InheritanceClassPermissionParent {}
+
+class InheritanceMethodPermissionParent
+{
+    #[RequiresPermission('inherit.method')]
+    public function edit(): Response
+    {
+        return new Response(body: 'edit');
+    }
+}
+
+class InheritanceMethodPermissionChild extends InheritanceMethodPermissionParent
+{
+    public function edit(): Response
+    {
+        return new Response(body: 'child edit');
+    }
+}
+
+class InheritanceTightenedPermissionParent
+{
+    #[RequiresPermission('inherit.parent-index')]
+    public function index(): Response
+    {
+        return new Response(body: 'index');
+    }
+
+    #[RequiresPermission('inherit.parent-show')]
+    public function show(): Response
+    {
+        return new Response(body: 'show');
+    }
+}
+
+class InheritanceTightenedPermissionChild extends InheritanceTightenedPermissionParent
+{
+    #[RequiresPermission('inherit.child-index')]
+    public function index(): Response
+    {
+        return new Response(body: 'child index');
+    }
+}
+
 // Simple stub for AdminConfigInterface
 readonly class StubAdminConfig implements AdminConfigInterface
 {
@@ -720,3 +772,70 @@ describe('admin guard resolution through AuthManager', function (): void {
             ->and($this->authManager->guard()->check())->toBeFalse();
     });
 });
+
+function inheritanceRequiredPermissionDenied(
+    string $controller,
+    string $action,
+    string $grantedPermission,
+): ?string {
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $role = new Role();
+    $role->id = 1;
+    $role->name = 'Editor';
+    $role->slug = 'editor';
+    $guard->setUser(createAdminUser(roles: [$role], permissionKeys: [$grantedPermission]));
+
+    try {
+        createMiddleware(guard: $guard)->handle(
+            (new Request())->withRoute($controller, $action),
+            createSuccessNext(),
+        );
+    } catch (HttpException $exception) {
+        return $exception->getContext();
+    }
+
+    return null;
+}
+
+it('requires the parent class RequiresPermission on a subclassed admin controller', function (): void {
+    expect(inheritanceRequiredPermissionDenied(InheritanceClassPermissionChild::class, 'index', 'other.thing'))
+        ->toContain('inherit.class')
+        ->and(inheritanceRequiredPermissionDenied(InheritanceClassPermissionChild::class, 'index', 'inherit.class'))
+        ->toBeNull();
+});
+
+it(
+    'requires the parent method RequiresPermission when a subclass overrides the action without repeating it',
+    function (): void {
+        expect(inheritanceRequiredPermissionDenied(InheritanceMethodPermissionChild::class, 'edit', 'other.thing'))
+            ->toContain('inherit.method')
+            ->and(
+                inheritanceRequiredPermissionDenied(InheritanceMethodPermissionChild::class, 'edit', 'inherit.method'),
+            )
+            ->toBeNull();
+    },
+);
+
+it(
+    'requires the parent RequiresPermission on an inherited action while the subclass permission wins on its override',
+    function (): void {
+        expect(inheritanceRequiredPermissionDenied(InheritanceTightenedPermissionChild::class, 'show', 'other.thing'))
+            ->toContain('inherit.parent-show')
+            ->and(
+                inheritanceRequiredPermissionDenied(
+                    InheritanceTightenedPermissionChild::class,
+                    'index',
+                    'inherit.parent-index',
+                ),
+            )
+            ->toContain('inherit.child-index')
+            ->and(
+                inheritanceRequiredPermissionDenied(
+                    InheritanceTightenedPermissionChild::class,
+                    'index',
+                    'inherit.child-index',
+                ),
+            )
+            ->toBeNull();
+    },
+);

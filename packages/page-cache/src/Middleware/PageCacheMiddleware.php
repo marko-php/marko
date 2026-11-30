@@ -46,15 +46,25 @@ readonly class PageCacheMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
+        if (!$this->cacheabilityChecker->hasOnlyDeclaredQuery($request, $cacheable)) {
+            return $next($request);
+        }
+
         $hit = $this->pageCache->lookup($request, $cacheable->query);
 
-        if ($hit !== null) {
+        if (
+            $hit !== null
+            && $this->cacheabilityChecker->isVaryCompatible($request, $hit)
+        ) {
             return $hit;
         }
 
         $response = $next($request);
 
-        if (!$this->cacheabilityChecker->isResponseCacheable($response)) {
+        if (
+            !$this->cacheabilityChecker->isResponseCacheable($response)
+            || !$this->cacheabilityChecker->isVaryCompatible($request, $response)
+        ) {
             return $response;
         }
 

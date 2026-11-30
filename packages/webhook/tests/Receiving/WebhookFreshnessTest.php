@@ -46,6 +46,7 @@ function makeReceiverWithTolerance(
         'webhook.retry_delay' => 60,
         'webhook.timestamp_tolerance' => $tolerance,
         'webhook.max_body_bytes' => 1048576,
+        'webhook.max_response_bytes' => 65536,
         'webhook.replay_protection' => false,
     ]));
 
