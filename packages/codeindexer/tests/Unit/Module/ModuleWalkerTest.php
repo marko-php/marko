@@ -8,6 +8,53 @@ use Marko\Core\Path\ProjectPaths;
 
 $fixtures = __DIR__ . '/../../Fixtures/MiniMonorepo';
 
+function walkerWritePackage(
+    string $dir,
+    string $name,
+    bool $flagged,
+    ?string $manifestCode = null,
+): void {
+    mkdir($dir, 0777, true);
+
+    $composer = ['name' => $name];
+    if ($flagged) {
+        $composer['extra'] = ['marko' => ['module' => true]];
+    }
+
+    file_put_contents($dir . '/composer.json', json_encode($composer));
+
+    if ($manifestCode !== null) {
+        file_put_contents($dir . '/module.php', "<?php\n\n" . $manifestCode . "\n");
+    }
+}
+
+function walkerMarkerManifest(): string
+{
+    return "file_put_contents(__DIR__ . '/executed.marker', 'x');\nreturn [];";
+}
+
+function walkerRemoveTree(
+    string $dir,
+): void {
+    foreach (scandir($dir) ?: [] as $item) {
+        if (
+            $item === '.'
+            || $item === '..'
+        ) {
+            continue;
+        }
+
+        $path = $dir . '/' . $item;
+        if (is_dir($path)) {
+            walkerRemoveTree($path);
+        } else {
+            unlink($path);
+        }
+    }
+
+    rmdir($dir);
+}
+
 it('discovers vendor modules two levels deep', function () use ($fixtures): void {
     $walker = new ModuleWalker(new ProjectPaths($fixtures));
 
@@ -18,7 +65,7 @@ it('discovers vendor modules two levels deep', function () use ($fixtures): void
         ->and(in_array('foo/baz', $names, true))->toBeTrue();
 });
 
-it('discovers app modules one level deep', function () use ($fixtures): void {
+it('still indexes app modules one level deep', function () use ($fixtures): void {
     $walker = new ModuleWalker(new ProjectPaths($fixtures));
 
     $results = $walker->walk();
@@ -27,7 +74,7 @@ it('discovers app modules one level deep', function () use ($fixtures): void {
     expect(in_array('app/myapp', $names, true))->toBeTrue();
 });
 
-it('discovers modules directory recursively', function () use ($fixtures): void {
+it('still indexes modules at any depth under the modules directory', function () use ($fixtures): void {
     $walker = new ModuleWalker(new ProjectPaths($fixtures));
 
     $results = $walker->walk();
@@ -43,7 +90,7 @@ it('returns empty array when no modules exist', function (): void {
 
     $walker = new ModuleWalker(new ProjectPaths($emptyRoot));
 
-    expect($walker->walk())->toBe([]);
+    expect($walker->walk())->toBeEmpty();
 
     rmdir($emptyRoot);
 });
@@ -116,15 +163,15 @@ it('respects override priority app over modules over vendor when duplicates exis
         }
     }
 
-    expect($duplicateInfo)->not->toBeNull()
-        ->and($duplicateInfo->path)->toBe($fixtures . '/app/duplicate');
-
     // Confirm only one entry for the duplicate name
     $duplicateCount = count(array_filter(
         $results,
         fn (ModuleInfo $m): bool => $m->name === 'acme/duplicate',
     ));
-    expect($duplicateCount)->toBe(1);
+
+    expect($duplicateInfo)->not->toBeNull()
+        ->and($duplicateInfo->path)->toBe($fixtures . '/app/duplicate')
+        ->and($duplicateCount)->toBe(1);
 });
 
 it('skips vendor packages that are not marked as Marko modules', function () use ($fixtures): void {
@@ -135,11 +182,72 @@ it('skips vendor packages that are not marked as Marko modules', function () use
     expect($names)->not->toContain('plain/library');
 });
 
-it('indexes app and modules packages without requiring the Marko module flag', function () use ($fixtures): void {
-    $walker = new ModuleWalker(new ProjectPaths($fixtures));
+it('skips modules and app packages that are not marked as Marko modules', function (): void {
+    $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
+    walkerWritePackage($root . '/modules/plain/x', 'plain/x', flagged: false, manifestCode: walkerMarkerManifest());
+    walkerWritePackage($root . '/app/plain', 'app/plain', flagged: false, manifestCode: walkerMarkerManifest());
 
-    $names = array_map(fn (ModuleInfo $m): string => $m->name, $walker->walk());
+    try {
+        $names = array_map(
+            fn (ModuleInfo $m): string => $m->name,
+            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+        );
 
-    expect($names)->toContain('app/myapp')
-        ->and($names)->toContain('local/level1');
+        expect($names)->toBeEmpty()
+            ->and(file_exists($root . '/modules/plain/x/executed.marker'))->toBeFalse()
+            ->and(file_exists($root . '/app/plain/executed.marker'))->toBeFalse();
+    } finally {
+        walkerRemoveTree($root);
+    }
+});
+
+it('recurses through an unflagged directory under modules to reach flagged modules below it', function (): void {
+    $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
+    walkerWritePackage($root . '/modules/group', 'acme/group', flagged: false);
+    walkerWritePackage($root . '/modules/group/child', 'acme/child', flagged: true);
+
+    try {
+        $names = array_map(
+            fn (ModuleInfo $m): string => $m->name,
+            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+        );
+
+        expect($names)->toBe(['acme/child']);
+    } finally {
+        walkerRemoveTree($root);
+    }
+});
+
+it('does not execute a module manifest nested inside another module', function (): void {
+    $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
+    $blog = $root . '/modules/acme/blog';
+    walkerWritePackage($blog, 'acme/blog', flagged: true, manifestCode: 'return [];');
+    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', flagged: true, manifestCode: walkerMarkerManifest());
+
+    try {
+        (new ModuleWalker(new ProjectPaths($root)))->walk();
+
+        expect(file_exists($blog . '/vendor/evil/pkg/executed.marker'))->toBeFalse();
+    } finally {
+        walkerRemoveTree($root);
+    }
+});
+
+it('does not index packages inside a module\'s own vendor directory', function (): void {
+    $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
+    $blog = $root . '/modules/acme/blog';
+    walkerWritePackage($blog, 'acme/blog', flagged: true, manifestCode: 'return [];');
+    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', flagged: true, manifestCode: 'return [];');
+
+    try {
+        $names = array_map(
+            fn (ModuleInfo $m): string => $m->name,
+            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+        );
+
+        expect($names)->toContain('acme/blog')
+            ->and($names)->not->toContain('evil/pkg');
+    } finally {
+        walkerRemoveTree($root);
+    }
 });

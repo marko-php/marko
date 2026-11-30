@@ -125,6 +125,19 @@ readonly class RouteDefinition
     }
 
     /**
+     * A copy of this route with another middleware stack and exclusion list.
+     *
+     * @param array<int, string> $middleware
+     * @param array<int, string> $withoutMiddleware
+     */
+    public function withMiddleware(
+        array $middleware,
+        array $withoutMiddleware,
+    ): static {
+        return clone($this, ['middleware' => $middleware, 'withoutMiddleware' => $withoutMiddleware]);
+    }
+
+    /**
      * Whether a value satisfies the parameter's constraint (always true for
      * unconstrained parameters).
      */

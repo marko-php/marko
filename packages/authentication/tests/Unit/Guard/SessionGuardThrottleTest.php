@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Authentication\Guard\SessionGuard;
@@ -21,8 +22,9 @@ class RecordingLoginThrottle implements LoginThrottleInterface
     public function ensureNotLockedOut(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
-        $this->calls[] = "check:$guard";
+        $this->calls[] = $user === null ? "check:$guard" : "check-user:$guard";
 
         if ($this->lockedOut) {
             throw TooManyLoginAttemptsException::lockedOut($guard, 30);
@@ -32,6 +34,7 @@ class RecordingLoginThrottle implements LoginThrottleInterface
     public function recordFailure(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
         $this->calls[] = "failure:$guard";
     }
@@ -39,6 +42,7 @@ class RecordingLoginThrottle implements LoginThrottleInterface
     public function clear(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
         $this->calls[] = "clear:$guard";
     }
@@ -75,7 +79,7 @@ describe('SessionGuard login throttling', function (): void {
             ->attempt(['identifier' => 42, 'password' => 'wrong']);
 
         expect($result)->toBeFalse()
-            ->and($throttle->calls)->toBe(['check:web', 'failure:web']);
+            ->and($throttle->calls)->toBe(['check:web', 'check-user:web', 'failure:web']);
     });
 
     it('counts a failure when the user does not exist', function (): void {
@@ -96,7 +100,7 @@ describe('SessionGuard login throttling', function (): void {
 
         expect($result)->toBeTrue()
             ->and($guard->id())->toBe(42)
-            ->and($throttle->calls)->toBe(['check:web', 'clear:web']);
+            ->and($throttle->calls)->toBe(['check:web', 'check-user:web', 'clear:web']);
     });
 
     it('rejects a locked-out attempt before looking the user up, even with the right password', function (): void {

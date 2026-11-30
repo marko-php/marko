@@ -17,6 +17,7 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => 90,
             'webhook.timestamp_tolerance' => 120,
             'webhook.max_body_bytes' => 2048,
+            'webhook.max_response_bytes' => 4096,
             'webhook.replay_protection' => true,
         ]));
 
@@ -25,6 +26,7 @@ describe('WebhookConfig', function (): void {
             ->and($config->retryDelay)->toBe(90)
             ->and($config->timestampTolerance)->toBe(120)
             ->and($config->maxBodyBytes)->toBe(2048)
+            ->and($config->maxResponseBytes)->toBe(4096)
             ->and($config->replayProtection)->toBeTrue();
     });
 
@@ -37,6 +39,7 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => 60,
             'webhook.timestamp_tolerance' => 300,
             'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
             'webhook.replay_protection' => false,
         ]));
 
@@ -57,6 +60,7 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => 60,
             'webhook.timestamp_tolerance' => 300,
             'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
             'webhook.replay_protection' => false,
             $key => $value,
         ]));
@@ -69,9 +73,11 @@ describe('WebhookConfig', function (): void {
         'negative timestamp_tolerance' => ['webhook.timestamp_tolerance', -5, 'a positive integer'],
         'zero max_body_bytes' => ['webhook.max_body_bytes', 0, 'a positive integer'],
         'negative max_body_bytes' => ['webhook.max_body_bytes', -1, 'a positive integer'],
+        'zero max_response_bytes' => ['webhook.max_response_bytes', 0, 'a positive integer'],
+        'negative max_response_bytes' => ['webhook.max_response_bytes', -1, 'a positive integer'],
     ]);
 
-    it('ships a 1 MiB body cap and replay protection off by default', function (): void {
+    it('ships a 1 MiB body cap, a 64 KiB response cap and replay protection off by default', function (): void {
         $defaults = require dirname(__DIR__, 2) . '/config/webhook.php';
 
         $config = new WebhookConfig(new FakeConfigRepository([
@@ -80,10 +86,12 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => $defaults['retry_delay'],
             'webhook.timestamp_tolerance' => $defaults['timestamp_tolerance'],
             'webhook.max_body_bytes' => $defaults['max_body_bytes'],
+            'webhook.max_response_bytes' => $defaults['max_response_bytes'],
             'webhook.replay_protection' => $defaults['replay_protection'],
         ]));
 
         expect($config->maxBodyBytes)->toBe(1024 * 1024)
+            ->and($config->maxResponseBytes)->toBe(64 * 1024)
             ->and($config->replayProtection)->toBeFalse();
     });
 
@@ -94,6 +102,7 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => 0,
             'webhook.timestamp_tolerance' => 1,
             'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
             'webhook.replay_protection' => false,
         ]));
 
@@ -108,6 +117,7 @@ describe('WebhookConfig', function (): void {
             'webhook.retry_delay' => 60,
             'webhook.timestamp_tolerance' => 300,
             'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
             'webhook.replay_protection' => false,
         ]));
 

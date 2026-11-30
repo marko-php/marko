@@ -84,6 +84,7 @@ function webhookEndpointRouter(
         'webhook.retry_delay' => 60,
         'webhook.timestamp_tolerance' => 300,
         'webhook.max_body_bytes' => 1024,
+        'webhook.max_response_bytes' => 65536,
         'webhook.replay_protection' => $replayGuard !== null,
         'webhook.secrets.orders' => 'orders-signing-secret',
     ];

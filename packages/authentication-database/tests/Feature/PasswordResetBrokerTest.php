@@ -7,6 +7,7 @@ use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
+use Marko\Authentication\Database\Tests\Fixtures\LaggingReplicaConnection;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
 use Marko\Authentication\Database\Tests\Fixtures\ResettableUser;
 use Marko\Authentication\Database\Tests\Fixtures\SqlitePasswordResetTokenConnection;
@@ -83,6 +84,73 @@ beforeEach(function (): void {
     );
 });
 
+/**
+ * A broker whose token table sits behind a lagging replica: the replica still holds a token row for user 7
+ * (hash of $token), the primary holds none, as after the token was used or replaced.
+ */
+function brokerBehindStaleReplica(
+    string $token,
+): PasswordResetBroker {
+    $clock = new FakeClock(new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
+    $connection = new LaggingReplicaConnection(
+        new SqlitePasswordResetTokenConnection(),
+        new SqlitePasswordResetTokenConnection(),
+    );
+    PasswordResetTokenTable::repository($connection->replica, new PgSqlQueryBuilderFactory($connection->replica))
+        ->store(7, hash('sha256', $token), $clock->now());
+    $container = new Container();
+    $container->instance(UserProviderInterface::class, new FakeUserProvider([7 => new ResettableUser(id: 7)]));
+    $container->instance(UserPersisterInterface::class, new FakeUserPersister());
+    $authConfig = new AuthConfig(new FakeConfigRepository([
+        'authentication.password_reset.provider' => 'users',
+        'authentication.password_reset.expire_seconds' => 3600,
+        'authentication.password_reset.throttle_seconds' => 60,
+    ]));
+    $cache = new ArrayCacheDriver(new CacheConfig(
+        new FakeConfigRepository([
+            'cache.path' => sys_get_temp_dir(),
+            'cache.default_ttl' => 3600,
+            'cache.driver' => 'array',
+        ]),
+        new ProjectPaths(),
+    ), $clock, new CacheOperations());
+
+    return new PasswordResetBroker(
+        authConfig: $authConfig,
+        userProviderResolver: new UserProviderResolver($authConfig, $container),
+        userPersisterResolver: new UserPersisterResolver($authConfig, $container),
+        passwordResetTokenRepository: PasswordResetTokenTable::repository(
+            $connection,
+            new PgSqlQueryBuilderFactory($connection),
+        ),
+        resetLinkNotifier: new class () implements ResetLinkNotifierInterface
+        {
+            public function send(
+                CanResetPasswordInterface $user,
+                string $token,
+            ): void {}
+        },
+        passwordHasher: new BcryptPasswordHasher(cost: 4),
+        rateLimiter: new RateLimiter($cache, $clock),
+        eventDispatcher: new FakeEventDispatcher(),
+        clock: $clock,
+    );
+}
+
+it('rejects a reset when only a stale replica still holds the token', function (): void {
+    $broker = brokerBehindStaleReplica('stale-token');
+
+    $status = $broker->reset(['identifier' => 7], 'stale-token', 'new-password');
+
+    expect($status)->toBe(ResetStatus::InvalidToken);
+});
+
+it('reports a token invalid when only a stale replica still holds it', function (): void {
+    $broker = brokerBehindStaleReplica('stale-token');
+
+    expect($broker->tokenIsValid(['identifier' => 7], 'stale-token'))->toBeFalse();
+});
+
 it('stores the hash of the sent token and redeems it once', function (): void {
     $sent = $this->broker->sendResetLink(['identifier' => 7]);
     $stored = $this->connection->rows();
@@ -96,7 +164,7 @@ it('stores the hash of the sent token and redeems it once', function (): void {
         ->and(password_verify('new-password', $this->user->getAuthPassword()))->toBeTrue()
         ->and($this->persister->wasPersisted($this->user))->toBeTrue()
         ->and($replayed)->toBe(ResetStatus::InvalidToken)
-        ->and($this->connection->rows())->toBe([]);
+        ->and($this->connection->rows())->toBeEmpty();
 });
 
 it('checks a stored token without deleting its row', function (): void {

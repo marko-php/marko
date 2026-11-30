@@ -650,12 +650,121 @@ it('passes the route query allowlist to lookup and store', function (): void {
         ->and($cache->storedPolicy?->queryParams)->toBe(['page', 'sort']);
 });
 
+it('does not store a response that varies on a header the request carries', function (): void {
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('index')),
+        makeMiddlewareContainer(),
+    );
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ORIGIN' => 'https://a.test'],
+    );
+
+    $response = $middleware->handle($request, fn () => makeMiddlewareResponse(headers: ['Vary' => 'Origin']));
+
+    expect($cache->storedPolicy)->toBeNull()
+        ->and($response->body())->toBe('body');
+});
+
+it('never stores a response that varies on every header', function (): void {
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('index')),
+        makeMiddlewareContainer(),
+    );
+
+    $middleware->handle(
+        makeMiddlewareRequest(uri: '/products'),
+        fn () => makeMiddlewareResponse(headers: ['Vary' => '*']),
+    );
+
+    expect($cache->storedPolicy)->toBeNull();
+});
+
+it('still stores a response that varies only on Accept-Encoding', function (): void {
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('index')),
+        makeMiddlewareContainer(),
+    );
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
+    );
+
+    $middleware->handle($request, fn () => makeMiddlewareResponse(headers: ['Vary' => 'Accept-Encoding']));
+
+    expect($cache->storedPolicy)->not->toBeNull();
+});
+
+it('does not serve a cached page to a request with an undeclared query parameter', function (): void {
+    $cache = new FakePageCache();
+    $cache->lookupResult = makeMiddlewareResponse(body: 'cached');
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('indexWithQuery')),
+        makeMiddlewareContainer(),
+    );
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?evil=1'],
+        query: ['evil' => '1'],
+    );
+
+    $response = $middleware->handle($request, fn () => makeMiddlewareResponse(body: 'fresh'));
+
+    expect($response->body())->toBe('fresh')
+        ->and($cache->lookupCount)->toBe(0)
+        ->and($cache->storedPolicy)->toBeNull();
+});
+
+it('still caches a request whose query parameters are all declared', function (): void {
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('indexWithQuery')),
+        makeMiddlewareContainer(),
+    );
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
+        query: ['page' => '2'],
+    );
+
+    $middleware->handle($request, fn () => makeMiddlewareResponse());
+
+    expect($cache->lookupCount)->toBe(1)
+        ->and($cache->storedPolicy)->not->toBeNull();
+});
+
+it('bypasses the cache for a raw query pair PHP drops', function (string $uri): void {
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware(
+        $cache,
+        makeMiddlewareChecker(makeMatcherForController('indexWithQuery')),
+        makeMiddlewareContainer(),
+    );
+    parse_str((string) substr((string) strstr($uri, '?'), 1), $query);
+    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri], query: $query);
+
+    $middleware->handle($request, fn () => makeMiddlewareResponse());
+
+    expect($cache->lookupCount)->toBe(0)
+        ->and($cache->storedPolicy)->toBeNull();
+})->with([
+    'empty name' => ['/page?=payload'],
+    'empty query' => ['/page?'],
+    'trailing ampersand' => ['/page?page=2&'],
+    'encoded space name' => ['/page?%20=payload'],
+    'plus name' => ['/page?+=payload'],
+]);
+
 it('passes an empty query allowlist when the route lists no query parameters', function (): void {
     $checker = makeMiddlewareChecker(makeMatcherForController('index'));
     $cache = new FakePageCache();
     $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
 
-    $middleware->handle(makeMiddlewareRequest(uri: '/products?x=1'), fn () => makeMiddlewareResponse());
+    $middleware->handle(makeMiddlewareRequest(uri: '/products'), fn () => makeMiddlewareResponse());
 
     expect($cache->lookupQueryParams)->toBe([])
         ->and($cache->storedPolicy?->queryParams)->toBe([]);

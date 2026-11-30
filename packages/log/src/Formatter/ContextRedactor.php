@@ -21,12 +21,34 @@ readonly class ContextRedactor
         'secret',
         'api_key',
         'authorization',
+        'cookie',
+    ];
+
+    /**
+     * Credential words that also match inside longer keys (access_token, clientSecret, X-Api-Key), but
+     * only while the configured key list names them.
+     */
+    private const array CREDENTIAL_WORDS = [
+        'password',
+        'token',
+        'secret',
+        'apikey',
+        'authorization',
+        'cookie',
     ];
 
     /** @var array<string, true> */
     private array $keys;
 
+    /** @var list<string> */
+    private array $credentialWords;
+
     /**
+     * Matching ignores case and separators ('-', '_', ' '), so rememberToken, remember_token and
+     * Remember-Token are one key. A configured key matches a context key of the same name; a configured
+     * credential word (password, token, secret, api_key, authorization, cookie) also matches any key
+     * that contains it. Over-redaction is accepted: a key such as token_count is redacted too.
+     *
      * @param list<string> $keys Context keys (case-insensitive, at any depth) whose values are replaced with [redacted]
      */
     public function __construct(
@@ -35,10 +57,11 @@ readonly class ContextRedactor
         $normalized = [];
 
         foreach ($keys as $key) {
-            $normalized[strtolower($key)] = true;
+            $normalized[$this->normalizeKey($key)] = true;
         }
 
         $this->keys = $normalized;
+        $this->credentialWords = array_values(array_intersect(self::CREDENTIAL_WORDS, array_keys($normalized)));
     }
 
     /**
@@ -63,6 +86,24 @@ readonly class ContextRedactor
         );
     }
 
+    private function isSensitive(
+        string $key,
+    ): bool {
+        $normalized = $this->normalizeKey($key);
+
+        return isset($this->keys[$normalized])
+            || array_any(
+                $this->credentialWords,
+                fn (string $word): bool => str_contains($normalized, $word),
+            );
+    }
+
+    private function normalizeKey(
+        string $key,
+    ): string {
+        return (string) preg_replace('/[\s_-]+/', '', strtolower($key));
+    }
+
     /**
      * @param array<array-key, mixed> $values
      * @return array<array-key, mixed>
@@ -73,7 +114,7 @@ readonly class ContextRedactor
         foreach ($values as $key => $value) {
             if (
                 is_string($key)
-                && isset($this->keys[strtolower($key)])
+                && $this->isSensitive($key)
             ) {
                 $values[$key] = self::REDACTED;
             } elseif (is_array($value)) {

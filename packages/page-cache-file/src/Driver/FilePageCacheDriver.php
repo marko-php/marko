@@ -25,11 +25,15 @@ use SplFileInfo;
  * ({path}/tags/{tag-hash}/{page-hash}), so tagging a page is a single file create
  * with no shared index to read, rewrite or lock. The variants of each URL path are
  * tracked the same way under {path}/variants/{path-hash}/ to enforce
- * page-cache.max_variants_per_path.
+ * page-cache.max_variants_per_path, except that each variant marker's mtime records
+ * the page's expiry so expired variants can be swept without reading the page.
  */
 readonly class FilePageCacheDriver implements PageCacheInterface
 {
     private const string HASH_PATTERN = '/^[0-9a-f]{32}$/';
+
+    /** Marker mtime recorded for entries without an expiry (2100-01-01). */
+    private const int NEVER_EXPIRES = 4102444800;
 
     public function __construct(
         private PageCacheConfig $pageCache,
@@ -104,19 +108,20 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         $key = CacheKey::fromRequest($request, $policy->queryParams);
         $hash = $key->hash();
 
-        if (!$this->claimVariant($key->path, $hash)) {
-            return $response;
-        }
-
         $ttl = $policy->ttl > 0 ? $policy->ttl : $this->pageCache->defaultTtl();
         $now = $this->clock->now()->getTimestamp();
+        $expiresAt = $ttl > 0 ? $now + $ttl : null;
+
+        if (!$this->claimVariant($key->path, $hash, $expiresAt)) {
+            return $response;
+        }
 
         $data = [
             'status_code' => $response->statusCode(),
             'body' => $response->body(),
             'headers' => $response->headers(),
             'tags' => $policy->tags,
-            'expires_at' => $ttl > 0 ? $now + $ttl : null,
+            'expires_at' => $expiresAt,
             'created_at' => $now,
         ];
 
@@ -136,14 +141,17 @@ readonly class FilePageCacheDriver implements PageCacheInterface
      * Record the page as a variant of its path, refusing it when the path already holds
      * page-cache.max_variants_per_path other entries.
      *
-     * Markers whose page file is gone (expired, purged) are swept before refusing, so the
-     * limit counts live entries. Concurrent stores may briefly overshoot the limit.
+     * Expired entries (page file and marker) and markers whose page file is gone are swept
+     * before refusing, so the limit counts live entries only. An existing variant is refreshed
+     * by re-recording its expiry as the marker's mtime. Concurrent stores may briefly overshoot
+     * the limit.
      *
      * @throws ConfigNotFoundException|PageCacheException
      */
     private function claimVariant(
         string $path,
         string $hash,
+        ?int $expiresAt,
     ): bool {
         $max = $this->pageCache->maxVariantsPerPath();
 
@@ -155,6 +163,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         $marker = $variantDir . '/' . $hash;
 
         if (file_exists($marker)) {
+            touch($marker, $expiresAt ?? self::NEVER_EXPIRES);
+
             return true;
         }
 
@@ -168,14 +178,14 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             return false;
         }
 
-        touch($marker);
+        touch($marker, $expiresAt ?? self::NEVER_EXPIRES);
 
         return true;
     }
 
     /**
-     * Count variant markers in a directory, stopping at $max. With $sweep, markers whose page
-     * file no longer exists are deleted instead of counted.
+     * Count variant markers in a directory, stopping at $max. With $sweep, expired entries and
+     * markers whose page file no longer exists are deleted instead of counted.
      *
      * @throws ConfigNotFoundException
      */
@@ -190,10 +200,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             /** @var SplFileInfo $marker */
             if (
                 $sweep
-                && !file_exists($this->pagePath($marker->getFilename()))
+                && !$this->isLiveVariant($marker)
             ) {
-                @unlink($marker->getPathname());
-
                 continue;
             }
 
@@ -203,6 +211,83 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         }
 
         return $count;
+    }
+
+    /**
+     * Decide whether a variant marker still stands for a live page, deleting the marker (and the
+     * page, when it is expired or unreadable) otherwise.
+     *
+     * A marker's mtime records the page's expiry, so a marker dated in the future is live without
+     * reading the page. A marker dated in the past is either really expired or was written before
+     * expiry tracking (its mtime is then its creation time), so the page is read to tell which.
+     *
+     * @throws ConfigNotFoundException
+     */
+    private function isLiveVariant(
+        SplFileInfo $marker,
+    ): bool {
+        $hash = $marker->getFilename();
+        $pagePath = $this->pagePath($hash);
+
+        if (
+            preg_match(self::HASH_PATTERN, $hash) !== 1
+            || !file_exists($pagePath)
+        ) {
+            @unlink($marker->getPathname());
+
+            return false;
+        }
+
+        $now = $this->clock->now()->getTimestamp();
+
+        if ($marker->getMTime() >= $now) {
+            return true;
+        }
+
+        $expiresAt = $this->readExpiry($pagePath);
+
+        if (
+            $expiresAt !== false
+            && (
+                $expiresAt === null
+                || $expiresAt >= $now
+            )
+        ) {
+            touch($marker->getPathname(), $expiresAt ?? self::NEVER_EXPIRES);
+
+            return true;
+        }
+
+        @unlink($pagePath);
+        @unlink($marker->getPathname());
+
+        return false;
+    }
+
+    /**
+     * The expiry timestamp stored in a page file, null when it never expires, false when the file
+     * is unreadable or malformed.
+     */
+    private function readExpiry(
+        string $pagePath,
+    ): int|false|null {
+        $content = @file_get_contents($pagePath);
+        $data = $content === false
+            ? false
+            : unserialize($content, ['allowed_classes' => false]);
+
+        if (
+            !is_array($data)
+            || !array_key_exists('expires_at', $data)
+            || !(
+                $data['expires_at'] === null
+                || is_int($data['expires_at'])
+            )
+        ) {
+            return false;
+        }
+
+        return $data['expires_at'];
     }
 
     /**

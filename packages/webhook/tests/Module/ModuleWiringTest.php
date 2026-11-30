@@ -39,6 +39,7 @@ function webhookModuleContainer(
         'webhook.retry_delay' => 60,
         'webhook.timestamp_tolerance' => 300,
         'webhook.max_body_bytes' => 1048576,
+        'webhook.max_response_bytes' => 65536,
         'webhook.replay_protection' => $replayProtection,
     ]));
     $container->instance(ClockInterface::class, new FakeClock('@1767268800'));
