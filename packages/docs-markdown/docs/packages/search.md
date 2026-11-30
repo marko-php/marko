@@ -173,6 +173,8 @@ The search query is matched literally: `%`, `_` and the escape character `!` are
 
 The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-page count is clamped to between 1 and `max_per_page`, and `SearchResult::$perPage` reports the clamped value.
 
+A page whose row offset, `(page - 1) * perPage`, is greater than `max_offset` (default 10000) throws `SearchException::pageBeyondMaxOffset()` before any SQL runs, because deep pages force the database to scan and discard every row before the page. Narrow the search with a more specific query or filters, or raise `max_offset`.
+
 ## Configuration
 
 `config/search.php`:
@@ -181,8 +183,13 @@ The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-p
 return [
     // DatabaseSearchDriver clamps SearchCriteria::$perPage to between 1 and this value.
     'max_per_page' => 100,
+
+    // The largest row offset ((page - 1) * perPage) a search may request.
+    'max_offset' => 10000,
 ];
 ```
+
+Your app's `config/search.php` is merged over this default, so set `max_offset` there only to change it.
 
 ## Customization
 
@@ -253,6 +260,7 @@ public function getSelectableFields(): array;   // SelectableInterface
 use Marko\Search\Config\SearchConfig;
 
 public function maxPerPage(): int;                 // search.max_per_page
+public function maxOffset(): int;                  // search.max_offset
 public function clampPerPage(int $requested): int; // between 1 and maxPerPage()
 ```
 
@@ -345,4 +353,4 @@ The driver uses `LIKE`, so searchable fields must be text columns; PostgreSQL ha
 
 | Exception | Description |
 |-----------|-------------|
-| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier or sort direction, a filter on a column that is not filterable, a sort by a column that is not sortable, and a page below 1 |
+| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier or sort direction, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, and a page beyond `search.max_offset` (`pageBeyondMaxOffset()`) |

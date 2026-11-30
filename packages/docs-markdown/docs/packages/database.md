@@ -572,7 +572,7 @@ public ?string $refreshToken = null;
 composer require marko/encryption-openssl
 ```
 
-- **Any PHP type.** The property is converted by its normal cast first (an `array` becomes JSON, an enum its backing value, a datetime its database-timezone string), then the string is encrypted. Reads decrypt first, then convert. `#[Encrypted]` cannot be combined with `#[Cast]` on the same property (`EntityException`).
+- **Any PHP type.** The property is converted by its normal cast first (an `array` becomes JSON, an enum its backing value, a datetime its database-timezone string), then the string is encrypted. Reads decrypt first, then convert. `#[Encrypted]` cannot be combined with `#[Cast]` on the same property (`EntityException`). If a decrypted value is not valid JSON when it is hydrated into an `array` property, the `EntityException` (`invalidJsonFromDatabase()`) never shows the value, because it may be the plaintext of an encrypted column. It reports the value's type and, for strings, its byte length.
 - **Schema.** The column is always `text`, whatever the PHP type. Declaring any other `type:` throws `EntityException`.
 - **Loud setup errors.** `#[Encrypted]` without `marko/encryption` installed, or without an `EncryptorInterface` binding, throws `EntityException` when the entity metadata is parsed --- not on the first save.
 - **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
@@ -1958,6 +1958,8 @@ Run db:migrate in development to generate a migration, then commit and deploy it
 Generated migration files are named `{YmdHis}_{operation}_{table}.php`, with the timestamp read from the injected `ClockInterface`. When one run generates several files, each one is a second later than the previous, so they apply in dependency order.
 
 Each statement is written as a single-quoted PHP string, `$this->execute($connection, '...');`, with quotes and backslashes escaped, so no table, column or index name read from the database can end the string and add PHP to the file. A name that holds a control character (a newline, tab, NUL or similar) is never a real schema name, so generation refuses it with a `MigrationException` naming the identifier and writes no files. Rename the object in the database and run `db:migrate` again.
+
+A table name is also part of the migration file name, so a created, dropped or altered table whose name contains `/` or `\` throws `MigrationException::pathCharacterInTableName()`, and one containing `..` throws `MigrationException::parentSegmentInTableName()`. Nothing is written. Rename the table in the database and generate again.
 
 ### Destructive Changes
 

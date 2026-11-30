@@ -12,6 +12,12 @@ it('reads max_per_page from the search config', function (): void {
     expect($config->maxPerPage())->toBe(25);
 });
 
+it('reads max_offset from the search config', function (): void {
+    $config = new SearchConfig(new FakeConfigRepository(['search.max_offset' => 500]));
+
+    expect($config->maxOffset())->toBe(500);
+})->issue(419);
+
 it('clamps a requested per-page value to between 1 and max_per_page', function (): void {
     $config = new SearchConfig(new FakeConfigRepository(['search.max_per_page' => 25]));
 

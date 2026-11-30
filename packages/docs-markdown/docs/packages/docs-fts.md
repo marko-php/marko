@@ -38,7 +38,7 @@ $results = $search->search(new DocsQuery('routing middleware', limit: 10));
 
 ## API
 
-Implements the full `DocsSearchInterface`: `search()` (BM25-ranked `DocsResult` list with highlighted excerpts), `getPage()`, `listNav()`, and `driverName()` (`fts`). Throws `DocsException` when the SQLite file is missing or the source has zero pages.
+Implements the full `DocsSearchInterface`: `search()` (BM25-ranked `DocsResult` list with highlighted excerpts), `getPage()`, `listNav()`, and `driverName()` (`fts`). `search()` clamps the query limit to `DocsQuery::MIN_LIMIT` (1) through `DocsQuery::MAX_LIMIT` (50), and `FtsQueryBuilder::MAX_TERMS` (32) caps the number of OR terms built from a query. Throws `DocsException` when the SQLite file is missing or the source has zero pages.
 
 ## Related Packages
 

@@ -34,4 +34,23 @@ class FailedJobNotStoredException extends QueueException
             previous: $storageError,
         );
     }
+
+    public static function undecodablePayloadNotStored(
+        string $jobId,
+        string $queue,
+        Throwable $reason,
+        Throwable $storageError,
+    ): self {
+        return new self(
+            message: "Undecodable payload of job $jobId on queue '$queue' could not be stored in the failed-job"
+                . ' repository.',
+            context: 'The payload could not be verified or decoded: ' . $reason->getMessage()
+                . ' Storing it as failed then threw ' . $storageError::class . ': ' . $storageError->getMessage()
+                . '. The payload was not deleted from its queue, so it is handled again once its reservation'
+                . ' expires (queue.retry_after).',
+            suggestion: 'Check that the failed-job store is reachable and writable (for marko/queue-database, that'
+                . ' the failed_jobs table exists and the connection works), then restart the worker.',
+            previous: $storageError,
+        );
+    }
 }

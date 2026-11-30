@@ -97,6 +97,13 @@ class RecordingSyncFailedJobHandler implements FailedJobHandlerInterface
     ): void {
         $this->handled[] = ['job' => $job, 'queue' => $queue, 'exception' => $exception];
     }
+
+    public function handleUndecodablePayload(
+        string $jobId,
+        string $queue,
+        string $payload,
+        Throwable $reason,
+    ): void {}
 }
 
 class ContainerAwareCaptureJob extends Job implements ContainerAwareJobInterface

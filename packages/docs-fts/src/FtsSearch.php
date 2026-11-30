@@ -49,7 +49,11 @@ class FtsSearch implements DocsSearchInterface
             LIMIT :limit
         ");
         $stmt->bindValue(':q', $expression, PDO::PARAM_STR);
-        $stmt->bindValue(':limit', $query->limit, PDO::PARAM_INT);
+        $stmt->bindValue(
+            ':limit',
+            max(DocsQuery::MIN_LIMIT, min($query->limit, DocsQuery::MAX_LIMIT)),
+            PDO::PARAM_INT,
+        );
 
         try {
             $stmt->execute();

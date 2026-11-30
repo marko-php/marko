@@ -30,9 +30,14 @@ use Random\RandomException;
  *
  * Attempt counting works like DatabaseQueue: every reservation increments the attempts field of the job hash,
  * so it counts attempts started, including ones whose worker died. pop() brings the popped job's attempts up to
- * the reservations made before this one (the worker then increments it for the current run); release() stores the job the worker hands back with every piece of per-job state. A popped job
- * that has already reached a RetryPolicy limit is failed through the FailedJobHandlerInterface and deleted
+ * the reservations made before this one (the worker then increments it for the current run); release() stores
+ * the job the worker hands back with every piece of per-job state. A popped job that has already reached a RetryPolicy limit is failed through the FailedJobHandlerInterface and deleted
  * instead of being returned.
+ *
+ * A reserved job whose payload fails signature verification, or verifies but is not a JobInterface, is never
+ * unserialized: it is handed to FailedJobHandlerInterface::handleUndecodablePayload() and deleted, and the pop goes
+ * on to the next job. An empty signing key is a configuration error: pop() throws SerializationException before
+ * reserving anything.
  *
  * Blocking pop: when the caller can block (the Worker passes true only for a single queue) and
  * queue-redis.block_for is above 0, an empty pop waits on the queue's notify list with BLPOP for up to block_for
@@ -245,40 +250,72 @@ class RedisQueue implements QueueInterface
     /**
      * Reserve the next ready job, or return null when none is ready.
      *
-     * @throws RedisConnectionException|SerializationException
+     * @throws FailedJobNotStoredException|RedisConnectionException|SerializationException
      */
     private function reserveNext(
         string $queueName,
     ): ?JobInterface {
-        $now = $this->now();
+        while (true) {
+            // An empty signing key is a configuration error: throw before reserving anything. After this probe,
+            // any SerializationException from verifyAndUnwrap() is a problem with the payload itself.
+            $this->jobEnvelope->wrap('');
 
-        /** @var array{0: string, 1: string, 2: int}|null $reserved */
-        $reserved = $this->client()->eval(
-            RedisQueueScripts::POP,
-            4,
-            $this->queueKey($queueName),
-            $this->queueKey($queueName, 'delayed'),
-            $this->queueKey($queueName, 'reserved'),
-            $this->queueKey($queueName, 'notify'),
-            $now,
-            $now + $this->queueConfig->retryAfter($queueName),
-            $this->jobKey(''),
-        );
+            $now = $this->now();
 
-        if ($reserved === null) {
-            return null;
+            /** @var array{0: string, 1: string, 2: int}|null $reserved */
+            $reserved = $this->client()->eval(
+                RedisQueueScripts::POP,
+                4,
+                $this->queueKey($queueName),
+                $this->queueKey($queueName, 'delayed'),
+                $this->queueKey($queueName, 'reserved'),
+                $this->queueKey($queueName, 'notify'),
+                $now,
+                $now + $this->queueConfig->retryAfter($queueName),
+                $this->jobKey(''),
+            );
+
+            if ($reserved === null) {
+                return null;
+            }
+
+            [$id, $payload, $attempts] = $reserved;
+
+            try {
+                $job = $this->unwrapJob($payload, (int) $attempts);
+            } catch (SerializationException $reason) {
+                $this->failedJobHandler->handleUndecodablePayload($id, $queueName, $payload, $reason);
+                $this->delete($id);
+
+                continue;
+            }
+
+            $job->setId($id);
+
+            return $job;
         }
+    }
 
-        [$id, $payload, $attempts] = $reserved;
-
-        /** @var JobInterface $job */
+    /**
+     * Verify and unserialize a stored payload, bringing its attempt count up to the given floor.
+     *
+     * @throws SerializationException
+     */
+    private function unwrapJob(
+        string $payload,
+        int $attempts,
+    ): JobInterface {
         $job = unserialize($this->jobEnvelope->verifyAndUnwrap($payload));
 
-        while ($job->attempts < (int) $attempts) {
-            $job->incrementAttempts();
+        if (!$job instanceof JobInterface) {
+            throw SerializationException::invalidJobData(
+                'the payload is not a serialized JobInterface (got ' . get_debug_type($job) . ')',
+            );
         }
 
-        $job->setId($id);
+        while ($job->attempts < $attempts) {
+            $job->incrementAttempts();
+        }
 
         return $job;
     }

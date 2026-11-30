@@ -69,6 +69,10 @@ class MigrationGenerator
 
         $this->assertSafeIdentifiers($diff);
 
+        foreach ($migrations as [, $tableName]) {
+            $this->assertSafeFileNameComponent((string) $tableName);
+        }
+
         $rendered = [];
 
         foreach ($migrations as [$action, $tableName, $migrationDiff]) {
@@ -325,6 +329,24 @@ PHP;
             if (preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
                 throw MigrationException::controlCharacterInIdentifier($name);
             }
+        }
+    }
+
+    /**
+     * Refuse a table name that would reach the migration file name holding a path separator, so the file can only
+     * ever be written inside the migrations directory.
+     *
+     * @throws MigrationException When the name contains a path separator or a parent directory segment
+     */
+    private function assertSafeFileNameComponent(
+        string $tableName,
+    ): void {
+        if (preg_match('#[/\\\\]#', $tableName) === 1) {
+            throw MigrationException::pathCharacterInTableName($tableName);
+        }
+
+        if (str_contains($tableName, '..')) {
+            throw MigrationException::parentSegmentInTableName($tableName);
         }
     }
 

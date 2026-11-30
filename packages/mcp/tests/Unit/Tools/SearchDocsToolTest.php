@@ -50,6 +50,62 @@ function makeFakeSearch(
     };
 }
 
+class CountingDocsSearch implements DocsSearchInterface
+{
+    public int $calls = 0;
+
+    public function search(
+        DocsQuery $q,
+    ): array {
+        $this->calls++;
+
+        return [];
+    }
+
+    public function getPage(
+        string $id,
+    ): DocsPage {
+        return new DocsPage(id: $id, title: '', content: '', path: '');
+    }
+
+    public function listNav(): array
+    {
+        return [];
+    }
+
+    public function driverName(): string
+    {
+        return 'counting';
+    }
+}
+
+it(
+    'rejects an out-of-range or non-integer limit in the search_docs tool without searching',
+    function (int|string $limit): void {
+        $search = new CountingDocsSearch();
+        $tool = new SearchDocsTool($search);
+
+        $response = $tool->handle(['query' => 'routing', 'limit' => $limit]);
+
+        expect($response['isError'])->toBeTrue()
+            ->and($response['content'][0]['type'])->toBe('text')
+            ->and($response['content'][0]['text'])->toStartWith('Error:')
+            ->and($search->calls)->toBe(0);
+    },
+)->with([
+    'zero' => [0],
+    'negative' => [-1],
+    'above the maximum' => [DocsQuery::MAX_LIMIT + 1],
+    'not an integer' => ['abc'],
+])->issue(419);
+
+it('declares the limit bounds in the search_docs input schema', function (): void {
+    $limit = SearchDocsTool::definition(makeFakeSearch())->inputSchema['properties']['limit'];
+
+    expect($limit['minimum'])->toBe(DocsQuery::MIN_LIMIT)
+        ->and($limit['maximum'])->toBe(DocsQuery::MAX_LIMIT);
+})->issue(419);
+
 it('is registered with the MCP server under name search_docs', function (): void {
     $in = fopen('php://memory', 'w+');
     $out = fopen('php://memory', 'w+');
