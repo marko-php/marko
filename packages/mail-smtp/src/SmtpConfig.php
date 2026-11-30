@@ -46,8 +46,8 @@ readonly class SmtpConfig
     }
 
     /**
-     * The encryption mode: 'ssl' (implicit TLS), 'tls' (STARTTLS) or 'none'. Matching is exact and
-     * case-sensitive; any other value throws rather than silently falling back to plain text.
+     * The encryption mode: 'ssl' (implicit TLS), 'tls' (STARTTLS) or 'none'. Matching is case-insensitive and
+     * the value is returned in lower case; any other value throws rather than silently falling back to plain text.
      *
      * @throws MailException
      */
@@ -61,11 +61,13 @@ readonly class SmtpConfig
 
         $encryption = $config['encryption'];
 
-        if (!in_array($encryption, self::ENCRYPTION_MODES, true)) {
+        $normalized = is_string($encryption) ? strtolower($encryption) : $encryption;
+
+        if (!in_array($normalized, self::ENCRYPTION_MODES, true)) {
             throw MailException::invalidSmtpValue('encryption', $encryption, self::ENCRYPTION_MODES);
         }
 
-        return $encryption;
+        return $normalized;
     }
 
     /**

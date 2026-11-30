@@ -556,7 +556,7 @@
         "marko/debugbar": "self.version",
         "nyholm/psr7": "^1.8",
         "pestphp/pest": "^4.3",
-        "php-amqplib/php-amqplib": "^3.0",
+        "php-amqplib/php-amqplib": "^3.7",
         "predis/predis": "^2.0",
         "rector/rector": "^2.3",
         "slevomat/coding-standard": "^8.26",

@@ -44,7 +44,7 @@ return [
 |---|---|---|
 | `host` | `localhost` | SMTP server hostname |
 | `port` | `587` | SMTP server port |
-| `encryption` | `tls` | Encryption method --- exactly `tls` (STARTTLS), `ssl` (implicit TLS), or `none` for plaintext. Case-sensitive; any other value, including `null`, throws a `MailException` |
+| `encryption` | `tls` | Encryption method --- exactly `tls` (STARTTLS), `ssl` (implicit TLS), or `none` for plaintext. Any letter case is accepted (`TLS`, `Tls`, `tls`); any other value, including `null`, throws a `MailException` |
 | `username` | `null` | SMTP authentication username |
 | `password` | `null` | SMTP authentication password |
 | `auth_mode` | `login` | Authentication mode --- `login` or `plain` (any case). An unknown mode throws a `MailException` |
@@ -61,7 +61,7 @@ Using `ssl` against a STARTTLS port, or `tls` against an implicit-TLS port, fail
 
 ### Upgrade note
 
-`encryption` must now be exactly `ssl`, `tls` or `none`. Other values (`TLS`, `starttls`, `smtps`, an empty string, `null`, `true`) used to connect in plaintext and still authenticate; they now throw a `MailException` at boot. Use `none` for plaintext. An unknown `auth_mode` also throws instead of skipping authentication.
+`encryption` must now be `ssl`, `tls` or `none` (in any letter case). Other values (`starttls`, `smtps`, an empty string, `null`, `true`) used to connect in plaintext and still authenticate; they now throw a `MailException` at boot. Use `none` for plaintext. An unknown `auth_mode` also throws instead of skipping authentication.
 
 ## Usage
 

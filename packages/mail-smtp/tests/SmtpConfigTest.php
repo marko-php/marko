@@ -150,7 +150,8 @@ it(
             ->and($exception->getSuggestion())->toContain('none');
     },
 )->with([
-    'uppercase' => ['TLS', "'TLS'"],
+    'mixed case unknown' => ['StartTLS', "'StartTLS'"],
+    'uppercase unknown' => ['SMTPS', "'SMTPS'"],
     'starttls' => ['starttls', "'starttls'"],
     'smtps' => ['smtps', "'smtps'"],
     'empty string' => ['', "''"],
@@ -192,3 +193,16 @@ it('accepts login and plain auth modes in any case', function (string $authMode)
 
     expect((new SmtpConfig(new MailConfig($configRepo)))->authMode())->toBe($authMode);
 })->with(['login', 'plain', 'LOGIN', 'Plain']);
+
+it('accepts an encryption setting in upper case', function (string $encryption, string $expected): void {
+    $configRepo = new FakeConfigRepository([
+        'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => $encryption, 'timeout' => 30, 'auth_mode' => 'login'],
+    ]);
+
+    expect((new SmtpConfig(new MailConfig($configRepo)))->encryption())->toBe($expected);
+})->with([
+    'TLS' => ['TLS', 'tls'],
+    'Tls' => ['Tls', 'tls'],
+    'SSL' => ['SSL', 'ssl'],
+    'NONE' => ['NONE', 'none'],
+]);
