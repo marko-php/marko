@@ -99,6 +99,14 @@ function makeDebugbar(
     );
 }
 
+function startDebugbarCapture(
+    Debugbar $debugbar,
+): Debugbar {
+    (new ReflectionProperty(Debugbar::class, 'capturing'))->setValue($debugbar, true);
+
+    return $debugbar;
+}
+
 function makeProfilerController(
     ConfigRepositoryInterface $config,
     DebugbarStorage $storage,
@@ -112,7 +120,7 @@ function makeProfilerController(
 }
 
 test('debugbar injects itself before the closing body tag', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $debugbar->addMessage('Loaded dashboard');
 
     $html = '<!doctype html><html><body><main>Dashboard</main></body></html>';
@@ -196,7 +204,7 @@ test('debugbar does not collect or inject when disabled', function (): void {
 });
 
 test('debugbar helper writes messages to the current instance', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
 
     debugbar('Payment attempted', 'warning', ['invoice' => 123]);
 
@@ -207,7 +215,7 @@ test('debugbar helper writes messages to the current instance', function (): voi
 });
 
 test('debugbar records custom measures', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
 
     $result = $debugbar->measure('expensive work', static fn (): string => 'done');
 
@@ -218,7 +226,7 @@ test('debugbar records custom measures', function (): void {
 });
 
 test('debugbar records database queries', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $debugbar->recordQuery(
         type: 'query',
         sql: 'select * from users where id = ?',
@@ -239,7 +247,7 @@ test('debugbar records database queries', function (): void {
 test('debugbar masks secret-looking query bindings in the toolbar and the stored profile', function (): void {
     $sessionId = str_repeat('9f2c', 10);
     $storage = null;
-    $debugbar = makeDebugbar([], $storage);
+    $debugbar = startDebugbarCapture(makeDebugbar([], $storage));
     $debugbar->recordQuery(
         type: 'query',
         sql: 'SELECT payload FROM sessions WHERE id = ?',
@@ -265,7 +273,9 @@ test('debugbar omits query bindings from collected data when with_bindings is no
             'collectors' => ['database' => true],
         ],
     ]);
-    $debugbar = new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])));
+    $debugbar = startDebugbarCapture(
+        new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local']))),
+    );
     $debugbar->recordQuery(
         type: 'query',
         sql: 'select * from users where name = ?',
@@ -279,7 +289,7 @@ test('debugbar omits query bindings from collected data when with_bindings is no
 });
 
 test('database plugin records query and execute calls', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $plugin = new DatabaseConnectionPlugin($debugbar);
 
     $plugin->beforeQuery('select * from users', []);
@@ -297,7 +307,7 @@ test('database plugin records query and execute calls', function (): void {
 });
 
 test('debugbar records logs', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $debugbar->recordLog('warning', 'Cache miss', ['key' => 'users']);
 
     $dataset = $debugbar->collect();
@@ -308,7 +318,7 @@ test('debugbar records logs', function (): void {
 });
 
 test('view plugin records latte and view renders', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $plugin = new ViewPlugin($debugbar);
     $response = Response::html('<h1>Dashboard</h1>');
 
@@ -328,7 +338,7 @@ test('view plugin records latte and view renders', function (): void {
 
 test('profiler controller renders stored requests and json snapshots', function (): void {
     $storage = null;
-    $debugbar = makeDebugbar([], $storage);
+    $debugbar = startDebugbarCapture(makeDebugbar([], $storage));
     $debugbar->addMessage('Stored request');
     $debugbar->inject('<html><body>Page</body></html>');
 
@@ -351,7 +361,7 @@ test('profiler controller renders stored requests and json snapshots', function 
 });
 
 test('logger plugin records log calls and convenience level calls', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $plugin = new LoggerPlugin($debugbar);
 
     $plugin->afterLog(null, LogLevel::Error, 'Payment failed', ['invoice' => 123]);
@@ -457,7 +467,7 @@ test('debugbar masks sensitive query parameters and the request uri', function (
 });
 
 test('debugbar masks sensitive keys in message and log context', function (): void {
-    $debugbar = makeDebugbar();
+    $debugbar = startDebugbarCapture(makeDebugbar());
     $debugbar->addMessage('Login', 'info', ['user' => 'ada', 'password' => 'hunter2']);
     $debugbar->recordLog('info', 'API call', ['headers' => ['Authorization' => 'Bearer abc']]);
 

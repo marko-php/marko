@@ -59,7 +59,7 @@ marko devai:update
 
 ### Global intelephense install
 
-Claude Code's PHP language server needs [intelephense](https://intelephense.com). When it is not on `PATH`, `devai:install` installs one exact, pinned release (`IntelephenseEnsurer::VERSION`) with `npm install -g intelephense@<version>` — never whatever is latest. Because a global install changes your machine outside the project, an interactive run asks first; answering no skips it and prints the command to run later. `--yes` accepts without asking, and a non-interactive run (`--no-interaction`, CI, no TTY) installs without a prompt. `--skip-lsp-deps` skips it entirely.
+Claude Code's PHP language server needs [intelephense](https://intelephense.com). When it is not on `PATH`, `devai:install` installs one exact, pinned release (`IntelephenseEnsurer::VERSION`) with `npm install -g intelephense@<version>` — never whatever is latest. Because a global install changes your machine outside the project, an interactive run asks first; answering no skips it and prints the command to run later. A non-interactive run (`--no-interaction`, CI, no TTY) without `--yes` skips the install and prints the `npm install -g` command to run yourself. `--yes` installs without asking, interactive or not. `--skip-lsp-deps` skips it entirely.
 
 ### Options for `devai:update`
 
@@ -68,7 +68,7 @@ Claude Code's PHP language server needs [intelephense](https://intelephense.com)
 | `--skip-lsp-deps` | Skip installing the intelephense LSP dependency (Claude Code) |
 | `--yes` | Install the pinned intelephense globally without asking first (Claude Code) |
 
-`devai:update` asks before the global npm install when the session is interactive. Without a terminal (`--no-interaction`, CI, no TTY) and without `--yes`, it skips the install and prints the `npm install -g` command to run yourself. This differs from `devai:install`, which installs without asking in a non-interactive run.
+`devai:update` asks before the global npm install when the session is interactive. Without a terminal (`--no-interaction`, CI, no TTY) and without `--yes`, it skips the install and prints the `npm install -g` command to run yourself. `devai:update` behaves the same as `devai:install`.
 
 ## Configuration
 

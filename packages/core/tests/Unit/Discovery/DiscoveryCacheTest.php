@@ -129,7 +129,7 @@ describe('DiscoveryCache', function (): void {
 
             $content = (string) file_get_contents($path);
             expect($content)->toStartWith('<?php')
-                ->and($content)->toContain('return ');
+                ->toContain('return ');
         },
     );
 
@@ -459,7 +459,7 @@ describe('DiscoveryCache', function (): void {
 
             expect($exception)->not->toBeNull()
                 ->and($exception->getSuggestion())->toContain($path)
-                ->and($exception->getSuggestion())->toContain('discovery:clear');
+                ->toContain('discovery:clear');
         },
     );
 
@@ -485,7 +485,7 @@ describe('DiscoveryCache', function (): void {
         $exception = DiscoveryCacheException::notWritable('/x/discovery.php', 'Permission denied');
 
         expect($exception->getContext())->toContain('/x/discovery.php')
-            ->and($exception->getContext())->toContain('Permission denied');
+            ->toContain('Permission denied');
     });
 
     it('keeps the notWritable context unchanged when no reason is given', function (): void {
@@ -671,6 +671,66 @@ describe('DiscoveryCache', function (): void {
             }
         };
 
-        expect($cache->load()['preferences'])->toBe([]);
+        expect($cache->load()['preferences'])->toBeEmpty();
+    });
+
+    it('writes the discovery cache temp file with owner only permissions under a permissive umask', function (): void {
+        $cache = new class (new ProjectPaths($this->tmpDir), new DiscoveryEnvironment()) extends DiscoveryCache
+        {
+            public int $modeAfterWrite = -1;
+
+            public int $umaskDuringWrite = -1;
+
+            protected function writeTempFile(
+                string $tmp,
+                string $content,
+            ): int|false {
+                $written = parent::writeTempFile($tmp, $content);
+                clearstatcache(true, $tmp);
+                $this->modeAfterWrite = fileperms($tmp) & 0777;
+                $this->umaskDuringWrite = umask();
+
+                return $written;
+            }
+        };
+        $_ENV['DISCOVERY_CACHE_PATH'] = $this->tmpDir . '/discovery.php';
+        $previousUmask = umask(0);
+
+        try {
+            $cache->write(emptyPayload());
+            $umaskAfterWrite = umask();
+        } finally {
+            umask($previousUmask);
+        }
+
+        expect($cache->modeAfterWrite)->toBe(0600)
+            ->and($cache->umaskDuringWrite)->toBe(0077)
+            ->and($umaskAfterWrite)->toBe(0);
+    });
+
+    it('restores the process umask when the temp file write fails', function (): void {
+        $cache = new class (new ProjectPaths($this->tmpDir), new DiscoveryEnvironment()) extends DiscoveryCache
+        {
+            protected function writeTempFile(
+                string $tmp,
+                string $content,
+            ): int|false {
+                return false;
+            }
+        };
+        $_ENV['DISCOVERY_CACHE_PATH'] = $this->tmpDir . '/discovery.php';
+        $previousUmask = umask(0);
+        $exception = null;
+
+        try {
+            $cache->write(emptyPayload());
+        } catch (DiscoveryCacheException $e) {
+            $exception = $e;
+        } finally {
+            $umaskAfterWrite = umask($previousUmask);
+        }
+
+        expect($exception)->toBeInstanceOf(DiscoveryCacheException::class)
+            ->and($umaskAfterWrite)->toBe(0);
     });
 });

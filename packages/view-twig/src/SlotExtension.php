@@ -28,7 +28,13 @@ class SlotExtension extends AbstractExtension
                 static function (array $context, string $name): string {
                     $slots = $context['slots'] ?? null;
 
-                    return Slot::render(is_array($slots) ? $slots : null, $name);
+                    $nonce = $context[Slot::NONCE_VARIABLE] ?? null;
+
+                    return Slot::render(
+                        is_array($slots) ? $slots : null,
+                        $name,
+                        is_string($nonce) ? $nonce : null,
+                    );
                 },
                 ['needs_context' => true, 'is_safe' => ['html']],
             ),

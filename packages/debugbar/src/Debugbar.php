@@ -139,6 +139,16 @@ class Debugbar
     }
 
     /**
+     * Records are kept only while enabled and a request capture is active, so a
+     * long-running process that never started a capture accumulates nothing.
+     */
+    private function isRecording(): bool
+    {
+        return $this->capturing
+            && $this->isEnabled();
+    }
+
+    /**
      * True when debugbar.enabled is on and the app is not in production (unless
      * debugbar.allow_production explicitly permits it).
      */
@@ -179,7 +189,7 @@ class Debugbar
         string $level = 'info',
         array $context = [],
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -235,7 +245,7 @@ class Debugbar
     public function startMeasure(
         string $name,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -282,7 +292,7 @@ class Debugbar
         float $durationMs,
         int $rows,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -297,7 +307,7 @@ class Debugbar
         string $message,
         array $context = [],
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -315,7 +325,7 @@ class Debugbar
         float $durationMs,
         int $outputSize,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
