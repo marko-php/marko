@@ -162,6 +162,8 @@ The **Integration** job in `.github/workflows/ci.yml` runs `composer test:integr
 
 The required checks on `develop` are `Tests`, `Lint` and `Static analysis`. Whether `Integration` becomes a required check is a maintainer decision, tracked in #226.
 
+The `Tests (PHP 8.6)` job runs `composer test` on PHP 8.6. It is not a required status check, but like `Integration` a red run blocks the merge. It installs with the php platform requirement ignored (`--ignore-platform-req=php+`), because no paratest release supports PHPUnit 12 on PHP 8.6, and with imagick disabled (imagick segfaults on 8.6).
+
 ### Adding a case
 
 1. If the case needs new behaviour from the fixture, add it to `Fixture/app/integration` (a route, job, observer or entity) or to `Fixture/config`. If the case needs a package outside `INTEGRATION_MODULES`, add the package there. Don't add a second driver for an interface that is already bound: two drivers fail boot with a binding conflict.
@@ -258,7 +260,7 @@ No test may open, assert on, or depend on documentation: docs pages under `packa
 
 Docs accuracy is checked outside the test suite: `composer docs:lint` (run by the CI `Lint` job on every PR) fails when a PHP example in a README or docs page references a `Marko\...` class that does not exist; the `doc-updater` agent and PR review cover the rest.
 
-The CI `Lint` job also runs the Python unit tests for the release announcement script: `python3 -m unittest discover -s .github/scripts -p 'test_*.py'`. They cover `valid_paragraph()` in `.github/scripts/release-announce.py` (the check on the announcement text), `message()` (the Slack post, including the "The Marko Knight" display name) and `preformatted_chunks()` (splitting the changelog code boxes only between `###` sections), and live in `.github/scripts/test_release_announce.py`.
+The CI `Lint` job also runs the Python unit tests for the release announcement script: `python3 -m unittest discover -s .github/scripts -p 'test_*.py'`. They cover `valid_paragraph()` in `.github/scripts/release-announce.py` (the check on the announcement text, which also rejects links and Slack mentions), `message()` (the Slack post, including the "The Marko Knight" display name) and `preformatted_chunks()` (splitting the changelog code boxes only between `###` sections), the prompt sent to Claude (`changelog_for_prompt()` and `summarize()`, which send only the cleaned changelog as delimited data) and that the workflow grants no pull-request access, and live in `.github/scripts/test_release_announce.py`.
 
 ## Coverage Requirements
 - Minimum: 80%

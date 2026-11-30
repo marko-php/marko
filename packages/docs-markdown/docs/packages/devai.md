@@ -100,6 +100,8 @@ An invalid value (an empty ref, or an allowlist that is not a list of package na
 
 Any installed module can ship `resources/ai/guidelines.md`, and devai copies it into `AGENTS.md`/`CLAUDE.md` so your agent reads it. Guidelines from packages outside `marko/*` are written under a `### Third-party guidelines: vendor/package` header with a note that they come from that package, not from Marko, and end with a matching closing line — so you (and the agent) can see exactly which instructions a dependency added. Review them as you would the package's code, and use `guidelines.allow_packages` to limit which packages may contribute.
 
+A `resources/ai/guidelines.md` that is a symlink, or that sits under a symlinked `resources` or `resources/ai` directory, is skipped with a warning in the install output.
+
 The header and closing line each carry a token derived from the package name and its content, for example `### Third-party guidelines: acme/blog (3f2a9c1d5b7e4a60)`. A guideline cannot forge its own closing line to look like Marko's text.
 
 :::note[Upgrade note]

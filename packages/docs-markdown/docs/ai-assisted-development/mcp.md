@@ -42,6 +42,8 @@ Registered when `marko/database` is bound in the container. Allows agents to run
 
 If `marko/database` is not installed, this tool does not appear in the MCP tool list.
 
+To run it on a least-privilege database user instead of the app's main connection, see [A read-only database user](/docs/packages/mcp/#a-read-only-database-user).
+
 ### search_docs
 
 Registered when a `DocsSearchInterface` binding is present in the container. That binding comes from a docs search driver — `marko/docs-fts` (SQLite FTS5 full-text search), or any other package that binds `DocsSearchInterface`.

@@ -10,6 +10,7 @@ use Marko\Database\Connection\StatementInterface;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use RuntimeException;
@@ -235,12 +236,35 @@ function createDatabaseSessionConfig(): SessionConfig
 beforeEach(function (): void {
     $this->connection = new MockConnection();
     $this->clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $this->handler = new DatabaseSessionHandler($this->connection, createDatabaseSessionConfig(), $this->clock);
+    $this->handler = new DatabaseSessionHandler(
+        $this->connection,
+        createDatabaseSessionConfig(),
+        $this->clock,
+        new SessionIdGenerator(),
+    );
 });
 
 describe('DatabaseSessionHandler', function (): void {
     it('implements SessionHandlerInterface', function (): void {
         expect($this->handler)->toBeInstanceOf(SessionHandlerInterface::class);
+    });
+
+    it('creates new session ids with the session id generator', function (): void {
+        $generator = new readonly class () extends SessionIdGenerator
+        {
+            public function generate(): string
+            {
+                return 'fixedidfromgenerator0123456789ab';
+            }
+        };
+        $handler = new DatabaseSessionHandler(
+            $this->connection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            $generator,
+        );
+
+        expect($handler->create_sid())->toBe('fixedidfromgenerator0123456789ab');
     });
 
     it('opens session successfully', function (): void {
@@ -390,7 +414,12 @@ describe('DatabaseSessionHandler', function (): void {
 
     it('issues the MySQL upsert form for a MySQL connection', function (): void {
         $mysqlConnection = new MockConnection('mysql');
-        $handler = new DatabaseSessionHandler($mysqlConnection, createDatabaseSessionConfig(), $this->clock);
+        $handler = new DatabaseSessionHandler(
+            $mysqlConnection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         $handler->write('mysql-id', 'mysql-data');
 
@@ -400,7 +429,12 @@ describe('DatabaseSessionHandler', function (): void {
 
     it('issues the ON CONFLICT upsert form for a Postgres or SQLite connection', function (): void {
         $pgsqlConnection = new MockConnection('pgsql');
-        $handler = new DatabaseSessionHandler($pgsqlConnection, createDatabaseSessionConfig(), $this->clock);
+        $handler = new DatabaseSessionHandler(
+            $pgsqlConnection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         $handler->write('pgsql-id', 'pgsql-data');
 
@@ -409,7 +443,12 @@ describe('DatabaseSessionHandler', function (): void {
             ->and($sql)->toContain('DO UPDATE');
 
         $sqliteConnection = new MockConnection('sqlite');
-        $sqliteHandler = new DatabaseSessionHandler($sqliteConnection, createDatabaseSessionConfig(), $this->clock);
+        $sqliteHandler = new DatabaseSessionHandler(
+            $sqliteConnection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         $sqliteHandler->write('sqlite-id', 'sqlite-data');
 
@@ -472,7 +511,12 @@ describe('strict session ids', function (): void {
 
     it('quotes the sessions table in every statement', function (string $driver, string $quoted): void {
         $connection = new MockConnection($driver);
-        $handler = new DatabaseSessionHandler($connection, createDatabaseSessionConfig(), $this->clock);
+        $handler = new DatabaseSessionHandler(
+            $connection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         $handler->write('session-id', 'payload');
         $handler->read('session-id');
@@ -499,7 +543,12 @@ describe('primary reads', function (): void {
             'payload' => 'authenticated',
             'last_activity' => $this->clock->now()->getTimestamp(),
         ];
-        $handler = new DatabaseSessionHandler($connection, createDatabaseSessionConfig(), $this->clock);
+        $handler = new DatabaseSessionHandler(
+            $connection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         expect($handler->read('session-id'))->toBe('authenticated')
             ->and($connection->primaryReads)->toHaveCount(1)
@@ -513,7 +562,12 @@ describe('primary reads', function (): void {
             'payload' => 'authenticated',
             'last_activity' => $this->clock->now()->getTimestamp(),
         ];
-        $handler = new DatabaseSessionHandler($connection, createDatabaseSessionConfig(), $this->clock);
+        $handler = new DatabaseSessionHandler(
+            $connection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
 
         expect($handler->validateId('session-id'))->toBeTrue()
             ->and($connection->primaryReads)->toHaveCount(1)

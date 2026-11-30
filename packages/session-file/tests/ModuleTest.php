@@ -11,6 +11,7 @@ use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\File\Handler\FileSessionHandler;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 it('binds SessionInterface to Session when the file session driver is installed', function (): void {
@@ -47,7 +48,12 @@ it('starts a session and sets a session cookie end-to-end with the file driver i
         ]);
 
         $sessionConfig = new SessionConfig($config);
-        $handler = new FileSessionHandler($sessionConfig, new SystemClock(), new ProjectPaths(sys_get_temp_dir()));
+        $handler = new FileSessionHandler(
+            $sessionConfig,
+            new SystemClock(),
+            new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
+        );
         $session = new Session($handler, $sessionConfig);
         $middleware = new SessionMiddleware($session, $sessionConfig, new SystemClock());
 

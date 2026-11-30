@@ -18,6 +18,7 @@ use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
@@ -163,7 +164,10 @@ function botTrafficHarness(): array
         'session.gc_divisor' => 100,
     ]));
     $clock = new FakeClock();
-    $session = new Session(new DatabaseSessionHandler($connection, $config, $clock), $config);
+    $session = new Session(
+        new DatabaseSessionHandler($connection, $config, $clock, new SessionIdGenerator()),
+        $config,
+    );
 
     $container = new Container();
     $container->instance(SessionConfig::class, $config);

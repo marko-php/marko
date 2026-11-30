@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 it('registers the session save handler shutdown function only once', function (): void {
@@ -71,6 +72,11 @@ it('registers the session save handler shutdown function only once', function ()
             return 0;
         }
 
+        public function create_sid(): string
+        {
+            return (new SessionIdGenerator())->generate();
+        }
+
         public function validateId(
             string $id,
         ): bool {
@@ -89,12 +95,12 @@ it('registers the session save handler shutdown function only once', function ()
 
     // Request 1
     $session->start();
-    $session->save();
+    $session->discard();
     $session->reset();
 
     // Request 2, in the same long-running process
     $session->start();
-    $session->save();
+    $session->discard();
 
     expect($GLOBALS['sessionSetSaveHandlerCallCount'])->toBe(1);
 });

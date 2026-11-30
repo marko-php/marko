@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Exceptions\InvalidSessionIdException;
+use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
@@ -34,10 +36,15 @@ function createTestSessionConfig(): SessionConfig
  * An in-memory SessionHandlerInterface implementation used to drive a real
  * Session without touching the filesystem.
  */
-function createInMemorySessionHandler(): SessionHandlerInterface
-{
-    return new class () implements SessionHandlerInterface
+function createInMemorySessionHandler(
+    ?SessionIdGenerator $sessionIdGenerator = null,
+): SessionHandlerInterface {
+    return new class ($sessionIdGenerator ?? new SessionIdGenerator()) implements SessionHandlerInterface
     {
+        public function __construct(
+            private readonly SessionIdGenerator $sessionIdGenerator,
+        ) {}
+
         /** @var array<string, string> */
         public array $written = [];
 
@@ -103,6 +110,11 @@ function createInMemorySessionHandler(): SessionHandlerInterface
             $this->handlerCalls[] = 'gc';
 
             return 0;
+        }
+
+        public function create_sid(): string
+        {
+            return $this->sessionIdGenerator->generate();
         }
 
         public function validateId(
@@ -183,6 +195,11 @@ function createWriteFailingSessionHandler(): SessionHandlerInterface
             return 0;
         }
 
+        public function create_sid(): string
+        {
+            return (new SessionIdGenerator())->generate();
+        }
+
         public function validateId(
             string $id,
         ): bool {
@@ -239,7 +256,7 @@ it('disables sapi cookie emission when the session starts', function (): void {
     try {
         expect(ini_get('session.use_cookies'))->toBe('0');
     } finally {
-        $session->save();
+        $session->discard();
     }
 });
 
@@ -337,7 +354,7 @@ it('starts a fresh session after reset when the native session was left active',
         expect($session->started)->toBeTrue()
             ->and($session->getId())->not->toBeEmpty();
     } finally {
-        $session->save();
+        $session->discard();
     }
 });
 
@@ -360,7 +377,7 @@ it('starts a fresh session when a second request arrives with no cookie', functi
         expect($session->getId())->not->toBe($firstRequestId)
             ->and($session->get('user_id'))->toBeNull();
     } finally {
-        $session->save();
+        $session->discard();
     }
 });
 
@@ -529,6 +546,53 @@ describe('strict session ids', function (): void {
         expect(is_subclass_of(SessionHandlerInterface::class, SessionUpdateTimestampHandlerInterface::class))
             ->toBeTrue();
     });
+
+    it('requires session handlers to implement PHP\'s SessionIdInterface', function (): void {
+        expect(is_subclass_of(SessionHandlerInterface::class, SessionIdInterface::class))
+            ->toBeTrue();
+    });
+
+    it(
+        'throws a loud error when the handler creates a session id in the wrong format on start',
+        function (): void {
+            $handler = createInMemorySessionHandler(createSequencedSessionIdGenerator([str_repeat('x', 26)]));
+            $session = new Session($handler, createTestSessionConfig());
+
+            $thrown = catchSessionException(fn () => $session->start());
+
+            expect($thrown)->toBeInstanceOf(SessionException::class)
+                ->and($thrown->getMessage())->toBe('The session handler created a session id in an invalid format')
+                ->and($thrown->getContext())->toContain($handler::class)
+                ->toContain('26')
+                ->not->toContain(str_repeat('x', 26))
+                ->and($thrown->getSuggestion())->toContain('create_sid()')
+                ->toContain('SessionIdGenerator')
+                ->and($session->started)->toBeFalse()
+                ->and(session_status())->toBe(PHP_SESSION_NONE);
+        },
+    );
+
+    it(
+        'throws a loud error when the handler creates a session id in the wrong format on regenerate',
+        function (): void {
+            $handler = createInMemorySessionHandler(
+                createSequencedSessionIdGenerator([str_repeat('a', 32), str_repeat('x', 26)]),
+            );
+            $session = new Session($handler, createTestSessionConfig());
+            $session->start();
+
+            $thrown = catchSessionException(fn () => $session->regenerate());
+
+            expect($thrown)->toBeInstanceOf(SessionException::class)
+                ->and($thrown->getMessage())->toBe('The session handler created a session id in an invalid format')
+                ->and($thrown->getContext())->toContain($handler::class)
+                ->toContain('26')
+                ->not->toContain(str_repeat('x', 26))
+                ->and($thrown->getSuggestion())->toContain('create_sid()')
+                ->and($session->started)->toBeFalse()
+                ->and(session_status())->toBe(PHP_SESSION_NONE);
+        },
+    );
 
     it('discards a well-formed session id the handler does not know and starts with a fresh id', function (): void {
         $handler = createInMemorySessionHandler();
@@ -767,6 +831,154 @@ describe('lazy start', function (): void {
             ->and($handler->handlerCalls)->toBeEmpty();
     });
 });
+
+describe('serializer pin', function (): void {
+    it(
+        'pins the php session serializer when the session starts even if the ini was set to php_serialize',
+        function (): void {
+            $previous = ini_get('session.serialize_handler');
+            ini_set('session.serialize_handler', 'php_serialize');
+            $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+            try {
+                $session->start();
+
+                expect(ini_get('session.serialize_handler'))->toBe('php');
+            } finally {
+                $session->discard();
+                ini_set('session.serialize_handler', (string) $previous);
+            }
+        },
+    )->issue(767);
+
+    it('reads a php-format stored payload after the serializer ini was switched to php_serialize', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'user_id|i:42;';
+        ini_set('session.serialize_handler', 'php_serialize');
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $session->setId($storedId);
+            $session->start();
+
+            expect($session->getId())->toBe($storedId)
+                ->and($session->get('user_id'))->toBe(42);
+        } finally {
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('re-pins the serializer on a second start in the same process after the ini was switched', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+        try {
+            $session->start();
+            $session->discard();
+            $session->reset();
+            ini_set('session.serialize_handler', 'php_serialize');
+            $session->start();
+
+            expect(ini_get('session.serialize_handler'))->toBe('php');
+        } finally {
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('throws a loud session exception when the serializer cannot be pinned', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        ini_set('session.serialize_handler', 'php_serialize');
+        $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
+        $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+        try {
+            $exception = null;
+
+            try {
+                $session->start();
+            } catch (SessionException $caught) {
+                $exception = $caught;
+            }
+
+            expect($exception)->toBeInstanceOf(SessionException::class)
+                ->and($exception?->getMessage())->toBe('Could not pin the session serializer')
+                ->and($exception?->getContext())->toContain('session.serialize_handler')
+                ->toContain('php_serialize')
+                ->toContain("'php'")
+                ->and($exception?->getSuggestion())->toContain('php_admin_value');
+        } finally {
+            unset($GLOBALS['sessionIniSetFailFor']);
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('does not start the session when the serializer cannot be pinned', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        ini_set('session.serialize_handler', 'php_serialize');
+        $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
+        $handler = createInMemorySessionHandler();
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            try {
+                $session->start();
+            } catch (SessionException) {
+                // asserted below through the session state
+            }
+
+            expect($session->started)->toBeFalse()
+                ->and(session_status())->toBe(PHP_SESSION_NONE)
+                ->and($handler->handlerCalls)->toBeEmpty();
+        } finally {
+            unset($GLOBALS['sessionIniSetFailFor']);
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+});
+
+/**
+ * @param array<int, string> $ids
+ */
+function createSequencedSessionIdGenerator(
+    array $ids,
+): SessionIdGenerator {
+    return new readonly class ($ids) extends SessionIdGenerator
+    {
+        private ArrayIterator $ids;
+
+        public function __construct(
+            array $ids,
+        ) {
+            $this->ids = new ArrayIterator($ids);
+        }
+
+        public function generate(): string
+        {
+            $id = $this->ids->current();
+            $this->ids->next();
+
+            return $id;
+        }
+    };
+}
+
+function catchSessionException(
+    Closure $callback,
+): ?SessionException {
+    try {
+        $callback();
+    } catch (SessionException $exception) {
+        return $exception;
+    }
+
+    return null;
+}
 
 function catchInvalidSessionId(
     Closure $callback,

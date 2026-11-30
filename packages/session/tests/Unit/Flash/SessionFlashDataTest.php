@@ -8,6 +8,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Exceptions\InvalidFlashDataException;
 use Marko\Session\Flash\SessionFlashData;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
@@ -68,6 +69,11 @@ class FlashDataRequestRunner
                 return 0;
             }
 
+            public function create_sid(): string
+            {
+                return (new SessionIdGenerator())->generate();
+            }
+
             public function validateId(
                 string $id,
             ): bool {
@@ -106,7 +112,15 @@ class FlashDataRequestRunner
             return $callback(new SessionFlashData($this->session), $this->session);
         } finally {
             $this->id = $this->session->getId();
-            $this->session->save();
+
+            // Like SessionMiddleware, save only a session that changed: PHP 8.6
+            // refreshes an unchanged new session through updateTimestamp(),
+            // which a handler must refuse for an id it does not know.
+            if ($this->session->isModified()) {
+                $this->session->save();
+            } else {
+                $this->session->discard();
+            }
         }
     }
 }
