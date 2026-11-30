@@ -7,6 +7,8 @@ namespace Marko\Routing\Signing;
 use DateTimeImmutable;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
+use Marko\Routing\Exceptions\MalformedJsonException;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
 use Marko\Routing\Http\Request;
@@ -48,16 +50,20 @@ interface UrlSignerInterface
     ): string;
 
     /**
-     * Whether the request URL carries a valid, unexpired signature.
+     * Whether the request URL carries a valid, unexpired signature and the request body
+     * does not repeat a signed query parameter.
      *
-     * @throws UrlSigningException|ConfigNotFoundException When the signing keys are not configured
+     * @throws UrlSigningException|ConfigNotFoundException|MalformedJsonException|RequestBodyTooLargeException When the signing keys are not configured, or the body cannot be read
      */
     public function hasValidSignature(
         Request $request,
     ): bool;
 
     /**
-     * @throws InvalidSignatureException|UrlSigningException|ConfigNotFoundException
+     * Throw unless the request URL carries a valid, unexpired signature and the request body
+     * does not repeat a signed query parameter.
+     *
+     * @throws InvalidSignatureException|UrlSigningException|ConfigNotFoundException|MalformedJsonException|RequestBodyTooLargeException
      */
     public function assertValidSignature(
         Request $request,

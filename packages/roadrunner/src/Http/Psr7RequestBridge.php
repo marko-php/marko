@@ -13,11 +13,6 @@ use Psr\Http\Message\UploadedFileInterface;
 class Psr7RequestBridge
 {
     /**
-     * @var list<string>
-     */
-    private const array FORM_ENCODED_BODY_METHODS = ['PUT', 'PATCH', 'DELETE'];
-
-    /**
      * Temporary files written for uploads whose PSR-7 stream is not backed by a local file.
      *
      * @var list<string>
@@ -25,6 +20,9 @@ class Psr7RequestBridge
     private array $temporaryFiles = [];
 
     /**
+     * The body is handed to Request as a string, so post_max_size does not apply here:
+     * RoadRunner's own `http.max_request_size` bounds it.
+     *
      * @throws RoadRunnerException when an uploaded file cannot be written to a temporary file
      */
     public function bridge(
@@ -36,7 +34,7 @@ class Psr7RequestBridge
         return new Request(
             server: $server,
             query: $psr7Request->getQueryParams(),
-            post: $this->resolvePost($psr7Request, $server, $body),
+            post: $this->resolvePost($psr7Request),
             body: $body,
             cookies: $psr7Request->getCookieParams(),
             files: $this->mapUploadedFiles($psr7Request->getUploadedFiles()),
@@ -110,40 +108,25 @@ class Psr7RequestBridge
     }
 
     /**
-     * PHP does not populate a parsed body for PUT/PATCH/DELETE requests carrying
-     * a form-urlencoded body, mirroring Request::fromGlobals()'s equivalent handling.
-     *
-     * @param array<string, string> $server
+     * The parsed body PSR-7 provides. A urlencoded PUT/PATCH/DELETE body is not in it: Request
+     * parses that from the raw body on first access to post() or input().
      *
      * @return array<string, mixed>
      */
     private function resolvePost(
         ServerRequestInterface $psr7Request,
-        array $server,
-        string $body,
     ): array {
         $parsedBody = $psr7Request->getParsedBody();
-        $post = is_array($parsedBody) ? $parsedBody : [];
 
-        $method = strtoupper($psr7Request->getMethod());
-        if (
-            $post === []
-            && $body !== ''
-            && in_array($method, self::FORM_ENCODED_BODY_METHODS, true)
-        ) {
-            $contentType = $server['CONTENT_TYPE'] ?? '';
-            if (str_contains($contentType, 'application/x-www-form-urlencoded')) {
-                parse_str($body, $post);
-            }
-        }
-
-        return $post;
+        return is_array($parsedBody) ? $parsedBody : [];
     }
 
     /**
      * @param array<mixed> $uploadedFiles
      *
      * @return array<string, UploadedFile|array<mixed>>
+     *
+     * @throws RoadRunnerException
      */
     private function mapUploadedFiles(
         array $uploadedFiles,
@@ -171,6 +154,9 @@ class Psr7RequestBridge
         return $files;
     }
 
+    /**
+     * @throws RoadRunnerException
+     */
     private function mapUploadedFile(
         UploadedFileInterface $uploadedFile,
     ): UploadedFile {

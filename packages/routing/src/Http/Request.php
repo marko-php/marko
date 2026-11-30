@@ -40,25 +40,11 @@ readonly class Request
     public static function fromGlobals(): self
     {
         // The body is read on first access, so an upload (or any body the app never reads) is not copied into memory
-        $body = RequestBody::fromGlobals($_SERVER);
-        $post = $_POST;
-
-        // PHP only populates $_POST for POST requests; parse body for PUT/PATCH/DELETE
-        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
-        if (
-            $post === []
-            && in_array($method, ['PUT', 'PATCH', 'DELETE'], true)
-            && str_contains($contentType, 'application/x-www-form-urlencoded')
-        ) {
-            parse_str($body->contents(), $post);
-        }
-
         return new self(
             server: $_SERVER,
             query: $_GET,
-            post: $post,
-            body: $body,
+            post: $_POST,
+            body: RequestBody::fromGlobals($_SERVER),
             cookies: $_COOKIE,
             files: self::normalizeFiles($_FILES),
         );
@@ -92,17 +78,23 @@ readonly class Request
     }
 
     /**
+     * Form fields: PHP's `$_POST`, or for a urlencoded PUT, PATCH or DELETE (which PHP does not
+     * parse) the body, read and parsed on first access.
+     *
      * @return ($key is null ? array<string, mixed> : mixed)
+     * @throws RequestBodyTooLargeException
      */
     public function post(
         ?string $key = null,
         mixed $default = null,
     ): mixed {
+        $post = $this->formFields();
+
         if ($key === null) {
-            return $this->post;
+            return $post;
         }
 
-        return $this->post[$key] ?? $default;
+        return $post[$key] ?? $default;
     }
 
     /**
@@ -122,7 +114,7 @@ readonly class Request
     /**
      * The raw request body, read on first access.
      *
-     * @throws RequestBodyTooLargeException when the request declared a body over post_max_size
+     * @throws RequestBodyTooLargeException when the declared or read body is over the limit (post_max_size)
      */
     public function body(): string
     {
@@ -415,12 +407,29 @@ readonly class Request
     private function bodyInput(): array
     {
         if (!$this->isJson()) {
-            return $this->post;
+            return $this->formFields();
         }
 
         $json = $this->json();
 
         return is_array($json) ? $json : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     * @throws RequestBodyTooLargeException
+     */
+    private function formFields(): array
+    {
+        if (
+            $this->post === []
+            && in_array($this->method(), ['PUT', 'PATCH', 'DELETE'], true)
+            && $this->mediaType($this->header('Content-Type', '')) === 'application/x-www-form-urlencoded'
+        ) {
+            return $this->body->decodeForm();
+        }
+
+        return $this->post;
     }
 
     private function mediaType(

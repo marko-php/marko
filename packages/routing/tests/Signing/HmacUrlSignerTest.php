@@ -8,6 +8,7 @@ use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\RequestBody;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RoutingConfig;
@@ -61,21 +62,34 @@ function urlSigner(
 
 /**
  * Build the request a browser would send for $url.
+ *
+ * @param array<string, mixed> $post
  */
 function signedRequest(
     string $url,
+    string $method = 'GET',
+    ?string $contentType = null,
+    string|RequestBody $body = '',
+    array $post = [],
 ): Request {
     $parts = parse_url($url);
     $query = [];
     parse_str($parts['query'] ?? '', $query);
-    $server = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $parts['path'] . (isset($parts['query']) ? '?' . $parts['query'] : '')];
+    $server = [
+        'REQUEST_METHOD' => $method,
+        'REQUEST_URI' => $parts['path'] . (isset($parts['query']) ? '?' . $parts['query'] : ''),
+    ];
 
     if (isset($parts['host'])) {
         $server['HTTP_HOST'] = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
         $server['HTTPS'] = ($parts['scheme'] ?? 'http') === 'https' ? 'on' : '';
     }
 
-    return new Request(server: $server, query: $query);
+    if ($contentType !== null) {
+        $server['CONTENT_TYPE'] = $contentType;
+    }
+
+    return new Request(server: $server, query: $query, post: $post, body: $body);
 }
 
 function withQuery(
@@ -86,6 +100,67 @@ function withQuery(
 }
 
 describe('HmacUrlSigner', function (): void {
+    it('rejects a signed request whose JSON body repeats a signed query parameter', function (): void {
+        $signer = urlSigner();
+        $url = $signer->signedRoute('newsletter.unsubscribe', ['id' => 7, 'list' => 'weekly']);
+        $request = signedRequest($url, 'POST', 'application/json', '{"list":"daily"}');
+
+        expect($signer->hasValidSignature($request))->toBeFalse();
+    });
+
+    it('rejects a signed request whose form body repeats a signed query parameter', function (): void {
+        $signer = urlSigner();
+        $url = $signer->signedRoute('newsletter.unsubscribe', ['id' => 7, 'list' => 'weekly']);
+        $put = signedRequest($url, 'PUT', 'application/x-www-form-urlencoded', 'list=daily');
+        $post = signedRequest($url, 'POST', 'application/x-www-form-urlencoded', post: ['list' => 'daily']);
+
+        expect($signer->hasValidSignature($put))->toBeFalse()
+            ->and($signer->hasValidSignature($post))->toBeFalse();
+    });
+
+    it('rejects a JSON body key whose dot path starts with a signed parameter', function (): void {
+        $signer = urlSigner();
+        $url = $signer->sign('https://example.com/share?user[id]=5');
+        $request = signedRequest($url, 'POST', 'application/json', '{"user.id":6}');
+
+        expect($signer->hasValidSignature(signedRequest($url)))->toBeTrue()
+            ->and($signer->hasValidSignature($request))->toBeFalse();
+    });
+
+    it('rejects a body that repeats the expires parameter', function (): void {
+        $signer = urlSigner();
+        $url = $signer->sign('https://example.com/share?list=weekly', new DateTimeImmutable('2026-10-31 13:00:00'));
+        $request = signedRequest($url, 'POST', 'application/json', '{"expires":"9999999999"}');
+
+        expect($signer->hasValidSignature(signedRequest($url)))->toBeTrue()
+            ->and($signer->hasValidSignature($request))->toBeFalse();
+    });
+
+    it('reports an expired link as expired when the body shadows a parameter', function (): void {
+        $signer = urlSigner(clock: new FakeClock('2026-10-31 14:00:00'));
+        $url = $signer->sign('https://example.com/share?list=weekly', new DateTimeImmutable('2026-10-31 13:00:00'));
+        $request = signedRequest($url, 'POST', 'application/json', '{"list":"daily"}');
+
+        expect(fn () => $signer->assertValidSignature($request))
+            ->toThrow(fn (InvalidSignatureException $e) => $e->isExpired() ? null : throw $e);
+    });
+
+    it('accepts a body key matching an ignored parameter', function (): void {
+        $signer = urlSigner(['routing.signing.ignored_parameters' => ['utm_source']]);
+        $url = $signer->sign('https://example.com/share?utm_source=mail&list=weekly');
+        $request = signedRequest($url, 'POST', 'application/json', '{"utm_source":"form"}');
+
+        expect($signer->hasValidSignature($request))->toBeTrue();
+    });
+
+    it('accepts a body with only other keys', function (): void {
+        $signer = urlSigner();
+        $url = $signer->sign('https://example.com/share?list=weekly');
+        $request = signedRequest($url, 'POST', 'application/json', '{"note":"hello","user.name":"a"}');
+
+        expect($signer->hasValidSignature($request))->toBeTrue();
+    });
+
     it('implements UrlSignerInterface', function (): void {
         expect(urlSigner())->toBeInstanceOf(UrlSignerInterface::class);
     });
@@ -321,7 +396,7 @@ describe('URL signing wiring', function (): void {
         $config = require dirname(__DIR__, 2) . '/config/routing.php';
 
         expect($config['signing'])->toHaveKeys(['key', 'previous_keys', 'ignored_parameters'])
-            ->and($config['signing']['ignored_parameters'])->toBe([])
+            ->and($config['signing']['ignored_parameters'])->toBeEmpty()
             ->and(file_get_contents(dirname(__DIR__, 2) . '/config/routing.php'))
             ->toContain("Env::string('URL_SIGNING_KEY', '')")
             ->toContain("Env::list('URL_SIGNING_PREVIOUS_KEYS', [])");
