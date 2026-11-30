@@ -40,6 +40,18 @@ class ImagickProcessingException extends MarkoException
         );
     }
 
+    public static function tooManyFrames(
+        string $imagePath,
+        int $frames,
+        int $maxFrames,
+    ): self {
+        return new self(
+            message: "Image has $frames frames, which exceeds the configured limit of $maxFrames",
+            context: "While reading image at path: $imagePath (limit: media-imagick.limits.max_frames = $maxFrames)",
+            suggestion: 'Reject the upload, or raise media-imagick.limits.max_frames if long animations are expected',
+        );
+    }
+
     public static function processingFailed(
         string $operation,
         string $imagePath,
