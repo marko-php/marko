@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Rules\Distinct;
+use Marko\Validation\Tests\Support\Growth;
 use Marko\Validation\Validation\Validator;
 
 it('implements WildcardAwareRuleInterface', function (): void {
@@ -42,7 +43,8 @@ it('compares numeric values by value unless strict', function (): void {
     $validator = new Validator();
     $data = ['ids' => [1, '1', '01']];
 
-    expect(array_keys($validator->validate($data, ['ids.*' => 'distinct'])->all()))->toBe(['ids.0', 'ids.1', 'ids.2'])
+    expect(array_keys($validator->validate($data, ['ids.*' => 'distinct'])->all()))
+        ->toBe(['ids.0', 'ids.1', 'ids.2'])
         ->and($validator->passes($data, ['ids.*' => 'distinct:strict']))->toBeTrue()
         ->and($validator->passes(['ids' => [1, 1]], ['ids.*' => 'distinct:strict']))->toBeFalse();
 });
@@ -73,6 +75,42 @@ it('throws for a key without a wildcard', function (): void {
 it('throws when used before being bound to a wildcard key', function (): void {
     new Distinct()->passes('items.0.sku', 'A', []);
 })->throws(InvalidArgumentException::class, 'The distinct rule has no wildcard key to compare items.0.sku against');
+
+it('checks distinct over a large array in roughly linear time', function (): void {
+    $validator = new Validator();
+
+    $ratio = Growth::ratio(
+        static fn (int $size) => $validator->validate(
+            ['ids' => range(1, $size)],
+            ['ids.*' => 'distinct'],
+        ),
+        1000,
+    );
+
+    // 8x the elements: about 8 when linear, about 64 when quadratic
+    expect($ratio)->toBeLessThan(24.0, "8x the elements took $ratio times as long");
+});
+
+it('still reports every duplicate element under distinct', function (): void {
+    $validator = new Validator();
+
+    $groups = $validator->validate(
+        ['tags' => ['a', 'b', 'a', 'c', 'b', 'd', 'a', null, '', null, '']],
+        ['tags.*' => 'distinct'],
+    );
+    $mixed = $validator->validate(
+        ['ids' => [1, true, 'abc', 'ABC', 2.0, '2', [1], [1], 'x']],
+        ['ids.*' => 'distinct'],
+    );
+    $folded = $validator->validate(
+        ['ids' => [1, true, 'abc', 'ABC', [1], [1]]],
+        ['ids.*' => 'distinct:ignore_case'],
+    );
+
+    expect(array_keys($groups->all()))->toBe(['tags.0', 'tags.1', 'tags.2', 'tags.4', 'tags.6'])
+        ->and(array_keys($mixed->all()))->toBe(['ids.0', 'ids.1', 'ids.4', 'ids.5', 'ids.6', 'ids.7'])
+        ->and(array_keys($folded->all()))->toBe(['ids.0', 'ids.1', 'ids.2', 'ids.3', 'ids.4', 'ids.5']);
+});
 
 it('throws for an unknown option', function (): void {
     new Validator()->validate([], ['items.*.sku' => 'distinct:loose']);

@@ -23,6 +23,8 @@ describe('RequestOptions', function (): void {
             RequestOptions::PROXY,
             RequestOptions::HTTP_ERRORS,
             RequestOptions::RESOLVE_TO,
+            RequestOptions::MAX_RESPONSE_BYTES,
+            RequestOptions::DECODE_CONTENT,
         ])->and(RequestOptions::SUPPORTED)->toBe([
             'headers',
             'body',
@@ -38,7 +40,38 @@ describe('RequestOptions', function (): void {
             'proxy',
             'http_errors',
             'resolve_to',
+            'max_response_bytes',
+            'decode_content',
         ]);
+    });
+
+    it('supports max_response_bytes and decode_content as portable request options', function (): void {
+        RequestOptions::validate([
+            RequestOptions::MAX_RESPONSE_BYTES => 1024,
+            RequestOptions::DECODE_CONTENT => false,
+        ]);
+
+        expect(RequestOptions::MAX_RESPONSE_BYTES)->toBe('max_response_bytes')
+            ->and(RequestOptions::DECODE_CONTENT)->toBe('decode_content')
+            ->and(array_slice(RequestOptions::SUPPORTED, -2))->toBe([
+                'max_response_bytes',
+                'decode_content',
+            ]);
+    });
+
+    it('rejects a max_response_bytes value that is not a positive int', function (mixed $value): void {
+        expect(fn () => RequestOptions::validate(['max_response_bytes' => $value]))
+            ->toThrow(InvalidRequestOptionException::class, 'max_response_bytes');
+    })->with([
+        'zero' => [0],
+        'negative' => [-1],
+        'numeric string' => ['1024'],
+        'float' => [1.5],
+    ]);
+
+    it('rejects a decode_content value that is not a bool', function (): void {
+        expect(fn () => RequestOptions::validate(['decode_content' => 'no']))
+            ->toThrow(InvalidRequestOptionException::class, 'decode_content');
     });
 
     it('accepts an empty options array', function (): void {

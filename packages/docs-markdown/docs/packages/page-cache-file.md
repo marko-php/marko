@@ -46,7 +46,7 @@ Each `.cache` file contains the serialized response body, status code, headers, 
 
 Tagging a page creates one empty file in each of its tag directories, so `store()` costs the same however many pages share a tag and takes no lock. `purgeTag()` deletes every page named in the tag's directory, then the directory. A `tags/{hash}.tag` index left by an earlier version of the driver is still honored by `purgeTag()` and removed by `clear()`.
 
-The `variants/` markers enforce `page-cache.max_variants_per_path`: storing a page that is new to its path first counts the path's markers, and when the path is at the limit, sweeps markers whose page is gone and skips the store if it is still full. A page already cached for the path is always refreshed. Concurrent stores may briefly overshoot the limit.
+The `variants/` markers enforce `page-cache.max_variants_per_path`: storing a page that is new to its path first counts the path's markers, and when the path is at the limit, sweeps markers whose page is gone or expired (a marker's modification time holds its page's expiry) and skips the store if it is still full. A page already cached for the path is always refreshed. Concurrent stores may briefly overshoot the limit.
 
 ## Usage
 
@@ -103,7 +103,7 @@ public function clear(): bool;
 
 ### Storage Details
 
-- Each cache key is derived from the request method, scheme, host, path and the route's allowlisted query parameters (`#[Cacheable(query: [...])]`), normalized and hashed.
+- Each cache key is derived from the request method, scheme, host, path and the route's allowlisted query parameters (`#[Cacheable(query: [...])]`), normalized and hashed. Requests with unlisted query parameters or a non-canonical path never reach the driver (see [What Bypasses the Cache](/docs/packages/page-cache/#what-bypasses-the-cache)).
 - `purgeUrl()` removes the GET entry for both `http` and `https`. An absolute URL purges its own host; a relative URL purges every exact host in `page-cache.trusted_hosts` and throws a `PageCacheException` when there is none.
 - Writes use a temp file with `LOCK_EX` followed by an atomic `rename()` to prevent corruption under concurrent traffic.
 - Tag membership is one empty marker file per page per tag, created on each `store()` with no shared index or lock.

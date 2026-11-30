@@ -547,12 +547,12 @@
         "marko/webhook": "self.version"
     },
     "require-dev": {
-        "amphp/http-server": "^3",
+        "amphp/http-server": "^3.4.4",
         "amphp/postgres": "^2",
         "amphp/redis": "^2.0",
-        "aws/aws-sdk-php": "^3.0",
+        "aws/aws-sdk-php": "^3.371.4",
         "friendsofphp/php-cs-fixer": "^3.92",
-        "guzzlehttp/guzzle": "^7.0",
+        "guzzlehttp/guzzle": "^7.15.2",
         "marko/debugbar": "self.version",
         "nyholm/psr7": "^1.8",
         "pestphp/pest": "^4.3",

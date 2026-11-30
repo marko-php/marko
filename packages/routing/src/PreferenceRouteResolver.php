@@ -79,7 +79,10 @@ class PreferenceRouteResolver
 
                 // Check if method has InheritRoute - explicitly inherit parent's route
                 if ($this->hasInheritRoute($reflection, $parentRoute->action)) {
-                    $resolvedRoutes[] = $parentRoute->withController($className);
+                    $inherited = $this->routeDiscovery->inheritedActionMiddleware($className, $parentRoute->action);
+                    $resolvedRoutes[] = $parentRoute
+                        ->withController($className)
+                        ->withMiddleware($inherited['middleware'], $inherited['withoutMiddleware']);
                     continue;
                 }
 

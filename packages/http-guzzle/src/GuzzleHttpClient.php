@@ -14,8 +14,10 @@ use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\Exceptions\InvalidRequestOptionException;
+use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
+use RuntimeException;
 
 class GuzzleHttpClient implements HttpClientInterface
 {
@@ -41,17 +43,21 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function request(
         string $method,
         string $url,
         array $options = [],
     ): HttpResponse {
-        $guzzleOptions = $this->buildOptions($url, $options);
+        $sink = isset($options[RequestOptions::MAX_RESPONSE_BYTES])
+            ? new SizeLimitedSink((int) $options[RequestOptions::MAX_RESPONSE_BYTES])
+            : null;
+        $guzzleOptions = $this->buildOptions($url, $options, $sink);
 
         try {
             $response = $this->client()->request($method, $url, $guzzleOptions);
+            $sink?->throwIfExceeded($response->getStatusCode());
 
             return $this->toHttpResponse(
                 $response->getStatusCode(),
@@ -61,7 +67,13 @@ class GuzzleHttpClient implements HttpClientInterface
         } catch (GuzzleConnectException $e) {
             throw new ConnectionException($this->redactUrls($e->getMessage()), previous: $e);
         } catch (GuzzleRequestException $e) {
+            if ($e->getPrevious() instanceof ResponseTooLargeException) {
+                throw $e->getPrevious();
+            }
+
             $response = $e->getResponse();
+            $sink?->throwIfExceeded($response?->getStatusCode());
+
             $httpResponse = $response !== null
                 ? $this->toHttpResponse(
                     $response->getStatusCode(),
@@ -77,7 +89,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function get(
         string $url,
@@ -89,7 +101,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function post(
         string $url,
@@ -101,7 +113,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function put(
         string $url,
@@ -113,7 +125,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function patch(
         string $url,
@@ -125,7 +137,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
      */
     public function delete(
         string $url,
@@ -148,10 +160,13 @@ class GuzzleHttpClient implements HttpClientInterface
      * @param array<string, mixed> $options
      *
      * @return array<string, mixed>
+     *
+     * @throws InvalidRequestOptionException|ConfigException
      */
     private function buildOptions(
         string $url,
         array $options,
+        ?SizeLimitedSink $sink,
     ): array {
         RequestOptions::validate($options, [self::GUZZLE_OPTIONS]);
 
@@ -163,8 +178,12 @@ class GuzzleHttpClient implements HttpClientInterface
 
         unset($options[self::GUZZLE_OPTIONS]);
 
+        if ($sink !== null) {
+            $this->assertEscapeHatchKeepsLimit($escapeHatch);
+        }
+
         $guzzleOptions = $options;
-        unset($guzzleOptions[RequestOptions::RESOLVE_TO]);
+        unset($guzzleOptions[RequestOptions::RESOLVE_TO], $guzzleOptions[RequestOptions::MAX_RESPONSE_BYTES]);
 
         if (isset($options[RequestOptions::RESOLVE_TO])) {
             $guzzleOptions['curl'] = $this->pinnedCurlOptions(
@@ -173,6 +192,21 @@ class GuzzleHttpClient implements HttpClientInterface
                 $escapeHatch,
             );
             unset($escapeHatch['curl']);
+            // An empty proxy keeps Guzzle and cURL from using a proxy set in the environment (HTTP_PROXY...).
+            $guzzleOptions[RequestOptions::PROXY] = '';
+        }
+
+        if ($sink !== null) {
+            $guzzleOptions['sink'] = $sink->stream();
+            // Guzzle hands this callback its PSR-7 response; it is used duck-typed to keep PSR-7 out of this package.
+            $guzzleOptions['on_headers'] = static function (object $response) use ($sink): void {
+                $sink->reset();
+                $declared = (int) $response->getHeaderLine('Content-Length');
+
+                if ($declared > $sink->maxBytes) {
+                    throw ResponseTooLargeException::exceeded($sink->maxBytes, $response->getStatusCode(), $declared);
+                }
+            };
         }
 
         $guzzleOptions[RequestOptions::HTTP_ERRORS] = RequestOptions::throwsOnHttpError($options);
@@ -193,6 +227,60 @@ class GuzzleHttpClient implements HttpClientInterface
         }
 
         return array_replace($guzzleOptions, $escapeHatch);
+    }
+
+    /**
+     * The escape hatch is merged over the portable options, so it could silently switch the
+     * response limit off. Each option that replaces the limiting sink, the header check or
+     * the decoding is rejected instead.
+     *
+     * @param array<mixed> $escapeHatch
+     *
+     * @throws InvalidRequestOptionException
+     */
+    private function assertEscapeHatchKeepsLimit(
+        array $escapeHatch,
+    ): void {
+        $option = RequestOptions::MAX_RESPONSE_BYTES;
+        $bypasses = [
+            'sink' => 'It replaces the sink that counts the response bytes.',
+            'on_headers' => 'It replaces the check of the declared Content-Length.',
+            RequestOptions::DECODE_CONTENT => "Set the portable '" . RequestOptions::DECODE_CONTENT . "' option instead.",
+        ];
+
+        foreach ($bypasses as $key => $reason) {
+            if (array_key_exists($key, $escapeHatch)) {
+                throw InvalidRequestOptionException::conflictingOptions(
+                    $option,
+                    self::GUZZLE_OPTIONS . ".$key",
+                    $reason,
+                );
+            }
+        }
+
+        if (!empty($escapeHatch['stream'])) {
+            throw InvalidRequestOptionException::conflictingOptions(
+                $option,
+                self::GUZZLE_OPTIONS . '.stream',
+                'A streamed response is read lazily, outside the limiting sink.',
+            );
+        }
+
+        $curl = $escapeHatch['curl'] ?? [];
+
+        if (!is_array($curl)) {
+            return;
+        }
+
+        foreach ([CURLOPT_WRITEFUNCTION => 'CURLOPT_WRITEFUNCTION', CURLOPT_HEADERFUNCTION => 'CURLOPT_HEADERFUNCTION'] as $curlOption => $name) {
+            if (array_key_exists($curlOption, $curl)) {
+                throw InvalidRequestOptionException::conflictingOptions(
+                    $option,
+                    self::GUZZLE_OPTIONS . ".curl[$name]",
+                    "$name replaces the callback that Guzzle uses to count the response bytes.",
+                );
+            }
+        }
     }
 
     /**
@@ -253,7 +341,18 @@ class GuzzleHttpClient implements HttpClientInterface
             throw InvalidRequestOptionException::invalidType(self::GUZZLE_OPTIONS . '.curl', 'array', $curl);
         }
 
-        foreach ([CURLOPT_RESOLVE => 'CURLOPT_RESOLVE', CURLOPT_CONNECT_TO => 'CURLOPT_CONNECT_TO'] as $curlOption => $name) {
+        $addressOptions = [
+            CURLOPT_RESOLVE => 'CURLOPT_RESOLVE',
+            CURLOPT_CONNECT_TO => 'CURLOPT_CONNECT_TO',
+            CURLOPT_PROXY => 'CURLOPT_PROXY',
+            CURLOPT_NOPROXY => 'CURLOPT_NOPROXY',
+        ];
+
+        if (defined('CURLOPT_PRE_PROXY')) {
+            $addressOptions[CURLOPT_PRE_PROXY] = 'CURLOPT_PRE_PROXY';
+        }
+
+        foreach ($addressOptions as $curlOption => $name) {
             if (array_key_exists($curlOption, $curl)) {
                 throw InvalidRequestOptionException::conflictingOptions(
                     $option,

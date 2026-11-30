@@ -11,6 +11,7 @@ use Marko\Log\Contracts\LoggerInterface;
 use Marko\PubSub\Message;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
+use Psr\Clock\ClockInterface;
 use stdClass;
 use Throwable;
 
@@ -36,6 +37,7 @@ class ChannelHub
         private readonly ReplayBuffer $replayBuffer,
         private readonly AmphpBroadcastingConfig $amphpBroadcastingConfig,
         private readonly LoggerInterface $logger,
+        private readonly ClockInterface $clock,
     ) {}
 
     /**
@@ -125,12 +127,12 @@ class ChannelHub
     }
 
     /**
-     * Write a heartbeat comment to every open stream.
+     * Write a heartbeat comment to every open stream, closing the ones whose token has expired.
      */
     public function heartbeat(): void
     {
         foreach ($this->connections as $connection) {
-            $connection->send(SseFrame::HEARTBEAT);
+            $this->sendUnlessExpired($connection, SseFrame::HEARTBEAT);
         }
     }
 
@@ -275,8 +277,25 @@ class ChannelHub
         $frame = $this->replayBuffer->record($state->name, $decoded->id, $decoded->event, $data)->toFrame();
 
         foreach ($state->connections as $connection) {
-            $connection->send($frame);
+            $this->sendUnlessExpired($connection, $frame);
         }
+    }
+
+    /**
+     * Send the frame, or when the connection's token has expired send a reconnect frame and
+     * close it instead so the browser comes back with a fresh token.
+     */
+    private function sendUnlessExpired(
+        SseConnection $connection,
+        string $frame,
+    ): void {
+        if ($connection->hasExpired($this->clock->now()->getTimestamp())) {
+            $connection->close(SseFrame::reconnect(AmphpSseServer::RECONNECT_RETRY_MS));
+
+            return;
+        }
+
+        $connection->send($frame);
     }
 
     /**

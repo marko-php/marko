@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Roadrunner\Command;
 
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -24,14 +26,17 @@ readonly class ServeCommand implements CommandInterface
 {
     private const string DEFAULT_CONFIG_FILE = '.rr.yaml';
 
+    private const string MAX_REQUEST_SIZE_CONFIG_KEY = 'roadrunner.max_request_size';
+
     public function __construct(
         private BinaryLocatorInterface $binaryLocator,
         private ProcessRunnerInterface $processRunner,
         private ProjectPaths $paths,
+        private ConfigRepositoryInterface $configRepository,
     ) {}
 
     /**
-     * @throws RoadRunnerException
+     * @throws RoadRunnerException|ConfigNotFoundException
      */
     public function execute(
         Input $input,
@@ -48,7 +53,10 @@ readonly class ServeCommand implements CommandInterface
         if (file_exists($configPath)) {
             $output->writeLine("Using existing config: $configPath");
         } else {
-            file_put_contents($configPath, RrYamlTemplate::render($this->paths->base));
+            file_put_contents($configPath, RrYamlTemplate::render(
+                basePath: $this->paths->base,
+                maxRequestSize: $this->configRepository->getInt(self::MAX_REQUEST_SIZE_CONFIG_KEY),
+            ));
             $output->writeLine("Created default config: $configPath");
         }
 

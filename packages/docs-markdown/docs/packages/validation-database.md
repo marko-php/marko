@@ -57,6 +57,7 @@ SELECT 1 FROM "users" WHERE "email_address" = ? AND "tenant_ref" = ? AND "id" <>
 - **Properties, not columns.** `unique(User::class, 'email')` on a property declared `#[Column(name: 'email_address')]` queries `email_address`. The same goes for `where()` properties and the primary key that `ignore()` compares.
 - **Values go through the entity's casts.** A `BackedEnum` in `where('status', Status::Active)` is compared by its backing value, and an integer string such as `"12"` from a form matches an `int` property.
 - **A value a numeric column cannot hold matches nothing.** `exists()` fails for `"abc"` or `"1abc"` on an `int` property without a query, instead of relying on MySQL casting `"1abc"` to `1`. An `ignore()` id the primary key cannot hold leaves nothing out.
+- **String columns compare by string form.** For a `string` property, an integer or float value is compared by its string form and a boolean never matches. Without this, MySQL compares `varchar = 0` numerically, so `exists()` would pass for JSON `0` against any non-numeric value. Pair `unique()` and `exists()` on string columns with the `string` rule.
 - **`null` in `where()` matches `NULL`** (`IS NULL`).
 - The same SQL runs on PostgreSQL, MySQL and MariaDB. There is no driver-specific code.
 

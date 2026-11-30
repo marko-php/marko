@@ -45,6 +45,7 @@ function devDownRemoveDir(
 function createDevDownCommand(
     array $config = [],
     ?string $tmpDir = null,
+    ?PidFile $pidFile = null,
 ): array {
     $dir = $tmpDir ?? devDownTmpDir();
 
@@ -54,7 +55,7 @@ function createDevDownCommand(
     $fakeConfig = new FakeConfigRepository(array_merge($configDefaults, $config));
 
     $dockerDetector = new DockerDetector($dir);
-    $pidFile = new PidFile($dir);
+    $pidFile ??= new PidFile($dir);
 
     $command = new DevDownCommand(
         config: $fakeConfig,
@@ -80,7 +81,7 @@ it('has Command attribute with name dev:down and alias down', function (): void 
 it('reads process list from PID file', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand();
     $pidFile->write([
-        new ProcessEntry('php', 99999, 'php -S localhost:8000 -t public/', 8000, date('c')),
+        new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
@@ -99,10 +100,14 @@ it('reads process list from PID file', function (): void {
 it('stops processes recorded in PID file', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand();
 
-    // Start a real short-lived process and record its PID
-    $proc = proc_open('sleep 60', [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-    $status = proc_get_status($proc);
-    $pid = $status['pid'];
+    // A detached process leads its own group; posix_setsid() runs once PHP has booted
+    $proc = proc_open(
+        [PHP_BINARY, '-r', 'posix_setsid(); sleep(60);'],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+    );
+    $pid = proc_get_status($proc)['pid'];
+    expect(devserverWaitUntil(fn (): bool => posix_getpgid($pid) === $pid))->toBeTrue('process leads its group');
 
     $pidFile->write([
         new ProcessEntry('sleep', $pid, 'sleep 60', 0, date('c')),
@@ -115,16 +120,42 @@ it('stops processes recorded in PID file', function (): void {
     rewind($stream);
     $content = stream_get_contents($stream);
 
-    expect($content)->toContain('Stopping sleep');
+    expect($content)->toContain('Stopping sleep')
+        ->and(devserverWaitUntil(fn (): bool => !proc_get_status($proc)['running']))->toBeTrue('process stopped');
 
     proc_close($proc);
+    devDownRemoveDir($tmpDir);
+});
+
+it('still stops an orphaned process group whose leader has exited', function (): void {
+    ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand();
+    $script = 'posix_setsid(); if (pcntl_fork() === 0) { sleep(60); exit(0); } exit(0);';
+    $proc = proc_open(
+        [PHP_BINARY, '-r', $script],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+    );
+    $leaderPid = proc_get_status($proc)['pid'];
+
+    // proc_get_status() reaps the leader, so its zombie never counts as a group member
+    expect(devserverWaitUntil(fn (): bool => !proc_get_status($proc)['running']))->toBeTrue('leader exited')
+        ->and($pidFile->isProcessGroupRunning($leaderPid))->toBeTrue('child still lives in the group');
+    proc_close($proc);
+
+    $pidFile->write([new ProcessEntry('npx', $leaderPid, 'npx vite', 0, date('c'))]);
+    $command->execute(new Input([]), new Output(fopen('php://memory', 'r+')));
+
+    expect(devserverWaitUntil(fn (): bool => !$pidFile->isProcessGroupRunning($leaderPid)))->toBeTrue(
+        'group stopped',
+    );
+
     devDownRemoveDir($tmpDir);
 });
 
 it('cleans up PID file after stopping', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand();
     $pidFile->write([
-        new ProcessEntry('php', 99999, 'php -S localhost:8000 -t public/', 8000, date('c')),
+        new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
@@ -154,7 +185,7 @@ it('outputs message when no services are running and no docker configured', func
 it('handles already-dead processes gracefully', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand();
     $pidFile->write([
-        new ProcessEntry('php', 99999, 'php -S localhost:8000 -t public/', 8000, date('c')),
+        new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
@@ -196,23 +227,40 @@ it('runs docker compose down using detector when compose file exists', function 
     devDownRemoveDir($tmpDir);
 });
 
-it('falls back to stored command when detector finds nothing', function (): void {
+it('does not execute a command string stored in the dev file', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
         config: ['dev.docker' => true],
     );
-    // No compose file in tmpDir — detector returns null
+    $marker = $tmpDir . '/executed-' . bin2hex(random_bytes(6));
+    // No compose file in tmpDir: the detector returns null, so only the stored command is left
     $pidFile->write([
-        new ProcessEntry('docker', 0, 'docker compose -f compose.yaml up -d', 0, date('c')),
+        new ProcessEntry('docker', 0, "touch $marker && docker compose up -d", 0, date('c')),
+    ]);
+
+    $command->execute(new Input([]), new Output(fopen('php://memory', 'r+')));
+
+    expect(file_exists($marker))->toBeFalse();
+
+    devDownRemoveDir($tmpDir);
+});
+
+it('tells the user to stop docker themselves when no down command can be derived', function (): void {
+    ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
+        config: ['dev.docker' => true],
+    );
+    $pidFile->write([
+        new ProcessEntry('docker', 0, "docker compose -f \e[31mcompose.yaml up -d", 0, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
-    $output = new Output($stream);
-    $command->execute(new Input([]), $output);
-
+    $command->execute(new Input([]), new Output($stream));
     rewind($stream);
     $content = stream_get_contents($stream);
 
-    expect($content)->toContain('Stopping Docker: docker compose -f compose.yaml down');
+    expect($content)->toContain('Docker was started from the dev file')
+        ->and($content)->toContain('docker compose -f [31mcompose.yaml up -d')
+        ->and($content)->toContain('stop it yourself')
+        ->and($content)->not->toContain("\e");
 
     devDownRemoveDir($tmpDir);
 });
@@ -270,7 +318,7 @@ it('stops docker via config even when PID file has no docker entry', function ()
     );
     // PID file has only PHP, not docker
     $pidFile->write([
-        new ProcessEntry('php', 99999, 'php -S localhost:8000 -t public/', 8000, date('c')),
+        new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
@@ -333,7 +381,7 @@ it('does not stop docker when config is false', function (): void {
         config: ['dev.docker' => false],
     );
     $pidFile->write([
-        new ProcessEntry('php', 99999, 'php -S localhost:8000 -t public/', 8000, date('c')),
+        new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
     ]);
 
     $stream = fopen('php://memory', 'r+');
@@ -344,6 +392,72 @@ it('does not stop docker when config is false', function (): void {
     $content = stream_get_contents($stream);
 
     expect($content)->not->toContain('Docker');
+
+    devDownRemoveDir($tmpDir);
+});
+
+it('does not signal a stored pid of one or less', function (int $storedPid): void {
+    $tmpDir = devDownTmpDir();
+    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: $storedPid, groupAlive: true);
+
+    $recorder->killProcessGroup($storedPid);
+
+    ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
+    $recorder->write([new ProcessEntry('php', $storedPid, 'php -S localhost:8000', 8000, date('c'))]);
+    $command->execute(new Input([]), new Output(fopen('php://memory', 'r+')));
+
+    expect($recorder->delivered())->toBeEmpty()
+        ->and($recorder->isRunning($storedPid))->toBeFalse();
+
+    devDownRemoveDir($tmpDir);
+})->with([0, 1, -1]);
+
+it('reports a stored pid of one or less as invalid', function (): void {
+    $tmpDir = devDownTmpDir();
+    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 1, groupAlive: true);
+    ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
+    $recorder->write([new ProcessEntry('php', 1, 'php -S localhost:8000', 8000, date('c'))]);
+
+    $stream = fopen('php://memory', 'r+');
+    $command->execute(new Input([]), new Output($stream));
+    rewind($stream);
+
+    expect(stream_get_contents($stream))->toContain('invalid PID 1');
+
+    devDownRemoveDir($tmpDir);
+});
+
+it('does not signal a running pid that is not its own process group leader', function (): void {
+    $tmpDir = devDownTmpDir();
+    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 4000, groupAlive: true);
+
+    $recorder->killProcessGroup(4242);
+
+    ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
+    $recorder->write([new ProcessEntry('php', 4242, 'php -S localhost:8000', 8000, date('c'))]);
+    $command->execute(new Input([]), new Output(fopen('php://memory', 'r+')));
+
+    expect($recorder->delivered())->toBeEmpty();
+
+    devDownRemoveDir($tmpDir);
+});
+
+it('reports and removes a stale entry instead of signalling it', function (): void {
+    $tmpDir = devDownTmpDir();
+    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 4000, groupAlive: true);
+    ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
+    $recorder->write([new ProcessEntry('php', 4242, 'php -S localhost:8000', 8000, date('c'))]);
+
+    $stream = fopen('php://memory', 'r+');
+    $exitCode = $command->execute(new Input([]), new Output($stream));
+    rewind($stream);
+    $content = stream_get_contents($stream);
+
+    expect($exitCode)->toBe(0)
+        ->and($content)->toContain('stale')
+        ->and($content)->not->toContain('Stopping php')
+        ->and($recorder->delivered())->toBeEmpty()
+        ->and($recorder->read())->toBeEmpty();
 
     devDownRemoveDir($tmpDir);
 });
