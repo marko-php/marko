@@ -355,3 +355,44 @@ describe('recording reads', function (): void {
             ->and(EnvironmentVariables::isRecording())->toBeFalse();
     })->issue(618);
 });
+
+describe('request header names', function (): void {
+    it(
+        'throws a ConfigException for an HTTP_ prefixed name from every reader, even when the variable is unset',
+        function (Closure $reader): void {
+            expect($reader)->toThrow(ConfigException::class, 'HTTP_REQUEST_HEADER_TEST');
+        },
+    )->with([
+        'string' => [fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x')],
+        'nullableString' => [fn () => Env::nullableString('HTTP_REQUEST_HEADER_TEST')],
+        'int' => [fn () => Env::int('HTTP_REQUEST_HEADER_TEST', 1)],
+        'nullableInt' => [fn () => Env::nullableInt('HTTP_REQUEST_HEADER_TEST')],
+        'float' => [fn () => Env::float('HTTP_REQUEST_HEADER_TEST', 1.0)],
+        'bool' => [fn () => Env::bool('HTTP_REQUEST_HEADER_TEST', true)],
+        'list' => [fn () => Env::list('HTTP_REQUEST_HEADER_TEST', [])],
+    ]);
+
+    it('names the variable and suggests renaming it in the exception', function (): void {
+        $exception = captureEnvException(fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
+
+        expect($exception->getMessage())->toContain('HTTP_REQUEST_HEADER_TEST')
+            ->and($exception->getContext())
+            ->toContain('request headers')
+            ->toContain('CGI')
+            ->and($exception->getSuggestion())
+            ->toContain('REQUEST_HEADER_TEST')
+            ->toContain('without the HTTP_ prefix');
+    });
+
+    it('does not record an HTTP_ prefixed name it refuses', function (): void {
+        Env::startRecording();
+
+        try {
+            captureEnvException(fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
+        } finally {
+            $names = Env::stopRecording();
+        }
+
+        expect($names)->not->toContain('HTTP_REQUEST_HEADER_TEST');
+    });
+});

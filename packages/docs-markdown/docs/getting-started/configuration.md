@@ -76,7 +76,7 @@ DB_DATABASE=marko
 APP_DEBUG=true
 ```
 
-Read them with the `Marko\Config\Env` reader, which parses each value to the right type and fails the boot with a `ConfigException` when a value is invalid. See [Environment Variables](/docs/packages/config/#environment-variables) for every method.
+Read them with the `Marko\Config\Env` reader, which parses each value to the right type and fails the boot with a `ConfigException` when a value is invalid. See [Environment Variables](/docs/packages/config/#environment-variables) for every method. Variable names must not start with `HTTP_`: request headers reach PHP under that prefix, so `Env` rejects those names.
 
 ```php title="config/app.php"
 use Marko\Config\Env;
