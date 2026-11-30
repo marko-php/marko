@@ -8,6 +8,7 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Log\File\Handler\FileLogHandler;
@@ -24,6 +25,7 @@ use Psr\Clock\ClockInterface;
 function logFileContainer(
     string $dir,
     PreferenceRegistry $preferences = new PreferenceRegistry(),
+    ?string $projectRoot = null,
 ): Container {
     $packageRoot = dirname(__DIR__, 2);
     $logModule = require $packageRoot . '/../log/module.php';
@@ -31,6 +33,7 @@ function logFileContainer(
     $fileConfig = require $packageRoot . '/config/log.php';
     $container = new Container($preferences);
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ProjectPaths::class, new ProjectPaths($projectRoot ?? sys_get_temp_dir()));
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'log.handlers' => ['file'],
         'log.handler_map' => $fileConfig['handler_map'],
@@ -155,4 +158,30 @@ it('applies a Preference that replaces DailyRotation', function () {
     rmdir($dir);
 
     expect($exists)->toBeTrue();
+});
+
+it('writes the log file under the project root when the working directory is the public directory', function () {
+    $project = sys_get_temp_dir() . '/marko-log-project-' . bin2hex(random_bytes(8));
+    mkdir($project . '/public', 0755, true);
+    $previous = getcwd();
+    chdir($project . '/public');
+
+    try {
+        logFileContainer('storage/logs', projectRoot: $project)->get(LoggerInterface::class)->info('Wired');
+    } finally {
+        chdir($previous);
+    }
+
+    $file = $project . '/storage/logs/app-2026-01-21.log';
+    $written = is_file($file);
+    $leaked = file_exists($project . '/public/storage');
+
+    array_map(unlink(...), glob($project . '/storage/logs/*'));
+    rmdir($project . '/storage/logs');
+    rmdir($project . '/storage');
+    rmdir($project . '/public');
+    rmdir($project);
+
+    expect($written)->toBeTrue()
+        ->and($leaked)->toBeFalse();
 });
