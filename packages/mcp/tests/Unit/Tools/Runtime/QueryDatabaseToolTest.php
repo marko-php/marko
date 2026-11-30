@@ -151,8 +151,9 @@ it('rejects writes when the server config does not enable them, even with allowW
     ]);
 
     expect($result['isError'] ?? false)->toBeTrue()
-        ->and($result['content'][0]['text'])->toContain('mcp.database.allow_writes')
-        ->and($result['content'][0]['text'])->toContain('MCP_ALLOW_WRITES')
+        ->and($result['content'][0]['text'])
+        ->toContain('mcp.database.allow_writes')
+        ->toContain('MCP_ALLOW_WRITES')
         ->and($connection->statements)->toBe([]);
 });
 
@@ -199,8 +200,9 @@ it('runs a write unguarded with a loud warning when config and both flags allow 
     ]);
 
     expect($result['isError'] ?? false)->toBeFalse()
-        ->and($result['content'][0]['text'])->toContain('WRITE OPERATION')
-        ->and($result['content'][0]['text'])->toContain('affected')
+        ->and($result['content'][0]['text'])
+        ->toContain('WRITE OPERATION')
+        ->toContain('affected')
         ->and($connection->statements)->toBe(['query: DELETE FROM users WHERE id = 1']);
 });
 
@@ -219,3 +221,196 @@ it('propagates database errors from a write as an error result', function (): vo
     expect($result['content'][0]['text'])->toContain('ERROR: duplicate key')
         ->and($result['isError'] ?? false)->toBeTrue();
 });
+
+it('still runs ordinary reads with plain comments and string literals', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool([['id' => 1]]);
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeFalse()
+        ->and($connection->statements)->toContain("query: $sql");
+})->with([
+    'join with plain and trailing comments' => 'SELECT u.id /* plain */ FROM users u JOIN posts p ON p.user_id = u.id -- trailing',
+    'write keywords inside strings' => "SELECT id FROM audit WHERE action = 'update' OR kind = 'insert'",
+    'forbidden function name without a call' => "SELECT 'the nextval of things'",
+    'common table expression' => 'WITH recent AS (SELECT id FROM users) SELECT id FROM recent',
+    'plain dollar-quoted body' => 'SELECT $$plain text$$',
+    'ampersand inside a string' => "SELECT 'R&D'",
+]);
+
+it('rejects a statement with a nested block comment', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('nested block comment')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'nested comment hiding a file read' => "SELECT 1 /* /* */ ' */ , pg_read_file('/etc/passwd') -- '",
+    'nested comment hiding stacked statements' => "SELECT 1 /* /* */ ' */ ; COMMIT; DELETE FROM users -- '",
+]);
+
+it('rejects MariaDB executable comments', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('executable comment')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'M! into outfile' => "SELECT 1 /*M! INTO OUTFILE '/tmp/x' */",
+    'M! with version' => "SELECT 1 /*M!100000 INTO OUTFILE '/tmp/x' */",
+    'M! load_file' => "SELECT 1 /*M! , load_file('/etc/passwd') */",
+    'lowercase m!' => "SELECT 1 /*m! , load_file('/etc/passwd') */",
+]);
+
+it('rejects Unicode escaped identifiers and strings', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('Unicode escape')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'escaped function name' => 'SELECT U&"pg\005Fread_file"(\'/etc/passwd\')',
+    'escaped string' => 'SELECT u&\'\0041\'',
+]);
+
+it('ends a PostgreSQL line comment at a carriage return', function (): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => "SELECT 1 -- x\r, pg_read_file('/etc/passwd')"]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+});
+
+it('recognises PostgreSQL dollar-quote tags with non-ASCII letters', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'accented tag' => "SELECT \$é\$ ' \$é\$ , pg_read_file('/etc/passwd') -- '",
+    'CJK tag' => "SELECT \$日\$ ' \$日\$ , pg_read_file('/etc/passwd') -- '",
+]);
+
+it('rejects a forbidden function call carried inside a string literal', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('inside a string literal')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'single-quoted argument' => "SELECT ext_run_query('select pg_read_file(''/etc/passwd'')')",
+    'dollar-quoted argument' => "SELECT ext_run_query(\$\$select pg_read_file('/etc/passwd')\$\$)",
+]);
+
+it('rejects advisory lock, directory listing, sleep and query-evaluating functions', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'session advisory lock' => 'SELECT pg_try_advisory_lock(1)',
+    'log directory listing' => 'SELECT pg_ls_logdir()',
+    'pg_sleep' => 'SELECT pg_sleep(100000)',
+    'MySQL sleep' => 'SELECT sleep(100)',
+    'MySQL benchmark' => "SELECT benchmark(1000000, md5('x'))",
+    'query_to_xml' => "SELECT query_to_xml('select pg_read_file(''/etc/passwd'')', true, false, '')",
+    'query_to_xml with concatenation' => "SELECT query_to_xml('select pg_' || 'read_file(''/etc/passwd'')', true, false, '')",
+    'ts_stat' => "SELECT ts_stat('select 1')",
+    'crosstab' => "SELECT crosstab('select 1')",
+    'adminpack file write' => "SELECT pg_file_write('/tmp/x', 'y', false)",
+    'replication slot' => "SELECT pg_create_physical_replication_slot('s')",
+]);
+
+/**
+ * Runs the statement through the tool in a fresh PHP process whose PCRE engine cannot match anything: JIT is off
+ * and the backtrack limit is 3. A process of its own is the only reliable way to force a regex failure. PHP keeps
+ * every compiled pattern for the life of the process, and a pattern the test run already compiled with JIT ignores
+ * a later ini_set() of pcre.jit and pcre.backtrack_limit, so an in-process override reaches the failure path only
+ * when the test runs alone.
+ *
+ * @return array{result: array{content: list<array{text: string}>, isError?: bool}, statements: list<string>}
+ */
+function queryUnderFailingRegexEngine(
+    string $sql,
+): array {
+    $script = <<<'PHP'
+        require $argv[1];
+        $connection = new Marko\Mcp\Tests\Fixtures\RecordingConnection();
+        $tool = Marko\Mcp\Tools\Runtime\QueryDatabaseTool::definition(
+            new Marko\Mcp\Tools\Runtime\Adapters\MarkoQueryConnection($connection),
+        )->handler;
+
+        echo json_encode(['result' => $tool->handle(['sql' => $argv[2]]), 'statements' => $connection->statements]);
+        PHP;
+    $environment = array_filter(
+        getenv(),
+        fn (string $name): bool => ! in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+            && ! str_starts_with($name, 'PEST_PARALLEL'),
+        ARRAY_FILTER_USE_KEY,
+    );
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'pcre.jit=0', '-d', 'pcre.backtrack_limit=3', '-r', $script, __DIR__ . '/../../../../../../vendor/autoload.php', $sql],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        null,
+        $environment,
+    );
+    $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    proc_close($process);
+    $decoded = json_decode($output, true);
+
+    expect($decoded)->toBeArray($output);
+
+    return $decoded;
+}
+
+it('refuses the query when the read-check pattern fails, in any run order', function (
+    string $sql,
+): void {
+    ['result' => $result, 'statements' => $statements] = queryUnderFailingRegexEngine($sql);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('regular expression engine failed')
+        ->and($statements)->toBe([]);
+})->with([
+    'dollar-quote tag pattern' => "SELECT \$\$ ' \$\$ ; DELETE FROM users; -- '",
+    'forbidden function pattern' => 'SELECT 1 FROM users WHERE dblink_exec (1) AND x = 1',
+]);
