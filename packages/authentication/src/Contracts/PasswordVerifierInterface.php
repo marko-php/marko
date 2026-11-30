@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authentication\Contracts;
 
 use Marko\Authentication\AuthenticatableInterface;
+use SensitiveParameter;
 
 /**
  * The framework's one check of a user's password.
@@ -24,6 +25,6 @@ interface PasswordVerifierInterface
      */
     public function verify(
         ?AuthenticatableInterface $user,
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool;
 }
