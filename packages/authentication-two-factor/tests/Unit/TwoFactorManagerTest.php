@@ -11,6 +11,10 @@ use Marko\AuthenticationTwoFactor\Event\TwoFactorDisabledEvent;
 use Marko\AuthenticationTwoFactor\Event\TwoFactorEnabledEvent;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
 use Marko\AuthenticationTwoFactor\Tests\Fixtures\TwoFactorHarness;
+use Marko\AuthenticationTwoFactor\Tests\Fixtures\TwoFactorUser;
+use Marko\AuthenticationTwoFactor\TwoFactorLoginChallenge;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
 use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeUserPersister;
@@ -252,6 +256,158 @@ describe('disable', function (): void {
     });
 });
 
+describe('concurrent TOTP redemption', function (): void {
+    it(
+        'rejects a TOTP code already redeemed through another copy of the same user loaded before the first was saved',
+        function (): void {
+            $harness = new TwoFactorHarness();
+            $harness->enableTwoFactor();
+            $stale = clone $harness->user;
+            $code = $harness->currentCode();
+            $harness->manager()->verify($harness->user, $code);
+            $harness->persister->clear();
+
+            $accepted = $harness->manager()->verify($stale, $code);
+
+            expect($accepted)->toBeFalse()
+                ->and($harness->persister->persisted())->toBeEmpty()
+                ->and($stale->getTwoFactorLastUsedStep())->toBe(intdiv(1700000000, 30));
+        },
+    );
+
+    it(
+        'activates two-factor only once when the same first code is confirmed through two copies of the user',
+        function (): void {
+            $harness = new TwoFactorHarness();
+            $harness->manager()->enable($harness->user, 'ada@example.com');
+            $stale = clone $harness->user;
+            $code = $harness->currentCode();
+            $harness->persister->clear();
+
+            $first = $harness->manager()->confirm($harness->user, $code);
+            $second = $harness->manager()->confirm($stale, $code);
+
+            expect($first)->toBeTrue()
+                ->and($second)->toBeFalse()
+                ->and($harness->persister->persisted())->toBe([$harness->user])
+                ->and($harness->events->dispatched(TwoFactorEnabledEvent::class))->toHaveCount(1)
+                ->and($stale->getTwoFactorConfirmedAt())->toBeNull();
+        },
+    );
+
+    it('accepts the same TOTP code for the same user id under a different user provider', function (): void {
+        $harness = new TwoFactorHarness();
+        configureAdminGuard($harness, provider: 'admins');
+        $harness->container->instance(AdminUserPersister::class, new AdminUserPersister());
+        $harness->enableTwoFactor();
+        $adminCopy = clone $harness->user;
+        $code = $harness->currentCode();
+
+        $webAccepted = $harness->manager()->verify($harness->user, $code, 'web');
+        $adminAccepted = $harness->manager()->verify($adminCopy, $code, 'admin');
+
+        expect($webAccepted)->toBeTrue()
+            ->and($adminAccepted)->toBeTrue();
+    });
+
+    it('accepts the same TOTP code for a different user with the same secret and step', function (): void {
+        $harness = new TwoFactorHarness();
+        $harness->enableTwoFactor();
+        $other = new TwoFactorUser(id: 8);
+        $other->setTwoFactorSecret($harness->user->getTwoFactorSecret());
+        $other->setTwoFactorConfirmedAt($harness->user->getTwoFactorConfirmedAt());
+        $other->setTwoFactorLastUsedStep($harness->user->getTwoFactorLastUsedStep());
+        $code = $harness->currentCode();
+
+        $first = $harness->manager()->verify($harness->user, $code);
+        $second = $harness->manager()->verify($other, $code);
+
+        expect($first)->toBeTrue()
+            ->and($second)->toBeTrue();
+    });
+
+    it('rejects a TOTP code redeemed through another guard that shares the same user provider', function (): void {
+        $harness = new TwoFactorHarness();
+        configureAdminGuard($harness);
+        $harness->enableTwoFactor();
+        $adminCopy = clone $harness->user;
+        $code = $harness->currentCode();
+        $harness->manager()->verify($harness->user, $code, 'web');
+
+        expect($harness->manager()->verify($adminCopy, $code, 'admin'))->toBeFalse();
+    });
+
+    it('accepts the next TOTP step after a step was redeemed', function (): void {
+        $harness = new TwoFactorHarness();
+        $harness->enableTwoFactor();
+        $stale = clone $harness->user;
+        $harness->manager()->verify($harness->user, $harness->currentCode());
+        $harness->clock->travel('+30 seconds');
+
+        expect($harness->manager()->verify($stale, $harness->currentCode()))->toBeTrue();
+    });
+
+    it(
+        'still rejects a redeemed TOTP step through a stale copy while the code is inside the acceptance window',
+        function (): void {
+            $harness = new TwoFactorHarness();
+            $harness->enableTwoFactor();
+            $stale = clone $harness->user;
+            $code = $harness->currentCode();
+            $harness->manager()->verify($harness->user, $code);
+            $harness->clock->travel('+30 seconds');
+
+            expect($harness->manager()->verify($stale, $code))->toBeFalse();
+        },
+    );
+});
+
+describe('concurrent recovery code redemption', function (): void {
+    it(
+        'rejects a recovery code already spent through another copy of the same user, without persisting or dispatching RecoveryCodeUsedEvent again',
+        function (): void {
+            $harness = new TwoFactorHarness();
+            $codes = $harness->enableTwoFactor();
+            $stale = clone $harness->user;
+
+            $first = $harness->manager()->verify($harness->user, $codes[0]);
+            $second = $harness->manager()->verify($stale, $codes[0]);
+
+            expect($first)->toBeTrue()
+                ->and($second)->toBeFalse()
+                ->and($harness->persister->persisted())->toBe([$harness->user])
+                ->and($harness->events->dispatched(RecoveryCodeUsedEvent::class))->toHaveCount(1)
+                ->and($stale->getTwoFactorRecoveryCodes())->toHaveCount(8);
+        },
+    );
+
+    it(
+        'still rejects a spent recovery code through a stale copy after the cache default TTL has passed',
+        function (): void {
+            $harness = new TwoFactorHarness();
+            $codes = $harness->enableTwoFactor();
+            $stale = clone $harness->user;
+            $harness->manager()->verify($harness->user, $codes[0]);
+            $harness->clock->travel('+2 hours');
+
+            expect($harness->manager()->verify($stale, $codes[0]))->toBeFalse();
+        },
+    );
+
+    it('lets a cache failure propagate instead of accepting the code', function (string $kind): void {
+        $harness = new TwoFactorHarness();
+        $codes = $harness->enableTwoFactor();
+        $code = $kind === 'totp' ? $harness->currentCode() : $codes[0];
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('add')->willThrowException(new CacheException('add failed'));
+        $harness->useCache($cache);
+
+        expect(fn (): bool => $harness->manager()->verify($harness->user, $code))->toThrow(CacheException::class)
+            ->and($harness->persister->persisted())->toBeEmpty()
+            ->and($harness->events->dispatched)->toBeEmpty();
+    })->with(['totp', 'recovery']);
+});
+
 describe('persistence per guard', function (): void {
     it('saves through the persister of the guard user provider', function (): void {
         $harness = new TwoFactorHarness();
@@ -275,5 +431,33 @@ describe('persistence per guard', function (): void {
             ->and($harness->container->get(AdminUserPersister::class)->persisted())->toBe([$harness->user]);
     });
 });
+
+/**
+ * Adds an 'admin' guard to the harness's default auth config, on the given user provider.
+ */
+function configureAdminGuard(
+    TwoFactorHarness $harness,
+    ?string $provider = null,
+): void {
+    $adminGuard = ['driver' => 'session'];
+
+    if ($provider !== null) {
+        $adminGuard['provider'] = $provider;
+    }
+
+    $harness->authConfig = new AuthConfig(new FakeConfigRepository([
+        'authentication.default.guard' => 'web',
+        'authentication.default.provider' => 'users',
+        'authentication.remember.cookie.prefix' => 'remember_',
+        'authentication.guards' => [
+            'web' => ['driver' => 'session', 'challenges' => [TwoFactorLoginChallenge::class]],
+            'admin' => $adminGuard,
+        ],
+        'authentication.providers' => [
+            'users' => [],
+            'admins' => ['persister' => AdminUserPersister::class],
+        ],
+    ]));
+}
 
 class AdminUserPersister extends FakeUserPersister {}

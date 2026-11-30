@@ -18,6 +18,9 @@ use Marko\AuthenticationTwoFactor\Event\RecoveryCodeUsedEvent;
 use Marko\AuthenticationTwoFactor\Event\TwoFactorDisabledEvent;
 use Marko\AuthenticationTwoFactor\Event\TwoFactorEnabledEvent;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
+use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Psr\Clock\ClockInterface;
@@ -34,6 +37,17 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
 {
     private const int RECOVERY_CODE_HALF_BYTES = 5;
 
+    /**
+     * How long a redeemed TOTP step stays claimed: well past the 90 seconds a step is
+     * acceptable for (OtphpTotp: 30 s period, window of 1), so a claim outlives its code.
+     */
+    private const int TOTP_CLAIM_TTL_SECONDS = 300;
+
+    /**
+     * A claimed recovery code never expires: a spent recovery code is spent for good.
+     */
+    private const int RECOVERY_CLAIM_TTL_SECONDS = 0;
+
     public function __construct(
         private AuthManager $authManager,
         private AuthConfig $authConfig,
@@ -42,6 +56,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         private TwoFactorConfig $twoFactorConfig,
         private EventDispatcherInterface $eventDispatcher,
         private ClockInterface $clock,
+        private CacheInterface $cache,
     ) {}
 
     /**
@@ -78,7 +93,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
      * devices on the guard (AuthManager::logoutOtherDevices()), since none of
      * them passed a two-factor challenge.
      *
-     * @throws AuthException|ConfigNotFoundException|DateMalformedStringException|RandomException|TwoFactorException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|DateMalformedStringException|InvalidKeyException|RandomException|TwoFactorException|UserPersisterException
      */
     public function confirm(
         TwoFactorAuthenticatableInterface $user,
@@ -97,7 +112,10 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
 
         $step = $this->totp->verify($secret, $code, $user->getTwoFactorLastUsedStep());
 
-        if ($step === null) {
+        if (
+            $step === null
+            || !$this->claimTotpStep($user, $guard, $step)
+        ) {
             return false;
         }
 
@@ -156,7 +174,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
     }
 
     /**
-     * @throws AuthException|ConfigNotFoundException|TwoFactorException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|TwoFactorException|UserPersisterException
      */
     public function verify(
         TwoFactorAuthenticatableInterface $user,
@@ -167,6 +185,10 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         $step = $this->totp->verify($secret, $code, $user->getTwoFactorLastUsedStep());
 
         if ($step !== null) {
+            if (!$this->claimTotpStep($user, $guard, $step)) {
+                return false;
+            }
+
             $user->setTwoFactorLastUsedStep($step);
             $this->persist($user, $guard);
 
@@ -177,10 +199,74 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
     }
 
     /**
+     * Atomically claim a redeemed TOTP step for the user: only the first caller wins.
+     *
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException
+     */
+    private function claimTotpStep(
+        TwoFactorAuthenticatableInterface $user,
+        ?string $guard,
+        int $step,
+    ): bool {
+        return $this->cache->add(
+            $this->claimKey($user, $guard, 'totp', (string) $step),
+            true,
+            self::TOTP_CLAIM_TTL_SECONDS,
+        );
+    }
+
+    /**
+     * Atomically claim a spent recovery code hash for the user: only the first caller wins.
+     *
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException
+     */
+    private function claimRecoveryCode(
+        TwoFactorAuthenticatableInterface $user,
+        ?string $guard,
+        string $hash,
+    ): bool {
+        return $this->cache->add(
+            $this->claimKey($user, $guard, 'recovery', $hash),
+            true,
+            self::RECOVERY_CLAIM_TTL_SECONDS,
+        );
+    }
+
+    /**
+     * @throws AuthException|ConfigNotFoundException
+     */
+    private function claimKey(
+        TwoFactorAuthenticatableInterface $user,
+        ?string $guard,
+        string $kind,
+        string $value,
+    ): string {
+        return 'two_factor_redeemed.' . hash('xxh128', implode("\0", [
+            $this->providerName($guard),
+            (string) $user->getAuthIdentifier(),
+            $kind,
+            $value,
+        ]));
+    }
+
+    /**
+     * The name of the user provider behind the guard (the default guard when null).
+     *
+     * @throws AuthException|ConfigNotFoundException
+     */
+    private function providerName(
+        ?string $guard,
+    ): string {
+        $guardName = $guard ?? $this->authConfig->defaultGuard();
+
+        return $this->authConfig->guardProviderName($guardName, $this->authConfig->guardConfig($guardName));
+    }
+
+    /**
      * Spend a matching recovery code. Every stored hash is compared, so the
      * time taken does not reveal which code matched.
      *
-     * @throws AuthException|ConfigNotFoundException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|UserPersisterException
      */
     private function useRecoveryCode(
         TwoFactorAuthenticatableInterface $user,
@@ -204,7 +290,10 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
             $remaining[] = $storedHash;
         }
 
-        if (!$matched) {
+        if (
+            !$matched
+            || !$this->claimRecoveryCode($user, $guard, $hash)
+        ) {
             return false;
         }
 
@@ -276,8 +365,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         ?string $guard,
     ): void {
         $guardName = $guard ?? $this->authConfig->defaultGuard();
-        $providerName = $this->authConfig->guardProviderName($guardName, $this->authConfig->guardConfig($guardName));
 
-        $this->userPersisterResolver->forGuardProvider($guardName, $providerName)->persist($user);
+        $this->userPersisterResolver->forGuardProvider($guardName, $this->providerName($guard))->persist($user);
     }
 }

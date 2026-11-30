@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Database\Connection\ConnectionFactoryInterface;
+use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\QueryException;
+use Marko\Database\Sqlite\Connection\SqliteConnectionFactory;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
+use Marko\Mcp\Server\McpServer;
+use Marko\Mcp\Tests\Fixtures\RecordingConnection;
 use Marko\Mcp\Tools\Runtime\Adapters\MarkoQueryConnection;
+
+require_once __DIR__ . '/../Helpers.php';
 
 /*
  * MarkoQueryConnection::readOnlyQuery() against a real SQLite connection: reads work, the database refuses a write
@@ -55,3 +63,28 @@ it('runs mcp read-only queries on sqlite and refuses writes', function (string $
         $database->dispose();
     }
 })->with('mcp sqlite kinds');
+
+it('reads a real sqlite database through the mcp.database.connection setting', function (): void {
+    $database = sqliteProbeDatabase(SqliteTestDatabase::FILE);
+
+    try {
+        $appConnection = new RecordingConnection('sqlite');
+        $container = bootMcpContainer();
+        $container->instance(ConnectionInterface::class, $appConnection);
+        $container->instance(ConnectionFactoryInterface::class, new SqliteConnectionFactory());
+        $container->instance(ConfigRepositoryInterface::class, mcpConfig([
+            'mcp.database.connection' => ['driver' => 'sqlite', 'database' => $database->path],
+        ]));
+
+        $tool = new ReflectionClass(McpServer::class)
+            ->getProperty('tools')
+            ->getValue($container->get(McpServer::class))['query_database'];
+
+        $result = $tool->handler->handle(['sql' => 'SELECT name FROM mcp_read_only_probe WHERE id = 1']);
+
+        expect($result['content'][0]['text'])->toContain('Alice')
+            ->and($appConnection->statements)->toBeEmpty();
+    } finally {
+        $database->dispose();
+    }
+});

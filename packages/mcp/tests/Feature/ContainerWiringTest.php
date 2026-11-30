@@ -5,50 +5,17 @@ declare(strict_types=1);
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Command\CommandRegistry;
-use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
-use Marko\Core\Container\ContainerInterface;
-use Marko\Core\Module\ManifestParser;
-use Marko\Core\Path\ProjectPaths;
+use Marko\Database\Connection\ConnectionFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Mcp\Commands\ServeCommand;
+use Marko\Mcp\Exceptions\McpException;
 use Marko\Mcp\Server\McpServer;
 use Marko\Mcp\Tests\Fixtures\RecordingConnection;
+use Marko\Mcp\Tests\Fixtures\RecordingConnectionFactory;
 use Marko\Mcp\Tools\ToolDefinition;
-use Marko\Testing\Fake\FakeConfigRepository;
 
-/**
- * The mcp config keys the module reads, with the shipped defaults unless overridden.
- *
- * @param array<string, mixed> $overrides
- */
-function mcpConfig(
-    array $overrides = [],
-): FakeConfigRepository {
-    return new FakeConfigRepository([
-        'mcp.allow_production' => false,
-        'mcp.console.allowed_commands' => ['route:list', 'module:list'],
-        'mcp.console.allow_destructive' => false,
-        'mcp.database.allow_writes' => false,
-        ...$overrides,
-    ]);
-}
-
-function bootMcpContainer(): Container
-{
-    $container = new Container();
-    $container->instance(ContainerInterface::class, $container);
-    $container->instance(ProjectPaths::class, new ProjectPaths(sys_get_temp_dir()));
-    $container->instance(ConfigRepositoryInterface::class, mcpConfig());
-
-    $parser = new ManifestParser();
-    $registry = new BindingRegistry($container);
-
-    $registry->registerModule($parser->parse(dirname(__DIR__, 3) . '/codeindexer'));
-    $registry->registerModule($parser->parse(dirname(__DIR__, 2)));
-
-    return $container;
-}
+require_once __DIR__ . '/../Helpers.php';
 
 it('resolves the mcp:serve command through the container', function (): void {
     $container = bootMcpContainer();
@@ -147,6 +114,111 @@ it('ships mcp.database.allow_writes off by default', function (): void {
 
     expect($config['database']['allow_writes'])->toBeFalse();
 });
+
+/**
+ * Boot a container whose app connection is $appConnection and whose installed driver factory builds the dedicated
+ * connection, with mcp.database.connection set to $settings.
+ *
+ * @param array<string, mixed>|null $settings
+ */
+function bootContainerWithDedicatedConnection(
+    RecordingConnection $appConnection,
+    ?RecordingConnectionFactory $connectionFactory,
+    ?array $settings,
+    bool $allowWrites = false,
+): Container {
+    $container = bootMcpContainer();
+    $container->instance(ConnectionInterface::class, $appConnection);
+
+    if ($connectionFactory !== null) {
+        $container->instance(ConnectionFactoryInterface::class, $connectionFactory);
+    }
+
+    $container->instance(ConfigRepositoryInterface::class, mcpConfig([
+        'mcp.database.allow_writes' => $allowWrites,
+        'mcp.database.connection' => $settings,
+    ]));
+
+    return $container;
+}
+
+it('ships mcp.database.connection unset so query_database uses the app connection by default', function (): void {
+    $config = require dirname(__DIR__, 2) . '/config/mcp.php';
+
+    expect($config['database'])->toHaveKey('connection')
+        ->and($config['database']['connection'])->toBeNull();
+});
+
+it(
+    'runs query_database reads and enabled writes on the dedicated connection and never on the app connection',
+    function (): void {
+        $appConnection = new RecordingConnection();
+        $connectionFactory = new RecordingConnectionFactory();
+        $container = bootContainerWithDedicatedConnection($appConnection, $connectionFactory, [
+            'driver' => 'pgsql',
+            'host' => 'db.internal',
+            'port' => 5432,
+            'database' => 'app',
+            'username' => 'mcp_readonly',
+            'password' => 'unused',
+        ], allowWrites: true);
+
+        $tool = new ReflectionClass(McpServer::class)
+            ->getProperty('tools')
+            ->getValue($container->get(McpServer::class))['query_database'];
+
+        $tool->handler->handle(['sql' => 'SELECT 1']);
+        $tool->handler->handle(['sql' => 'DELETE FROM users', 'allowWrite' => true, 'confirm' => true]);
+
+        expect($connectionFactory->config?->username)->toBe('mcp_readonly')
+            ->and($connectionFactory->connection?->statements)->not->toBeEmpty()
+            ->toContain('query: DELETE FROM users')
+            ->and($appConnection->statements)->toBeEmpty();
+    },
+);
+
+it(
+    'fails McpServer construction loudly instead of dropping query_database when mcp.database.connection is invalid',
+    function (): void {
+        $appConnection = new RecordingConnection();
+        $container = bootContainerWithDedicatedConnection(
+            $appConnection,
+            new RecordingConnectionFactory(),
+            ['driver' => 'pgsql', 'host' => 'db.internal', 'username' => 'mcp_readonly'],
+        );
+
+        expect(fn () => $container->get(McpServer::class))
+            ->toThrow(McpException::class, 'mcp.database.connection')
+            ->and($appConnection->statements)->toBeEmpty();
+    },
+);
+
+it(
+    'fails McpServer construction with an McpException naming mcp.database.connection when no database driver is installed',
+    function (): void {
+        $appConnection = new RecordingConnection();
+        $container = bootContainerWithDedicatedConnection($appConnection, null, [
+            'driver' => 'pgsql',
+            'host' => 'db.internal',
+            'port' => 5432,
+            'database' => 'app',
+            'username' => 'mcp_readonly',
+            'password' => 's3cret-mcp-probe',
+        ]);
+
+        try {
+            $container->get(McpServer::class);
+            $thrown = null;
+        } catch (Throwable $exception) {
+            $thrown = $exception;
+        }
+
+        expect($thrown)->toBeInstanceOf(McpException::class)
+            ->and($thrown?->getMessage())->toContain('mcp.database.connection')
+            ->and($thrown?->getPrevious())->not->toBeNull()
+            ->and($appConnection->statements)->toBeEmpty();
+    },
+);
 
 /**
  * Boot the container with the given mcp config and a registry holding route:list and db:reset, and return the

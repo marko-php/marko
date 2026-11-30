@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Session;
 
 /**
- * Spies on registrations made by {@see Session::configure()} so tests can
+ * Test shims for built-in functions called from {@see Session}.
+ *
+ * session_set_save_handler() spies on registrations made by {@see Session::configure()} so tests can
  * prove session_set_save_handler() — which registers a session_write_close()
  * shutdown function as a side effect — is called at most once per process,
  * rather than accumulating a new shutdown callback per request in a
@@ -24,6 +26,11 @@ namespace Marko\Session;
  * a test that fails only depending on how paratest happened to distribute
  * files across worker processes.
  *
+ * ini_set() forwards to the built-in unless $GLOBALS['sessionIniSetFailFor']
+ * names the key being set, in which case it returns false and changes nothing,
+ * which is how an ini key that cannot be changed (php_admin_value, headers
+ * already sent) is simulated. The switch is off by default.
+ *
  * @noinspection PhpUnused
  */
 function session_set_save_handler(
@@ -32,4 +39,18 @@ function session_set_save_handler(
     $GLOBALS['sessionSetSaveHandlerCallCount'] = ($GLOBALS['sessionSetSaveHandlerCallCount'] ?? 0) + 1;
 
     return \session_set_save_handler(...$arguments);
+}
+
+/**
+ * @noinspection PhpUnused
+ */
+function ini_set(
+    string $option,
+    string|int|float|bool|null $value,
+): string|false {
+    if (($GLOBALS['sessionIniSetFailFor'] ?? null) === $option) {
+        return false;
+    }
+
+    return \ini_set($option, $value);
 }
