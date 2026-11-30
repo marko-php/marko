@@ -1186,6 +1186,35 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         return implode('', $clauses);
     }
 
+    private function hasOrBranch(): bool
+    {
+        return array_any(
+            array_slice($this->wheres, 1),
+            fn (array $where): bool => $where['boolean'] === 'OR',
+        );
+    }
+
+    private function hasConditionsBesideWheres(): bool
+    {
+        return $this->whereIns !== []
+            || $this->whereNulls !== []
+            || $this->whereNotNulls !== []
+            || $this->whereColumns !== []
+            || $this->whereJsonContains !== []
+            || $this->whereJsonPaths !== []
+            || $this->whereExists !== []
+            || $this->rawWheres !== [];
+    }
+
+    /**
+     * Compiles every WHERE condition into one clause, joined with AND across condition types.
+     *
+     * Grouping rule: when the where()/orWhere() list contains an OR and conditions of another type
+     * (whereIn, whereNull, whereNotNull, whereColumn, whereJsonContains, whereJsonPath, whereExists,
+     * whereRaw) are present, the where()/orWhere() list is wrapped in parentheses, so the OR branch
+     * cannot escape the conditions ANDed after it. Without an OR, or without other condition types,
+     * the list is emitted unwrapped.
+     */
     private function buildWhereClause(): string
     {
         $conditions = [];
@@ -1208,6 +1237,14 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
             }
 
             $this->bindings[] = $where['value'];
+        }
+
+        // An OR branch must not escape the conditions appended below with a bare AND
+        if (
+            $this->hasOrBranch()
+            && $this->hasConditionsBesideWheres()
+        ) {
+            $conditions = ['(' . implode(' ', $conditions) . ')'];
         }
 
         // WHERE IN conditions
