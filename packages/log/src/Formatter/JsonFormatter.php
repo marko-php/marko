@@ -112,6 +112,9 @@ readonly class JsonFormatter implements LogFormatterInterface
     }
 
     /**
+     * The trace follows php.ini: call arguments appear only when zend.exception_ignore_args is off, and
+     * PHP masks every #[SensitiveParameter] argument either way.
+     *
      * @return array<string, mixed>|string
      */
     private function normalizeThrowable(
