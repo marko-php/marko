@@ -67,7 +67,7 @@ return [
 | `idle_timeout` | Seconds a connection may stay open without sending a request before the server closes it (default `10`, minimum `1`, env `BROADCASTING_AMPHP_IDLE_TIMEOUT`). Building the config throws below `1`, because an unlimited timeout lets clients hold sockets forever |
 | `allowed_origins` | Origins allowed to open streams (`*` allows any). Other origins get `403` |
 | `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP stream limit. When set, the per-IP socket limit is turned off (see [Connection Limits](#connection-limits)) |
-| `token_ttl` | Lifetime of subscriber tokens, in seconds |
+| `token_ttl` | Lifetime of subscriber tokens, in seconds. A stream opened with a token is closed with a `reconnect` event at the next heartbeat or event delivery after the token expires, so the browser reconnects with a fresh token. With `0`, private streams close at their first heartbeat |
 | `log_interval` | Seconds between connection-count log lines (`0` disables them) |
 
 `amphp.shutdown_timeout` from [`marko/amphp`](/docs/packages/amphp/) bounds graceful shutdown.
@@ -163,6 +163,8 @@ source.addEventListener('order.shipped', (e) => console.log(JSON.parse(e.data)))
 
 The server checks the token's HMAC signature, expiry and channel list using `app_key` alone, without calling back into the app. A request for a `private-` channel that the token does not list, or with a missing, expired or forged token, gets `403`. `EventSource` cannot set headers, so the token goes in the `token` query parameter. Clients that can set headers may send `Authorization: Bearer <token>` instead. Keep query strings out of your proxy's access logs, because they carry tokens.
 
+The token's expiry also applies to a stream that is already open. Once it has passed, the next heartbeat or event delivery sends the client a `reconnect` event and closes the stream instead of delivering. `EventSource` reconnects, your app issues a fresh token, and the channel authorizers run again, so a user who lost access is cut off within `token_ttl` seconds. Streams opened without a token (public channels only) never expire. Clients therefore reconnect every `token_ttl` seconds, and `Last-Event-ID` replay covers the gap.
+
 ### Reconnection and Replay
 
 The server keeps the last `replay_buffer` events per channel, for up to `replay_ttl` seconds. When `EventSource` reconnects, it sends `Last-Event-ID` and the server replays the events after that id, in order, before streaming live ones. A client can also pass `lastEventId` as a query parameter on its first connection.
@@ -171,7 +173,7 @@ If the id cannot be replayed completely, the server sends a `reset` event instea
 
 ```js
 source.addEventListener('reset', () => reloadSeatMap());
-source.addEventListener('reconnect', () => { /* the server is restarting; EventSource reconnects by itself */ });
+source.addEventListener('reconnect', () => { /* the server is restarting or the token expired; EventSource reconnects by itself */ });
 ```
 
 Replay is **per process** and in memory: a restart, or a reconnect that lands on a different node, gets `reset`. Durable or cross-node replay would need a shared store (for example a Redis stream) and is not built in.

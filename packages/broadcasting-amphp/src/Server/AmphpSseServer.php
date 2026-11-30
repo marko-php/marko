@@ -47,7 +47,8 @@ use Throwable;
 class AmphpSseServer
 {
     /**
-     * EventSource reconnect delay announced in the shutdown frame, in milliseconds.
+     * EventSource reconnect delay announced in the shutdown frame and in the frame sent to a stream
+     * whose subscriber token has expired, in milliseconds.
      */
     public const int RECONNECT_RETRY_MS = 1000;
 
@@ -96,6 +97,7 @@ class AmphpSseServer
             new ReplayBuffer($config->replayBuffer, $config->replayTtl, $this->clock),
             $config,
             $this->logger,
+            $this->clock,
         );
 
         $maxConnections = $this->maxConnections();

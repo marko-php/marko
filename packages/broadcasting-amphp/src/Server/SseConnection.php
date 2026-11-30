@@ -35,11 +35,13 @@ class SseConnection
 
     /**
      * @param list<string> $channels Stream channel names (private ones carry the private- prefix)
+     * @param int|null $expiresAt Unix timestamp the subscriber token stops being valid; null for a stream opened without one
      */
     public function __construct(
         public readonly int $id,
         public readonly array $channels,
         public readonly string $ip,
+        public readonly ?int $expiresAt = null,
     ) {
         $this->queue = new Queue();
         $this->stream = new ReadableIterableStream($this->queue->pipe());
@@ -104,6 +106,16 @@ class SseConnection
         }
 
         $this->onClose = [];
+    }
+
+    /**
+     * Whether the subscriber token this stream was authorized with has run out by $now.
+     */
+    public function hasExpired(
+        int $now,
+    ): bool {
+        return $this->expiresAt !== null
+            && $this->expiresAt < $now;
     }
 
     public function isClosed(): bool
