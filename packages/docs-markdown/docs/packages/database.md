@@ -778,6 +778,16 @@ $rows = $this->query()
 
 Where conditions compile in a fixed order, not in call order: `where`/`orWhere`, `whereIn`/`whereNotIn`, `whereNull`, `whereNotNull`, `whereColumn`, the JSON wheres, then `whereExists`/`whereNotExists`, and `whereRaw` last. Bindings follow the same order, so a subquery's bindings come after every other where binding and before the `whereRaw` bindings.
 
+When the `where`/`orWhere` list contains an `OR` and any other condition type is present, that list is wrapped in parentheses, so the `OR` cannot escape the other constraints. There is no general grouping API. A `where`/`orWhere` list on its own keeps standard SQL precedence:
+
+```php
+$this->query()
+    ->where('status', '=', 'draft')
+    ->orWhere('status', '=', 'review')
+    ->whereIn('tenant_id', [1, 2]);
+// WHERE (status = ? OR status = ?) AND tenant_id IN (?, ?)
+```
+
 #### Raw expressions
 
 Use `selectRaw` and `whereRaw` when the structured builder methods cannot express the SQL you need. Both accept a raw expression string and an optional array of positional `?` bindings. A denylist rejects expressions containing `;`, `--`, `/*`, `*/`, or backticks, plus `#` on MySQL and MariaDB, where it starts a comment. PostgreSQL allows `#` because `#`, `#>` and `#>>` are operators there.
@@ -908,7 +918,7 @@ $posts = $this->query()
 
 Each call compiles to a correlated `EXISTS` (or `NOT EXISTS`) subquery, so a has-many relationship never duplicates the outer rows. A `#[BelongsToMany]` relationship goes through its pivot table.
 
-The constraint receives a query scoped to the related entity: unqualified columns refer to the related table, and it can call `whereHas()` again. Its return value is ignored, so arrow functions work. With a dotted path, the constraint applies to the last relationship.
+The constraint receives a query scoped to the related entity: unqualified columns refer to the related table, and it can call `whereHas()` again. An `orWhere()` inside the constraint cannot escape the relationship correlation: it is grouped as `(a OR b) AND <correlation>`. Its return value is ignored, so arrow functions work. With a dotted path, the constraint applies to the last relationship.
 
 Related tables get generated aliases (`marko_rel_1`, `marko_rel_2`, ...), so a self-referential relationship (a category and its child categories in the same table) works without extra setup. Don't reference those aliases yourself.
 
@@ -921,6 +931,8 @@ Every segment of a dotted path is validated. An unknown relationship throws `Rep
 `whereHas()` and `whereDoesntHave()` need the `RelationshipExistsCompiler` that `query()` and `matching()` pass to the `RepositoryQueryBuilder`. A `RepositoryQueryBuilder` you construct yourself without one throws `RepositoryException` when either method is called.
 
 #### Upgrading query builder implementations
+
+Queries that mix `orWhere()` with other condition types (`whereIn`, `whereNull`, `whereNotNull`, `whereColumn`, `whereExists`, `whereRaw`, JSON wheres) now return fewer rows than before: the `OR` used to escape those constraints (`a OR b AND tenant_id IN (...)`) and is now grouped (`(a OR b) AND tenant_id IN (...)`). Review any such query that relied on the old behaviour.
 
 `QueryBuilderInterface` gained `whereNotIn()`, `whereColumn()`, `whereExists()` and `whereNotExists()`, and `table()` gained an optional `?string $alias = null` parameter. `EntityQueryBuilderInterface` gained `whereHas()` and `whereDoesntHave()`. A class that implements either interface itself (a custom driver, decorator or test fake) must add them, or PHP refuses to load it. Callers of `table()` need no changes.
 
