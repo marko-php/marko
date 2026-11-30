@@ -17,6 +17,13 @@ use Override;
 
 class Session implements SessionInterface, ResettableInterface
 {
+    /**
+     * The serializer PHP encodes and decodes stored session payloads with.
+     * Not configurable: an ini change must never switch how stored sessions
+     * are read.
+     */
+    private const string SERIALIZE_HANDLER = 'php';
+
     public private(set) bool $started = false;
 
     private string $id = '';
@@ -320,6 +327,9 @@ class Session implements SessionInterface, ResettableInterface
         $this->flashBag = null;
     }
 
+    /**
+     * @throws SessionException
+     */
     private function configure(): void
     {
         // Note: session.save_handler is automatically set to 'user' by session_set_save_handler()
@@ -334,6 +344,8 @@ class Session implements SessionInterface, ResettableInterface
         ini_set('session.lazy_write', '1');
         ini_set('session.use_cookies', '0');
         ini_set('session.use_only_cookies', '1');
+        ini_set('session.serialize_handler', self::SERIALIZE_HANDLER);
+        $this->assertSerializerPinned();
 
         session_name($this->config->cookieName());
 
@@ -373,5 +385,26 @@ class Session implements SessionInterface, ResettableInterface
         string $id,
     ): bool {
         return preg_match('/^[a-zA-Z0-9-]{32,128}$/', $id) === 1;
+    }
+
+    /**
+     * ini_set() fails (returns false) when php_admin_value locks the key or
+     * headers were already sent, so the value read back is what counts.
+     *
+     * @throws SessionException
+     */
+    private function assertSerializerPinned(): void
+    {
+        $actual = (string) ini_get('session.serialize_handler');
+
+        if ($actual === self::SERIALIZE_HANDLER) {
+            return;
+        }
+
+        throw new SessionException(
+            message: 'Could not pin the session serializer',
+            context: "session.serialize_handler is '$actual' but must be '" . self::SERIALIZE_HANDLER . "'",
+            suggestion: 'Do not lock session.serialize_handler to another value with php_admin_value, and do not start the session after output has been sent',
+        );
     }
 }

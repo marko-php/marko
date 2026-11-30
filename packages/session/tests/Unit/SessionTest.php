@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Exceptions\InvalidSessionIdException;
+use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
 use Marko\Session\Session;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -766,6 +767,116 @@ describe('lazy start', function (): void {
             ->and($session->started)->toBeFalse()
             ->and($handler->handlerCalls)->toBeEmpty();
     });
+});
+
+describe('serializer pin', function (): void {
+    it(
+        'pins the php session serializer when the session starts even if the ini was set to php_serialize',
+        function (): void {
+            $previous = ini_get('session.serialize_handler');
+            ini_set('session.serialize_handler', 'php_serialize');
+            $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+            try {
+                $session->start();
+
+                expect(ini_get('session.serialize_handler'))->toBe('php');
+            } finally {
+                $session->discard();
+                ini_set('session.serialize_handler', (string) $previous);
+            }
+        },
+    )->issue(767);
+
+    it('reads a php-format stored payload after the serializer ini was switched to php_serialize', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'user_id|i:42;';
+        ini_set('session.serialize_handler', 'php_serialize');
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $session->setId($storedId);
+            $session->start();
+
+            expect($session->getId())->toBe($storedId)
+                ->and($session->get('user_id'))->toBe(42);
+        } finally {
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('re-pins the serializer on a second start in the same process after the ini was switched', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+        try {
+            $session->start();
+            $session->save();
+            $session->reset();
+            ini_set('session.serialize_handler', 'php_serialize');
+            $session->start();
+
+            expect(ini_get('session.serialize_handler'))->toBe('php');
+        } finally {
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('throws a loud session exception when the serializer cannot be pinned', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        ini_set('session.serialize_handler', 'php_serialize');
+        $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
+        $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
+
+        try {
+            $exception = null;
+
+            try {
+                $session->start();
+            } catch (SessionException $caught) {
+                $exception = $caught;
+            }
+
+            expect($exception)->toBeInstanceOf(SessionException::class)
+                ->and($exception?->getMessage())->toBe('Could not pin the session serializer')
+                ->and($exception?->getContext())->toContain('session.serialize_handler')
+                ->toContain('php_serialize')
+                ->toContain("'php'")
+                ->and($exception?->getSuggestion())->toContain('php_admin_value');
+        } finally {
+            unset($GLOBALS['sessionIniSetFailFor']);
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
+
+    it('does not start the session when the serializer cannot be pinned', function (): void {
+        $previous = ini_get('session.serialize_handler');
+        ini_set('session.serialize_handler', 'php_serialize');
+        $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
+        $handler = createInMemorySessionHandler();
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            try {
+                $session->start();
+            } catch (SessionException) {
+                // asserted below through the session state
+            }
+
+            expect($session->started)->toBeFalse()
+                ->and(session_status())->toBe(PHP_SESSION_NONE)
+                ->and($handler->handlerCalls)->toBeEmpty();
+        } finally {
+            unset($GLOBALS['sessionIniSetFailFor']);
+            $session->discard();
+            ini_set('session.serialize_handler', (string) $previous);
+        }
+    })->issue(767);
 });
 
 function catchInvalidSessionId(
