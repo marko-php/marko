@@ -197,6 +197,8 @@ views/
 | `signedRoute(string $name, array $parameters = [], ?DateTimeImmutable $expiresAt = null, bool $absolute = true): string` | Signed URL for a named route (`Marko\View\Functions\SignedRouteFunctionProvider` in `marko/view`) |
 | `slot(string $name): string` | The rendered HTML of a [layout](/docs/guides/layout/) slot, printed unescaped (`Marko\View\Twig\SlotExtension`) |
 
+`slot()` reads the reserved `markoSlotNonce` variable that layout rendering passes in. In a partial included with `only` (or `include(..., {}, false)`), pass it explicitly, or sub-slots in that partial are not filled: `{% include 'partial.twig' with {markoSlotNonce: markoSlotNonce} only %}`.
+
 Functions from every other discovered `#[TemplateFunctions]` provider are available the same way.
 
 ### Configuration Options

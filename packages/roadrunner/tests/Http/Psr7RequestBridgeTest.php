@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Roadrunner\Tests\Http;
 
+use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
 use Marko\Routing\Http\UploadedFile;
 use Nyholm\Psr7\ServerRequest;
@@ -307,5 +308,72 @@ describe('Psr7RequestBridge', function (): void {
         $bridge->removeTemporaryFiles();
 
         expect(file_exists($tempPath))->toBeFalse();
+    });
+
+    it('activates the uploaded path registry when it bridges a request without uploads', function (): void {
+        $registry = new UploadedPathRegistry();
+
+        (new Psr7RequestBridge($registry))->bridge(new ServerRequest('GET', 'https://example.test/'));
+
+        expect($registry->isActive())->toBeTrue();
+    });
+
+    it('registers the temp file roadrunner wrote for an upload', function (): void {
+        $path = tempnam(sys_get_temp_dir(), 'rr-upload-');
+        file_put_contents($path, 'from roadrunner');
+        $registry = new UploadedPathRegistry();
+
+        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+            ->withUploadedFiles([
+                'avatar' => new Psr7UploadedFile(
+                    Stream::create(fopen($path, 'rb')),
+                    15,
+                    UPLOAD_ERR_OK,
+                    'a.txt',
+                    'text/plain',
+                ),
+            ]);
+
+        $file = (new Psr7RequestBridge($registry))->bridge($psr7Request)->file('avatar');
+
+        expect($registry->isRegistered($file->tempPath()))->toBeTrue()
+            ->and($registry->isRegistered($path . '-other'))->toBeFalse();
+
+        unlink($path);
+    });
+
+    it('registers the temp file it copied a non-file upload stream to', function (): void {
+        $registry = new UploadedPathRegistry();
+
+        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+            ->withUploadedFiles([
+                'avatar' => new Psr7UploadedFile(
+                    Stream::create('file contents'),
+                    13,
+                    UPLOAD_ERR_OK,
+                    'a.png',
+                    'image/png',
+                ),
+            ]);
+
+        $bridge = new Psr7RequestBridge($registry);
+        $file = $bridge->bridge($psr7Request)->file('avatar');
+
+        expect($registry->isRegistered($file->tempPath()))->toBeTrue();
+
+        $bridge->removeTemporaryFiles();
+    });
+
+    it('does not register a path for an upload that failed', function (): void {
+        $registry = new UploadedPathRegistry();
+
+        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+            ->withUploadedFiles([
+                'avatar' => new Psr7UploadedFile(Stream::create(''), 0, UPLOAD_ERR_INI_SIZE, 'huge.png', 'image/png'),
+            ]);
+
+        (new Psr7RequestBridge($registry))->bridge($psr7Request);
+
+        expect($registry->isRegistered(''))->toBeFalse();
     });
 });

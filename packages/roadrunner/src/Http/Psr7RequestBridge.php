@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Roadrunner\Http;
 
+use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\Exceptions\RoadRunnerException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\UploadedFile;
@@ -24,12 +25,18 @@ class Psr7RequestBridge
      */
     private array $temporaryFiles = [];
 
+    public function __construct(
+        private readonly UploadedPathRegistry $uploadedPathRegistry = new UploadedPathRegistry(),
+    ) {}
+
     /**
      * @throws RoadRunnerException when an uploaded file cannot be written to a temporary file
      */
     public function bridge(
         ServerRequestInterface $psr7Request,
     ): Request {
+        $this->uploadedPathRegistry->activate();
+
         $server = $this->buildServer($psr7Request);
         $body = (string) $psr7Request->getBody();
 
@@ -144,6 +151,8 @@ class Psr7RequestBridge
      * @param array<mixed> $uploadedFiles
      *
      * @return array<string, UploadedFile|array<mixed>>
+     *
+     * @throws RoadRunnerException
      */
     private function mapUploadedFiles(
         array $uploadedFiles,
@@ -171,6 +180,9 @@ class Psr7RequestBridge
         return $files;
     }
 
+    /**
+     * @throws RoadRunnerException
+     */
     private function mapUploadedFile(
         UploadedFileInterface $uploadedFile,
     ): UploadedFile {
@@ -203,6 +215,8 @@ class Psr7RequestBridge
             && is_string($uri)
             && is_file($uri)
         ) {
+            $this->uploadedPathRegistry->register($uri);
+
             return $uri;
         }
 
@@ -212,6 +226,7 @@ class Psr7RequestBridge
         }
 
         $this->temporaryFiles[] = $path;
+        $this->uploadedPathRegistry->register($path);
 
         if ($stream->isSeekable()) {
             $stream->rewind();

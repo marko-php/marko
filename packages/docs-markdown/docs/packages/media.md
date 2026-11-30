@@ -543,6 +543,19 @@ use Marko\Media\Contracts\UploadedFileCheckerInterface;
 public function isTrusted(string $tmpPath): bool;
 ```
 
+The exception is a long-running HTTP runtime that serves requests under the `cli` SAPI, such as the RoadRunner worker. Once the runtime activates `Marko\Core\Upload\UploadedPathRegistry`, only the paths it registered for the current request are trusted. Plain CLI use is unchanged. A custom runtime does the same:
+
+```php
+use Marko\Core\Upload\UploadedPathRegistry;
+
+$registry->activate();                      // once, when the runtime starts serving requests
+$registry->register($uploadTempPath);       // for each upload temp file of the current request
+$registry->isRegistered($uploadTempPath);   // what the checker asks
+$registry->reset();                         // clears the paths between requests
+```
+
+`UploadedPathRegistry` must be the same shared instance the checker uses.
+
 ### Media Entity
 
 ```php

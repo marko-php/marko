@@ -85,7 +85,7 @@ Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` 
 | `enabled` | Master switch. Defaults to `APP_DEBUG`. Ignored in production unless `allow_production` is true. |
 | `allow_production` | Explicit override for the production hard-stop. Leave `false`. |
 | `inject` | When true, the toolbar is injected into HTML responses before `</body>`. |
-| `capture_cli` | When true, captures CLI invocations as well as HTTP requests. |
+| `capture_cli` | When true, captures CLI invocations as well as HTTP requests. With the default `false`, a CLI process records nothing, so a queue worker does not accumulate queries and logs. |
 | `theme` | Toolbar theme: `auto`, `light`, or `dark`. |
 | `route.open` | When false, the toolbar and profiler routes are restricted to `route.allowed_ips`. Set to `true` only on trusted networks. |
 | `route.allowed_ips` | Client IPs allowed to see the toolbar and reach `/_debugbar`. |
@@ -234,7 +234,7 @@ class Debugbar
     public function boot(): void;
     public function isEnabled(): bool;
     public function clientAllowed(): bool;
-    public function isCapturing(): bool;
+    public function isCapturing(): bool; // recording methods below are no-ops unless this is true and the debugbar is enabled
     public function id(): string;
     public function profilerUrl(): string;
 

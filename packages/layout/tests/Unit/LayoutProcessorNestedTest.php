@@ -16,6 +16,7 @@ use Marko\Layout\LayoutResolver;
 use Marko\Layout\Tests\Unit\Helpers;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\View\Slot;
 use Marko\View\ViewInterface;
 
 // Fixtures
@@ -206,7 +207,7 @@ function lpnMakeCollection(
 
 describe('LayoutProcessor nested slots', function (): void {
     it('renders components into parent component sub-slots', function (): void {
-        // tabs component in "content" renders with {slot tab.details}{/slot} and {slot tab.reviews}{/slot}
+        // tabs component in "content" renders with placeholders for tab.details and tab.reviews
         // After tabs renders, its sub-slot content should be filled in
 
         $collection = lpnMakeCollection([
@@ -244,7 +245,10 @@ describe('LayoutProcessor nested slots', function (): void {
             }
 
             if ($template === 'components/tabs.html') {
-                return '<tabs>{slot tab.details}{/slot}{slot tab.reviews}{/slot}</tabs>';
+                return '<tabs>'
+                    . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE])
+                    . Slot::placeholder('tab.reviews', $data[Slot::NONCE_VARIABLE])
+                    . '</tabs>';
             }
 
             if ($template === 'components/tab-details.html') {
@@ -263,7 +267,7 @@ describe('LayoutProcessor nested slots', function (): void {
 
         expect($slotsPassed)->toBeArray()
             ->and($slotsPassed['content'])->toContain('<details/>')
-            ->and($slotsPassed['content'])->toContain('<reviews/>');
+            ->toContain('<reviews/>');
     });
 
     it('renders parent component before filling its sub-slots', function (): void {
@@ -288,11 +292,11 @@ describe('LayoutProcessor nested slots', function (): void {
             ),
         ]);
 
-        $view = lpnStubView(function (string $template) use (&$renderOrder): string {
+        $view = lpnStubView(function (string $template, array $data) use (&$renderOrder): string {
             $renderOrder[] = $template;
 
             if ($template === 'components/tabs.html') {
-                return '<tabs>{slot tab.details}{/slot}</tabs>';
+                return '<tabs>' . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE]) . '</tabs>';
             }
 
             return '<div/>';
@@ -354,11 +358,14 @@ describe('LayoutProcessor nested slots', function (): void {
             }
 
             if ($template === 'components/tabs-deep.html') {
-                return '<tabs>{slot tab.details}{/slot}</tabs>';
+                return '<tabs>' . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE]) . '</tabs>';
             }
 
             if ($template === 'components/deep-details.html') {
-                return '<details>{slot detail.images}{/slot}{slot detail.description}{/slot}</details>';
+                return '<details>'
+                    . Slot::placeholder('detail.images', $data[Slot::NONCE_VARIABLE])
+                    . Slot::placeholder('detail.description', $data[Slot::NONCE_VARIABLE])
+                    . '</details>';
             }
 
             if ($template === 'components/detail-images.html') {
@@ -377,7 +384,7 @@ describe('LayoutProcessor nested slots', function (): void {
 
         expect($slotsPassed)->toBeArray()
             ->and($slotsPassed['content'])->toContain('<images/>')
-            ->and($slotsPassed['content'])->toContain('<description/>');
+            ->toContain('<description/>');
     });
 
     it('throws SlotNotFoundException when targeting non-existent sub-slot', function (): void {
@@ -497,7 +504,7 @@ describe('LayoutProcessor nested slots', function (): void {
 
         $renderOrder = [];
 
-        $view = lpnStubView(function (string $template) use (&$renderOrder): string {
+        $view = lpnStubView(function (string $template, array $data) use (&$renderOrder): string {
             if (
                 $template !== 'layouts/root.html'
                 && $template !== 'components/tabs.html'
@@ -506,7 +513,7 @@ describe('LayoutProcessor nested slots', function (): void {
             }
 
             if ($template === 'components/tabs.html') {
-                return '<tabs>{slot tab.details}{/slot}</tabs>';
+                return '<tabs>' . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE]) . '</tabs>';
             }
 
             return '<div/>';
@@ -572,7 +579,10 @@ describe('LayoutProcessor nested slots', function (): void {
             }
 
             if ($template === 'components/body.html') {
-                return '<body>{slot body.sidebar}{/slot}{slot body.content}{/slot}</body>';
+                return '<body>'
+                    . Slot::placeholder('body.sidebar', $data[Slot::NONCE_VARIABLE])
+                    . Slot::placeholder('body.content', $data[Slot::NONCE_VARIABLE])
+                    . '</body>';
             }
 
             if ($template === 'components/nav.html') {
@@ -596,6 +606,82 @@ describe('LayoutProcessor nested slots', function (): void {
         expect($slotsPassed)->toBeArray()
             ->and($slotsPassed['header'])->toBe('<nav/>')
             ->and($slotsPassed['main'])->toContain('<sidebar/>')
-            ->and($slotsPassed['main'])->toContain('<main-content/>');
+            ->toContain('<main-content/>');
+    });
+
+    it('does not inject sub-slot HTML into an attribute value', function (): void {
+        $collection = lpnMakeCollection([
+            new ComponentDefinition(
+                className: LpnFixtureTabsComponent::class,
+                template: 'components/tabs.html',
+                slot: 'content',
+                handles: ['default'],
+                slots: ['tab.details'],
+                sortOrder: 10,
+            ),
+            new ComponentDefinition(
+                className: LpnFixtureTabDetailsComponent::class,
+                template: 'components/tab-details.html',
+                slot: 'tab.details',
+                handles: ['default'],
+                slots: [],
+                sortOrder: 10,
+            ),
+        ]);
+
+        $slotsPassed = null;
+
+        $view = lpnStubView(function (string $template, array $data) use (&$slotsPassed): string {
+            if ($template === 'layouts/root.html') {
+                $slotsPassed = $data['slots'] ?? null;
+            }
+
+            if ($template === 'components/tabs.html') {
+                return '<tabs title="' . Slot::placeholder('tab.details') . '">'
+                    . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE])
+                    . '</tabs>';
+            }
+
+            return '<details/>';
+        });
+
+        $processor = lpnBuildProcessor($collection, $view);
+        $processor->process(LpnFixtureController::class, 'index', '/products', [], new Request());
+
+        expect($slotsPassed)->toBeArray()
+            ->and($slotsPassed['content'])->toBe('<tabs title="{slot tab.details}{/slot}"><details/></tabs>');
+    });
+
+    it('removes the placeholder of a slot the component does not declare', function (): void {
+        $collection = lpnMakeCollection([
+            new ComponentDefinition(
+                className: LpnFixtureTabsComponent::class,
+                template: 'components/tabs.html',
+                slot: 'content',
+                handles: ['default'],
+                slots: [],
+                sortOrder: 10,
+            ),
+        ]);
+
+        $slotsPassed = null;
+
+        $view = lpnStubView(function (string $template, array $data) use (&$slotsPassed): string {
+            if ($template === 'layouts/root.html') {
+                $slotsPassed = $data['slots'] ?? null;
+            }
+
+            if ($template === 'components/tabs.html') {
+                return '<tabs>' . Slot::placeholder('undeclared', $data[Slot::NONCE_VARIABLE] ?? '') . '</tabs>';
+            }
+
+            return '<div/>';
+        });
+
+        $processor = lpnBuildProcessor($collection, $view);
+        $processor->process(LpnFixtureController::class, 'index', '/products', [], new Request());
+
+        expect($slotsPassed)->toBeArray()
+            ->and($slotsPassed['content'])->toBe('<tabs></tabs>');
     });
 });
