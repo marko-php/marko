@@ -9,8 +9,10 @@ use DateTimeImmutable;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordResetTokenRepositoryInterface;
 use Marko\Authentication\PasswordReset\PasswordResetTokenRecord;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 
 /**
@@ -33,6 +35,8 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
 
     /**
      * An upsert on (provider, user_id), so two reset requests racing for one user leave a single row.
+     *
+     * @throws ConfigNotFoundException
      */
     public function store(
         int|string $userId,
@@ -54,22 +58,26 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
     }
 
     /**
-     * @throws DateMalformedStringException When the stored created_at is not a datetime
+     * Reads on the primary when the connection can route reads to a replica, because a token that was just used
+     * or replaced must not still be found on a lagging replica.
+     *
+     * @throws DateMalformedStringException|ConfigNotFoundException
      */
     public function find(
         int|string $userId,
     ): ?PasswordResetTokenRecord {
-        $rows = $this->connection->query(
-            sprintf(
-                'SELECT %s, %s FROM %s WHERE %s = ? AND %s = ?',
-                $this->column('token_hash'),
-                $this->column('created_at'),
-                $this->table(),
-                $this->column('provider'),
-                $this->column('user_id'),
-            ),
-            [$this->authConfig->passwordResetProvider(), (string) $userId],
+        $sql = sprintf(
+            'SELECT %s, %s FROM %s WHERE %s = ? AND %s = ?',
+            $this->column('token_hash'),
+            $this->column('created_at'),
+            $this->table(),
+            $this->column('provider'),
+            $this->column('user_id'),
         );
+        $bindings = [$this->authConfig->passwordResetProvider(), (string) $userId];
+        $rows = $this->connection instanceof PrimaryReadInterface
+            ? $this->connection->onPrimary(fn (): array => $this->connection->query($sql, $bindings))
+            : $this->connection->query($sql, $bindings);
 
         if ($rows === []) {
             return null;
@@ -81,6 +89,39 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
         );
     }
 
+    /**
+     * Reads the row on the primary, then deletes it only when the hash still matches, so of two requests
+     * redeeming one token exactly one sees a single deleted row.
+     *
+     * @throws DateMalformedStringException|ConfigNotFoundException
+     */
+    public function consume(
+        int|string $userId,
+        string $tokenHash,
+    ): ?PasswordResetTokenRecord {
+        $record = $this->find($userId);
+
+        if ($record === null) {
+            return null;
+        }
+
+        $deleted = $this->connection->execute(
+            sprintf(
+                'DELETE FROM %s WHERE %s = ? AND %s = ? AND %s = ?',
+                $this->table(),
+                $this->column('provider'),
+                $this->column('user_id'),
+                $this->column('token_hash'),
+            ),
+            [$this->authConfig->passwordResetProvider(), (string) $userId, $tokenHash],
+        );
+
+        return $deleted === 1 ? $record : null;
+    }
+
+    /**
+     * @throws ConfigNotFoundException
+     */
     public function delete(
         int|string $userId,
     ): void {
