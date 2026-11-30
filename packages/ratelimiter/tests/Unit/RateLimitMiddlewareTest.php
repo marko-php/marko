@@ -6,6 +6,7 @@ use Marko\Cache\CacheOperations;
 use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Path\ProjectPaths;
+use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\ClientIpKeyResolver;
 use Marko\RateLimiter\ClientIpResolver;
 use Marko\RateLimiter\Config\RateLimiterConfig;
@@ -27,6 +28,40 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+
+#[RateLimit(maxAttempts: 7, decaySeconds: 70)]
+class InheritanceClassLimitedParent
+{
+    public function index(): void {}
+}
+
+class InheritanceClassLimitedChild extends InheritanceClassLimitedParent {}
+
+class InheritanceMethodLimitedParent
+{
+    #[RateLimit(maxAttempts: 3, decaySeconds: 30)]
+    public function login(): void {}
+}
+
+class InheritanceMethodLimitedChild extends InheritanceMethodLimitedParent
+{
+    public function login(): void {}
+}
+
+class InheritanceTightenedParent
+{
+    #[RateLimit(maxAttempts: 5, decaySeconds: 50)]
+    public function index(): void {}
+
+    #[RateLimit(maxAttempts: 9, decaySeconds: 90)]
+    public function show(): void {}
+}
+
+class InheritanceTightenedChild extends InheritanceTightenedParent
+{
+    #[RateLimit(maxAttempts: 1, decaySeconds: 10)]
+    public function index(): void {}
+}
 
 /**
  * Records every attempt() call and answers with a fixed result.
@@ -374,4 +409,41 @@ describe('RateLimitMiddleware', function (): void {
             PlainController::class . '::index',
         ]);
     });
+
+    it('applies a class-level RateLimit from the parent of a subclassed controller', function (): void {
+        $rateLimiter = new RecordingRateLimiter();
+
+        createRateLimitMiddleware($rateLimiter)
+            ->handle(createRoutedRequest(InheritanceClassLimitedChild::class, 'index'), okHandler());
+
+        expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(7)
+            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(70);
+    });
+
+    it(
+        'applies the parent method RateLimit when a subclass overrides the action without repeating it',
+        function (): void {
+            $rateLimiter = new RecordingRateLimiter();
+
+            createRateLimitMiddleware($rateLimiter)
+                ->handle(createRoutedRequest(InheritanceMethodLimitedChild::class, 'login'), okHandler());
+
+            expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(3)
+                ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(30);
+        },
+    );
+
+    it(
+        'applies the parent RateLimit to an inherited action while the subclass RateLimit wins on its override',
+        function (): void {
+            $rateLimiter = new RecordingRateLimiter();
+            $middleware = createRateLimitMiddleware($rateLimiter);
+
+            $middleware->handle(createRoutedRequest(InheritanceTightenedChild::class, 'show'), okHandler());
+            $middleware->handle(createRoutedRequest(InheritanceTightenedChild::class, 'index'), okHandler());
+
+            expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(9)
+                ->and($rateLimiter->attempts[1]['maxAttempts'])->toBe(1);
+        },
+    );
 });

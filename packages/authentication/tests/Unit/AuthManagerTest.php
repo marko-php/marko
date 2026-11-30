@@ -857,6 +857,13 @@ describe('logoutOtherDevices', function (): void {
             ->and($this->boundPersister->persisted())->toBe([]);
     });
 
+    it('logs out other devices only on guards of the given provider', function (): void {
+        $this->manager->logoutOtherDevicesForProvider($this->user, 'admins');
+
+        expect($this->adminPersister->persisted())->toBe([$this->user])
+            ->and($this->boundPersister->persisted())->toBeEmpty();
+    });
+
     it('throws for a guard that cannot log out other devices', function (): void {
         expect(fn () => $this->manager->logoutOtherDevices($this->user, 'api'))
             ->toThrow(AuthException::class, "Guard 'api' cannot log out other devices");
