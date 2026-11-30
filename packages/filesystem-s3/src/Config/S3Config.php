@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Filesystem\S3\Config;
 
+use SensitiveParameter;
+
 readonly class S3Config
 {
     public string $prefix;
@@ -12,7 +14,7 @@ readonly class S3Config
         public string $bucket,
         public string $region,
         public string $key,
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         string $prefix = '',
         public ?string $endpoint = null,
         public ?string $url = null,
