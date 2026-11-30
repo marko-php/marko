@@ -150,7 +150,7 @@ it('writes an exception as class, message, code, file, line and trace', function
 it('writes no call arguments in a JSON formatted exception trace', function (): void {
     $exception = jsonTraceCapture();
 
-    expect($exception->getTraceAsString())->toContain(substr(JSON_TRACE_SECRET, 0, 15));
+    expect(array_merge(...array_column($exception->getTrace(), 'args')))->toContain(JSON_TRACE_SECRET);
 
     $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
 
@@ -161,7 +161,7 @@ it('writes no call arguments in a JSON formatted exception trace', function (): 
 it('writes no call arguments for previous exceptions in a JSON formatted entry', function (): void {
     $exception = jsonTraceCapture(jsonTraceCapture());
 
-    expect($exception->getPrevious()->getTraceAsString())->toContain(substr(JSON_TRACE_SECRET, 0, 15));
+    expect(array_merge(...array_column($exception->getPrevious()->getTrace(), 'args')))->toContain(JSON_TRACE_SECRET);
 
     $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
 

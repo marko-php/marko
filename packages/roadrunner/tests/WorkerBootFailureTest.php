@@ -104,8 +104,9 @@ describe('worker.php', function (): void {
             ARRAY_FILTER_USE_KEY,
         );
 
+        $worker = dirname(__DIR__) . '/worker.php';
         $process = proc_open(
-            [PHP_BINARY, '-d', 'zend.exception_ignore_args=0', dirname(__DIR__) . '/worker.php'],
+            [PHP_BINARY, '-d', 'zend.exception_ignore_args=0', '-d', 'zend.exception_string_param_max_len=15', $worker],
             [
                 0 => ['pipe', 'r'],
                 1 => ['pipe', 'w'],

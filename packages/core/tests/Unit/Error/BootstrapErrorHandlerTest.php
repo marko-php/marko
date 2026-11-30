@@ -105,7 +105,7 @@ describe('BootstrapErrorHandler', function (): void {
             ini_set('zend.exception_ignore_args', (string) $originalArgs);
         }
 
-        expect($exception->getTraceAsString())->toContain(substr($secret, 0, 15));
+        expect(array_merge(...array_column($exception->getTrace(), 'args')))->toContain($secret);
 
         $handler = new BootstrapErrorHandler(new AppEnvironment([]));
         $originalLog = ini_get('error_log');

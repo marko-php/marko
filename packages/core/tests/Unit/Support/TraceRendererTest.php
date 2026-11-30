@@ -47,7 +47,7 @@ describe('TraceRenderer', function (): void {
     it('renders each frame as file, line and call without arguments', function (): void {
         $exception = traceRendererCapture();
 
-        expect($exception->getTraceAsString())->toContain(substr(TRACE_RENDERER_SECRET, 0, 15));
+        expect(array_merge(...array_column($exception->getTrace(), 'args')))->toContain(TRACE_RENDERER_SECRET);
 
         $trace = TraceRenderer::trace($exception);
 
@@ -72,7 +72,7 @@ describe('TraceRenderer', function (): void {
             $inner = traceRendererCapture();
             $outer = traceRendererCapture($inner);
 
-            expect($outer->getTraceAsString())->toContain(substr(TRACE_RENDERER_SECRET, 0, 15));
+            expect(array_merge(...array_column($outer->getTrace(), 'args')))->toContain(TRACE_RENDERER_SECRET);
 
             $description = TraceRenderer::describe($outer);
 
