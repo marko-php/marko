@@ -14,6 +14,7 @@ beforeEach(function (): void {
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/',
         'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_HOST' => 'localhost',
     ];
 });
 

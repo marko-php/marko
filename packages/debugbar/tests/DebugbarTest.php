@@ -247,7 +247,7 @@ test('debugbar records database queries', function (): void {
 test('debugbar masks secret-looking query bindings in the toolbar and the stored profile', function (): void {
     $sessionId = str_repeat('9f2c', 10);
     $storage = null;
-    $debugbar = makeDebugbar([], $storage);
+    $debugbar = startDebugbarCapture(makeDebugbar([], $storage));
     $debugbar->recordQuery(
         type: 'query',
         sql: 'SELECT payload FROM sessions WHERE id = ?',
@@ -273,7 +273,9 @@ test('debugbar omits query bindings from collected data when with_bindings is no
             'collectors' => ['database' => true],
         ],
     ]);
-    $debugbar = new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])));
+    $debugbar = startDebugbarCapture(
+        new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local']))),
+    );
     $debugbar->recordQuery(
         type: 'query',
         sql: 'select * from users where name = ?',
