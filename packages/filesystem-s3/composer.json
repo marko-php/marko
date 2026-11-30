@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.5",
         "marko/filesystem": "self.version",
-        "aws/aws-sdk-php": "^3.0"
+        "aws/aws-sdk-php": "^3.371.4"
     },
     "autoload": {
         "psr-4": {
