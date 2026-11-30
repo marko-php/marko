@@ -40,8 +40,9 @@ use Throwable;
  * EventSource connection in one process on the Revolt event loop.
  *
  * The server is built without amphp's compression middleware (it buffers response bodies) and
- * without its connection/concurrency caps; max_connections and max_connections_per_ip are
- * enforced by StreamRequestHandler with a 503 + Retry-After instead.
+ * without amphp's own connection/concurrency caps; max_connections and max_connections_per_ip are
+ * enforced by StreamRequestHandler with a 503 + Retry-After instead. Raw sockets are bounded
+ * separately (total, per IP and idle_timeout), so idle connections cannot exhaust file descriptors.
  */
 class AmphpSseServer
 {
@@ -59,11 +60,6 @@ class AmphpSseServer
      * Sockets accepted beyond max_connections for requests that are rejected or are health checks.
      */
     public const int SOCKET_HEADROOM = 8;
-
-    /**
-     * Seconds a connection may stay open without sending a request.
-     */
-    public const int IDLE_CONNECTION_TIMEOUT = 10;
 
     private ?SocketHttpServer $httpServer = null;
 
@@ -286,7 +282,7 @@ class AmphpSseServer
      */
     protected function idleConnectionTimeout(): int
     {
-        return self::IDLE_CONNECTION_TIMEOUT;
+        return $this->amphpBroadcastingConfig->idleTimeout;
     }
 
     /**

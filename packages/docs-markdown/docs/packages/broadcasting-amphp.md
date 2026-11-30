@@ -44,6 +44,7 @@ return [
     'replay_ttl' => Env::int('BROADCASTING_AMPHP_REPLAY_TTL', 300, min: 0),
     'max_connections' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS', 10000, min: 0),
     'max_connections_per_ip' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS_PER_IP', 100, min: 0),
+    'idle_timeout' => Env::int('BROADCASTING_AMPHP_IDLE_TIMEOUT', 10, min: 1),
     'allowed_origins' => Env::list('BROADCASTING_AMPHP_ALLOWED_ORIGINS', ['*']),
     'trusted_proxies' => Env::list('BROADCASTING_AMPHP_TRUSTED_PROXIES', []),
     'token_ttl' => Env::int('BROADCASTING_AMPHP_TOKEN_TTL', 3600, min: 0),
@@ -63,6 +64,7 @@ return [
 | `heartbeat` | Seconds between `:` comment frames on every stream |
 | `replay_buffer`, `replay_ttl` | Events kept per channel, and for how many seconds, for `Last-Event-ID` replay (`0` disables replay) |
 | `max_connections`, `max_connections_per_ip` | Open streams per process and per client IP. Requests over a limit get `503` with `Retry-After`. Set `max_connections_per_ip` to `0` to disable the per-IP limit |
+| `idle_timeout` | Seconds a connection may stay open without sending a request before the server closes it (default `10`, minimum `1`, env `BROADCASTING_AMPHP_IDLE_TIMEOUT`). Building the config throws below `1`, because an unlimited timeout lets clients hold sockets forever |
 | `allowed_origins` | Origins allowed to open streams (`*` allows any). Other origins get `403` |
 | `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP stream limit. When set, the per-IP socket limit is turned off (see [Connection Limits](#connection-limits)) |
 | `token_ttl` | Lifetime of subscriber tokens, in seconds |
@@ -188,7 +190,7 @@ The limits apply to TCP sockets as well as open streams, so a client that connec
 
 - **Total sockets** are capped at `max_connections` plus a small headroom (8) for health checks and rejected requests. Without `ext-ev`, `ext-uv` or `ext-event`, the total is also kept within the `stream_select()` limit.
 - **Sockets per client IP** are capped at `max_connections_per_ip` plus the same headroom. This applies only when `trusted_proxies` is empty and `max_connections_per_ip` is above `0`. Localhost is excluded.
-- **Idle connections** that send no request within 10 seconds are closed.
+- **Idle connections** that send no request within `idle_timeout` seconds (default 10) are closed.
 - **Responses that are not event streams** (health checks, rejections) close their connection.
 
 Behind a reverse proxy every socket comes from the proxy, so the per-IP socket cap is off when `trusted_proxies` is set. The per-IP stream cap still works, using the client address from `X-Forwarded-For`. Have the proxy limit client connections (for example nginx `limit_conn`).
@@ -327,6 +329,7 @@ A readonly value object built from `config/broadcasting-amphp.php` by the module
 | `AmphpBroadcastException::payloadTooLarge()` | An event is too large for a Postgres `NOTIFY` |
 | `AmphpBroadcastException::serverStartFailed()` | The server cannot bind its address |
 | `AmphpBroadcastException::invalidPort()` | `--port` is not a number from 0 to 65535 |
+| `AmphpBroadcastException::invalidIdleTimeout()` | `idle_timeout` is below 1 second |
 | `AmphpBroadcastException::signalsUnsupported()` | The event loop cannot handle `SIGINT`/`SIGTERM` (install `ext-pcntl`) |
 | `BroadcastException::publishFailed()` | The pub/sub driver fails to publish |
 | `BroadcastException::invalidChannelName()` | A channel name uses characters outside the allowed set |

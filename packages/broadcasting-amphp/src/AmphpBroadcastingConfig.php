@@ -15,7 +15,7 @@ readonly class AmphpBroadcastingConfig
     /**
      * @param list<string> $allowedOrigins
      * @param list<non-empty-string> $trustedProxies
-     * @throws AmphpBroadcastException When health detail is enabled without a health secret
+     * @throws AmphpBroadcastException When health detail is enabled without a health secret, or the idle timeout is below one second
      */
     public function __construct(
         public string $host = '0.0.0.0',
@@ -36,12 +36,17 @@ readonly class AmphpBroadcastingConfig
         public array $trustedProxies = [],
         public int $tokenTtl = 3600,
         public int $logInterval = 60,
+        public int $idleTimeout = 10,
     ) {
         if (
             $this->healthDetail
             && $this->healthSecret === ''
         ) {
             throw AmphpBroadcastException::missingHealthSecret();
+        }
+
+        if ($this->idleTimeout < 1) {
+            throw AmphpBroadcastException::invalidIdleTimeout($this->idleTimeout);
         }
     }
 }

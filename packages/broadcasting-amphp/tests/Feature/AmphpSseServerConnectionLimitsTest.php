@@ -29,11 +29,13 @@ class LimitedSseServer extends AmphpSseServer
         FakeLogger $logger,
         SystemClock $clock,
         private readonly ?int $socketLimitOverride = null,
-        private readonly ?int $idleTimeoutOverride = null,
     ) {
         parent::__construct($amphpBroadcastingConfig, $subscriber, $amphpSignature, $logger, $clock);
     }
 
+    /**
+     * @return array{streams: int, sockets: int, perIp: ?int}
+     */
     public function limits(): array
     {
         return [
@@ -47,11 +49,6 @@ class LimitedSseServer extends AmphpSseServer
     {
         return $this->socketLimitOverride ?? parent::socketLimit();
     }
-
-    protected function idleConnectionTimeout(): int
-    {
-        return $this->idleTimeoutOverride ?? parent::idleConnectionTimeout();
-    }
 }
 
 /**
@@ -61,7 +58,6 @@ class LimitedSseServer extends AmphpSseServer
 function startLimitedSseServer(
     array $overrides = [],
     ?int $socketLimit = null,
-    ?int $idleTimeout = null,
 ): array {
     $config = new AmphpBroadcastingConfig(...[
         'host' => '127.0.0.1',
@@ -81,7 +77,6 @@ function startLimitedSseServer(
         new FakeLogger(),
         $clock,
         $socketLimit,
-        $idleTimeout,
     );
     $server->start();
 
@@ -166,8 +161,8 @@ describe('AmphpSseServer connection limits', function (): void {
         expect(healthResponse($third))->toContain('200 OK');
     });
 
-    it('closes a connection that sends no request within the idle timeout', function (): void {
-        $this->sse = startLimitedSseServer(idleTimeout: 1);
+    it('closes a connection that sends no request within the configured idle timeout', function (): void {
+        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
         $idle = idleConnection($this->sse['port']);
 
         expect($idle->read(new TimeoutCancellation(5.0)))->toBeNull();
@@ -186,7 +181,8 @@ describe('AmphpSseServer connection limits', function (): void {
             $limits = $this->sse['server']->limits();
 
             expect($limits['sockets'])->toBeLessThanOrEqual(AmphpSseServer::STREAM_SELECT_LIMIT)
-                ->and($limits['streams'])->toBeLessThanOrEqual($limits['sockets'] - AmphpSseServer::SOCKET_HEADROOM);
+                ->and($limits['streams'])
+                ->toBeLessThanOrEqual($limits['sockets'] - AmphpSseServer::SOCKET_HEADROOM);
         },
     );
 
@@ -209,7 +205,7 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it('closes a keep-alive connection that stays idle after a non-stream response', function (): void {
-        $this->sse = startLimitedSseServer(idleTimeout: 1);
+        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
         $socket = idleConnection($this->sse['port']);
         $socket->write("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         $cancellation = new TimeoutCancellation(5.0);
@@ -223,7 +219,7 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it('keeps an open stream past the idle timeout', function (): void {
-        $this->sse = startLimitedSseServer(idleTimeout: 1);
+        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
         delay(2.5);

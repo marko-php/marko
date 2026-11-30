@@ -37,6 +37,8 @@ return [
     // Behind a proxy every socket comes from the proxy, so only the stream limit applies: have the
     // proxy limit client connections.
     'max_connections_per_ip' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS_PER_IP', 100, min: 0),
+    // Seconds a connection may stay open without sending a request before it is closed (minimum 1).
+    'idle_timeout' => Env::int('BROADCASTING_AMPHP_IDLE_TIMEOUT', 10, min: 1),
     // Origins allowed to open streams cross-origin; '*' allows any origin.
     'allowed_origins' => Env::list('BROADCASTING_AMPHP_ALLOWED_ORIGINS', ['*']),
     // Proxy addresses (CIDR allowed) whose X-Forwarded-For header is trusted for the client IP.
