@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Broadcasting\Pusher;
 
+use SensitiveParameter;
+
 /**
  * Pusher driver settings, built from config/broadcasting-pusher.php by the module.php binding.
  */
@@ -12,7 +14,7 @@ readonly class PusherConfig
     public function __construct(
         public string $appId,
         public string $key,
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         public string $cluster = 'mt1',
         public string $host = '',
         public int $port = 443,

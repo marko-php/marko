@@ -26,6 +26,55 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 
+function failedJobTraceWithIni(
+    string $ignoreArgs,
+    callable $callback,
+): mixed {
+    $originalIgnoreArgs = ini_set('zend.exception_ignore_args', $ignoreArgs);
+    $originalMaxLength = ini_set('zend.exception_string_param_max_len', '15');
+
+    try {
+        return $callback();
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $originalIgnoreArgs);
+        ini_set('zend.exception_string_param_max_len', (string) $originalMaxLength);
+    }
+}
+
+function failedJobTraceThrowable(
+    string $password,
+): RuntimeException {
+    try {
+        failedJobTraceThrowWith($password);
+    } catch (RuntimeException $exception) {
+        return $exception;
+    }
+}
+
+function failedJobTraceThrowWith(
+    string $password,
+): never {
+    throw new RuntimeException('boom');
+}
+
+function failedJobTraceMaskedThrowable(
+    #[SensitiveParameter] string $secret,
+    string $plain,
+): RuntimeException {
+    try {
+        failedJobTraceThrowMasked($secret, $plain);
+    } catch (RuntimeException $exception) {
+        return $exception;
+    }
+}
+
+function failedJobTraceThrowMasked(
+    #[SensitiveParameter] string $secret,
+    string $plain,
+): never {
+    throw new RuntimeException('boom');
+}
+
 function createFailedJobHandlerEnvelope(): JobEnvelope
 {
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'failed-handler-key'])));
@@ -253,6 +302,51 @@ describe('FailedJobHandler', function (): void {
             ->and($stored->failedAt->format('Y-m-d H:i:s'))->toBe('2026-10-31 09:30:00')
             ->and(unserialize(createFailedJobHandlerEnvelope()->verifyAndUnwrap($stored->payload)))
             ->toBeInstanceOf(HandlerFailableJob::class);
+    });
+
+    it('stores failed job trace arguments when php.ini allows them', function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+        $job = new HandlerFailableJob();
+        $job->setId('job-trace');
+
+        $trace = failedJobTraceWithIni('0', function () use ($handler, $job): string {
+            $exception = failedJobTraceThrowable('plain-arg-0815');
+            $handler->handle($job, 'default', $exception);
+
+            return "boom\n" . $exception->getTraceAsString();
+        });
+
+        expect($trace)->toContain("'plain-arg-0815'")
+            ->and($repository->find('job-trace')->exception)->toBe($trace);
+    });
+
+    it('masks a SensitiveParameter argument in a stored failed job trace', function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+        $job = new HandlerFailableJob();
+        $job->setId('job-masked');
+
+        failedJobTraceWithIni('0', function () use ($handler, $job): void {
+            $handler->handle($job, 'default', failedJobTraceMaskedThrowable('sens-pw-4711', 'plain-arg-0815'));
+        });
+
+        expect($repository->find('job-masked')->exception)
+            ->toContain("'plain-arg-0815'")
+            ->toContain('Object(SensitiveParameterValue)')
+            ->not->toContain('sens-pw-4711');
+    });
+
+    it('stores no failed job trace arguments when zend.exception_ignore_args is on', function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+        $job = new HandlerFailableJob();
+        $job->setId('job-no-args');
+
+        failedJobTraceWithIni('1', function () use ($handler, $job): void {
+            $handler->handle($job, 'default', failedJobTraceThrowable('plain-arg-0815'));
+        });
+
+        expect($repository->find('job-no-args')->exception)
+            ->toContain('failedJobTraceThrowWith()')
+            ->not->toContain('plain-arg-0815');
     });
 
     it('dispatches JobFailedEvent with the job, its class and id, the queue and the exception', function (): void {

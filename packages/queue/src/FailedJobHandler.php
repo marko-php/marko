@@ -99,6 +99,8 @@ class FailedJobHandler implements FailedJobHandlerInterface
      * recorded, with a placeholder payload of its class and the serialization error, so the
      * caller can delete it and keep running. queue:retry refuses that row.
      *
+     * The stored trace follows php.ini (zend.exception_ignore_args); #[SensitiveParameter] arguments stay masked.
+     *
      * @throws FailedJobNotStoredException|SerializationException
      */
     private function store(
@@ -107,7 +109,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
         Throwable $e,
         string $note,
     ): void {
-        $exception = $e->getMessage() . "\n" . $this->traceWithoutArguments($e) . $note;
+        $exception = $e->getMessage() . "\n" . $e->getTraceAsString() . $note;
 
         try {
             $serialized = $job->serialize();
@@ -172,35 +174,5 @@ class FailedJobHandler implements FailedJobHandlerInterface
                 $hookError->getMessage(),
             ));
         }
-    }
-
-    /**
-     * The exception's stack trace in getTraceAsString() format, without call arguments.
-     *
-     * getTraceAsString() includes arguments unless zend.exception_ignore_args is on, and they
-     * can hold passwords or tokens that must not be stored in failed_jobs.
-     */
-    private function traceWithoutArguments(
-        Throwable $e,
-    ): string {
-        $lines = [];
-
-        foreach ($e->getTrace() as $index => $frame) {
-            $location = isset($frame['file'])
-                ? $frame['file'] . '(' . ($frame['line'] ?? 0) . ')'
-                : '[internal function]';
-            $lines[] = sprintf(
-                '#%d %s: %s%s%s()',
-                $index,
-                $location,
-                $frame['class'] ?? '',
-                $frame['type'] ?? '',
-                $frame['function'],
-            );
-        }
-
-        $lines[] = '#' . count($lines) . ' {main}';
-
-        return implode("\n", $lines);
     }
 }
