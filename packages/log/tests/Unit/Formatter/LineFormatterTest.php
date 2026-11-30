@@ -6,6 +6,11 @@ use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
+use Marko\Log\Tests\Fixtures\BrokenSerializable;
+use Marko\Log\Tests\Fixtures\OrderStatus;
+use Marko\Log\Tests\Fixtures\SerializableAccount;
+use Marko\Log\Tests\Fixtures\UserWithCredentials;
+use Marko\Log\Tests\Fixtures\Visibility;
 
 it('implements LogFormatterInterface', function (): void {
     $formatter = new LineFormatter();
@@ -158,10 +163,7 @@ it(
             channel: 'app',
         );
 
-        $formatter = new LineFormatter(
-            format: '{message}',
-            escapeNewlines: true,
-        );
+        $formatter = new LineFormatter(format: '{message}');
         $output = $formatter->format($record);
 
         expect($output)->toBe("Line one\\nLine two\n")
@@ -179,10 +181,7 @@ it('escapes a carriage return in the message when escaping is enabled', function
         channel: 'app',
     );
 
-    $formatter = new LineFormatter(
-        format: '{message}',
-        escapeNewlines: true,
-    );
+    $formatter = new LineFormatter(format: '{message}');
     $output = $formatter->format($record);
 
     expect($output)->toBe("Line one\\rLine two\n");
@@ -217,10 +216,7 @@ it('escapes newlines embedded in context values when escaping is enabled', funct
         channel: 'app',
     );
 
-    $formatter = new LineFormatter(
-        format: '{context}',
-        escapeNewlines: true,
-    );
+    $formatter = new LineFormatter(format: '{context}');
     $output = $formatter->format($record);
 
     expect($output)->not->toContain("\n{")
@@ -239,10 +235,7 @@ it(
             channel: 'app',
         );
 
-        $formatter = new LineFormatter(
-            format: '{message}',
-            escapeNewlines: true,
-        );
+        $formatter = new LineFormatter(format: '{message}');
         $output = $formatter->format($record);
 
         expect(substr_count($output, "\n"))->toBe(1)
@@ -411,4 +404,113 @@ it('uses a custom redact key list and redacts nothing when it is empty', functio
 
     expect($custom)->toBe("{\"ssn\":\"[redacted]\",\"password\":\"p\"}\n")
         ->and($none)->toBe("{\"password\":\"p\"}\n");
+});
+
+it('redacts keys that contain token, secret or password by default', function (): void {
+    $output = formatLineRecord('m', [
+        'access_token' => 'a',
+        'refresh_token' => 'b',
+        'client_secret' => 'c',
+        'user_password_hash' => 'd',
+        'user' => new UserWithCredentials(),
+        'email' => 'user@example.com',
+    ], format: '{context}');
+
+    $context = json_decode(rtrim($output), true);
+
+    expect($context)->toMatchArray([
+        'access_token' => '[redacted]',
+        'refresh_token' => '[redacted]',
+        'client_secret' => '[redacted]',
+        'user_password_hash' => '[redacted]',
+        'email' => 'user@example.com',
+    ])
+        ->and($context['user']['rememberToken'])->toBe('[redacted]');
+});
+
+it('redacts api key, authorization and cookie style keys regardless of case', function (): void {
+    $output = formatLineRecord('m', [
+        'headers' => [
+            'X-Api-Key' => 'a',
+            'X-API-KEY' => 'b',
+            'apiKey' => 'c',
+            'Proxy-Authorization' => 'd',
+            'Cookie' => 'e',
+            'Set-Cookie' => 'f',
+            'Accept' => 'text/html',
+        ],
+    ], format: '{context}');
+
+    expect(json_decode(rtrim($output), true)['headers'])->toBe([
+        'X-Api-Key' => '[redacted]',
+        'X-API-KEY' => '[redacted]',
+        'apiKey' => '[redacted]',
+        'Proxy-Authorization' => '[redacted]',
+        'Cookie' => '[redacted]',
+        'Set-Cookie' => '[redacted]',
+        'Accept' => 'text/html',
+    ]);
+});
+
+it('keeps the rest of the context when a value has invalid UTF-8', function (): void {
+    $output = formatLineRecord('m', ['ip' => '10.0.0.1', 'agent' => "curl\xFF", 'user_id' => 7], format: '{context}');
+
+    $context = json_decode(rtrim($output), true);
+
+    expect($context)->toBeArray()
+        ->and($context['ip'])->toBe('10.0.0.1')
+        ->and($context['user_id'])->toBe(7);
+});
+
+it('substitutes the invalid bytes instead of dropping the value', function (): void {
+    $output = formatLineRecord('m', ['agent' => "curl\xFF/8"], format: '{context}');
+
+    expect(json_decode(rtrim($output), true))->toBe(['agent' => "curl\u{FFFD}/8"]);
+});
+
+it('writes a DateTimeInterface value as an ISO-8601 string in the line format', function (): void {
+    $output = formatLineRecord('m', [
+        'at' => new DateTimeImmutable('2026-01-01 10:00:00', new DateTimeZone('UTC')),
+    ], format: '{context}');
+
+    expect(json_decode(rtrim($output), true))->toBe(['at' => '2026-01-01T10:00:00+00:00']);
+});
+
+it('writes a backed enum as its value and a unit enum as its case name in the line format', function (): void {
+    $output = formatLineRecord('m', [
+        'status' => OrderStatus::Shipped,
+        'visibility' => Visibility::Hidden,
+    ], format: '{context}');
+
+    expect(json_decode(rtrim($output), true))->toBe(['status' => 'shipped', 'visibility' => 'Hidden']);
+});
+
+it(
+    'normalises a JsonSerializable object through jsonSerialize and still redacts its sensitive keys in the line format',
+    function (): void {
+        $output = formatLineRecord('m', ['account' => new SerializableAccount()], format: '{context}');
+
+        expect($output)->not->toContain('hash-of-hunter2')
+            ->and(json_decode(rtrim($output), true)['account'])->toBe([
+                'id' => 5,
+                'password' => '[redacted]',
+                'owner' => ['name' => 'john', 'password' => '[redacted]', 'rememberToken' => '[redacted]'],
+            ]);
+    },
+);
+
+it('writes the class name when jsonSerialize throws and keeps the rest of the line context', function (): void {
+    $output = formatLineRecord('m', ['broken' => new BrokenSerializable(), 'user_id' => 7], format: '{context}');
+
+    expect(json_decode(rtrim($output), true))->toBe(['broken' => BrokenSerializable::class, 'user_id' => 7]);
+});
+
+it('redacts sensitive public properties of an object in the line format', function (): void {
+    $output = formatLineRecord('m', ['user' => new UserWithCredentials()], format: '{context}');
+
+    expect($output)->not->toContain('hash-of-hunter2')
+        ->and(json_decode(rtrim($output), true)['user'])->toMatchArray([
+            'name' => 'john',
+            'password' => '[redacted]',
+        ]);
 });

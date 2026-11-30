@@ -18,6 +18,10 @@ use Marko\Core\Environment\EnvironmentVariables;
  * parse as the requested type, or a ConfigException naming the variable,
  * the value and the accepted forms is thrown, so a typo stops the boot
  * instead of silently becoming 0, false or true.
+ *
+ * Names starting with HTTP_ are refused with a ConfigException, set or not:
+ * under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` is exposed
+ * as the environment-style variable HTTP_FOO_BAR, so a client could set it.
  */
 class Env
 {
@@ -269,13 +273,18 @@ class Env
 
     /**
      * The raw value, or null when the variable is unset or an empty string.
-     * Every reader goes through here, so this is where reads are recorded.
+     * Every reader goes through here, so this is where HTTP_ names are refused
+     * (before recording) and reads are recorded.
      *
      * @throws ConfigException
      */
     private static function read(
         string $name,
     ): ?string {
+        if (EnvironmentVariables::isRequestHeaderName($name)) {
+            throw ConfigException::requestHeaderName($name);
+        }
+
         EnvironmentVariables::record($name);
 
         return self::lookup($name);

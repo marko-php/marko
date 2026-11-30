@@ -7,6 +7,8 @@ namespace Marko\Routing\Signing;
 use DateTimeImmutable;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
+use Marko\Routing\Exceptions\MalformedJsonException;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
 use Marko\Routing\Http\Request;
@@ -25,6 +27,10 @@ use Psr\Clock\ClockInterface;
  *
  * The request's scheme comes from the server's HTTPS / REQUEST_SCHEME
  * variables and its host from HTTP_HOST; forwarded headers are ignored.
+ *
+ * A request whose JSON or form body repeats a signed query parameter (by
+ * key, or by a dot-notation key whose first segment is signed) is rejected,
+ * so input() cannot read an unsigned body value in place of a signed one.
  */
 readonly class HmacUrlSigner implements UrlSignerInterface
 {
@@ -106,7 +112,7 @@ readonly class HmacUrlSigner implements UrlSignerInterface
     }
 
     /**
-     * @throws UrlSigningException|ConfigNotFoundException
+     * @throws UrlSigningException|ConfigNotFoundException|MalformedJsonException|RequestBodyTooLargeException
      */
     public function hasValidSignature(
         Request $request,
@@ -121,7 +127,7 @@ readonly class HmacUrlSigner implements UrlSignerInterface
     }
 
     /**
-     * @throws InvalidSignatureException|UrlSigningException|ConfigNotFoundException
+     * @throws InvalidSignatureException|UrlSigningException|ConfigNotFoundException|MalformedJsonException|RequestBodyTooLargeException
      */
     public function assertValidSignature(
         Request $request,
@@ -164,6 +170,36 @@ readonly class HmacUrlSigner implements UrlSignerInterface
             && $this->clock->now()->getTimestamp() >= (int) $expires
         ) {
             throw InvalidSignatureException::expired();
+        }
+
+        $this->assertBodyDoesNotShadowSignedParameters($request, $query);
+    }
+
+    /**
+     * Reject a JSON or form body that repeats a signed (non-ignored) query parameter.
+     *
+     * @param array<mixed> $query
+     * @throws InvalidSignatureException|MalformedJsonException|RequestBodyTooLargeException|ConfigNotFoundException
+     */
+    private function assertBodyDoesNotShadowSignedParameters(
+        Request $request,
+        array $query,
+    ): void {
+        $signedKeys = array_map(
+            strval(...),
+            array_diff(array_keys($query), $this->routingConfig->signingIgnoredParameters()),
+        );
+        $body = $request->isJson() ? $request->json() : $request->post();
+
+        foreach (is_array($body) ? array_keys($body) : [] as $bodyKey) {
+            $bodyKey = (string) $bodyKey;
+
+            if (
+                in_array($bodyKey, $signedKeys, true)
+                || in_array(explode('.', $bodyKey, 2)[0], $signedKeys, true)
+            ) {
+                throw InvalidSignatureException::bodyShadowsSignedParameter($bodyKey);
+            }
         }
     }
 

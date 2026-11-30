@@ -128,6 +128,18 @@ if (!function_exists('devserverWaitUntil')) {
     }
 
     /**
+     * A PID that belonged to a process which has exited and been reaped, so nothing is alive under it.
+     */
+    function devserverDeadPid(): int
+    {
+        $proc = proc_open([PHP_BINARY, '-r', 'exit(0);'], [], $pipes);
+        $pid = proc_get_status($proc)['pid'];
+        proc_close($proc);
+
+        return $pid;
+    }
+
+    /**
      * Whether this machine can listen on the IPv6 loopback address.
      */
     function devserverHasIpv6Loopback(): bool
@@ -141,5 +153,55 @@ if (!function_exists('devserverWaitUntil')) {
         fclose($server);
 
         return true;
+    }
+}
+
+use Marko\DevServer\Process\PidFile;
+
+/**
+ * A PidFile that never signals a real process.
+ *
+ * Every signal goes through the protected sendSignal() seam, which only records the call and answers from
+ * the scripted state. Use it for any test that involves a pid <= 1 or a pid the test did not start itself.
+ */
+class RecordingPidFile extends PidFile
+{
+    /** @var array<int, array{0: int, 1: int}> Every sendSignal() call as [target, signal] */
+    public array $signals = [];
+
+    public function __construct(
+        string $projectRoot,
+        private readonly bool $processAlive = false,
+        private readonly int|false $groupLeader = false,
+        private readonly bool $groupAlive = false,
+    ) {
+        parent::__construct($projectRoot);
+    }
+
+    /**
+     * The recorded calls that delivered a real signal (anything but the signal-0 existence probe).
+     *
+     * @return array<int, array{0: int, 1: int}>
+     */
+    public function delivered(): array
+    {
+        return array_values(array_filter($this->signals, fn (array $call): bool => $call[1] !== 0));
+    }
+
+    protected function sendSignal(
+        int $target,
+        int $signal,
+    ): bool {
+        $this->signals[] = [$target, $signal];
+
+        return $target > 0
+            ? $this->processAlive
+            : $this->groupAlive;
+    }
+
+    protected function processGroupOf(
+        int $pid,
+    ): int|false {
+        return $this->groupLeader;
     }
 }

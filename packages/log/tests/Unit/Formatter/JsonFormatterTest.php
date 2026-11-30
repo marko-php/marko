@@ -3,9 +3,16 @@
 declare(strict_types=1);
 
 use Marko\Log\Contracts\LogFormatterInterface;
+use Marko\Log\Formatter\ContextNormalizer;
 use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
+use Marko\Log\Tests\Fixtures\BrokenSerializable;
+use Marko\Log\Tests\Fixtures\LinkedNode;
+use Marko\Log\Tests\Fixtures\OrderStatus;
+use Marko\Log\Tests\Fixtures\SerializableAccount;
+use Marko\Log\Tests\Fixtures\UserWithCredentials;
+use Marko\Log\Tests\Fixtures\Visibility;
 
 const JSON_TRACE_SECRET = 'sens-pw-4711';
 const JSON_TRACE_PLAIN = 'plain-arg-0815';
@@ -241,6 +248,63 @@ it('writes resources and non-finite floats without failing', function (): void {
     expect($context['handle'])->toBe('resource (stream)')
         ->and($context['ratio'])->toBe('INF')
         ->and($context['nan'])->toBe('NAN');
+});
+
+it('redacts sensitive properties of nested objects in the JSON format', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord(['data' => ['owner' => new UserWithCredentials()]]));
+
+    expect($line)->not->toContain('hash-of-hunter2')
+        ->and(decodeJsonLine($line)['context']['data']['owner'])->toMatchArray([
+            'name' => 'john',
+            'password' => '[redacted]',
+        ]);
+});
+
+it('cuts an object cycle at the repeated object and keeps the rest of the context', function (): void {
+    $node = new LinkedNode('loop');
+    $node->next = $node;
+    $line = (new JsonFormatter())->format(jsonRecord(['node' => $node, 'user_id' => 7]));
+    $context = decodeJsonLine($line)['context'];
+
+    expect($context['node'])->toBe(['name' => 'loop', 'next' => ContextNormalizer::CIRCULAR_REFERENCE])
+        ->and($context['user_id'])->toBe(7);
+});
+
+it('writes a DateTimeInterface value as an ISO-8601 string in the JSON format', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord([
+        'at' => new DateTimeImmutable('2026-01-01 10:00:00', new DateTimeZone('UTC')),
+    ]));
+
+    expect(decodeJsonLine($line)['context'])->toBe(['at' => '2026-01-01T10:00:00+00:00']);
+});
+
+it('writes a backed enum as its value and a unit enum as its case name in the JSON format', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord([
+        'status' => OrderStatus::Shipped,
+        'visibility' => Visibility::Hidden,
+    ]));
+
+    expect(decodeJsonLine($line)['context'])->toBe(['status' => 'shipped', 'visibility' => 'Hidden']);
+});
+
+it(
+    'normalises a JsonSerializable object through jsonSerialize and still redacts its sensitive keys in the JSON format',
+    function (): void {
+        $line = (new JsonFormatter())->format(jsonRecord(['account' => new SerializableAccount()]));
+
+        expect($line)->not->toContain('hash-of-hunter2')
+            ->and(decodeJsonLine($line)['context']['account'])->toBe([
+                'id' => 5,
+                'password' => '[redacted]',
+                'owner' => ['name' => 'john', 'password' => '[redacted]', 'rememberToken' => '[redacted]'],
+            ]);
+    },
+);
+
+it('writes the class name when jsonSerialize throws and keeps the rest of the JSON context', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord(['broken' => new BrokenSerializable(), 'user_id' => 7]));
+
+    expect(decodeJsonLine($line)['context'])->toBe(['broken' => BrokenSerializable::class, 'user_id' => 7]);
 });
 
 it('keeps line terminators and controls escaped so a record cannot forge another line', function (): void {

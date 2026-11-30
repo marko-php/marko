@@ -25,6 +25,7 @@ return [
     'timestamp_tolerance' => 300, // seconds a webhook timestamp may differ from server time
     'allow_http'          => false, // allow plain http:// webhook URLs (https only by default)
     'max_body_bytes'      => 1048576, // largest incoming webhook body (1 MiB); must be > 0
+    'max_response_bytes'  => 65536, // largest response read from a receiver when sending (64 KiB); must be > 0
     'replay_protection'   => false, // reject an X-Webhook-Id already received (needs marko/cache)
 ];
 ```
@@ -37,7 +38,9 @@ The `timestamp_tolerance` limits how long a captured request can be replayed. Re
 
 `max_body_bytes` caps the size of an incoming webhook body. `WebhookReceiver` checks it before computing the HMAC or decoding JSON, so an oversized request costs no hashing or parsing.
 
-`WebhookConfig` also validates the other numeric keys: a negative `max_retries`, a negative `retry_delay`, or a `timestamp_tolerance` or `max_body_bytes` of `0` or less throws a `ConfigException` naming the key.
+`max_response_bytes` caps the response read from a receiver when sending. `WebhookDispatcher` passes it to the HTTP client together with content decoding turned off, so a receiver that answers with a huge or gzip-bomb body can't exhaust the memory of a queue worker. A response over the limit throws `ResponseTooLargeException`, which is recorded as a failed attempt and not retried.
+
+`WebhookConfig` also validates the other numeric keys: a negative `max_retries`, a negative `retry_delay`, or a `timestamp_tolerance`, `max_body_bytes` or `max_response_bytes` of `0` or less throws a `ConfigException` naming the key.
 
 `allow_http` is read by the [webhook URL policy](#outgoing-url-policy). Leave it `false` in production so payloads and signatures are never sent in clear text; set it to `true` only for local development against a plain-HTTP receiver.
 
@@ -175,6 +178,7 @@ The job decides what to do from the outcome of each attempt:
 | `408`, `429` or `5xx` response | Failure: status code, response body (capped at 500 bytes) and `Webhook receiver responded with HTTP {status}.` | Yes |
 | Any other non-2xx response (`3xx`, other `4xx`) | Failure, same fields | No. The receiver will answer the same way again |
 | Receiver unreachable or too slow (connection error, transport error, or no answer within `timeout` seconds) | Failure: the error message | Yes |
+| Response larger than `max_response_bytes` | Failure: the `ResponseTooLargeException` message | No. The receiver would answer the same way again |
 | URL rejected by the [URL policy](#outgoing-url-policy) (nothing is sent) | Failure: the `UnsafeWebhookUrlException` message | No. The URL would be rejected again |
 | `data` cannot be encoded as JSON (nothing is sent) | Failure: the `InvalidWebhookPayloadException` message | No. The data would fail again |
 
@@ -394,7 +398,8 @@ public function __construct(
 
 // Returns a WebhookResponse for every HTTP response (4xx/5xx and 3xx included; redirects are not followed).
 // Validates the URL with the URL policy first, pins the connection to the address it approved (resolve_to),
-// and sends webhook.timeout as the request timeout.
+// and sends webhook.timeout as the request timeout, webhook.max_response_bytes as the response size limit
+// and decode_content => false.
 // Sends X-Webhook-Id, X-Webhook-Timestamp and X-Webhook-Signature headers.
 // @throws UnsafeWebhookUrlException when the URL policy rejects the URL (nothing is sent)
 // @throws InvalidWebhookPayloadException when the data cannot be encoded as JSON (nothing is sent)

@@ -8,6 +8,7 @@ use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Routing\ControllerAttributeReader;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -17,9 +18,7 @@ use Marko\Webhook\Exceptions\InvalidSignatureException;
 use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
-use ReflectionClass;
 use ReflectionException;
-use ReflectionMethod;
 
 /**
  * Verifies requests routed to a #[WebhookEndpoint] action before the action runs.
@@ -43,6 +42,7 @@ class WebhookEndpointMiddleware implements MiddlewareInterface
     public function __construct(
         private readonly WebhookReceiverInterface $receiver,
         private readonly ConfigRepositoryInterface $config,
+        private readonly ControllerAttributeReader $controllerAttributeReader = new ControllerAttributeReader(),
     ) {}
 
     /**
@@ -87,50 +87,13 @@ class WebhookEndpointMiddleware implements MiddlewareInterface
         $route = "$controller::$action";
 
         if (!array_key_exists($route, $this->endpoints)) {
-            $this->endpoints[$route] = $this->findEndpoint(new ReflectionClass($controller), $action);
+            $this->endpoints[$route] = $this->controllerAttributeReader->first(
+                $controller,
+                $action,
+                WebhookEndpoint::class,
+            );
         }
 
         return $this->endpoints[$route];
-    }
-
-    /**
-     * The method-level attribute wins over a class-level one. Parent classes are searched too, so a
-     * Preference that overrides a webhook action or controller stays verified without repeating the attribute.
-     *
-     * @param ReflectionClass<object> $controller
-     *
-     * @throws ReflectionException
-     */
-    private function findEndpoint(
-        ReflectionClass $controller,
-        string $action,
-    ): ?WebhookEndpoint {
-        $hierarchy = [];
-
-        for ($class = $controller; $class !== false; $class = $class->getParentClass()) {
-            $hierarchy[] = $class;
-        }
-
-        foreach ($hierarchy as $class) {
-            if (!$class->hasMethod($action)) {
-                continue;
-            }
-
-            $attributes = new ReflectionMethod($class->getName(), $action)->getAttributes(WebhookEndpoint::class);
-
-            if ($attributes !== []) {
-                return $attributes[0]->newInstance();
-            }
-        }
-
-        foreach ($hierarchy as $class) {
-            $attributes = $class->getAttributes(WebhookEndpoint::class);
-
-            if ($attributes !== []) {
-                return $attributes[0]->newInstance();
-            }
-        }
-
-        return null;
     }
 }

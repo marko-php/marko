@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace Marko\Debugbar\Collectors;
 
 use JsonException;
+use Marko\Debugbar\Support\Redactor;
 
 class InertiaCollector
 {
+    public function __construct(
+        private readonly Redactor $redactor = new Redactor(),
+    ) {}
+
     /**
      * @return array<string, mixed>|null
      */
@@ -34,7 +39,7 @@ class InertiaCollector
             'badge' => $component,
             'mode' => $mode,
             'component' => $component,
-            'url' => $this->stringValue($page['url'] ?? null, ''),
+            'url' => $this->redactor->uri($this->stringValue($page['url'] ?? null, '')),
             'version' => $this->stringValue($page['version'] ?? null, ''),
             'props_count' => count($props),
             'prop_keys' => array_values(array_filter(array_keys($props), 'is_string')),

@@ -10,6 +10,7 @@ use Marko\Core\Command\Input;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Roadrunner\Command\ServeCommand;
 use Marko\Roadrunner\Exceptions\RoadRunnerException;
+use Marko\Testing\Fake\FakeConfigRepository;
 use ReflectionClass;
 
 describe('ServeCommand', function (): void {
@@ -95,6 +96,20 @@ describe('ServeCommand', function (): void {
 
         expect(file_get_contents($tempDir . '/.rr.yaml'))->toBe($existingContents)
             ->and(stream_get_contents($stream))->toContain("Using existing config: $tempDir/.rr.yaml");
+
+        Helpers::removeTempProjectDir($tempDir);
+    });
+
+    it('renders the configured maximum request size', function (): void {
+        $tempDir = Helpers::tempProjectDir();
+        $command = Helpers::serveCommand(
+            paths: new ProjectPaths($tempDir),
+            configRepository: new FakeConfigRepository(['roadrunner.max_request_size' => 32]),
+        );
+
+        $command->execute(new Input(['marko', 'rr:serve']), Helpers::output());
+
+        expect(file_get_contents($tempDir . '/.rr.yaml'))->toContain('max_request_size: 32');
 
         Helpers::removeTempProjectDir($tempDir);
     });

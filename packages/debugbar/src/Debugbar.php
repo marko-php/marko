@@ -26,6 +26,7 @@ use Marko\Debugbar\Data\ViewRenderRecord;
 use Marko\Debugbar\Rendering\HtmlDebugbarRenderer;
 use Marko\Debugbar\Storage\DebugbarStorage;
 use Marko\Debugbar\Support\Redactor;
+use Random\RandomException;
 use Throwable;
 
 class Debugbar
@@ -62,6 +63,9 @@ class Debugbar
     /** @var list<ViewRenderRecord> */
     private array $viewRenders = [];
 
+    /**
+     * @throws RandomException
+     */
     public function __construct(
         private readonly ConfigRepositoryInterface $config,
         private readonly ?DebugbarStorage $storage = null,
@@ -400,7 +404,10 @@ class Debugbar
             $responseBody !== null
             && $this->configBool('debugbar.collectors.response', true)
         ) {
-            $collected['response'] = (new ResponseCollector())->collect($responseBody);
+            $collected['response'] = (new ResponseCollector())->collect(
+                $responseBody,
+                withPreview: $this->configBool('debugbar.options.response.preview', false),
+            );
         }
 
         if (

@@ -60,3 +60,9 @@ test('it has marko module flag in composer.json', function (): void {
         ->and($composer['extra']['marko'])->toHaveKey('module')
         ->and($composer['extra']['marko']['module'])->toBeTrue();
 });
+
+test('it requires php-amqplib 3.7 or later', function (): void {
+    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['require']['php-amqplib/php-amqplib'])->toBe('^3.7');
+});

@@ -21,8 +21,10 @@ readonly class ClientIpResolver
      *
      * When REMOTE_ADDR is in the trusted_proxies list (an exact address or a
      * CIDR range), the right-most untrusted hop from the X-Forwarded-For chain
-     * is used. Otherwise, REMOTE_ADDR is used directly and X-Forwarded-For is
-     * ignored (preventing header forgery).
+     * is used. A hop carrying a port (`203.0.113.9:51234`, `[2001:db8::1]:443`)
+     * is normalised to its address; a hop that is not an IP address stops the
+     * walk, and REMOTE_ADDR is used instead. When REMOTE_ADDR is not trusted,
+     * it is used directly and X-Forwarded-For is ignored (preventing header forgery).
      *
      * @throws ClientIpException|ConfigNotFoundException
      */
@@ -147,7 +149,9 @@ readonly class ClientIpResolver
 
     /**
      * Walk the XFF chain from right to left, skipping trusted proxies,
-     * and return the right-most untrusted IP.
+     * and return the right-most untrusted IP. Each hop has any port stripped
+     * first; null when a hop is not an IP address (the walk never skips past
+     * it to a client-supplied address) or every hop is trusted.
      *
      * @param list<array{network: string, prefixLength: int}> $trustedProxies
      */
@@ -158,15 +162,41 @@ readonly class ClientIpResolver
         $entries = array_reverse(array_map('trim', explode(',', $xff)));
 
         foreach ($entries as $entry) {
-            if (!filter_var($entry, FILTER_VALIDATE_IP)) {
-                continue;
+            $hop = $this->normalizeHop($entry);
+
+            if (!filter_var($hop, FILTER_VALIDATE_IP)) {
+                return null;
             }
 
-            if (!$this->isTrustedProxy($entry, $trustedProxies)) {
-                return $entry;
+            if (!$this->isTrustedProxy($hop, $trustedProxies)) {
+                return $hop;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Strip the port a proxy may append to a forwarded hop: `[ipv6]:port`,
+     * `[ipv6]` or `ipv4:port`. Anything else is returned trimmed but unchanged.
+     */
+    private function normalizeHop(
+        string $hop,
+    ): string {
+        $hop = trim($hop);
+
+        if (preg_match('/^\[([^\]]+)\](?::\d+)?$/', $hop, $matches) === 1) {
+            return $matches[1];
+        }
+
+        if (
+            substr_count($hop, ':') === 1
+            && preg_match('/^([^:]+):\d+$/', $hop, $matches) === 1
+            && filter_var($matches[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+        ) {
+            return $matches[1];
+        }
+
+        return $hop;
     }
 }

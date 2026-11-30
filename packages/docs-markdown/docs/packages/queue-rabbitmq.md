@@ -28,7 +28,7 @@ return [
     'user' => Env::string('RABBITMQ_USER', 'guest'),
     'password' => Env::string('RABBITMQ_PASSWORD', 'guest'),
     'vhost' => Env::string('RABBITMQ_VHOST', '/'),
-    // SSL stream context options (e.g. ['cafile' => '/path/ca.pem', 'verify_peer' => true]), or null for plain TCP
+    // Any array (even empty) enables TLS with verify_peer and verify_peer_name on, e.g. ['cafile' => '/path/ca.pem']; null for plain TCP
     'tls' => null,
     'exchange' => [
         'name' => Env::string('RABBITMQ_EXCHANGE', 'marko'),
@@ -46,7 +46,7 @@ return [
 | `user` | `RABBITMQ_USER` | `guest` | AMQP user |
 | `password` | `RABBITMQ_PASSWORD` | `guest` | AMQP password |
 | `vhost` | `RABBITMQ_VHOST` | `/` | Virtual host |
-| `tls` | --- | `null` | SSL stream context options as an array, or `null` for plain TCP |
+| `tls` | --- | `null` | Any array, even an empty one, means TLS with `verify_peer` and `verify_peer_name` on (options you set explicitly win). `null` means plain TCP |
 | `exchange.name` | `RABBITMQ_EXCHANGE` | `marko` | Exchange that jobs are published to |
 | `exchange.type` | `RABBITMQ_EXCHANGE_TYPE` | `direct` | One of `direct`, `fanout`, `topic`, `headers` |
 | `exchange.durable` | --- | `true` | Whether the exchange survives a broker restart |
@@ -54,18 +54,21 @@ return [
 
 The default queue name comes from `queue.queue` in [`marko/queue`](/docs/packages/queue/).
 
-To enable TLS, override `tls` with SSL context options:
+To enable TLS, set `tls` to an array. Peer and host name verification are on by default; add SSL context options as needed:
 
 ```php title="config/queue-rabbitmq.php"
 return [
     // ...
     'port' => 5671,
     'tls' => [
-        'verify_peer' => true,
         'cafile' => '/path/to/ca.pem',
     ],
 ];
 ```
+
+### Upgrade note
+
+`'tls' => []` used to connect in plaintext. Any `tls` array, even an empty one, now uses TLS with peer verification, so a broker on the plain port (`5672`) needs `'tls' => null`.
 
 ### Credentials
 

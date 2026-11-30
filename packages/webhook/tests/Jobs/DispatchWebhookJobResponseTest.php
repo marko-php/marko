@@ -83,6 +83,7 @@ function webhookJob(
                 'webhook.retry_delay' => 60,
                 'webhook.timestamp_tolerance' => 300,
                 'webhook.max_body_bytes' => 1048576,
+                'webhook.max_response_bytes' => 65536,
                 'webhook.replay_protection' => false,
             ])),
             FakeHostResolver::policy(),
@@ -303,5 +304,20 @@ describe('DispatchWebhookJob error responses', function (): void {
             ->and($repository->saved[0]->errorMessage)->toContain('link-local range (169.254.0.0/16)')
             ->and($queue->pushed)->toBeEmpty()
             ->and($http->requests)->toBeEmpty();
+    });
+
+    it('records a failed attempt without retrying when the receiver response exceeds the maximum', function (): void {
+        $repository = new RecordingWebhookAttemptRepository();
+        ['job' => $job, 'queue' => $queue] = webhookJob(
+            new HttpResponse(200, str_repeat('x', 65536 + 1)),
+            $repository,
+        );
+
+        $job->handle();
+
+        expect($repository->saved)->toHaveCount(1)
+            ->and($repository->saved[0]->statusCode)->toBeNull()
+            ->and($repository->saved[0]->errorMessage)->not->toBeNull()
+            ->and($queue->pushed)->toBeEmpty();
     });
 });

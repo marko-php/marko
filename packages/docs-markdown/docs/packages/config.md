@@ -186,6 +186,7 @@ How values are read:
 
 - `$_ENV` is checked first, then `getenv()`. When [marko/env](/docs/packages/env/) is installed, real environment variables and `.env` entries are in `$_ENV` at boot, even when PHP's `variables_order` setting lacks `E`.
 - **An unset variable or an empty value returns the default.** `KEY=` in `.env` means "use the default", not "use an empty string". The typed readers (`int`, `nullableInt`, `float`, `bool`, `list`) also treat a value of only spaces as unset. To make a string empty when its default isn't, change the value in your app's config file instead of the environment.
+- **A variable name must not start with `HTTP_`.** Under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` reaches PHP as the environment-style variable `HTTP_FOO_BAR`, so a client could set any `HTTP_*` "environment variable". Every `Env` reader throws a `ConfigException` for such a name, whether or not it is set, and the message tells you to rename it. For example, use `GUZZLE_TIMEOUT`, not `HTTP_GUZZLE_TIMEOUT`.
 - The default is returned as written and isn't checked against `min`/`max`.
 - `min:` and `max:` are optional named arguments. Use them to state the valid range where the value is read: `Env::int('PAGE_CACHE_TTL', 3600, min: 0)` rejects `-1`.
 

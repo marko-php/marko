@@ -19,7 +19,7 @@ function createResolver(
 
 describe('ClientIpResolver', function (): void {
     it('resolves the client IP from REMOTE_ADDR when no proxies are trusted', function (): void {
-        $resolver = createResolver([]);
+        $resolver = createResolver();
         $request = new Request(server: [
             'REMOTE_ADDR' => '1.2.3.4',
             'HTTP_X_FORWARDED_FOR' => '9.9.9.9',
@@ -60,11 +60,9 @@ describe('ClientIpResolver', function (): void {
         expect($resolver->resolve($request))->toBe('203.0.113.50');
     });
 
-    it('skips a forged non-IP X-Forwarded-For entry', function (): void {
-        // Attacker injects a garbage value at the left; skip it and use REMOTE_ADDR
-        // since with trusted proxy 10.0.0.1 and XFF of "garbage, 10.0.0.1",
-        // walk from right: 10.0.0.1 is trusted (skip), then "garbage" is invalid (skip)
-        // → fall back to REMOTE_ADDR
+    it('stops at a forged non-IP X-Forwarded-For entry and uses the peer address', function (): void {
+        // The walk from the right meets an unparseable hop first and stops there,
+        // falling back to REMOTE_ADDR instead of trusting anything further left
         $resolver = createResolver(['10.0.0.1']);
         $request = new Request(server: [
             'REMOTE_ADDR' => '10.0.0.1',
@@ -72,6 +70,62 @@ describe('ClientIpResolver', function (): void {
         ]);
 
         expect($resolver->resolve($request))->toBe('10.0.0.1');
+    });
+
+    it('resolves a forwarded IPv4 hop that carries a port', function (): void {
+        $resolver = createResolver(['10.0.0.1']);
+        $request = new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '1.2.3.4, 203.0.113.9:51234',
+        ]);
+
+        expect($resolver->resolve($request))->toBe('203.0.113.9');
+    });
+
+    it('resolves a bracketed IPv6 hop with or without a port', function (): void {
+        $resolver = createResolver(['10.0.0.1']);
+
+        expect($resolver->resolve(new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '9.9.9.9, [2001:db8::1]:5678',
+        ])))->toBe('2001:db8::1')
+            ->and($resolver->resolve(new Request(server: [
+                'REMOTE_ADDR' => '10.0.0.1',
+                'HTTP_X_FORWARDED_FOR' => '9.9.9.9, [2001:db8::1]',
+            ])))->toBe('2001:db8::1');
+    });
+
+    it('does not skip past a hop it cannot parse to a client supplied address', function (): void {
+        $resolver = createResolver(['10.0.0.1']);
+        $request = new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '9.9.9.9, garbage',
+        ]);
+
+        expect($resolver->resolve($request))->toBe('10.0.0.1');
+    });
+
+    it('stops at an empty or unknown hop', function (): void {
+        $resolver = createResolver(['10.0.0.1']);
+
+        expect($resolver->resolve(new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '9.9.9.9, ',
+        ])))->toBe('10.0.0.1')
+            ->and($resolver->resolve(new Request(server: [
+                'REMOTE_ADDR' => '10.0.0.1',
+                'HTTP_X_FORWARDED_FOR' => '9.9.9.9, unknown',
+            ])))->toBe('10.0.0.1');
+    });
+
+    it('skips a trusted proxy hop that carries a port', function (): void {
+        $resolver = createResolver(['10.0.0.1', '10.0.0.2']);
+        $request = new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.50, 10.0.0.2:443',
+        ]);
+
+        expect($resolver->resolve($request))->toBe('203.0.113.50');
     });
 
     it('matches an IPv6 REMOTE_ADDR against a trusted_proxies entry', function (): void {
@@ -156,7 +210,7 @@ describe('ClientIpResolver', function (): void {
     )->with(['not-an-ip', '10.0.0.0/33', '2001:db8::/129', '10.0.0.0/', '10.0.0.0/abc', '300.0.0.0/8']);
 
     it('fails closed (no shared global key) when REMOTE_ADDR is absent', function (): void {
-        $resolver = createResolver([]);
+        $resolver = createResolver();
         $request = new Request();
 
         expect(fn () => $resolver->resolve($request))
@@ -164,7 +218,7 @@ describe('ClientIpResolver', function (): void {
     });
 
     it('never returns a shared constant key when the client IP is resolvable', function (): void {
-        $resolver = createResolver([]);
+        $resolver = createResolver();
         $request = new Request(server: ['REMOTE_ADDR' => '203.0.113.1']);
 
         $resolved = $resolver->resolve($request);
@@ -174,7 +228,7 @@ describe('ClientIpResolver', function (): void {
     });
 
     it('derives distinct rate-limit keys for two clients behind different REMOTE_ADDR values', function (): void {
-        $resolver = createResolver([]);
+        $resolver = createResolver();
         $requestA = new Request(server: ['REMOTE_ADDR' => '1.2.3.4']);
         $requestB = new Request(server: ['REMOTE_ADDR' => '5.6.7.8']);
 

@@ -6,6 +6,7 @@ use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\Exceptions\InvalidRequestOptionException;
+use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\HttpResponse;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeHttpClient;
@@ -234,5 +235,41 @@ describe('FakeHttpClient', function (): void {
 
         $http->assertNothingSent();
         expect(fn () => $http->get('https://api.example.com'))->toThrow(AssertionFailedException::class);
+    });
+
+    it('throws ResponseTooLargeException when a stubbed body exceeds max_response_bytes', function (): void {
+        $http = new FakeHttpClient();
+        $http->stub('https://api.example.com/big', new HttpResponse(200, str_repeat('a', 11)));
+
+        $thrown = null;
+
+        try {
+            $http->post('https://api.example.com/big', ['max_response_bytes' => 10, 'http_errors' => false]);
+        } catch (ResponseTooLargeException $exception) {
+            $thrown = $exception;
+        }
+
+        expect($thrown)->toBeInstanceOf(ResponseTooLargeException::class)
+            ->and($thrown->maxBytes)->toBe(10)
+            ->and($thrown->statusCode)->toBe(200)
+            ->and($http->requests)->toHaveCount(1);
+    });
+
+    it('returns a stubbed body whose size equals max_response_bytes', function (): void {
+        $http = new FakeHttpClient();
+        $http->stub('https://api.example.com/exact', new HttpResponse(200, str_repeat('a', 10)));
+
+        $response = $http->get('https://api.example.com/exact', ['max_response_bytes' => 10]);
+
+        expect($response->body())->toBe(str_repeat('a', 10));
+    });
+
+    it('accepts decode_content without changing the response', function (): void {
+        $http = new FakeHttpClient();
+        $http->stub('https://api.example.com/gz', new HttpResponse(200, 'payload'));
+
+        $response = $http->get('https://api.example.com/gz', ['decode_content' => false]);
+
+        expect($response->body())->toBe('payload');
     });
 });

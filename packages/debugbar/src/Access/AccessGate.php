@@ -6,6 +6,7 @@ namespace Marko\Debugbar\Access;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Debugbar\Exceptions\DebugbarConfigException;
 
 /**
  * Decides whether the debugbar may run at all, and whether the current client may see it.
@@ -19,7 +20,26 @@ class AccessGate
     private const array DEFAULT_ALLOWED_IPS = ['127.0.0.1', '::1'];
 
     /** @var list<string> */
-    private const array FORWARDING_HEADERS = ['HTTP_X_FORWARDED_FOR', 'HTTP_FORWARDED'];
+    private const array FORWARDING_HEADERS = [
+        'HTTP_X_FORWARDED_FOR',
+        'HTTP_FORWARDED',
+        'HTTP_X_REAL_IP',
+        'HTTP_CF_CONNECTING_IP',
+        'HTTP_TRUE_CLIENT_IP',
+        'HTTP_VIA',
+    ];
+
+    /** @var list<string> */
+    private const array DEFAULT_ALLOWED_HOSTS = ['*.localhost'];
+
+    /** @var list<string> */
+    private const array BUILT_IN_ALLOWED_HOSTS = ['localhost'];
+
+    /** Packed form of `::1`. */
+    private const string IPV6_LOOPBACK = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01";
+
+    /** Packed first 12 bytes of an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`). */
+    private const string IPV4_MAPPED_PREFIX = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
     public function __construct(
         private readonly ConfigRepositoryInterface $config,
@@ -55,6 +75,8 @@ class AccessGate
      * against the allowlist instead of the proxy's own address.
      *
      * @param array<mixed> $server
+     *
+     * @throws DebugbarConfigException
      */
     public function clientAllowed(
         array $server,
@@ -88,10 +110,142 @@ class AccessGate
             }
         }
 
-        return $this->matches(
-            $client,
-            $this->configList('debugbar.route.allowed_ips', self::DEFAULT_ALLOWED_IPS),
+        if (
+            ! $this->matches(
+                $client,
+                $this->configList('debugbar.route.allowed_ips', self::DEFAULT_ALLOWED_IPS),
+            )
+        ) {
+            return false;
+        }
+
+        return ! $this->isLoopback($client)
+            || $this->hostAllowed($server);
+    }
+
+    /**
+     * A loopback client is only trusted when the browser addressed a loopback name, which stops
+     * DNS rebinding: a rebound hostname still sends its own name in the Host header.
+     *
+     * @param array<mixed> $server
+     *
+     * @throws DebugbarConfigException
+     */
+    private function hostAllowed(
+        array $server,
+    ): bool {
+        $exactHosts = [];
+        $wildcardSuffixes = [];
+
+        foreach ($this->configList('debugbar.route.allowed_hosts', self::DEFAULT_ALLOWED_HOSTS) as $allowed) {
+            if (str_contains($allowed, '*')) {
+                $wildcardSuffixes[] = $this->wildcardSuffix($allowed);
+            } else {
+                $exactHosts[] = $this->parseHost($allowed) ?? '';
+            }
+        }
+
+        $host = $this->parseHost($server['HTTP_HOST'] ?? null);
+
+        if ($host === null) {
+            return false;
+        }
+
+        return in_array($host, self::BUILT_IN_ALLOWED_HOSTS, true)
+            || in_array($host, $exactHosts, true)
+            || $this->matchesWildcardSuffix($host, $wildcardSuffixes)
+            || (
+                filter_var($host, FILTER_VALIDATE_IP) !== false
+                && $this->isLoopback($host)
+            );
+    }
+
+    /**
+     * Return the `.domain` part of a `*.domain` entry, or throw when the wildcard is anything else.
+     *
+     * @throws DebugbarConfigException
+     */
+    private function wildcardSuffix(
+        string $entry,
+    ): string {
+        $normalized = strtolower(trim($entry));
+
+        if (preg_match('/^\*(\.[a-z0-9_-]+)+$/', $normalized) !== 1) {
+            throw DebugbarConfigException::malformedWildcardHost($entry);
+        }
+
+        return substr($normalized, 1);
+    }
+
+    /**
+     * @param list<string> $suffixes
+     */
+    private function matchesWildcardSuffix(
+        string $host,
+        array $suffixes,
+    ): bool {
+        return array_any(
+            $suffixes,
+            fn (string $suffix): bool => preg_match(
+                '/^[a-z0-9_-]+(\.[a-z0-9_-]+)*' . preg_quote($suffix, '/') . '$/',
+                $host,
+            ) === 1,
         );
+    }
+
+    /**
+     * Lowercase the Host header, strip the port (before the trailing dot, because browsers send
+     * `localhost.:8000`) and one trailing dot. Returns null for a missing or malformed value.
+     */
+    private function parseHost(
+        mixed $value,
+    ): ?string {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $host = strtolower(trim($value));
+
+        if (str_starts_with($host, '[')) {
+            $end = strpos($host, ']');
+
+            if (
+                $end === false
+                || preg_match('/^(:\d*)?$/', substr($host, $end + 1)) !== 1
+            ) {
+                return null;
+            }
+
+            $host = substr($host, 1, $end - 1);
+        } elseif (substr_count($host, ':') === 1) {
+            $host = explode(':', $host)[0];
+        }
+
+        if (str_ends_with($host, '.')) {
+            $host = substr($host, 0, -1);
+        }
+
+        return $host === '' ? null : $host;
+    }
+
+    private function isLoopback(
+        string $ip,
+    ): bool {
+        $packed = inet_pton($ip);
+
+        if ($packed === false) {
+            return false;
+        }
+
+        if (strlen($packed) === 4) {
+            return $packed[0] === "\x7f";
+        }
+
+        return $packed === self::IPV6_LOOPBACK
+            || (
+                str_starts_with($packed, self::IPV4_MAPPED_PREFIX)
+                && $packed[12] === "\x7f"
+            );
     }
 
     /**

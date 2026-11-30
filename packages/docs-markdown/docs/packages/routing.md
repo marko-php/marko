@@ -305,8 +305,11 @@ A missing, tampered or expired signature throws `InvalidSignatureException`, an 
 - `sign($url, $expiresAt)` signs a URL you built yourself, e.g. on a tenant's own host: `$urlSigner->sign('https://acme.example.com/share/abc')`. The URL must not already carry `signature` or `expires`, or a `#fragment`.
 - The HMAC-SHA256 signature covers the scheme, host, path, query string and expiry. A link signed for one host doesn't validate on another. Query parameters are sorted first, so reordering them doesn't break a link; adding, removing or changing one does. Signatures are compared with `hash_equals()`.
 - Query parameters listed in `signing.ignored_parameters` are left out of the signature, so a link still validates when an email client or tracker appends them (`['utm_source', 'utm_medium', 'fbclid']`). `#[Middleware]` takes class names only, so this list is global.
+- A request with a valid signature is still rejected with the same `This link is invalid.` 403 when its body (JSON or form) contains a key that is also a signed query parameter, including a dotted JSON key such as `user.id` against a signed `user[id]`. Otherwise `input()` and `#[FromInput]`, which prefer the body, would let the holder of the link substitute a signed value. Parameters in `signing.ignored_parameters` don't count.
 - Expiry is checked against `Psr\Clock\ClockInterface` from [marko/clock](/docs/packages/clock/), so tests can freeze time with `FakeClock`.
 - The request's scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and its host from the `Host` header; `X-Forwarded-*` headers are ignored. Behind a proxy that terminates TLS, have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`), or `https://` links fail to validate.
+
+> **Upgrading:** a form that repeats a signed query parameter in its body now gets a 403. Remove the field from the form, or leave the parameter out of the signed URL.
 
 Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/), with the same arguments.
 
@@ -429,7 +432,7 @@ class AuthMiddleware implements MiddlewareInterface
 }
 ```
 
-`#[Middleware]` on a class applies to every route in the class, and to the routes a subclass (such as a `#[Preference]`) inherits. Class-level middleware and exclusions are collected from the class and all its ancestors.
+`#[Middleware]` on a class applies to every route in the class, and to the routes a subclass (such as a `#[Preference]`) inherits. Class-level middleware and exclusions are collected from the class and all its ancestors. A subclass that overrides a routed action keeps the middleware that action had in its ancestors (see [Overriding Vendor Routes](#overriding-vendor-routes)).
 
 ### Skipping Middleware
 
@@ -680,6 +683,10 @@ public function download(
 }
 ```
 
+Files whose detected type is active content (`text/html`, `application/xhtml+xml`, `image/svg+xml`, any XML type including `+xml`, and JavaScript) are sent with `Content-Disposition: attachment` by default, so an uploaded HTML or SVG file can't render in your app's origin. To render one inline on purpose, call `->withDisposition(ContentDisposition::inline())`. Every file response except a `304` carries `X-Content-Type-Options: nosniff`.
+
+> **Upgrading:** HTML, SVG, XML and JavaScript files served through `FileResponse` now download instead of rendering. Opt in to inline display with `withDisposition(ContentDisposition::inline())`.
+
 Always build a request-derived path with [`SafePath::join()`](#parameter-values-and-filesystem-paths). `LocalFileSource` throws `FileResponseException` when the file is missing, is a directory or is unreadable; check `is_file()` first and throw `HttpException::notFound()` when a missing file is the client's problem.
 
 | Request | Response |
@@ -807,6 +814,41 @@ class MyPostController extends PostController
 ```
 
 Inherited routes keep everything the parent declared: path, `#[RoutePrefix]`, name, class-level `#[Middleware]` and `#[WithoutMiddleware]`. They dispatch to your class.
+
+An override that declares its own route attribute keeps the middleware the same action had in every ancestor class: `#[Middleware]`, the route attribute's `middleware:` argument and `#[WithoutMiddleware]` exclusions. Overriding an admin action does not drop its `AdminAuthMiddleware`, and overriding a login action does not drop its rate-limit or CSRF middleware. The stack is built in this order, with duplicates dropped (first occurrence wins):
+
+1. Class-level middleware, from the whole hierarchy
+2. Method-level middleware of the ancestors, root ancestor first
+3. The override's own middleware
+
+An `#[InheritRoute]` override keeps the parent's path and name, and also picks up the child's class-level `#[Middleware]` and `#[WithoutMiddleware]` and any `#[Middleware]` or `#[WithoutMiddleware]` on the override itself.
+
+To drop inherited middleware on purpose, exclude it on the override:
+
+```php title="MyAdminController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\WithoutMiddleware;
+
+#[Preference(replaces: AdminController::class)]
+class MyAdminController extends AdminController
+{
+    #[Get('/admin/dashboard')]
+    #[WithoutMiddleware(LegacyAuditMiddleware::class)]
+    public function dashboard(): Response { /* ... */ }
+}
+```
+
+An exclusion a parent action declared cannot be undone by a child.
+
+#### Upgrading
+
+An override that relied on dropping the parent's method-level middleware by redeclaring the route must now say so with `#[WithoutMiddleware]`. Without it, the parent's middleware now runs on the override.
+
+Route-guard attributes are inherited too. `#[Can]`, `#[RateLimit]`, `#[RequiresPermission]` and `#[WebhookEndpoint]` are resolved across the controller's class hierarchy, so an override or a child of an abstract base keeps the parent's protection. For an action, the method-level attribute from the nearest class (child first) that declares the action with the attribute wins. If none does, the class-level attribute from the nearest class carrying it applies. A method-level attribute always beats a class-level one, even a class-level one on the child.
+
+To open an inherited route on purpose, re-declare the route in the subclass with `#[WithoutMiddleware(AuthorizationMiddleware::class)]`. An `#[InheritRoute]` override does the same by putting `#[WithoutMiddleware(AuthorizationMiddleware::class)]` on the override.
+
+Upgrade note: a subclass that previously dropped a parent's `#[Can]`, `#[RateLimit]` or `#[RequiresPermission]` is now protected or throttled by it.
 
 ### Disabling Routes
 
@@ -1107,6 +1149,31 @@ public function acceptsValue(
     string $parameter,
     string $value,
 ): bool; // the decoded-value rules the matcher and URL generator apply
+/**
+ * @param array<int, string> $middleware
+ * @param array<int, string> $withoutMiddleware
+ */
+public function withMiddleware(
+    array $middleware,
+    array $withoutMiddleware,
+): static; // a copy of the route with another middleware stack and exclusion list
+```
+
+`RouteDiscovery::inheritedActionMiddleware(string $className, string $action)` returns `['middleware' => [...], 'withoutMiddleware' => [...]]`, the stack an override of that action inherits from its ancestors.
+
+### ControllerAttributeReader
+
+Resolves a route-guard attribute across the controller's class hierarchy: the method-level attribute from the nearest class (child first) that declares the action with it, otherwise the class-level attribute from the nearest class carrying it. Returns `null` when none is found.
+
+```php
+class ControllerAttributeReader
+{
+    public function first(
+        string $controller,
+        string $action,
+        string $attributeClass,
+    ): ?object;
+}
 ```
 
 ### SafePath
@@ -1184,12 +1251,16 @@ The constructor accepts a `files` argument (`array<string, UploadedFile|array>`)
 
 The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a POST declares a `Content-Length` over `post_max_size`, PHP has already discarded `$_POST` and `$_FILES`, so the body is never read: `post()`, `files()` and `input()` on a non-JSON request return empty results, and reading the body (`body()`, or `json()` / `input()` on a JSON request) throws `RequestBodyTooLargeException`, which the pipeline renders as a `413`. An oversized upload therefore reaches your code instead of exhausting `memory_limit`.
 
+The `post_max_size` limit applies to every method, so a `PUT`, `PATCH`, `DELETE` or a `GET` with a body over it is answered with the same `413`. The read stops at the limit even when the request has no `Content-Length`. Urlencoded `PUT`, `PATCH` and `DELETE` bodies are parsed on first access, not while the request is built.
+
+> **Upgrading:** a `PUT`, `PATCH` or `DELETE` body over `post_max_size` now gets a `413`. Raise `post_max_size` if your API accepts larger bodies.
+
 ```php
 use Marko\Routing\Http\RequestBody;
 
 RequestBody::fromString(string $contents): self;
 RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0): self; // read on first access; 0 = no limit
-RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for a POST
+RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
 public function exceedsLimit(): bool;            // checks the declared length without reading
 ``` `fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).

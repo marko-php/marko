@@ -8,8 +8,9 @@ use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 
 /**
- * The request body is larger than the configured limit (`post_max_size` for a POST), so it
- * was not read. Rendered as 413 Content Too Large by the routing pipeline wherever it is thrown.
+ * The request body is larger than the configured limit (`post_max_size`, for every method). Thrown
+ * before reading when the declared length is over the limit, or after a read bounded to one byte
+ * past the limit. Rendered as 413 Content Too Large by the routing pipeline wherever it is thrown.
  */
 class RequestBodyTooLargeException extends MarkoException implements HttpExceptionInterface
 {
@@ -19,7 +20,7 @@ class RequestBodyTooLargeException extends MarkoException implements HttpExcepti
     ): self {
         return new self(
             message: 'The request body is too large.',
-            context: "The request declared a $declaredLength-byte body, over the $maxLength-byte limit (post_max_size). PHP discarded the parsed form data and uploaded files, and the body was not read.",
+            context: "The request body is $declaredLength bytes or more, over the $maxLength-byte limit (post_max_size), so it was not read.",
             suggestion: 'Send a smaller body, or raise post_max_size (and upload_max_filesize for uploads) in php.ini.',
         );
     }

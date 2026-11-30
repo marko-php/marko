@@ -42,6 +42,7 @@ server:
 
 http:
   address: 0.0.0.0:8080
+  max_request_size: 16
   static:
     dir: public
     forbid:
@@ -56,11 +57,26 @@ http:
 | Key | Why it's set |
 | — | — |
 | `http.static.dir: public` | Serves files under `public/` directly from RoadRunner instead of routing every asset request through PHP — the same role `.htaccess`/nginx static-file rules play in front of PHP-FPM. `.php` and `.htaccess` are explicitly forbidden from static serving so a request can never fetch application source. |
+| `http.max_request_size: 16` | Largest request body, in megabytes, that RoadRunner accepts. RoadRunner's own default is unlimited, and the worker copies the whole body into memory before routing, so without a limit an unauthenticated client could exhaust memory with a large body. A larger body is answered with `413 Request Entity Too Large` by RoadRunner before it reaches PHP. Set from `roadrunner.max_request_size` (env `ROADRUNNER_MAX_REQUEST_SIZE`, default `16`). See [Request Size Limit](#request-size-limit). |
 | `pool.max_jobs: 64` | Recycles each worker after 64 requests. A safety net for any per-request state that isn't cleaned up — including a leak in a third-party package this driver has no visibility into — bounding how many requests a single leaking worker can affect before it is replaced. |
 | `pool.supervisor.max_worker_memory: 128` | Kills and replaces a worker once its RSS passes 128 MB. Same rationale as `max_jobs`: bound the blast radius of an undetected leak rather than let one worker grow unbounded for the life of the server. |
 | `server.env.MARKO_BASE_PATH` | Tells `worker.php` where your project root is. Required because the worker script ships *inside* this package at `vendor/marko/roadrunner/worker.php`, and under a Composer path repository `vendor/marko/roadrunner` is a symlink — `__DIR__` inside the script would resolve through the symlink into the package's own source tree, not your project. See `Marko\Roadrunner\Worker\BasePathResolver`, which resolves this env var first, then the loaded Composer autoloader's own (never-symlinked) path, before falling back to the current working directory. |
 
 Both `max_jobs` and `max_worker_memory` exist because a worker running under this driver is not disposable the way a PHP-FPM process is — see [Reset Lifecycle](#reset-lifecycle-and-the-stateful-singleton-rule) below for what the framework itself resets automatically, and why these config values remain a backstop rather than the primary defense.
+
+## Request Size Limit
+
+The generated `.rr.yaml` sets `http.max_request_size` (in megabytes) from the `roadrunner.max_request_size` config key, which reads the `ROADRUNNER_MAX_REQUEST_SIZE` environment variable and defaults to `16`:
+
+```php title="config/roadrunner.php"
+return [
+    'max_request_size' => 16,
+];
+```
+
+A request body larger than the limit is answered with `413 Request Entity Too Large` by RoadRunner and never reaches PHP. Applications that accept uploads larger than 16 MB must raise the value.
+
+An existing `.rr.yaml` is never rewritten. When upgrading, add `max_request_size: 16` under `http:` yourself, or delete the file and let `rr:serve` regenerate it.
 
 ## Do Not Write to STDOUT
 
@@ -112,6 +128,8 @@ Multipart uploads work the same as under PHP-FPM. `Marko\Roadrunner\Http\Psr7Req
 RoadRunner writes each upload to its own temporary file and hands the worker a stream opened on it; the bridge reuses that file path directly, with no copy. A stream that is not backed by a local file is copied to a temporary file the bridge owns, and `WorkerRequestHandler` calls the bridge's `removeTemporaryFiles()` after every request — including one that throws — so a long-running worker never accumulates upload files. Move an upload with `moveTo()` during the request if you want to keep it. Under the worker SAPI (`cli`), `moveTo()` uses `rename()` rather than `move_uploaded_file()`.
 
 Because the worker runs under the `cli` SAPI, `marko/media` would otherwise trust every path. The bridge therefore activates `Marko\Core\Upload\UploadedPathRegistry` and registers each upload's temporary path, so media's uploaded-file check trusts only the paths registered for the current request. The registry is a shared singleton and is reset with the other `ResettableInterface` instances before each request.
+
+A request body larger than `http.max_request_size` (16 MB by default) is rejected with a 413 before it reaches the worker, so raise [the limit](#request-size-limit) for larger uploads.
 
 An upload RoadRunner rejected (for example, larger than its `http.uploads` limits) arrives as an `UploadedFile` whose `isValid()` is `false`, with the PSR-7 error code in `error()`.
 
@@ -165,7 +183,7 @@ Convert between PSR-7 messages and `Marko\Routing\Http\Request`/`Response`. `Psr
 
 | Method | Description |
 | — | — |
-| `render(string $basePath): string` | Renders the default `.rr.yaml` contents documented above, with `$basePath` interpolated into `server.env.MARKO_BASE_PATH`. |
+| `render(string $basePath, int $maxRequestSize): string` | Renders the default `.rr.yaml` contents documented above, with `$basePath` interpolated into `server.env.MARKO_BASE_PATH` and `$maxRequestSize` (megabytes) into `http.max_request_size`. |
 
 ### `rr:serve`
 

@@ -18,6 +18,7 @@ foreach ($autoloaders as $autoloader) {
 }
 
 use Marko\Cli\CliKernel;
+use Marko\Cli\Exceptions\CliException;
 use Marko\Cli\ProjectFinder;
 
 try {
@@ -32,5 +33,16 @@ try {
     ))->run($argv));
 } catch (Throwable $e) {
     fwrite(STDERR, "Error: " . $e->getMessage() . PHP_EOL);
+
+    if ($e instanceof CliException) {
+        if ($e->getContext() !== '') {
+            fwrite(STDERR, "Context: " . $e->getContext() . PHP_EOL);
+        }
+
+        if ($e->getSuggestion() !== '') {
+            fwrite(STDERR, "Suggestion: " . $e->getSuggestion() . PHP_EOL);
+        }
+    }
+
     exit(1);
 }
