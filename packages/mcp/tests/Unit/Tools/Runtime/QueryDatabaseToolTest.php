@@ -359,36 +359,58 @@ it('rejects advisory lock, directory listing, sleep and query-evaluating functio
     'replication slot' => "SELECT pg_create_physical_replication_slot('s')",
 ]);
 
-it('rejects a statement when the regex engine fails while reading a dollar-quote tag', function (): void {
-    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
-    $jit = ini_set('pcre.jit', '0');
-    $limit = ini_set('pcre.backtrack_limit', '3');
+/**
+ * Runs the statement through the tool in a fresh PHP process whose PCRE engine cannot match anything: JIT is off
+ * and the backtrack limit is 3. A process of its own is the only reliable way to force a regex failure. PHP keeps
+ * every compiled pattern for the life of the process, and a pattern the test run already compiled with JIT ignores
+ * a later ini_set() of pcre.jit and pcre.backtrack_limit, so an in-process override reaches the failure path only
+ * when the test runs alone.
+ *
+ * @return array{result: array{content: list<array{text: string}>, isError?: bool}, statements: list<string>}
+ */
+function queryUnderFailingRegexEngine(
+    string $sql,
+): array {
+    $script = <<<'PHP'
+        require $argv[1];
+        $connection = new Marko\Mcp\Tests\Fixtures\RecordingConnection();
+        $tool = Marko\Mcp\Tools\Runtime\QueryDatabaseTool::definition(
+            new Marko\Mcp\Tools\Runtime\Adapters\MarkoQueryConnection($connection),
+        )->handler;
 
-    try {
-        $result = $tool->handle(['sql' => "SELECT \$\$ ' \$\$ ; DELETE FROM users; -- '"]);
-    } finally {
-        ini_set('pcre.jit', (string) $jit);
-        ini_set('pcre.backtrack_limit', (string) $limit);
-    }
+        echo json_encode(['result' => $tool->handle(['sql' => $argv[2]]), 'statements' => $connection->statements]);
+        PHP;
+    $environment = array_filter(
+        getenv(),
+        fn (string $name): bool => ! in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+            && ! str_starts_with($name, 'PEST_PARALLEL'),
+        ARRAY_FILTER_USE_KEY,
+    );
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'pcre.jit=0', '-d', 'pcre.backtrack_limit=3', '-r', $script, __DIR__ . '/../../../../../../vendor/autoload.php', $sql],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        null,
+        $environment,
+    );
+    $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    proc_close($process);
+    $decoded = json_decode($output, true);
+
+    expect($decoded)->toBeArray($output);
+
+    return $decoded;
+}
+
+it('refuses the query when the read-check pattern fails, in any run order', function (
+    string $sql,
+): void {
+    ['result' => $result, 'statements' => $statements] = queryUnderFailingRegexEngine($sql);
 
     expect($result['isError'] ?? false)->toBeTrue()
-        ->and($result['content'][0]['text'])->toContain('not permitted')
-        ->and($connection->statements)->toBe([]);
-});
-
-it('rejects a statement when the regex engine fails instead of accepting it', function (): void {
-    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
-    $jit = ini_set('pcre.jit', '0');
-    $limit = ini_set('pcre.backtrack_limit', '3');
-
-    try {
-        $result = $tool->handle(['sql' => 'SELECT 1 FROM users WHERE dblink_exec (1) AND x = 1']);
-    } finally {
-        ini_set('pcre.jit', (string) $jit);
-        ini_set('pcre.backtrack_limit', (string) $limit);
-    }
-
-    expect($result['isError'] ?? false)->toBeTrue()
-        ->and($result['content'][0]['text'])->toContain('not permitted')
-        ->and($connection->statements)->toBe([]);
-});
+        ->and($result['content'][0]['text'])->toContain('regular expression engine failed')
+        ->and($statements)->toBe([]);
+})->with([
+    'dollar-quote tag pattern' => "SELECT \$\$ ' \$\$ ; DELETE FROM users; -- '",
+    'forbidden function pattern' => 'SELECT 1 FROM users WHERE dblink_exec (1) AND x = 1',
+]);
