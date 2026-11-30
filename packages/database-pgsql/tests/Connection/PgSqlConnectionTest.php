@@ -282,6 +282,38 @@ describe('PgSqlConnection', function (): void {
         expect($capturedOptions[PDO::ATTR_ERRMODE])->toBe(PDO::ERRMODE_EXCEPTION);
     });
 
+    it('disables emulated prepares on the PostgreSQL connection', function (): void {
+        $capturedOptions = [];
+        $config = createTestPgSqlConfig();
+
+        $connection = new class ($config, $capturedOptions) extends PgSqlConnection
+        {
+            public function __construct(
+                DatabaseConfig $config,
+                /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
+                private array &$capturedOptions,
+            ) {
+                parent::__construct($config);
+            }
+
+            protected function createPdo(
+                string $dsn,
+                string $username,
+                string $password,
+                array $options,
+            ): PDO {
+                $this->capturedOptions = $options;
+
+                return createSqliteMockPdo($options);
+            }
+        };
+
+        $connection->connect();
+
+        expect($capturedOptions)->toHaveKey(PDO::ATTR_EMULATE_PREPARES)
+            ->and($capturedOptions[PDO::ATTR_EMULATE_PREPARES])->toBeFalse();
+    });
+
     it('sets client encoding from config', function (): void {
         $capturedDsn = '';
         $config = createTestPgSqlConfig();

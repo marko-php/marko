@@ -151,8 +151,9 @@ it('rejects writes when the server config does not enable them, even with allowW
     ]);
 
     expect($result['isError'] ?? false)->toBeTrue()
-        ->and($result['content'][0]['text'])->toContain('mcp.database.allow_writes')
-        ->and($result['content'][0]['text'])->toContain('MCP_ALLOW_WRITES')
+        ->and($result['content'][0]['text'])
+        ->toContain('mcp.database.allow_writes')
+        ->toContain('MCP_ALLOW_WRITES')
         ->and($connection->statements)->toBe([]);
 });
 
@@ -199,8 +200,9 @@ it('runs a write unguarded with a loud warning when config and both flags allow 
     ]);
 
     expect($result['isError'] ?? false)->toBeFalse()
-        ->and($result['content'][0]['text'])->toContain('WRITE OPERATION')
-        ->and($result['content'][0]['text'])->toContain('affected')
+        ->and($result['content'][0]['text'])
+        ->toContain('WRITE OPERATION')
+        ->toContain('affected')
         ->and($connection->statements)->toBe(['query: DELETE FROM users WHERE id = 1']);
 });
 
@@ -218,4 +220,175 @@ it('propagates database errors from a write as an error result', function (): vo
 
     expect($result['content'][0]['text'])->toContain('ERROR: duplicate key')
         ->and($result['isError'] ?? false)->toBeTrue();
+});
+
+it('still runs ordinary reads with plain comments and string literals', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool([['id' => 1]]);
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeFalse()
+        ->and($connection->statements)->toContain("query: $sql");
+})->with([
+    'join with plain and trailing comments' => 'SELECT u.id /* plain */ FROM users u JOIN posts p ON p.user_id = u.id -- trailing',
+    'write keywords inside strings' => "SELECT id FROM audit WHERE action = 'update' OR kind = 'insert'",
+    'forbidden function name without a call' => "SELECT 'the nextval of things'",
+    'common table expression' => 'WITH recent AS (SELECT id FROM users) SELECT id FROM recent',
+    'plain dollar-quoted body' => 'SELECT $$plain text$$',
+    'ampersand inside a string' => "SELECT 'R&D'",
+]);
+
+it('rejects a statement with a nested block comment', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('nested block comment')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'nested comment hiding a file read' => "SELECT 1 /* /* */ ' */ , pg_read_file('/etc/passwd') -- '",
+    'nested comment hiding stacked statements' => "SELECT 1 /* /* */ ' */ ; COMMIT; DELETE FROM users -- '",
+]);
+
+it('rejects MariaDB executable comments', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('executable comment')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'M! into outfile' => "SELECT 1 /*M! INTO OUTFILE '/tmp/x' */",
+    'M! with version' => "SELECT 1 /*M!100000 INTO OUTFILE '/tmp/x' */",
+    'M! load_file' => "SELECT 1 /*M! , load_file('/etc/passwd') */",
+    'lowercase m!' => "SELECT 1 /*m! , load_file('/etc/passwd') */",
+]);
+
+it('rejects Unicode escaped identifiers and strings', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('Unicode escape')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'escaped function name' => 'SELECT U&"pg\005Fread_file"(\'/etc/passwd\')',
+    'escaped string' => 'SELECT u&\'\0041\'',
+]);
+
+it('ends a PostgreSQL line comment at a carriage return', function (): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => "SELECT 1 -- x\r, pg_read_file('/etc/passwd')"]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+});
+
+it('recognises PostgreSQL dollar-quote tags with non-ASCII letters', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'accented tag' => "SELECT \$é\$ ' \$é\$ , pg_read_file('/etc/passwd') -- '",
+    'CJK tag' => "SELECT \$日\$ ' \$日\$ , pg_read_file('/etc/passwd') -- '",
+]);
+
+it('rejects a forbidden function call carried inside a string literal', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])
+        ->toContain('not permitted')
+        ->toContain('inside a string literal')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'single-quoted argument' => "SELECT ext_run_query('select pg_read_file(''/etc/passwd'')')",
+    'dollar-quoted argument' => "SELECT ext_run_query(\$\$select pg_read_file('/etc/passwd')\$\$)",
+]);
+
+it('rejects advisory lock, directory listing, sleep and query-evaluating functions', function (
+    string $sql,
+): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+
+    $result = $tool->handle(['sql' => $sql]);
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+})->with([
+    'session advisory lock' => 'SELECT pg_try_advisory_lock(1)',
+    'log directory listing' => 'SELECT pg_ls_logdir()',
+    'pg_sleep' => 'SELECT pg_sleep(100000)',
+    'MySQL sleep' => 'SELECT sleep(100)',
+    'MySQL benchmark' => "SELECT benchmark(1000000, md5('x'))",
+    'query_to_xml' => "SELECT query_to_xml('select pg_read_file(''/etc/passwd'')', true, false, '')",
+    'query_to_xml with concatenation' => "SELECT query_to_xml('select pg_' || 'read_file(''/etc/passwd'')', true, false, '')",
+    'ts_stat' => "SELECT ts_stat('select 1')",
+    'crosstab' => "SELECT crosstab('select 1')",
+    'adminpack file write' => "SELECT pg_file_write('/tmp/x', 'y', false)",
+    'replication slot' => "SELECT pg_create_physical_replication_slot('s')",
+]);
+
+it('rejects a statement when the regex engine fails while reading a dollar-quote tag', function (): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+    $jit = ini_set('pcre.jit', '0');
+    $limit = ini_set('pcre.backtrack_limit', '3');
+
+    try {
+        $result = $tool->handle(['sql' => "SELECT \$\$ ' \$\$ ; DELETE FROM users; -- '"]);
+    } finally {
+        ini_set('pcre.jit', (string) $jit);
+        ini_set('pcre.backtrack_limit', (string) $limit);
+    }
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
+});
+
+it('rejects a statement when the regex engine fails instead of accepting it', function (): void {
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool();
+    $jit = ini_set('pcre.jit', '0');
+    $limit = ini_set('pcre.backtrack_limit', '3');
+
+    try {
+        $result = $tool->handle(['sql' => 'SELECT 1 FROM users WHERE dblink_exec (1) AND x = 1']);
+    } finally {
+        ini_set('pcre.jit', (string) $jit);
+        ini_set('pcre.backtrack_limit', (string) $limit);
+    }
+
+    expect($result['isError'] ?? false)->toBeTrue()
+        ->and($result['content'][0]['text'])->toContain('not permitted')
+        ->and($connection->statements)->toBe([]);
 });

@@ -87,11 +87,18 @@ An agent can be steered by content it reads (database rows, log lines, repositor
 1. **SQL check.** The statement must be a single `SELECT`, `WITH`, `SHOW`, `EXPLAIN` or `DESCRIBE` statement. Comments (`--`, `#`, `/* */`) and string literals are stripped first, and the statement is checked under the lexical rules of MySQL, PostgreSQL and SQLite, so a quote or comment that one database reads differently cannot hide a second statement. The tool rejects:
     - any `;` outside a string literal, except one trailing `;`
     - `INSERT`, `UPDATE`, `DELETE`, `MERGE` and `INTO` anywhere in the statement, which covers data-modifying CTEs (`WITH d AS (DELETE ...) SELECT ...`), `EXPLAIN ANALYZE DELETE ...` and `SELECT ... INTO OUTFILE`
-    - functions with side effects, such as `dblink_exec()`, `pg_read_file()`, `setval()` and `load_file()`
-    - MySQL executable comments (`/*! ... */`), and unterminated strings or comments
+    - functions with side effects, such as `dblink_exec()`, `pg_read_file()`, `setval()` and `load_file()`. The list also covers advisory locks and try-locks (`pg_advisory_*`), `pg_ls_*`, `pg_read_*`, `pg_file_*`, `pg_create_*`, large-object `lo_*` functions, `pg_sleep`, MySQL `sleep()` and `benchmark()`, `query_to_xml*`, `xpath_table`, `ts_stat`, `ts_rewrite` and `crosstab*`
+    - a forbidden function call (a name followed by `(`) found inside a string literal or comment, because a function such as `query_to_xml()` can run its string argument as SQL
+    - MySQL and MariaDB executable comments (`/*! ... */`, `/*M! ... */`), whose content runs as SQL
+    - nested block comments (`/* /* */ */`), which PostgreSQL and MySQL read differently
+    - `U&'...'` and `U&"..."` Unicode-escape strings and identifiers, which can spell a forbidden name the check cannot see
+    - unterminated strings, identifiers or comments
+    - a statement the regular expression engine fails on, which is rejected rather than allowed
+
+    PostgreSQL `--` comments end at a carriage return or a line feed, and dollar-quote tags that contain non-ASCII letters (`$日$ ... $日$`) are recognised. Each rejection returns its own message saying why, such as `SQL statement not permitted: the function sleep() is called inside a string literal or comment ...`.
 2. **Read-only transaction.** The statement runs inside a read-only transaction that is always rolled back: `START TRANSACTION READ ONLY` on MySQL and MariaDB, `BEGIN READ ONLY` on PostgreSQL, and `PRAGMA query_only = ON` plus a transaction on SQLite. The database refuses any write the SQL check missed. On any other driver the tool refuses to run the query.
 
-Because the check is conservative across dialects, a few valid reads are rejected too, such as a PostgreSQL dollar-quoted string that contains a `;`. Rewrite the query with a plain string literal.
+The SQL check is defence in depth, not the durable protection. It is deliberately strict and conservative across dialects, so a few harmless reads are rejected too: a PostgreSQL dollar-quoted string that contains a `;`, or a plain string such as `'sleep (8h)'`, which looks like a call to `sleep()`. The error message says why the statement was refused. Rewrite the query, for example with a plain string literal or different wording. The durable protection is a least-privilege, read-only database user for the MCP connection (see below).
 
 ### Enabling writes
 
@@ -113,7 +120,7 @@ return [
 
 With writes enabled, the tool advertises the `allowWrite` and `confirm` arguments. A call with both set to `true` runs the statement outside the read-only transaction, with no SQL check, and prefixes the result with `WARNING: WRITE OPERATION executed.` Calls without `allowWrite` still go through both read guards.
 
-For the strongest guarantee, also point the MCP server at a database user that only has read privileges. The read-only transaction blocks writes but not reads, so a privileged user can still read anything the connection can see.
+For the strongest guarantee, point the MCP server at a least-privilege database user that only has read privileges, whether or not writes are enabled. The read-only transaction blocks writes but not reads, so a privileged user can still read anything the connection can see.
 
 ## Configuration
 

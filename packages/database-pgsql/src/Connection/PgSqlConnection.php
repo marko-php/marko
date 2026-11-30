@@ -135,6 +135,8 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     {
         return [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            // Real server-side prepares: the server refuses stacked statements in one query string.
+            PDO::ATTR_EMULATE_PREPARES => false,
         ];
     }
 

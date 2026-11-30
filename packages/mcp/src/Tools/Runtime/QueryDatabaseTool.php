@@ -25,6 +25,28 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
 {
     private const array ALLOWED_PREFIXES = ['SELECT', 'WITH', 'SHOW', 'EXPLAIN', 'DESCRIBE'];
 
+    private const string REGEX_FAILURE = 'the regular expression engine failed while checking it, so it cannot be shown to be a read';
+
+    private const string UNTERMINATED = 'it has an unterminated string, identifier or comment';
+
+    private const string EXECUTABLE_COMMENT = 'it has a MySQL or MariaDB executable comment (/*! */ or /*M! */), whose content runs as SQL';
+
+    private const string UNICODE_ESCAPE = 'it has a Unicode escape string or identifier (U&\'...\' or U&"..."), which can spell a forbidden name the check cannot see';
+
+    private const string NESTED_COMMENT = 'it has a nested block comment (/* inside /* */), which PostgreSQL and MySQL read differently';
+
+    /**
+     * One byte that can be part of an unquoted identifier: letters, digits, underscore, dollar and any byte of a
+     * multibyte character (PostgreSQL's \200-\377). Byte-oriented on purpose: no /u flag.
+     */
+    private const string IDENTIFIER_BYTE = '/[A-Za-z0-9_$\x80-\xFF]/';
+
+    /**
+     * A PostgreSQL dollar-quote delimiter ($$ or $tag$). The tag may contain any byte >= 0x80, like PostgreSQL's
+     * scanner (\200-\377). No /u flag: under /u, \x80-\xFF would mean code points and $日$ would slip through.
+     */
+    private const string DOLLAR_TAG = '/\G\$([A-Za-z\x80-\xFF_][A-Za-z0-9\x80-\xFF_]*)?\$/';
+
     /**
      * Keywords a read never needs. INSERT/UPDATE/DELETE/MERGE catch data-modifying CTEs and EXPLAIN ANALYZE <write>;
      * INTO catches SELECT ... INTO OUTFILE/DUMPFILE and SELECT INTO new_table.
@@ -34,22 +56,33 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
     /**
      * Functions with side effects outside the transaction (other connections, server files, sequences, sessions).
      */
-    private const string FORBIDDEN_FUNCTIONS = '/\b(dblink\w*|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file'
-        . '|lo_import|lo_export|lo_from_bytea|lo_put|lo_unlink|pg_terminate_backend|pg_cancel_backend|pg_reload_conf'
-        . '|pg_rotate_logfile|pg_advisory_\w*|set_config|setval|nextval|load_file|get_lock|sys_exec|sys_eval)\s*\(/i';
+    private const string FORBIDDEN_FUNCTIONS = '/\b(dblink\w*|pg_read_\w*|pg_ls_\w*|pg_stat_file|lo_\w*|loread|lowrite'
+        . '|pg_file_\w*|pg_logdir_ls|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile'
+        . '|pg_advisory_\w*|pg_try_advisory_\w*|pg_sleep\w*|pg_create_\w*|pg_drop_replication_slot|pg_switch_wal'
+        . '|pg_promote|pg_stat_reset\w*|query_to_xml\w*|xpath_table|ts_stat|ts_rewrite|crosstab\w*'
+        . '|set_config|setval|nextval|load_file|get_lock|sys_exec|sys_eval|sleep|benchmark)\s*\(/i';
 
     /**
      * Lexical rules of each SQL dialect the check scans the statement under. The statement is rejected if ANY
      * dialect sees a problem, so a quote, comment or escape that one database reads differently from another cannot
      * hide a second statement.
      *
-     * @var array<string, array{backslashEscapes: bool, hashComments: bool, dashCommentNeedsSpace: bool, dollarQuotes: bool, identifierQuotes: list<string>}>
+     * @var array<string, array{backslashEscapes: bool, hashComments: bool, dashCommentNeedsSpace: bool, lineCommentEnds: string, dollarQuotes: bool, identifierQuotes: list<string>}>
      */
     private const array DIALECTS = [
+        'pgsql' => [
+            'backslashEscapes' => false,
+            'hashComments' => false,
+            'dashCommentNeedsSpace' => false,
+            'lineCommentEnds' => "\r\n",
+            'dollarQuotes' => true,
+            'identifierQuotes' => ['"'],
+        ],
         'mysql' => [
             'backslashEscapes' => true,
             'hashComments' => true,
             'dashCommentNeedsSpace' => true,
+            'lineCommentEnds' => "\n",
             'dollarQuotes' => false,
             'identifierQuotes' => ['`'],
         ],
@@ -57,20 +90,15 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
             'backslashEscapes' => false,
             'hashComments' => true,
             'dashCommentNeedsSpace' => true,
+            'lineCommentEnds' => "\n",
             'dollarQuotes' => false,
             'identifierQuotes' => ['`'],
-        ],
-        'pgsql' => [
-            'backslashEscapes' => false,
-            'hashComments' => false,
-            'dashCommentNeedsSpace' => false,
-            'dollarQuotes' => true,
-            'identifierQuotes' => ['"'],
         ],
         'sqlite' => [
             'backslashEscapes' => false,
             'hashComments' => false,
             'dashCommentNeedsSpace' => false,
+            'lineCommentEnds' => "\n",
             'dollarQuotes' => false,
             'identifierQuotes' => ['"', '`', '['],
         ],
@@ -173,16 +201,42 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
         string $sql,
     ): ?string {
         foreach (self::DIALECTS as $name => $dialect) {
-            $code = $this->stripLiteralsAndComments($sql, $dialect);
+            $lexed = $this->stripLiteralsAndComments($sql, $dialect);
 
-            if ($code === null) {
-                return "it has an unterminated string, identifier or comment, or a MySQL executable comment (/*! */) (as read by $name).";
+            if ($lexed['rejection'] !== null) {
+                return $lexed['rejection'] . " (as read by $name).";
             }
 
-            $rejection = $this->codeRejection($code);
+            $rejection = $this->codeRejection($lexed['code'])
+                ?? $this->contentsRejection($lexed['contents']);
 
             if ($rejection !== null) {
                 return "$rejection (as read by $name).";
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Only forbidden function calls are looked for in string literals and comments. Keywords and semicolons are
+     * ordinary text there. This is defence in depth: string concatenation defeats it, so the functions that evaluate
+     * SQL text are banned by name too.
+     *
+     * @param list<string> $contents
+     */
+    private function contentsRejection(
+        array $contents,
+    ): ?string {
+        foreach ($contents as $content) {
+            $function = preg_match(self::FORBIDDEN_FUNCTIONS, $content, $match);
+
+            if ($function === false) {
+                return self::REGEX_FAILURE;
+            }
+
+            if ($function === 1) {
+                return "the function {$match[1]}() is called inside a string literal or comment, where the function it is passed to may run it as SQL";
             }
         }
 
@@ -202,15 +256,33 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
         }
 
         // One trailing semicolon is allowed; any other one separates statements.
-        if (str_contains((string) preg_replace('/;\s*$/', '', $code), ';')) {
+        $withoutTrailingSemicolon = preg_replace('/;\s*$/', '', $code);
+
+        if ($withoutTrailingSemicolon === null) {
+            return self::REGEX_FAILURE;
+        }
+
+        if (str_contains($withoutTrailingSemicolon, ';')) {
             return 'only one statement is allowed; a semicolon outside a string literal separates statements';
         }
 
-        if (preg_match(self::FORBIDDEN_KEYWORDS, $code, $match) === 1) {
+        $keyword = preg_match(self::FORBIDDEN_KEYWORDS, $code, $match);
+
+        if ($keyword === false) {
+            return self::REGEX_FAILURE;
+        }
+
+        if ($keyword === 1) {
             return "the keyword {$match[1]} is not allowed in a read (data-modifying CTEs, EXPLAIN ANALYZE of a write and SELECT ... INTO are rejected)";
         }
 
-        if (preg_match(self::FORBIDDEN_FUNCTIONS, $code, $match) === 1) {
+        $function = preg_match(self::FORBIDDEN_FUNCTIONS, $code, $match);
+
+        if ($function === false) {
+            return self::REGEX_FAILURE;
+        }
+
+        if ($function === 1) {
             return "the function {$match[1]}() has side effects and is not allowed in a read";
         }
 
@@ -219,16 +291,19 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
 
     /**
      * The statement with comments removed and string literals blanked, as the given dialect lexes it. Quoted
-     * identifiers keep their name (unquoted) so a quoted function name is still checked. Null when a literal,
-     * identifier or comment is unterminated, or for a MySQL executable comment, whose content runs as SQL.
+     * identifiers keep their name (unquoted) so a quoted function name is still checked. The contents of string
+     * literals and comments are returned separately. When a literal, identifier or comment is unterminated, nested
+     * or executable, the result carries the reason instead.
      *
-     * @param array{backslashEscapes: bool, hashComments: bool, dashCommentNeedsSpace: bool, dollarQuotes: bool, identifierQuotes: list<string>} $dialect
+     * @param array{backslashEscapes: bool, hashComments: bool, dashCommentNeedsSpace: bool, lineCommentEnds: string, dollarQuotes: bool, identifierQuotes: list<string>} $dialect
+     * @return array{code: string, contents: list<string>, rejection: ?string}
      */
     private function stripLiteralsAndComments(
         string $sql,
         array $dialect,
-    ): ?string {
+    ): array {
         $code = '';
+        $contents = [];
         $length = strlen($sql);
         $i = 0;
 
@@ -242,14 +317,22 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
             ) {
                 $end = strpos($sql, '*/', $i + 2);
 
-                if (
-                    $end === false
-                    || ($sql[$i + 2] ?? '') === '!'
-                ) {
-                    return null;
+                if ($end === false) {
+                    return $this->lexRejection(self::UNTERMINATED);
+                }
+
+                $body = substr($sql, $i + 2, $end - $i - 2);
+
+                if (preg_match('/^(!|M!)/i', $body) !== 0) {
+                    return $this->lexRejection(self::EXECUTABLE_COMMENT);
+                }
+
+                if (str_contains($body, '/*')) {
+                    return $this->lexRejection(self::NESTED_COMMENT);
                 }
 
                 $code .= ' ';
+                $contents[] = $body;
                 $i = $end + 2;
 
                 continue;
@@ -272,11 +355,22 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
                     && $dialect['hashComments']
                 )
             ) {
-                $end = strpos($sql, "\n", $i);
+                $commentLength = strcspn($sql, $dialect['lineCommentEnds'], $i);
                 $code .= ' ';
-                $i = $end === false ? $length : $end + 1;
+                $contents[] = substr($sql, $i, $commentLength);
+                $i = min($length, $i + $commentLength + 1);
 
                 continue;
+            }
+
+            if (
+                (
+                    $char === "'"
+                    || $char === '"'
+                )
+                && $this->opensUnicodeEscape($sql, $i)
+            ) {
+                return $this->lexRejection(self::UNICODE_ESCAPE);
             }
 
             if (
@@ -289,10 +383,11 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
                 $end = $this->closingQuote($sql, $i, $char, $dialect['backslashEscapes']);
 
                 if ($end === null) {
-                    return null;
+                    return $this->lexRejection(self::UNTERMINATED);
                 }
 
                 $code .= ' ';
+                $contents[] = substr($sql, $i + 1, $end - $i - 1);
                 $i = $end + 1;
 
                 continue;
@@ -303,7 +398,7 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
                 $end = $this->closingQuote($sql, $i, $close, false);
 
                 if ($end === null) {
-                    return null;
+                    return $this->lexRejection(self::UNTERMINATED);
                 }
 
                 $code .= ' ' . str_replace($close . $close, $close, substr($sql, $i + 1, $end - $i - 1)) . ' ';
@@ -315,29 +410,88 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
             if (
                 $char === '$'
                 && $dialect['dollarQuotes']
-                && (
-                    $i === 0
-                    || preg_match('/[A-Za-z0-9_$]/', $sql[$i - 1]) !== 1
-                )
-                && preg_match('/\G\$([A-Za-z_][A-Za-z0-9_]*)?\$/', $sql, $match, 0, $i) === 1
             ) {
-                $end = strpos($sql, $match[0], $i + strlen($match[0]));
+                $delimiter = $this->dollarQuoteDelimiter($sql, $i);
 
-                if ($end === false) {
-                    return null;
+                if ($delimiter === false) {
+                    return $this->lexRejection(self::REGEX_FAILURE);
                 }
 
-                $code .= ' ';
-                $i = $end + strlen($match[0]);
+                if ($delimiter !== null) {
+                    $bodyStart = $i + strlen($delimiter);
+                    $end = strpos($sql, $delimiter, $bodyStart);
 
-                continue;
+                    if ($end === false) {
+                        return $this->lexRejection(self::UNTERMINATED);
+                    }
+
+                    $code .= ' ';
+                    $contents[] = substr($sql, $bodyStart, $end - $bodyStart);
+                    $i = $end + strlen($delimiter);
+
+                    continue;
+                }
             }
 
             $code .= $char;
             $i++;
         }
 
-        return $code;
+        return ['code' => $code, 'contents' => $contents, 'rejection' => null];
+    }
+
+    /**
+     * The dollar-quote delimiter ($$ or $tag$) that opens at $position, null when none does, or false when the
+     * regex engine failed (the caller must reject: a failure is never "no delimiter").
+     */
+    private function dollarQuoteDelimiter(
+        string $sql,
+        int $position,
+    ): string|false|null {
+        if ($position > 0) {
+            $followsIdentifier = preg_match(self::IDENTIFIER_BYTE, $sql[$position - 1]);
+
+            if ($followsIdentifier !== 0) {
+                return $followsIdentifier === false ? false : null;
+            }
+        }
+
+        $isTag = preg_match(self::DOLLAR_TAG, $sql, $match, 0, $position);
+
+        if ($isTag === false) {
+            return false;
+        }
+
+        return $isTag === 1 ? $match[0] : null;
+    }
+
+    /**
+     * Whether the quote at $quotePosition is preceded by a standalone U& (PostgreSQL Unicode escape prefix). Fails
+     * closed when the boundary check itself errors.
+     */
+    private function opensUnicodeEscape(
+        string $sql,
+        int $quotePosition,
+    ): bool {
+        if (
+            $quotePosition < 2
+            || $sql[$quotePosition - 1] !== '&'
+            || strtoupper($sql[$quotePosition - 2]) !== 'U'
+        ) {
+            return false;
+        }
+
+        return $quotePosition === 2
+            || preg_match(self::IDENTIFIER_BYTE, $sql[$quotePosition - 3]) !== 1;
+    }
+
+    /**
+     * @return array{code: string, contents: list<string>, rejection: string}
+     */
+    private function lexRejection(
+        string $reason,
+    ): array {
+        return ['code' => '', 'contents' => [], 'rejection' => $reason];
     }
 
     /**
