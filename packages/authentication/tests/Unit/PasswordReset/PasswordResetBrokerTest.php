@@ -13,6 +13,7 @@ use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
 use Marko\Authentication\PasswordReset\ResetLinkStatus;
 use Marko\Authentication\PasswordReset\ResetStatus;
+use Marko\Authentication\Tests\Fixtures\AlreadyConsumedPasswordResetTokenRepository;
 use Marko\Authentication\Tests\Fixtures\EmailUserProvider;
 use Marko\Authentication\Tests\Fixtures\InMemoryPasswordResetTokenRepository;
 use Marko\Authentication\Tests\Fixtures\RecordingResetLinkNotifier;
@@ -180,6 +181,37 @@ it('throttles repeat requests for an unknown email the same way, so throttling d
         ->and($second)->toBe(ResetLinkStatus::Throttled);
 });
 
+it(
+    'silently returns Sent without sending when a provider-matched email variant hits the per-user limit',
+    function (): void {
+        $user = new ResettableUser(id: 7, email: 'ada@example.com');
+        $harness = new PasswordResetHarness(users: ['ada@example.com' => $user, 'adá@example.com' => $user]);
+        $broker = $harness->broker();
+
+        $first = $broker->sendResetLink(['email' => 'ada@example.com']);
+        $second = $broker->sendResetLink(['email' => 'adá@example.com']);
+
+        expect($first)->toBe(ResetLinkStatus::Sent)
+            ->and($second)->toBe(ResetLinkStatus::Sent)
+            ->and($harness->notifier->sent)->toHaveCount(1)
+            ->and($harness->tokens->records)->toHaveCount(1);
+    },
+);
+
+it(
+    'treats credentials that differ only in case or surrounding whitespace as the same throttle key',
+    function (): void {
+        $harness = new PasswordResetHarness();
+        $broker = $harness->broker();
+
+        $first = $broker->sendResetLink(['email' => 'nobody@example.com']);
+        $second = $broker->sendResetLink(['email' => '  NOBODY@example.com ']);
+
+        expect($first)->toBe(ResetLinkStatus::Sent)
+            ->and($second)->toBe(ResetLinkStatus::Throttled);
+    },
+);
+
 it('resets the password, persists the user, deletes the token and dispatches PasswordResetEvent', function (): void {
     $harness = new PasswordResetHarness();
     $broker = $harness->broker();
@@ -210,6 +242,23 @@ it('rejects reusing a token that already reset the password', function (): void 
         ->and(password_verify('new-secret-password', $harness->user->getAuthPassword()))->toBeTrue()
         ->and($harness->persister->persisted())->toHaveCount(1);
 });
+
+it(
+    'rejects a reset when the repository reports the token already consumed even though find still returns it',
+    function (): void {
+        $harness = new PasswordResetHarness();
+        $harness->tokens = new AlreadyConsumedPasswordResetTokenRepository();
+        $broker = $harness->broker();
+        $broker->sendResetLink(['email' => 'ada@example.com']);
+
+        $status = $broker->reset(['email' => 'ada@example.com'], $harness->sentToken(), 'new-secret-password');
+
+        expect($status)->toBe(ResetStatus::InvalidToken)
+            ->and($harness->user->getAuthPassword())->toBe('old-hash')
+            ->and($harness->persister->persisted())->toBeEmpty()
+            ->and($harness->events->dispatched(PasswordResetEvent::class))->toBeEmpty();
+    },
+);
 
 it('rejects a wrong token without changing the password', function (): void {
     $harness = new PasswordResetHarness();
@@ -255,11 +304,11 @@ it('rejects a token when no reset was requested', function (): void {
         ->toBe(ResetStatus::InvalidToken);
 });
 
-it('returns InvalidUser when the credentials match no user', function (): void {
+it('returns InvalidToken when resetting for an unknown user', function (): void {
     $harness = new PasswordResetHarness();
 
     expect($harness->broker()->reset(['email' => 'nobody@example.com'], 'token', 'new-secret-password'))
-        ->toBe(ResetStatus::InvalidUser);
+        ->toBe(ResetStatus::InvalidToken);
 });
 
 it('throws naming the provider when no persister can be resolved', function (): void {

@@ -13,8 +13,11 @@ interface PasswordResetBrokerInterface
      * Issue a reset token for the user matching $credentials and hand it to the notifier.
      *
      * Returns Sent whether or not a user matches, so the response does not reveal
-     * which emails are registered. Returns Throttled for a repeat request inside
-     * authentication.password_reset.throttle_seconds.
+     * which emails are registered. Returns Throttled for a repeat request with the same
+     * credentials (compared trimmed and lowercased) inside
+     * authentication.password_reset.throttle_seconds, whether or not a user matches.
+     * A request that reaches an already-throttled user through different credentials
+     * returns Sent without issuing a token or notifying.
      *
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
@@ -40,7 +43,11 @@ interface PasswordResetBrokerInterface
     /**
      * Set a new password for the user matching $credentials if $token is theirs and unexpired.
      *
-     * On success the token is deleted, the user is persisted and PasswordResetEvent is dispatched.
+     * The token is consumed atomically, so it can be redeemed once. On success the user is
+     * persisted, the user's other sessions and remember-me tokens are ended on the guards
+     * that support it, and PasswordResetEvent is dispatched. An unknown user and a wrong,
+     * used or expired token all return InvalidToken, so the result does not reveal which
+     * emails are registered.
      *
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
