@@ -344,6 +344,19 @@ it('declares only the rememberTokenStorage argument for AuthManager', function (
         ->and(array_keys($config['arguments'][AuthManager::class]))->toBe(['rememberTokenStorage']);
 });
 
+it('passes the AuthManager to PasswordResetBroker when a session driver is bound', function () {
+    $container = authManagerContainer();
+    $argument = (require dirname(__DIR__, 2) . '/module.php')['arguments'][PasswordResetBroker::class]['authManager'];
+
+    expect($argument($container))->toBe($container->get(AuthManager::class));
+});
+
+it('passes no AuthManager to PasswordResetBroker when no session driver is bound', function () {
+    $argument = (require dirname(__DIR__, 2) . '/module.php')['arguments'][PasswordResetBroker::class]['authManager'];
+
+    expect($argument(new Container()))->toBeNull();
+});
+
 it('builds AuthManager without remember token storage when none is bound', function () {
     $container = authManagerContainer();
 

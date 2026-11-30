@@ -10,8 +10,8 @@ use Marko\Authentication\PasswordReset\PasswordResetTokenRecord;
 /**
  * Stores password reset token hashes, one per user, keyed by auth identifier.
  *
- * Implementations only store data. Expiry, hash comparison and single use are
- * checked by PasswordResetBroker, so every storage behaves the same.
+ * Expiry is checked by PasswordResetBroker, so every storage behaves the same.
+ * Hash comparison and single use happen in consume(), which must be atomic.
  */
 interface PasswordResetTokenRepositoryInterface
 {
@@ -26,6 +26,19 @@ interface PasswordResetTokenRepositoryInterface
 
     public function find(
         int|string $userId,
+    ): ?PasswordResetTokenRecord;
+
+    /**
+     * Delete the user's token when its hash equals $tokenHash, and return the record that was deleted.
+     *
+     * Returns null, deleting nothing, when the user has no token, the hash differs, or another request already
+     * consumed it. Of any number of concurrent calls for one token exactly one returns the record, and the check
+     * reads the authoritative copy (the primary database, never a lagging replica), so a spent token is never
+     * redeemable twice. The record is returned whether or not it has expired: the broker rejects expired ones.
+     */
+    public function consume(
+        int|string $userId,
+        string $tokenHash,
     ): ?PasswordResetTokenRecord;
 
     public function delete(
