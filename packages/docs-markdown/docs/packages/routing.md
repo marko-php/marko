@@ -837,6 +837,12 @@ An exclusion a parent action declared cannot be undone by a child.
 
 An override that relied on dropping the parent's method-level middleware by redeclaring the route must now say so with `#[WithoutMiddleware]`. Without it, the parent's middleware now runs on the override.
 
+Route-guard attributes are inherited too. `#[Can]`, `#[RateLimit]`, `#[RequiresPermission]` and `#[WebhookEndpoint]` are resolved across the controller's class hierarchy, so an override or a child of an abstract base keeps the parent's protection. For an action, the method-level attribute from the nearest class (child first) that declares the action with the attribute wins. If none does, the class-level attribute from the nearest class carrying it applies. A method-level attribute always beats a class-level one, even a class-level one on the child.
+
+To open an inherited route on purpose, re-declare the route in the subclass with `#[WithoutMiddleware(AuthorizationMiddleware::class)]`. An `#[InheritRoute]` override does the same by putting `#[WithoutMiddleware(AuthorizationMiddleware::class)]` on the override.
+
+Upgrade note: a subclass that previously dropped a parent's `#[Can]`, `#[RateLimit]` or `#[RequiresPermission]` is now protected or throttled by it.
+
 ### Disabling Routes
 
 Explicitly remove an inherited route:
@@ -1147,6 +1153,21 @@ public function withMiddleware(
 ```
 
 `RouteDiscovery::inheritedActionMiddleware(string $className, string $action)` returns `['middleware' => [...], 'withoutMiddleware' => [...]]`, the stack an override of that action inherits from its ancestors.
+
+### ControllerAttributeReader
+
+Resolves a route-guard attribute across the controller's class hierarchy: the method-level attribute from the nearest class (child first) that declares the action with it, otherwise the class-level attribute from the nearest class carrying it. Returns `null` when none is found.
+
+```php
+class ControllerAttributeReader
+{
+    public function first(
+        string $controller,
+        string $action,
+        string $attributeClass,
+    ): ?object;
+}
+```
 
 ### SafePath
 
