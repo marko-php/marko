@@ -10,6 +10,7 @@ use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Encryption\Exceptions\EncryptionException;
 use Random\RandomException;
+use SensitiveParameter;
 
 class OpenSslEncryptor implements EncryptorInterface
 {
@@ -96,7 +97,7 @@ class OpenSslEncryptor implements EncryptorInterface
      * @throws EncryptionException|RandomException
      */
     public function encrypt(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $aad = '',
     ): string {
         $iv = random_bytes($this->ivLength);
