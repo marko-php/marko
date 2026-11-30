@@ -38,7 +38,7 @@ $rules = [
     'array_syntax' => ['syntax' => 'short'],
     'trailing_comma_in_multiline' => ['elements' => ['arrays', 'match', 'parameters', 'arguments']],
     'array_indentation' => true,
-    'method_argument_space' => ['on_multiline' => 'ensure_fully_multiline', 'after_heredoc' => true],
+    'method_argument_space' => ['on_multiline' => 'ensure_fully_multiline', 'after_heredoc' => true, 'attribute_placement' => 'ignore'],
     'class_attributes_separation' => ['elements' => ['method' => 'one', 'property' => 'one']],
     'single_line_empty_body' => true,
     'no_unused_imports' => true,

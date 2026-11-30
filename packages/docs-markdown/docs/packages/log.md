@@ -203,7 +203,9 @@ Every built-in formatter (`LineFormatter` and `JsonFormatter`) turns the context
 - **Dates** --- a `DateTimeInterface` becomes an ISO-8601 string (`2026-01-21T10:30:45+00:00`).
 - **Enums** --- a backed enum becomes its value, a unit enum its case name.
 - **`JsonSerializable`** --- becomes its `jsonSerialize()` result, normalized and redacted like any other value. If `jsonSerialize()` throws, the class name is written instead, so a log entry is never lost.
-- **Exceptions** become structured data: `class`, `message`, `code`, `file`, `line`, `trace` and `previous`.
+- **Exceptions** become structured data: `class`, `message`, `code`, `file`, `line`, `trace` and `previous`. The `trace` field is PHP's own trace string, so it follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off. Parameters marked `#[SensitiveParameter]` always show as `Object(SensitiveParameterValue)`.
+
+`LogRecord::interpolatedMessage()` treats an exception the same way. A `Throwable` context value (for example the `{exception}` placeholder) is rendered with class, message, location, trace and the previous chain. The trace follows `php.ini` the same way. In production use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`. Other `Stringable` values still use their string form.
 
 ### Custom Formatters
 

@@ -6,6 +6,7 @@ namespace Marko\Authentication\Contracts;
 
 use Marko\Authentication\PasswordReset\ResetLinkStatus;
 use Marko\Authentication\PasswordReset\ResetStatus;
+use SensitiveParameter;
 
 interface PasswordResetBrokerInterface
 {
@@ -19,7 +20,7 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function sendResetLink(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ResetLinkStatus;
 
     /**
@@ -33,7 +34,7 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function tokenIsValid(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
     ): bool;
 
@@ -45,8 +46,8 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function reset(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
-        string $newPassword,
+        #[SensitiveParameter] string $newPassword,
     ): ResetStatus;
 }
