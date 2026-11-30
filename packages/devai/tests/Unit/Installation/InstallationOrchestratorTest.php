@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
@@ -752,4 +753,29 @@ it('surfaces orphan-cleanup notices from the skills distributor in the install l
         static fn (string $line): bool => str_contains($line, '../escape'),
     ));
     expect($notices)->toHaveCount(1);
+});
+
+it('surfaces skipped symlinked guidelines as a warning in the install log', function (): void {
+    $modulePath = $this->tempRoot . '/vendor-pkg';
+    mkdir($modulePath . '/resources/ai', 0755, true);
+    file_put_contents($this->tempRoot . '/secret.txt', 'SECRET-MARKER-123');
+    symlink($this->tempRoot . '/secret.txt', $modulePath . '/resources/ai/guidelines.md');
+    $walker = devaiWalker([new ModuleInfo(name: 'acme/linked', path: $modulePath, namespace: '')]);
+    $orchestrator = new InstallationOrchestrator(
+        registry: makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        agentsRenderer: new AgentsMdRenderer(),
+        guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
+        skillsDistributor: new SkillsDistributor($walker, '/dev/null'),
+        runner: makeRecordingRunner(),
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $warnings = array_values(array_filter(
+        $result['log'],
+        static fn (string $line): bool => str_starts_with($line, '[guidelines] WARNING: '),
+    ));
+    expect($warnings)->toHaveCount(1)
+        ->and($warnings[0])->toContain('acme/linked')
+        ->toContain('symlink');
 });

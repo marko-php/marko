@@ -51,6 +51,10 @@ class InstallationOrchestrator
         }
 
         $guidelines = $this->guidelinesAggregator->aggregate();
+        foreach ($this->guidelinesAggregator->warnings() as $warning) {
+            $this->log[] = '[guidelines] WARNING: ' . $warning;
+        }
+
         $agentsMd = $this->agentsRenderer->render([
             'projectName' => basename($projectRoot),
             'guidelines' => $guidelines,
