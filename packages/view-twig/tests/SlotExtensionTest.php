@@ -85,6 +85,14 @@ describe('SlotExtension', function (): void {
         expect($twig->render('tabs', []))->toBe('<div>' . Slot::placeholder('tab.details') . '</div>');
     });
 
+    test('it prints a nonce placeholder from the slot function when the context carries a nonce', function (): void {
+        $twig = makeSlotTwig(['tabs' => '<div>{{ slot(\'tab.details\') }}</div>'], strictVariables: true);
+
+        $html = $twig->render('tabs', [Slot::NONCE_VARIABLE => 'abc123']);
+
+        expect($html)->toBe('<div>' . Slot::placeholder('tab.details', 'abc123') . '</div>');
+    });
+
     test('it is registered by TwigEngineFactory', function (): void {
         $cacheDir = sys_get_temp_dir() . '/twig-slot-factory-' . bin2hex(random_bytes(8));
         $factory = new TwigEngineFactory(

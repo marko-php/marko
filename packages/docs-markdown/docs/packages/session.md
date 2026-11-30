@@ -262,6 +262,8 @@ if ($this->session instanceof ResettableInterface) {
 
 `save()` does not clear session state on its own --- `SessionMiddleware` reads `getId()` after `save()` runs to decide whether to attach a cookie, so clearing happens explicitly via `reset()` instead.
 
+`reset()` leaves the session not started, and aborts a native PHP session that is still active. A `save()` that fails also leaves the session not started and aborts the native session. Either way the next request in the worker starts and loads its own session instead of inheriting the previous one.
+
 ### Garbage Collection
 
 Run expired session cleanup via CLI:

@@ -276,8 +276,20 @@ class Session implements SessionInterface, ResettableInterface
         }
 
         $_SESSION = $this->data;
-        session_write_close();
-        $this->started = false;
+
+        try {
+            session_write_close();
+        } finally {
+            $this->started = false;
+            $this->abortNativeSession();
+        }
+    }
+
+    private function abortNativeSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
     }
 
     public function discard(): void
@@ -295,7 +307,12 @@ class Session implements SessionInterface, ResettableInterface
     #[Override]
     public function reset(): void
     {
+        if ($this->started) {
+            $this->abortNativeSession();
+        }
+
         $this->armed = false;
+        $this->started = false;
         $this->id = '';
         $this->data = [];
         $this->loadedData = [];
