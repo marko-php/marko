@@ -7,9 +7,11 @@ use function Amp\delay;
 
 use Amp\TimeoutCancellation;
 use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
+use Marko\Broadcasting\Amphp\Server\AmphpSseServer;
 use Marko\Broadcasting\Amphp\Server\ChannelHub;
 use Marko\Broadcasting\Amphp\Server\ReplayBuffer;
 use Marko\Broadcasting\Amphp\Server\SseConnection;
+use Marko\Broadcasting\Amphp\Server\SseFrame;
 use Marko\Broadcasting\Amphp\Tests\Support\InMemoryPubSub;
 use Marko\Log\LogLevel;
 use Marko\PubSub\Exceptions\PubSubException;
@@ -21,12 +23,16 @@ use Marko\Testing\Fake\FakeLogger;
 function channelHub(
     InMemoryPubSub $pubSub,
     ?FakeLogger $logger = null,
+    ?FakeClock $clock = null,
 ): ChannelHub {
+    $clock ??= new FakeClock();
+
     return new ChannelHub(
         subscriber: $pubSub,
-        replayBuffer: new ReplayBuffer(size: 100, ttl: 300, clock: new FakeClock()),
+        replayBuffer: new ReplayBuffer(size: 100, ttl: 300, clock: $clock),
         amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: 'b.'),
         logger: $logger ?? new FakeLogger(),
+        clock: $clock,
     );
 }
 
@@ -226,5 +232,97 @@ describe('ChannelHub', function (): void {
             ->and(readFrame($connection))->toBe("event: bye\ndata: {}\n\n")
             ->and(readFrame($connection))->toBeNull()
             ->and($pubSub->activeSubscriptions('b.shows.42'))->toBe(0);
+    });
+
+    it('closes a private connection at the first heartbeat after its token expires', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $hub = channelHub(new InMemoryPubSub(), clock: $clock);
+        $connection = new SseConnection(1, ['private-orders.7'], '127.0.0.1', $clock->now()->getTimestamp() + 60);
+        $hub->join($connection);
+
+        $clock->travel('+61 seconds');
+        $hub->heartbeat();
+
+        expect($connection->isClosed())->toBeTrue()
+            ->and($hub->connectionCount())->toBe(0);
+    });
+
+    it('sends a reconnect frame before closing an expired connection', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $hub = channelHub(new InMemoryPubSub(), clock: $clock);
+        $connection = new SseConnection(1, ['private-orders.7'], '127.0.0.1', $clock->now()->getTimestamp() + 60);
+        $hub->join($connection);
+
+        $clock->travel('+61 seconds');
+        $hub->heartbeat();
+
+        expect(readFrame($connection))->toBe(SseFrame::reconnect(AmphpSseServer::RECONNECT_RETRY_MS))
+            ->and(readFrame($connection))->toBeNull();
+    });
+
+    it('keeps a private connection open while its token is still valid', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $hub = channelHub(new InMemoryPubSub(), clock: $clock);
+        $connection = new SseConnection(1, ['private-orders.7'], '127.0.0.1', $clock->now()->getTimestamp() + 60);
+        $hub->join($connection);
+
+        $clock->travel('+60 seconds');
+        $hub->heartbeat();
+
+        expect($connection->isClosed())->toBeFalse()
+            ->and(readFrame($connection))->toBe(SseFrame::HEARTBEAT);
+    });
+
+    it('never expires a connection opened without a token', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $hub = channelHub(new InMemoryPubSub(), clock: $clock);
+        $connection = new SseConnection(1, ['shows.42'], '127.0.0.1');
+        $hub->join($connection);
+
+        $clock->travel('+10 years');
+        $hub->heartbeat();
+
+        expect($connection->isClosed())->toBeFalse()
+            ->and(readFrame($connection))->toBe(SseFrame::HEARTBEAT);
+    });
+
+    it('releases the connection slot of an expired connection', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $pubSub = new InMemoryPubSub();
+        $hub = channelHub($pubSub, clock: $clock);
+        $connection = new SseConnection(1, ['private-orders.7'], '127.0.0.1', $clock->now()->getTimestamp() + 60);
+        $released = 0;
+        $connection->onClose(function () use (&$released): void {
+            $released++;
+        });
+        $hub->join($connection);
+
+        $clock->travel('+61 seconds');
+        $hub->heartbeat();
+        $hub->heartbeat();
+
+        expect($released)->toBe(1)
+            ->and($hub->channelCounts())->toBeEmpty()
+            ->and($pubSub->activeSubscriptions('b.private-orders.7'))->toBe(0);
+    });
+
+    it('does not deliver an event to a connection whose token has expired', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00');
+        $pubSub = new InMemoryPubSub();
+        $hub = channelHub($pubSub, clock: $clock);
+        $now = $clock->now()->getTimestamp();
+        $expired = new SseConnection(1, ['private-orders.7'], '127.0.0.1', $now + 60);
+        $valid = new SseConnection(2, ['private-orders.7'], '127.0.0.1', $now + 3600);
+        $hub->join($expired);
+        $hub->join($valid);
+
+        $clock->travel('+61 seconds');
+        hubPublish($pubSub, 'private-orders.7', 'evt-1');
+
+        expect(readFrame($valid))->toContain('id: evt-1')
+            ->and(readFrame($expired))->toBe(SseFrame::reconnect(AmphpSseServer::RECONNECT_RETRY_MS))
+            ->and(readFrame($expired))->toBeNull()
+            ->and($expired->isClosed())->toBeTrue()
+            ->and($valid->isClosed())->toBeFalse();
     });
 });
