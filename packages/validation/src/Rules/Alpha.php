@@ -24,7 +24,7 @@ class Alpha implements RuleInterface
             return false;
         }
 
-        return preg_match('/^[\pL\pM]+$/u', $value) === 1;
+        return preg_match('/^[\pL\pM]+$/Du', $value) === 1;
     }
 
     public function message(
