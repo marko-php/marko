@@ -45,13 +45,13 @@ it('requires PHP 8.5 or higher', function () {
         ->and($composer['require']['php'])->toBe('^8.5');
 });
 
-it('requires aws/aws-sdk-php and marko/filesystem in composer.json', function () {
+it('requires aws/aws-sdk-php ^3.371.4', function () {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem')
         ->and($composer['require'])->toHaveKey('aws/aws-sdk-php')
-        ->and($composer['require']['aws/aws-sdk-php'])->toBe('^3.0');
+        ->and($composer['require']['aws/aws-sdk-php'])->toBe('^3.371.4');
 });
 
 it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', function () {

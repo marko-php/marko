@@ -115,4 +115,102 @@ describe('SqlQueryBuilder', function (): void {
         expect($id)->toBe(7)
             ->and($connection->lastExecuteSql)->toBe('INSERT INTO [users] ([name]) VALUES (?)');
     });
+
+    it('wraps the where group in parentheses when an orWhere is followed by a whereIn', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->where('status', '=', 'draft')
+            ->orWhere('owner_id', '=', 5)
+            ->whereIn('tenant_id', [1, 2])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND [tenant_id] IN (?, ?)',
+        )->and($connection->lastQueryBindings)->toBe(['draft', 5, 1, 2]);
+    });
+
+    it(
+        'wraps the where group in parentheses when an orWhere is combined with other condition types',
+        function (): void {
+            $connection = new RecordingQueryConnection();
+            $builder = fn (): QueryBuilderInterface => bracketBuilder($connection)
+                ->table('posts')
+                ->where('status', '=', 'draft')
+                ->orWhere('owner_id', '=', 5);
+
+            $builder()->whereNull('deleted_at')->get();
+            $nullSql = $connection->lastQuerySql;
+            $builder()->whereNotNull('published_at')->get();
+            $notNullSql = $connection->lastQuerySql;
+            $builder()->whereColumn('posts.author_id', '=', 'users.id')->get();
+            $columnSql = $connection->lastQuerySql;
+            $builder()->whereExists(fn (QueryBuilderInterface $sub) => $sub->table('users')->whereRaw('1 = 1'))->get();
+            $existsSql = $connection->lastQuerySql;
+            $builder()->whereRaw('tenant_id = ?', [9])->get();
+            $rawSql = $connection->lastQuerySql;
+
+            expect($nullSql)->toBe(
+                'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND [deleted_at] IS NULL',
+            )
+                ->and($notNullSql)->toBe(
+                    'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND [published_at] IS NOT NULL',
+                )
+                ->and($columnSql)->toBe(
+                    'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND [posts.author_id] = [users.id]',
+                )
+                ->and($existsSql)->toBe(
+                    'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND EXISTS (SELECT * FROM [users] WHERE 1 = 1)',
+                )
+                ->and($rawSql)->toBe('SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND tenant_id = ?');
+        },
+    );
+
+    it('wraps the where group on update, delete and count too', function (): void {
+        $connection = new RecordingQueryConnection();
+        $builder = fn (): QueryBuilderInterface => bracketBuilder($connection)
+            ->table('posts')
+            ->where('status', '=', 'draft')
+            ->orWhere('owner_id', '=', 5)
+            ->whereIn('tenant_id', [1]);
+
+        $builder()->update(['title' => 'x']);
+        $updateSql = $connection->lastExecuteSql;
+        $builder()->delete();
+        $deleteSql = $connection->lastExecuteSql;
+        $builder()->count();
+        $countSql = $connection->lastQuerySql;
+
+        expect($updateSql)->toContain('WHERE ([status] = ? OR [owner_id] = ?) AND [tenant_id] IN (?)')
+            ->and($deleteSql)->toContain('WHERE ([status] = ? OR [owner_id] = ?) AND [tenant_id] IN (?)')
+            ->and($countSql)->toContain('WHERE ([status] = ? OR [owner_id] = ?) AND [tenant_id] IN (?)');
+    });
+
+    it('leaves the SQL unchanged when no orWhere is present', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->where('status', '=', 'draft')
+            ->where('owner_id', '=', 5)
+            ->whereIn('tenant_id', [1, 2])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE [status] = ? AND [owner_id] = ? AND [tenant_id] IN (?, ?)',
+        );
+    });
+
+    it('leaves the SQL unchanged when only where and orWhere conditions are present', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->where('status', '=', 'draft')
+            ->orWhere('owner_id', '=', 5)
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe('SELECT * FROM [posts] WHERE [status] = ? OR [owner_id] = ?');
+    });
 });
