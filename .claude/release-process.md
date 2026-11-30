@@ -48,9 +48,9 @@ gh auth login
 
 2. Transfer monorepo to `marko-php/marko` — **already done**
 
-3. Create a GitHub PAT with `repo` scope on the `marko-php` org, then add it as a repository secret:
+3. Create the fine-grained PATs described in [CI tokens](#ci-tokens-marko_split_token-marko_docs_token), then add each as a repository secret:
    - Go to: https://github.com/marko-php/marko/settings/secrets/actions
-   - Secret name: `SPLIT_TOKEN`
+   - Secret names: `MARKO_SPLIT_TOKEN` (split workflow) and `MARKO_DOCS_TOKEN` (docs deploy)
    - Value: the PAT
 
 4. Create all 70 split repos:
@@ -204,7 +204,10 @@ When a new package is added under `packages/`:
 
 | Secret | Where | Description |
 |--------|-------|-------------|
-| `SPLIT_TOKEN` | `marko-php/marko` repo secrets | GitHub PAT with `repo` scope on `marko-php` org. Used by split workflow to push to split repos. |
+| `MARKO_SPLIT_TOKEN` | `marko-php/marko` repo secrets | Fine-grained PAT. Resource owner `marko-php`, all repositories, Contents + Administration read/write. Used by `split.yml` to create split repos and push to them. |
+| `MARKO_DOCS_TOKEN` | `marko-php/marko` repo secrets | Fine-grained PAT. Resource owner `markshust`, only `markshust/marko.build`, Contents read/write. Used by `deploy-docs.yml` to push the built docs. |
+
+Token setup, local checks and yearly renewal are in [CI tokens](#ci-tokens-marko_split_token-marko_docs_token).
 
 Runtime env vars for bin scripts (not stored as secrets — passed at the command line):
 
@@ -216,12 +219,83 @@ Runtime env vars for bin scripts (not stored as secrets — passed at the comman
 
 ---
 
+## CI tokens (MARKO_SPLIT_TOKEN, MARKO_DOCS_TOKEN)
+
+Two workflows push to other repositories, each with its own fine-grained personal access token, so a token leaked from one job cannot reach the other job's target. Create both while signed in as the GitHub account that owns `markshust/marko.build` and is an owner of the `marko-php` organization. Each workflow passes its token only through the step's `env:`.
+
+### One time: allow fine-grained tokens on marko-php (skip if already set)
+
+1. Go to https://github.com/organizations/marko-php/settings/personal-access-tokens (Organization settings, Third-party Access, Personal access tokens, Settings).
+2. Under "Fine-grained personal access tokens", choose **Allow access via fine-grained personal access tokens**.
+3. Under "Require approval of fine-grained personal access tokens", either choose **Do not require administrator approval**, or keep approval on and approve the split token yourself (see below).
+4. Click **Save**.
+
+### MARKO_DOCS_TOKEN (used by `deploy-docs.yml`)
+
+1. Go to https://github.com/settings/personal-access-tokens/new.
+2. **Token name**: `marko docs deploy (marko.build)`. **Description**: `Used only by marko-php/marko deploy-docs.yml to push the built docs to markshust/marko.build.`
+3. **Resource owner**: `markshust`.
+4. **Expiration**: custom, 1 year from today (or the longest the account allows). Put a renewal reminder in your calendar a week before.
+5. **Repository access**: **Only select repositories**, then `markshust/marko.build` only.
+6. **Repository permissions**: **Contents** read and write; **Metadata** read-only (added automatically). Everything else stays "No access", including all account permissions.
+7. Click **Generate token** and copy the value (it starts with `github_pat_` and is shown once).
+8. Add it as a secret: `gh secret set MARKO_DOCS_TOKEN --repo marko-php/marko` (paste the value when prompted), or via https://github.com/marko-php/marko/settings/secrets/actions.
+9. Check it locally while you still have the value. Nothing is published:
+   ```bash
+   read -rs T   # paste the docs token, press Enter
+   git ls-remote "https://x-access-token:${T}@github.com/markshust/marko.build.git" HEAD   # Contents read
+   git clone -q --depth 1 "https://x-access-token:${T}@github.com/markshust/marko.build.git" /tmp/mb-check \
+     && git -C /tmp/mb-check push --dry-run origin HEAD && rm -rf /tmp/mb-check            # Contents write
+   unset T
+   ```
+   A 403 on the push means the token lacks Contents write. A 404 means it cannot reach marko.build (wrong resource owner or repository access).
+
+### MARKO_SPLIT_TOKEN (used by `split.yml`)
+
+1. Go to https://github.com/settings/personal-access-tokens/new.
+2. **Token name**: `marko package split (marko-php)`. **Description**: `Used only by marko-php/marko split.yml to create split repos and push package splits to marko-php/marko-*.`
+3. **Resource owner**: `marko-php` (the organization). If it is not in the list, the one-time organization step above is not done.
+4. **Expiration**: custom, 1 year from today (or the organization's maximum), with a calendar reminder.
+5. **Repository access**: **All repositories**. This is required: the split job creates new `marko-php/marko-<package>` repos when a package is added and pushes to them in the same run. A token limited to "Only select repositories" cannot create repos and would not cover a repo created after the token was made.
+6. **Repository permissions**: **Contents** read and write (push branches and tags); **Administration** read and write (`gh repo create` and `bin/sync-split-repo-config.sh` PATCHing repo settings); **Metadata** read-only (added automatically). Everything else stays "No access", including all organization permissions.
+7. Click **Generate token** ("Generate token and request access" if approval is required) and copy the value.
+8. If the org requires approval, approve the request at https://github.com/organizations/marko-php/settings/personal-access-token-requests. The token returns 403 until approved.
+9. Add it as a secret: `gh secret set MARKO_SPLIT_TOKEN --repo marko-php/marko`, or via the secrets page above.
+10. Check it locally from the monorepo checkout while you still have the value. A routine split run never exercises Administration (`gh repo create` only runs for a new package, and `bin/sync-split-repo-config.sh` hides PATCH failures with `|| true`), so a missing permission would otherwise surface only months later. Nothing below changes anything:
+    ```bash
+    read -rs T   # paste the split token, press Enter
+    GH_TOKEN="$T" ./bin/create-split-repos.sh --dry-run          # gh auth status + gh repo list (Metadata)
+    GH_TOKEN="$T" gh api -X PATCH repos/marko-php/marko-core \
+      -F has_projects=false -f homepage=https://github.com/marko-php/marko --silent \
+      && echo "Administration write OK"                         # same idempotent values the sync script sets
+    git clone -q --depth 1 "https://x-access-token:${T}@github.com/marko-php/marko-core.git" /tmp/split-check \
+      && git -C /tmp/split-check push --dry-run origin HEAD && rm -rf /tmp/split-check   # Contents write
+    unset T
+    ```
+    The dry run must print "Dry run done: 0 would be created". A 403 on any command means a missing permission or pending org approval.
+
+### Renewal and rotation
+
+Both tokens expire after a year, and an expired token fails the split or docs deploy job loudly on its push. Renew before then, or any time a token may have leaked:
+
+1. Regenerate the token at https://github.com/settings/personal-access-tokens (or create a new one with the same settings as above), copy the new value.
+2. Set it: `gh secret set MARKO_SPLIT_TOKEN --repo marko-php/marko` (or `MARKO_DOCS_TOKEN`).
+3. Run the local checks above with the new value (step 9 for docs, step 10 for split).
+4. Re-run a split (`gh run list --repo marko-php/marko --workflow split.yml --limit 1`, then re-run it) or a docs deploy (`gh workflow run deploy-docs.yml --repo marko-php/marko --ref develop`) and confirm it passes.
+5. Revoke the old token if you created a new one, and reset the calendar reminder.
+
+### Residual risk
+
+The split token holds Administration write on `marko-php/marko` itself (all repositories in the org). That permission gates the repository branch-protection and ruleset endpoints, so repository-level branch protection is not a backstop: a leaked split token could remove it and push to `develop` or `main`. An organization-level ruleset, which a token with no organization permissions cannot edit, would be. The split token can no longer reach `markshust/marko.build`, and the docs token can reach nothing but `marko.build`. A GitHub App installation token, or moving split repo creation out of CI, would narrow the split token further.
+
+---
+
 ## Troubleshooting
 
 **Split workflow fails on tag/branch push**
-- Check `SPLIT_TOKEN` secret exists and has `repo` scope on `marko-php` org
-- Go to: https://github.com/marko-php/marko/settings/secrets/actions
-- Regenerate PAT at: https://github.com/settings/tokens if needed
+- Check the `MARKO_SPLIT_TOKEN` secret exists and has not expired: https://github.com/marko-php/marko/settings/secrets/actions
+- Check the token's resource owner (`marko-php`), repository access (all repositories), permissions (Contents + Administration read/write) and, if the org requires approval, that it was approved
+- Regenerate the PAT at: https://github.com/settings/personal-access-tokens (see the renewal procedure in CI tokens)
 
 **Split repo does not exist for a package**
 - `bin/release.sh` invokes `create-split-repos.sh` automatically before pushing, so this should rarely happen for new releases. If it still does (e.g. a package added directly to `develop` after the release script ran), run: `GITHUB_ORG=marko-php ./bin/create-split-repos.sh` (no args = check all packages) or scope it to specific packages: `./bin/create-split-repos.sh inertia-react inertia-vue`.

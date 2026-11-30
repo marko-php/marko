@@ -52,9 +52,9 @@ jobs:
 
       - name: Push to marko.build repo
         env:
-          MARKO_BUILD_PAT: ${{ secrets.MARKO_BUILD_PAT }}
+          MARKO_DOCS_TOKEN: ${{ secrets.MARKO_DOCS_TOKEN }}
         run: |
-          git clone --depth 1 https://x-access-token:${MARKO_BUILD_PAT}@github.com/markshust/marko.build.git /tmp/marko.build
+          git clone --depth 1 https://x-access-token:${MARKO_DOCS_TOKEN}@github.com/markshust/marko.build.git /tmp/marko.build
           rm -rf /tmp/marko.build/docs
           cp -r docs/dist /tmp/marko.build/docs
           cd /tmp/marko.build

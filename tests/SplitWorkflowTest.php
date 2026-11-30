@@ -75,9 +75,32 @@ it('pushes branch updates to split repos on branch push', function () use ($work
     expect($workflowContent)->toContain('refs/heads/${BRANCH}');
 });
 
-it('uses MARKO_BUILD_PAT secret for authentication', function () use ($workflowContent): void {
-    expect($workflowContent)->toContain('secrets.MARKO_BUILD_PAT')
-        ->toContain('MARKO_BUILD_PAT');
+it(
+    'pushes each split with the MARKO_SPLIT_TOKEN secret passed through the step env',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Split and push');
+
+        expect($step)
+            ->toContain('MARKO_SPLIT_TOKEN: ${{ secrets.MARKO_SPLIT_TOKEN }}')
+            ->toContain('https://x-access-token:${MARKO_SPLIT_TOKEN}@github.com/${SPLIT_ORG}/marko-${PACKAGE}.git');
+    },
+);
+
+it(
+    'creates missing split repos with the MARKO_SPLIT_TOKEN secret',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('setup'), 'name: Create missing split repos');
+
+        expect($step)
+            ->toContain('GH_TOKEN: ${{ secrets.MARKO_SPLIT_TOKEN }}')
+            ->toContain('./bin/create-split-repos.sh');
+    },
+);
+
+it('never hands the docs deploy token to the split workflow', function () use ($workflowContent): void {
+    expect($workflowContent)
+        ->not->toContain('MARKO_DOCS_TOKEN')
+        ->not->toContain('MARKO_BUILD_PAT');
 });
 
 it(
@@ -155,7 +178,7 @@ it(
         expect($validation)->toBeInt()
             ->and(strpos($setup, 'actions/checkout'))->toBeLessThan($validation)
             ->and($validation)->toBeLessThan(strpos($setup, 'create-split-repos.sh'))
-            ->and($validation)->toBeLessThan(strpos($setup, 'secrets.MARKO_BUILD_PAT'));
+            ->and($validation)->toBeLessThan(strpos($setup, 'secrets.MARKO_SPLIT_TOKEN'));
     },
 );
 

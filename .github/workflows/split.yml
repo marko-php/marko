@@ -33,7 +33,7 @@ jobs:
           done
       - name: Create missing split repos
         env:
-          GH_TOKEN: ${{ secrets.MARKO_BUILD_PAT }}
+          GH_TOKEN: ${{ secrets.MARKO_SPLIT_TOKEN }}
         run: ./bin/create-split-repos.sh
       - name: List packages
         id: list
@@ -75,9 +75,9 @@ jobs:
 
       - name: Split and push
         env:
-          MARKO_BUILD_PAT: ${{ secrets.MARKO_BUILD_PAT }}
+          MARKO_SPLIT_TOKEN: ${{ secrets.MARKO_SPLIT_TOKEN }}
         run: |
-          REPO="https://x-access-token:${MARKO_BUILD_PAT}@github.com/${SPLIT_ORG}/marko-${PACKAGE}.git"
+          REPO="https://x-access-token:${MARKO_SPLIT_TOKEN}@github.com/${SPLIT_ORG}/marko-${PACKAGE}.git"
           SHA=$(splitsh-lite --prefix="packages/${PACKAGE}")
 
           # During a release, release.sh pushes main, the tag, and develop in
