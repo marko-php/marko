@@ -22,6 +22,14 @@ readonly class SearchConfig
     }
 
     /**
+     * @throws ConfigNotFoundException
+     */
+    public function maxOffset(): int
+    {
+        return $this->config->getInt('search.max_offset');
+    }
+
+    /**
      * Clamp a requested per-page value to between 1 and the configured max_per_page.
      *
      * @throws ConfigNotFoundException

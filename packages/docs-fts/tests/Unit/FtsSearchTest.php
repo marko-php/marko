@@ -68,6 +68,29 @@ it('respects the query limit parameter', function (): void {
     expect($results)->toHaveCount(1);
 });
 
+it('clamps a negative or zero docs search limit to one result', function (int $limit): void {
+    $results = $this->search->search(new DocsQuery('installation', limit: $limit));
+
+    expect($results)->toHaveCount(1);
+})->with([-1, 0])->issue(419);
+
+it('clamps a docs search limit above fifty', function (): void {
+    $docsPath = $this->tempDir . '/many-docs';
+    mkdir($docsPath, 0755, true);
+
+    foreach (range(1, 55) as $number) {
+        file_put_contents($docsPath . "/page-$number.md", "# Page $number\n\nShared wordmatch content.");
+    }
+
+    $repo = new MarkdownRepository($docsPath);
+    $indexPath = $this->tempDir . '/many.sqlite';
+    new FtsIndexBuilder($repo)->build($indexPath);
+
+    $results = new FtsSearch($repo, $indexPath)->search(new DocsQuery('wordmatch', limit: 1000));
+
+    expect($results)->toHaveCount(50);
+})->issue(419);
+
 it('generates excerpt snippets highlighting query terms', function (): void {
     $results = $this->search->search(new DocsQuery('installation'));
 

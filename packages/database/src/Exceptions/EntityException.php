@@ -213,10 +213,16 @@ class EntityException extends MarkoException
         mixed $value,
         string $error,
     ): self {
+        $description = get_debug_type($value);
+
+        if (is_string($value)) {
+            $description .= ', ' . strlen($value) . ' bytes';
+        }
+
         return new self(
             message: "Failed to decode JSON value from database: $error",
             context: 'Hydrating a JSON column value from the database',
-            suggestion: 'Ensure the database column contains valid JSON. The raw value was: ' . json_encode($value),
+            suggestion: "Ensure the database column contains valid JSON. The value was: $description (contents omitted)",
         );
     }
 

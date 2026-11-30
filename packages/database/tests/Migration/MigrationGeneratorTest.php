@@ -217,6 +217,63 @@ describe('MigrationGenerator', function (): void {
         expect(glob($this->tempDir . '/database/migrations/*.php'))->toBeEmpty();
     });
 
+    it(
+        'refuses to generate a migration for a table name with a path separator',
+        function (string $name, string $placement): void {
+            $diff = match ($placement) {
+                'created' => new SchemaDiff(tablesToCreate: [new Table($name)]),
+                'dropped' => new SchemaDiff(tablesToDrop: [new Table($name)]),
+                'altered' => new SchemaDiff(tablesToAlter: [$name => new TableDiff(
+                    tableName: 'posts',
+                    columnsToDrop: [new Column('x', 'text')],
+                )]),
+            };
+
+            try {
+                Helpers::generateTestMigration($this->tempDir, $diff);
+                $exception = null;
+            } catch (MigrationException $caught) {
+                $exception = $caught;
+            }
+
+            expect($exception)->toBeInstanceOf(MigrationException::class)
+                ->and($exception->getMessage())->toContain('contains a path separator')
+                ->and(glob($this->tempDir . '/database/migrations/*'))->toBeEmpty()
+                ->and(glob($this->tempDir . '/database/*'))->toBeEmpty();
+        },
+    )->with([
+        'forward slash' => ['a/b'],
+        'backslash' => ['a\\b'],
+    ])->with([
+        'created table' => ['created'],
+        'dropped table' => ['dropped'],
+        'altered table key' => ['altered'],
+    ])->issue(419);
+
+    it('refuses to generate a migration for a table name with a parent directory segment', function (): void {
+        $diff = new SchemaDiff(tablesToCreate: [new Table('a..b')]);
+
+        try {
+            Helpers::generateTestMigration($this->tempDir, $diff);
+            $exception = null;
+        } catch (MigrationException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(MigrationException::class)
+            ->and($exception->getMessage())->toContain('contains a parent directory segment')
+            ->and(glob($this->tempDir . '/database/migrations/*'))->toBeEmpty();
+    })->issue(419);
+
+    it('still accepts a column name containing a slash', function (): void {
+        $diff = new SchemaDiff(tablesToCreate: [new Table('posts', [new Column('a/b', 'text')])]);
+
+        ['paths' => $paths] = Helpers::generateTestMigration($this->tempDir, $diff);
+
+        expect($paths)->toHaveCount(1)
+            ->and(file_exists($paths[0]))->toBeTrue();
+    })->issue(419);
+
     it('uses $this->execute() for each SQL statement', function (): void {
         ['content' => $content] = Helpers::generateTestMigration($this->tempDir);
 

@@ -29,7 +29,8 @@ use Marko\Search\Value\SearchResult;
  * injected name fails with a SearchException) and quoted through ConnectionInterface::quoteIdentifier(), so reserved
  * words (`key`, `group`, `order`) and mixed-case PostgreSQL columns work. The sort direction is checked against an
  * asc/desc allowlist; values are always bound. The search term is matched literally: its `%` and `_` are escaped.
- * The page must be 1 or greater, and the per-page count is clamped to search.max_per_page.
+ * The page must be 1 or greater and its row offset at most search.max_offset, and the per-page count is clamped to
+ * search.max_per_page.
  */
 readonly class DatabaseSearchDriver implements SearchInterface
 {
@@ -62,6 +63,13 @@ readonly class DatabaseSearchDriver implements SearchInterface
         }
 
         $perPage = $this->config->clampPerPage($criteria->perPage);
+        $maxOffset = $this->config->maxOffset();
+
+        // Compared without multiplying, so a huge page cannot overflow into a float
+        if ($criteria->page - 1 > intdiv($maxOffset, $perPage)) {
+            throw SearchException::pageBeyondMaxOffset($criteria->page, $perPage, $maxOffset);
+        }
+
         $table = $this->quote($this->tableName, 'table');
         $searchableFields = array_keys($this->searchable->getSearchableFields());
         $columns = implode(', ', array_map(

@@ -111,6 +111,12 @@ Attempts are counted the way [`marko/queue-database`](/docs/packages/queue-datab
 
 The pop-time check uses `RetryPolicy::limitReachedOnReservation()`, the same check `DatabaseQueue` uses.
 
+### Bad Payloads and Key Rotation
+
+When `pop()` reserves a job whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the job and goes on to the next one. A bad job no longer cycles back every `retry_after`. If the failed-job store can't take it, `FailedJobNotStoredException` propagates and the job stays reserved. An empty signing key still throws `SerializationException`, now before anything is reserved.
+
+After an app-key rotation, queued jobs signed with the old key go to the failed-job store instead of blocking. `queue:retry` refuses them. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key.
+
 ### Blocking Pop
 
 With `block_for` above `0`, a pop that finds no job waits on the queue's notify list (`BLPOP`) for up to `block_for` seconds, and takes the job as soon as one is pushed or released to it. That gives near-instant pickup without polling Redis every `--sleep` seconds.
@@ -159,7 +165,7 @@ expect($queue->pop())->toBeInstanceOf(SendReport::class);
 |---|---|
 | `RedisQueueException` | `queue-redis.block_for` is negative |
 | `RedisConnectionException` (marko/redis) | The configured connection name is unknown, or Redis can't be reached |
-| `SerializationException` (marko/queue) | A stored payload's signature doesn't verify, for example after an `encryption.key` change |
+| `SerializationException` (marko/queue) | The signing key is empty. A stored payload whose signature doesn't verify, for example after an `encryption.key` change, goes to the failed-job store instead (see [Bad Payloads and Key Rotation](#bad-payloads-and-key-rotation)) |
 
 ## API Reference
 

@@ -49,6 +49,13 @@ use Random\RandomException;
  *   stored, pop() throws the handler's FailedJobNotStoredException and leaves
  *   the row reserved, so it is failed again once the reservation expires.
  *
+ * A reserved row whose payload fails signature verification, or verifies but is not a JobInterface, is never
+ * unserialized. Once the reserving transaction has committed, pop() hands it to
+ * FailedJobHandlerInterface::handleUndecodablePayload(), deletes it and goes on to the next row, so one bad row
+ * cannot block the queue. When it cannot be stored, pop() throws the handler's FailedJobNotStoredException and
+ * leaves the row reserved. An empty signing key is a configuration error: pop() throws SerializationException
+ * before reserving anything.
+ *
  * Reservation: pop() selects the next job with the query builder's
  * lockForUpdate()->skipLocked() inside a transaction, so concurrent workers
  * skip rows another worker has locked instead of waiting for them. The
@@ -168,11 +175,20 @@ readonly class DatabaseQueue implements QueueInterface
 
         while (true) {
             $job = $this->connection instanceof TransactionInterface
-                ? $this->connection->transaction(fn (): ?JobInterface => $this->reserveNext($queueName))
+                ? $this->connection->transaction(
+                    fn (): JobInterface|UndecodablePayload|null => $this->reserveNext($queueName),
+                )
                 : $this->reserveNext($queueName);
 
             if ($job === null) {
                 return null;
+            }
+
+            if ($job instanceof UndecodablePayload) {
+                $this->failedJobHandler->handleUndecodablePayload($job->id, $queueName, $job->payload, $job->reason);
+                $this->delete($job->id);
+
+                continue;
             }
 
             $failure = $this->retryPolicy->limitReachedOnReservation($job);
@@ -193,7 +209,11 @@ readonly class DatabaseQueue implements QueueInterface
      */
     private function reserveNext(
         string $queueName,
-    ): ?JobInterface {
+    ): JobInterface|UndecodablePayload|null {
+        // An empty signing key is a configuration error: throw before reserving anything. After this probe, any
+        // SerializationException from verifyAndUnwrap() is a problem with the payload itself.
+        $this->jobEnvelope->wrap('');
+
         $now = $this->clock->now();
         $reclaimCutoff = $this->secondsAfter($now, -($this->queueRetryAfters[$queueName] ?? $this->retryAfter));
 
@@ -228,7 +248,12 @@ readonly class DatabaseQueue implements QueueInterface
             return null;
         }
 
-        $job = $this->unwrapJob($row['payload'], (int) $row['attempts']);
+        try {
+            $job = $this->unwrapJob($row['payload'], (int) $row['attempts']);
+        } catch (SerializationException $reason) {
+            return new UndecodablePayload($row['id'], $row['payload'], $reason);
+        }
+
         $job->setId($row['id']);
 
         return $job;
@@ -260,8 +285,13 @@ readonly class DatabaseQueue implements QueueInterface
         string $payload,
         int $attempts,
     ): JobInterface {
-        /** @var JobInterface $job */
         $job = unserialize($this->jobEnvelope->verifyAndUnwrap($payload));
+
+        if (!$job instanceof JobInterface) {
+            throw SerializationException::invalidJobData(
+                'the payload is not a serialized JobInterface (got ' . get_debug_type($job) . ')',
+            );
+        }
 
         while ($job->attempts < $attempts) {
             $job->incrementAttempts();

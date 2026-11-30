@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
+use Marko\Queue\Exceptions\SerializationException;
+use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
+use Marko\Queue\QueueInterface;
 use Marko\Queue\Redis\Tests\Fixtures\IntegrationRedis;
 use Marko\Queue\Redis\Tests\Fixtures\QueueHarness;
 use Marko\Queue\Redis\Tests\Fixtures\TestJob;
@@ -130,7 +133,7 @@ describe('RedisQueue push and pop', function (): void {
         $harness = ($this->harness)();
 
         expect($harness->queue()->pop())->toBeNull()
-            ->and($harness->client()->keys($harness->prefix . '*'))->toBe([]);
+            ->and($harness->client()->keys($harness->prefix . '*'))->toBeEmpty();
     });
 });
 
@@ -292,6 +295,93 @@ describe('RedisQueue reservations', function (): void {
     });
 });
 
+/**
+ * Push job A, then job B, and overwrite A's stored payload.
+ *
+ * @return array{queue: QueueInterface, idA: string, idB: string}
+ */
+function redisQueueWithPoisonedFirstJob(
+    QueueHarness $harness,
+    string $poisonedPayload,
+): array {
+    $queue = $harness->queue();
+    $idA = $queue->push(new TestJob('A'))->id;
+    $idB = $queue->push(new TestJob('B'))->id;
+    $harness->client()->hset($harness->prefix . "jobs:$idA", 'payload', $poisonedPayload);
+
+    return ['queue' => $queue, 'idA' => $idA, 'idB' => $idB];
+}
+
+function redisTamperedPayload(): string
+{
+    // A valid-looking HMAC prefix with a body that would instantiate a class if it were ever unserialized
+    return str_repeat('a', 64) . '.O:8:"EvilJob":0:{}';
+}
+
+describe('RedisQueue payloads that cannot be decoded', function (): void {
+    it('pops the next job when the first payload cannot be verified on the Redis queue', function (): void {
+        ['queue' => $queue, 'idB' => $idB] = redisQueueWithPoisonedFirstJob(
+            ($this->harness)(),
+            redisTamperedPayload(),
+        );
+
+        $popped = $queue->pop();
+
+        expect($popped)->toBeInstanceOf(TestJob::class)
+            ->and($popped->id)->toBe($idB);
+    })->issue(419);
+
+    it('removes an unverifiable payload from the Redis queue and records it as a failed job', function (): void {
+        $harness = ($this->harness)();
+        ['queue' => $queue, 'idA' => $idA, 'idB' => $idB] = redisQueueWithPoisonedFirstJob(
+            $harness,
+            redisTamperedPayload(),
+        );
+
+        $queue->pop();
+        $harness->clock->travel('+91 seconds');
+
+        expect($harness->failedJobs()->find($idA)?->queue)->toBe('default')
+            ->and($harness->client()->exists($harness->prefix . "jobs:$idA"))->toBe(0)
+            ->and($queue->pop()?->id)->toBe($idB)
+            ->and($queue->pop())->toBeNull();
+    })->issue(419);
+
+    it('records a verified Redis queue payload that is not a job as a failed job', function (): void {
+        $harness = ($this->harness)();
+        $envelope = $harness->container->get(JobEnvelope::class);
+        ['queue' => $queue, 'idA' => $idA, 'idB' => $idB] = redisQueueWithPoisonedFirstJob(
+            $harness,
+            $envelope->wrap(serialize(['not' => 'a job'])),
+        );
+
+        $popped = $queue->pop();
+
+        expect($popped?->id)->toBe($idB)
+            ->and($harness->failedJobs()->find($idA)?->exception)
+            ->toContain('the payload is not a serialized JobInterface (got array)')
+            ->and($harness->client()->exists($harness->prefix . "jobs:$idA"))->toBe(0);
+    })->issue(419);
+
+    it(
+        'still throws when no signing key is configured, without reserving or failing the job',
+        function (): void {
+            $harness = ($this->harness)();
+            $id = $harness->queue()->push(new TestJob('A'))->id;
+            $keyless = new QueueHarness(['encryption.key' => ''], $harness->prefix);
+
+            expect(fn () => $keyless->queue()->pop())->toThrow(SerializationException::class);
+
+            $client = $harness->client();
+
+            expect($client->hget($harness->prefix . "jobs:$id", 'attempts'))->toBe('0')
+                ->and($client->zcard($harness->prefix . 'queues:default:reserved'))->toBe(0)
+                ->and($client->llen($harness->prefix . 'queues:default'))->toBe(1)
+                ->and($keyless->failedJobs()->count())->toBe(0);
+        },
+    )->issue(419);
+});
+
 describe('RedisQueue blocking pop', function (): void {
     it('waits up to block_for seconds on an empty queue when the caller can block', function (): void {
         $queue = ($this->harness)(['queue-redis.block_for' => 1])->queue();
@@ -381,6 +471,6 @@ describe('RedisQueue size, clear and delete', function (): void {
         $harness->clock->travel('+90 seconds');
 
         expect($queue->pop())->toBeNull()
-            ->and($harness->client()->keys($harness->prefix . 'jobs:*'))->toBe([]);
+            ->and($harness->client()->keys($harness->prefix . 'jobs:*'))->toBeEmpty();
     });
 });

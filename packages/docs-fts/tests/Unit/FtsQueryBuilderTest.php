@@ -42,6 +42,22 @@ it('falls back to all tokens when every token is a stop word', function (): void
         ->toBe('"how" OR "do" OR "you"');
 });
 
+it('caps the number of terms in a docs search query', function (string $query): void {
+    $expression = FtsQueryBuilder::toMatchExpression($query);
+
+    expect(substr_count($expression, '"'))->toBe(FtsQueryBuilder::MAX_TERMS * 2);
+})->with([
+    'meaningful terms' => [implode(' ', array_map(static fn (int $n): string => "term$n", range(1, 100)))],
+    'all stop words' => [implode(
+        ' ',
+        [
+            'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'can', 'did', 'do', 'does',
+            'for', 'from', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'no', 'not', 'of', 'on', 'or',
+            'that', 'the', 'this', 'to', 'was', 'were', 'what', 'when', 'where', 'which', 'why', 'with',
+        ],
+    )],
+])->issue(419);
+
 it('returns an empty expression for input with no word characters', function (): void {
     expect(FtsQueryBuilder::toMatchExpression('!!! "" ((('))->toBe('');
 });

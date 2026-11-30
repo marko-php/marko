@@ -51,8 +51,12 @@ readonly class PlainPostSearchable implements SearchableInterface
 
 function databaseSearchConfig(
     int $maxPerPage = 100,
+    int $maxOffset = 10000,
 ): SearchConfig {
-    return new SearchConfig(new FakeConfigRepository(['search.max_per_page' => $maxPerPage]));
+    return new SearchConfig(new FakeConfigRepository([
+        'search.max_per_page' => $maxPerPage,
+        'search.max_offset' => $maxOffset,
+    ]));
 }
 
 // Fake connection that captures executed SQL
@@ -215,7 +219,7 @@ it('rejects SQL injection in sort column names', function (): void {
 
     expect(fn () => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, "Field 'id; DROP TABLE users --' is not sortable")
-        ->and($connection->queries)->toBe([]);
+        ->and($connection->queries)->toBeEmpty();
 });
 
 it('rejects SQL injection in a declared sort column name', function (): void {
@@ -250,7 +254,7 @@ it('rejects SQL injection in filter field names', function (): void {
 
     expect(fn () => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, "Field '1=1; --' is not filterable")
-        ->and($connection->queries)->toBe([]);
+        ->and($connection->queries)->toBeEmpty();
 });
 
 it('rejects SQL injection in a declared filter field name', function (): void {
@@ -286,7 +290,7 @@ describe('column allowlists', function (): void {
 
         expect(fn () => $driver->search('a', $criteria))
             ->toThrow(SearchException::class, "Field 'password_hash' is not filterable")
-            ->and($connection->queries)->toBe([]);
+            ->and($connection->queries)->toBeEmpty();
     })->issue(391);
 
     it('rejects a sort on a column that is not sortable', function (): void {
@@ -297,7 +301,7 @@ describe('column allowlists', function (): void {
 
         expect(fn () => $driver->search('a', $criteria))
             ->toThrow(SearchException::class, "Field 'reset_token' is not sortable")
-            ->and($connection->queries)->toBe([]);
+            ->and($connection->queries)->toBeEmpty();
     })->issue(391);
 
     it('falls back to the searchable fields for filtering, sorting and selecting', function (): void {
@@ -381,8 +385,39 @@ describe('pagination limits', function (): void {
 
         expect(fn () => $driver->search('php', SearchCriteria::create('php')->withPage($page)))
             ->toThrow(SearchException::class, "Invalid search page: $page")
-            ->and($connection->queries)->toBe([]);
+            ->and($connection->queries)->toBeEmpty();
     })->with([0, -1])->issue(391);
+
+    it('rejects a search page beyond the maximum offset before running any SQL', function (int $page): void {
+        $connection = new FakeSearchConnection();
+        $driver = new DatabaseSearchDriver(
+            $connection,
+            'posts',
+            new PostSearchable(),
+            databaseSearchConfig(maxOffset: 100),
+        );
+
+        expect(fn () => $driver->search('php', SearchCriteria::create('php')->withPage($page)->withPerPage(10)))
+            ->toThrow(SearchException::class, "Search page $page is beyond")
+            ->and($connection->queries)->toBeEmpty();
+    })->with([
+        'first page past the max' => 12,
+        'integer overflow' => PHP_INT_MAX,
+    ])->issue(419);
+
+    it('allows the last page within the maximum offset', function (): void {
+        $connection = new FakeSearchConnection();
+        $driver = new DatabaseSearchDriver(
+            $connection,
+            'posts',
+            new PostSearchable(),
+            databaseSearchConfig(maxOffset: 100),
+        );
+
+        $driver->search('php', SearchCriteria::create('php')->withPage(11)->withPerPage(10));
+
+        expect($connection->queries[1]['sql'])->toEndWith(' LIMIT 10 OFFSET 100');
+    })->issue(419);
 });
 
 describe('LIKE escaping', function (): void {

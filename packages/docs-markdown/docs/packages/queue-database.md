@@ -172,6 +172,12 @@ If you set `database.timezone` to a zone other than UTC, use it as the target in
 
 > **MySQL note:** the jobs columns are `TIMESTAMP`, which MySQL converts from the session `time_zone` to UTC on write and back on read. The driver [pins the session to `database.timezone`](/docs/packages/database-mysql/#session-time-zone) on connect, so with the default UTC the values are stored as written, whatever the server's own zone is. If the server wasn't on UTC before that change, existing `jobs` and `failed_jobs` rows need converting; see [Upgrading from a non-UTC server](/docs/packages/database/#upgrading-from-a-non-utc-server).
 
+### Bad Payloads and Key Rotation
+
+When `pop()` reserves a row whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it commits the reservation, hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the row and goes on to the next one. One bad row can no longer block the queue. If `failed_jobs` can't take it, `FailedJobNotStoredException` propagates and the row stays reserved. An empty signing key still throws `SerializationException`, now before anything is reserved.
+
+After an app-key rotation, queued jobs signed with the old key go to `failed_jobs` instead of blocking. `queue:retry` refuses them. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key.
+
 ### PostgreSQL and Payload Encoding
 
 Payloads use the base64 [envelope format](/docs/packages/queue/#payload-envelope-format). Jobs with private or protected properties therefore store safely in PostgreSQL `TEXT` columns, which reject the NUL bytes that `serialize()` emits. Rows written by a release before HKDF signing subkeys no longer verify, so [drain the queue before upgrading](/docs/packages/queue/#upgrading-drain-the-queue-before-deploying).

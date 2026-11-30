@@ -76,8 +76,9 @@ it('lists failed jobs', function (): void {
     $command = new FailedCommand($repository, $envelope);
     ['output' => $output] = executeFailedCommand($command);
 
-    expect($output)->toContain('a1b2c3d4-e5f6-7890-abcd-ef1234567890')
-        ->and($output)->toContain('default');
+    expect($output)
+        ->toContain('a1b2c3d4-e5f6-7890-abcd-ef1234567890')
+        ->toContain('default');
 });
 
 it('shows job details', function (): void {
@@ -90,8 +91,9 @@ it('shows job details', function (): void {
     $command = new FailedCommand($repository, $envelope);
     ['output' => $output] = executeFailedCommand($command);
 
-    expect($output)->toContain('App\\Jobs\\SendEmail')
-        ->and($output)->toContain('2026-01-21 09:45:00');
+    expect($output)
+        ->toContain('App\\Jobs\\SendEmail')
+        ->toContain('2026-01-21 09:45:00');
 });
 
 it('shows total count', function (): void {
@@ -142,3 +144,17 @@ it(
         expect($output)->toContain('Unknown');
     },
 );
+
+it('lists an undecodable-payload failed job in queue:failed', function (): void {
+    $envelope = createFailedCommandEnvelope();
+    $repository = Helpers::createStubFailedJobRepository();
+    Helpers::storeUndecodablePayload($repository, $envelope, 'poison-1', 'emails', 'tampered-bytes');
+
+    ['output' => $output, 'exitCode' => $exitCode] = executeFailedCommand(new FailedCommand($repository, $envelope));
+
+    expect($exitCode)->toBe(0)
+        ->and($output)
+        ->toContain('poison-1')
+        ->toContain('emails')
+        ->toContain('Unknown');
+})->issue(419);

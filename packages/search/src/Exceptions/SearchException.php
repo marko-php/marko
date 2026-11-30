@@ -70,6 +70,18 @@ class SearchException extends MarkoException
         );
     }
 
+    public static function pageBeyondMaxOffset(
+        int $page,
+        int $perPage,
+        int $maxOffset,
+    ): self {
+        return new self(
+            message: "Search page $page is beyond the maximum offset of $maxOffset rows (per page: $perPage)",
+            context: 'Deep pages force the database to scan and discard every row before the page',
+            suggestion: 'Narrow the search with a more specific query or filters, or raise search.max_offset in config/search.php',
+        );
+    }
+
     public static function invalidSortDirection(
         string $direction,
     ): self {

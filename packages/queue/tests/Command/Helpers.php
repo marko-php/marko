@@ -5,11 +5,19 @@ declare(strict_types=1);
 namespace Marko\Queue\Tests\Command;
 
 use Marko\Core\Command\Output;
+use Marko\Core\Container\Container;
+use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailedJob;
+use Marko\Queue\FailedJobHandler;
 use Marko\Queue\FailedJobRepositoryInterface;
+use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobInterface;
+use Marko\Queue\JobRunner;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
+use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeEventDispatcher;
+use Marko\Testing\Fake\FakeLogger;
 
 /**
  * Stub FailedJobRepository for testing.
@@ -172,6 +180,26 @@ final class Helpers
         array $failedJobs = [],
     ): StubFailedJobRepository {
         return new StubFailedJobRepository($failedJobs);
+    }
+
+    /**
+     * Record a payload that failed verification as a failed job, the way the queue drivers do.
+     */
+    public static function storeUndecodablePayload(
+        FailedJobRepositoryInterface $repository,
+        JobEnvelope $envelope,
+        string $jobId,
+        string $queue,
+        string $payload,
+    ): void {
+        new FailedJobHandler(
+            $repository,
+            $envelope,
+            new JobRunner(new Container(), $envelope, new FakeEventDispatcher()),
+            new FakeEventDispatcher(),
+            new FakeClock(),
+            new FakeLogger(),
+        )->handleUndecodablePayload($jobId, $queue, $payload, SerializationException::signatureMismatch());
     }
 
     /**
