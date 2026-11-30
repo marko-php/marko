@@ -142,6 +142,10 @@ Captured query data: type (`query` or `execute`), SQL, bindings (configurable), 
 
 Current limitation: prepared statement execution is captured only when it goes through `ConnectionInterface::query()` or `ConnectionInterface::execute()`.
 
+### Long-running workers
+
+In long-running workers (RoadRunner, `queue:work`, `schedule:work` and the marko/testing HTTP `TestClient`) the debugbar is reset before each request or job: its recorded messages, measures, queries, logs and view renders are cleared and capture stops. Stored snapshots are kept. `capture_cli=true` is meant for one-shot CLI commands, not long-running workers.
+
 ### Inertia
 
 The Inertia collector detects Marko Inertia HTML and `X-Inertia` JSON payloads from the final response body — no hard dependency on an Inertia package. It surfaces component name, URL, version, prop count, prop keys, and partial-reload headers when present. Sensitive query parameters in the stored `url` are masked.
@@ -254,7 +258,7 @@ Top-level entries (e.g. `key`, `password`) match root config keys directly. Wild
 ```php
 namespace Marko\Debugbar;
 
-class Debugbar
+class Debugbar implements ResettableInterface
 {
     public static function current(): ?self;
     public static function forgetCurrent(): void;
@@ -263,6 +267,7 @@ class Debugbar
     public function isEnabled(): bool;
     public function clientAllowed(): bool;
     public function isCapturing(): bool;
+    public function reset(): void;
     public function id(): string;
     public function profilerUrl(): string;
 

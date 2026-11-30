@@ -6,6 +6,7 @@ namespace Marko\Debugbar;
 
 use Closure;
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Debugbar\Access\AccessGate;
 use Marko\Debugbar\Collectors\CollectorInterface;
 use Marko\Debugbar\Collectors\ConfigCollector;
@@ -29,7 +30,7 @@ use Marko\Debugbar\Support\Redactor;
 use Random\RandomException;
 use Throwable;
 
-class Debugbar
+class Debugbar implements ResettableInterface
 {
     private static ?self $current = null;
 
@@ -136,6 +137,17 @@ class Debugbar
     public function isCapturing(): bool
     {
         return $this->capturing;
+    }
+
+    public function reset(): void
+    {
+        $this->capturing = false;
+        $this->messages = [];
+        $this->openMeasures = [];
+        $this->measures = [];
+        $this->queries = [];
+        $this->logs = [];
+        $this->viewRenders = [];
     }
 
     /**
