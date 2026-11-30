@@ -55,7 +55,7 @@ return [
 |---|---|---|
 | `handlers` | `file` | Handlers that receive every record, in order (`file`, `stream`, or several: `file,stream`) |
 | `formatter` | `line` | `line` for the `format` below, or `json` for one JSON object per line |
-| `path` | `storage/logs` | Directory where log files are written |
+| `path` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root |
 | `level` | `debug` | Minimum severity --- messages below this are skipped |
 | `channel` | `app` | Channel name used in filenames and log output |
 | `format` | `[{datetime}] {channel}.{level}: {message} {context}` | Log line format |

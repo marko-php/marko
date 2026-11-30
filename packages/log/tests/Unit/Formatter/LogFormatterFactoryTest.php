@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Config\LogConfig;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Formatter\JsonFormatter;
@@ -20,7 +21,7 @@ function formatterFactoryFor(
         'log.date_format' => 'Y-m-d',
         'log.escape_newlines' => false,
         'log.redact_keys' => ['ssn'],
-    ])));
+    ]), new ProjectPaths('/project')));
 }
 
 function formatterFactoryRecord(): LogRecord
