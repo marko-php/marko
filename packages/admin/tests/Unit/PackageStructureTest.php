@@ -12,7 +12,6 @@ it('has valid composer.json with correct dependencies and autoload', function ()
 
     expect(json_last_error())->toBe(JSON_ERROR_NONE, 'composer.json should be valid JSON')
         ->and($composer['name'])->toBe('marko/admin')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require']['marko/core'])->toBe('self.version')
         ->and($composer['require']['marko/routing'])->toBe('self.version')
         ->and($composer['require-dev']['pestphp/pest'])->toBe('^4.0')

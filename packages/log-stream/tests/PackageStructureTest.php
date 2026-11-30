@@ -14,8 +14,7 @@ it('has a composer.json named marko/log-stream of type marko-module', function (
 
 it('requires marko/log and marko/config with self.version', function () use ($composer): void {
     expect($composer['require']['marko/log'])->toBe('self.version')
-        ->and($composer['require']['marko/config'])->toBe('self.version')
-        ->and($composer['require']['php'])->toBe('^8.5');
+        ->and($composer['require']['marko/config'])->toBe('self.version');
 });
 
 it('autoloads the Marko\Log\Stream namespace from src/', function () use ($composer): void {

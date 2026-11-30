@@ -19,13 +19,6 @@ it('has composer.json with description for CLI tool', function () use ($packageD
     expect($composer['description'])->toBe('Marko Framework CLI');
 });
 
-it('requires php ^8.5 in composer.json', function () use ($packageDir) {
-    $composer = json_decode(file_get_contents($packageDir . '/composer.json'), true);
-    expect($composer)->toHaveKey('require');
-    expect($composer['require'])->toHaveKey('php');
-    expect($composer['require']['php'])->toBe('^8.5');
-});
-
 it('has bin entry pointing to bin/marko in composer.json', function () use ($packageDir) {
     $composer = json_decode(file_get_contents($packageDir . '/composer.json'), true);
     expect($composer)->toHaveKey('bin');

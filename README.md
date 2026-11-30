@@ -12,7 +12,7 @@ Override anything. Intercept any method. Extend any module — all without touch
 
 Documentation, guides, and tutorials at [marko.build/docs](https://marko.build/docs/).
 
-[![PHP 8.5+](https://img.shields.io/badge/PHP-8.5%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.5/en.php)
+[![PHP 8.5.13+](https://img.shields.io/badge/PHP-8.5.13%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.5/en.php)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8B931?style=flat-square)](LICENSE)
 [![Active Development](https://img.shields.io/badge/Status-Active%20Development-00C853?style=flat-square)](#status)
 [![Latest Version](https://img.shields.io/packagist/v/marko/core?style=flat-square)](https://packagist.org/packages/marko/core)
@@ -391,7 +391,7 @@ Marko ships as composable packages — require only what you need. Every package
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.5.13+
 - Composer 2.x
 
 ## Status

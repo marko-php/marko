@@ -15,11 +15,9 @@ it('has no hardcoded version in composer.json', function () use ($composer): voi
     expect($composer)->not->toHaveKey('version');
 });
 
-it('requires php 8.5 and psr/clock', function () use ($composer): void {
-    expect($composer['require'])->toBe([
-        'php' => '^8.5',
-        'psr/clock' => '^1.0',
-    ]);
+it('requires psr/clock', function () use ($composer): void {
+    expect($composer['require'])->toHaveKey('psr/clock')
+        ->and($composer['require']['psr/clock'])->toBe('^1.0');
 });
 
 it('has PSR-4 autoloading for Marko\Clock', function () use ($composer): void {

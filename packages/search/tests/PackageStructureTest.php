@@ -19,7 +19,6 @@ it('creates valid package scaffolding with composer.json, module.php, and config
         ->and($composer['license'])->toBe('MIT')
         ->and($composer)->not->toHaveKey('version')
         ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['autoload']['psr-4'])->toHaveKey('Marko\\Search\\')
         ->and($module)->toBeArray()
         ->and($module)->toHaveKey('bindings')

@@ -7,7 +7,7 @@ This page covers the full installation flow for Marko's AI-assisted development 
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.5.13+
 - Composer 2.x
 - An existing Marko project (see [Getting Started](../getting-started/installation/))
 - At least one supported AI agent installed (Claude Code, Codex, Cursor, Copilot, Gemini CLI, or Junie)

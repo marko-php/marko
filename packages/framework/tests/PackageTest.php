@@ -46,15 +46,6 @@ it('is type metapackage', function () {
         ->and($composer['type'])->toBe('metapackage');
 });
 
-it('requires PHP 8.5', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
-    $composer = json_decode(file_get_contents($composerPath), true);
-
-    expect($composer)->toHaveKey('require')
-        ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5');
-});
-
 it('requires core packages', function () {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);

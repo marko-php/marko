@@ -4,7 +4,7 @@
 **Pest PHP 4** - Modern, expressive testing framework built on PHPUnit 12.
 
 ### Requirements
-- PHP 8.3+ (Marko uses PHP 8.5)
+- PHP 8.3+ (Marko requires PHP 8.5.13+)
 - PHPUnit 12 (bundled with Pest 4)
 
 ### Installation

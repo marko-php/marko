@@ -41,7 +41,7 @@ That's it. Drop this in `app/`, `modules/`, or publish to Packagist and the fram
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.4",
+        "php": "^8.5.13",
         "marko/core": "^1.0"
     },
     "autoload": {
@@ -85,7 +85,7 @@ A complete module composer.json with all common fields:
     "license": "MIT",
     "version": "1.0.0",
     "require": {
-        "php": "^8.4",
+        "php": "^8.5.13",
         "marko/core": "^1.0",
         "stripe/stripe-php": "^10.0"
     },

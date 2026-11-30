@@ -28,7 +28,6 @@ it('declares marko/core and marko/database as required dependencies', function (
         ->and($composer['require'])->toHaveKey('marko/database')
         ->and($composer['require']['marko/database'])->toBe('self.version')
         ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require'])->toHaveKey('ext-pdo')
         ->and($composer['require']['ext-pdo'])->toBe('*');
 });

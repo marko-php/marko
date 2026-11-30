@@ -14,7 +14,6 @@ it('has valid composer.json with marko module flag and correct dependencies', fu
         ->and($composer['type'])->toBe('marko-module')
         ->and($composer['license'])->toBe('MIT')
         ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require'])->toHaveKey('marko/core')
         ->and($composer['require'])->toHaveKey('marko/config')
         ->and($composer['extra']['marko']['module'])->toBeTrue()

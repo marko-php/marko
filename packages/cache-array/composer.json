@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/cache": "self.version",
         "marko/clock": "self.version",
         "marko/config": "self.version",

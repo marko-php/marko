@@ -67,11 +67,41 @@ it('validates semver format (rejects invalid versions like 1.0 or v1.0.0)', func
         ->and($contents)->toContain('Expected X.Y.Z');
 });
 
-it('validates PHP version is 8.5+ (uses PHP_BIN env var or defaults to system php)', function () use ($script): void {
+it('reads the version ID through the PHP_BIN override', function () use ($script): void {
     $contents = file_get_contents($script);
 
     expect($contents)->toContain('PHP_BIN="${PHP_BIN:-php}"')
-        ->and($contents)->toContain('8.5');
+        ->and($contents)->toContain('"$PHP_BIN" -r \'echo PHP_VERSION_ID;\'')
+        ->and($contents)->toContain('"$PHP_BIN" -r \'echo PHP_VERSION;\'');
+});
+
+it('rejects PHP patch releases below 8.5.13 in the release script', function () use ($script): void {
+    $contents = file_get_contents($script);
+    $message = 'Error: PHP 8.5.13+ required (found ${PHP_VERSION}). Set PHP_BIN or install PHP 8.5.13 or later.';
+
+    expect($contents)->toContain('PHP_VERSION_ID')
+        ->and($contents)->toContain('80513')
+        ->and($contents)->toContain($message);
+});
+
+it('rejects interpreters outside the PHP 8.5 line with their own message', function () use ($script): void {
+    $contents = file_get_contents($script);
+    $message = 'Error: Releases are cut on PHP 8.5 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.5.13+ binary.';
+
+    expect($contents)->toContain('PHP_VERSION_ID < 80500')
+        ->and($contents)->toContain('PHP_VERSION_ID >= 80600')
+        ->and($contents)->toContain($message);
+});
+
+it('checks the PHP version before switching branches', function () use ($script): void {
+    $contents = file_get_contents($script);
+
+    $phpCheck = strpos($contents, 'echo PHP_VERSION_ID;');
+    $checkout = strpos($contents, 'git checkout main');
+
+    expect($phpCheck)->toBeInt()
+        ->and($checkout)->toBeInt()
+        ->and($phpCheck)->toBeLessThan($checkout);
 });
 
 it('derives repo from git remote for gh release create', function () use ($script): void {

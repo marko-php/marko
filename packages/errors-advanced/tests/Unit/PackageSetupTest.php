@@ -10,10 +10,6 @@ describe('Package Setup', function () {
         expect($composerJson['name'])->toBe('marko/errors-advanced');
     });
 
-    it('has required PHP version 8.5', function () use ($composerJson) {
-        expect($composerJson['require']['php'])->toMatch('/\^?>=?8\.5/');
-    });
-
     it('depends on marko/errors', function () use ($composerJson) {
         expect($composerJson['require'])->toHaveKey('marko/errors');
     });

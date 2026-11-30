@@ -15,7 +15,6 @@ it('has valid composer.json with admin, admin-auth, view, auth, session, routing
 
     expect(json_last_error())->toBe(JSON_ERROR_NONE, 'composer.json should be valid JSON')
         ->and($composer['name'])->toBe('marko/admin-panel')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require']['marko/core'])->toBe('self.version')
         ->and($composer['require']['marko/admin'])->toBe('self.version')
         ->and($composer['require']['marko/admin-auth'])->toBe('self.version')

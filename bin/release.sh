@@ -20,6 +20,20 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
     exit 1
 fi
 
+# Find a PHP 8.5.13+ binary (8.5.13 fixes CVE-2026-115560, the Composer constraint is ^8.5.13)
+PHP_BIN="${PHP_BIN:-php}"
+
+PHP_VERSION_ID=$("$PHP_BIN" -r 'echo PHP_VERSION_ID;')
+PHP_VERSION=$("$PHP_BIN" -r 'echo PHP_VERSION;')
+if (( PHP_VERSION_ID < 80500 || PHP_VERSION_ID >= 80600 )); then
+    echo "Error: Releases are cut on PHP 8.5 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.5.13+ binary."
+    exit 1
+fi
+if (( PHP_VERSION_ID < 80513 )); then
+    echo "Error: PHP 8.5.13+ required (found ${PHP_VERSION}). Set PHP_BIN or install PHP 8.5.13 or later."
+    exit 1
+fi
+
 # Checkout main and merge develop
 echo "Merging develop into main..."
 git checkout main
@@ -29,15 +43,6 @@ git merge develop
 # Validate tag doesn't already exist
 if git rev-parse "$TAG" >/dev/null 2>&1; then
     echo "Error: Tag ${TAG} already exists. Did you mean a different version?"
-    exit 1
-fi
-
-# Find PHP 8.5+ binary
-PHP_BIN="${PHP_BIN:-php}"
-
-PHP_VERSION=$("$PHP_BIN" -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')
-if [[ "$PHP_VERSION" != "8.5" ]]; then
-    echo "Error: PHP 8.5+ required (found ${PHP_VERSION}). Set PHP_BIN or install PHP 8.5."
     exit 1
 fi
 
