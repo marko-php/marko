@@ -382,7 +382,7 @@ public function keep(string ...$keys): void;                    // carry values 
 
 ### SessionHandlerInterface
 
-Extends PHP's native `SessionHandlerInterface` and `SessionUpdateTimestampHandlerInterface`:
+Extends PHP's native `SessionHandlerInterface`, `SessionIdInterface` and `SessionUpdateTimestampHandlerInterface`:
 
 ```php
 use Marko\Session\Contracts\SessionHandlerInterface;
@@ -399,6 +399,7 @@ public function write(
 ): bool;
 public function destroy(string $id): bool;
 public function gc(int $max_lifetime): int|false;
+public function create_sid(): string;
 public function validateId(string $id): bool;
 public function updateTimestamp(
     string $id,
@@ -408,21 +409,33 @@ public function updateTimestamp(
 
 ### Custom Session Handlers
 
-To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the two methods strict session IDs depend on:
+To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the three methods strict session IDs depend on:
 
+- `create_sid(): string` --- create a new session ID. PHP calls it whenever it needs one: the request has none, strict mode rejected the inbound ID, or `regenerate()` ran. Inject `SessionIdGenerator` and return `$this->sessionIdGenerator->generate()`. A hand-rolled ID must be 32--128 characters of `[a-zA-Z0-9-]` from a CSPRNG (at least 128 bits); `Session` throws an `InvalidSessionIdException` for any other format, because the session would otherwise be silently dropped on the next request. PHP 9 requires the method on every handler.
 - `validateId(string $id): bool` --- return `true` only when the store holds a session with this ID that is still within the configured lifetime. Return `false` for an unknown or expired ID; PHP then starts a fresh session instead of adopting the ID.
 - `updateTimestamp(string $id, string $data): bool` --- refresh the expiry of an existing session without rewriting its payload. PHP calls it instead of `write()` when the data didn't change. It must never create a session that doesn't exist; return `true` when there's nothing to update.
 
 ```php title="app/sessions/src/Handler/RedisSessionHandler.php"
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
+use Marko\Session\SessionIdGenerator;
+use Random\RandomException;
 
 class RedisSessionHandler implements SessionHandlerInterface
 {
     public function __construct(
         private readonly Redis $redis,
         private readonly SessionConfig $sessionConfig,
+        private readonly SessionIdGenerator $sessionIdGenerator,
     ) {}
+
+    /**
+     * @throws RandomException
+     */
+    public function create_sid(): string
+    {
+        return $this->sessionIdGenerator->generate();
+    }
 
     public function validateId(string $id): bool
     {
@@ -469,5 +482,5 @@ public function gcDivisor(): int;
 |-----------|-------------|
 | `SessionException` | Base exception for all session errors --- includes `getContext()` and `getSuggestion()` methods |
 | `SessionNotStartedException` | Thrown when accessing session data before calling `start()` |
-| `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters) |
+| `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters), including when a handler's `create_sid()` returns one while `start()` or `regenerate()` runs. The message reports only the ID's length and the handler class |
 | `InvalidFlashDataException` | Thrown when `FlashDataInterface::put()` gets a closure or other object, naming the nested path |

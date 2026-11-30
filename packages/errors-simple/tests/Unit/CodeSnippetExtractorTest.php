@@ -232,6 +232,55 @@ describe('CodeSnippetExtractor', function (): void {
         }
     });
 
+    it('stops at the last line of a file that ends with a newline', function (): void {
+        $extractor = new CodeSnippetExtractor();
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'test_');
+        file_put_contents($tempFile, "Line 1\nLine 2\nLine 3\n");
+
+        try {
+            $result = $extractor->extract($tempFile, 3);
+
+            expect($result['lines'])->toBe([1 => 'Line 1', 2 => 'Line 2', 3 => 'Line 3']);
+        } finally {
+            unlink($tempFile);
+        }
+    });
+
+    it('returns the same lines for a file with and without a trailing newline', function (): void {
+        $extractor = new CodeSnippetExtractor();
+
+        $withNewline = tempnam(sys_get_temp_dir(), 'test_');
+        $withoutNewline = tempnam(sys_get_temp_dir(), 'test_');
+        file_put_contents($withNewline, "a\nb\nc\n");
+        file_put_contents($withoutNewline, "a\nb\nc");
+
+        try {
+            expect($extractor->extract($withNewline, 2)['lines'])
+                ->toBe([1 => 'a', 2 => 'b', 3 => 'c'])
+                ->and($extractor->extract($withoutNewline, 2)['lines'])
+                ->toBe([1 => 'a', 2 => 'b', 3 => 'c']);
+        } finally {
+            unlink($withNewline);
+            unlink($withoutNewline);
+        }
+    });
+
+    it('keeps empty lines inside the file as empty strings', function (): void {
+        $extractor = new CodeSnippetExtractor();
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'test_');
+        file_put_contents($tempFile, "a\n\nb\n\n");
+
+        try {
+            $result = $extractor->extract($tempFile, 2);
+
+            expect($result['lines'])->toBe([1 => 'a', 2 => '', 3 => 'b', 4 => '']);
+        } finally {
+            unlink($tempFile);
+        }
+    });
+
     it('trims trailing whitespace but preserves indentation', function (): void {
         $extractor = new CodeSnippetExtractor();
 

@@ -65,7 +65,7 @@ marko session:gc
 
 ### FileSessionHandler
 
-Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/docs/packages/session/) for the full contract.
+Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/docs/packages/session/) for the full contract. The constructor takes the `SessionConfig`, a PSR-20 clock, `ProjectPaths` and a `SessionIdGenerator` (for `create_sid()`); all four are autowired.
 
 | Method | Description |
 |---|---|
@@ -75,6 +75,7 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 | `write(string $id, string $data): bool` | Write session data using an exclusive lock (`LOCK_EX`); sets file mode `0600`; throws `SessionWriteException` on partial or failed write |
 | `destroy(string $id): bool` | Delete a session file from disk |
 | `gc(int $max_lifetime): int\|false` | Remove session files older than `$max_lifetime` seconds, returns count of deleted files |
+| `create_sid(): string` | Create a new session ID with `SessionIdGenerator`: 32 lowercase hexadecimal characters from a CSPRNG |
 | `validateId(string $id): bool` | `true` only when `sess_{id}` exists and was last modified within the configured `lifetime`; unknown and expired IDs get a fresh session |
 | `updateTimestamp(string $id, string $data): bool` | Touch an existing session file to the current time without rewriting it; never creates a file |
 

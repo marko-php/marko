@@ -17,6 +17,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
@@ -81,6 +82,11 @@ class LazyStartSpyHandler implements SessionHandlerInterface
         $this->calls[] = 'gc';
 
         return 0;
+    }
+
+    public function create_sid(): string
+    {
+        return (new SessionIdGenerator())->generate();
     }
 
     public function validateId(

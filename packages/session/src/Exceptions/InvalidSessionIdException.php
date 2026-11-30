@@ -20,4 +20,19 @@ class InvalidSessionIdException extends SessionException
             suggestion: 'Session IDs must be alphanumeric (with hyphens) and between 32-128 characters',
         );
     }
+
+    /**
+     * A handler's create_sid() produced an id Session would not accept back.
+     * Only the length is reported: the id is a live session secret.
+     */
+    public static function createdByHandler(
+        string $handlerClass,
+        string $id,
+    ): self {
+        return new self(
+            message: 'The session handler created a session id in an invalid format',
+            context: "Handler $handlerClass created a session id of " . strlen($id) . ' characters',
+            suggestion: 'create_sid() must return 32-128 characters of [a-zA-Z0-9-] from a CSPRNG; use SessionIdGenerator',
+        );
+    }
 }

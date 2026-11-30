@@ -76,7 +76,7 @@ With [`marko/database-readwrite`](/docs/packages/database-readwrite/), `read()` 
 
 ### DatabaseSessionHandler
 
-Implements `SessionHandlerInterface`. Takes a `ConnectionInterface` connection, the `SessionConfig` (for the lifetime) and a PSR-20 clock; all three are autowired.
+Implements `SessionHandlerInterface`. Takes a `ConnectionInterface` connection, the `SessionConfig` (for the lifetime), a PSR-20 clock and a `SessionIdGenerator` (for `create_sid()`); all four are autowired.
 
 | Method | Description |
 |---|---|
@@ -86,5 +86,6 @@ Implements `SessionHandlerInterface`. Takes a `ConnectionInterface` connection, 
 | `write(string $id, string $data): bool` | Write session data using a single atomic upsert. MySQL uses `ON DUPLICATE KEY UPDATE`; PostgreSQL uses `ON CONFLICT (id) DO UPDATE`. No separate delete-then-insert. |
 | `destroy(string $id): bool` | Delete a session by ID. |
 | `gc(int $max_lifetime): int\|false` | Delete sessions where `last_activity` is older than `max_lifetime` seconds. Returns the number of deleted rows. |
+| `create_sid(): string` | Create a new session ID with `SessionIdGenerator`: 32 lowercase hexadecimal characters from a CSPRNG. |
 | `validateId(string $id): bool` | `SELECT 1 FROM sessions WHERE id = ? AND last_activity >= ?`: `true` only for a row within the configured `lifetime`. Unknown and expired IDs get a fresh session; expired rows are left for `gc()`. |
 | `updateTimestamp(string $id, string $data): bool` | `UPDATE sessions SET last_activity = ? WHERE id = ?` for a resumed session whose data didn't change. Never rewrites the payload and never inserts a row. |

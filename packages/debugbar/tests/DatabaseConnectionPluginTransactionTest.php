@@ -21,7 +21,6 @@ use Marko\Debugbar\Data\QueryRecord;
 use Marko\Debugbar\Debugbar;
 use Marko\Debugbar\Plugins\DatabaseConnectionPlugin;
 use Marko\Debugbar\Storage\DebugbarStorage;
-use RuntimeException;
 
 beforeEach(function (): void {
     Debugbar::forgetCurrent();

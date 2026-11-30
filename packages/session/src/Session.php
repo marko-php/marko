@@ -57,7 +57,7 @@ class Session implements SessionInterface, ResettableInterface
     ) {}
 
     /**
-     * @throws SessionException
+     * @throws SessionException|InvalidSessionIdException
      */
     public function start(): void
     {
@@ -89,6 +89,8 @@ class Session implements SessionInterface, ResettableInterface
                 suggestion: 'Check session configuration and handler setup',
             );
         }
+
+        $this->assertHandlerCreatedValidId();
 
         $this->id = session_id();
         $this->loadedData = $_SESSION ?? [];
@@ -193,7 +195,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidSessionIdException
      */
     public function regenerate(
         bool $deleteOldSession = true,
@@ -207,6 +209,8 @@ class Session implements SessionInterface, ResettableInterface
                 suggestion: 'Check session configuration and permissions',
             );
         }
+
+        $this->assertHandlerCreatedValidId();
 
         $this->id = session_id();
     }
@@ -379,6 +383,28 @@ class Session implements SessionInterface, ResettableInterface
         }
 
         $this->start();
+    }
+
+    /**
+     * The handler's create_sid() chooses the id PHP just started or
+     * regenerated to. An id outside the accepted format would be dropped by
+     * SessionMiddleware on the next request, silently losing the session, so
+     * it ends the native session and fails loudly instead.
+     *
+     * @throws InvalidSessionIdException
+     */
+    private function assertHandlerCreatedValidId(): void
+    {
+        $id = (string) session_id();
+
+        if ($this->validateId($id)) {
+            return;
+        }
+
+        $this->started = false;
+        $this->abortNativeSession();
+
+        throw InvalidSessionIdException::createdByHandler($this->handler::class, $id);
     }
 
     private function validateId(

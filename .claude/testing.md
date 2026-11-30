@@ -162,6 +162,8 @@ The **Integration** job in `.github/workflows/ci.yml` runs `composer test:integr
 
 The required checks on `develop` are `Tests`, `Lint` and `Static analysis`. Whether `Integration` becomes a required check is a maintainer decision, tracked in #226.
 
+The `Tests (PHP 8.6)` job runs `composer test` on PHP 8.6. It is not a required status check, but like `Integration` a red run blocks the merge. It installs with the php platform requirement ignored (`--ignore-platform-req=php+`), because no paratest release supports PHPUnit 12 on PHP 8.6, and with imagick disabled (imagick segfaults on 8.6).
+
 ### Adding a case
 
 1. If the case needs new behaviour from the fixture, add it to `Fixture/app/integration` (a route, job, observer or entity) or to `Fixture/config`. If the case needs a package outside `INTEGRATION_MODULES`, add the package there. Don't add a second driver for an interface that is already bound: two drivers fail boot with a binding conflict.

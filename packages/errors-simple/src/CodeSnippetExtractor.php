@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\ErrorsSimple;
 
-use SplFileObject;
-
 /**
  * Extracts code snippets from source files for display in error reports.
  */
@@ -34,26 +32,22 @@ class CodeSnippetExtractor
             ];
         }
 
-        $file = new SplFileObject($filePath);
-        $file->setFlags(SplFileObject::DROP_NEW_LINE);
+        $fileLines = file($filePath, FILE_IGNORE_NEW_LINES);
+
+        if ($fileLines === false) {
+            return [
+                'lines' => [],
+                'errorLine' => $lineNumber,
+            ];
+        }
 
         $startLine = max(1, $lineNumber - $context);
         $endLine = $lineNumber + $context;
 
         $lines = [];
-        $currentLine = 1;
 
-        foreach ($file as $line) {
-            if (
-                $currentLine >= $startLine
-                && $currentLine <= $endLine
-            ) {
-                $lines[$currentLine] = rtrim($line);
-            }
-            if ($currentLine > $endLine) {
-                break;
-            }
-            $currentLine++;
+        foreach (array_slice($fileLines, $startLine - 1, $endLine - $startLine + 1) as $offset => $line) {
+            $lines[$startLine + $offset] = rtrim($line);
         }
 
         return [

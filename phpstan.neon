@@ -4,7 +4,10 @@ parameters:
         - packages/core/src
         - packages/roadrunner/src
     excludePaths:
-        - packages/core/tests
+        analyse:
+            - packages/core/tests
+        analyseAndScan:
+            - packages/roadrunner/tests/Fixtures
     ignoreErrors:
         # Every runtime consumer of PluginInterception is an eval-generated interceptor class,
         # so no source-visible `use` exists for PHPStan to find and it reports the trait as
