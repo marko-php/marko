@@ -7,6 +7,7 @@ namespace Marko\Authentication\Hashing;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
+use SensitiveParameter;
 
 readonly class PasswordVerifier implements PasswordVerifierInterface
 {
@@ -16,7 +17,7 @@ readonly class PasswordVerifier implements PasswordVerifierInterface
 
     public function verify(
         ?AuthenticatableInterface $user,
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool {
         if ($user === null) {
             $this->passwordHasher->verifyDummy($password);

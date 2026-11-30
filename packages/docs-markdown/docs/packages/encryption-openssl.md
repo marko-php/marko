@@ -94,7 +94,7 @@ use Marko\Encryption\OpenSsl\OpenSslEncryptor;
 class LoggingEncryptor extends OpenSslEncryptor
 {
     public function encrypt(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $aad = '',
     ): string {
         $result = parent::encrypt($value, $aad);

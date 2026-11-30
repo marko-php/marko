@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mail\Smtp;
 
 use Marko\Mail\Exception\TransportException;
+use SensitiveParameter;
 
 class SmtpTransport
 {
@@ -57,7 +58,7 @@ class SmtpTransport
      */
     public function authenticate(
         string $username,
-        string $password,
+        #[SensitiveParameter] string $password,
         string $mode = 'LOGIN',
     ): void {
         $this->username = $username;
@@ -75,7 +76,7 @@ class SmtpTransport
      */
     private function authenticateLogin(
         string $username,
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         $this->socket->write("AUTH LOGIN\r\n");
         $response = $this->socket->read();
@@ -95,7 +96,7 @@ class SmtpTransport
      */
     private function authenticatePlain(
         string $username,
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         $credentials = base64_encode("\0$username\0$password");
         $this->socket->write("AUTH PLAIN $credentials\r\n");

@@ -6,6 +6,7 @@ namespace Marko\Encryption\Contracts;
 
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Encryption\Exceptions\EncryptionException;
+use SensitiveParameter;
 
 interface EncryptorInterface
 {
@@ -19,7 +20,7 @@ interface EncryptorInterface
      * @throws EncryptionException
      */
     public function encrypt(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $aad = '',
     ): string;
 
