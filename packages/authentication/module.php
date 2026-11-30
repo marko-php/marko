@@ -14,10 +14,13 @@ use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\PasswordResetBrokerInterface;
 use Marko\Authentication\Contracts\PasswordResetTokenRepositoryInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
+use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Cookie\RequestCookieJar;
+use Marko\Authentication\Database\Connection\DatabasePrimaryReadScope;
 use Marko\Authentication\Database\Repository\DatabasePasswordResetTokenRepository;
 use Marko\Authentication\EmailVerification\EmailVerifier;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
@@ -32,6 +35,7 @@ use Marko\Authentication\Throttle\LoginThrottle;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Cache\Contracts\CacheInterface;
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepositoryInterface;
@@ -125,6 +129,25 @@ return [
                 ->has(RememberTokenStorageInterface::class)
                 ? $container->get(RememberTokenStorageInterface::class)
                 : null,
+            'primaryReadScope' => function (ContainerInterface $container) use ($moduleLoaded): ?PrimaryReadScopeInterface {
+                if ($container->has(PrimaryReadScopeInterface::class)) {
+                    return $container->get(PrimaryReadScopeInterface::class);
+                }
+
+                if ($moduleLoaded($container, 'marko/authentication-database')) {
+                    return $container->get(DatabasePrimaryReadScope::class);
+                }
+
+                if (
+                    $moduleLoaded($container, 'marko/database-readwrite')
+                    && $container->get(ConfigRepositoryInterface::class)->has('database.driver')
+                    && $container->get(ConfigRepositoryInterface::class)->get('database.driver') === 'readwrite'
+                ) {
+                    throw AuthException::primaryReadScopeMissing();
+                }
+
+                return null;
+            },
         ],
         // AuthManager needs a SessionInterface, which only the session driver packages bind. Without one there are
         // no sessions for a reset to end, and the broker must still build.

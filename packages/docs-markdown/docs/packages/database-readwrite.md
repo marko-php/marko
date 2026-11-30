@@ -176,6 +176,8 @@ $rows = $connection instanceof PrimaryReadInterface
 
 [`marko/session-database`](/docs/packages/session-database/) reads and validates session rows this way, so a logged-out or regenerated session ID cannot be revived from a lagging replica.
 
+[`marko/authentication-database`](/docs/packages/authentication-database/) does the same for the session guard: the user a session, remember-me cookie or pending login challenge points at is loaded on the primary, so a password reset's logout of other sessions is not undone by replica lag.
+
 ## `prepare()` Policy
 
 `prepare()` always routes to the write connection. Prepared statements are typically used for bulk writes or repeated mutation patterns, so routing them to the primary is the safe default. Preparing a statement that may write also sets the sticky flag, since it runs on the primary once executed. There are no production callers of `prepare()` in the current Marko core, so this policy has no performance impact on stock setups.

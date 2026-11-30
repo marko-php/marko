@@ -12,6 +12,8 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Tests\Fixtures\BoundProviderResolver;
+use Marko\Authentication\Tests\Fixtures\RecordingPrimaryReadScope;
+use Marko\Authentication\Tests\Fixtures\ScopeObservingUserProvider;
 use Marko\Authentication\Tests\Fixtures\StatelessFakeGuard;
 use Marko\Authentication\Tests\Fixtures\VersionedUser;
 use Marko\Authentication\Token\RememberTokenManager;
@@ -868,4 +870,31 @@ describe('logoutOtherDevices', function (): void {
         expect(fn () => $this->manager->logoutOtherDevices($this->user, 'api'))
             ->toThrow(AuthException::class, "Guard 'api' cannot log out other devices");
     });
+});
+
+it('passes the primary read scope to the session guards it creates', function (): void {
+    $scope = new RecordingPrimaryReadScope();
+    $provider = new ScopeObservingUserProvider($scope, [42 => new FakeAuthenticatable(id: 42)]);
+    $session = new FakeSession();
+    $session->start();
+    $session->set('auth_web_user_id', 42);
+
+    $manager = new AuthManager(
+        config: new AuthConfig(new FakeConfigRepository([
+            'authentication.remember.cookie.prefix' => 'remember_',
+            'authentication.default.guard' => 'web',
+            'authentication.guards' => [
+                'web' => ['driver' => 'session', 'provider' => 'users'],
+            ],
+        ])),
+        session: $session,
+        providerResolver: BoundProviderResolver::for($provider),
+        eventDispatcher: new FakeEventDispatcher(),
+        cookieJar: new FakeCookieJar(),
+        rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        primaryReadScope: $scope,
+    );
+
+    expect($manager->guard()->user())->toBeInstanceOf(FakeAuthenticatable::class)
+        ->and($scope->observed)->toBe(['retrieveById@primary']);
 });

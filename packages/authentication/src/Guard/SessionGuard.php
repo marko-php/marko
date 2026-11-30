@@ -12,6 +12,7 @@ use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Authentication\Contracts\LoginChallengeInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\OtherDeviceLogoutInterface;
+use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Event\FailedLoginEvent;
@@ -42,6 +43,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
     /**
      * @param list<LoginChallengeInterface> $challenges Checked in order after a successful password check
+     * @param PrimaryReadScopeInterface|null $primaryReadScope Runs the reads that validate an existing session on the primary database
      */
     public function __construct(
         private readonly SessionInterface $session,
@@ -61,6 +63,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         private readonly ?UserPersisterResolver $userPersisterResolver = null,
         private readonly ?string $providerName = null,
         private readonly array $challenges = [],
+        private readonly ?PrimaryReadScopeInterface $primaryReadScope = null,
     ) {}
 
     /**
@@ -91,7 +94,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $id = $this->session->get($this->getSessionKey());
 
         if ($id !== null) {
-            $user = $this->provider->retrieveById($id);
+            $user = $this->readFromPrimary(fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id));
 
             if (
                 $user === null
@@ -110,6 +113,23 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $this->cachedUser = $this->authenticateViaRememberCookie();
 
         return $this->cachedUser;
+    }
+
+    /**
+     * Run a read that validates an existing session on the primary database when a scope is set.
+     *
+     * @template T
+     * @param callable(): T $read
+     * @return T
+     */
+    private function readFromPrimary(
+        callable $read,
+    ): mixed {
+        if ($this->primaryReadScope === null) {
+            return $read();
+        }
+
+        return $this->primaryReadScope->onPrimary($read);
     }
 
     /**
@@ -198,7 +218,12 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         [$id, $token] = explode('|', $cookieValue, 2);
 
         // Providers store (and compare against) the hash, never the plain token
-        $user = $this->provider->retrieveByRememberToken($id, $tokenManager->hash($token));
+        $user = $this->readFromPrimary(
+            fn (): ?AuthenticatableInterface => $this->provider->retrieveByRememberToken(
+                $id,
+                $tokenManager->hash($token),
+            ),
+        );
 
         if ($user === null) {
             return null;
@@ -266,7 +291,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         }
 
         [$selector, $validator] = $parts;
-        $record = $rememberTokenStorage->findBySelector($this->name, $selector);
+        $record = $this->readFromPrimary(
+            fn (): ?RememberTokenRecord => $rememberTokenStorage->findBySelector($this->name, $selector),
+        );
 
         if ($record === null) {
             // Revoked, purged or never issued: this cookie can never log in again
@@ -289,7 +316,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return null;
         }
 
-        $user = $this->provider->retrieveById($record->userId);
+        $user = $this->readFromPrimary(
+            fn (): ?AuthenticatableInterface => $this->provider->retrieveById($record->userId),
+        );
 
         if ($user === null) {
             $rememberTokenStorage->deleteBySelector($this->name, $selector);
@@ -408,7 +437,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return null;
         }
 
-        $this->cachedChallengeUser = $this->provider->retrieveById($id);
+        $this->cachedChallengeUser = $this->readFromPrimary(
+            fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id),
+        );
 
         return $this->cachedChallengeUser;
     }
