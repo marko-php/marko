@@ -91,7 +91,7 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
     }
 
     public function setTwoFactorSecret(
-        ?string $secret,
+        #[SensitiveParameter] ?string $secret,
     ): void {
         $this->twoFactorSecret = $secret;
     }
@@ -100,6 +100,7 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 }
 ```
 
+- **Repeat `#[SensitiveParameter]`** on `setTwoFactorSecret()` in your entity, as shown above. Attributes are not inherited from the interface, and the attribute keeps the secret out of any captured stack trace.
 - **The secret must be reversible**, because every login recomputes codes from it. Store it encrypted at rest with [`#[Encrypted]`](/docs/packages/database/#encrypted-columns) from marko/database (which needs an encryption driver such as [marko/encryption-openssl](/docs/packages/encryption-openssl/)). This package ships no entity, so it does not require marko/database; your entity does.
 - **Recovery codes are stored as SHA-256 hashes**, never in plain text. They are single-use secrets you never need to show again, so they need not be reversible.
 - **`twoFactorLastUsedStep`** records the last accepted TOTP time step. A code for that step or an earlier one is rejected, so a code seen over someone's shoulder cannot be replayed.
