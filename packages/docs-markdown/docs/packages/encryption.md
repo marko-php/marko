@@ -138,7 +138,7 @@ Generate a key with: `base64_encode(random_bytes(32))` (use `random_bytes(16)` f
 use Marko\Encryption\Contracts\EncryptorInterface;
 
 public function encrypt(
-    string $value,
+    #[SensitiveParameter] string $value,
     string $aad = '',
 ): string;
 public function decrypt(
@@ -146,6 +146,8 @@ public function decrypt(
     string $aad = '',
 ): string;
 ```
+
+The plaintext `$value` carries `#[SensitiveParameter]`, so it is hidden from stack traces. Attributes are not inherited, so a custom encryptor must repeat it on its own `encrypt()`.
 
 `encrypt()` throws `EncryptionException` on failure. `decrypt()` throws `DecryptionException` for invalid payloads, wrong keys, mismatched associated data, or tampered data.
 

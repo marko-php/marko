@@ -13,6 +13,7 @@ use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Database\Exceptions\EntityException;
+use SensitiveParameter;
 
 readonly class AdminUserProvider implements UserProviderInterface
 {
@@ -48,7 +49,7 @@ readonly class AdminUserProvider implements UserProviderInterface
      * @throws EntityException
      */
     public function retrieveByCredentials(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ?AuthenticatableInterface {
         $email = $credentials['email'] ?? null;
 
@@ -72,7 +73,7 @@ readonly class AdminUserProvider implements UserProviderInterface
 
     public function validateCredentials(
         AuthenticatableInterface $user,
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): bool {
         $password = $this->passwordFrom($credentials);
 
@@ -88,7 +89,7 @@ readonly class AdminUserProvider implements UserProviderInterface
 
     public function rehashPasswordIfNeeded(
         AuthenticatableInterface $user,
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         $password = $this->passwordFrom($credentials);
 
@@ -109,7 +110,7 @@ readonly class AdminUserProvider implements UserProviderInterface
      * @param array<string, mixed> $credentials
      */
     private function passwordFrom(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ?string {
         $password = $credentials['password'] ?? null;
 
