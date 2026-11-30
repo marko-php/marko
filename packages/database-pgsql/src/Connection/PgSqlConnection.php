@@ -26,6 +26,7 @@ use Override;
 use PDO;
 use PDOException;
 use PDOStatement;
+use SensitiveParameter;
 use Throwable;
 
 class PgSqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, TransactionalDdlInterface, ResettableInterface
@@ -99,6 +100,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     protected function createPdo(
         string $dsn,
         string $username,
+        #[SensitiveParameter]
         string $password,
         array $options,
     ): PDO {

@@ -6,6 +6,7 @@ namespace Marko\Authentication\Hashing;
 
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Exceptions\InvalidPasswordException;
+use SensitiveParameter;
 
 class BcryptPasswordHasher implements PasswordHasherInterface
 {
@@ -34,6 +35,7 @@ class BcryptPasswordHasher implements PasswordHasherInterface
      * @throws InvalidPasswordException When the password is longer than 72 bytes or contains a NUL byte
      */
     public function hash(
+        #[SensitiveParameter]
         string $password,
     ): string {
         if (strlen($password) > self::MAX_PASSWORD_BYTES) {
@@ -53,6 +55,7 @@ class BcryptPasswordHasher implements PasswordHasherInterface
      * password costs the same time as checking a real one.
      */
     public function verify(
+        #[SensitiveParameter]
         string $password,
         string $hash,
     ): bool {
@@ -72,12 +75,14 @@ class BcryptPasswordHasher implements PasswordHasherInterface
     }
 
     public function verifyDummy(
+        #[SensitiveParameter]
         string $password,
     ): void {
         password_verify($password, $this->dummyHash());
     }
 
     private function isHashable(
+        #[SensitiveParameter]
         string $password,
     ): bool {
         return strlen($password) <= self::MAX_PASSWORD_BYTES

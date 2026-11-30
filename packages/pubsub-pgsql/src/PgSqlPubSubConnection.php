@@ -10,6 +10,7 @@ use Amp\Postgres\PostgresConfig;
 
 use Amp\Postgres\PostgresConnection;
 use Marko\PubSub\Exceptions\PubSubException;
+use SensitiveParameter;
 
 class PgSqlPubSubConnection
 {
@@ -28,6 +29,7 @@ class PgSqlPubSubConnection
         public readonly string $host = '127.0.0.1',
         public readonly int $port = 5432,
         public readonly ?string $user = null,
+        #[SensitiveParameter]
         public readonly ?string $password = null,
         public readonly ?string $database = null,
         public readonly string $prefix = 'marko_',

@@ -6,6 +6,7 @@ namespace Marko\Webhook\Sending;
 
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\WebhookSecret;
+use SensitiveParameter;
 
 class WebhookSignature
 {
@@ -17,6 +18,7 @@ class WebhookSignature
      */
     public static function sign(
         string $payload,
+        #[SensitiveParameter]
         string $secret,
         int $timestamp,
         string $webhookId,

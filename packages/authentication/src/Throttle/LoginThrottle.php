@@ -13,6 +13,7 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 /**
  * Cache-backed login throttle keyed on the normalised login identifier
@@ -70,6 +71,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function ensureNotLockedOut(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void {
         $lockedUntil = $this->cache()->get($this->key($guard, $credentials, 'lockout'));
@@ -92,6 +94,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function recordFailure(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void {
         $cache = $this->cache();
@@ -123,6 +126,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function clear(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void {
         $this->cache()->deleteMultiple([
@@ -161,6 +165,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     private function key(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
         string $suffix,
     ): string {
@@ -176,6 +181,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      * @param array<string, mixed> $credentials
      */
     private function identifier(
+        #[SensitiveParameter]
         array $credentials,
     ): string {
         $parts = [];

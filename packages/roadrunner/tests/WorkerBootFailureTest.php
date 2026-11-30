@@ -70,4 +70,76 @@ describe('worker.php', function (): void {
             rmdir($fixtureRoot);
         }
     });
+
+    it('writes no call arguments to stderr when the worker fails to boot', function (): void {
+        $fixtureRoot = sys_get_temp_dir() . '/marko-worker-boot-args-' . bin2hex(random_bytes(8));
+        $secret = 'worker-secret-3456';
+
+        mkdir($fixtureRoot . '/vendor', 0755, true);
+        mkdir($fixtureRoot . '/app/failing', 0755, true);
+        mkdir($fixtureRoot . '/modules', 0755, true);
+
+        file_put_contents(
+            $fixtureRoot . '/vendor/autoload.php',
+            "<?php\nrequire " . var_export(monorepoRootPath() . '/vendor/autoload.php', true) . ';' . "\n",
+        );
+        file_put_contents(
+            $fixtureRoot . '/app/failing/composer.json',
+            json_encode([
+                'name' => 'fixture/failing-boot-args',
+                'extra' => ['marko' => ['module' => true]],
+            ], JSON_THROW_ON_ERROR),
+        );
+        file_put_contents(
+            $fixtureRoot . '/app/failing/module.php',
+            "<?php\nif (!function_exists('workerBootFailWith')) {\n"
+                . "    function workerBootFailWith(string \$password): never { throw new \\RuntimeException('boot failed'); }\n}\n"
+                . "return ['boot' => function () { workerBootFailWith(" . var_export($secret, true) . '); }];' . "\n",
+        );
+
+        $environment = array_filter(
+            array_merge($_ENV, ['MARKO_BASE_PATH' => $fixtureRoot]),
+            static fn (string $name): bool => !in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+                && !str_starts_with($name, 'PEST_PARALLEL'),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'zend.exception_ignore_args=0', dirname(__DIR__) . '/worker.php'],
+            [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ],
+            $pipes,
+            null,
+            $environment,
+        );
+
+        try {
+            fclose($pipes[0]);
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+
+            // The frame that took the secret must be in the output, so a missing secret is not vacuous.
+            expect(str_contains($stderr, 'Marko application failed to boot: RuntimeException: boot failed'))
+                ->toBeTrue($stderr)
+                ->and(str_contains($stderr, 'workerBootFailWith('))->toBeTrue($stderr)
+                ->and(str_contains($stderr, substr($secret, 0, 15)))->toBeFalse($stderr)
+                ->and(str_contains($stderr, 'workerBootFailWith()'))->toBeTrue($stderr)
+                ->and($stdout)->toBe('');
+        } finally {
+            unlink($fixtureRoot . '/app/failing/module.php');
+            unlink($fixtureRoot . '/app/failing/composer.json');
+            rmdir($fixtureRoot . '/app/failing');
+            rmdir($fixtureRoot . '/app');
+            unlink($fixtureRoot . '/vendor/autoload.php');
+            rmdir($fixtureRoot . '/vendor');
+            rmdir($fixtureRoot . '/modules');
+            rmdir($fixtureRoot);
+        }
+    });
 });

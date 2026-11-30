@@ -6,6 +6,7 @@ namespace Marko\Authentication\Contracts;
 
 use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
+use SensitiveParameter;
 
 interface UserProviderInterface
 {
@@ -22,6 +23,7 @@ interface UserProviderInterface
      * @param array<string, mixed> $credentials
      */
     public function retrieveByCredentials(
+        #[SensitiveParameter]
         array $credentials,
     ): ?AuthenticatableInterface;
 
@@ -32,6 +34,7 @@ interface UserProviderInterface
      */
     public function validateCredentials(
         AuthenticatableInterface $user,
+        #[SensitiveParameter]
         array $credentials,
     ): bool;
 
@@ -47,6 +50,7 @@ interface UserProviderInterface
      */
     public function rehashPasswordIfNeeded(
         AuthenticatableInterface $user,
+        #[SensitiveParameter]
         array $credentials,
     ): void;
 

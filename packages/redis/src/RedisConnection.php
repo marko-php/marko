@@ -8,6 +8,7 @@ use Marko\Redis\Exceptions\RedisConnectionException;
 use Predis\Client;
 use Predis\ClientInterface;
 use Predis\CommunicationException;
+use SensitiveParameter;
 
 class RedisConnection implements RedisConnectionInterface
 {
@@ -25,6 +26,7 @@ class RedisConnection implements RedisConnectionInterface
     public function __construct(
         public readonly string $host,
         public readonly int $port,
+        #[SensitiveParameter]
         public readonly ?string $password,
         public readonly int $database,
         public readonly string $scheme,

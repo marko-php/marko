@@ -776,7 +776,7 @@ For another store (a database table, say), implement `RestartSignalInterface` yo
 
 ### Failed Job Traces
 
-The `exception` text stored for a failed job holds the exception message and a stack trace in `getTraceAsString()` format, **without call arguments**. Arguments can hold passwords or tokens, and with `zend.exception_ignore_args=Off` (the PHP development default) `getTraceAsString()` would include them, so `FailedJobHandler` builds the trace from file, line, class and function only.
+The `exception` text stored for a failed job holds the exception message and a stack trace in `getTraceAsString()` format, **without call arguments**. Arguments can hold passwords or tokens, and with `zend.exception_ignore_args=Off` (the PHP development default) `getTraceAsString()` would include them, so `FailedJobHandler` builds the trace from file, line, class and function only (through `Marko\Core\Support\TraceRenderer`). In production, also set `zend.exception_ignore_args=1` in `php.ini`.
 
 ### Queue Priority
 

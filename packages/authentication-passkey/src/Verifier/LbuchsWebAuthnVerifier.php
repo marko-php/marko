@@ -17,6 +17,7 @@ use Marko\AuthenticationPasskey\Contracts\PasskeyVerifierInterface;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Event\PasskeyFailureReason;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
+use SensitiveParameter;
 
 /**
  * The default WebAuthn engine, built on lbuchs/webauthn: a dependency-free
@@ -157,6 +158,7 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
      * @return list<array<string, mixed>>
      */
     private function descriptors(
+        #[SensitiveParameter]
         array $credentials,
     ): array {
         return array_map(

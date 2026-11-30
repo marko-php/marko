@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Contracts;
 
+use SensitiveParameter;
+
 interface PasswordHasherInterface
 {
     public function hash(
+        #[SensitiveParameter]
         string $password,
     ): string;
 
     public function verify(
+        #[SensitiveParameter]
         string $password,
         string $hash,
     ): bool;
@@ -27,6 +31,7 @@ interface PasswordHasherInterface
      * accounts exist.
      */
     public function verifyDummy(
+        #[SensitiveParameter]
         string $password,
     ): void;
 }

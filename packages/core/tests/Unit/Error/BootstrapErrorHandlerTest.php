@@ -89,6 +89,45 @@ describe('BootstrapErrorHandler', function (): void {
             ->and($log)->toContain('Stack trace');
     });
 
+    it('logs a bootstrap failure without call arguments', function (): void {
+        $secret = 'bootstrap-secret-9012';
+        $throwWith = function (string $password): never {
+            throw new RuntimeException('connection failed', 0, new LogicException('inner cause'));
+        };
+        $originalArgs = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $throwWith($secret);
+        } catch (RuntimeException $exception) {
+            // captured with call arguments in its trace
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $originalArgs);
+        }
+
+        expect($exception->getTraceAsString())->toContain(substr($secret, 0, 15));
+
+        $handler = new BootstrapErrorHandler(new AppEnvironment([]));
+        $originalLog = ini_get('error_log');
+        $logFile = sys_get_temp_dir() . '/marko-bootstrap-log-' . bin2hex(random_bytes(8));
+        ini_set('error_log', $logFile);
+
+        ob_start();
+        $handler->handle($exception);
+        ob_end_clean();
+        ini_set('error_log', (string) $originalLog);
+
+        $log = (string) file_get_contents($logFile);
+        unlink($logFile);
+
+        expect($log)->not->toContain(substr($secret, 0, 15))
+            ->and($log)->toContain(
+                'RuntimeException: connection failed in ' . $exception->getFile() . ':' . $exception->getLine(),
+            )
+            ->and($log)->toContain('LogicException: inner cause')
+            ->and($log)->toContain('Stack trace');
+    });
+
     it('turns display_errors off outside development when registered', function (): void {
         ini_set('display_errors', '1');
         $handler = new BootstrapErrorHandler(new AppEnvironment([]));

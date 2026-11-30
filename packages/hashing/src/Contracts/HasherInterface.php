@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Marko\Hashing\Contracts;
 
+use SensitiveParameter;
+
 interface HasherInterface
 {
     /**
      * Hash a value using the hasher's algorithm.
      */
     public function hash(
+        #[SensitiveParameter]
         string $value,
     ): string;
 
@@ -17,6 +20,7 @@ interface HasherInterface
      * Verify a value against a hash.
      */
     public function verify(
+        #[SensitiveParameter]
         string $value,
         string $hash,
     ): bool;

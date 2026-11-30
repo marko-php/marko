@@ -26,6 +26,7 @@ use Override;
 use PDO;
 use PDOException;
 use PDOStatement;
+use SensitiveParameter;
 use Throwable;
 
 class MySqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, ResettableInterface
@@ -145,6 +146,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     protected function createPdo(
         string $dsn,
         string $username,
+        #[SensitiveParameter]
         string $password,
         array $options,
     ): PDO {

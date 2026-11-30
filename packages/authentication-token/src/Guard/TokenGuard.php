@@ -20,6 +20,7 @@ use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Routing\Http\Request;
 use Override;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 /**
  * Authenticates each request from its `Authorization: Bearer <token>` header
@@ -127,6 +128,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
      * @throws StatelessGuardException
      */
     public function attempt(
+        #[SensitiveParameter]
         array $credentials,
         bool $remember = false,
     ): bool {

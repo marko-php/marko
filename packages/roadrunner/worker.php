@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Core\Support\TraceRenderer;
 use Marko\Roadrunner\GuardRails\UnsafePackageChecker;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
 use Marko\Roadrunner\Http\Psr7ResponseBridge;
@@ -52,7 +53,8 @@ try {
     // Boot failure must not loop: write the real reason to STDERR (the only
     // stream a worker may write to — STDOUT carries the goridge protocol)
     // and exit non-zero so RoadRunner restarts the worker instead of this
-    // process answering every request with a 500 forever.
+    // process answering every request with a 500 forever. The trace leaves
+    // out call arguments, since they can hold passwords or tokens.
     fwrite(STDERR, sprintf(
         'Marko application failed to boot: %s: %s in %s:%d%s%s' . PHP_EOL,
         $throwable::class,
@@ -60,7 +62,7 @@ try {
         $throwable->getFile(),
         $throwable->getLine(),
         PHP_EOL,
-        $throwable->getTraceAsString(),
+        TraceRenderer::trace($throwable),
     ));
 
     exit(1);

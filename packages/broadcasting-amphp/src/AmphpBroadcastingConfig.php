@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Broadcasting\Amphp;
 
 use Marko\Broadcasting\Amphp\Exceptions\AmphpBroadcastException;
+use SensitiveParameter;
 
 /**
  * Amphp broadcasting settings, built from config/broadcasting-amphp.php by the module.php binding.
@@ -22,6 +23,7 @@ readonly class AmphpBroadcastingConfig
         public string $path = '/stream',
         public string $healthPath = '/health',
         public bool $healthDetail = false,
+        #[SensitiveParameter]
         public string $healthSecret = '',
         public string $publicUrl = 'http://localhost:8085',
         public string $channelPrefix = 'broadcast.',

@@ -10,6 +10,7 @@ use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Connection\AbstractConnection;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Exception\AMQPExceptionInterface;
+use SensitiveParameter;
 
 class RabbitmqConnection
 {
@@ -26,6 +27,7 @@ class RabbitmqConnection
         public readonly string $host = 'localhost',
         public readonly int $port = 5672,
         public readonly string $user = 'guest',
+        #[SensitiveParameter]
         public readonly string $password = 'guest',
         public readonly string $vhost = '/',
         public readonly ?array $tlsOptions = null,

@@ -23,6 +23,7 @@ use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Override;
+use SensitiveParameter;
 
 /**
  * Builds and caches the configured guards.
@@ -238,6 +239,7 @@ class AuthManager implements ResettableInterface
      * @throws AuthException
      */
     public function attempt(
+        #[SensitiveParameter]
         array $credentials,
         bool $remember = false,
     ): bool {

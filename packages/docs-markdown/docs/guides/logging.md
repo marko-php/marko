@@ -217,6 +217,8 @@ Pick handlers by where the app runs, not by what is installed:
 - **Both** --- `LOG_HANDLERS=file,stream` writes every record to each.
 - **RoadRunner** --- `marko/log-stream` must target stderr (the default `LOG_STREAM_TARGET=php://stderr`). Stdout carries RoadRunner's worker protocol.
 
+Marko never writes call arguments into the stack traces it logs. As a second layer, set `zend.exception_ignore_args=1` in your production `php.ini` so PHP does not capture arguments in exceptions at all.
+
 Config is compiled into the [discovery cache](/docs/packages/core/#deploying-to-production), so run `marko discovery:cache` again after changing `LOG_HANDLERS`.
 
 ## Customization

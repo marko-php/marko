@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Log\Formatter;
 
 use DateTimeInterface;
+use Marko\Core\Support\TraceRenderer;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\LogRecord;
 use stdClass;
@@ -112,6 +113,8 @@ readonly class JsonFormatter implements LogFormatterInterface
     }
 
     /**
+     * The trace is rendered without call arguments, since they can hold passwords or tokens.
+     *
      * @return array<string, mixed>|string
      */
     private function normalizeThrowable(
@@ -128,7 +131,7 @@ readonly class JsonFormatter implements LogFormatterInterface
             'code' => $throwable->getCode(),
             'file' => $throwable->getFile(),
             'line' => $throwable->getLine(),
-            'trace' => $throwable->getTraceAsString(),
+            'trace' => TraceRenderer::trace($throwable),
         ];
 
         $previous = $throwable->getPrevious();

@@ -230,7 +230,7 @@ Any other name (for example `staging`) is none of these. Code that should only a
 
 An errors module ([marko/errors-simple](/docs/packages/errors-simple/) or [marko/errors-advanced](/docs/packages/errors-advanced/)) registers its handler from its boot callback, which runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
 
-- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request's `Accept` header asks for JSON. The full exception, stack trace included, goes to `error_log()`.
+- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request's `Accept` header asks for JSON. The full exception, stack trace included, goes to `error_log()`. The trace lists file, line, class and function per frame, without call arguments (rendered by `Marko\Core\Support\TraceRenderer`). In production, also set `zend.exception_ignore_args=1` in `php.ini`.
 - In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped.
 - The process exits with status `255`, so a failed boot in a CLI command or deploy script is still a failure.
 

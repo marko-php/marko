@@ -16,6 +16,7 @@ use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
 use Marko\Webhook\WebhookSecret;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 class WebhookReceiver implements WebhookReceiverInterface
 {
@@ -37,6 +38,7 @@ class WebhookReceiver implements WebhookReceiverInterface
      */
     public function receive(
         Request $request,
+        #[SensitiveParameter]
         string $secret,
     ): array {
         WebhookSecret::assertValid($secret);

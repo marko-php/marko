@@ -2,10 +2,38 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\TraceRenderer;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
+
+const JSON_TRACE_SECRET = 'json-trace-secret-5678';
+
+function jsonTraceThrowWith(
+    string $secret,
+    ?Throwable $previous = null,
+): never {
+    throw new RuntimeException('Boom', 0, $previous);
+}
+
+/**
+ * Builds an exception whose raw trace holds call arguments, whatever php.ini says.
+ */
+function jsonTraceCapture(
+    ?Throwable $previous = null,
+): Throwable {
+    $original = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        jsonTraceThrowWith(JSON_TRACE_SECRET, $previous);
+    } catch (Throwable $throwable) {
+        return $throwable;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $original);
+    }
+}
 
 function jsonRecord(
     array $context = [],
@@ -116,7 +144,30 @@ it('writes an exception as class, message, code, file, line and trace', function
         ->and($written['code'])->toBe(12)
         ->and($written['file'])->toBe($exception->getFile())
         ->and($written['line'])->toBe($exception->getLine())
-        ->and($written['trace'])->toBe($exception->getTraceAsString());
+        ->and($written['trace'])->toBe(TraceRenderer::trace($exception));
+});
+
+it('writes no call arguments in a JSON formatted exception trace', function (): void {
+    $exception = jsonTraceCapture();
+
+    expect($exception->getTraceAsString())->toContain(substr(JSON_TRACE_SECRET, 0, 15));
+
+    $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
+
+    expect($line)->not->toContain(substr(JSON_TRACE_SECRET, 0, 15))
+        ->and(decodeJsonLine($line)['context']['exception']['trace'])->toContain('jsonTraceThrowWith()');
+});
+
+it('writes no call arguments for previous exceptions in a JSON formatted entry', function (): void {
+    $exception = jsonTraceCapture(jsonTraceCapture());
+
+    expect($exception->getPrevious()->getTraceAsString())->toContain(substr(JSON_TRACE_SECRET, 0, 15));
+
+    $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
+
+    expect($line)->not->toContain(substr(JSON_TRACE_SECRET, 0, 15))
+        ->and(decodeJsonLine($line)['context']['exception']['previous']['trace'])
+        ->toContain('jsonTraceThrowWith()');
 });
 
 it('includes the previous exception chain', function (): void {

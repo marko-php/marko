@@ -12,6 +12,7 @@ use Marko\Authentication\Exceptions\TooManyPasswordConfirmationAttemptsException
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 /**
  * Stamps the session with the confirmation time from the clock.
@@ -32,6 +33,7 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
 
     public function confirm(
         AuthenticatableInterface $user,
+        #[SensitiveParameter]
         string $password,
     ): bool {
         $throttleKey = $this->throttleKey($user);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationTwoFactor\Contracts;
 
+use SensitiveParameter;
+
 /**
  * Time-based one-time passwords (RFC 6238): 6 digits, 30-second steps.
  */
@@ -22,6 +24,7 @@ interface TotpInterface
      * @return int|null The accepted time step, to store as the new last used step, or null when the code is wrong
      */
     public function verify(
+        #[SensitiveParameter]
         string $secret,
         string $code,
         ?int $lastUsedStep,
@@ -34,6 +37,7 @@ interface TotpInterface
      * @param string $issuer The app name shown in the app
      */
     public function provisioningUri(
+        #[SensitiveParameter]
         string $secret,
         string $label,
         string $issuer,

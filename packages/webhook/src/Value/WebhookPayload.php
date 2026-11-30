@@ -6,6 +6,7 @@ namespace Marko\Webhook\Value;
 
 use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
 use Random\RandomException;
+use SensitiveParameter;
 
 readonly class WebhookPayload
 {
@@ -25,6 +26,7 @@ readonly class WebhookPayload
         public string $url,
         public string $event,
         public array $data,
+        #[SensitiveParameter]
         public string $secret,
         ?string $id = null,
     ) {

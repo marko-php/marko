@@ -191,7 +191,7 @@ Set `LOG_FORMATTER=json` to write each record as one JSON object per line, for l
 {"datetime":"2026-01-21T10:30:45.000+00:00","level":"error","channel":"app","message":"Payment failed for order 42","context":{"order_id":42}}
 ```
 
-`JsonFormatter` applies the same `redact_keys` as `LineFormatter`, then makes every context value encodable instead of failing: an object becomes its class name, or its `__toString()` value when it defines one. An exception becomes `class`, `message`, `code`, `file`, `line`, `trace` and `previous`. Arrays deeper than 10 levels (including recursive ones) are cut off with `[max depth reached]`, invalid UTF-8 is replaced with U+FFFD, `INF`/`NAN` become strings and resources become their type. JSON escapes newlines, control characters and U+2028/U+2029, so a record is always one line.
+`JsonFormatter` applies the same `redact_keys` as `LineFormatter`, then makes every context value encodable instead of failing: an object becomes its class name, or its `__toString()` value when it defines one. An exception becomes `class`, `message`, `code`, `file`, `line`, `trace` and `previous`. The `trace` field lists file, line, class and function for each frame, never call arguments, which can hold passwords or tokens (it is built by `Marko\Core\Support\TraceRenderer`). Arrays deeper than 10 levels (including recursive ones) are cut off with `[max depth reached]`, invalid UTF-8 is replaced with U+FFFD, `INF`/`NAN` become strings and resources become their type. JSON escapes newlines, control characters and U+2028/U+2029, so a record is always one line.
 
 ### Custom Formatters
 

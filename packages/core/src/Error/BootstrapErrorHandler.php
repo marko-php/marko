@@ -6,6 +6,7 @@ namespace Marko\Core\Error;
 
 use Closure;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Support\TraceRenderer;
 use Throwable;
 
 /**
@@ -19,7 +20,8 @@ use Throwable;
  * Outside development (an unset environment counts as production) it answers
  * with a generic 500 and no details, turns display_errors off, and writes the
  * full exception to error_log(). In development it shows the exception's
- * class and message, escaped.
+ * class and message, escaped. The logged trace leaves out call arguments,
+ * since they can hold passwords or tokens (see TraceRenderer).
  *
  * The environment is resolved when an exception is handled, so a value set by
  * the .env file is honoured once it has been loaded.
@@ -118,7 +120,7 @@ class BootstrapErrorHandler
     public function handle(
         Throwable $throwable,
     ): void {
-        error_log('Uncaught exception during application boot: ' . $throwable);
+        error_log('Uncaught exception during application boot: ' . TraceRenderer::describe($throwable));
 
         $development = $this->appEnvironment->isDevelopment();
         $json = $this->acceptsJson();

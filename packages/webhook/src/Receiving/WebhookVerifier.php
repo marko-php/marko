@@ -7,6 +7,7 @@ namespace Marko\Webhook\Receiving;
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\WebhookSecret;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 class WebhookVerifier
 {
@@ -23,6 +24,7 @@ class WebhookVerifier
         string $body,
         string $timestamp,
         string $signature,
+        #[SensitiveParameter]
         string $secret,
         int $tolerance,
         string $webhookId,

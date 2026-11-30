@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authentication\Contracts;
 
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use SensitiveParameter;
 
 /**
  * Limits password guessing against one account from one client.
@@ -24,6 +25,7 @@ interface LoginThrottleInterface
      */
     public function ensureNotLockedOut(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void;
 
@@ -34,6 +36,7 @@ interface LoginThrottleInterface
      */
     public function recordFailure(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void;
 
@@ -44,6 +47,7 @@ interface LoginThrottleInterface
      */
     public function clear(
         string $guard,
+        #[SensitiveParameter]
         array $credentials,
     ): void;
 }

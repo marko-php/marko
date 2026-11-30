@@ -6,6 +6,7 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Support\TraceRenderer;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\ContainerAwareJobInterface;
@@ -251,6 +252,35 @@ describe('FailedJobHandler', function (): void {
             ->and($stored->failedAt->format('Y-m-d H:i:s'))->toBe('2026-10-31 09:30:00')
             ->and(unserialize(createFailedJobHandlerEnvelope()->verifyAndUnwrap($stored->payload)))
             ->toBeInstanceOf(HandlerFailableJob::class);
+    });
+
+    it('keeps failed job traces free of call arguments through the shared renderer', function (): void {
+        $secret = 'failed-job-secret-7890';
+        $throwWith = function (string $password): never {
+            throw new RuntimeException('boom');
+        };
+        $originalArgs = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $throwWith($secret);
+        } catch (RuntimeException $exception) {
+            // captured with call arguments in its trace
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $originalArgs);
+        }
+
+        expect($exception->getTraceAsString())->toContain(substr($secret, 0, 15));
+
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+        $job = new HandlerFailableJob();
+        $job->setId('job-trace');
+
+        $handler->handle($job, 'default', $exception);
+
+        $stored = $repository->find('job-trace');
+
+        expect($stored->exception)->toBe("boom\n" . TraceRenderer::trace($exception))
+            ->and($stored->exception)->not->toContain(substr($secret, 0, 15));
     });
 
     it('dispatches JobFailedEvent with the job, its class and id, the queue and the exception', function (): void {

@@ -6,6 +6,7 @@ namespace Marko\Hashing\Hash;
 
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Exceptions\InvalidHasherConfigException;
+use SensitiveParameter;
 
 readonly class Argon2Hasher implements HasherInterface
 {
@@ -34,6 +35,7 @@ readonly class Argon2Hasher implements HasherInterface
     }
 
     public function hash(
+        #[SensitiveParameter]
         string $value,
     ): string {
         return password_hash($value, PASSWORD_ARGON2ID, [
@@ -44,6 +46,7 @@ readonly class Argon2Hasher implements HasherInterface
     }
 
     public function verify(
+        #[SensitiveParameter]
         string $value,
         string $hash,
     ): bool {
