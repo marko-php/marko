@@ -31,7 +31,7 @@ return [
     'smtp' => [
         'host' => Env::string('MAIL_HOST', 'localhost'),
         'port' => Env::int('MAIL_PORT', 587, min: 1, max: 65535),
-        'encryption' => Env::nullableString('MAIL_ENCRYPTION', 'tls'),
+        'encryption' => Env::string('MAIL_ENCRYPTION', 'tls'),
         'username' => Env::nullableString('MAIL_USERNAME'),
         'password' => Env::nullableString('MAIL_PASSWORD'),
         'auth_mode' => 'login', // 'login' or 'plain'
@@ -44,11 +44,11 @@ return [
 |---|---|---|
 | `host` | `localhost` | SMTP server hostname |
 | `port` | `587` | SMTP server port |
-| `encryption` | `tls` | Encryption method --- `tls` (STARTTLS), `ssl` (implicit TLS), or `null` for none |
+| `encryption` | `tls` | Encryption method --- exactly `tls` (STARTTLS), `ssl` (implicit TLS), or `none` for plaintext. Any letter case is accepted (`TLS`, `Tls`, `tls`); any other value, including `null`, throws a `MailException` |
 | `username` | `null` | SMTP authentication username |
 | `password` | `null` | SMTP authentication password |
-| `auth_mode` | `login` | Authentication mode --- `login` or `plain` |
-| `timeout` | `30` | Connection timeout in seconds |
+| `auth_mode` | `login` | Authentication mode --- `login` or `plain` (any case). An unknown mode throws a `MailException` |
+| `timeout` | `30` | Timeout in seconds for connecting and for each read. A stalled server, an over-long reply line or an endless multi-line reply throws a `TransportException` and closes the socket |
 
 ### Choosing `tls` or `ssl`
 
@@ -58,6 +58,10 @@ The two encryption modes match the two ways mail servers offer TLS, so pick the 
 - **`ssl`** (implicit TLS, usually port `465`) negotiates TLS as soon as the connection opens, before the server's greeting. No `STARTTLS` is sent.
 
 Using `ssl` against a STARTTLS port, or `tls` against an implicit-TLS port, fails with a [`TransportException`](#connection-and-tls-errors) whose reason names the handshake error.
+
+### Upgrade note
+
+`encryption` must now be `ssl`, `tls` or `none` (in any letter case). Other values (`starttls`, `smtps`, an empty string, `null`, `true`) used to connect in plaintext and still authenticate; they now throw a `MailException` at boot. Use `none` for plaintext. An unknown `auth_mode` also throws instead of skipping authentication.
 
 ## Usage
 
@@ -147,7 +151,7 @@ Low-level SMTP protocol transport --- manages the socket connection, TLS negotia
 
 | Method | Description |
 |---|---|
-| `connect(string $host, int $port, ?string $encryption = null): void` | Open a socket connection to the SMTP server |
+| `connect(string $host, int $port, ?string $encryption = null, int $timeout = 30): void` | Open a socket connection to the SMTP server; `$timeout` (seconds) applies to the connection and to every read |
 | `ehlo(string $hostname): array` | Send the EHLO greeting and return server capabilities |
 | `startTls(): void` | Upgrade the connection to TLS encryption |
 | `authenticate(string $username, string $password, string $mode = 'LOGIN'): void` | Authenticate with the server using LOGIN or PLAIN |
@@ -179,8 +183,8 @@ Reads SMTP settings from the `smtp` key in `config/mail.php` via `MailConfig`. T
 |---|---|---|
 | `host(): string` | Yes | SMTP server hostname --- throws if missing |
 | `port(): int` | Yes | SMTP server port --- throws if missing |
-| `encryption(): string` | Yes | Encryption method (`'tls'`, `'ssl'`, or `'none'`) --- throws if missing |
-| `timeout(): int` | Yes | Connection timeout in seconds --- throws if missing |
+| `encryption(): string` | Yes | Encryption method (`'tls'`, `'ssl'`, or `'none'`) --- throws if missing or any other value |
+| `timeout(): int` | Yes | Connection and read timeout in seconds --- throws if missing |
 | `authMode(): string` | Yes | Authentication mode (`'login'` or `'plain'`) --- throws if missing |
 | `username(): ?string` | No | Authentication username; `null` for no-auth SMTP |
 | `password(): ?string` | No | Authentication password; `null` for no-auth SMTP |

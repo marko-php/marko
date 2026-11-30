@@ -247,4 +247,60 @@ describe('RabbitmqConnection', function (): void {
             ->and($options['ssl'])->toHaveKey('verify_peer')
             ->and($options['ssl']['verify_peer'])->toBeTrue();
     });
+
+    it(
+        'builds a TLS context with verification defaults for any non-null tls config, keeping explicitly configured options',
+        function (array $tlsOptions, array $expected): void {
+            $connection = new class ($tlsOptions) extends RabbitmqConnection
+            {
+                public function __construct(
+                    array $tlsOptions,
+                ) {
+                    parent::__construct(
+                        port: 5671,
+                        tlsOptions: $tlsOptions,
+                    );
+                }
+
+                /**
+                 * @return resource|null
+                 */
+                public function exposeSslContext()
+                {
+                    return $this->buildSslContext();
+                }
+            };
+
+            $context = $connection->exposeSslContext();
+
+            expect($context)->not->toBeNull();
+
+            $options = stream_context_get_options($context);
+
+            expect($options)->toHaveKey('ssl')
+                ->and($options['ssl'])->toBe($expected);
+        },
+    )->with([
+        'empty tls config' => [
+            [],
+            [
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'crypto_method' => STREAM_CRYPTO_METHOD_TLS_CLIENT,
+            ],
+        ],
+        'partial tls config' => [
+            [
+                'cafile' => '/path/ca.pem',
+                'verify_peer' => false,
+                'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT,
+            ],
+            [
+                'cafile' => '/path/ca.pem',
+                'verify_peer' => false,
+                'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT,
+                'verify_peer_name' => true,
+            ],
+        ],
+    ]);
 });

@@ -9,10 +9,18 @@ use Marko\Mail\Exception\TransportException;
 
 class StreamSocket implements SocketInterface
 {
+    /** RFC 5321 4.5.3.1.5 allows 512 octets (CRLF included) per reply line; 1000 is a generous bound */
+    protected const int MAX_LINE_LENGTH = 1000;
+
+    /** Generous cap on the lines of one (multi-line) reply, far above any real EHLO answer */
+    protected const int MAX_REPLY_LINES = 100;
+
     /** @var resource|null */
     protected mixed $stream = null;
 
     protected ?string $host = null;
+
+    protected int $timeout = 30;
 
     public bool $connected {
         get => $this->stream !== null;
@@ -56,10 +64,20 @@ class StreamSocket implements SocketInterface
             throw TransportException::connectionFailed($host, $port, $errstr !== '' ? $errstr : $reason);
         }
 
+        stream_set_timeout($stream, $timeout);
+
         $this->stream = $stream;
         $this->host = $host;
+        $this->timeout = $timeout;
     }
 
+    /**
+     * Reads one (possibly multi-line) SMTP reply. Each read waits at most the timeout passed to
+     * connect(), each line is capped at MAX_LINE_LENGTH bytes and a reply at MAX_REPLY_LINES lines.
+     * On a timeout or an oversized reply the socket is closed before the exception is thrown.
+     *
+     * @throws TransportException
+     */
     public function read(): string
     {
         if ($this->stream === null) {
@@ -67,12 +85,30 @@ class StreamSocket implements SocketInterface
         }
 
         $response = '';
+        $lineCount = 0;
 
         while (true) {
-            $line = fgets($this->stream);
+            $line = fgets($this->stream, self::MAX_LINE_LENGTH + 1);
+
+            // fgets() can return the partial bytes read before a stall, so check after every read
+            if (stream_get_meta_data($this->stream)['timed_out']) {
+                throw TransportException::readTimedOut($this->closeAndGetHost(), $this->timeout);
+            }
 
             if ($line === false) {
                 break;
+            }
+
+            // A full-size chunk with no line ending means the line is longer than the cap
+            if (
+                strlen($line) === self::MAX_LINE_LENGTH
+                && !str_ends_with($line, "\n")
+            ) {
+                throw TransportException::replyTooLong($this->closeAndGetHost(), self::MAX_LINE_LENGTH);
+            }
+
+            if (++$lineCount > self::MAX_REPLY_LINES) {
+                throw TransportException::tooManyReplyLines($this->closeAndGetHost(), self::MAX_REPLY_LINES);
             }
 
             $response .= $line;
@@ -92,6 +128,17 @@ class StreamSocket implements SocketInterface
         }
 
         return rtrim($response, "\r\n");
+    }
+
+    /**
+     * Closes the connection after a failed read and returns the host it was connected to.
+     */
+    private function closeAndGetHost(): string
+    {
+        $host = $this->host ?? 'unknown host';
+        $this->close();
+
+        return $host;
     }
 
     public function write(

@@ -19,7 +19,8 @@ class RabbitmqConnection
     private ?AMQPChannel $channel = null;
 
     /**
-     * @param array<string, mixed>|null $tlsOptions
+     * @param array<string, mixed>|null $tlsOptions SSL context options; any array, even [], means TLS with peer
+     *                                              verification, null means plain TCP
      *
      * @throws RabbitmqException
      */
@@ -94,6 +95,10 @@ class RabbitmqConnection
     /**
      * Build an SSL stream context from TLS options.
      *
+     * Any tls array, even an empty one, means TLS: verify_peer, verify_peer_name
+     * and an explicit crypto method are defaulted, and explicitly configured
+     * options win. A null tls config means plain TCP (no context).
+     *
      * @return resource|null
      */
     protected function buildSslContext()
@@ -104,7 +109,13 @@ class RabbitmqConnection
 
         $context = stream_context_create();
 
-        foreach ($this->tlsOptions as $key => $value) {
+        $sslOptions = $this->tlsOptions + [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+            'crypto_method' => STREAM_CRYPTO_METHOD_TLS_CLIENT,
+        ];
+
+        foreach ($sslOptions as $key => $value) {
             stream_context_set_option($context, 'ssl', $key, $value);
         }
 

@@ -119,6 +119,8 @@ test('SmtpMailerFactory creates configured mailer', function (): void {
             'host' => 'smtp.factory.test',
             'port' => 587,
             'encryption' => 'tls',
+            'timeout' => 30,
+            'auth_mode' => 'login',
         ],
     ]);
 

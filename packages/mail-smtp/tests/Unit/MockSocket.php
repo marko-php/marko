@@ -19,6 +19,10 @@ class MockSocket implements SocketInterface
 
     public private(set) string $host = '';
 
+    public private(set) ?string $encryption = null;
+
+    public private(set) ?int $timeout = null;
+
     public function __construct(
         private readonly array $responses,
         private readonly bool $tlsSuccess = true,
@@ -31,6 +35,8 @@ class MockSocket implements SocketInterface
         int $timeout = 30,
     ): void {
         $this->host = $host;
+        $this->encryption = $encryption;
+        $this->timeout = $timeout;
         $this->connected = true;
     }
 

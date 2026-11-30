@@ -21,9 +21,10 @@ class SmtpTransport
         string $host,
         int $port,
         ?string $encryption = null,
+        int $timeout = 30,
     ): void {
         $this->host = $host;
-        $this->socket->connect($host, $port, $encryption);
+        $this->socket->connect($host, $port, $encryption, $timeout);
         $this->socket->read();
     }
 
@@ -62,13 +63,12 @@ class SmtpTransport
         string $mode = 'LOGIN',
     ): void {
         $this->username = $username;
-        $normalizedMode = strtoupper($mode);
 
-        if ($normalizedMode === 'LOGIN') {
-            $this->authenticateLogin($username, $password);
-        } elseif ($normalizedMode === 'PLAIN') {
-            $this->authenticatePlain($username, $password);
-        }
+        match (strtoupper($mode)) {
+            'LOGIN' => $this->authenticateLogin($username, $password),
+            'PLAIN' => $this->authenticatePlain($username, $password),
+            default => throw TransportException::unknownAuthMode($mode),
+        };
     }
 
     /**
