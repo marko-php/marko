@@ -941,9 +941,12 @@ To completely replace a vendor's controller, use `#[Preference]` on your control
 | Scenario                                 | Result                           |
 |------------------------------------------|----------------------------------|
 | Method not overridden                    | Parent's route attribute applies |
-| Method overridden with route attribute   | Your route attribute applies     |
+| Method overridden with route attribute   | Your route attribute applies, and the parent action's `#[Middleware]`, route-attribute `middleware:` and `#[WithoutMiddleware]` are kept. Remove one with `#[WithoutMiddleware]` on the override |
+| Method overridden with `#[InheritRoute]` | Parent's route (path, name, prefix) applies; class-level middleware and exclusions of the child and its ancestors, the parent action's method-level middleware and the override's own `#[Middleware]`/`#[WithoutMiddleware]` apply |
 | Method overridden with `#[DisableRoute]` | Route is intentionally removed   |
 | Method overridden with no attribute      | **ERROR** - ambiguous intent     |
+
+Method-level middleware is collected across the class hierarchy, like class-level middleware.
 
 ### Disabling Routes
 
@@ -1119,6 +1122,7 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[Preference]`           | Class        | Replaces another class globally           |
 | `#[Get]`, `#[Post]`, etc. | Method       | Defines HTTP route                        |
 | `#[Middleware]`           | Method/Class | Applies middleware                        |
+| `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method |
 | `#[DisableRoute]`         | Method       | Explicitly removes inherited route        |
 | `#[RoutePrefix]`          | Class        | Prefixes route paths and names            |
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware          |

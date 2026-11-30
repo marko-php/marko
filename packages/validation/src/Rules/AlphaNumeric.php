@@ -24,7 +24,7 @@ class AlphaNumeric implements RuleInterface
             return false;
         }
 
-        return preg_match('/^[\pL\pM\pN]+$/u', $value) === 1;
+        return preg_match('/^[\pL\pM\pN]+$/Du', $value) === 1;
     }
 
     public function message(

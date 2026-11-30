@@ -31,7 +31,10 @@ return [
         'max_width' => 16384,          // pixels
         'max_height' => 16384,         // pixels
         'max_pixels' => 50_000_000,    // width x height (50 megapixels)
+        'max_frames' => 100,           // animated images with more frames are rejected before decoding
         'memory_bytes' => 268_435_456, // 256 MiB of pixel cache before spilling to disk
+        'map_bytes' => 536_870_912,    // 512 MiB of memory-mapped pixel cache
+        'disk_bytes' => 1_073_741_824, // 1 GiB of on-disk pixel cache
         'time_seconds' => 60,
     ],
 ];
@@ -41,6 +44,10 @@ return [
 
 The `limits` are applied with `Imagick::setResourceLimit()` before every read. ImageMagick resource limits are process-wide, so they also affect any other Imagick code running in the same PHP process.
 
+`max_frames` caps the number of frames in an animated image (GIF, WEBP). An animation within the upload size limit can still hold many large frames, and ImageMagick keeps every frame in its pixel cache, so images with more frames than `max_frames` are rejected with an `ImagickProcessingException` before they are decoded. Applications that process long animations must raise `max_frames`.
+
+`memory_bytes`, `map_bytes` and `disk_bytes` bound the pixel cache: memory first, then memory-mapped files, then temporary files on disk. `map_bytes` and `disk_bytes` are finite by default so a single upload cannot spill an unbounded pixel cache to the temp directory. Raise them if legitimate images fail with an ImageMagick resource-limit error.
+
 ## Security
 
 ImageMagick ships coders for SVG, MVG, MSL, PostScript, PDF, `url:`, `text:` and more --- several of which can fetch URLs, read local files or invoke Ghostscript. `ImagickImageProcessor` never lets ImageMagick choose the coder for an input file. Before ImageMagick touches a file, every processing method:
@@ -49,7 +56,8 @@ ImageMagick ships coders for SVG, MVG, MSL, PostScript, PDF, `url:`, `text:` and
 2. Detects the format from the file's magic bytes with `ImageFormatSniffer`. SVG, MVG, MSL, PostScript, PDF and any other non-raster content throw `ImageFormatException`, whatever the file extension.
 3. Checks the detected format against `allowed_raster_formats` (throws `ImagickProcessingException`).
 4. Checks the header dimensions against `max_width`, `max_height` and `max_pixels` (throws `ImagickProcessingException`), so decompression bombs are refused before decoding.
-5. Reads the file with an explicit coder prefix (for example `PNG:/real/path.png`), so ImageMagick decodes it with the detected raster coder only.
+5. Checks the number of frames against `max_frames` (throws `ImagickProcessingException`), so animated images with too many frames are refused before decoding.
+6. Reads the file with an explicit coder prefix (for example `PNG:/real/path.png`), so ImageMagick decodes it with the detected raster coder only.
 
 ### Recommended policy.xml
 

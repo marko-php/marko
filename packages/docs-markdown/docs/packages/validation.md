@@ -409,6 +409,7 @@ A few rules govern expansion:
 - **Missing or empty parents expand to nothing.** When `items` is absent, `null`, `''` or `[]`, `items.*.name` checks nothing and reports no errors. To require at least one item, put `required|array` or `array|min:1` on the parent (`items`).
 - **A non-array where a list is expected fails loudly.** When a `*` meets any other value (a string, a number, a single uploaded file), the validator reports `The items field must be an array to apply the items.*.name rules.` under the path it reached. A wildcard rule never passes silently because the data has the wrong shape.
 - **`*` is always a wildcard.** A rules key cannot address a literal `*` array key.
+- **Keys a path cannot address fail loudly.** An array key that contains a dot, or is exactly `*`, cannot be reached by a field path. The parent field gets one error (`The tags field contains a key that cannot be validated.`) and the other elements are still validated.
 - **Rule strings are parsed up front.** An unknown rule under a wildcard key throws `InvalidArgumentException` even when the parent is empty.
 
 ### Cross-Field Rules Inside Rows
