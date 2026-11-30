@@ -99,12 +99,43 @@ readonly class TokenManager
         return new NewAccessToken($saved, $rawToken);
     }
 
+    /**
+     * Revokes any token by id, whoever owns it. Meant for administrative use.
+     * For a user-facing endpoint, use revokeTokenFor() so a user can only
+     * revoke their own tokens.
+     */
     public function revokeToken(
         int $tokenId,
     ): void {
         $this->repository->revoke($tokenId);
 
         $this->eventDispatcher?->dispatch(new TokenRevokedEvent($tokenId));
+    }
+
+    /**
+     * Revokes the token only when it belongs to $user. Returns false, and
+     * revokes and dispatches nothing, when the token is someone else's or does
+     * not exist.
+     */
+    public function revokeTokenFor(
+        AuthenticatableInterface $user,
+        int $tokenId,
+    ): bool {
+        $token = $this->repository->find($tokenId);
+
+        if (
+            $token === null
+            || $token->tokenableType !== $user::class
+            || (string) $token->tokenableId !== (string) $user->getAuthIdentifier()
+        ) {
+            return false;
+        }
+
+        $this->repository->revoke($tokenId);
+
+        $this->eventDispatcher?->dispatch(new TokenRevokedEvent($tokenId));
+
+        return true;
     }
 
     public function revokeAllTokens(

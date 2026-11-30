@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\DevAi\Skills;
 
 use Marko\CodeIndexer\Module\ModuleWalker;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\DevAi\Exceptions\DevAiInstallException;
+use Marko\DevAi\Guidelines\PackageAllowlist;
 use Marko\DevAi\ValueObject\SkillBundle;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -37,18 +40,27 @@ class SkillsDistributor
 
     private readonly string $projectRoot;
 
+    private readonly PackageAllowlist $allowlist;
+
     public function __construct(
         private ModuleWalker $walker,
         ?string $projectRoot = null,
+        ?ConfigRepositoryInterface $config = null,
     ) {
+        $this->allowlist = new PackageAllowlist($config);
         // Default: devai lives at <projectRoot>/packages/devai/ (monorepo)
         // or <projectRoot>/vendor/marko/devai/ (external) — walk up to find project root
         $this->projectRoot = $projectRoot ?? dirname(__DIR__, 4);
     }
 
-    /** @return list<SkillBundle> */
+    /**
+     * @return list<SkillBundle>
+     * @throws DevAiInstallException when devai.guidelines.allow_packages is neither null nor a list of package names
+     */
     public function collect(): array
     {
+        $this->allowlist->assertValid();
+
         $bundles = [];
         $seenSkillNames = [];
 
@@ -63,6 +75,10 @@ class SkillsDistributor
         }
 
         foreach ($this->walker->walk() as $module) {
+            if (!$this->allowlist->allows($module->name)) {
+                continue;
+            }
+
             $skillsDir = $module->path . self::MODULE_SKILLS_REL_PATH;
             if (is_dir($skillsDir)) {
                 foreach ($this->collectFromDir($skillsDir, $module->name, $seenSkillNames) as $b) {
@@ -235,6 +251,13 @@ class SkillsDistributor
             }
 
             $skillMdPath = $skillDir . '/SKILL.md';
+            if (
+                is_link($skillDir)
+                || is_link($skillMdPath)
+            ) {
+                $this->warnings[] = "Skill '$skillName' from $packageName has a symlinked skill directory or SKILL.md (skipped). A skill must be real files inside its package.";
+                continue;
+            }
             if (!is_file($skillMdPath)) {
                 $this->warnings[] = "Skill '$skillName' from $packageName has no SKILL.md (skipped). Every skill directory must contain a SKILL.md.";
                 continue;
@@ -314,7 +337,10 @@ class SkillsDistributor
             new RecursiveDirectoryIterator($skillDir, RecursiveDirectoryIterator::SKIP_DOTS),
         );
         foreach ($iter as $file) {
-            if (!$file->isFile()) {
+            if (
+                $file->isLink()
+                || !$file->isFile()
+            ) {
                 continue;
             }
             $relative = $skillName . '/' . substr($file->getPathname(), strlen($skillDir) + 1);

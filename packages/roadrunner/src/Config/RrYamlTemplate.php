@@ -27,6 +27,7 @@ class RrYamlTemplate
 
     public static function render(
         string $basePath,
+        int $maxRequestSize,
     ): string {
         $maxJobs = self::MAX_JOBS;
         $maxWorkerMemory = self::MAX_WORKER_MEMORY_MB;
@@ -42,6 +43,9 @@ class RrYamlTemplate
 
         http:
           address: 0.0.0.0:8080
+          # Largest request body RoadRunner accepts, in MB. Larger bodies are
+          # rejected before they reach a PHP worker. Raise it for upload endpoints.
+          max_request_size: $maxRequestSize
           static:
             dir: public
             forbid:

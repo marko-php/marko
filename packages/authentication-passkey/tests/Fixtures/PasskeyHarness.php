@@ -223,6 +223,7 @@ class PasskeyHarness
             passkeyCredentialRepository: $this->repository,
             passkeyChallengeStore: $this->challengeStore(),
             clientDataVerifier: new ClientDataVerifier($this->config()),
+            passwordConfirmation: $this->passwordConfirmation,
             eventDispatcher: $this->eventDispatcher,
             clock: $this->clock,
         );
@@ -280,6 +281,7 @@ class PasskeyHarness
         string $name = 'Laptop',
     ): PasskeyCredential {
         $this->guard()->login($user);
+        $this->passwordConfirmation()->markConfirmed();
         $options = $this->registration()->creationOptions(
             'user' . $user->getAuthIdentifier() . '@example.com',
             'User',

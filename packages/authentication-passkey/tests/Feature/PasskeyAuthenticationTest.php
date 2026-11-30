@@ -12,9 +12,14 @@ use Marko\AuthenticationPasskey\Event\PasskeyLoginFailedEvent;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyAuthenticationFailedException;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\AuthenticationPasskey\Exceptions\TooManyPasskeyAttemptsException;
+use Marko\AuthenticationPasskey\Repository\PasskeyCredentialRepository;
 use Marko\AuthenticationPasskey\Tests\Fixtures\AlwaysRequiredChallenge;
+use Marko\AuthenticationPasskey\Tests\Fixtures\ConcurrentUsePasskeyCredentialRepository;
 use Marko\AuthenticationPasskey\Tests\Fixtures\PasskeyHarness;
+use Marko\AuthenticationPasskey\Tests\Fixtures\ReplicaPasskeyConnection;
 use Marko\AuthenticationPasskey\Tests\Fixtures\SoftwareAuthenticator;
+use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Testing\Fake\FakeGuard;
 
 /**
@@ -56,7 +61,7 @@ it('signs the owner in with a discoverable passkey and empty allow list', functi
         $this->authenticator->assert(PasskeyHarness::challengeOf($options), PasskeyUserEntity::handleFor('users', 7)),
     );
 
-    expect($options['allowCredentials'])->toBe([])
+    expect($options['allowCredentials'])->toBeEmpty()
         ->and($user)->toBe($this->harness->ada)
         ->and($this->harness->guard()->user())->toBe($this->harness->ada)
         ->and($this->harness->eventDispatcher->dispatched(LoginEvent::class))->toHaveCount(1);
@@ -142,8 +147,8 @@ it('rejects a replayed response because its challenge was already used', functio
     $this->harness->guard()->logout();
 
     expect(fn () => $this->harness->authentication()->authenticate($response))
-        ->toThrow(PasskeyAuthenticationFailedException::class);
-    expect($this->harness->eventDispatcher->dispatched(PasskeyLoginFailedEvent::class)[0]->reason)
+        ->toThrow(PasskeyAuthenticationFailedException::class)
+        ->and($this->harness->eventDispatcher->dispatched(PasskeyLoginFailedEvent::class)[0]->reason)
         ->toBe(PasskeyFailureReason::ChallengeMismatch);
 });
 
@@ -279,7 +284,7 @@ it('confirms the signed-in user without logging in again', function (): void {
     );
 
     expect($this->harness->passwordConfirmation()->isRecentlyConfirmed())->toBeTrue()
-        ->and($this->harness->eventDispatcher->dispatched(LoginEvent::class))->toBe([]);
+        ->and($this->harness->eventDispatcher->dispatched(LoginEvent::class))->toBeEmpty();
 });
 
 it('refuses to confirm with another user\'s passkey', function (): void {
@@ -288,8 +293,58 @@ it('refuses to confirm with another user\'s passkey', function (): void {
 
     expect(fn () => $this->harness->authentication()->confirm(
         $this->authenticator->assert(PasskeyHarness::challengeOf($options), null),
-    ))->toThrow(PasskeyAuthenticationFailedException::class);
-    expect($this->harness->passwordConfirmation()->isRecentlyConfirmed())->toBeFalse();
+    ))->toThrow(PasskeyAuthenticationFailedException::class)
+        ->and($this->harness->passwordConfirmation()->isRecentlyConfirmed())->toBeFalse();
+});
+
+it('refuses sign-in with a passkey that only a stale replica still returns', function (): void {
+    $metadataFactory = new EntityMetadataFactory();
+    $this->harness->repository = new PasskeyCredentialRepository(
+        connection: new ReplicaPasskeyConnection(replica: $this->harness->connection),
+        metadataFactory: $metadataFactory,
+        hydrator: new EntityHydrator($metadataFactory),
+        clock: $this->harness->clock,
+    );
+
+    expect(passkeySignIn($this->harness, $this->authenticator))
+        ->toBe(PasskeyFailureReason::UnknownCredential)
+        ->and($this->harness->guard()->check())->toBeFalse();
+});
+
+function concurrentUseHarness(
+    PasskeyHarness $harness,
+): void {
+    $metadataFactory = new EntityMetadataFactory();
+    $harness->repository = new ConcurrentUsePasskeyCredentialRepository(
+        connection: $harness->connection,
+        metadataFactory: $metadataFactory,
+        hydrator: new EntityHydrator($metadataFactory),
+        clock: $harness->clock,
+    );
+}
+
+it('fails the sign-in when another sign-in changed the sign count first', function (): void {
+    concurrentUseHarness($this->harness);
+    $this->harness->eventDispatcher->clear();
+    $this->harness->session->remove(PasswordConfirmationInterface::SESSION_KEY);
+
+    expect(passkeySignIn($this->harness, $this->authenticator))
+        ->toBe(PasskeyFailureReason::SignCountRegressed)
+        ->and($this->harness->guard()->check())->toBeFalse()
+        ->and($this->harness->passwordConfirmation()->isRecentlyConfirmed())->toBeFalse()
+        ->and($this->harness->eventDispatcher->dispatched(PasskeyLoginFailedEvent::class))->toHaveCount(1);
+});
+
+it('fails confirm() when another sign-in changed the sign count first', function (): void {
+    $this->harness->guard()->login($this->harness->ada);
+    $this->harness->session->remove(PasswordConfirmationInterface::SESSION_KEY);
+    concurrentUseHarness($this->harness);
+    $options = $this->harness->authentication()->requestOptions($this->harness->ada);
+
+    expect(fn () => $this->harness->authentication()->confirm(
+        $this->authenticator->assert(PasskeyHarness::challengeOf($options), PasskeyUserEntity::handleFor('users', 7)),
+    ))->toThrow(PasskeyAuthenticationFailedException::class)
+        ->and($this->harness->passwordConfirmation()->isRecentlyConfirmed())->toBeFalse();
 });
 
 it('throws a configuration error for a stateless guard', function (): void {

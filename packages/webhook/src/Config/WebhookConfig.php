@@ -21,6 +21,8 @@ readonly class WebhookConfig
 
     public int $maxBodyBytes;
 
+    public int $maxResponseBytes;
+
     public bool $replayProtection;
 
     /**
@@ -42,6 +44,7 @@ readonly class WebhookConfig
         );
         $this->timestampTolerance = $this->positiveTolerance($config->getInt('webhook.timestamp_tolerance'));
         $this->maxBodyBytes = $this->positiveMaxBodyBytes($config->getInt('webhook.max_body_bytes'));
+        $this->maxResponseBytes = $this->positiveMaxResponseBytes($config->getInt('webhook.max_response_bytes'));
         $this->replayProtection = $config->getBool('webhook.replay_protection');
     }
 
@@ -62,6 +65,25 @@ readonly class WebhookConfig
         }
 
         return $maxBodyBytes;
+    }
+
+    /**
+     * A cap of 0 or less would fail every delivery, because no receiver response could be read.
+     *
+     * @throws ConfigException
+     */
+    private function positiveMaxResponseBytes(
+        int $maxResponseBytes,
+    ): int {
+        if ($maxResponseBytes <= 0) {
+            throw new ConfigException(
+                message: 'Configuration key "webhook.max_response_bytes" must be a positive integer',
+                context: sprintf('Got %s', var_export($maxResponseBytes, true)),
+                suggestion: 'Set it to the largest response, in bytes, that is read from a webhook receiver (e.g. 65536 for 64 KiB). A value of 0 or less would fail every delivery.',
+            );
+        }
+
+        return $maxResponseBytes;
     }
 
     /**

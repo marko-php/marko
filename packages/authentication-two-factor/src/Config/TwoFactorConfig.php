@@ -70,6 +70,30 @@ readonly class TwoFactorConfig
     /**
      * @throws TwoFactorException|ConfigNotFoundException
      */
+    public function lockoutMaxFailedAttempts(): int
+    {
+        return $this->positive('authentication-two-factor.lockout.max_failed_attempts');
+    }
+
+    /**
+     * @throws TwoFactorException|ConfigNotFoundException
+     */
+    public function lockoutSeconds(): int
+    {
+        return $this->positive('authentication-two-factor.lockout.lockout_seconds');
+    }
+
+    /**
+     * @throws TwoFactorException|ConfigNotFoundException
+     */
+    public function maxLockoutSeconds(): int
+    {
+        return $this->positive('authentication-two-factor.lockout.max_lockout_seconds');
+    }
+
+    /**
+     * @throws TwoFactorException|ConfigNotFoundException
+     */
     private function positive(
         string $key,
     ): int {

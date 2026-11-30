@@ -120,6 +120,10 @@ class PasskeyController
 }
 ```
 
+A passkey outlives the session and skips both the password and the two-factor challenge, so registering one needs a recent password confirmation (see [Password Confirmation](#password-confirmation)). Put `RequirePasswordConfirmationMiddleware` on both routes; `creationOptions()` and `register()` enforce it as well by throwing `PasswordConfirmationRequiredException` (423). A passkey-only account confirms with an existing passkey through `PasskeyAuthentication::confirm()`.
+
+> **Upgrade note:** `creationOptions()` and `register()` now throw `PasswordConfirmationRequiredException` unless the session was password-confirmed within `authentication.password_confirmation.timeout_seconds`. `PasskeyRegistration` takes a `PasswordConfirmationInterface` constructor argument; add it if you construct or extend the class. Add the middleware to your registration routes so users are sent to the confirmation prompt instead of seeing an error.
+
 `creationOptions()` lists the user's existing passkeys in `excludeCredentials`, so the same authenticator is not registered twice. The WebAuthn user handle is the SHA-256 of the provider name and user id: stable across passkeys, and free of personal data. `register()` checks the challenge was issued to the same signed-in user, the origin, the relying party id and the attestation, rejects a credential id that is already registered, then stores the passkey and dispatches `PasskeyRegisteredEvent`.
 
 ### Signing In
@@ -162,7 +166,7 @@ class PasskeyLoginController
 
 - looks the passkey up by credential id, for the configured guard's user provider, and checks the response's user handle (when sent) belongs to its owner
 - checks the signature counter increased; authenticators that keep no counter always report `0`, which is accepted (WebAuthn §6.1.1), but a counter that goes backwards is rejected as a possible cloned authenticator
-- stores the new counter and `lastUsedAt`, then logs the owner in with `GuardInterface::login()` (which fires `LoginEvent`)
+- stores the new counter and `lastUsedAt` with `recordUse()`, a compare-and-set on the stored counter: if another sign-in with the same passkey changed it first, this one is rejected as `SignCountRegressed`, so two parallel requests cannot both replay one assertion. Then logs the owner in with `GuardInterface::login()` (which fires `LoginEvent`)
 - marks the session as password-confirmed (see below)
 
 A rejected sign-in dispatches `PasskeyLoginFailedEvent` and throws `PasskeyAuthenticationFailedException`, rendered as a 401 with the same message whatever went wrong. After `max_attempts` attempts from one client within `decay_seconds`, further attempts throw `TooManyPasskeyAttemptsException` (429 with `Retry-After`) without being verified.
@@ -290,7 +294,11 @@ readonly class LogFailedPasskeyLogin
 | `transports` | JSON list of transport hints, e.g. `["internal","hybrid"]` |
 | `created_at`, `last_used_at` | When it was registered and last used |
 
+`findByCredentialId()` reads from the primary connection, so a deleted or just-used passkey is never read stale from a replica.
+
 To store passkeys elsewhere, bind your own `PasskeyCredentialRepositoryInterface` in your module's `module.php`.
+
+> **Upgrade note:** the interface method `touch()` is replaced by `recordUse(PasskeyCredential $credential, int $previousSignCount): bool`. A custom repository must implement it: update `sign_count` and `last_used_at` only where the stored `sign_count` still equals `$previousSignCount` (for example `UPDATE ... WHERE credential_id = ? AND sign_count = ?`), and return `true` only when a row changed. Return `false` when it did not. Its `findByCredentialId()` must also read from the primary, not a replica.
 
 ## WebAuthn Engine
 
@@ -347,7 +355,11 @@ public function delete(string $credentialId): void;
 ### PasskeyCredentialRepositoryInterface
 
 ```php
-public function findByCredentialId(string $id): ?PasskeyCredential;
+public function findByCredentialId(string $id): ?PasskeyCredential; // reads the primary
+public function recordUse(
+    PasskeyCredential $credential,
+    int $previousSignCount,
+): bool; // compare-and-set on sign_count
 /** @return list<PasskeyCredential> */
 public function forUser(
     string $provider,
@@ -388,6 +400,7 @@ public function verifyAssertion(
 | `PasskeyVerificationException` | 400 | A registration response is rejected; `getReason()` says why |
 | `PasskeyAuthenticationFailedException` | 401 | A sign-in or confirmation is rejected; `getReason()` says why, the response does not |
 | `TooManyPasskeyAttemptsException` | 429 | The client is locked out; carries `Retry-After` |
+| `PasswordConfirmationRequiredException` | 423 | `creationOptions()` or `register()` runs without a recent password confirmation |
 | `PasskeyNotFoundException` | 404 | The signed-in user has no passkey with that credential id |
 | `InvalidPasskeyNameException` | 422 | A passkey name is empty or longer than 255 characters |
 

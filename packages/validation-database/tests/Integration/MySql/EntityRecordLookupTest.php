@@ -7,6 +7,7 @@ namespace Marko\Validation\Database\Tests\Integration\MySql;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Sql\MySqlGenerator;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
+use Marko\Validation\Database\Tests\Fixtures\LookupChannel;
 use Marko\Validation\Database\Tests\Fixtures\LookupTables;
 use Marko\Validation\Database\Tests\Fixtures\RecordLookupCases;
 
@@ -42,4 +43,13 @@ afterEach(function (): void {
 
 describe('Exists and Unique on MySQL', function (): void {
     RecordLookupCases::register(caseSensitiveByDefault: false);
+
+    it('fails exists for integer zero against a string column on MySQL', function (): void {
+        $rule = $this->rules->exists(LookupChannel::class, 'slug');
+
+        expect($rule->passes('channel', 0, []))->toBeFalse()
+            ->and($rule->passes('channel', false, []))->toBeFalse()
+            ->and($rule->passes('channel', true, []))->toBeFalse()
+            ->and($rule->passes('channel', 'news', []))->toBeTrue();
+    });
 });

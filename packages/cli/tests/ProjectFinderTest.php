@@ -2,7 +2,46 @@
 
 declare(strict_types=1);
 
+use Marko\Cli\Exceptions\UntrustedProjectException;
 use Marko\Cli\ProjectFinder;
+
+const FINDER_CURRENT_UID = 1000;
+const FINDER_FOREIGN_UID = 2000;
+
+class OwnershipSeamProjectFinder extends ProjectFinder
+{
+    /**
+     * @param array<string, int> $owners owner uid by absolute path; any other path belongs to the current user
+     * @param array<int, string> $loaded
+     */
+    public function __construct(
+        public readonly array $owners = [],
+        public readonly ?int $uid = FINDER_CURRENT_UID,
+        public readonly string|false $safe = false,
+        public readonly array $loaded = [],
+    ) {}
+
+    protected function currentUid(): ?int
+    {
+        return $this->uid;
+    }
+
+    protected function ownerOf(
+        string $path,
+    ): int|false {
+        return $this->owners[$path] ?? FINDER_CURRENT_UID;
+    }
+
+    protected function safeDirectories(): string|false
+    {
+        return $this->safe;
+    }
+
+    protected function loadedFiles(): array
+    {
+        return $this->loaded;
+    }
+}
 
 function removeDirectory(
     string $dir,
@@ -140,6 +179,264 @@ it('handles symlinked directories correctly', function () {
 
         // Should resolve to the real path
         expect($result)->toBe(realpath($tempDir . '/real-project'));
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a project root owned by another user', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [$root => FINDER_FOREIGN_UID]);
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a root-owned project whose vendor directory is owned by another user', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [
+            $root => 0,
+            $root . '/vendor' => FINDER_FOREIGN_UID,
+        ]);
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('accepts a project whose root and vendor are owned by the current user or root', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [
+            $root => 0,
+            $root . '/vendor' => FINDER_CURRENT_UID,
+        ]);
+
+        expect($finder->find($tempDir))->toBe($root);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a project whose vendor autoloader is owned by another user', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor/autoload.php' => FINDER_FOREIGN_UID]);
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a project whose vendor composer directory is owned by another user', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    mkdir($tempDir . '/vendor/composer', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor/composer' => FINDER_FOREIGN_UID]);
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a world-writable vendor directory', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    chmod($tempDir . '/vendor', 0777);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder();
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a world-writable project root even when everything is owned by root or the current user', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    chmod($tempDir, 01777);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [$root => 0]);
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a world-writable vendor autoloader', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
+    chmod($tempDir . '/vendor/autoload.php', 0666);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder();
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('skips the ownership check when the project\'s autoloader is already loaded', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$root => FINDER_FOREIGN_UID],
+            loaded: [$root . '/vendor/autoload.php'],
+        );
+
+        expect($finder->find($tempDir))->toBe($root);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('does not exempt a project whose vendor directory is a symlink to an already-loaded autoloader', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/victim/vendor/marko/core', 0755, true);
+    file_put_contents($tempDir . '/victim/vendor/autoload.php', '<?php');
+    mkdir($tempDir . '/planted/vendor', 0755, true);
+    symlink($tempDir . '/victim/vendor', $tempDir . '/planted/vendor-link');
+    rmdir($tempDir . '/planted/vendor');
+    rename($tempDir . '/planted/vendor-link', $tempDir . '/planted/vendor');
+    $victim = realpath($tempDir . '/victim');
+    $planted = realpath($tempDir . '/planted');
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$planted => FINDER_FOREIGN_UID],
+            loaded: [$victim . '/vendor/autoload.php'],
+        );
+
+        expect(fn () => $finder->find($planted))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('accepts a foreign-owned project listed in MARKO_SAFE_DIRECTORIES', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$root => FINDER_FOREIGN_UID],
+            safe: '/somewhere/else' . PATH_SEPARATOR . $tempDir,
+        );
+
+        expect($finder->find($tempDir))->toBe($root);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('accepts a foreign-owned project when MARKO_SAFE_DIRECTORIES is a wildcard', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$root => FINDER_FOREIGN_UID],
+            safe: '*',
+        );
+
+        expect($finder->find($tempDir))->toBe($root);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('refuses a foreign-owned project that is not listed in MARKO_SAFE_DIRECTORIES', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$root => FINDER_FOREIGN_UID],
+            safe: '/somewhere/else',
+        );
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('skips the ownership check when ownership cannot be determined', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(
+            owners: [$root => FINDER_FOREIGN_UID],
+            uid: null,
+        );
+
+        expect($finder->find($tempDir))->toBe($root);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('names the directory, its owner and MARKO_SAFE_DIRECTORIES in the refusal', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+    $root = realpath($tempDir);
+
+    try {
+        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor' => FINDER_FOREIGN_UID]);
+
+        $exception = null;
+
+        try {
+            $finder->find($tempDir);
+        } catch (UntrustedProjectException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(UntrustedProjectException::class)
+            ->and($exception->getMessage())->toContain($root . '/vendor')
+            ->and($exception->getMessage())->toContain((string) FINDER_FOREIGN_UID)
+            ->and($exception->getContext())->toContain((string) FINDER_CURRENT_UID)
+            ->and($exception->getSuggestion())->toContain('MARKO_SAFE_DIRECTORIES')
+            ->and($exception->getSuggestion())->toContain('vendor/bin/marko');
     } finally {
         removeDirectory($tempDir);
     }

@@ -28,6 +28,8 @@ class FinderAdminController
     public function dashboard(): void {}
 }
 
+class FinderSubclassAdminController extends FinderAdminController {}
+
 /**
  * @param array<int, string> $withoutMiddleware
  */
@@ -75,7 +77,7 @@ it('includes routes protected by a class-level Can', function (): void {
 it('skips routes without Can', function (): void {
     $routes = finderRoutes(finderRoute(FinderPostController::class, 'index'));
 
-    expect(new CanRouteFinder(new CanAttributeReader())->find($routes))->toBe([]);
+    expect(new CanRouteFinder(new CanAttributeReader())->find($routes))->toBeEmpty();
 });
 
 it('skips Can routes that exclude AuthorizationMiddleware', function (): void {
@@ -83,7 +85,7 @@ it('skips Can routes that exclude AuthorizationMiddleware', function (): void {
         finderRoute(FinderPostController::class, 'edit', withoutMiddleware: [AuthorizationMiddleware::class]),
     );
 
-    expect(new CanRouteFinder(new CanAttributeReader())->find($routes))->toBe([]);
+    expect(new CanRouteFinder(new CanAttributeReader())->find($routes))->toBeEmpty();
 });
 
 it('lists an action once when several routes point to it', function (): void {
@@ -94,4 +96,11 @@ it('lists an action once when several routes point to it', function (): void {
 
     expect(new CanRouteFinder(new CanAttributeReader())->find($routes))
         ->toBe([FinderPostController::class . '::edit']);
+});
+
+it('lists a subclass route protected by an inherited Can', function (): void {
+    $routes = finderRoutes(finderRoute(FinderSubclassAdminController::class, 'dashboard'));
+
+    expect(new CanRouteFinder(new CanAttributeReader())->find($routes))
+        ->toBe([FinderSubclassAdminController::class . '::dashboard']);
 });

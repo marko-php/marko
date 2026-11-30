@@ -102,7 +102,16 @@ Opens the running PHP development server in your default browser. The URL is bui
 marko down
 ```
 
-Stops all processes started by `marko up`.
+Stops all processes started by `marko up`. The PID file is trusted as little as possible:
+
+- A stored PID of `1` or lower is reported as invalid and never signalled.
+- A process group is signalled only when the stored PID still leads its own group, or when the leader is gone but its group survives (a wrapper such as `npx` that exited). A PID that is alive but does not lead a group was reused by an unrelated process, so it is reported as a stale entry and not signalled. The entry is cleared either way.
+- A bare PID is never signalled, only a whole group.
+- `marko down` does not run the command stored in `.marko/dev.json`. It stops Docker only with the down command derived from the current `dev.docker` config or compose file. If that yields no command (for example `dev.docker` is now `false`, or the compose file is gone), it prints the stored command and asks you to stop Docker yourself, for instance with `docker compose down`. The containers keep running in that case.
+
+:::note[Upgrade note]
+Older versions ran the Docker command recorded in `.marko/dev.json`. If you changed or removed `dev.docker` after `marko up`, run `docker compose down` yourself, or restore the config before `marko down`.
+:::
 
 ### Application Entry Point Requirement
 
@@ -356,7 +365,12 @@ $pidFile->write(array $entries): void;
 $pidFile->read(): array;
 $pidFile->clear(): void;
 $pidFile->isRunning(int $pid): bool;
+$pidFile->isProcessGroupRunning(int $pgid): bool;
+$pidFile->ownsProcessGroup(int $pid): bool;
+$pidFile->killProcessGroup(int $pgid): void;
 ```
+
+`isRunning()` and `isProcessGroupRunning()` return false for a PID of 1 or lower. `ownsProcessGroup()` is true when the PID leads its own process group, or when the PID has exited but its group is still running. `killProcessGroup()` sends `SIGTERM` to the group only when `ownsProcessGroup()` is true.
 
 ### ProcessEntry
 
