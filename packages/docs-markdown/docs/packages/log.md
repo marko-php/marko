@@ -193,6 +193,8 @@ Set `LOG_FORMATTER=json` to write each record as one JSON object per line, for l
 
 `JsonFormatter` applies the same `redact_keys` as `LineFormatter`, then makes every context value encodable instead of failing: an object becomes its class name, or its `__toString()` value when it defines one. An exception becomes `class`, `message`, `code`, `file`, `line`, `trace` and `previous`. The `trace` field lists file, line, class and function for each frame, never call arguments, which can hold passwords or tokens (it is built by `Marko\Core\Support\TraceRenderer`). Arrays deeper than 10 levels (including recursive ones) are cut off with `[max depth reached]`, invalid UTF-8 is replaced with U+FFFD, `INF`/`NAN` become strings and resources become their type. JSON escapes newlines, control characters and U+2028/U+2029, so a record is always one line.
 
+`LogRecord::interpolatedMessage()` treats an exception the same way. A `Throwable` context value (for example the `{exception}` placeholder) is rendered through `TraceRenderer::describe()`: class, message, location, trace and the previous chain, with no call arguments. Other `Stringable` values still use their string form.
+
 ### Custom Formatters
 
 Replace a built-in formatter via [Preference](/docs/packages/core/):

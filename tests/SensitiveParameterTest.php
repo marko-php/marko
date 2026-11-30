@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use Marko\Encryption\Contracts\EncryptorInterface;
+use Marko\Encryption\OpenSsl\OpenSslEncryptor;
 use Marko\Hashing\HashManager;
+use Marko\Testing\Fake\FakeEncryptor;
 use Marko\Tests\Fixtures\SensitiveParameter\DroppedAttributeVerifier;
 use Marko\Tests\Fixtures\SensitiveParameter\MarkedCredentialParameters;
+use Marko\Tests\Fixtures\SensitiveParameter\UnmarkedEncryptor;
 use Marko\Tests\Fixtures\SensitiveParameter\UnmarkedHasher;
 use Marko\Tests\Fixtures\SensitiveParameter\UnmarkedPasswordParameter;
 use Marko\Tests\Fixtures\SensitiveParameter\UnmarkedPromotedSecret;
@@ -65,6 +69,20 @@ it(
     },
 );
 
+it(
+    'flags the encrypt value parameter on the explicit list when it lacks SensitiveParameter',
+    function () use ($fixturesRoot): void {
+        require_once $fixturesRoot . '/UnmarkedEncryptor.php';
+
+        $violations = (new SensitiveParameterDetector(
+            explicitParameters: [UnmarkedEncryptor::class . '::encrypt' => ['value']],
+        ))->scan([UnmarkedEncryptor::class]);
+
+        expect($violations)->toHaveCount(1)
+            ->and($violations[0])->toContain('UnmarkedEncryptor::encrypt() $value');
+    },
+);
+
 it('accepts a credential parameter marked SensitiveParameter', function () use ($fixturesRoot): void {
     require_once $fixturesRoot . '/MarkedVerifierInterface.php';
     require_once $fixturesRoot . '/MarkedCredentialParameters.php';
@@ -82,5 +100,18 @@ it(
 
         expect($classes)->toContain(HashManager::class)
             ->and($violations)->toBeEmpty(implode("\n", $violations));
+    },
+);
+
+it(
+    'marks the plaintext value of encrypt on the encryptor interface and its implementations',
+    function (): void {
+        $violations = (new SensitiveParameterDetector())->scan([
+            EncryptorInterface::class,
+            OpenSslEncryptor::class,
+            FakeEncryptor::class,
+        ]);
+
+        expect($violations)->toBeEmpty(implode("\n", $violations));
     },
 );

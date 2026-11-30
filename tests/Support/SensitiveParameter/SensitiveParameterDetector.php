@@ -27,10 +27,10 @@ readonly class SensitiveParameterDetector
 
     /**
      * Parameters with a generic name that still carry a plaintext credential:
-     * the hashing package names the plaintext `$value`, so no name rule can
-     * catch it. Keyed by `Class::method`.
+     * the hashing and encryption packages name the plaintext `$value`, so no
+     * name rule can catch it. Keyed by `Class::method`.
      */
-    private const array HASHING_VALUE_PARAMETERS = [
+    private const array PLAINTEXT_VALUE_PARAMETERS = [
         'Marko\Hashing\Contracts\HasherInterface::hash' => ['value'],
         'Marko\Hashing\Contracts\HasherInterface::verify' => ['value'],
         'Marko\Hashing\Hash\BcryptHasher::hash' => ['value'],
@@ -40,13 +40,16 @@ readonly class SensitiveParameterDetector
         'Marko\Hashing\Hash\Argon2Hasher::verify' => ['value'],
         'Marko\Hashing\HashManager::hash' => ['value'],
         'Marko\Hashing\HashManager::verify' => ['value'],
+        'Marko\Encryption\Contracts\EncryptorInterface::encrypt' => ['value'],
+        'Marko\Encryption\OpenSsl\OpenSslEncryptor::encrypt' => ['value'],
+        'Marko\Testing\Fake\FakeEncryptor::encrypt' => ['value'],
     ];
 
     /**
      * @param array<string, list<string>> $explicitParameters
      */
     public function __construct(
-        private array $explicitParameters = self::HASHING_VALUE_PARAMETERS,
+        private array $explicitParameters = self::PLAINTEXT_VALUE_PARAMETERS,
     ) {}
 
     /**

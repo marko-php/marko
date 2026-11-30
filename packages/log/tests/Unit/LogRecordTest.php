@@ -149,3 +149,83 @@ it('handles stringable objects in interpolation', function () {
 
     expect($record->interpolatedMessage())->toBe('Value: stringable-value');
 });
+
+const INTERPOLATION_TRACE_SECRET = 'tr-secret-91234';
+
+function interpolationThrowWith(
+    string $secret,
+    ?Throwable $previous = null,
+): never {
+    throw new RuntimeException('Boom', 0, $previous);
+}
+
+/**
+ * Builds an exception whose raw trace holds call arguments, whatever php.ini says.
+ */
+function interpolationCapture(
+    ?Throwable $previous = null,
+): Throwable {
+    $original = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        interpolationThrowWith(INTERPOLATION_TRACE_SECRET, $previous);
+    } catch (Throwable $throwable) {
+        return $throwable;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $original);
+    }
+}
+
+function interpolationRecord(
+    array $context,
+): LogRecord {
+    return new LogRecord(
+        level: LogLevel::Error,
+        message: 'Failed: {exception}',
+        context: $context,
+        datetime: new DateTimeImmutable(),
+        channel: 'app',
+    );
+}
+
+it('interpolates a throwable context value without call arguments', function (): void {
+    $exception = interpolationCapture();
+
+    expect((string) $exception)->toContain(INTERPOLATION_TRACE_SECRET)
+        ->and(interpolationRecord(['exception' => $exception])->interpolatedMessage())
+        ->not->toContain(INTERPOLATION_TRACE_SECRET);
+});
+
+it('keeps the throwable class, message and trace frames in an interpolated exception', function (): void {
+    $message = interpolationRecord(['exception' => interpolationCapture()])->interpolatedMessage();
+
+    expect($message)
+        ->toContain('RuntimeException: Boom')
+        ->toContain('interpolationThrowWith()')
+        ->toContain('{main}');
+});
+
+it('interpolates a previous exception chain without call arguments', function (): void {
+    $previous = interpolationCapture();
+    $exception = interpolationCapture($previous);
+
+    $message = interpolationRecord(['exception' => $exception])->interpolatedMessage();
+
+    expect((string) $exception)->toContain(INTERPOLATION_TRACE_SECRET)
+        ->and($message)
+        ->not->toContain(INTERPOLATION_TRACE_SECRET)
+        ->toContain('Next RuntimeException: Boom');
+});
+
+it('still interpolates non-throwable stringable context values with their string form', function (): void {
+    $value = new class () implements Stringable
+    {
+        public function __toString(): string
+        {
+            return 'stringable-form';
+        }
+    };
+
+    expect(interpolationRecord(['exception' => $value])->interpolatedMessage())->toBe('Failed: stringable-form');
+});
