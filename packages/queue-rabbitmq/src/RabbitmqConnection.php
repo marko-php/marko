@@ -27,8 +27,7 @@ class RabbitmqConnection
         public readonly string $host = 'localhost',
         public readonly int $port = 5672,
         public readonly string $user = 'guest',
-        #[SensitiveParameter]
-        public readonly string $password = 'guest',
+        #[SensitiveParameter] public readonly string $password = 'guest',
         public readonly string $vhost = '/',
         public readonly ?array $tlsOptions = null,
     ) {

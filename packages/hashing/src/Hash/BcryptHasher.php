@@ -43,8 +43,7 @@ readonly class BcryptHasher implements HasherInterface
      * @throws InvalidValueException When the value is longer than 72 bytes or contains a NUL byte
      */
     public function hash(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
     ): string {
         if (strlen($value) > self::MAX_VALUE_BYTES) {
             throw InvalidValueException::tooLong($this->algorithm(), self::MAX_VALUE_BYTES, strlen($value));
@@ -63,8 +62,7 @@ readonly class BcryptHasher implements HasherInterface
      * so rejecting such a value costs the same time as checking a real one.
      */
     public function verify(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
         if (
@@ -95,8 +93,7 @@ readonly class BcryptHasher implements HasherInterface
      * long as a real check.
      */
     protected function verifyDummy(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
     ): void {
         password_verify($value, $this->dummyHash);
     }

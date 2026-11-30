@@ -26,8 +26,7 @@ class RedisConnection implements RedisConnectionInterface
     public function __construct(
         public readonly string $host,
         public readonly int $port,
-        #[SensitiveParameter]
-        public readonly ?string $password,
+        #[SensitiveParameter] public readonly ?string $password,
         public readonly int $database,
         public readonly string $scheme,
     ) {

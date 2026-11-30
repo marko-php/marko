@@ -37,8 +37,7 @@ class RedisPubSubConnection
     public function __construct(
         public readonly string $host = '127.0.0.1',
         public readonly int $port = 6379,
-        #[SensitiveParameter]
-        public readonly ?string $password = null,
+        #[SensitiveParameter] public readonly ?string $password = null,
         public readonly int $database = 0,
         public readonly string $prefix = 'marko:',
         public readonly string $scheme = 'tcp',

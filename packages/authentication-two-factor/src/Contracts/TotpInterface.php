@@ -24,8 +24,7 @@ interface TotpInterface
      * @return int|null The accepted time step, to store as the new last used step, or null when the code is wrong
      */
     public function verify(
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $code,
         ?int $lastUsedStep,
     ): ?int;
@@ -37,8 +36,7 @@ interface TotpInterface
      * @param string $issuer The app name shown in the app
      */
     public function provisioningUri(
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $label,
         string $issuer,
     ): string;

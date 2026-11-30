@@ -28,8 +28,7 @@ readonly class SealedWebhookPayload
         public string $event,
         public array $data,
         public string $id,
-        #[SensitiveParameter]
-        public string $encryptedSecret,
+        #[SensitiveParameter] public string $encryptedSecret,
     ) {}
 
     /**

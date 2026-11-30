@@ -26,8 +26,7 @@ readonly class WebhookPayload
         public string $url,
         public string $event,
         public array $data,
-        #[SensitiveParameter]
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         ?string $id = null,
     ) {
         if ($id === '') {

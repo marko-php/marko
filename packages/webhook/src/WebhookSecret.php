@@ -20,8 +20,7 @@ class WebhookSecret
      * @throws InvalidWebhookSecretException
      */
     public static function assertValid(
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
     ): void {
         if ($secret === '') {
             throw InvalidWebhookSecretException::empty();

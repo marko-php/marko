@@ -23,8 +23,7 @@ readonly class AmphpBroadcastingConfig
         public string $path = '/stream',
         public string $healthPath = '/health',
         public bool $healthDetail = false,
-        #[SensitiveParameter]
-        public string $healthSecret = '',
+        #[SensitiveParameter] public string $healthSecret = '',
         public string $publicUrl = 'http://localhost:8085',
         public string $channelPrefix = 'broadcast.',
         public string $appKey = '',

@@ -9,7 +9,6 @@ use SensitiveParameter;
 interface MarkedVerifierInterface
 {
     public function verify(
-        #[SensitiveParameter]
-        string $plain,
+        #[SensitiveParameter] string $plain,
     ): bool;
 }

@@ -12,16 +12,14 @@ interface HasherInterface
      * Hash a value using the hasher's algorithm.
      */
     public function hash(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
     ): string;
 
     /**
      * Verify a value against a hash.
      */
     public function verify(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
         string $hash,
     ): bool;
 

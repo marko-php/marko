@@ -36,8 +36,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws InvalidPasswordException|HasherNotFoundException
      */
     public function hash(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): string {
         if ($this->hashManager->hasher()->algorithm() === 'bcrypt') {
             if (strlen($password) > BcryptPasswordHasher::MAX_PASSWORD_BYTES) {
@@ -61,8 +60,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws HasherNotFoundException|RandomException
      */
     public function verify(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
         string $hash,
     ): bool {
         // Every bcrypt variant ($2a$, $2b$, $2x$, $2y$); password_get_info() only recognises $2y$
@@ -94,8 +92,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws HasherNotFoundException|RandomException
      */
     public function verifyDummy(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         if ($this->dummyHash === null) {
             $this->dummyHash = $this->hashManager->hash(bin2hex(random_bytes(16)));
@@ -107,8 +104,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
     }
 
     private function isBcryptHashable(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool {
         return strlen($password) <= BcryptPasswordHasher::MAX_PASSWORD_BYTES
             && !str_contains($password, "\0");

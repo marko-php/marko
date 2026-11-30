@@ -38,8 +38,7 @@ class WebhookReceiver implements WebhookReceiverInterface
      */
     public function receive(
         Request $request,
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
     ): array {
         WebhookSecret::assertValid($secret);
 

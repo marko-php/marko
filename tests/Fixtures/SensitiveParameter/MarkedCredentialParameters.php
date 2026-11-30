@@ -12,22 +12,19 @@ use SensitiveParameter;
 readonly class MarkedCredentialParameters implements MarkedVerifierInterface
 {
     public function __construct(
-        #[SensitiveParameter]
-        public string $healthSecret,
+        #[SensitiveParameter] public string $healthSecret,
     ) {}
 
     public function login(
         string $username,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool {
         return $username !== ''
             && $password !== '';
     }
 
     public function verify(
-        #[SensitiveParameter]
-        string $candidate,
+        #[SensitiveParameter] string $candidate,
     ): bool {
         return $candidate !== '';
     }

@@ -55,8 +55,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
      * @throws AuthException|UserPersisterException|ConfigNotFoundException|JsonException|RandomException
      */
     public function sendResetLink(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ResetLinkStatus {
         $providerName = $this->authConfig->passwordResetProvider();
         // Resolve the persister up front so a missing one fails on every request,
@@ -95,8 +94,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
      * @throws AuthException|UserPersisterException|ConfigNotFoundException
      */
     public function tokenIsValid(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
     ): bool {
         $providerName = $this->authConfig->passwordResetProvider();
@@ -120,11 +118,9 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
      * @throws AuthException|UserPersisterException|ConfigNotFoundException
      */
     public function reset(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
-        #[SensitiveParameter]
-        string $newPassword,
+        #[SensitiveParameter] string $newPassword,
     ): ResetStatus {
         $providerName = $this->authConfig->passwordResetProvider();
         $userPersister = $this->userPersisterResolver->forProvider($providerName);
@@ -162,8 +158,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
      */
     private function resettableUser(
         string $providerName,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ?AuthenticatableInterface {
         $user = $this->userProviderResolver->forProvider($providerName)->retrieveByCredentials($credentials);
 
@@ -213,8 +208,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     private function throttleKey(
         string $providerName,
         ?AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): string {
         if ($user !== null) {
             return "password_reset:$providerName:user:{$user->getAuthIdentifier()}";

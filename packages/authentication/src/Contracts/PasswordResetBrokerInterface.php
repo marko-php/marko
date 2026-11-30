@@ -20,8 +20,7 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function sendResetLink(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ResetLinkStatus;
 
     /**
@@ -35,8 +34,7 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function tokenIsValid(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
     ): bool;
 
@@ -48,10 +46,8 @@ interface PasswordResetBrokerInterface
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
      */
     public function reset(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $token,
-        #[SensitiveParameter]
-        string $newPassword,
+        #[SensitiveParameter] string $newPassword,
     ): ResetStatus;
 }

@@ -36,8 +36,7 @@ interface GuardInterface
      * @param bool $remember Keep the user signed in with a remember-me cookie once logged in
      */
     public function attempt(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool;
 

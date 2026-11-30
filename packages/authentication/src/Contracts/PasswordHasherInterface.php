@@ -9,13 +9,11 @@ use SensitiveParameter;
 interface PasswordHasherInterface
 {
     public function hash(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): string;
 
     public function verify(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
         string $hash,
     ): bool;
 
@@ -31,7 +29,6 @@ interface PasswordHasherInterface
      * accounts exist.
      */
     public function verifyDummy(
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void;
 }

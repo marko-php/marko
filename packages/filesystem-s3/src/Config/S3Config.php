@@ -14,8 +14,7 @@ readonly class S3Config
         public string $bucket,
         public string $region,
         public string $key,
-        #[SensitiveParameter]
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         string $prefix = '',
         public ?string $endpoint = null,
         public ?string $url = null,

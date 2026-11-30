@@ -34,8 +34,7 @@ readonly class OtphpTotp implements TotpInterface
     }
 
     public function verify(
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $code,
         ?int $lastUsedStep,
     ): ?int {
@@ -68,8 +67,7 @@ readonly class OtphpTotp implements TotpInterface
     }
 
     public function provisioningUri(
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $label,
         string $issuer,
     ): string {

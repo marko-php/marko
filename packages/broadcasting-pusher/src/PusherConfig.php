@@ -14,8 +14,7 @@ readonly class PusherConfig
     public function __construct(
         public string $appId,
         public string $key,
-        #[SensitiveParameter]
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         public string $cluster = 'mt1',
         public string $host = '',
         public int $port = 443,

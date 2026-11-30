@@ -58,8 +58,7 @@ class SmtpTransport
      */
     public function authenticate(
         string $username,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
         string $mode = 'LOGIN',
     ): void {
         $this->username = $username;
@@ -77,8 +76,7 @@ class SmtpTransport
      */
     private function authenticateLogin(
         string $username,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         $this->socket->write("AUTH LOGIN\r\n");
         $response = $this->socket->read();
@@ -98,8 +96,7 @@ class SmtpTransport
      */
     private function authenticatePlain(
         string $username,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         $credentials = base64_encode("\0$username\0$password");
         $this->socket->write("AUTH PLAIN $credentials\r\n");

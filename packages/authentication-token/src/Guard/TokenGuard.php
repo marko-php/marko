@@ -128,8 +128,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
      * @throws StatelessGuardException
      */
     public function attempt(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool {
         throw StatelessGuardException::forMethod($this->name, 'attempt');

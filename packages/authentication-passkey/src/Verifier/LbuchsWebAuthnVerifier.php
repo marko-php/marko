@@ -158,8 +158,7 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
      * @return list<array<string, mixed>>
      */
     private function descriptors(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): array {
         return array_map(
             static fn (PasskeyCredential $credential): array => array_filter([

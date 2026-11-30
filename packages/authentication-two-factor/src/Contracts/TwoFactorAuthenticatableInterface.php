@@ -24,8 +24,7 @@ interface TwoFactorAuthenticatableInterface extends AuthenticatableInterface
     public function getTwoFactorSecret(): ?string;
 
     public function setTwoFactorSecret(
-        #[SensitiveParameter]
-        ?string $secret,
+        #[SensitiveParameter] ?string $secret,
     ): void;
 
     /**

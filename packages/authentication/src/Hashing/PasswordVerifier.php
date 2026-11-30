@@ -17,8 +17,7 @@ readonly class PasswordVerifier implements PasswordVerifierInterface
 
     public function verify(
         ?AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool {
         if ($user === null) {
             $this->passwordHasher->verifyDummy($password);

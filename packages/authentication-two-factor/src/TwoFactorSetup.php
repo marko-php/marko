@@ -17,8 +17,7 @@ readonly class TwoFactorSetup
      * @param list<string> $recoveryCodes
      */
     public function __construct(
-        #[SensitiveParameter]
-        public string $secret,
+        #[SensitiveParameter] public string $secret,
         public string $provisioningUri,
         public array $recoveryCodes,
     ) {}

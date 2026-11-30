@@ -49,8 +49,7 @@ readonly class AdminUserProvider implements UserProviderInterface
      * @throws EntityException
      */
     public function retrieveByCredentials(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ?AuthenticatableInterface {
         $email = $credentials['email'] ?? null;
 
@@ -74,8 +73,7 @@ readonly class AdminUserProvider implements UserProviderInterface
 
     public function validateCredentials(
         AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): bool {
         $password = $this->passwordFrom($credentials);
 
@@ -91,8 +89,7 @@ readonly class AdminUserProvider implements UserProviderInterface
 
     public function rehashPasswordIfNeeded(
         AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         $password = $this->passwordFrom($credentials);
 
@@ -113,8 +110,7 @@ readonly class AdminUserProvider implements UserProviderInterface
      * @param array<string, mixed> $credentials
      */
     private function passwordFrom(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): ?string {
         $password = $credentials['password'] ?? null;
 

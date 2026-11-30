@@ -25,7 +25,6 @@ interface PasswordVerifierInterface
      */
     public function verify(
         ?AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool;
 }

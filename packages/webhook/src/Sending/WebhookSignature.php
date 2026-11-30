@@ -18,8 +18,7 @@ class WebhookSignature
      */
     public static function sign(
         string $payload,
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         int $timestamp,
         string $webhookId,
     ): string {

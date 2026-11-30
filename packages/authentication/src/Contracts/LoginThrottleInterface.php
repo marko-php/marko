@@ -25,8 +25,7 @@ interface LoginThrottleInterface
      */
     public function ensureNotLockedOut(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void;
 
     /**
@@ -36,8 +35,7 @@ interface LoginThrottleInterface
      */
     public function recordFailure(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void;
 
     /**
@@ -47,7 +45,6 @@ interface LoginThrottleInterface
      */
     public function clear(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void;
 }

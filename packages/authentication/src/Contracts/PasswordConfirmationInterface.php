@@ -32,8 +32,7 @@ interface PasswordConfirmationInterface
      */
     public function confirm(
         AuthenticatableInterface $user,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool;
 
     /**

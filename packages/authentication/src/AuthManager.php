@@ -239,8 +239,7 @@ class AuthManager implements ResettableInterface
      * @throws AuthException
      */
     public function attempt(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool {
         return $this->guard()->attempt($credentials, $remember);

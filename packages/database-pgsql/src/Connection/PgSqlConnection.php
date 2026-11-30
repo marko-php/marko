@@ -100,8 +100,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     protected function createPdo(
         string $dsn,
         string $username,
-        #[SensitiveParameter]
-        string $password,
+        #[SensitiveParameter] string $password,
         array $options,
     ): PDO {
         return new PDO($dsn, $username, $password, $options);

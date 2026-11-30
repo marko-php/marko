@@ -24,8 +24,7 @@ class WebhookVerifier
         string $body,
         string $timestamp,
         string $signature,
-        #[SensitiveParameter]
-        string $secret,
+        #[SensitiveParameter] string $secret,
         int $tolerance,
         string $webhookId,
     ): bool {

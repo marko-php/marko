@@ -24,8 +24,7 @@ class FailedLoginEvent extends Event
      * @param array<string, mixed> $credentials
      */
     public function __construct(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         public readonly string $guard,
     ) {
         $this->credentials = $this->redact($credentials);
@@ -49,8 +48,7 @@ class FailedLoginEvent extends Event
      * @return array<array-key, mixed>
      */
     private function redact(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): array {
         $redacted = [];
 

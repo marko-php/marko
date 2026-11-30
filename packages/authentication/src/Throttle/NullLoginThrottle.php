@@ -16,19 +16,16 @@ readonly class NullLoginThrottle implements LoginThrottleInterface
 {
     public function ensureNotLockedOut(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {}
 
     public function recordFailure(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {}
 
     public function clear(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {}
 }

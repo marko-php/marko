@@ -71,8 +71,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function ensureNotLockedOut(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         $lockedUntil = $this->cache()->get($this->key($guard, $credentials, 'lockout'));
 
@@ -94,8 +93,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function recordFailure(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         $cache = $this->cache();
         $failuresKey = $this->key($guard, $credentials, 'failures');
@@ -126,8 +124,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     public function clear(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         $this->cache()->deleteMultiple([
             $this->key($guard, $credentials, 'failures'),
@@ -165,8 +162,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      */
     private function key(
         string $guard,
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         string $suffix,
     ): string {
         $identity = implode("\0", [$guard, $this->identifier($credentials), $this->client()]);
@@ -181,8 +177,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
      * @param array<string, mixed> $credentials
      */
     private function identifier(
-        #[SensitiveParameter]
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): string {
         $parts = [];
 

@@ -24,8 +24,7 @@ class HashManager
      * @throws HasherNotFoundException
      */
     public function hash(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
     ): string {
         return $this->hasher()->hash($value);
     }
@@ -34,8 +33,7 @@ class HashManager
      * @throws HasherNotFoundException
      */
     public function verify(
-        #[SensitiveParameter]
-        string $value,
+        #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
         return $this->hasher()->verify($value, $hash);
