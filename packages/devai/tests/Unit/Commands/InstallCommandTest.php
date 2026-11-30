@@ -384,7 +384,7 @@ it('skips the global intelephense install when the user declines and says how to
 
     ['runner' => $runner, 'text' => $text] = runClaudeInstallWithNpm($this->tempRoot, $prompter);
 
-    expect(installCmdNpmCalls($runner))->toBe([])
+    expect(installCmdNpmCalls($runner))->toBeEmpty()
         ->and($text)->toContain('npm install -g ' . IntelephenseEnsurer::PACKAGE);
 });
 
@@ -393,16 +393,35 @@ it('installs intelephense without asking when --yes is passed', function (): voi
 
     ['runner' => $runner] = runClaudeInstallWithNpm($this->tempRoot, $prompter, ['--yes']);
 
-    expect($prompter->asked)->toBe([])
+    expect($prompter->asked)->toBeEmpty()
         ->and(installCmdNpmCalls($runner))->toBe([['install', '-g', IntelephenseEnsurer::PACKAGE]]);
 });
 
-it('does not ask about intelephense when the session is not interactive', function (): void {
+it('does not run the global npm install during a non-interactive install without --yes', function (): void {
     $prompter = new FakeConfirmationPrompter(interactive: false);
 
     ['runner' => $runner] = runClaudeInstallWithNpm($this->tempRoot, $prompter);
 
-    expect($prompter->asked)->toBe([])
+    expect($prompter->asked)->toBeEmpty()
+        ->and(installCmdNpmCalls($runner))->toBeEmpty();
+});
+
+it('prints the manual npm install command when a non-interactive install skips intelephense', function (): void {
+    $prompter = new FakeConfirmationPrompter(interactive: false);
+
+    ['text' => $text] = runClaudeInstallWithNpm($this->tempRoot, $prompter);
+
+    expect($text)->toContain(
+        'Skipping intelephense. Install it later with `npm install -g ' . IntelephenseEnsurer::PACKAGE,
+    );
+});
+
+it('installs intelephense without asking during a non-interactive install when --yes is passed', function (): void {
+    $prompter = new FakeConfirmationPrompter(interactive: false);
+
+    ['runner' => $runner] = runClaudeInstallWithNpm($this->tempRoot, $prompter, ['--yes']);
+
+    expect($prompter->asked)->toBeEmpty()
         ->and(installCmdNpmCalls($runner))->toBe([['install', '-g', IntelephenseEnsurer::PACKAGE]]);
 });
 
@@ -422,8 +441,8 @@ it('honours --skip-lsp-deps when agents are auto-detected', function (): void {
         new Output(fopen('php://memory', 'r+')),
     );
 
-    expect($prompter->asked)->toBe([])
-        ->and(installCmdNpmCalls($runner))->toBe([]);
+    expect($prompter->asked)->toBeEmpty()
+        ->and(installCmdNpmCalls($runner))->toBeEmpty();
 });
 
 // ---------------------------------------------------------------------------
