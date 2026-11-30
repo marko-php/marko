@@ -137,9 +137,12 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
 
     /**
      * Read an image safely: sniff its format from magic bytes, check it
-     * against the allowlist, apply resource limits, check its dimensions from
-     * the header, and only then decode it with an explicit coder prefix so
-     * ImageMagick can never pick a different (e.g. SVG, MVG, MSL, PS) coder.
+     * against the allowlist, apply resource limits, check its dimensions and
+     * frame count from a header ping (pingImage() reads no pixel data), and
+     * only then decode it with an explicit coder prefix so ImageMagick can
+     * never pick a different (e.g. SVG, MVG, MSL, PS) coder. Checking the frame
+     * count before decoding means an animation with thousands of frames is
+     * refused without ImageMagick allocating memory for any of them.
      *
      * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
      */
@@ -170,6 +173,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
             $header = new Imagick();
             $header->pingImage($source);
             $this->assertWithinDimensionLimits($imagePath, $header->getImageWidth(), $header->getImageHeight());
+            $this->assertWithinFrameLimit($imagePath, $header->getNumberImages());
             $header->clear();
 
             $imagick = new Imagick();
@@ -189,6 +193,13 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
+     * Resource limits are process-wide, so they are set again before every
+     * read. When pixel cache data outgrows the MEMORY limit, ImageMagick
+     * spills it to memory-mapped files and then to disk. ImageMagick's own
+     * DISK default is unlimited and its MAP default scales with system memory,
+     * so without finite MAP and DISK limits a large image could exhaust
+     * address space or fill the temp directory instead of failing.
+     *
      * @throws ConfigNotFoundException
      */
     private function applyResourceLimits(): void
@@ -197,6 +208,8 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, $this->config->maxHeight());
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, $this->config->maxPixels());
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, $this->config->memoryBytes());
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, $this->config->mapBytes());
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_DISK, $this->config->diskBytes());
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, $this->config->timeSeconds());
     }
 
@@ -225,6 +238,20 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
                 $maxHeight,
                 $maxPixels,
             );
+        }
+    }
+
+    /**
+     * @throws ImagickProcessingException|ConfigNotFoundException
+     */
+    private function assertWithinFrameLimit(
+        string $imagePath,
+        int $frames,
+    ): void {
+        $maxFrames = $this->config->maxFrames();
+
+        if ($frames > $maxFrames) {
+            throw ImagickProcessingException::tooManyFrames($imagePath, $frames, $maxFrames);
         }
     }
 

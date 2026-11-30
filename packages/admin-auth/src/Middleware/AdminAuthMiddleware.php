@@ -13,18 +13,19 @@ use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Routing\ControllerAttributeReader;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
-use ReflectionClass;
 use ReflectionException;
-use ReflectionMethod;
 
 /**
  * Gates admin routes on an authenticated admin user and, when the matched
  * action or its controller class carries #[RequiresPermission], on that
- * permission. A method-level attribute replaces a class-level one.
+ * permission. A method-level attribute replaces a class-level one, and both
+ * are read across the controller's class hierarchy, so a subclassed
+ * controller keeps its parent's requirement.
  *
  * The user comes from the admin guard (admin-auth.guard, resolved through
  * AuthManager), never the app's default guard, so a frontend login is not an
@@ -48,6 +49,7 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
         private AdminGuardResolver $adminGuard,
         private AdminConfigInterface $adminConfig,
         private PermissionRegistryInterface $permissionRegistry,
+        private ControllerAttributeReader $controllerAttributeReader = new ControllerAttributeReader(),
     ) {}
 
     /**
@@ -124,7 +126,8 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
 
     /**
      * A method-level #[RequiresPermission] replaces a class-level one, the same
-     * precedence #[Can] uses.
+     * precedence #[Can] uses. The attribute is read across the controller's class
+     * hierarchy, so a subclassed controller keeps its parent's requirement.
      *
      * @throws ReflectionException
      */
@@ -141,12 +144,6 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
             return null;
         }
 
-        $attributes = new ReflectionMethod($controller, $action)->getAttributes(RequiresPermission::class);
-
-        if ($attributes === []) {
-            $attributes = new ReflectionClass($controller)->getAttributes(RequiresPermission::class);
-        }
-
-        return $attributes === [] ? null : $attributes[0]->newInstance()->permission;
+        return $this->controllerAttributeReader->first($controller, $action, RequiresPermission::class)?->permission;
     }
 }

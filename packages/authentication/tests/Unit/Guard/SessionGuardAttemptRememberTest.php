@@ -50,11 +50,13 @@ function failureRecordingThrottle(): LoginThrottleInterface
         public function ensureNotLockedOut(
             string $guard,
             array $credentials,
+            ?AuthenticatableInterface $user = null,
         ): void {}
 
         public function recordFailure(
             string $guard,
             array $credentials,
+            ?AuthenticatableInterface $user = null,
         ): void {
             $this->failures++;
         }
@@ -62,6 +64,7 @@ function failureRecordingThrottle(): LoginThrottleInterface
         public function clear(
             string $guard,
             array $credentials,
+            ?AuthenticatableInterface $user = null,
         ): void {}
     };
 }

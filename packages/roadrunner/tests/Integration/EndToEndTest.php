@@ -8,6 +8,7 @@ use function Marko\Roadrunner\Tests\roadRunnerSkipReason;
 use function Marko\Roadrunner\Tests\roadRunnerUnavailable;
 use function Marko\Roadrunner\Tests\sharedRoadRunnerServer;
 
+use Marko\Roadrunner\Tests\Support\RoadRunnerServerProcess;
 use Marko\Roadrunner\Tests\Support\SharedRoadRunnerServer;
 
 /**
@@ -151,6 +152,25 @@ it('returns a five hundred and keeps serving after a request throws', function (
 
     expect($failed->statusCode)->toBe(500)
         ->and($recovered->statusCode)->toBe(200);
+})
+    ->skip(fn (): bool => roadRunnerUnavailable(), roadRunnerSkipReason())
+    ->group('integration-services');
+
+it('rejects a request body larger than the limit when served by RoadRunner', function (): void {
+    $client = sharedRoadRunnerServer()->client();
+
+    $tokenResponse = $client->get('/csrf/token');
+    $cookie = $tokenResponse->cookiePair();
+    $oversize = str_repeat('a', (RoadRunnerServerProcess::MAX_REQUEST_SIZE_MEGABYTES + 1) * 1024 * 1024);
+
+    // A valid token and session: a body that reached the worker would pass
+    // the CSRF middleware and answer 200 'csrf-ok'.
+    $rejected = $client->post('/csrf/submit', ['_token' => $tokenResponse->body, 'padding' => $oversize], $cookie);
+    $accepted = $client->post('/csrf/submit', ['_token' => $tokenResponse->body], $cookie);
+
+    expect($rejected->statusCode)->toBe(413)
+        ->and($rejected->body)->not->toBe('csrf-ok')
+        ->and($accepted->statusCode)->toBe(200);
 })
     ->skip(fn (): bool => roadRunnerUnavailable(), roadRunnerSkipReason())
     ->group('integration-services');

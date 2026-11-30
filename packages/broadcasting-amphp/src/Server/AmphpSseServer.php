@@ -8,6 +8,9 @@ use function Amp\async;
 
 use Amp\Http\Server\DefaultErrorHandler;
 
+use Amp\Http\Server\Driver\ClientFactory;
+use Amp\Http\Server\Driver\ConnectionLimitingClientFactory;
+use Amp\Http\Server\Driver\ConnectionLimitingServerSocketFactory;
 use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
 use Amp\Http\Server\Driver\SocketClientFactory;
 use Amp\Http\Server\Middleware\ForwardedHeaderType;
@@ -17,8 +20,8 @@ use function Amp\Http\Server\Middleware\stackMiddleware;
 
 use Amp\Http\Server\SocketHttpServer;
 use Amp\Socket\InternetAddress;
-use Amp\Socket\ResourceServerSocketFactory;
 use Amp\Socket\SocketException;
+use Amp\Sync\LocalSemaphore;
 use Amp\TimeoutCancellation;
 use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
 use Marko\Broadcasting\Amphp\Auth\AmphpSignature;
@@ -27,6 +30,7 @@ use Marko\Broadcasting\Amphp\Log\PsrLoggerBridge;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\PubSub\SubscriberInterface;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface as PsrLogger;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Driver\StreamSelectDriver;
 use Throwable;
@@ -36,8 +40,9 @@ use Throwable;
  * EventSource connection in one process on the Revolt event loop.
  *
  * The server is built without amphp's compression middleware (it buffers response bodies) and
- * without its connection/concurrency caps; max_connections and max_connections_per_ip are
- * enforced by StreamRequestHandler with a 503 + Retry-After instead.
+ * without amphp's own connection/concurrency caps; max_connections and max_connections_per_ip are
+ * enforced by StreamRequestHandler with a 503 + Retry-After instead. Raw sockets are bounded
+ * separately (total, per IP and idle_timeout), so idle connections cannot exhaust file descriptors.
  */
 class AmphpSseServer
 {
@@ -51,6 +56,11 @@ class AmphpSseServer
      * stream_select() is limited to FD_SETSIZE (1024) descriptors, minus a few for listeners and pub/sub.
      */
     public const int STREAM_SELECT_LIMIT = 1000;
+
+    /**
+     * Sockets accepted beyond max_connections for requests that are rejected or are health checks.
+     */
+    public const int SOCKET_HEADROOM = 8;
 
     private ?SocketHttpServer $httpServer = null;
 
@@ -101,8 +111,11 @@ class AmphpSseServer
 
         $httpServer = new SocketHttpServer(
             $psrLogger,
-            new ResourceServerSocketFactory(),
-            new SocketClientFactory($psrLogger),
+            new ConnectionLimitingServerSocketFactory(new LocalSemaphore($this->socketLimit())),
+            $idleConnectionGuard = new IdleConnectionGuard(
+                $this->clientFactory($psrLogger),
+                $this->idleConnectionTimeout(),
+            ),
             [],
             ['GET', 'HEAD', 'OPTIONS'],
             new DefaultHttpDriverFactory($psrLogger, streamTimeout: $this->streamTimeout()),
@@ -122,9 +135,10 @@ class AmphpSseServer
         try {
             $httpServer->start(
                 $config->trustedProxies === []
-                    ? $requestHandler
+                    ? stackMiddleware($requestHandler, $idleConnectionGuard)
                     : stackMiddleware(
                         $requestHandler,
+                        $idleConnectionGuard,
                         new ForwardedMiddleware(ForwardedHeaderType::XForwardedFor, $config->trustedProxies),
                     ),
                 new DefaultErrorHandler(),
@@ -215,15 +229,62 @@ class AmphpSseServer
 
     /**
      * Open streams this process accepts. stream_select() aborts the whole loop past FD_SETSIZE, so
-     * without ev/uv/event the limit is capped to stay below it.
+     * without ev/uv/event the limit is capped to leave room for the socket headroom below it.
      */
     protected function maxConnections(): int
     {
         if (EventLoop::getDriver() instanceof StreamSelectDriver) {
-            return min($this->amphpBroadcastingConfig->maxConnections, self::STREAM_SELECT_LIMIT);
+            return min(
+                $this->amphpBroadcastingConfig->maxConnections,
+                self::STREAM_SELECT_LIMIT - self::SOCKET_HEADROOM,
+            );
         }
 
         return $this->amphpBroadcastingConfig->maxConnections;
+    }
+
+    /**
+     * TCP connections this process accepts, whether or not they have sent a request. Streams are
+     * a subset, so the limit leaves room for requests that are rejected or are health checks.
+     */
+    protected function socketLimit(): int
+    {
+        return $this->maxConnections() + self::SOCKET_HEADROOM;
+    }
+
+    /**
+     * TCP connections accepted per client IP (localhost excluded by amphp), or null for no limit.
+     * Behind trusted proxies every socket comes from the proxy, so the limit cannot apply there.
+     */
+    protected function perIpSocketLimit(): ?int
+    {
+        if (
+            $this->amphpBroadcastingConfig->maxConnectionsPerIp === 0
+            || $this->amphpBroadcastingConfig->trustedProxies !== []
+        ) {
+            return null;
+        }
+
+        return $this->amphpBroadcastingConfig->maxConnectionsPerIp + self::SOCKET_HEADROOM;
+    }
+
+    protected function clientFactory(
+        PsrLogger $psrLogger,
+    ): ClientFactory {
+        $clientFactory = new SocketClientFactory($psrLogger);
+        $perIpSocketLimit = $this->perIpSocketLimit();
+
+        return $perIpSocketLimit === null
+            ? $clientFactory
+            : new ConnectionLimitingClientFactory($clientFactory, $psrLogger, $perIpSocketLimit);
+    }
+
+    /**
+     * Seconds a connection may stay open without sending a request.
+     */
+    protected function idleConnectionTimeout(): int
+    {
+        return $this->amphpBroadcastingConfig->idleTimeout;
     }
 
     /**

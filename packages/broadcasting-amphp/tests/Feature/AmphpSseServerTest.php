@@ -425,7 +425,7 @@ describe('AmphpSseServer limits', function (): void {
 
         expect(array_column($this->sse['logger']->entriesForLevel(LogLevel::Warning), 'message'))
             ->toContain(
-                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 1000. Install ext-ev, ext-uv or ext-event for more connections.',
+                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 992. Install ext-ev, ext-uv or ext-event for more connections.',
             );
     });
 
