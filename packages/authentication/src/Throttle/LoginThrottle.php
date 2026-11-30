@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Throttle;
 
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
@@ -28,6 +29,12 @@ use Psr\Clock\ClockInterface;
  * marko/ratelimiter is installed (trusted proxies, IPv6 /64 bucketing), and
  * REMOTE_ADDR otherwise. Keying on identifier and client together means an
  * attacker cannot lock a user out from every other network.
+ *
+ * When the credentials resolve to a user, failures and lockouts are counted on
+ * a key built from that user's auth identifier instead (still per client), so
+ * every spelling of the identifier that the database treats as equal shares
+ * one counter and one lockout. Identifiers that resolve to no user keep the
+ * credential key. clear() removes both keys.
  *
  * Cache failures propagate: the throttle fails closed rather than allowing
  * attempts it could not count.
@@ -71,8 +78,9 @@ readonly class LoginThrottle implements LoginThrottleInterface
     public function ensureNotLockedOut(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
-        $lockedUntil = $this->cache()->get($this->key($guard, $credentials, 'lockout'));
+        $lockedUntil = $this->cache()->get($this->key($guard, $credentials, 'lockout', $user));
 
         if (!is_int($lockedUntil)) {
             return;
@@ -93,9 +101,10 @@ readonly class LoginThrottle implements LoginThrottleInterface
     public function recordFailure(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
         $cache = $this->cache();
-        $failuresKey = $this->key($guard, $credentials, 'failures');
+        $failuresKey = $this->key($guard, $credentials, 'failures', $user);
 
         if ($cache->increment($failuresKey, $this->decaySeconds) < $this->maxAttempts) {
             return;
@@ -104,13 +113,13 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $cache->delete($failuresKey);
 
         $lockouts = $cache->increment(
-            $this->key($guard, $credentials, 'lockouts'),
+            $this->key($guard, $credentials, 'lockouts', $user),
             $this->maxLockoutSeconds * 2,
         );
         $duration = $this->lockoutDuration($lockouts);
 
         $cache->set(
-            $this->key($guard, $credentials, 'lockout'),
+            $this->key($guard, $credentials, 'lockout', $user),
             $this->clock->now()->getTimestamp() + $duration,
             $duration,
         );
@@ -124,12 +133,20 @@ readonly class LoginThrottle implements LoginThrottleInterface
     public function clear(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
-        $this->cache()->deleteMultiple([
-            $this->key($guard, $credentials, 'failures'),
-            $this->key($guard, $credentials, 'lockouts'),
-            $this->key($guard, $credentials, 'lockout'),
-        ]);
+        $keys = [];
+
+        // The credential key that was used, and the user key when the credentials resolved to a user
+        $subjects = $user === null ? [null] : [null, $user];
+
+        foreach ($subjects as $subject) {
+            foreach (['failures', 'lockouts', 'lockout'] as $suffix) {
+                $keys[] = $this->key($guard, $credentials, $suffix, $subject);
+            }
+        }
+
+        $this->cache()->deleteMultiple($keys);
     }
 
     /**
@@ -163,8 +180,12 @@ readonly class LoginThrottle implements LoginThrottleInterface
         string $guard,
         array $credentials,
         string $suffix,
+        ?AuthenticatableInterface $user = null,
     ): string {
-        $identity = implode("\0", [$guard, $this->identifier($credentials), $this->client()]);
+        $subject = $user === null
+            ? [$this->identifier($credentials)]
+            : ['user', (string) $user->getAuthIdentifier()];
+        $identity = implode("\0", [$guard, ...$subject, $this->client()]);
 
         return self::KEY_PREFIX . hash('xxh128', $identity) . '.' . $suffix;
     }

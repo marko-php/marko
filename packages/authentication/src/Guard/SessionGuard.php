@@ -335,8 +335,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
     /**
      * Throttled by the login throttle when one is set: a locked-out attempt
-     * throws before the user is looked up, every failure is counted, and a
-     * success clears the count.
+     * throws before the user is looked up, and again before the password is
+     * checked when the credentials resolve to a locked-out user. Every failure
+     * is counted, and a success clears the count.
      *
      * When a login challenge is required, $remember is stored with the pending
      * challenge and applied by completeChallenge().
@@ -359,8 +360,11 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return false;
         }
 
+        // Every spelling that resolves to this user shares one counter
+        $this->loginThrottle?->ensureNotLockedOut($this->name, $credentials, $user);
+
         if (!$this->provider->validateCredentials($user, $credentials)) {
-            $this->dispatchFailedLoginEvent($credentials);
+            $this->dispatchFailedLoginEvent($credentials, $user);
 
             return false;
         }
@@ -368,7 +372,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         // Upgrade the stored hash while the plain password is at hand (cost or algorithm changed)
         $this->provider->rehashPasswordIfNeeded($user, $credentials);
 
-        $this->loginThrottle?->clear($this->name, $credentials);
+        $this->loginThrottle?->clear($this->name, $credentials, $user);
 
         $challenge = $this->nextRequiredChallenge($user);
 
@@ -502,12 +506,14 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
     /**
      * @param array<string, mixed> $credentials
+     * @param AuthenticatableInterface|null $user The user the credentials resolved to, when one did
      */
     private function dispatchFailedLoginEvent(
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void {
         // Every failed attempt counts toward the throttle, whether or not the user exists
-        $this->loginThrottle?->recordFailure($this->name, $credentials);
+        $this->loginThrottle?->recordFailure($this->name, $credentials, $user);
 
         $this->eventDispatcher?->dispatch(new FailedLoginEvent(
             credentials: $credentials,

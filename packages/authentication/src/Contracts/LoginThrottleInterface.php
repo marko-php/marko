@@ -4,19 +4,29 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Contracts;
 
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 
 /**
  * Limits password guessing against one account from one client.
  *
  * SessionGuard::attempt() calls ensureNotLockedOut() before it looks the user
- * up, recordFailure() after every rejected attempt and clear() after a
- * successful one, so every login path through the guard is throttled.
+ * up, then again with the user once the credentials resolve to one,
+ * recordFailure() after every rejected attempt and clear() after a successful
+ * one, so every login path through the guard is throttled.
+ *
+ * Passing the resolved $user counts failures and lockouts against a key built
+ * from that user's auth identifier (still per client) rather than the
+ * submitted spelling, so spellings the database treats as equal (accent or
+ * collation variants) share one counter and one lockout. Identifiers that
+ * resolve to no user keep the credential key. Because the guard checks the
+ * user key before validating credentials, a locked-out user's password is not
+ * checked.
  */
 interface LoginThrottleInterface
 {
     /**
-     * Throw when these credentials are locked out for the current client.
+     * Throw when these credentials (or the user they resolved to) are locked out for the current client.
      *
      * @param array<string, mixed> $credentials
      *
@@ -25,6 +35,7 @@ interface LoginThrottleInterface
     public function ensureNotLockedOut(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void;
 
     /**
@@ -35,15 +46,17 @@ interface LoginThrottleInterface
     public function recordFailure(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void;
 
     /**
-     * Forget the failures and lockouts recorded for these credentials and client.
+     * Forget the failures and lockouts recorded for these credentials, the resolved user and the client.
      *
      * @param array<string, mixed> $credentials
      */
     public function clear(
         string $guard,
         array $credentials,
+        ?AuthenticatableInterface $user = null,
     ): void;
 }
