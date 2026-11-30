@@ -9,7 +9,9 @@ use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\File\Exceptions\InsecureSessionPathException;
 use Marko\Session\File\Exceptions\SessionWriteException;
+use Marko\Session\SessionIdGenerator;
 use Psr\Clock\ClockInterface;
+use Random\RandomException;
 
 readonly class FileSessionHandler implements SessionHandlerInterface
 {
@@ -24,6 +26,7 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         private SessionConfig $config,
         private ClockInterface $clock,
         ProjectPaths $paths,
+        private SessionIdGenerator $sessionIdGenerator,
     ) {
         $path = $config->path();
 
@@ -171,6 +174,16 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         }
 
         return $count;
+    }
+
+    /**
+     * Create a new session id with the shared session id generator.
+     *
+     * @throws RandomException
+     */
+    public function create_sid(): string
+    {
+        return $this->sessionIdGenerator->generate();
     }
 
     /**

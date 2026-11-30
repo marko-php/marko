@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Session\File\Tests\Feature;
 
+use ArrayIterator;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -12,6 +13,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\File\Handler\FileSessionHandler;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -66,6 +68,11 @@ class RecordingFileSessionHandler implements SessionHandlerInterface
         return $this->fileSessionHandler->gc($max_lifetime);
     }
 
+    public function create_sid(): string
+    {
+        return $this->fileSessionHandler->create_sid();
+    }
+
     public function validateId(
         string $id,
     ): bool {
@@ -83,10 +90,36 @@ class RecordingFileSessionHandler implements SessionHandlerInterface
 }
 
 /**
+ * Hands out the given ids one per call, so a test knows which id PHP asked for.
+ */
+readonly class SequenceSessionIdGenerator extends SessionIdGenerator
+{
+    private ArrayIterator $ids;
+
+    /**
+     * @param array<int, string> $ids
+     */
+    public function __construct(
+        array $ids,
+    ) {
+        $this->ids = new ArrayIterator($ids);
+    }
+
+    public function generate(): string
+    {
+        $id = $this->ids->current();
+        $this->ids->next();
+
+        return $id;
+    }
+}
+
+/**
  * @return array{middleware: SessionMiddleware, session: Session, handler: RecordingFileSessionHandler, clock: FakeClock}
  */
 function strictFileSessionHarness(
     string $path,
+    ?SessionIdGenerator $sessionIdGenerator = null,
 ): array {
     $config = new SessionConfig(new FakeConfigRepository([
         'session.driver' => 'file',
@@ -104,7 +137,12 @@ function strictFileSessionHarness(
     ]));
     $clock = new FakeClock();
     $handler = new RecordingFileSessionHandler(
-        new FileSessionHandler($config, $clock, new ProjectPaths(sys_get_temp_dir())),
+        new FileSessionHandler(
+            $config,
+            $clock,
+            new ProjectPaths(sys_get_temp_dir()),
+            $sessionIdGenerator ?? new SessionIdGenerator(),
+        ),
     );
     $session = new Session($handler, $config);
 
@@ -264,3 +302,68 @@ it('sends an expired cookie and removes the file when destroying a session the c
         ->and($response->cookies()[0]->value())->toBe('')
         ->and(strictFileSessionFiles($this->sessionPath))->toBe([]);
 })->issue(266);
+
+it('gives a request without a session cookie an id created by the handler', function (): void {
+    $createdId = str_repeat('a1', 16);
+    $harness = strictFileSessionHarness($this->sessionPath, new SequenceSessionIdGenerator([$createdId]));
+    $session = $harness['session'];
+
+    $issued = strictFileSessionRequest($harness, null, function () use ($session): Response {
+        $session->set('cart', ['sku-1']);
+
+        return new Response('cart');
+    });
+    $seen = null;
+    strictFileSessionRequest($harness, $createdId, function () use ($session, &$seen): Response {
+        $seen = $session->get('cart');
+
+        return new Response('home');
+    });
+
+    expect($issued->cookies()[0]->value())->toBe($createdId)
+        ->and(is_file($this->sessionPath . '/sess_' . $createdId))->toBeTrue()
+        ->and($seen)->toBe(['sku-1']);
+});
+
+it('replaces an unknown inbound session id with an id created by the handler', function (): void {
+    $createdId = str_repeat('b2', 16);
+    $unknownId = str_repeat('a', 40);
+    $harness = strictFileSessionHarness($this->sessionPath, new SequenceSessionIdGenerator([$createdId]));
+    $session = $harness['session'];
+
+    $response = strictFileSessionRequest($harness, $unknownId, function () use ($session): Response {
+        $session->set('cart', ['sku-1']);
+
+        return new Response('cart');
+    });
+
+    expect($response->cookies()[0]->value())->toBe($createdId)
+        ->and($response->cookies()[0]->value())->not->toBe($unknownId)
+        ->and(is_file($this->sessionPath . '/sess_' . $unknownId))->toBeFalse();
+});
+
+it('regenerates the session to an id created by the handler', function (): void {
+    $idA = str_repeat('c3', 16);
+    $idB = str_repeat('d4', 16);
+    $harness = strictFileSessionHarness($this->sessionPath, new SequenceSessionIdGenerator([$idA, $idB]));
+    $session = $harness['session'];
+
+    strictFileSessionRequest($harness, null, function () use ($session): Response {
+        $session->set('cart', ['sku-1']);
+
+        return new Response('cart');
+    });
+    $storedUnderA = is_file($this->sessionPath . '/sess_' . $idA);
+
+    $response = strictFileSessionRequest($harness, $idA, function () use ($session): Response {
+        $session->regenerate();
+
+        return new Response('cart');
+    });
+
+    expect($storedUnderA)->toBeTrue()
+        ->and($response->cookies()[0]->value())->toBe($idB)
+        ->and($idB)->not->toBe($idA)
+        ->and(is_file($this->sessionPath . '/sess_' . $idA))->toBeFalse()
+        ->and(file_get_contents($this->sessionPath . '/sess_' . $idB))->toContain('sku-1');
+});

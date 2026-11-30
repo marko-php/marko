@@ -272,3 +272,5 @@ class CodeSnippetExtractor
     // Returns: ['lines' => [lineNum => code], 'errorLine' => int]
 }
 ```
+
+`lines` only holds lines that exist in the file: when the context window runs past the end of the file, no empty entries are added for the missing line numbers. An unreadable or missing file returns an empty `lines` array.
