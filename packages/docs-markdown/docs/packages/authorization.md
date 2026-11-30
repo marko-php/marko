@@ -334,7 +334,11 @@ class AdminController
 }
 ```
 
-PHP attributes are not inherited, so a class-level `#[Can]` applies only to the class that declares it, not to its subclasses. Repeat it on a subclass that needs the same protection.
+PHP does not inherit attributes, but Marko resolves `#[Can]` across the controller's class hierarchy (through `Marko\Routing\ControllerAttributeReader`), so a subclass, such as a `#[Preference]` route override or a child of an abstract base, keeps the parent's `#[Can]`. For an action, the method-level `#[Can]` from the nearest class (child first) that declares the action with it wins. Otherwise the class-level `#[Can]` from the nearest class carrying it applies. A method-level `#[Can]` always beats a class-level one, even a class-level one on the child.
+
+To open an inherited route on purpose, re-declare the route in the subclass with `#[WithoutMiddleware(AuthorizationMiddleware::class)]`. This does not apply to `#[InheritRoute]` overrides.
+
+Upgrade note: a subclass that previously dropped a parent's `#[Can]` is now protected by it.
 
 #### Ordering with Sessions
 
