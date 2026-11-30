@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Roadrunner\Tests\Command;
 
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Command\Output;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Roadrunner\Binary\BinaryLocatorInterface;
 use Marko\Roadrunner\Command\ServeCommand;
 use Marko\Roadrunner\Process\ProcessRunnerInterface;
+use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Command test helpers.
@@ -62,11 +64,13 @@ final class Helpers
         ?BinaryLocatorInterface $binaryLocator = null,
         ?ProcessRunnerInterface $processRunner = null,
         ?ProjectPaths $paths = null,
+        ?ConfigRepositoryInterface $configRepository = null,
     ): ServeCommand {
         return new ServeCommand(
             binaryLocator: $binaryLocator ?? new FakeBinaryLocator('/usr/local/bin/rr'),
             processRunner: $processRunner ?? new FakeProcessRunner(),
             paths: $paths ?? new ProjectPaths(self::tempProjectDir()),
+            configRepository: $configRepository ?? new FakeConfigRepository(['roadrunner.max_request_size' => 16]),
         );
     }
 }
