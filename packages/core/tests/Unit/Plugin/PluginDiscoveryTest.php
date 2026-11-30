@@ -520,8 +520,7 @@ class PDSubjectBeforePlugin
     /** @noinspection PhpUnused */
     #[Before]
     public function save(
-        #[Subject]
-        PDSubjectTarget $subject,
+        #[Subject] PDSubjectTarget $subject,
         string $sql = '',
     ): void {}
 }
@@ -564,8 +563,7 @@ class PDSubjectSecondPlugin
     #[Before]
     public function save(
         string $sql,
-        #[Subject]
-        PDSubjectTarget $subject,
+        #[Subject] PDSubjectTarget $subject,
     ): void {}
 }
 
@@ -589,8 +587,7 @@ class PDSubjectVariadicPlugin
     /** @noinspection PhpUnused */
     #[Before]
     public function save(
-        #[Subject]
-        PDSubjectTarget ...$subject,
+        #[Subject] PDSubjectTarget ...$subject,
     ): void {}
 }
 
@@ -600,8 +597,7 @@ class PDSubjectByReferencePlugin
     /** @noinspection PhpUnused */
     #[Before]
     public function save(
-        #[Subject]
-        PDSubjectTarget &$subject,
+        #[Subject] PDSubjectTarget &$subject,
     ): void {}
 }
 
@@ -627,8 +623,7 @@ class PDSubjectNonHookPlugin
 {
     /** @noinspection PhpUnused */
     public function helper(
-        #[Subject]
-        PDSubjectTarget $subject,
+        #[Subject] PDSubjectTarget $subject,
     ): void {}
 }
 
@@ -654,8 +649,7 @@ class PDSubjectAfterPlugin
     /** @noinspection PhpUnused */
     #[After(sortOrder: 5)]
     public function save(
-        #[Subject]
-        PDSubjectTarget $subject,
+        #[Subject] PDSubjectTarget $subject,
         mixed $result,
         string $sql = '',
     ): mixed {

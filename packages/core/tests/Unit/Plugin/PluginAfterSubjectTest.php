@@ -48,8 +48,7 @@ class PAS_QueryRecorderPlugin
 
     /** @noinspection PhpUnused - Invoked via reflection */
     public function afterQuery(
-        #[Subject]
-        PAS_ConnectionInterface $connection,
+        #[Subject] PAS_ConnectionInterface $connection,
         array $result,
         string $sql,
         array $bindings = [],
@@ -72,8 +71,7 @@ class PAS_DiscoveredPlugin
     /** @noinspection PhpUnused - Invoked via reflection */
     #[Before(method: 'query')]
     public function beforeQuery(
-        #[Subject]
-        PAS_ConnectionInterface $connection,
+        #[Subject] PAS_ConnectionInterface $connection,
         string $sql,
         array $bindings = [],
     ): null {
@@ -85,8 +83,7 @@ class PAS_DiscoveredPlugin
     /** @noinspection PhpUnused - Invoked via reflection */
     #[After(method: 'query')]
     public function afterQuery(
-        #[Subject]
-        PAS_ConnectionInterface $connection,
+        #[Subject] PAS_ConnectionInterface $connection,
         array $result,
         string $sql,
         array $bindings = [],
