@@ -7,6 +7,7 @@ namespace Marko\Mail\Smtp\Tests\Unit;
 use Marko\Mail\Exception\TransportException;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
+use SensitiveParameterValue;
 
 test('SmtpTransport connects to server', function (): void {
     $socket = createMockSocket([
@@ -113,6 +114,39 @@ test('SmtpTransport throws on auth failure', function (): void {
     $transport->connect('smtp.example.com', 587);
     $transport->authenticate('user@example.com', 'wrongpassword', 'PLAIN');
 })->throws(TransportException::class);
+
+test('it hides the SMTP password in the trace of a failed authentication', function (): void {
+    $socket = createMockSocket([
+        '220 smtp.example.com ESMTP ready',
+        '334 VXNlcm5hbWU6',
+        '535 Authentication failed',
+    ]);
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587);
+    $previous = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        $transport->authenticate('user@example.com', 'repro-secret-pw');
+        $caught = null;
+    } catch (TransportException $caught) {
+    } finally {
+        ini_set('zend.exception_ignore_args', $previous);
+    }
+
+    $frames = array_filter(
+        $caught?->getTrace() ?? [],
+        fn (array $frame): bool => in_array($frame['function'] ?? null, ['authenticate', 'authenticateLogin'], true),
+    );
+
+    expect($caught)->toBeInstanceOf(TransportException::class)
+        ->and($frames)->toHaveCount(2);
+
+    foreach ($frames as $frame) {
+        expect($frame['args'][0])->toBe('user@example.com')
+            ->and($frame['args'][1])->toBeInstanceOf(SensitiveParameterValue::class);
+    }
+});
 
 test('SmtpTransport sends MAIL FROM command', function (): void {
     $socket = createMockSocket([
