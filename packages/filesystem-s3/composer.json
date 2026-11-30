@@ -4,7 +4,7 @@
     "type": "marko-module",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/filesystem": "self.version",
         "aws/aws-sdk-php": "^3.371.4"
     },

@@ -41,7 +41,7 @@ git status --short                        # must be empty
 git rev-parse --abbrev-ref HEAD           # must be develop
 git rev-list --count origin/develop..develop   # must be 0 (nothing unpushed)
 git rev-list --count develop..origin/develop   # must be 0 (nothing unpulled)
-php -v                                    # must be 8.5.x, else set PHP_BIN
+php -v                                    # must be 8.5.13 or later on the 8.5 line, else set PHP_BIN
 command -v gh jq                          # both required by bin/release.sh
 ```
 
@@ -51,8 +51,8 @@ If any check fails, say exactly which one and stop. Do not quietly fix it — an
 commit or a dirty tree usually means work is still in flight, which is the user's call,
 not yours.
 
-If `php -v` is not 8.5, don't abandon the run — pass an explicit interpreter through to
-the script instead: `PHP_BIN=/path/to/php8.5 ./bin/release.sh X.Y.Z`.
+If `php -v` is not 8.5.13 or later on the 8.5 line, don't abandon the run — pass an explicit interpreter through to
+the script instead: `PHP_BIN=/path/to/php8.5.13 ./bin/release.sh X.Y.Z`.
 
 ## Step 2 — Read what is shipping
 

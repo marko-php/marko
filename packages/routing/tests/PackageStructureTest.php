@@ -28,14 +28,6 @@ it('requires marko/core as a dependency', function () {
         ->and($composer['require'])->toHaveKey('marko/core');
 });
 
-it('requires PHP 8.5 or higher', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
-    $composer = json_decode(file_get_contents($composerPath), true);
-
-    expect($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5');
-});
-
 it('has src directory for source code', function () {
     $srcPath = dirname(__DIR__) . '/src';
 

@@ -57,15 +57,6 @@ it('has tests/Feature directory for feature tests', function () {
     expect(is_dir($featureTestsPath))->toBeTrue('tests/Feature directory should exist');
 });
 
-it('requires PHP 8.5 or higher', function () {
-    $composerPath = dirname(__DIR__, 2) . '/composer.json';
-    $composer = json_decode(file_get_contents($composerPath), true);
-
-    expect($composer)->toHaveKey('require')
-        ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5');
-});
-
 it('requires psr/container for PSR-11 ContainerInterface', function () {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);

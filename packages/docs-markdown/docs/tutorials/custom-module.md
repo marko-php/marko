@@ -15,7 +15,7 @@ This tutorial walks you through creating a module that other Marko applications 
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.5.13+
 - Composer 2.x
 - A working Marko project (see [Build a Blog](/docs/tutorials/build-a-blog/))
 
@@ -178,7 +178,7 @@ return [
     "description": "Page view analytics for Marko applications",
     "type": "marko-module",
     "require": {
-        "php": ">=8.5",
+        "php": "^8.5.13",
         "marko/core": "^1.0",
         "marko/database": "^1.0"
     },

@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "library",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/view": "self.version",
         "latte/latte": "^3.0",
         "marko/routing": "self.version"

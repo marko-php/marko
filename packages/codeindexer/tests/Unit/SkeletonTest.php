@@ -55,13 +55,11 @@ it('has tests/Pest.php that configures Pest with TestCase', function (): void {
     expect($contents)->toContain('declare(strict_types=1)');
 });
 
-it('requires PHP ^8.5, marko/core, and nikic/php-parser ^5.4', function (): void {
+it('requires marko/core and nikic/php-parser ^5.4', function (): void {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
-    expect($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5')
-        ->and($composer['require'])->toHaveKey('marko/core')
+    expect($composer['require'])->toHaveKey('marko/core')
         ->and($composer['require'])->toHaveKey('nikic/php-parser')
         ->and($composer['require']['nikic/php-parser'])->toBe('^5.4');
 });

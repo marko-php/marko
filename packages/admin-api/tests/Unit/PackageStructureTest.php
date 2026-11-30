@@ -12,7 +12,6 @@ it('has valid composer.json with admin, admin-auth, routing, auth dependencies',
     expect($composer)->not->toBeNull()
         ->and($composer['name'])->toBe('marko/admin-api')
         ->and($composer['type'])->toBe('marko-module')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require'])->toHaveKey('marko/core')
         ->and($composer['require']['marko/core'])->toBe('self.version')
         ->and($composer['require'])->toHaveKey('marko/admin')

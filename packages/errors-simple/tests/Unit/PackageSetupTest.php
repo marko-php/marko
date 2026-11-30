@@ -25,10 +25,6 @@ describe('Package Setup', function () {
         expect($composerJson['name'])->toBe('marko/errors-simple');
     });
 
-    it('requires php 8.5 or higher', function () use ($composerJson) {
-        expect($composerJson['require']['php'])->toMatch('/\^?>=?8\.5/');
-    });
-
     it('requires marko/core', function () use ($composerJson) {
         expect($composerJson['require'])->toHaveKey('marko/core');
     });

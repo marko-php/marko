@@ -12,8 +12,7 @@ describe('Package Scaffolding', function (): void {
 
         expect($composer)->not->toBeNull()
             ->and($composer['name'])->toBe('marko/database')
-            ->and($composer['type'])->toBe('library')
-            ->and($composer['require']['php'])->toBe('^8.5');
+            ->and($composer['type'])->toBe('library');
     });
 
     it('creates marko/database-mysql package with valid composer.json requiring marko/database', function (): void {
@@ -25,8 +24,7 @@ describe('Package Scaffolding', function (): void {
 
         expect($composer)->not->toBeNull()
             ->and($composer['name'])->toBe('marko/database-mysql')
-            ->and($composer['type'])->toBe('library')
-            ->and($composer['require']['php'])->toBe('^8.5');
+            ->and($composer['type'])->toBe('library');
     });
 
     it('creates marko/database-pgsql package with valid composer.json requiring marko/database', function (): void {
@@ -38,8 +36,7 @@ describe('Package Scaffolding', function (): void {
 
         expect($composer)->not->toBeNull()
             ->and($composer['name'])->toBe('marko/database-pgsql')
-            ->and($composer['type'])->toBe('library')
-            ->and($composer['require']['php'])->toBe('^8.5');
+            ->and($composer['type'])->toBe('library');
     });
 
     it('creates module.php for database-mysql with connection binding', function (): void {

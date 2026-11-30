@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/core": "self.version",
         "nikic/php-parser": "^5.4"
     },
