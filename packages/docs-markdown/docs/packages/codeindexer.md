@@ -7,7 +7,17 @@ Static analysis library that indexes Marko modules — attributes, configs, temp
 
 It walks every module discovered under `vendor/`, `modules/`, and `app/`, parses their PHP attributes (`#[Observer]`, `#[Plugin]`, `#[Preference]`, `#[Command]`, route attributes) plus config/template/translation files, adds the config keys defined in the project-root `config/` directory, and writes the result to a single on-disk cache. The cache is lazy-loaded and auto-rebuilt when stale, so reads are cheap.
 
-From `vendor/` it indexes only Marko modules: packages whose `composer.json` sets `extra.marko.module` to `true`, the same rule the framework uses to load modules. Other Composer packages (an SDK, a utility library) are skipped, so large generated files inside them are never parsed. Packages under `modules/` and `app/` are always indexed.
+It discovers modules with the same rules core uses to load them. A package is indexed only when its `composer.json` sets `extra.marko.module` to `true`, whether it lives in `vendor/`, `modules/`, or `app/`. Other Composer packages (an SDK, a utility library) are skipped, so large generated files inside them are never parsed.
+
+- **`vendor/`**: `vendor/*/*` packages with the flag.
+- **`modules/`**: searched recursively. A flagged module is taken and never descended into, so its own `vendor/` is not indexed. A directory with an unflagged `composer.json` is not a boundary; the walk continues through it.
+- **`app/`**: one level (`app/*`), flagged modules only.
+
+The indexer never `require`s a `module.php` that core would not load, so an unflagged package's manifest is not executed.
+
+:::note[Upgrade note]
+Packages under `modules/` and `app/` were previously indexed without the flag. Add `"extra": {"marko": {"module": true}}` to their `composer.json` (the same flag core needs to boot them), or they disappear from the index. Modules nested inside another flagged module under `modules/`, and anything in a module's own `vendor/`, are no longer indexed.
+:::
 
 ## Installation
 

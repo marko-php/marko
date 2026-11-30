@@ -8,6 +8,7 @@ use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\Exceptions\InvalidRequestOptionException;
+use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
 use Marko\Testing\Exceptions\AssertionFailedException;
@@ -19,6 +20,10 @@ use Marko\Testing\Fake\Http\RecordedRequest;
  * Responses are resolved in this order: the first registered stub whose URL
  * pattern matches, then the next queued response, then stray handling
  * (throw by default, or an empty 200 response when stray requests are allowed).
+ *
+ * The 'max_response_bytes' option is checked against the resolved body, which throws
+ * ResponseTooLargeException when it is larger. Stubbed bodies are never encoded, so
+ * 'decode_content' is validated but changes nothing.
  */
 class FakeHttpClient implements HttpClientInterface
 {
@@ -72,7 +77,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function request(
         string $method,
@@ -88,6 +93,15 @@ class FakeHttpClient implements HttpClientInterface
 
         if ($response instanceof HttpException) {
             throw $response;
+        }
+
+        $maxBytes = $options[RequestOptions::MAX_RESPONSE_BYTES] ?? null;
+
+        if (
+            $maxBytes !== null
+            && strlen($response->body()) > $maxBytes
+        ) {
+            throw ResponseTooLargeException::exceeded($maxBytes, $response->statusCode());
         }
 
         $isError = $response->isClientError()
@@ -109,7 +123,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function get(
         string $url,
@@ -121,7 +135,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function post(
         string $url,
@@ -133,7 +147,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function put(
         string $url,
@@ -145,7 +159,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function patch(
         string $url,
@@ -157,7 +171,7 @@ class FakeHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|AssertionFailedException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|AssertionFailedException
      */
     public function delete(
         string $url,

@@ -12,18 +12,17 @@ readonly class GuidelinesAggregator
 {
     private const string GUIDELINES_REL_PATH = '/resources/ai/guidelines.md';
 
-    private const string FIRST_PARTY_PREFIX = 'marko/';
-
-    private const string ALLOW_PACKAGES_KEY = 'devai.guidelines.allow_packages';
-
     private string $devaiPackageRoot;
+
+    private PackageAllowlist $allowlist;
 
     public function __construct(
         private ModuleWalker $walker,
         ?string $devaiPackageRoot = null,
-        private ?ConfigRepositoryInterface $config = null,
+        ?ConfigRepositoryInterface $config = null,
     ) {
         $this->devaiPackageRoot = $devaiPackageRoot ?? dirname(__DIR__, 2);
+        $this->allowlist = new PackageAllowlist($config);
     }
 
     /**
@@ -34,7 +33,7 @@ readonly class GuidelinesAggregator
     public static function isFirstParty(
         string $packageName,
     ): bool {
-        return str_starts_with($packageName, self::FIRST_PARTY_PREFIX);
+        return PackageAllowlist::isFirstParty($packageName);
     }
 
     /**
@@ -43,7 +42,7 @@ readonly class GuidelinesAggregator
      */
     public function aggregate(): array
     {
-        $allowPackages = $this->allowPackages();
+        $this->allowlist->assertValid();
 
         $guidelines = [];
 
@@ -54,7 +53,7 @@ readonly class GuidelinesAggregator
 
         // Discover and aggregate per-package guidelines
         foreach ($this->walker->walk() as $module) {
-            if (!$this->isAllowed($module->name, $allowPackages)) {
+            if (!$this->allowlist->allows($module->name)) {
                 continue;
             }
 
@@ -73,48 +72,5 @@ readonly class GuidelinesAggregator
         ksort($guidelines);
 
         return $sorted + $guidelines;
-    }
-
-    /**
-     * @param list<string>|null $allowPackages
-     */
-    private function isAllowed(
-        string $packageName,
-        ?array $allowPackages,
-    ): bool {
-        return $allowPackages === null
-            || self::isFirstParty($packageName)
-            || in_array($packageName, $allowPackages, true);
-    }
-
-    /**
-     * @return list<string>|null null when every package is allowed
-     * @throws DevAiInstallException
-     */
-    private function allowPackages(): ?array
-    {
-        if ($this->config?->has(self::ALLOW_PACKAGES_KEY) !== true) {
-            return null;
-        }
-
-        $value = $this->config->get(self::ALLOW_PACKAGES_KEY);
-
-        if ($value === null) {
-            return null;
-        }
-
-        if (
-            !is_array($value)
-            || !array_is_list($value)
-            || array_filter($value, 'is_string') !== $value
-        ) {
-            throw DevAiInstallException::invalidConfig(
-                self::ALLOW_PACKAGES_KEY,
-                'a list of package names (e.g. [\'acme/blog\'])',
-                $value,
-            );
-        }
-
-        return $value;
     }
 }

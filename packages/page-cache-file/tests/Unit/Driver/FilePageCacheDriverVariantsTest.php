@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../helpers.php';
 
 use Marko\PageCache\CachePolicy;
 use Marko\Routing\Http\Response;
+use Marko\Testing\Fake\FakeClock;
 
 $tmpDir = null;
 
@@ -109,6 +110,85 @@ it('frees a slot when a variant of the path is purged', function (): void {
     $driver->store(createTestRequest('GET', '/blog', ['page' => '3']), new Response(body: 'three'), $policy);
 
     expect($driver->lookup(createTestRequest('GET', '/blog', ['page' => '3']), ['page'])?->body())->toBe('three');
+});
+
+it('stores a new variant once the variants filling the cap have expired', function (): void {
+    $clock = new FakeClock();
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 2);
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+
+    foreach (['junk-a.test', 'junk-b.test'] as $host) {
+        $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
+    }
+
+    $clock->travel('+2 hours');
+    $driver->store(createTestRequest('GET', '/', host: 'real.test'), new Response(body: 'real'), $policy);
+
+    expect($driver->lookup(createTestRequest('GET', '/', host: 'real.test'), [])?->body())->toBe('real');
+});
+
+it('removes expired variant files and markers during the sweep', function (): void {
+    $clock = new FakeClock();
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 2);
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+
+    foreach (['junk-a.test', 'junk-b.test'] as $host) {
+        $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
+    }
+
+    $clock->travel('+2 hours');
+    $driver->store(createTestRequest('GET', '/', host: 'real.test'), new Response(body: 'real'), $policy);
+
+    expect(glob($this->tmpDir . '/pages/*.cache'))->toHaveCount(1)
+        ->and(glob($this->tmpDir . '/variants/*/*'))->toHaveCount(1);
+});
+
+it('sweeps an expired variant whose marker predates expiry tracking', function (): void {
+    $clock = new FakeClock();
+    $now = $clock->now()->getTimestamp();
+    $legacyHash = hash('xxh128', 'legacy');
+    $variantDir = $this->tmpDir . '/variants/' . hash('xxh128', '/');
+    mkdir($variantDir, 0755, true);
+    writeExpiredPageCacheEntry($this->tmpDir, $legacyHash, $now);
+    touch($variantDir . '/' . $legacyHash, $now - 7200);
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
+
+    $driver->store(createTestRequest('GET', '/'), new Response(body: 'fresh'), new CachePolicy(ttl: 3600, tags: []));
+
+    expect($driver->lookup(createTestRequest('GET', '/'), [])?->body())->toBe('fresh')
+        ->and(file_exists($this->tmpDir . '/pages/' . $legacyHash . '.cache'))->toBeFalse();
+});
+
+it('keeps counting a variant that never expires', function (): void {
+    $clock = new FakeClock();
+    $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $clock, maxVariantsPerPath: 2);
+    $policy = new CachePolicy(ttl: 0, tags: []);
+
+    foreach (['a.test', 'b.test'] as $host) {
+        $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
+    }
+
+    $clock->travel('+10 years');
+    $driver->store(createTestRequest('GET', '/', host: 'c.test'), new Response(body: 'c'), $policy);
+
+    expect($driver->lookup(createTestRequest('GET', '/', host: 'c.test'), []))->toBeNull()
+        ->and($driver->lookup(createTestRequest('GET', '/', host: 'a.test'), [])?->body())->toBe('a.test');
+});
+
+it('keeps counting a live variant re-stored after its first expiry would have passed', function (): void {
+    $clock = new FakeClock();
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $request = createTestRequest('GET', '/');
+
+    $driver->store($request, new Response(body: 'first'), $policy);
+    $clock->travel('+30 minutes');
+    $driver->store($request, new Response(body: 'refreshed'), $policy);
+    $clock->travel('+40 minutes');
+    $driver->store(createTestRequest('GET', '/', host: 'other.test'), new Response(body: 'other'), $policy);
+
+    expect($driver->lookup(createTestRequest('GET', '/', host: 'other.test'), []))->toBeNull()
+        ->and($driver->lookup($request, [])?->body())->toBe('refreshed');
 });
 
 it('does not limit variants when max_variants_per_path is zero', function (): void {

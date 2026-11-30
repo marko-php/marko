@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationPasskey\Service;
 
+use Marko\Authentication\Contracts\PasswordConfirmationInterface;
 use Marko\Authentication\Exceptions\AuthException;
+use Marko\Authentication\Exceptions\PasswordConfirmationRequiredException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\AuthenticationPasskey\Ceremony\AttestationResponse;
 use Marko\AuthenticationPasskey\Ceremony\ClientDataVerifier;
@@ -28,6 +30,11 @@ use Random\RandomException;
  * Adds a passkey to the signed-in user's account in two steps: creationOptions()
  * issues a challenge for the browser's navigator.credentials.create(), and
  * register() verifies the browser's response and stores the passkey.
+ *
+ * A passkey outlives the session and skips both the password and the two-factor
+ * challenge, so both steps need a recent password confirmation (a passkey-only
+ * account confirms with an existing passkey). Put RequirePasswordConfirmationMiddleware
+ * on the routes that call them.
  */
 readonly class PasskeyRegistration
 {
@@ -37,6 +44,7 @@ readonly class PasskeyRegistration
         private PasskeyCredentialRepositoryInterface $passkeyCredentialRepository,
         private PasskeyChallengeStore $passkeyChallengeStore,
         private ClientDataVerifier $clientDataVerifier,
+        private PasswordConfirmationInterface $passwordConfirmation,
         private EventDispatcherInterface $eventDispatcher,
         private ClockInterface $clock,
     ) {}
@@ -48,7 +56,7 @@ readonly class PasskeyRegistration
      * @param string $userName The account name the authenticator shows, e.g. the email address
      * @param string $displayName The user's name, e.g. "Ada Lovelace"
      * @return array<string, mixed>
-     * @throws UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|RandomException
+     * @throws UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|RandomException
      */
     public function creationOptions(
         string $userName,
@@ -56,6 +64,10 @@ readonly class PasskeyRegistration
     ): array {
         $user = $this->passkeyGuard->user();
         $providerName = $this->passkeyGuard->providerName();
+
+        if (!$this->passwordConfirmation->isRecentlyConfirmed()) {
+            throw PasswordConfirmationRequiredException::create();
+        }
 
         $challenge = $this->passkeyChallengeStore->issue(
             PasskeyChallengeStore::REGISTRATION,
@@ -78,7 +90,7 @@ readonly class PasskeyRegistration
      *
      * @param array<mixed> $credential The PublicKeyCredential JSON from the browser
      * @param string $name A label for the passkey, e.g. "MacBook Touch ID"
-     * @throws PasskeyVerificationException|InvalidPasskeyNameException|UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyVerificationException|InvalidPasskeyNameException|UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
      */
     public function register(
         array $credential,
@@ -86,6 +98,10 @@ readonly class PasskeyRegistration
     ): PasskeyCredential {
         $name = PasskeyName::normalise($name);
         $user = $this->passkeyGuard->user();
+
+        if (!$this->passwordConfirmation->isRecentlyConfirmed()) {
+            throw PasswordConfirmationRequiredException::create();
+        }
 
         $challenge = $this->passkeyChallengeStore->consume(
             PasskeyChallengeStore::REGISTRATION,

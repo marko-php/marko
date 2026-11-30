@@ -60,6 +60,8 @@ class TwoFactorHarness
 
     private ?TwoFactorManager $manager = null;
 
+    private ?ArrayCacheDriver $cache = null;
+
     /**
      * @param array<string, mixed> $config
      */
@@ -93,6 +95,9 @@ class TwoFactorHarness
             'authentication-two-factor.recovery_code_count' => 8,
             'authentication-two-factor.throttle.max_attempts' => 3,
             'authentication-two-factor.throttle.decay_seconds' => 60,
+            'authentication-two-factor.lockout.max_failed_attempts' => 5,
+            'authentication-two-factor.lockout.lockout_seconds' => 900,
+            'authentication-two-factor.lockout.max_lockout_seconds' => 86400,
             ...$this->config,
         ]));
     }
@@ -141,7 +146,23 @@ class TwoFactorHarness
 
     public function challenge(): TwoFactorChallenge
     {
-        $cache = new ArrayCacheDriver(new CacheConfig(
+        return new TwoFactorChallenge(
+            authManager: $this->authManager(),
+            twoFactorManager: $this->manager(),
+            twoFactorConfig: $this->twoFactorConfig(),
+            rateLimiter: new RateLimiter($this->cache(), $this->clock),
+            eventDispatcher: $this->events,
+            cache: $this->cache(),
+            clock: $this->clock,
+        );
+    }
+
+    /**
+     * One cache for the harness, so counts survive across challenge() calls.
+     */
+    private function cache(): ArrayCacheDriver
+    {
+        return $this->cache ??= new ArrayCacheDriver(new CacheConfig(
             new FakeConfigRepository([
                 'cache.path' => sys_get_temp_dir(),
                 'cache.default_ttl' => 3600,
@@ -149,14 +170,6 @@ class TwoFactorHarness
             ]),
             new ProjectPaths(),
         ), $this->clock, new CacheOperations());
-
-        return new TwoFactorChallenge(
-            authManager: $this->authManager(),
-            twoFactorManager: $this->manager(),
-            twoFactorConfig: $this->twoFactorConfig(),
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            eventDispatcher: $this->events,
-        );
     }
 
     /**

@@ -30,6 +30,8 @@ readonly class LineFormatter implements LogFormatterInterface
 
     private ContextRedactor $redactor;
 
+    private ContextNormalizer $normalizer;
+
     /**
      * @param list<string> $redactKeys Context keys (case-insensitive, at any depth) whose values are replaced with [redacted]
      */
@@ -40,6 +42,7 @@ readonly class LineFormatter implements LogFormatterInterface
         array $redactKeys = self::DEFAULT_REDACT_KEYS,
     ) {
         $this->redactor = new ContextRedactor($redactKeys);
+        $this->normalizer = new ContextNormalizer();
     }
 
     public function format(
@@ -47,7 +50,8 @@ readonly class LineFormatter implements LogFormatterInterface
     ): string {
         $output = $this->format;
 
-        $record = $this->redactor->redact($record);
+        // Normalizing first lets redaction see inside objects, and bounds the depth of recursive context.
+        $record = $this->redactor->redact($this->normalizer->normalizeRecord($record));
         $message = $this->escapeMessage($record->interpolatedMessage());
         $context = $this->escapeContext($record->contextAsJson());
 

@@ -63,14 +63,31 @@ readonly class RoadRunnerHttpClient
             throw new RuntimeException("Unable to connect to $this->host:$this->port: $errstr");
         }
 
-        fwrite($socket, $this->buildRequest($method, $path, $cookie, $body));
-
         $raw = '';
-        while (!feof($socket)) {
-            $raw .= fread($socket, self::READ_CHUNK_BYTES);
-        }
 
-        fclose($socket);
+        // RoadRunner answers an oversize body (413) and closes the connection
+        // while the client may still be sending, so the write can hit a broken
+        // pipe and the read a connection reset, after the response arrived.
+        // That is the end of the exchange, not a failure: PHPUnit's error
+        // handler ignores '@', so it is silenced with a scoped handler instead.
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            fwrite($socket, $this->buildRequest($method, $path, $cookie, $body));
+
+            while (!feof($socket)) {
+                $chunk = fread($socket, self::READ_CHUNK_BYTES);
+
+                if ($chunk === false) {
+                    break;
+                }
+
+                $raw .= $chunk;
+            }
+        } finally {
+            restore_error_handler();
+            fclose($socket);
+        }
 
         return $this->parseResponse($raw);
     }

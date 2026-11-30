@@ -165,7 +165,9 @@ public function login(
 3. Each further lockout doubles, up to `max_lockout_seconds`. The lockout history lasts twice `max_lockout_seconds` from the first lockout.
 4. A successful login clears the failures and the lockout history.
 
-The throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
+When the credentials resolve to a user, failures and lockouts are counted per user (and client), so every spelling of the identifier that your database treats as the same account shares one counter. For example, on a MySQL collation that ignores accents, `ádmin@example.com` and `admin@example.com` cannot each get their own set of guesses. A locked user's password is not checked, and the same `TooManyLoginAttemptsException` is thrown either way. Identifiers that match no user keep the credential-based key described next.
+
+The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
 
 Counters live in the cache, so login throttling needs a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or, across several servers, [marko/cache-redis](/docs/packages/cache-redis/). Without one, `attempt()` throws an `AuthException` that says which driver to install. Cache errors propagate, so the throttle fails closed. Set `authentication.throttle.enabled` to `false` to turn throttling off, for example when you throttle logins yourself from a [`FailedLoginEvent`](#failedloginevent) observer or at a reverse proxy.
 
@@ -771,11 +773,15 @@ $manager->hasExpired($expiresAt); // true
 The broker:
 
 - creates a token from 64 random bytes, sends it to the user in hex, and stores only its SHA-256 hash with the time it was created;
-- checks a submitted token with `hash_equals()`, rejects it once it is `expire_seconds` old, and deletes it when it is used, so each token works once;
+- checks a submitted token with `hash_equals()`, rejects it once it is `expire_seconds` old, and redeems it through `PasswordResetTokenRepositoryInterface::consume()`, which atomically deletes the token and returns the record it deleted. Each token works exactly once, even with concurrent requests or a lagging read replica;
 - answers "is this link still valid?" with `tokenIsValid()`, which applies the same check without deleting or touching the token;
 - returns `ResetLinkStatus::Sent` whether or not the email is registered, and never calls the notifier for an unknown email;
-- throttles link requests to one per `throttle_seconds` through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`. A request for a known user is throttled per user, one for an unknown email per credentials, so `Throttled` doesn't reveal which emails exist either;
-- hashes the new password with `PasswordHasherInterface`, saves the user through [`UserPersisterInterface`](#saving-changed-users), and dispatches [`PasswordResetEvent`](#passwordresetevent).
+- throttles link requests to one per `throttle_seconds` through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`. It throttles per credentials first, before looking the user up, so `Throttled` is returned whether or not a user exists. The credentials are normalised for this (strings are trimmed and lowercased, keys are sorted), so `Ada@Example.com ` and `ada@example.com` share one counter. A per-user limit still applies after that, but it answers `Sent` without storing a token or sending mail;
+- returns `ResetStatus::InvalidToken` from `reset()` for an unknown user, the same as for a wrong or expired token, so the response doesn't reveal which emails are registered;
+- hashes the new password with `PasswordHasherInterface`, saves the user through [`UserPersisterInterface`](#saving-changed-users), and dispatches [`PasswordResetEvent`](#passwordresetevent);
+- after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
+
+When the app reads from a replica under read/write splitting, another session can stay valid for the replica-lag window after a reset, because the session guard loads the user from a replica.
 
 Tokens are keyed by the user's auth identifier, not their email, so changing an email can't orphan or redirect a token.
 
@@ -973,7 +979,7 @@ class PasswordResetController
 
         return match ($status) {
             ResetStatus::PasswordReset => Response::redirect('/login?reset=1'),
-            ResetStatus::InvalidToken, ResetStatus::InvalidUser => Response::redirect('/forgot-password?invalid=1'),
+            ResetStatus::InvalidToken => Response::redirect('/forgot-password?invalid=1'),
         };
     }
 }
@@ -993,7 +999,14 @@ The credentials array goes straight to `UserProviderInterface::retrieveByCredent
 marko auth:clear-reset-tokens
 ```
 
-It calls `PasswordResetTokenRepositoryInterface::deleteExpired()` with the current time minus `expire_seconds`. Installing marko/authentication-database swaps the cache repository for its database one. To store tokens anywhere else, bind your own `PasswordResetTokenRepositoryInterface` in an app module. It only stores data: expiry, hash comparison and single use stay in the broker, so every storage behaves the same.
+It calls `PasswordResetTokenRepositoryInterface::deleteExpired()` with the current time minus `expire_seconds`. Installing marko/authentication-database swaps the cache repository for its database one. To store tokens anywhere else, bind your own `PasswordResetTokenRepositoryInterface` in an app module. It only stores data: expiry and hash comparison stay in the broker, so every storage behaves the same. Your `consume()` must delete the user's token only when its hash equals the given one and return the deleted record, or `null` when there is no token, the hash differs, or another request already consumed it. Of any number of concurrent calls exactly one may return the record, and it must read the authoritative copy, never a lagging replica.
+
+### Upgrading Password Reset
+
+Two changes break existing code:
+
+- `PasswordResetTokenRepositoryInterface` gained `consume()`. A custom repository must implement it.
+- `ResetStatus::InvalidUser` was removed. `reset()` returns `ResetStatus::InvalidToken` for an unknown user, so delete any `match` arm or comparison on `InvalidUser`.
 
 ### Misconfiguration
 
@@ -1636,6 +1649,10 @@ public function logoutOtherDevices(
     AuthenticatableInterface $user,
     ?string $guard = null,
 ): void; // throws AuthException for a guard without OtherDeviceLogoutInterface
+public function logoutOtherDevicesForProvider(
+    AuthenticatableInterface $user,
+    string $providerName,
+): void; // every guard using the provider that supports it; others are skipped
 public function reset(): void;
 ```
 
@@ -1797,7 +1814,7 @@ public function reset(
     array $credentials,
     string $token,
     string $newPassword,
-): ResetStatus; // PasswordReset | InvalidToken | InvalidUser
+): ResetStatus; // PasswordReset | InvalidToken
 ```
 
 ### PasswordResetTokenRepositoryInterface
@@ -1809,6 +1826,10 @@ public function store(
     DateTimeImmutable $createdAt,
 ): void;
 public function find(int|string $userId): ?PasswordResetTokenRecord; // ->tokenHash, ->createdAt
+public function consume(
+    int|string $userId,
+    string $tokenHash,
+): ?PasswordResetTokenRecord; // atomic: deletes only on a hash match, returns the deleted record
 public function delete(int|string $userId): void;
 public function deleteExpired(DateTimeImmutable $before): int;
 ```
@@ -2019,16 +2040,23 @@ Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.e
 public function ensureNotLockedOut(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void; // throws TooManyLoginAttemptsException
 public function recordFailure(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void;
 public function clear(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void;
 ```
+
+`$user` is the user the credentials resolved to, or `null` when none matched. Implementations should count against the user when it is given, and fall back to the credentials otherwise.
+
+**Upgrading:** all three methods gained the trailing `?AuthenticatableInterface $user = null` parameter. A custom `LoginThrottleInterface` implementation must add it to its method signatures.
 
 ### TooManyLoginAttemptsException
 

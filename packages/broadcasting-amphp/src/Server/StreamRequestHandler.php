@@ -13,6 +13,7 @@ use Amp\Socket\InternetAddress;
 use JsonException;
 use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
 use Marko\Broadcasting\Amphp\Auth\AmphpSignature;
+use Marko\Broadcasting\Amphp\Auth\AmphpTokenClaims;
 use Marko\Broadcasting\Amphp\Driver\AmphpBroadcaster;
 use Marko\Log\Contracts\LoggerInterface;
 use Throwable;
@@ -167,7 +168,9 @@ class StreamRequestHandler implements RequestHandler
             return $this->reject(HttpStatus::BAD_REQUEST, 'Invalid channel name.', $origin);
         }
 
-        if (!$this->authorized($request, $channels)) {
+        $claims = $this->claims($request, $channels);
+
+        if ($claims === false) {
             return $this->reject(
                 HttpStatus::FORBIDDEN,
                 'A valid token is required for the requested private channels.',
@@ -188,7 +191,7 @@ class StreamRequestHandler implements RequestHandler
             ]);
         }
 
-        $connection = new SseConnection($this->nextConnectionId++, $channels, $ip);
+        $connection = new SseConnection($this->nextConnectionId++, $channels, $ip, $claims?->expiresAt);
         $this->reserve($connection);
         $request->getClient()->onClose(static function () use ($connection): void {
             $connection->close();
@@ -237,26 +240,35 @@ class StreamRequestHandler implements RequestHandler
     }
 
     /**
+     * The verified token claims when the channels include private ones, null when they are all
+     * public (no token is checked), false when a private channel is not authorized.
+     *
      * @param list<string> $channels
      */
-    private function authorized(
+    private function claims(
         Request $request,
         array $channels,
-    ): bool {
+    ): AmphpTokenClaims|false|null {
         $private = array_filter(
             $channels,
             fn (string $channel): bool => str_starts_with($channel, AmphpBroadcaster::PRIVATE_PREFIX),
         );
 
         if ($private === []) {
-            return true;
+            return null;
         }
 
         $token = $request->getQueryParameter('token') ?? $this->bearerToken($request);
         $claims = $token === null ? null : $this->amphpSignature->verify($token);
 
-        return $claims !== null
-            && array_all($private, $claims->allows(...));
+        if (
+            $claims === null
+            || !array_all($private, $claims->allows(...))
+        ) {
+            return false;
+        }
+
+        return $claims;
     }
 
     private function bearerToken(

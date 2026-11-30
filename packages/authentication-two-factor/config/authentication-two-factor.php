@@ -54,4 +54,25 @@ return [
         'max_attempts' => 5,
         'decay_seconds' => 60,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Lockout
+    |--------------------------------------------------------------------------
+    |
+    | After max_failed_attempts wrong codes in a row for one guard and user,
+    | the pending login is cancelled and codes are refused for lockout_seconds,
+    | even after the password step is repeated. Each further lockout doubles
+    | the time, up to max_lockout_seconds. Only a correct code resets the
+    | count and the doubling. Counted in the cache per guard and user, so it
+    | outlasts the throttle window above. Only someone who knows the password
+    | can trigger a lockout; listen for TwoFactorLockedOutEvent to tell the
+    | user. All three must be 1 or more.
+    |
+    */
+    'lockout' => [
+        'max_failed_attempts' => 5,
+        'lockout_seconds' => 900,
+        'max_lockout_seconds' => 86400,
+    ],
 ];
