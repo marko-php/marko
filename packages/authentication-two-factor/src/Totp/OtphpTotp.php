@@ -7,6 +7,7 @@ namespace Marko\AuthenticationTwoFactor\Totp;
 use Marko\AuthenticationTwoFactor\Contracts\TotpInterface;
 use OTPHP\TOTP;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 /**
  * RFC 6238 TOTP backed by spomky-labs/otphp.
@@ -33,7 +34,7 @@ readonly class OtphpTotp implements TotpInterface
     }
 
     public function verify(
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $code,
         ?int $lastUsedStep,
     ): ?int {
@@ -66,7 +67,7 @@ readonly class OtphpTotp implements TotpInterface
     }
 
     public function provisioningUri(
-        string $secret,
+        #[SensitiveParameter] string $secret,
         string $label,
         string $issuer,
     ): string {
