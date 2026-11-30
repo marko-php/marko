@@ -150,26 +150,29 @@ it('handles stringable objects in interpolation', function () {
     expect($record->interpolatedMessage())->toBe('Value: stringable-value');
 });
 
-const INTERPOLATION_TRACE_SECRET = 'tr-secret-91234';
+const INTERPOLATION_TRACE_SECRET = 'sens-pw-4711';
+const INTERPOLATION_TRACE_PLAIN = 'plain-arg-0815';
 
 function interpolationThrowWith(
-    string $secret,
+    #[SensitiveParameter] string $secret,
+    string $plain,
     ?Throwable $previous = null,
 ): never {
     throw new RuntimeException('Boom', 0, $previous);
 }
 
 /**
- * Builds an exception whose raw trace holds call arguments, whatever php.ini says.
+ * Builds an exception with zend.exception_ignore_args set as given while it is created.
  */
 function interpolationCapture(
+    string $ignoreArgs,
     ?Throwable $previous = null,
 ): Throwable {
     $original = ini_get('zend.exception_ignore_args');
-    ini_set('zend.exception_ignore_args', '0');
+    ini_set('zend.exception_ignore_args', $ignoreArgs);
 
     try {
-        interpolationThrowWith(INTERPOLATION_TRACE_SECRET, $previous);
+        interpolationThrowWith(INTERPOLATION_TRACE_SECRET, INTERPOLATION_TRACE_PLAIN, $previous);
     } catch (Throwable $throwable) {
         return $throwable;
     } finally {
@@ -190,10 +193,10 @@ function interpolationRecord(
 }
 
 /**
- * Renders with string arguments shown in traces, whatever php.ini says
+ * Interpolates with string arguments shown in traces, whatever php.ini says
  * (php.ini-production sets zend.exception_string_param_max_len to 0).
  *
- * @return array{raw: string, interpolated: string}
+ * @return array{native: string, interpolated: string}
  */
 function interpolationRender(
     Throwable $exception,
@@ -203,7 +206,7 @@ function interpolationRender(
 
     try {
         return [
-            'raw' => (string) $exception,
+            'native' => (string) $exception,
             'interpolated' => interpolationRecord(['exception' => $exception])->interpolatedMessage(),
         ];
     } finally {
@@ -211,32 +214,30 @@ function interpolationRender(
     }
 }
 
-it('interpolates a throwable context value without call arguments', function (): void {
-    ['raw' => $raw, 'interpolated' => $interpolated] = interpolationRender(interpolationCapture());
+it('interpolates a throwable placeholder in the throwable\'s own string form', function (): void {
+    ['native' => $native, 'interpolated' => $interpolated] = interpolationRender(interpolationCapture('0'));
 
-    expect($raw)->toContain(INTERPOLATION_TRACE_SECRET)
-        ->and($interpolated)
+    expect($native)->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->and($interpolated)->toBe('Failed: ' . $native);
+});
+
+it('masks a SensitiveParameter argument in an interpolated exception', function (): void {
+    ['interpolated' => $interpolated] = interpolationRender(
+        interpolationCapture('0', interpolationCapture('0')),
+    );
+
+    expect($interpolated)->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->toContain('SensitiveParameterValue')
+        ->toContain('Next RuntimeException: Boom')
         ->not->toContain(INTERPOLATION_TRACE_SECRET);
 });
 
-it('keeps the throwable class, message and trace frames in an interpolated exception', function (): void {
-    $message = interpolationRecord(['exception' => interpolationCapture()])->interpolatedMessage();
+it('interpolates no call arguments when zend.exception_ignore_args is on', function (): void {
+    ['interpolated' => $interpolated] = interpolationRender(interpolationCapture('1'));
 
-    expect($message)
-        ->toContain('RuntimeException: Boom')
-        ->toContain('interpolationThrowWith()')
-        ->toContain('{main}');
-});
-
-it('interpolates a previous exception chain without call arguments', function (): void {
-    ['raw' => $raw, 'interpolated' => $interpolated] = interpolationRender(
-        interpolationCapture(interpolationCapture()),
-    );
-
-    expect($raw)->toContain(INTERPOLATION_TRACE_SECRET)
-        ->and($interpolated)
-        ->not->toContain(INTERPOLATION_TRACE_SECRET)
-        ->toContain('Next RuntimeException: Boom');
+    expect($interpolated)->toContain('interpolationThrowWith()')
+        ->not->toContain(INTERPOLATION_TRACE_PLAIN)
+        ->not->toContain(INTERPOLATION_TRACE_SECRET);
 });
 
 it('still interpolates non-throwable stringable context values with their string form', function (): void {

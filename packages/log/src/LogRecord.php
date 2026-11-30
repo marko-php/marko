@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Marko\Log;
 
 use DateTimeImmutable;
-use Marko\Core\Support\TraceRenderer;
-use Throwable;
 
 readonly class LogRecord
 {
@@ -31,12 +29,6 @@ readonly class LogRecord
         $replacements = [];
 
         foreach ($this->context as $key => $value) {
-            if ($value instanceof Throwable) {
-                $replacements['{' . $key . '}'] = TraceRenderer::describe($value);
-
-                continue;
-            }
-
             if (
                 is_string($value)
                 || is_numeric($value)

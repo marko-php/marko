@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Marko\Core\Event\EventDispatcherInterface;
-use Marko\Core\Support\TraceRenderer;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
@@ -56,7 +55,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
      * recorded, with a placeholder payload of its class and the serialization error, so the
      * caller can delete it and keep running. queue:retry refuses that row.
      *
-     * The stored trace leaves out call arguments, since they can hold passwords or tokens.
+     * The stored trace follows php.ini (zend.exception_ignore_args); #[SensitiveParameter] arguments stay masked.
      *
      * @throws FailedJobNotStoredException|SerializationException
      */
@@ -66,7 +65,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
         Throwable $e,
         string $note,
     ): void {
-        $exception = $e->getMessage() . "\n" . TraceRenderer::trace($e) . $note;
+        $exception = $e->getMessage() . "\n" . $e->getTraceAsString() . $note;
 
         try {
             $serialized = $job->serialize();

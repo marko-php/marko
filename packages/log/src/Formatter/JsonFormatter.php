@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\Log\Formatter;
 
 use DateTimeInterface;
-use Marko\Core\Support\TraceRenderer;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\LogRecord;
 use stdClass;
@@ -113,7 +112,8 @@ readonly class JsonFormatter implements LogFormatterInterface
     }
 
     /**
-     * The trace is rendered without call arguments, since they can hold passwords or tokens.
+     * The trace follows php.ini: call arguments appear only when zend.exception_ignore_args is off, and
+     * PHP masks every #[SensitiveParameter] argument either way.
      *
      * @return array<string, mixed>|string
      */
@@ -131,7 +131,7 @@ readonly class JsonFormatter implements LogFormatterInterface
             'code' => $throwable->getCode(),
             'file' => $throwable->getFile(),
             'line' => $throwable->getLine(),
-            'trace' => TraceRenderer::trace($throwable),
+            'trace' => $throwable->getTraceAsString(),
         ];
 
         $previous = $throwable->getPrevious();
