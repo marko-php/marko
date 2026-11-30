@@ -71,6 +71,19 @@ describe('RequestBody', function (): void {
         }
     });
 
+    it('throws a 413 when a stream without a declared length grows past the limit', function (): void {
+        $path = tempnam(sys_get_temp_dir(), 'marko-body-');
+        file_put_contents($path, '0123456789');
+
+        try {
+            $body = RequestBody::fromStream($path, declaredLength: 0, maxLength: 3);
+
+            expect(fn () => $body->contents())->toThrow(RequestBodyTooLargeException::class);
+        } finally {
+            unlink($path);
+        }
+    });
+
     it('reads a body within the limit, and treats a limit of 0 as unlimited', function (): void {
         $path = tempnam(sys_get_temp_dir(), 'marko-body-');
         file_put_contents($path, 'abc');
@@ -81,6 +94,13 @@ describe('RequestBody', function (): void {
         } finally {
             unlink($path);
         }
+    });
+
+    it('derives the body limit from post_max_size and treats 0 as unlimited', function (): void {
+        expect(RequestBody::maxLengthFrom('8M'))->toBe(8 * 1024 * 1024)
+            ->and(RequestBody::maxLengthFrom('0'))->toBe(0)
+            ->and(RequestBody::maxLengthFrom(''))->toBe(0)
+            ->and(RequestBody::maxLengthFrom('-1'))->toBe(0);
     });
 
     it('reports whether the declared length exceeds the limit without reading', function (): void {
@@ -126,8 +146,8 @@ describe('Request with a lazy body', function (): void {
 
         expect($request->post('name'))->toBe('Ada')
             ->and($request->input('name'))->toBe('Ada')
-            ->and($request->files())->toBe([])
-            ->and($request->json())->toBe([])
+            ->and($request->files())->toBeEmpty()
+            ->and($request->json())->toBeEmpty()
             ->and($reads)->toBe(0);
     });
 
@@ -142,6 +162,34 @@ describe('Request with a lazy body', function (): void {
 
         expect($routed->json('a'))->toBe(1)
             ->and($request->json('a'))->toBe(1)
+            ->and($reads)->toBe(1);
+    });
+
+    it('parses a urlencoded PUT body on first access to its fields', function (): void {
+        $reads = 0;
+        $request = new Request(
+            server: ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            body: countingBody('name=Ada&role=admin', $reads),
+        );
+
+        expect($reads)->toBe(0)
+            ->and($request->post('name'))->toBe('Ada')
+            ->and($request->input('role'))->toBe('admin')
+            ->and($reads)->toBe(1);
+    });
+
+    it('parses a lazily read form body once across withRoute clones', function (): void {
+        $reads = 0;
+        $request = new Request(
+            server: ['REQUEST_METHOD' => 'PATCH', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            body: countingBody('name=Ada', $reads),
+        );
+
+        $routed = $request->withRoute('Controller', 'action');
+
+        expect($routed->post('name'))->toBe('Ada')
+            ->and($request->post('name'))->toBe('Ada')
+            ->and($request->input('name'))->toBe('Ada')
             ->and($reads)->toBe(1);
     });
 
@@ -161,17 +209,43 @@ describe('Request with a lazy body', function (): void {
             body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
         );
 
-        expect($request->post())->toBe([])
-            ->and($request->input())->toBe([])
+        expect($request->post())->toBeEmpty()
+            ->and($request->input())->toBeEmpty()
             ->and($request->hasFile('upload'))->toBeFalse();
     });
+});
+
+describe('RequestBody::fromGlobals limit', function (): void {
+    it('limits a PUT, PATCH or DELETE body to post_max_size', function (string $method): void {
+        $body = RequestBody::fromGlobals([
+            'REQUEST_METHOD' => $method,
+            'CONTENT_LENGTH' => (string) PHP_INT_MAX,
+        ]);
+
+        expect($body->exceedsLimit())->toBeTrue();
+    })->with(['PUT', 'PATCH', 'DELETE'])->skip(
+        RequestBody::maxLengthFrom((string) ini_get('post_max_size')) === 0,
+        'post_max_size is unlimited',
+    );
+
+    it('limits a GET body to post_max_size', function (): void {
+        $body = RequestBody::fromGlobals([
+            'REQUEST_METHOD' => 'GET',
+            'CONTENT_LENGTH' => (string) PHP_INT_MAX,
+        ]);
+
+        expect($body->exceedsLimit())->toBeTrue();
+    })->skip(
+        RequestBody::maxLengthFrom((string) ini_get('post_max_size')) === 0,
+        'post_max_size is unlimited',
+    );
 });
 
 describe('Request::fromGlobals body', function (): void {
     it('does not read php://input for a POST larger than post_max_size', function (): void {
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=x';
-        $_SERVER['CONTENT_LENGTH'] = (string) (PHP_INT_MAX);
+        $_SERVER['CONTENT_LENGTH'] = (string) PHP_INT_MAX;
         $_GET = [];
         $_POST = [];
         $_FILES = [];
@@ -180,13 +254,35 @@ describe('Request::fromGlobals body', function (): void {
         try {
             $request = Request::fromGlobals();
 
-            expect($request->post())->toBe([])
+            expect($request->post())->toBeEmpty()
                 ->and(fn () => $request->body())->toThrow(RequestBodyTooLargeException::class);
         } finally {
             unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);
         }
     })->skip(
         (int) ini_parse_quantity((string) ini_get('post_max_size')) <= 0,
+        'post_max_size is unlimited',
+    );
+
+    it('does not read a urlencoded PUT body while building the request', function (): void {
+        $_SERVER['REQUEST_METHOD'] = 'PUT';
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_SERVER['CONTENT_LENGTH'] = (string) PHP_INT_MAX;
+        $_GET = [];
+        $_POST = [];
+        $_FILES = [];
+        $_COOKIE = [];
+
+        try {
+            $request = Request::fromGlobals();
+
+            expect(fn () => $request->post())->toThrow(RequestBodyTooLargeException::class);
+        } finally {
+            unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+        }
+    })->skip(
+        RequestBody::maxLengthFrom((string) ini_get('post_max_size')) === 0,
         'post_max_size is unlimited',
     );
 });

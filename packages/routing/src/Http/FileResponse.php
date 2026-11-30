@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Http;
 
+use Marko\Routing\Exceptions\ContentDispositionException;
 use Marko\Routing\Exceptions\FileResponseException;
 use Marko\Routing\Exceptions\RangeNotSatisfiableException;
 use Marko\Routing\File\FileSourceInterface;
@@ -19,12 +20,28 @@ use NoDiscard;
  * - 416 (RangeNotSatisfiableException) for a malformed or out-of-bounds range;
  * - 200 with the whole file otherwise, including multi-range requests.
  *
+ * Every response with the file (full, partial or offloaded) sends `X-Content-Type-Options: nosniff`.
+ * Active content types (HTML, XHTML, SVG, XML, `+xml` types and JavaScript) are sent as
+ * `Content-Disposition: attachment` by default so they never render in the app's origin;
+ * withDisposition() replaces that when inline display is intended.
+ *
  * With a FileOffload and a LocalFileSource, the web server sends the file
  * instead (X-Sendfile / X-Accel-Redirect) and handles Range itself; the
  * response carries the offload header and no body.
  */
 class FileResponse extends AbstractStreamedResponse
 {
+    /** @var list<string> */
+    private const array ACTIVE_CONTENT_TYPES = [
+        'text/html',
+        'application/xhtml+xml',
+        'image/svg+xml',
+        'text/xml',
+        'application/xml',
+        'text/javascript',
+        'application/javascript',
+    ];
+
     /**
      * @param array<string, string> $headers
      */
@@ -39,7 +56,7 @@ class FileResponse extends AbstractStreamedResponse
     }
 
     /**
-     * @throws RangeNotSatisfiableException|FileResponseException
+     * @throws RangeNotSatisfiableException|FileResponseException|ContentDispositionException
      */
     public static function fromSource(
         Request $request,
@@ -50,7 +67,12 @@ class FileResponse extends AbstractStreamedResponse
         $baseHeaders = [
             'Content-Type' => $fileSource->mimeType(),
             'Last-Modified' => ConditionalRequest::httpDate($lastModified),
+            'X-Content-Type-Options' => 'nosniff',
         ];
+
+        if (self::isActiveContentType($fileSource->mimeType())) {
+            $baseHeaders['Content-Disposition'] = self::defaultAttachment($fileSource->filename())->toHeaderValue();
+        }
 
         if (
             $fileOffload !== null
@@ -115,6 +137,30 @@ class FileResponse extends AbstractStreamedResponse
             statusCode: 200,
             headers: [...$headers, 'Content-Length' => (string) $size],
         );
+    }
+
+    /**
+     * @throws ContentDispositionException
+     */
+    private static function defaultAttachment(
+        string $filename,
+    ): ContentDisposition {
+        try {
+            return ContentDisposition::attachment($filename);
+        } catch (ContentDispositionException) {
+            // The filename is only advisory; the attachment disposition is what keeps active
+            // content from rendering in our origin, so send that without a name rather than fail the download.
+            return ContentDisposition::attachment();
+        }
+    }
+
+    private static function isActiveContentType(
+        string $mimeType,
+    ): bool {
+        $mediaType = strtolower(trim(explode(';', $mimeType)[0]));
+
+        return in_array($mediaType, self::ACTIVE_CONTENT_TYPES, true)
+            || str_ends_with($mediaType, '+xml');
     }
 
     /**

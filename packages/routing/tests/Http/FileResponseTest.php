@@ -33,6 +33,49 @@ function fileRequest(
     return new Request(server: $server);
 }
 
+/**
+ * A source that reports a fixed MIME type and filename, so type handling does not depend on libmagic.
+ */
+function fileSourceOf(
+    string $mimeType,
+    string $filename = 'upload.bin',
+): FileSourceInterface {
+    return new readonly class ($mimeType, $filename) implements FileSourceInterface
+    {
+        public function __construct(
+            private string $mimeType,
+            private string $filename,
+        ) {}
+
+        public function size(): int
+        {
+            return 6;
+        }
+
+        public function lastModified(): int
+        {
+            return 0;
+        }
+
+        public function mimeType(): string
+        {
+            return $this->mimeType;
+        }
+
+        public function filename(): string
+        {
+            return $this->filename;
+        }
+
+        public function stream(
+            int $offset = 0,
+            ?int $length = null,
+        ): iterable {
+            yield substr('abcdef', $offset, $length);
+        }
+    };
+}
+
 describe('FileResponse', function (): void {
     beforeEach(function (): void {
         $this->contents = implode('', array_map(fn (int $i): string => chr(65 + $i % 26), range(0, 999)));
@@ -56,11 +99,77 @@ describe('FileResponse', function (): void {
             ->and($response->headers())->toBe([
                 'Content-Type' => 'text/plain',
                 'Last-Modified' => 'Tue, 14 Nov 2023 22:13:20 GMT',
+                'X-Content-Type-Options' => 'nosniff',
                 'ETag' => $this->etag,
                 'Accept-Ranges' => 'bytes',
                 'Content-Length' => '1000',
             ]);
     });
+
+    it('sends an HTML file as an attachment by default', function (): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf('text/html', 'page.html'));
+
+        expect($response->headers()['Content-Disposition'])->toBe('attachment; filename="page.html"');
+    });
+
+    it('sends an SVG file as an attachment by default', function (): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf('image/svg+xml', 'logo.svg'));
+
+        expect($response->headers()['Content-Disposition'])->toBe('attachment; filename="logo.svg"');
+    });
+
+    it('sends XML based types as attachments by default', function (string $mimeType): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf($mimeType, 'feed.xml'));
+
+        expect($response->headers()['Content-Disposition'])->toBe('attachment; filename="feed.xml"');
+    })->with([
+        'text/xml',
+        'application/xml',
+        'application/atom+xml',
+        'application/xhtml+xml',
+    ]);
+
+    it('matches active types regardless of case and parameters', function (): void {
+        $response = FileResponse::fromSource(
+            fileRequest(),
+            fileSourceOf('Text/HTML; charset=utf-8', 'page.html'),
+        );
+
+        expect($response->headers()['Content-Disposition'])->toBe('attachment; filename="page.html"');
+    });
+
+    it('falls back to an attachment without a filename when the name is not a valid filename', function (): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf('text/html', "a/b\r\n.html"));
+
+        expect($response->headers()['Content-Disposition'])->toBe('attachment');
+    });
+
+    it('sends nosniff on full, partial and offloaded responses', function (): void {
+        $full = FileResponse::fromSource(fileRequest(), $this->source);
+        $partial = FileResponse::fromSource(fileRequest(['Range' => 'bytes=0-9']), $this->source);
+        $offloaded = FileResponse::fromSource(fileRequest(), $this->source, new FileOffload(header: 'X-Sendfile'));
+        $notModified = FileResponse::fromSource(fileRequest(['If-None-Match' => $this->etag]), $this->source);
+
+        expect($full->headers()['X-Content-Type-Options'])->toBe('nosniff')
+            ->and($partial->headers()['X-Content-Type-Options'])->toBe('nosniff')
+            ->and($offloaded->headers()['X-Content-Type-Options'])->toBe('nosniff')
+            ->and($notModified->headers())->not->toHaveKey('X-Content-Type-Options');
+    });
+
+    it('keeps a single inline Content-Disposition when explicitly requested for an active type', function (): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf('text/html', 'page.html'))
+            ->withDisposition(ContentDisposition::inline());
+
+        expect($response->headers()['Content-Disposition'])->toBe('inline')
+            ->and(array_keys(array_change_key_case($response->headers())))
+            ->toHaveCount(count($response->headers()));
+    });
+
+    it('sends no default Content-Disposition for images and PDFs', function (string $mimeType): void {
+        $response = FileResponse::fromSource(fileRequest(), fileSourceOf($mimeType));
+
+        expect($response->headers())->not->toHaveKey('Content-Disposition');
+    })->with(['image/png', 'application/pdf']);
 
     it('serves a range with 206 and Content-Range', function (string $range, int $start, int $length): void {
         $response = FileResponse::fromSource(fileRequest(['Range' => $range]), $this->source);
@@ -285,6 +394,28 @@ describe('FileResponse', function (): void {
             $response = FileResponse::fromSource(fileRequest(), $this->source, $offload);
 
             expect($response->headers()['X-Accel-Redirect'])->toBe('/protected/' . basename($this->path));
+        });
+
+        it('adds the default disposition and nosniff to an offloaded file', function (): void {
+            $htmlPath = tempnam(sys_get_temp_dir(), 'file_response_html_') . '.html';
+            file_put_contents($htmlPath, '<p>hi</p>');
+            $source = new readonly class ($htmlPath) extends LocalFileSource
+            {
+                public function mimeType(): string
+                {
+                    return 'text/html';
+                }
+            };
+
+            try {
+                $response = FileResponse::fromSource(fileRequest(), $source, new FileOffload(header: 'X-Sendfile'));
+            } finally {
+                unlink($htmlPath);
+            }
+
+            expect($response->headers()['Content-Disposition'])
+                ->toBe('attachment; filename="' . basename($htmlPath) . '"')
+                ->and($response->headers()['X-Content-Type-Options'])->toBe('nosniff');
         });
 
         it('sends no offload header when not configured', function (): void {

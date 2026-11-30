@@ -95,7 +95,7 @@ Give routes the same `name` to make them share one counter (for example, login a
 
 ### Client Identity
 
-The middleware asks `RateLimitKeyResolverInterface` who the request belongs to. The default binding, `ClientIpKeyResolver`, returns the real client IP through `ClientIpResolver`. `REMOTE_ADDR` is used directly unless it is a configured trusted proxy. In that case the right-most untrusted hop from `X-Forwarded-For` is used instead. IPv4 and IPv6 clients are both supported.
+The middleware asks `RateLimitKeyResolverInterface` who the request belongs to. The default binding, `ClientIpKeyResolver`, returns the real client IP through `ClientIpResolver`. `REMOTE_ADDR` is used directly unless it is a configured trusted proxy. In that case the right-most untrusted hop from `X-Forwarded-For` is used instead. IPv4 and IPv6 clients are both supported. A hop written as `ip:port` or `[v6]:port` is normalised to the bare address. A hop that still can't be parsed stops the walk and the peer address (`REMOTE_ADDR`) is used, rather than trusting a client-supplied hop before it.
 
 IPv6 clients are limited per network, not per address. One subscriber is usually handed a whole `/64`, so keying by the full address would let a single client rotate through 2^64 fresh buckets. `ClientIpKeyResolver` masks IPv6 addresses to `ratelimiter.ipv6_prefix` bits (`2001:db8:aa:bb::1` and `2001:db8:aa:bb:dead:beef::7` both become `2001:db8:aa:bb::/64`). IPv4 clients, including IPv4-mapped IPv6 addresses such as `::ffff:203.0.113.9`, are keyed by their full IPv4 address.
 

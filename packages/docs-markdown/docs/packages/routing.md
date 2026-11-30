@@ -305,8 +305,11 @@ A missing, tampered or expired signature throws `InvalidSignatureException`, an 
 - `sign($url, $expiresAt)` signs a URL you built yourself, e.g. on a tenant's own host: `$urlSigner->sign('https://acme.example.com/share/abc')`. The URL must not already carry `signature` or `expires`, or a `#fragment`.
 - The HMAC-SHA256 signature covers the scheme, host, path, query string and expiry. A link signed for one host doesn't validate on another. Query parameters are sorted first, so reordering them doesn't break a link; adding, removing or changing one does. Signatures are compared with `hash_equals()`.
 - Query parameters listed in `signing.ignored_parameters` are left out of the signature, so a link still validates when an email client or tracker appends them (`['utm_source', 'utm_medium', 'fbclid']`). `#[Middleware]` takes class names only, so this list is global.
+- A request with a valid signature is still rejected with the same `This link is invalid.` 403 when its body (JSON or form) contains a key that is also a signed query parameter, including a dotted JSON key such as `user.id` against a signed `user[id]`. Otherwise `input()` and `#[FromInput]`, which prefer the body, would let the holder of the link substitute a signed value. Parameters in `signing.ignored_parameters` don't count.
 - Expiry is checked against `Psr\Clock\ClockInterface` from [marko/clock](/docs/packages/clock/), so tests can freeze time with `FakeClock`.
 - The request's scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and its host from the `Host` header; `X-Forwarded-*` headers are ignored. Behind a proxy that terminates TLS, have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`), or `https://` links fail to validate.
+
+> **Upgrading:** a form that repeats a signed query parameter in its body now gets a 403. Remove the field from the form, or leave the parameter out of the signed URL.
 
 Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/), with the same arguments.
 
@@ -679,6 +682,10 @@ public function download(
         ->withDisposition(ContentDisposition::attachment($source->filename()));
 }
 ```
+
+Files whose detected type is active content (`text/html`, `application/xhtml+xml`, `image/svg+xml`, any XML type including `+xml`, and JavaScript) are sent with `Content-Disposition: attachment` by default, so an uploaded HTML or SVG file can't render in your app's origin. To render one inline on purpose, call `->withDisposition(ContentDisposition::inline())`. Every file response except a `304` carries `X-Content-Type-Options: nosniff`.
+
+> **Upgrading:** HTML, SVG, XML and JavaScript files served through `FileResponse` now download instead of rendering. Opt in to inline display with `withDisposition(ContentDisposition::inline())`.
 
 Always build a request-derived path with [`SafePath::join()`](#parameter-values-and-filesystem-paths). `LocalFileSource` throws `FileResponseException` when the file is missing, is a directory or is unreadable; check `is_file()` first and throw `HttpException::notFound()` when a missing file is the client's problem.
 
@@ -1244,12 +1251,16 @@ The constructor accepts a `files` argument (`array<string, UploadedFile|array>`)
 
 The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a POST declares a `Content-Length` over `post_max_size`, PHP has already discarded `$_POST` and `$_FILES`, so the body is never read: `post()`, `files()` and `input()` on a non-JSON request return empty results, and reading the body (`body()`, or `json()` / `input()` on a JSON request) throws `RequestBodyTooLargeException`, which the pipeline renders as a `413`. An oversized upload therefore reaches your code instead of exhausting `memory_limit`.
 
+The `post_max_size` limit applies to every method, so a `PUT`, `PATCH`, `DELETE` or a `GET` with a body over it is answered with the same `413`. The read stops at the limit even when the request has no `Content-Length`. Urlencoded `PUT`, `PATCH` and `DELETE` bodies are parsed on first access, not while the request is built.
+
+> **Upgrading:** a `PUT`, `PATCH` or `DELETE` body over `post_max_size` now gets a `413`. Raise `post_max_size` if your API accepts larger bodies.
+
 ```php
 use Marko\Routing\Http\RequestBody;
 
 RequestBody::fromString(string $contents): self;
 RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0): self; // read on first access; 0 = no limit
-RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for a POST
+RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
 public function exceedsLimit(): bool;            // checks the declared length without reading
 ``` `fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
