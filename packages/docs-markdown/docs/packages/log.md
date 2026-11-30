@@ -54,7 +54,9 @@ return [
 | `channel` | `LOG_CHANNEL` | `app` | Channel name in each record (and in log file names) |
 | `format`, `date_format`, `escape_newlines` | --- | see above | `LineFormatter` settings |
 | `redact_keys` | --- | see above | Context keys masked by both formatters |
-| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear` |
+| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is |
+
+> **Upgrade note:** a relative `log.path` used to be resolved against the process working directory, which under PHP-FPM, CGI or mod_php is `public/`. Deployments that logged to `public/storage/logs` there now log to `<project>/storage/logs`. Delete the old `public/storage/logs` directory, since the web server could serve it.
 
 ### Handlers
 
@@ -389,7 +391,7 @@ use Marko\Log\LogLevel;
 
 public function handlers(): array; // log.handlers resolved through log.handler_map: name => class
 public function formatter(): string; // log.formatter: 'line' or 'json'
-public function path(): string;
+public function path(): string; // log.path, a relative path resolved against the project root
 public function level(): LogLevel;
 public function channel(): string;
 public function format(): string;
