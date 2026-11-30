@@ -11,7 +11,7 @@ Two-factor authentication for Marko --- TOTP codes from any authenticator app, s
 composer require marko/authentication-two-factor
 ```
 
-The challenge throttle counts attempts through [marko/ratelimiter](/docs/packages/ratelimiter/), which stores them in the cache, so a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/) is required.
+The challenge throttle counts attempts through [marko/ratelimiter](/docs/packages/ratelimiter/), and the lockout counts wrong codes through [marko/cache](/docs/packages/cache/). Both need a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/).
 
 ## Configuration
 
@@ -26,6 +26,11 @@ return [
         'max_attempts' => 5,
         'decay_seconds' => 60,
     ],
+    'lockout' => [
+        'max_failed_attempts' => 5,
+        'lockout_seconds' => 900,
+        'max_lockout_seconds' => 86400,
+    ],
 ];
 ```
 
@@ -35,6 +40,8 @@ return [
 | `setup_route` | Where `RequireTwoFactorMiddleware` redirects a browser request from a user without confirmed two-factor. |
 | `recovery_code_count` | How many recovery codes `enable()` and `regenerateRecoveryCodes()` issue. |
 | `throttle.max_attempts` / `throttle.decay_seconds` | Codes a pending user may try within the window before `TwoFactorChallenge::verify()` throws `TooManyTwoFactorAttemptsException`. |
+| `lockout.max_failed_attempts` | Wrong codes in a row for one guard and user before the pending login is cancelled and locked out. |
+| `lockout.lockout_seconds` / `lockout.max_lockout_seconds` | The first lockout lasts `lockout_seconds`; each further lockout doubles it, up to `max_lockout_seconds`. |
 
 Every number must be 1 or more; anything else throws `TwoFactorException` when it is read.
 
@@ -234,6 +241,12 @@ Every method takes an optional `guard` argument for guards other than `authentic
 
 `verify()` counts every attempt per guard and pending user through marko/ratelimiter's `RateLimiterInterface`. More than `throttle.max_attempts` within `throttle.decay_seconds` throws `TooManyTwoFactorAttemptsException` --- even for the right code --- until the window passes. A successful code clears the count. The exception renders as `429 Too Many Requests` with a `Retry-After` header if you don't catch it; `getRetryAfter()` gives the seconds to wait.
 
+### Lockout
+
+The throttle only slows guessing within a window. The lockout stops it: `verify()` counts wrong codes per guard and user in the cache. After `lockout.max_failed_attempts` of them, the pending login is cancelled and every `verify()` throws `TooManyTwoFactorAttemptsException` (429, `Retry-After` set to the time left) for `lockout.lockout_seconds`, even after the password step is repeated. Each further lockout doubles the time, up to `lockout.max_lockout_seconds`. Only a correct code resets the failure count and the doubling, so the lockout outlasts the throttle window. Only someone who knows the password can reach the code step, so a lockout means the password is probably compromised: listen for `TwoFactorLockedOutEvent` to tell the user.
+
+> **Upgrade note:** `TwoFactorChallenge` now takes `CacheInterface $cache` and `ClockInterface $clock` as its last two constructor arguments, and the package requires `marko/cache`. If you construct `TwoFactorChallenge` yourself or extend it, add them. The `lockout` block has defaults in the package config; publish it only to change them. Users who previously could guess codes indefinitely across throttle windows are now locked out after 5 wrong codes.
+
 ### Managing Recovery Codes and Disabling
 
 ```php
@@ -309,6 +322,7 @@ All events live in `Marko\AuthenticationTwoFactor\Event`. None carries a secret 
 | `TwoFactorDisabledEvent` | `disable()`, for a user who had two-factor confirmed | `user` |
 | `RecoveryCodeUsedEvent` | `verify()` / `TwoFactorChallenge::verify()`, when a recovery code is spent | `user`, `remainingCodes` |
 | `TwoFactorChallengeFailedEvent` | `TwoFactorChallenge::verify()`, for a wrong code | `user`, `guard` |
+| `TwoFactorLockedOutEvent` | `TwoFactorChallenge::verify()`, when wrong codes trigger a lockout | `user`, `guard`, `lockoutSeconds` |
 
 ```php title="app/web/src/Observer/LowRecoveryCodesObserver.php"
 use Marko\AuthenticationTwoFactor\Event\RecoveryCodeUsedEvent;
@@ -363,6 +377,23 @@ Bound to `TwoFactorManager`. `TwoFactorSetup` has the public properties `secret`
 ### TwoFactorChallenge
 
 ```php
+use Marko\Authentication\AuthManager;
+use Marko\AuthenticationTwoFactor\Config\TwoFactorConfig;
+use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Core\Event\EventDispatcherInterface;
+use Marko\RateLimiter\Contracts\RateLimiterInterface;
+use Psr\Clock\ClockInterface;
+
+public function __construct(
+    AuthManager $authManager,
+    TwoFactorManagerInterface $twoFactorManager,
+    TwoFactorConfig $twoFactorConfig,
+    RateLimiterInterface $rateLimiter,
+    EventDispatcherInterface $eventDispatcher,
+    CacheInterface $cache,
+    ClockInterface $clock,
+);
 public function isPending(?string $guard = null): bool;
 public function verify(
     string $code,
@@ -414,11 +445,12 @@ Bound to `OtphpTotp`. `verify()` returns the accepted time step, or `null` for a
 | Exception | When |
 |---|---|
 | `TwoFactorException` | Misconfiguration or misuse: missing issuer, invalid setting, `enable()`/`confirm()` on an active user, operations on a user without two-factor, no pending challenge, a guard that does not support challenges, a user entity without `TwoFactorAuthenticatableInterface` |
-| `TooManyTwoFactorAttemptsException` | Too many challenge codes; `429` with `Retry-After` |
+| `TooManyTwoFactorAttemptsException` | Too many challenge codes, or a lockout after repeated wrong codes; `429` with `Retry-After` |
 | `TwoFactorRequiredException` | `RequireTwoFactorMiddleware` on a JSON request from a user without confirmed two-factor; `403` |
 
 ## Related Packages
 
 - [marko/authentication](/docs/packages/authentication/) --- Guards, user providers and the login challenge hook this package plugs into.
 - [marko/ratelimiter](/docs/packages/ratelimiter/) --- Counts two-factor challenge attempts.
+- [marko/cache](/docs/packages/cache/) --- Stores the lockout counters.
 - [marko/database](/docs/packages/database/) --- `#[Encrypted]` for storing the secret at rest.
