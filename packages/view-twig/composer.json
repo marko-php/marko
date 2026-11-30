@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.5",
         "marko/view": "self.version",
-        "twig/twig": "^3.0",
+        "twig/twig": "^3.31.1",
         "marko/routing": "self.version"
     },
     "require-dev": {

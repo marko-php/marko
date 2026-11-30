@@ -145,6 +145,12 @@ describe('broadcasting-amphp module', function (): void {
             ->and($defaults['health_secret'])->toBe('');
     });
 
+    it('requires amphp/http-server ^3.4.4', function (): void {
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['require']['amphp/http-server'])->toBe('^3.4.4');
+    });
+
     it('has a valid composer.json requiring broadcasting, amphp, pubsub and http-server', function (): void {
         $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
 
