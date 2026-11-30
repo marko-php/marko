@@ -6,7 +6,7 @@
         "php": "^8.5.13"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/testing": "self.version"
     },
     "autoload-dev": {

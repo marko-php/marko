@@ -9,6 +9,7 @@ use Marko\Database\Sqlite\Introspection\SqliteIntrospector;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
 use Marko\Session\Database\Tests\Fixtures\SessionTable;
+use Marko\Session\Session;
 
 /*
  * DatabaseSessionHandler against a real SQLite database, through its INSERT ... ON CONFLICT (id) DO UPDATE upsert.
@@ -68,5 +69,18 @@ describe('DatabaseSessionHandler on SQLite', function (): void {
         $diff = SessionTable::diff(new SqliteIntrospector($this->connection));
 
         expect(new SqliteGenerator(DatabaseTimezoneConfig::fromName('UTC'))->generateUp($diff))->toBeEmpty();
+    });
+
+    it('migrates a legacy php-format row to php_serialize when a session starts over it', function (): void {
+        $id = str_repeat('d', 40);
+        $this->handler->write($id, 'user_id|i:42;cart|' . serialize(['a|b', 'c']));
+        $session = new Session($this->handler, SessionTable::sessionConfig());
+        $session->setId($id);
+        $session->start();
+        $loaded = $session->all();
+        $session->save();
+
+        expect($loaded)->toBe(['user_id' => 42, 'cart' => ['a|b', 'c']])
+            ->and($this->handler->read($id))->toBe(serialize(['user_id' => 42, 'cart' => ['a|b', 'c']]));
     });
 });

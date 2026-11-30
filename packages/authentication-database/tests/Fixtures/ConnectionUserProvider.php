@@ -33,14 +33,14 @@ readonly class ConnectionUserProvider implements UserProviderInterface
     public function retrieveByCredentials(
         #[SensitiveParameter] array $credentials,
     ): ?AuthenticatableInterface {
-        return null;
+        return $this->firstUser('SELECT * FROM users WHERE email = ?', [$credentials['email']]);
     }
 
     public function validateCredentials(
         AuthenticatableInterface $user,
         #[SensitiveParameter] array $credentials,
     ): bool {
-        return false;
+        return password_verify($credentials['password'], $user->getAuthPassword());
     }
 
     public function rehashPasswordIfNeeded(
@@ -91,6 +91,7 @@ readonly class ConnectionUserProvider implements UserProviderInterface
         return new SessionVersionUser(
             id: $row['id'],
             sessionVersion: $row['session_version'],
+            password: $row['password'] ?? 'hashed-password',
             rememberToken: $row['remember_token'],
             rememberTokenExpiresAt: $row['remember_token_expires_at'] === null
                 ? null

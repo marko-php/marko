@@ -10,7 +10,7 @@
         "marko/translation": "self.version"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

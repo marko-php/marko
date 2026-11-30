@@ -25,7 +25,7 @@
         "marko/pubsub-pgsql": "self.version",
         "marko/pubsub-redis": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/pubsub-redis": "Redis pub/sub driver (recommended; fans events out across server processes)",

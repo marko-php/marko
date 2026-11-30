@@ -615,7 +615,7 @@ describe('strict session ids', function (): void {
     it('resumes a session id the handler knows', function (): void {
         $handler = createInMemorySessionHandler();
         $knownId = str_repeat('b', 40);
-        $handler->written[$knownId] = 'user_id|i:42;';
+        $handler->written[$knownId] = serialize(['user_id' => 42]);
         $session = new Session($handler, createTestSessionConfig());
 
         $session->setId($knownId);
@@ -634,7 +634,7 @@ describe('strict session ids', function (): void {
         function (): void {
             $handler = createInMemorySessionHandler();
             $knownId = str_repeat('c', 40);
-            $handler->written[$knownId] = 'user_id|i:42;';
+            $handler->written[$knownId] = serialize(['user_id' => 42]);
             $session = new Session($handler, createTestSessionConfig());
 
             $session->setId($knownId);
@@ -643,7 +643,7 @@ describe('strict session ids', function (): void {
             $session->save();
 
             expect($handler->calls)->toBe(['updateTimestamp'])
-                ->and($handler->written[$knownId])->toBe('user_id|i:42;');
+                ->and($handler->written[$knownId])->toBe(serialize(['user_id' => 42]));
         },
     );
 
@@ -652,7 +652,7 @@ describe('strict session ids', function (): void {
         function (): void {
             $handler = createInMemorySessionHandler();
             $knownId = str_repeat('d', 40);
-            $handler->written[$knownId] = 'user_id|i:42;';
+            $handler->written[$knownId] = serialize(['user_id' => 42]);
             $session = new Session($handler, createTestSessionConfig());
 
             $session->setId($knownId);
@@ -663,7 +663,7 @@ describe('strict session ids', function (): void {
 
             expect($newId)->not->toBe($knownId)
                 ->and($handler->written)->not->toHaveKey($knownId)
-                ->and($handler->written[$newId] ?? null)->toBe('user_id|i:42;');
+                ->and($handler->written[$newId] ?? null)->toBe(serialize(['user_id' => 42]));
         },
     );
 
@@ -832,18 +832,168 @@ describe('lazy start', function (): void {
     });
 });
 
+describe('legacy php-format sessions', function (): void {
+    it('reads a session stored in the legacy php format', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'user_id|i:42;';
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $session->setId($storedId);
+            $session->start();
+
+            expect($session->getId())->toBe($storedId)
+                ->and($session->get('user_id'))->toBe(42);
+        } finally {
+            $session->discard();
+        }
+    });
+
+    it('reads a legacy session whose string values contain a pipe, quotes and nested arrays', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $cart = ['items' => [['sku' => 'a|b', 'note' => 'say "hi";'], ['sku' => 'c}', 'price' => 1.5]], 'ok' => true];
+        $handler->written[$storedId] = 'name|' . serialize('x|y"z;{') . 'cart|' . serialize($cart) . 'none|N;';
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $session->setId($storedId);
+            $session->start();
+
+            expect($session->get('name'))->toBe('x|y"z;{')
+                ->and($session->get('cart'))->toBe($cart)
+                ->and($session->has('none'))->toBeTrue()
+                ->and($session->get('none'))->toBeNull();
+        } finally {
+            $session->discard();
+        }
+    });
+
+    it('reads an empty legacy payload as an empty session', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = '';
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $session->setId($storedId);
+            $session->start();
+
+            expect($session->getId())->toBe($storedId)
+                ->and($session->all())->toBeEmpty();
+        } finally {
+            $session->discard();
+        }
+    });
+
+    it('rewrites a legacy php-format session in php_serialize format on save', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'user_id|i:42;';
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        $session->start();
+        $session->set('added', 'yes');
+        $session->save();
+
+        expect($handler->written[$storedId])->toBe(serialize(['user_id' => 42, 'added' => 'yes']));
+    });
+
+    it('rewrites a legacy session even when the request changes nothing (lazy_write)', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'user_id|i:42;';
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        $session->start();
+        $session->save();
+
+        expect($handler->written[$storedId])->toBe(serialize(['user_id' => 42]))
+            ->and($handler->calls)->toBe(['write']);
+    });
+
+    it('passes a php_serialize payload through without converting it', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $payload = serialize(['user_id' => 42]);
+        $handler->written[$storedId] = $payload;
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        $session->start();
+        $session->save();
+
+        expect($handler->written[$storedId])->toBe($payload)
+            ->and($handler->calls)->toBe(['updateTimestamp']);
+    });
+
+    it('leaves an undecodable payload unchanged so session start fails loudly', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = 'not a session payload';
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            expect(fn () => $session->start())->toThrow(SessionException::class);
+        } finally {
+            restore_error_handler();
+            $session->discard();
+        }
+    });
+});
+
 describe('serializer pin', function (): void {
+    it('keeps a session key containing a pipe', function (): void {
+        $handler = createInMemorySessionHandler();
+        $first = new Session($handler, createTestSessionConfig());
+        $first->start();
+        $first->set('a|b', 'value');
+        $first->set('other', 'kept');
+        $first->save();
+        $second = new Session($handler, createTestSessionConfig());
+
+        try {
+            $second->setId($first->getId());
+            $second->start();
+
+            expect($second->get('a|b'))->toBe('value')
+                ->and($second->get('other'))->toBe('kept');
+        } finally {
+            $second->discard();
+        }
+    });
+
+    it('keeps numeric session keys', function (): void {
+        $handler = createInMemorySessionHandler();
+        $first = new Session($handler, createTestSessionConfig());
+        $first->start();
+        $first->set('5', 'five');
+        $first->save();
+        $second = new Session($handler, createTestSessionConfig());
+
+        try {
+            $second->setId($first->getId());
+            $second->start();
+
+            expect($second->get('5'))->toBe('five');
+        } finally {
+            $second->discard();
+        }
+    });
+
     it(
-        'pins the php session serializer when the session starts even if the ini was set to php_serialize',
+        'pins session.serialize_handler to php_serialize',
         function (): void {
             $previous = ini_get('session.serialize_handler');
-            ini_set('session.serialize_handler', 'php_serialize');
+            ini_set('session.serialize_handler', 'php');
             $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
 
             try {
                 $session->start();
 
-                expect(ini_get('session.serialize_handler'))->toBe('php');
+                expect(ini_get('session.serialize_handler'))->toBe('php_serialize');
             } finally {
                 $session->discard();
                 ini_set('session.serialize_handler', (string) $previous);
@@ -851,12 +1001,12 @@ describe('serializer pin', function (): void {
         },
     )->issue(767);
 
-    it('reads a php-format stored payload after the serializer ini was switched to php_serialize', function (): void {
+    it('reads a php_serialize stored payload after the serializer ini was switched to php', function (): void {
         $previous = ini_get('session.serialize_handler');
         $handler = createInMemorySessionHandler();
         $storedId = str_repeat('b', 40);
-        $handler->written[$storedId] = 'user_id|i:42;';
-        ini_set('session.serialize_handler', 'php_serialize');
+        $handler->written[$storedId] = serialize(['user_id' => 42]);
+        ini_set('session.serialize_handler', 'php');
         $session = new Session($handler, createTestSessionConfig());
 
         try {
@@ -879,10 +1029,10 @@ describe('serializer pin', function (): void {
             $session->start();
             $session->discard();
             $session->reset();
-            ini_set('session.serialize_handler', 'php_serialize');
+            ini_set('session.serialize_handler', 'php');
             $session->start();
 
-            expect(ini_get('session.serialize_handler'))->toBe('php');
+            expect(ini_get('session.serialize_handler'))->toBe('php_serialize');
         } finally {
             $session->discard();
             ini_set('session.serialize_handler', (string) $previous);
@@ -891,7 +1041,7 @@ describe('serializer pin', function (): void {
 
     it('throws a loud session exception when the serializer cannot be pinned', function (): void {
         $previous = ini_get('session.serialize_handler');
-        ini_set('session.serialize_handler', 'php_serialize');
+        ini_set('session.serialize_handler', 'php');
         $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
         $session = new Session(createInMemorySessionHandler(), createTestSessionConfig());
 
@@ -907,8 +1057,8 @@ describe('serializer pin', function (): void {
             expect($exception)->toBeInstanceOf(SessionException::class)
                 ->and($exception?->getMessage())->toBe('Could not pin the session serializer')
                 ->and($exception?->getContext())->toContain('session.serialize_handler')
-                ->toContain('php_serialize')
-                ->toContain("'php'")
+                ->toContain('php')
+                ->toContain("'php_serialize'")
                 ->and($exception?->getSuggestion())->toContain('php_admin_value');
         } finally {
             unset($GLOBALS['sessionIniSetFailFor']);
@@ -919,7 +1069,7 @@ describe('serializer pin', function (): void {
 
     it('does not start the session when the serializer cannot be pinned', function (): void {
         $previous = ini_get('session.serialize_handler');
-        ini_set('session.serialize_handler', 'php_serialize');
+        ini_set('session.serialize_handler', 'php');
         $GLOBALS['sessionIniSetFailFor'] = 'session.serialize_handler';
         $handler = createInMemorySessionHandler();
         $session = new Session($handler, createTestSessionConfig());

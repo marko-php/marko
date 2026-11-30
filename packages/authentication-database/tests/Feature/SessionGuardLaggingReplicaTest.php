@@ -141,3 +141,74 @@ it('validates the session guard against the primary while the replica lags', fun
         'expected' => 'v2',
     ],
 ]);
+
+/*
+ * attempt(): a password reset has just replaced the hash on the primary while the replica still holds the old one.
+ */
+
+/**
+ * @return LaggingReplicaConnection A users table whose primary holds the new password and whose replica the old
+ */
+function laggingPasswordUsers(): LaggingReplicaConnection
+{
+    $lagging = new LaggingReplicaConnection(
+        new SqlitePasswordResetTokenConnection(),
+        new SqlitePasswordResetTokenConnection(),
+    );
+
+    foreach ([[$lagging->primary, 'new-password'], [$lagging->replica, 'old-password']] as [$database, $password]) {
+        $database->execute(
+            'CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL, password TEXT NOT NULL, '
+            . 'session_version TEXT NOT NULL, remember_token TEXT, remember_token_expires_at TEXT)',
+        );
+        $database->execute(
+            'INSERT INTO users (id, email, password, session_version) VALUES (?, ?, ?, ?)',
+            [1, 'ada@example.com', password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]), 'v1'],
+        );
+    }
+
+    return $lagging;
+}
+
+function laggingAttemptGuard(
+    LaggingReplicaConnection $lagging,
+): SessionGuard {
+    $session = new FakeSession();
+    $session->start();
+
+    return new SessionGuard(
+        session: $session,
+        provider: new ConnectionUserProvider($lagging),
+        name: 'web',
+        primaryReadScope: new DatabasePrimaryReadScope($lagging),
+    );
+}
+
+it('rejects the old password right after a reset when the replica lags', function (): void {
+    $guard = laggingAttemptGuard(laggingPasswordUsers());
+
+    expect($guard->attempt(['email' => 'ada@example.com', 'password' => 'old-password']))->toBeFalse()
+        ->and($guard->check())->toBeFalse();
+});
+
+it('accepts the new password right after a reset when the replica lags', function (): void {
+    $guard = laggingAttemptGuard(laggingPasswordUsers());
+
+    expect($guard->attempt(['email' => 'ada@example.com', 'password' => 'new-password']))->toBeTrue()
+        ->and($guard->check())->toBeTrue();
+});
+
+it('looks up the credentials user inside the primary read scope', function (): void {
+    $lagging = laggingPasswordUsers();
+    $provider = new ConnectionUserProvider($lagging);
+    $user = (new DatabasePrimaryReadScope($lagging))->onPrimary(
+        fn () => $provider->retrieveByCredentials(['email' => 'ada@example.com']),
+    );
+
+    expect($user?->getAuthPassword())->toStartWith('$2y$')
+        ->and(password_verify('new-password', $user->getAuthPassword()))->toBeTrue()
+        ->and(password_verify(
+            'old-password',
+            $provider->retrieveByCredentials(['email' => 'ada@example.com'])->getAuthPassword(),
+        ))->toBeTrue();
+});

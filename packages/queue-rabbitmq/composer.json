@@ -11,7 +11,7 @@
         "php-amqplib/php-amqplib": "^3.7"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/cache-array": "self.version",
         "marko/testing": "self.version"
     },

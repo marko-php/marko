@@ -198,7 +198,18 @@ Reading never counts as a modification. A visitor without a session cookie who o
 
 A session cookie only resumes a session the store already knows. `Session` runs PHP with `session.use_strict_mode=1`, so before resuming an inbound ID PHP asks the handler's `validateId()`. An ID the store has never issued, or one whose session is older than the configured `lifetime`, is discarded: the request gets a fresh ID, starts with an empty session and stores nothing unless it writes to the session. A client can never choose its own session ID, which closes off session fixation and stops replayed or made-up cookies from creating a stored session on every request.
 
-`Session` also pins `session.serialize_handler=php` on every start, so a php.ini or runtime ini change cannot switch how stored sessions are encoded and decoded. If the pin cannot take effect (for example `php_admin_value` locks the setting to another value, or output was already sent), `Session::start()` throws a `SessionException`. In an app whose php.ini had set `php_serialize`, the first request carrying each existing session fails: PHP cannot decode the payload, destroys the stored session, and `Session::start()` throws `SessionException`. The next request starts a fresh session.
+`Session` also pins `session.serialize_handler=php_serialize` on every start, so a php.ini or runtime ini change cannot switch how stored sessions are encoded and decoded. Unlike the older `php` format, `php_serialize` keeps session keys containing `|` and numeric keys intact. If the pin cannot take effect (for example `php_admin_value` locks the setting to another value, or output was already sent), `Session::start()` throws a `SessionException`.
+
+#### Upgrading sessions stored in the old `php` format
+
+Earlier releases stored sessions in PHP's `php` format. Those sessions are not lost on upgrade: `Session` wraps the configured handler (any `SessionHandlerInterface`, including your own) in a decorator that converts a legacy payload to `php_serialize` as it is read, and the session is written back in the new format when the request ends, even if the request changed nothing. A payload already in `php_serialize` (or an empty one) is passed through untouched, so the check costs nothing on the hot path. The conversion is purely textual: nothing is unserialized and no object is instantiated while converting.
+
+Two kinds of legacy payload are not converted, and `Session::start()` throws a `SessionException` for them (PHP cannot decode them, so the stored session is discarded and the next request starts a fresh one):
+
+- A payload that cannot be parsed as `key|value` entries.
+- A payload holding an object reference (`r:` or `R:`), such as the same object stored under two keys. Reference numbers span the whole legacy payload, so they cannot be carried over safely.
+
+A rollback to the previous release cannot read sessions written in the new format: every session that has been resumed since the upgrade becomes undecodable there, so its user is logged out.
 
 When the inbound cookie resumed nothing (an unknown, expired, malformed or tampered ID) and the request stored nothing, the response carries an expired session cookie so the client stops sending it. If the request did write to the session, the new session's cookie replaces the old one instead.
 

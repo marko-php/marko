@@ -10,7 +10,7 @@
 ## Tech Stack
 
 - **Language**: PHP 8.5.13+
-- **Testing**: Pest 4 (parallel, min 80% coverage)
+- **Testing**: Pest 5 (parallel, min 80% coverage)
 - **Linting**: PHP-CS-Fixer + PHP_CodeSniffer (Slevomat)
 - **Refactoring**: Rector
 - **Templates**: Latte 3

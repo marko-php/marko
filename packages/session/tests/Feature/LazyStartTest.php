@@ -273,7 +273,7 @@ describe('lazy session start', function (): void {
     it('still reads a resumed session before the controller runs', function (): void {
         ['router' => $router, 'handler' => $handler] = lazyStartHarness();
         $knownId = str_repeat('c', 40);
-        $handler->stored[$knownId] = 'cart|a:1:{i:0;s:5:"sku-1";}';
+        $handler->stored[$knownId] = serialize(['cart' => ['sku-1']]);
 
         $response = $router->handle(lazyGet('/', $knownId));
 

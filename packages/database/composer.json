@@ -12,7 +12,7 @@
         "marko/encryption": "self.version",
         "marko/routing": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/encryption": "Required for #[Encrypted] columns (install a driver such as marko/encryption-openssl)"

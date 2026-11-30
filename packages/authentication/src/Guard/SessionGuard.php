@@ -382,7 +382,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     ): bool {
         $this->loginThrottle?->ensureNotLockedOut($this->name, $credentials);
 
-        $user = $this->provider->retrieveByCredentials($credentials);
+        $user = $this->readFromPrimary(
+            fn (): ?AuthenticatableInterface => $this->provider->retrieveByCredentials($credentials),
+        );
 
         if ($user === null) {
             $this->dispatchFailedLoginEvent($credentials);
@@ -743,7 +745,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     public function loginById(
         int|string $id,
     ): ?AuthenticatableInterface {
-        $user = $this->provider->retrieveById($id);
+        $user = $this->readFromPrimary(fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id));
 
         if ($user === null) {
             return null;
@@ -832,7 +834,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         }
 
         $selector = explode(':', $cookieValue, 2)[0];
-        $record = $rememberTokenStorage->findBySelector($this->name, $selector);
+        $record = $this->readFromPrimary(
+            fn (): ?RememberTokenRecord => $rememberTokenStorage->findBySelector($this->name, $selector),
+        );
 
         if (
             $record === null

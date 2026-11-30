@@ -13,6 +13,8 @@ use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
 use Marko\Session\Flash\FlashBag;
 use Marko\Session\Flash\SessionFlashData;
+use Marko\Session\Handler\LegacyPayloadConverter;
+use Marko\Session\Handler\LegacyPayloadMigratingHandler;
 use Override;
 
 class Session implements SessionInterface, ResettableInterface
@@ -22,7 +24,7 @@ class Session implements SessionInterface, ResettableInterface
      * Not configurable: an ini change must never switch how stored sessions
      * are read.
      */
-    private const string SERIALIZE_HANDLER = 'php';
+    private const string SERIALIZE_HANDLER = 'php_serialize';
 
     public private(set) bool $started = false;
 
@@ -359,7 +361,10 @@ class Session implements SessionInterface, ResettableInterface
         // of shutdown callbacks in a long-running worker, so this must happen
         // at most once, not on every start().
         if (!$this->handlerRegistered) {
-            session_set_save_handler($this->handler, true);
+            session_set_save_handler(
+                new LegacyPayloadMigratingHandler($this->handler, new LegacyPayloadConverter()),
+                true,
+            );
             $this->handlerRegistered = true;
         }
     }

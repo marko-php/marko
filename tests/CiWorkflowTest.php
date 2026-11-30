@@ -234,13 +234,13 @@ it('runs the test suite on PHP 8.6 in its own job', function () use ($ci, $php86
 });
 
 it(
-    'installs PHP 8.6 dependencies ignoring only the php and imagick platform requirements',
+    'runs the php 8.6 job without ignoring the php platform requirement',
     function () use ($php86Job): void {
         preg_match_all('/--ignore-platform-req=(\S+)/', $php86Job, $matches);
 
         expect($php86Job)
             ->toContain('composer-options:')
-            ->and($matches[1])->toBe(['php+', 'ext-imagick'])
+            ->and($matches[1])->toBe(['ext-imagick'])
             ->and($php86Job)->toContain('extensions: sockets, :imagick');
     },
 );

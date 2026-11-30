@@ -61,6 +61,7 @@ class SkillsDistributor
     {
         $this->allowlist->assertValid();
 
+        $this->warnings = [];
         $bundles = [];
         $seenSkillNames = [];
 

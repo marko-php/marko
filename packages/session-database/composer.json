@@ -14,7 +14,7 @@
         "marko/database-pgsql": "self.version",
         "marko/database-sqlite": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

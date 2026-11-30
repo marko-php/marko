@@ -16,11 +16,13 @@ class SessionVersionUser extends FakeAuthenticatable implements HasSessionVersio
     public function __construct(
         int|string $id,
         private string $sessionVersion,
+        string $password = 'hashed-password',
         ?string $rememberToken = null,
         ?DateTimeImmutable $rememberTokenExpiresAt = null,
     ) {
         parent::__construct(
             id: $id,
+            password: $password,
             rememberToken: $rememberToken,
             rememberTokenExpiresAt: $rememberTokenExpiresAt,
         );

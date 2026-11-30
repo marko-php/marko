@@ -88,7 +88,7 @@ it('executes command by name', function (): void {
     ));
 
     $container = $this->createMock(ContainerInterface::class);
-    $container->method('get')
+    $container->expects($this->atLeastOnce())->method('get')
         ->with($command::class)
         ->willReturn($command);
 
@@ -341,7 +341,7 @@ it('executes command via alias name', function (): void {
     ));
 
     $container = $this->createMock(ContainerInterface::class);
-    $container->method('get')
+    $container->expects($this->atLeastOnce())->method('get')
         ->with($command::class)
         ->willReturn($command);
 
@@ -530,8 +530,9 @@ it('fails loudly on an undeclared option before the command executes', function 
 
     expect($thrown)->toBeInstanceOf(CommandException::class)
         ->and($thrown->getMessage())->toBe("Command 'account:purge' does not accept the options '--dryrun', '-x'")
-        ->and($thrown->getSuggestion())->toContain('--older-than=<value>, --dry-run, -f, --no-interaction, --help')
-        ->and($thrown->getSuggestion())->toContain('marko account:purge --help')
+        ->and($thrown->getSuggestion())
+        ->toContain('--older-than=<value>, --dry-run, -f, --no-interaction, --help')
+        ->toContain('marko account:purge --help')
         ->and($command->executed)->toBeFalse();
 });
 

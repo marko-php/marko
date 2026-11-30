@@ -114,10 +114,7 @@ class StatementRecordingConnection implements ConnectionInterface
         return array_values(array_filter(
             $this->executed,
             fn (string $sql): bool => str_contains($sql, 'INSERT INTO "sessions"')
-                || str_contains(
-                    $sql,
-                    'UPDATE "sessions"',
-                ),
+                || str_contains($sql, 'UPDATE "sessions"'),
         ));
     }
 }
@@ -273,7 +270,7 @@ it('creates no session row when an unknown cookie is replayed repeatedly', funct
 it('refreshes last activity without rewriting the payload for a resumed unmodified session', function (): void {
     ['router' => $router, 'connection' => $connection] = botTrafficHarness();
     $knownId = str_repeat('b', 40);
-    $connection->storedPayloads[$knownId] = 'cart|a:1:{i:0;s:5:"sku-1";}';
+    $connection->storedPayloads[$knownId] = serialize(['cart' => ['sku-1']]);
 
     $response = $router->handle(botGetWithCookie('/', $knownId));
 

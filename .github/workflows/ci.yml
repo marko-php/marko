@@ -78,13 +78,11 @@ jobs:
           coverage: none
           ini-values: memory_limit=2G
 
-      # php+: no paratest release supports PHPUnit 12 on PHP 8.6 (every release that
-      # allows 8.6 requires PHPUnit 13), so the php platform requirement is ignored.
       # ext-imagick: imagick segfaults on PHP 8.6 and is disabled above; its tests skip.
       - name: Install dependencies
         uses: ramsey/composer-install@v4
         with:
-          composer-options: --ignore-platform-req=php+ --ignore-platform-req=ext-imagick
+          composer-options: --ignore-platform-req=ext-imagick
 
       - name: Run test suite
         run: composer test
