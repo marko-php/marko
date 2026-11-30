@@ -781,7 +781,33 @@ The broker:
 - hashes the new password with `PasswordHasherInterface`, saves the user through [`UserPersisterInterface`](#saving-changed-users), and dispatches [`PasswordResetEvent`](#passwordresetevent);
 - after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
 
-When the app reads from a replica under read/write splitting, another session can stay valid for the replica-lag window after a reset, because the session guard loads the user from a replica.
+Under read/write splitting, the session guard validates an existing session against the primary database, so another session can't stay valid for the replica-lag window after a reset. Every read that decides whether a request is logged in runs there: the user a session points at (and its session version), the user behind a remember-me cookie (the remember token, or the per-device token storage and its user), and the user a pending login challenge points at, whose last used TOTP step stops a code being replayed. Writes and events stay where they were.
+
+This needs a primary read scope. [marko/authentication-database](/docs/packages/authentication-database/) provides one, and it is used automatically when installed. If `database.driver` is `readwrite` and neither it nor your own scope is present, building `AuthManager` throws an `AuthException` that names the fix. To supply your own, bind `Marko\Authentication\Contracts\PrimaryReadScopeInterface`. A binding in your app takes precedence over marko/authentication-database's:
+
+```php title="app/web/src/Auth/AccountsPrimaryReadScope.php"
+use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
+use Marko\Database\Connection\PrimaryReadInterface;
+
+class AccountsPrimaryReadScope implements PrimaryReadScopeInterface
+{
+    public function __construct(
+        private AccountsConnection $accountsConnection,
+    ) {}
+
+    public function onPrimary(
+        callable $callback,
+    ): mixed {
+        if (!$this->accountsConnection instanceof PrimaryReadInterface) {
+            return $callback();
+        }
+
+        return $this->accountsConnection->onPrimary($callback);
+    }
+}
+```
+
+`onPrimary()` runs the callback with its reads routed to the primary and returns what the callback returns, including `null`.
 
 Tokens are keyed by the user's auth identifier, not their email, so changing an email can't orphan or redirect a token.
 

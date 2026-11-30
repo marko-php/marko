@@ -120,7 +120,68 @@ return [
 
 With writes enabled, the tool advertises the `allowWrite` and `confirm` arguments. A call with both set to `true` runs the statement outside the read-only transaction, with no SQL check, and prefixes the result with `WARNING: WRITE OPERATION executed.` Calls without `allowWrite` still go through both read guards.
 
-For the strongest guarantee, point the MCP server at a least-privilege database user that only has read privileges, whether or not writes are enabled. The read-only transaction blocks writes but not reads, so a privileged user can still read anything the connection can see.
+For the strongest guarantee, run `query_database` on a least-privilege database user, whether or not writes are enabled. See [A read-only database user](#a-read-only-database-user).
+
+### A read-only database user
+
+The SQL check is defence in depth, and the read-only transaction blocks writes but not reads, so a privileged user can still read anything the connection can see. The durable protection is a database user that can only read what the agent needs. Set `mcp.database.connection` and `query_database` runs on that user instead of the app's main connection:
+
+```php title="config/mcp.php"
+use Marko\Config\Env;
+
+return [
+    'database' => [
+        'connection' => [
+            'driver' => 'pgsql',
+            'host' => Env::string('DB_HOST', '127.0.0.1'),
+            'port' => Env::int('DB_PORT', 5432),
+            'database' => Env::string('DB_DATABASE', 'app'),
+            'username' => Env::string('MCP_DB_USERNAME', 'mcp_readonly'),
+            'password' => Env::string('MCP_DB_PASSWORD', ''),
+        ],
+    ],
+];
+```
+
+The setting takes the same keys as `config/database.php`, and nothing is inherited from it except `timezone`. A few rules apply:
+
+- Unset (`null`, the default), `query_database` uses the app's main connection.
+- `driver` must be the driver you have installed: `pgsql`, `mysql` or `sqlite`. MariaDB uses `mysql`. `readwrite` is not accepted, because the dedicated connection is built by the underlying driver.
+- A setting that is not valid stops `mcp:serve` with an error naming `mcp.database.connection`. The tool is never dropped silently, and the server never falls back to the app connection. Error messages never contain the password.
+- Enabled writes run on this connection too, so a read-only user makes the database refuse them.
+- SQLite has no users, so a dedicated SQLite connection does not add protection.
+
+#### PostgreSQL
+
+Run as a user that can create roles:
+
+```sql
+CREATE ROLE mcp_readonly LOGIN PASSWORD 'choose-a-strong-password';
+GRANT CONNECT ON DATABASE app TO mcp_readonly;
+GRANT USAGE ON SCHEMA public TO mcp_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_readonly;
+
+-- Tables created by later migrations, run by the user that owns them
+ALTER DEFAULT PRIVILEGES FOR ROLE migration_user IN SCHEMA public GRANT SELECT ON TABLES TO mcp_readonly;
+
+-- Optional: make every transaction of this role read-only
+ALTER ROLE mcp_readonly SET default_transaction_read_only = on;
+```
+
+PostgreSQL 14 and older grant `CREATE` on schema `public` to every role, so a "read-only" user could still create tables and functions. On those versions also run `REVOKE CREATE ON SCHEMA public FROM PUBLIC;`. PostgreSQL 15 and newer already do this by default.
+
+#### MySQL and MariaDB
+
+```sql
+CREATE USER 'mcp_readonly'@'%' IDENTIFIED BY 'choose-a-strong-password';
+GRANT SELECT, SHOW VIEW ON app.* TO 'mcp_readonly'@'%';
+```
+
+A grant on `app.*` also covers tables created later. Replace `'%'` with the host the MCP server connects from to narrow who can use the account.
+
+#### Keep secrets out of reach
+
+Grant only the tables the agent needs, with table-level or column-level grants (`GRANT SELECT (id, name) ON users TO ...`), so password hashes and tokens stay unreadable.
 
 ## Configuration
 
@@ -130,6 +191,7 @@ For the strongest guarantee, point the MCP server at a least-privilege database 
 | `mcp.console.allowed_commands` | — | read-only commands (see above) | Commands `run_console_command` may run, by name or alias |
 | `mcp.console.allow_destructive` | `MCP_ALLOW_DESTRUCTIVE` | `false` | Let `run_console_command` run allowlisted commands marked `#[Command(destructive: true)]` |
 | `mcp.database.allow_writes` | `MCP_ALLOW_WRITES` | `false` | Let `query_database` run writes when the agent passes `allowWrite` and `confirm` |
+| `mcp.database.connection` | — | `null` (the app connection) | Connection settings for a dedicated, least-privilege database user that `query_database` runs on (see [A read-only database user](#a-read-only-database-user)) |
 
 ## Related Packages
 

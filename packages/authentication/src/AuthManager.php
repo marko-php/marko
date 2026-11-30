@@ -11,6 +11,7 @@ use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\LoginChallengeInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\OtherDeviceLogoutInterface;
+use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Exceptions\AuthException;
@@ -51,6 +52,7 @@ class AuthManager implements ResettableInterface
         private readonly ?CurrentRequest $currentRequest = null,
         private readonly ?UserPersisterResolver $userPersisterResolver = null,
         private readonly ?LoginChallengeResolver $loginChallengeResolver = null,
+        private readonly ?PrimaryReadScopeInterface $primaryReadScope = null,
     ) {}
 
     /**
@@ -204,6 +206,7 @@ class AuthManager implements ResettableInterface
             userPersisterResolver: $this->userPersisterResolver,
             providerName: $this->config->guardProviderName($name, $guardConfig),
             challenges: $challenges,
+            primaryReadScope: $this->primaryReadScope,
         );
     }
 
