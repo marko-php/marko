@@ -393,7 +393,7 @@ If a job that has used up its attempts still can't be serialized (for example, i
 
 A job fails for good when its last attempt throws or times out, when it reaches its retry deadline or `maxExceptions` (see [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release)), when its backoff is invalid so it can't be retried, when the [database driver](/docs/packages/queue-database/#retries-and-attempt-counting) finds its attempts used up by workers that crashed, and when it throws under the [sync driver](/docs/packages/queue-sync/). Every one of those paths goes through `FailedJobHandlerInterface` (bound to `FailedJobHandler`), which in order:
 
-1. stores the job in the failed-job store, with its exception and an [argument-free trace](#failed-job-traces)
+1. stores the job in the failed-job store, with its exception and a [trace that follows `php.ini`](#failed-job-traces)
 2. calls `failed()` if the job implements `FailableJobInterface`
 3. dispatches `JobFailedEvent`
 
@@ -776,7 +776,9 @@ For another store (a database table, say), implement `RestartSignalInterface` yo
 
 ### Failed Job Traces
 
-The `exception` text stored for a failed job holds the exception message and a stack trace in `getTraceAsString()` format, **without call arguments**. Arguments can hold passwords or tokens, and with `zend.exception_ignore_args=Off` (the PHP development default) `getTraceAsString()` would include them, so `FailedJobHandler` builds the trace from file, line, class and function only.
+The `exception` text stored for a failed job holds the exception message and `getTraceAsString()`, so the trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off. Arguments can hold passwords or tokens, so use `php.ini-production` or set `zend.exception_ignore_args=1` in production. Parameters marked `#[SensitiveParameter]` always show as `Object(SensitiveParameterValue)`; mark your own secret parameters too.
+
+PHP with no `php.ini` loaded (common in Docker images) records arguments by default. Turn them on deliberately in development with `zend.exception_ignore_args=0` when you need them to debug.
 
 ### Queue Priority
 

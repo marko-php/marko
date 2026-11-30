@@ -32,6 +32,7 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Override;
 use Random\RandomException;
+use SensitiveParameter;
 
 class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInterface, ResettableInterface
 {
@@ -346,7 +347,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * @throws AuthException|DateMalformedStringException|RandomException|TooManyLoginAttemptsException
      */
     public function attempt(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool {
         $this->loginThrottle?->ensureNotLockedOut($this->name, $credentials);
@@ -504,7 +505,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * @param array<string, mixed> $credentials
      */
     private function dispatchFailedLoginEvent(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): void {
         // Every failed attempt counts toward the throttle, whether or not the user exists
         $this->loginThrottle?->recordFailure($this->name, $credentials);

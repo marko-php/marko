@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Webhook;
 
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
+use SensitiveParameter;
 
 class WebhookSecret
 {
@@ -19,7 +20,7 @@ class WebhookSecret
      * @throws InvalidWebhookSecretException
      */
     public static function assertValid(
-        string $secret,
+        #[SensitiveParameter] string $secret,
     ): void {
         if ($secret === '') {
             throw InvalidWebhookSecretException::empty();
