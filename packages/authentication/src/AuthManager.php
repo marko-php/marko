@@ -274,6 +274,43 @@ class AuthManager implements ResettableInterface
     }
 
     /**
+     * End the user's other sessions and remember-me devices on every configured guard that uses the
+     * given user provider.
+     *
+     * @throws AuthException|ConfigNotFoundException
+     */
+    public function logoutOtherDevicesForProvider(
+        AuthenticatableInterface $user,
+        string $providerName,
+    ): void {
+        foreach ($this->config->guards() as $name => $guardConfig) {
+            if ($this->config->guardProviderName((string) $name, $guardConfig) !== $providerName) {
+                continue;
+            }
+
+            // A guard whose driver is not installed (the shipped token guard without marko/authentication-token)
+            // cannot hold sessions, and building it would throw after the password was already changed.
+            $driver = $guardConfig['driver'] ?? null;
+
+            if (
+                $driver !== 'session'
+                && !(
+                    is_string($driver)
+                    && $this->guardDriverRegistry->has($driver)
+                )
+            ) {
+                continue;
+            }
+
+            $guard = $this->guard((string) $name);
+
+            if ($guard instanceof OtherDeviceLogoutInterface) {
+                $guard->logoutOtherDevices($user);
+            }
+        }
+    }
+
+    /**
      * Clear the per-request state of every guard built or registered so far.
      * Guards that hold none (for example a test FakeGuard) are left alone.
      */

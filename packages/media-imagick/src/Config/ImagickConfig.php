@@ -52,9 +52,33 @@ readonly class ImagickConfig
     /**
      * @throws ConfigNotFoundException
      */
+    public function maxFrames(): int
+    {
+        return $this->config->getInt('media-imagick.limits.max_frames');
+    }
+
+    /**
+     * @throws ConfigNotFoundException
+     */
     public function memoryBytes(): int
     {
         return $this->config->getInt('media-imagick.limits.memory_bytes');
+    }
+
+    /**
+     * @throws ConfigNotFoundException
+     */
+    public function mapBytes(): int
+    {
+        return $this->config->getInt('media-imagick.limits.map_bytes');
+    }
+
+    /**
+     * @throws ConfigNotFoundException
+     */
+    public function diskBytes(): int
+    {
+        return $this->config->getInt('media-imagick.limits.disk_bytes');
     }
 
     /**

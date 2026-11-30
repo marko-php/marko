@@ -20,7 +20,9 @@ use Marko\Validation\Database\Exceptions\RecordLookupException;
  * The table and every column come from the entity's metadata, so callers name properties, never columns. Values
  * go through the entity's casts (a BackedEnum becomes its backing value), and every identifier is quoted by the
  * connection, so the same SQL runs on PostgreSQL and MySQL/MariaDB. A value an int or float column cannot hold
- * (`"abc"`, `"1abc"`) matches nothing, rather than reaching MySQL's lenient string-to-number cast.
+ * (`"abc"`, `"1abc"`) matches nothing, rather than reaching MySQL's lenient string-to-number cast. The opposite
+ * holds for a string column: a number is bound as its string form and a bool matches nothing, because MySQL
+ * compares `varchar = 0` numerically, which is true for every non-numeric string.
  */
 class EntityRecordLookup implements RecordLookupInterface
 {
@@ -179,6 +181,16 @@ class EntityRecordLookup implements RecordLookupInterface
             return (int) $value;
         }
 
+        if (
+            $property->type === 'string'
+            && (
+                is_int($value)
+                || is_float($value)
+            )
+        ) {
+            return (string) $value;
+        }
+
         return $value;
     }
 
@@ -197,6 +209,7 @@ class EntityRecordLookup implements RecordLookupInterface
                     is_string($value)
                     && is_numeric($value)
                 ),
+            'string' => is_string($value),
             default => true,
         };
     }

@@ -51,6 +51,38 @@ describe('broadcasting-amphp module', function (): void {
             ->and($config->logInterval)->toBe(60);
     });
 
+    it('binds the idle timeout from broadcasting-amphp.idle_timeout', function (): void {
+        $module = require dirname(__DIR__) . '/module.php';
+        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+
+        $values = [];
+        foreach ([...$defaults, 'idle_timeout' => 3] as $key => $value) {
+            $values["broadcasting-amphp.$key"] = $value;
+        }
+
+        $container = new Container();
+        $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($values));
+
+        $config = $module['bindings'][AmphpBroadcastingConfig::class]($container);
+
+        expect($config->idleTimeout)->toBe(3);
+    });
+
+    it('reads the idle timeout from BROADCASTING_AMPHP_IDLE_TIMEOUT', function (): void {
+        $_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT'] = '7';
+
+        try {
+            $withEnv = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+            unset($_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT']);
+            $withoutEnv = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        } finally {
+            unset($_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT']);
+        }
+
+        expect($withEnv['idle_timeout'])->toBe(7)
+            ->and($withoutEnv['idle_timeout'])->toBe(10);
+    });
+
     it('builds a config with health detail enabled when a health secret is set', function (): void {
         $module = require dirname(__DIR__) . '/module.php';
         $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
@@ -103,6 +135,7 @@ describe('broadcasting-amphp module', function (): void {
             'replay_ttl',
             'max_connections',
             'max_connections_per_ip',
+            'idle_timeout',
             'allowed_origins',
             'trusted_proxies',
             'token_ttl',
@@ -110,6 +143,12 @@ describe('broadcasting-amphp module', function (): void {
         ])->and($defaults['allowed_origins'])->toBe(['*'])
             ->and($defaults['health_detail'])->toBeFalse()
             ->and($defaults['health_secret'])->toBe('');
+    });
+
+    it('requires amphp/http-server ^3.4.4', function (): void {
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['require']['amphp/http-server'])->toBe('^3.4.4');
     });
 
     it('has a valid composer.json requiring broadcasting, amphp, pubsub and http-server', function (): void {

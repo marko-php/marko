@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\Command\ClearResetTokensCommand;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordResetTokenRepositoryInterface;
+use Marko\Authentication\Database\Tests\Fixtures\LaggingReplicaConnection;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
 use Marko\Authentication\Database\Tests\Fixtures\SqlitePasswordResetTokenConnection;
 use Marko\Core\Command\Input;
@@ -140,4 +141,42 @@ it('gives auth:clear-reset-tokens real rows to clear', function (): void {
     expect($exitCode)->toBe(0)
         ->and(stream_get_contents($stream))->toBe("Cleared 1 expired password reset token(s).\n")
         ->and(array_column($this->connection->rows(), 'token_hash'))->toBe(['valid']);
+});
+
+it('consumes a matching token row and returns its record', function (): void {
+    $this->repository->store(7, 'hash-7', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
+
+    $record = $this->repository->consume(7, 'hash-7');
+
+    expect($record)->not->toBeNull()
+        ->and($record->tokenHash)->toBe('hash-7')
+        ->and($this->connection->rows())->toBeEmpty();
+});
+
+it('returns null and deletes no row when the token hash does not match', function (): void {
+    $this->repository->store(7, 'hash-7', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
+
+    $record = $this->repository->consume(7, 'other-hash');
+
+    expect($record)->toBeNull()
+        ->and($this->connection->rows())->toHaveCount(1);
+});
+
+it('returns null when the token row was already consumed', function (): void {
+    $this->repository->store(7, 'hash-7', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
+    $this->repository->consume(7, 'hash-7');
+
+    expect($this->repository->consume(7, 'hash-7'))->toBeNull();
+});
+
+it('reads the token on the primary connection when the connection supports primary reads', function (): void {
+    $connection = new LaggingReplicaConnection(
+        new SqlitePasswordResetTokenConnection(),
+        new SqlitePasswordResetTokenConnection(),
+    );
+    $repository = PasswordResetTokenTable::repository($connection, new PgSqlQueryBuilderFactory($connection));
+    PasswordResetTokenTable::repository($connection->replica, new PgSqlQueryBuilderFactory($connection->replica))
+        ->store(7, 'stale-hash', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
+
+    expect($repository->find(7))->toBeNull();
 });
