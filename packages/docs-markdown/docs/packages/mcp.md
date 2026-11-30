@@ -56,7 +56,7 @@ Conditional tools (registered only when their dependency is present):
 | Tool | Requires | Notes |
 |------|----------|-------|
 | `query_database` | a `marko/database` driver | Read-only unless the server config enables writes (see below); registered only when a DB connection is available |
-| `search_docs` | a docs driver (`marko/docs-fts`) | Registered only when a `DocsSearchInterface` is bound |
+| `search_docs` | a docs driver (`marko/docs-fts`) | Registered only when a `DocsSearchInterface` is bound. The `limit` argument is an integer from 1 to 50 (the schema declares `minimum` and `maximum`) and defaults to 10 when omitted; a non-integer or out-of-range limit returns an error result without searching |
 
 > There is intentionally **no `last_error` tool** and no global error-capture plugin. Read the most recent errors with `read_log_entries`, with no production-time side effects.
 

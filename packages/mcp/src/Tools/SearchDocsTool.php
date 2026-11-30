@@ -24,7 +24,12 @@ readonly class SearchDocsTool implements ToolHandlerInterface
                 'type' => 'object',
                 'properties' => [
                     'query' => ['type' => 'string', 'description' => 'Search query'],
-                    'limit' => ['type' => 'integer', 'description' => 'Max results (default 10)'],
+                    'limit' => [
+                        'type' => 'integer',
+                        'description' => 'Max results (default 10)',
+                        'minimum' => DocsQuery::MIN_LIMIT,
+                        'maximum' => DocsQuery::MAX_LIMIT,
+                    ],
                 ],
                 'required' => ['query'],
             ],
@@ -35,10 +40,24 @@ readonly class SearchDocsTool implements ToolHandlerInterface
     public function handle(
         array $arguments,
     ): array {
+        $limit = $arguments['limit'] ?? 10;
+
+        if (
+            !is_int($limit)
+            || $limit < DocsQuery::MIN_LIMIT
+            || $limit > DocsQuery::MAX_LIMIT
+        ) {
+            return ['content' => [['type' => 'text', 'text' => sprintf(
+                'Error: limit must be an integer between %d and %d',
+                DocsQuery::MIN_LIMIT,
+                DocsQuery::MAX_LIMIT,
+            )]], 'isError' => true];
+        }
+
         try {
             $results = $this->search->search(new DocsQuery(
                 query: (string) $arguments['query'],
-                limit: (int) ($arguments['limit'] ?? 10),
+                limit: $limit,
             ));
 
             if ($results === []) {

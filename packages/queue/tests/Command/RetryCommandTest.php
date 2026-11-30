@@ -146,8 +146,9 @@ it('shows success message for single job', function (): void {
 
     $result = Helpers::getOutputContent($stream);
 
-    expect($result)->toContain('a1b2c3d4-e5f6-7890-abcd-ef1234567890')
-        ->and($result)->toContain('pushed back to queue');
+    expect($result)
+        ->toContain('a1b2c3d4-e5f6-7890-abcd-ef1234567890')
+        ->toContain('pushed back to queue');
 });
 
 it('shows success message for all jobs', function (): void {
@@ -458,8 +459,8 @@ it('refuses to retry a failed job whose payload could not be serialized', functi
         ->toContain('Job closure-job cannot be retried')
         ->toContain('App\Jobs\ClosureJob')
         ->toContain("Serialization of 'Closure' is not allowed")
-        ->and($queue->pushedJobs)->toBe([])
-        ->and($repository->deletedIds)->toBe([]);
+        ->and($queue->pushedJobs)->toBeEmpty()
+        ->and($repository->deletedIds)->toBeEmpty();
 });
 
 it('skips failed jobs whose payload could not be serialized when retrying all', function (): void {
@@ -500,7 +501,7 @@ it('refuses to retry a failed job whose payload is not a job', function (): void
 
     expect($exitCode)->toBe(1)
         ->and(Helpers::getOutputContent($stream))->toContain('Job not-a-job cannot be retried')
-        ->and($queue->pushedJobs)->toBe([]);
+        ->and($queue->pushedJobs)->toBeEmpty();
 });
 
 /**
@@ -759,7 +760,7 @@ it('keeps the failed-job row and reports the reason when the retry push is skipp
         ->and(Helpers::getOutputContent($stream))
         ->toContain('Job held-job was not pushed back to queue')
         ->toContain('Unique job lock "unique-job:TestRetryJob:1" is held.')
-        ->and($repository->deletedIds)->toBe([]);
+        ->and($repository->deletedIds)->toBeEmpty();
 });
 
 it('keeps the failed-job rows of skipped pushes when retrying all', function (): void {
@@ -774,5 +775,34 @@ it('keeps the failed-job rows of skipped pushes when retrying all', function ():
         ->toContain('Job job-1 was not pushed back to queue')
         ->toContain('0 jobs pushed back to queue.')
         ->toContain('2 jobs skipped.')
-        ->and($repository->deletedIds)->toBe([]);
+        ->and($repository->deletedIds)->toBeEmpty();
 });
+
+it('skips an undecodable-payload failed job in queue:retry and retries the others', function (): void {
+    $envelope = createRetryCommandEnvelope();
+    $repository = Helpers::createStubFailedJobRepository([createFailedJob('good-job')]);
+    Helpers::storeUndecodablePayload($repository, $envelope, 'poison-1', 'emails', 'tampered-bytes');
+    $queue = Helpers::createStubQueue();
+    $command = new RetryCommand($repository, $queue, $envelope);
+
+    ['stream' => $allStream, 'output' => $allOutput] = Helpers::createOutputStream();
+    $allExitCode = $command->execute(new Input(['marko', 'queue:retry', '--all']), $allOutput);
+    $allResult = Helpers::getOutputContent($allStream);
+
+    ['stream' => $singleStream, 'output' => $singleOutput] = Helpers::createOutputStream();
+    $singleExitCode = $command->execute(new Input(['marko', 'queue:retry', 'poison-1']), $singleOutput);
+    $singleResult = Helpers::getOutputContent($singleStream);
+
+    expect($allExitCode)->toBe(1)
+        ->and($queue->pushedJobs)->toHaveCount(1)
+        ->and($repository->deletedIds)->toBe(['good-job'])
+        ->and($repository->find('poison-1'))->not->toBeNull()
+        ->and($allResult)
+        ->toContain('Job poison-1 cannot be retried')
+        ->toContain('could not be verified or decoded when it was popped')
+        ->toContain('1 job skipped.')
+        ->and($singleExitCode)->toBe(1)
+        ->and($singleResult)
+        ->toContain('Job poison-1 cannot be retried')
+        ->toContain('could not be verified or decoded when it was popped');
+})->issue(419);

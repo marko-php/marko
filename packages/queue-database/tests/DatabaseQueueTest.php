@@ -15,7 +15,10 @@ use Marko\Queue\Database\Tests\Fixtures\SqliteConnection;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
 use Marko\Queue\Database\Tests\Fixtures\TestJob;
 use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
+use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\SerializationException;
+use Marko\Queue\FailedJob;
+use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
 use Marko\Queue\QueueInterface;
@@ -32,6 +35,15 @@ class FixedJobIdGenerator extends JobIdGenerator
     }
 }
 
+class UnavailableFailedJobRepository extends InMemoryFailedJobRepository
+{
+    public function store(
+        FailedJob $failedJob,
+    ): void {
+        throw new RuntimeException('failed_jobs table is gone');
+    }
+}
+
 /**
  * @param array<string, int> $queueRetryAfters
  */
@@ -41,7 +53,7 @@ function createTestQueue(
     int $retryAfter = 90,
     ClockInterface $clock = new FakeClock('2026-10-05 12:00:00'),
     int $maxAttempts = 3,
-    ?InMemoryFailedJobRepository $failedJobRepository = null,
+    ?FailedJobRepositoryInterface $failedJobRepository = null,
     array $queueRetryAfters = [],
 ): DatabaseQueue {
     return new DatabaseQueue(
@@ -519,8 +531,9 @@ test('DatabaseQueue uses transactions for pop', function () {
 
     // Verify transaction was used: beginTransaction, then query+execute inside transaction, then commit
     $operations = array_column($transactionCalls, 'operation');
-    expect($operations)->toContain('beginTransaction')
-        ->and($operations)->toContain('commit');
+    expect($operations)
+        ->toContain('beginTransaction')
+        ->toContain('commit');
 
     // Verify query and execute happened inside the transaction
     $queryCall = array_filter($transactionCalls, fn ($c) => ($c['operation'] ?? '') === 'query');
@@ -577,11 +590,10 @@ test('DatabaseQueue respects available_at for delayed jobs', function () {
     $queue = createTestQueue($connection, $envelope);
     $poppedJob = $queue->pop();
 
+    // The available job is popped, and the SQL query filters by available_at
     expect($poppedJob)->not->toBeNull()
-        ->and($poppedJob->id)->toBe('available-job');
-
-    // Verify the SQL query filters by available_at
-    expect($capturedQuery['sql'])->toContain('"available_at" <= ?')
+        ->and($poppedJob->id)->toBe('available-job')
+        ->and($capturedQuery['sql'])->toContain('"available_at" <= ?')
         ->and($capturedQuery['bindings'])->toHaveCount(3);
 });
 
@@ -617,33 +629,115 @@ test('it verifies the envelope before unserializing in DatabaseQueue::pop()', fu
         ->and($popped->message)->toBe('envelope verify test');
 });
 
-test('it rejects a tampered DatabaseQueue payload before unserializing', function (): void {
-    $envelope = createTestEnvelope();
-    $connection = $this->createStubForIntersectionOfInterfaces(
-        [ConnectionInterface::class, TransactionInterface::class],
+/**
+ * Push job A, then job B a second later, on a SQLite-backed queue and overwrite A's stored payload.
+ *
+ * @return array{connection: SqliteConnection, queue: DatabaseQueue, clock: FakeClock, failedJobs: InMemoryFailedJobRepository, idA: string, idB: string}
+ */
+function queueWithPoisonedFirstJob(
+    string $poisonedPayload,
+    InMemoryFailedJobRepository $failedJobs = new InMemoryFailedJobRepository(),
+): array {
+    $connection = SqliteConnection::withQueueTables();
+    $clock = new FakeClock('2026-10-05 12:00:00');
+    $queue = createTestQueue($connection, clock: $clock, failedJobRepository: $failedJobs);
+
+    $idA = $queue->push(new TestJob('A'))->id;
+    $clock->travel('+1 second');
+    $idB = $queue->push(new TestJob('B'))->id;
+    $connection->execute(
+        'UPDATE jobs SET payload = :payload WHERE id = :id',
+        ['payload' => $poisonedPayload, 'id' => $idA],
     );
-    runsTransactions($connection);
 
-    // Build a tampered payload: valid HMAC prefix but different body
-    $fakeHmac = str_repeat('a', 64);
-    $tamperedPayload = $fakeHmac . '.O:8:"EvilJob":0:{}';
+    return [
+        'connection' => $connection,
+        'queue' => $queue,
+        'clock' => $clock,
+        'failedJobs' => $failedJobs,
+        'idA' => $idA,
+        'idB' => $idB,
+    ];
+}
 
-    $connection->method('query')->willReturn([
+function tamperedPayload(): string
+{
+    // A valid-looking HMAC prefix with a body that would instantiate a class if it were ever unserialized
+    return str_repeat('a', 64) . '.O:8:"EvilJob":0:{}';
+}
+
+describe('DatabaseQueue payloads that cannot be decoded', function (): void {
+    it('pops the next job when the first payload cannot be verified on the database queue', function (): void {
+        ['queue' => $queue, 'idB' => $idB] = queueWithPoisonedFirstJob(tamperedPayload());
+
+        $popped = $queue->pop();
+
+        expect($popped)->toBeInstanceOf(TestJob::class)
+            ->and($popped->id)->toBe($idB);
+    })->issue(419);
+
+    it('records an unverifiable database queue payload as a failed job and removes its row', function (): void {
         [
-            'id' => 'tampered-job',
-            'queue' => 'default',
-            'payload' => $tamperedPayload,
-            'attempts' => 0,
-            'reserved_at' => null,
-            'available_at' => '2024-01-01 00:00:00',
-            'created_at' => '2024-01-01 00:00:00',
-        ],
-    ]);
-    $connection->method('execute')->willReturn(1);
+            'connection' => $connection,
+            'queue' => $queue,
+            'failedJobs' => $failedJobs,
+            'idA' => $idA,
+        ] = queueWithPoisonedFirstJob(tamperedPayload());
 
-    $queue = createTestQueue($connection, $envelope);
+        $queue->pop();
 
-    expect(fn () => $queue->pop())->toThrow(SerializationException::class);
+        expect($failedJobs->find($idA)?->queue)->toBe('default')
+            ->and($connection->query('SELECT id FROM jobs WHERE id = :id', ['id' => $idA]))->toBeEmpty();
+    })->issue(419);
+
+    it('records a verified database queue payload that is not a job as a failed job', function (): void {
+        [
+            'queue' => $queue,
+            'failedJobs' => $failedJobs,
+            'idA' => $idA,
+            'idB' => $idB,
+        ] = queueWithPoisonedFirstJob(createTestEnvelope()->wrap(serialize(['not' => 'a job'])));
+
+        $popped = $queue->pop();
+
+        expect($popped?->id)->toBe($idB)
+            ->and($failedJobs->find($idA)?->exception)
+            ->toContain('the payload is not a serialized JobInterface (got array)');
+    })->issue(419);
+
+    it('leaves an unverifiable payload reserved when the failed job cannot be stored', function (): void {
+        [
+            'connection' => $connection,
+            'queue' => $queue,
+            'idA' => $idA,
+        ] = queueWithPoisonedFirstJob(tamperedPayload(), new UnavailableFailedJobRepository());
+
+        expect(fn () => $queue->pop())->toThrow(FailedJobNotStoredException::class);
+
+        $row = $connection->query('SELECT reserved_at FROM jobs WHERE id = :id', ['id' => $idA]);
+
+        expect($row)->toHaveCount(1)
+            ->and($row[0]['reserved_at'])->not->toBeNull();
+    })->issue(419);
+
+    it(
+        'still throws when no signing key is configured, without reserving or failing the job',
+        function (): void {
+            $connection = SqliteConnection::withQueueTables();
+            $failedJobs = new InMemoryFailedJobRepository();
+            $id = createTestQueue($connection)->push(new TestJob('A'))->id;
+            $keylessQueue = createTestQueue($connection, createTestEnvelope(''), failedJobRepository: $failedJobs);
+
+            expect(fn () => $keylessQueue->pop())->toThrow(SerializationException::class);
+
+            $row = $connection->query('SELECT reserved_at, attempts FROM jobs WHERE id = :id', ['id' => $id]);
+
+            expect($row)->toHaveCount(1)
+                ->and($row[0]['reserved_at'])->toBeNull()
+                ->and((int) $row[0]['attempts'])->toBe(0)
+                ->and($failedJobs->count())->toBe(0);
+        },
+    )->issue(419);
 });
 
 it(
@@ -678,7 +772,7 @@ it(
 
         // After pop: attempts must be 0 (DB no longer increments)
         expect($poppedJob)->toBeInstanceOf(TestJob::class)
-                ->and($poppedJob->attempts)->toBe(0);
+            ->and($poppedJob->attempts)->toBe(0);
 
         // Worker calls incrementAttempts() once
         $poppedJob->incrementAttempts();

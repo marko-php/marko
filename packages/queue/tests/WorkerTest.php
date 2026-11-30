@@ -1201,7 +1201,7 @@ describe('Worker max attempts', function (): void {
     it('fails a job once attempts reach queue.max_attempts when the job sets no maxAttempts', function (): void {
         $result = runFailingJobOnce(new ConfigDefaultFailingJob(), priorAttempts: 4, configMaxAttempts: 5);
 
-        expect($result['queue']->releasedWithDelays)->toBe([])
+        expect($result['queue']->releasedWithDelays)->toBeEmpty()
             ->and($result['queue']->deleted)->toBeTrue()
             ->and($result['failed']->count())->toBe(1);
     });
@@ -1210,7 +1210,7 @@ describe('Worker max attempts', function (): void {
         // FailingTestJob declares maxAttempts = 2 while config allows 10
         $result = runFailingJobOnce(new FailingTestJob(), priorAttempts: 1, configMaxAttempts: 10);
 
-        expect($result['queue']->releasedWithDelays)->toBe([])
+        expect($result['queue']->releasedWithDelays)->toBeEmpty()
             ->and($result['failed']->count())->toBe(1);
     });
 
@@ -1872,7 +1872,7 @@ describe('Worker failed job serialization', function (): void {
         $result = runJobsOnLastAttempt([new RecordingContainerAwareJob(fails: true)]);
 
         expect($result['queue']->deleted)->toBe(['job-0', 'stop-worker'])
-            ->and($result['queue']->released)->toBe([]);
+            ->and($result['queue']->released)->toBeEmpty();
     });
 
     it('releases the container from a container-aware job after handle succeeds', function (): void {
@@ -2029,7 +2029,7 @@ describe('Worker invalid backoff', function (): void {
     it('deletes a job with an invalid backoff from the queue instead of releasing it', function (): void {
         $result = runJobsOnFirstAttempt([new BackoffFailingJob([])]);
 
-        expect($result['queue']->released)->toBe([])
+        expect($result['queue']->released)->toBeEmpty()
             ->and($result['queue']->deleted)->toContain('job-0');
     });
 
@@ -2387,9 +2387,9 @@ describe('Worker failure hook', function (): void {
 
         ['queue' => $queue, 'events' => $events] = runFailableJobs([$job], priorAttempts: 0);
 
-        expect($job->failedWith)->toBe([])
+        expect($job->failedWith)->toBeEmpty()
             ->and($queue->released)->toBe(['job-0'])
-            ->and($events->dispatched(JobFailedEvent::class))->toBe([]);
+            ->and($events->dispatched(JobFailedEvent::class))->toBeEmpty();
     });
 
     it('calls failed() with the exception on the last attempt, then deletes the job', function (): void {
@@ -2421,7 +2421,7 @@ describe('Worker failure hook', function (): void {
         ['queue' => $queue] = runFailableJobs([$job], priorAttempts: 0);
 
         expect($job->failedWith)->toHaveCount(1)
-            ->and($queue->released)->toBe([])
+            ->and($queue->released)->toBeEmpty()
             ->and($queue->deleted)->toContain('job-0');
     });
 
@@ -2617,6 +2617,13 @@ readonly class OrderRecordingFailedJobHandler implements FailedJobHandlerInterfa
     ): void {
         $this->log->entries[] = 'store';
     }
+
+    public function handleUndecodablePayload(
+        string $jobId,
+        string $queue,
+        string $payload,
+        Throwable $reason,
+    ): void {}
 }
 
 /**

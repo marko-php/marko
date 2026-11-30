@@ -299,6 +299,39 @@ it('throws a descriptive exception when decoding invalid JSON from the database'
     $hydrator->hydrate(JsonColumnEntity::class, $row, $metadata);
 })->throws(EntityException::class, 'Failed to decode JSON value from database');
 
+it('does not include the raw column value in the invalid JSON exception', function (): void {
+    $hydrator = new EntityHydrator();
+    $metadata = createJsonColumnMetadata();
+
+    try {
+        $hydrator->hydrate(JsonColumnEntity::class, ['id' => 1, 'metadata' => 'secret-token {{{'], $metadata);
+        $exception = null;
+    } catch (EntityException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(EntityException::class)
+        ->and($exception->getMessage())->not->toContain('secret-token')
+        ->and($exception->getContext())->not->toContain('secret-token')
+        ->and($exception->getSuggestion())->not->toContain('secret-token');
+})->issue(419);
+
+it('reports the type and length of the invalid JSON value', function (): void {
+    $hydrator = new EntityHydrator();
+    $metadata = createJsonColumnMetadata();
+
+    try {
+        $hydrator->hydrate(JsonColumnEntity::class, ['id' => 1, 'metadata' => 'secret-token {{{'], $metadata);
+        $exception = null;
+    } catch (EntityException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(EntityException::class)
+        ->and($exception->getSuggestion())->toContain('string')
+        ->toContain('16 bytes');
+})->issue(419);
+
 it('stores null when the property is null and the column is nullable', function (): void {
     $hydrator = new EntityHydrator();
     $metadata = createNullableJsonColumnMetadata();

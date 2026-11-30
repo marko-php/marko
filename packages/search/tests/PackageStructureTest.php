@@ -26,5 +26,7 @@ it('creates valid package scaffolding with composer.json, module.php, and config
         ->and($config)->toBeArray()
         ->and($config)->not->toHaveKey('default_per_page')
         ->and($config)->toHaveKey('max_per_page')
-        ->and($config['max_per_page'])->toBe(100);
+        ->and($config['max_per_page'])->toBe(100)
+        ->and($config)->toHaveKey('max_offset')
+        ->and($config['max_offset'])->toBe(10000);
 });

@@ -68,6 +68,10 @@ This release changes the queue contracts once for the per-job features built on 
 6. **Code that called `Worker::backoffFor()`** calls `RetryPolicy::backoffFor()` instead. It takes the same job and returns the same delay.
 7. **A job that calls `release()` inside `handle()`** is now released by the worker after the delay it asked for instead of being deleted. See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
 
+#### Upgrade note: `handleUndecodablePayload()`
+
+**Custom `FailedJobHandlerInterface` implementations** (and test doubles) add `handleUndecodablePayload(string $jobId, string $queue, string $payload, Throwable $reason): void`. Store a failed job that keeps the raw payload as a string, log without the payload, and throw `FailedJobNotStoredException` when the store can't take it. See [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded).
+
 #### Upgrading: worker stop reasons and per-job timeouts
 
 1. **Custom `WorkerInterface` implementations** (and test doubles) return a [`WorkerStopReason`](#stop-reasons-and-exit-codes) from `work()` instead of `void`. `queue:work` exits with that reason's `exitCode()`.
@@ -374,6 +378,16 @@ If a job that has used up its attempts still can't be serialized (for example, i
 - The job is deleted from the queue, so the next worker doesn't pick it up again.
 
 `queue:retry` refuses a placeholder (and any payload that isn't a queue job): it prints why, leaves the row in the failed-job store, and returns exit code 1. Fix the job so it holds only serializable data, then dispatch it again.
+
+### When a Payload Cannot Be Verified or Decoded
+
+A payload whose signature doesn't verify (a changed `encryption.key`, a tampered row), or one that verifies but isn't a `JobInterface`, is never unserialized. The database and Redis drivers hand it to `FailedJobHandlerInterface::handleUndecodablePayload()`, which:
+
+- stores a signed placeholder failed job whose payload keeps the raw original payload as a string
+- logs one `error` line with the job id, queue and reason, never the payload
+- calls no `failed()` hook and dispatches no `JobFailedEvent`, because there is no job object
+
+`queue:failed` lists such a row with the job `Unknown`. `queue:retry` skips it with a message (exit code 1) and leaves the row in place. If the failed-job store can't take it, `handleUndecodablePayload()` throws `FailedJobNotStoredException` and the driver leaves the payload reserved. See [`marko/queue-database`](/docs/packages/queue-database/#bad-payloads-and-key-rotation) and [`marko/queue-redis`](/docs/packages/queue-redis/#bad-payloads-and-key-rotation).
 
 ### Running One Attempt
 
@@ -827,7 +841,7 @@ When an async observer fires, `QueueAsyncObserverDispatcher` serializes the even
 |---------|-------------|
 | `marko queue:failed` | List failed jobs |
 | `marko queue:retry <id>` | Retry a failed job (resets its attempt and exception counts so it gets its full `maxAttempts` and `maxExceptions`, and clears its retry deadline so a fresh one is captured on push). When the push is skipped, for example because a copy of a [unique job](#unique-jobs) is already queued, the failed-job row is kept, the skip reason is printed and the command returns exit code 1 |
-| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized, and rows whose push was skipped, are kept and reported, and the command returns exit code 1 if any were skipped |
+| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), and rows whose push was skipped, are kept and reported, and the command returns exit code 1 if any were skipped |
 | `marko queue:clear` | Clear all jobs from a queue |
 | `marko queue:status` | Show queue size |
 
@@ -1127,9 +1141,16 @@ public function handle(
     Throwable $exception,
     string $note = '',
 ): void;
+
+public function handleUndecodablePayload(
+    string $jobId,
+    string $queue,
+    string $payload,
+    Throwable $reason,
+): void; // throws FailedJobNotStoredException
 ```
 
-Bound to `FailedJobHandler`, which is constructed with the failed-job repository, the `JobEnvelope`, the `JobRunnerInterface`, the `EventDispatcherInterface`, the clock and the `LoggerInterface`. `$note` is appended to the stored exception text. The handler never touches the queue: the caller deletes the job. When the repository can't store the job, `handle()` throws `FailedJobNotStoredException` without calling `failed()` or dispatching the event, and the caller must not delete the job. See [When a Job Fails for Good](#when-a-job-fails-for-good).
+`handleUndecodablePayload()` is called by the drivers for a payload that can't be verified or decoded; see [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded). Bound to `FailedJobHandler`, which is constructed with the failed-job repository, the `JobEnvelope`, the `JobRunnerInterface`, the `EventDispatcherInterface`, the clock and the `LoggerInterface`. `$note` is appended to the stored exception text. The handler never touches the queue: the caller deletes the job. When the repository can't store the job, `handle()` throws `FailedJobNotStoredException` without calling `failed()` or dispatching the event, and the caller must not delete the job. See [When a Job Fails for Good](#when-a-job-fails-for-good).
 
 ### FailableJobInterface
 

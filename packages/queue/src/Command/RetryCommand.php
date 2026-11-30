@@ -188,6 +188,15 @@ readonly class RetryCommand implements CommandInterface
                 . 'Remove closures, resources and live services from the job, then dispatch it again.';
         }
 
+        if (
+            is_array($payload)
+            && is_string($payload['undecodable_payload'] ?? null)
+        ) {
+            return "Job $jobId cannot be retried: its payload could not be verified or decoded when it was popped "
+                . 'from the queue, so it was never unserialized. The original payload is kept in the failed-job '
+                . 'record for manual recovery (for example with the previous app key).';
+        }
+
         return "Job $jobId cannot be retried: its payload is not a queue job ("
             . get_debug_type($payload) . ').';
     }

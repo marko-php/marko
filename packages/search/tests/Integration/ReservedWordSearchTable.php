@@ -97,7 +97,9 @@ class ReservedWordSearchTable
                 return ['id', 'key', 'group', 'order', 'displayName'];
             }
         };
-        $config = new SearchConfig(new FakeConfigRepository(['search.max_per_page' => 100]));
+        $config = new SearchConfig(
+            new FakeConfigRepository(['search.max_per_page' => 100, 'search.max_offset' => 10000]),
+        );
 
         return new DatabaseSearchDriver($connection, self::TABLE, $searchable, $config);
     }

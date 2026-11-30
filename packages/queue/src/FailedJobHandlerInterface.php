@@ -33,4 +33,22 @@ interface FailedJobHandlerInterface
         Throwable $exception,
         string $note = '',
     ): void;
+
+    /**
+     * Store a queued payload that could not be verified or decoded as failed, without unserializing it.
+     *
+     * Logs it, but calls no failed() hook and dispatches no JobFailedEvent, because there is no job.
+     * The stored payload is a signed placeholder holding the raw payload as a string.
+     *
+     * When it cannot be stored, it throws. The caller must not delete the payload then: it stays in
+     * its queue and is handled again later.
+     *
+     * @throws FailedJobNotStoredException|SerializationException
+     */
+    public function handleUndecodablePayload(
+        string $jobId,
+        string $queue,
+        string $payload,
+        Throwable $reason,
+    ): void;
 }

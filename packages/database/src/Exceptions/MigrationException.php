@@ -125,6 +125,33 @@ class MigrationException extends MarkoException
         );
     }
 
+    public static function pathCharacterInTableName(
+        string $name,
+    ): self {
+        $visible = addcslashes($name, "\0..\37\177\\");
+
+        return new self(
+            message: "Table name '$visible' contains a path separator and cannot be used in a migration file name",
+            context: 'While generating a migration file name from the schema diff',
+            suggestion: 'Rename the table in the database so its name holds no "/" or "\\" characters, then run '
+                . 'the migration generator again.',
+        );
+    }
+
+    public static function parentSegmentInTableName(
+        string $name,
+    ): self {
+        $visible = addcslashes($name, "\0..\37\177\\");
+
+        return new self(
+            message: "Table name '$visible' contains a parent directory segment ('..') and cannot be used in a "
+                . 'migration file name',
+            context: 'While generating a migration file name from the schema diff',
+            suggestion: 'Rename the table in the database so its name does not contain "..", then run the migration '
+                . 'generator again.',
+        );
+    }
+
     public static function emptyDefaultExpression(): self
     {
         return new self(

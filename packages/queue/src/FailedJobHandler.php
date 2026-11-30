@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\MarkoException;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
@@ -46,6 +47,49 @@ class FailedJobHandler implements FailedJobHandlerInterface
         }
 
         $this->eventDispatcher->dispatch(new JobFailedEvent($job, $queue, $exception));
+    }
+
+    /**
+     * @throws FailedJobNotStoredException|SerializationException
+     */
+    public function handleUndecodablePayload(
+        string $jobId,
+        string $queue,
+        string $payload,
+        Throwable $reason,
+    ): void {
+        $failedJob = new FailedJob(
+            id: $jobId,
+            queue: $queue,
+            payload: $this->jobEnvelope->wrap(serialize([
+                'undecodable_payload' => $payload,
+                'reason' => $reason->getMessage(),
+            ])),
+            exception: $reason->getMessage() . "\n" . $this->contextOf($reason)
+                . "\n\nThe payload could not be verified or decoded and was never unserialized.",
+            failedAt: $this->clock->now(),
+        );
+
+        try {
+            $this->failedJobRepository->store($failedJob);
+        } catch (Throwable $storageError) {
+            throw FailedJobNotStoredException::undecodablePayloadNotStored($jobId, $queue, $reason, $storageError);
+        }
+
+        $this->logger->error(sprintf(
+            '[marko/queue] Payload of job %s on queue %s could not be verified or decoded and was stored as failed: %s',
+            $jobId,
+            $queue,
+            $reason->getMessage(),
+        ));
+    }
+
+    private function contextOf(
+        Throwable $reason,
+    ): string {
+        return $reason instanceof MarkoException
+            ? $reason->getContext()
+            : '';
     }
 
     /**

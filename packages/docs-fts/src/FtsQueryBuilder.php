@@ -6,6 +6,9 @@ namespace Marko\DocsFts;
 
 class FtsQueryBuilder
 {
+    /** Upper bound on OR-joined terms, so one query cannot force a scan for hundreds of terms. */
+    public const int MAX_TERMS = 32;
+
     /**
      * Common English stop words plus the FTS5 boolean operator keywords
      * (`and`/`or`/`not`). Dropped to improve precision. `near` is intentionally
@@ -49,7 +52,7 @@ class FtsQueryBuilder
 
         // If filtering removed everything (e.g. an all-stop-word question), fall
         // back to the raw tokens so the search still looks for something.
-        $terms = $meaningful === [] ? $tokens : $meaningful;
+        $terms = array_slice($meaningful === [] ? $tokens : $meaningful, 0, self::MAX_TERMS);
 
         return implode(' OR ', array_map(
             static fn (string $term): string => '"' . $term . '"',

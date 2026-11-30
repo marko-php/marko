@@ -75,7 +75,7 @@ class MyDocsSearch implements DocsSearchInterface
 
 ### Value objects
 
-- **`DocsQuery`** — `query: string`, `limit: int = 10`
+- **`DocsQuery`** — `query: string`, `limit: int = 10`. `DocsQuery::MIN_LIMIT` (1) and `DocsQuery::MAX_LIMIT` (50) bound the limit; drivers clamp it to that range
 - **`DocsResult`** — `pageId: string`, `title: string`, `excerpt: string`, `score: float`
 - **`DocsPage`** — `id: string`, `title: string`, `content: string`, `path: string`
 - **`DocsNavEntry`** — `id: string`, `title: string`, `path: string`, `depth: int = 0`

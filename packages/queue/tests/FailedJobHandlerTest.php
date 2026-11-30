@@ -12,6 +12,7 @@ use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\QueueException;
+use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -246,8 +247,9 @@ describe('FailedJobHandler', function (): void {
 
         expect($stored)->not->toBeNull()
             ->and($stored->queue)->toBe('emails')
-            ->and($stored->exception)->toStartWith("boom\n#0 ")
-            ->and($stored->exception)->toEndWith("\n\nextra note")
+            ->and($stored->exception)
+            ->toStartWith("boom\n#0 ")
+            ->toEndWith("\n\nextra note")
             ->and($stored->failedAt->format('Y-m-d H:i:s'))->toBe('2026-10-31 09:30:00')
             ->and(unserialize(createFailedJobHandlerEnvelope()->verifyAndUnwrap($stored->payload)))
             ->toBeInstanceOf(HandlerFailableJob::class);
@@ -306,9 +308,10 @@ describe('FailedJobHandler', function (): void {
 
             expect($errors)->toHaveCount(2)
                 ->and($errors[0]['message'])->toContain('failed on queue default: RuntimeException: boom')
-                ->and($logged)->toContain('HandlerFailableJob')
-                ->and($logged)->toContain('job-9')
-                ->and($logged)->toContain('LogicException: cleanup broke')
+                ->and($logged)
+                ->toContain('HandlerFailableJob')
+                ->toContain('job-9')
+                ->toContain('LogicException: cleanup broke')
                 ->and($events->events)->toHaveCount(1)
                 ->and($repository->find('job-9'))->not->toBeNull();
         },
@@ -352,8 +355,9 @@ describe('FailedJobHandler', function (): void {
 
         expect($errors)->toHaveCount(2)
             ->and($errors[0]['message'])->toContain('failed on queue emails: RuntimeException: smtp down')
-            ->and($errors[1]['message'])->toContain('failed() of job')
-            ->and($errors[1]['message'])->toContain('LogicException: cleanup broke');
+            ->and($errors[1]['message'])
+            ->toContain('failed() of job')
+            ->toContain('LogicException: cleanup broke');
     });
 
     it('logs the failure for a job that has no failed hook', function (): void {
@@ -443,19 +447,118 @@ describe('FailedJobHandler', function (): void {
             }
 
             expect($thrown)->toBeInstanceOf(QueueException::class)
-                ->and($thrown->getMessage())->toContain(HandlerFailableJob::class)
-                ->and($thrown->getMessage())->toContain('job-store-broken')
-                ->and($thrown->getContext())->toContain('emails')
-                ->and($thrown->getContext())->toContain('smtp down')
-                ->and($thrown->getContext())->toContain('failed_jobs table is gone')
+                ->and($thrown->getMessage())
+                ->toContain(HandlerFailableJob::class)
+                ->toContain('job-store-broken')
+                ->and($thrown->getContext())
+                ->toContain('emails')
+                ->toContain('smtp down')
+                ->toContain('failed_jobs table is gone')
                 ->and($thrown->getSuggestion())->not->toBe('')
                 ->and($storageError)->toBeInstanceOf(RuntimeException::class)
                 ->and($storageError?->getMessage())->toBe('failed_jobs table is gone')
-                ->and($job->failedWith)->toBe([])
-                ->and($events->events)->toBe([])
-                ->and($logger->entries)->toBe([]);
+                ->and($job->failedWith)->toBeEmpty()
+                ->and($events->events)->toBeEmpty()
+                ->and($logger->entries)->toBeEmpty();
         },
     );
+
+    it(
+        'stores an undecodable payload as a failed job under its id and queue with the clock time',
+        function (): void {
+            ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+
+            $handler->handleUndecodablePayload(
+                'job-1',
+                'emails',
+                'raw-poison-bytes',
+                SerializationException::signatureMismatch(),
+            );
+
+            $stored = $repository->find('job-1');
+
+            expect($stored)->not->toBeNull()
+                ->and($stored->queue)->toBe('emails')
+                ->and($stored->failedAt->format('Y-m-d H:i:s'))->toBe('2026-10-31 09:30:00')
+                ->and($stored->exception)
+                ->toContain(SerializationException::signatureMismatch()->getMessage())
+                ->toContain('could not be verified or decoded')
+                ->toContain('never unserialized');
+        },
+    )->issue(419);
+
+    it('signs the stored placeholder and keeps the original payload as a string', function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+        $raw = "O:8:\"stdClass\":0:{}\x00tampered-bytes";
+        $reason = SerializationException::signatureMismatch();
+
+        $handler->handleUndecodablePayload('job-1', 'emails', $raw, $reason);
+
+        $placeholder = unserialize(
+            createFailedJobHandlerEnvelope()->verifyAndUnwrap($repository->find('job-1')->payload),
+        );
+
+        expect($placeholder)->toBe(['undecodable_payload' => $raw, 'reason' => $reason->getMessage()]);
+    })->issue(419);
+
+    it('logs an undecodable payload with its id, queue and reason but not the payload', function (): void {
+        ['handler' => $handler, 'logger' => $logger] = createLoggingFailedJobHandler();
+
+        $handler->handleUndecodablePayload(
+            'job-9',
+            'emails',
+            'secret-raw-payload-bytes',
+            SerializationException::signatureMismatch(),
+        );
+
+        $errors = $logger->entriesForLevel(LogLevel::Error);
+
+        expect($errors)->toHaveCount(1)
+            ->and($errors[0]['message'])
+            ->toContain('[marko/queue]')
+            ->toContain('job-9')
+            ->toContain('emails')
+            ->toContain(SerializationException::signatureMismatch()->getMessage())
+            ->not->toContain('secret-raw-payload-bytes');
+    })->issue(419);
+
+    it('throws FailedJobNotStoredException when an undecodable payload cannot be stored', function (): void {
+        ['handler' => $handler, 'logger' => $logger] = createLoggingFailedJobHandler(
+            repository: new ThrowingFailedJobRepository(),
+        );
+        $thrown = null;
+
+        try {
+            $handler->handleUndecodablePayload(
+                'job-bad',
+                'emails',
+                'raw',
+                SerializationException::signatureMismatch(),
+            );
+        } catch (FailedJobNotStoredException $e) {
+            $thrown = $e;
+        }
+
+        expect($thrown)->toBeInstanceOf(FailedJobNotStoredException::class)
+            ->and($thrown->getMessage())
+            ->toContain('job-bad')
+            ->toContain('emails')
+            ->and($thrown->getContext())->toContain('failed_jobs table is gone')
+            ->and($thrown->getPrevious()?->getMessage())->toBe('failed_jobs table is gone')
+            ->and($logger->entries)->toBeEmpty();
+    })->issue(419);
+
+    it('stores an undecodable payload whose reason is not a Marko exception', function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+
+        $handler->handleUndecodablePayload('job-plain', 'emails', 'raw', new RuntimeException('plain reason'));
+
+        $stored = $repository->find('job-plain');
+
+        expect($stored)->not->toBeNull()
+            ->and($stored->exception)->toContain('plain reason')
+            ->and($stored->exception)->toContain('never unserialized');
+    })->issue(419);
 });
 
 /**
