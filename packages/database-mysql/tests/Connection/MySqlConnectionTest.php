@@ -13,7 +13,9 @@ use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Exceptions\ConnectionException;
 use PDO;
 use PDOException;
+use ReflectionMethod;
 use RuntimeException;
+use SensitiveParameterValue;
 
 describe('MySqlConnection', function (): void {
     it('implements ConnectionInterface', function (): void {
@@ -946,5 +948,29 @@ describe('MySqlConnection', function (): void {
                 ->and($e->getPrevious())->toBeInstanceOf(PDOException::class)
                 ->and($connection->isConnected())->toBeFalse();
         }
+    });
+
+    it('hides the database password in the trace of a failed MySQL connection', function (): void {
+        $connection = new MySqlConnection(createTestDatabaseConfig());
+        $createPdo = new ReflectionMethod(MySqlConnection::class, 'createPdo');
+        $previous = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $createPdo->invoke($connection, 'nosuchdriver:', 'appuser', 'repro-secret-pw', []);
+            $caught = null;
+        } catch (PDOException $caught) {
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
+
+        $frame = array_find(
+            $caught?->getTrace() ?? [],
+            fn (array $frame): bool => ($frame['function'] ?? null) === 'createPdo',
+        );
+
+        expect($caught)->toBeInstanceOf(PDOException::class)
+            ->and($frame['args'][0])->toBe('nosuchdriver:')
+            ->and($frame['args'][2])->toBeInstanceOf(SensitiveParameterValue::class);
     });
 });

@@ -27,11 +27,8 @@ class WebhookAttempt extends Entity
     public ?string $attemptedAt = null;
 
     public function __construct(
-        #[Column]
-        public string $webhookUrl = '',
-        #[Column]
-        public string $event = '',
-        #[Column]
-        public int $attemptNumber = 1,
+        #[Column] public string $webhookUrl = '',
+        #[Column] public string $event = '',
+        #[Column] public int $attemptNumber = 1,
     ) {}
 }

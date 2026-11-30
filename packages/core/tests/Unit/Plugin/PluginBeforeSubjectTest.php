@@ -59,8 +59,7 @@ class PBS_SubjectRecorderPlugin
 
     /** @noinspection PhpUnused - Invoked via reflection */
     public function greet(
-        #[Subject]
-        mixed $subject = null,
+        #[Subject] mixed $subject = null,
     ): null {
         self::$subject = $subject;
 
@@ -69,8 +68,7 @@ class PBS_SubjectRecorderPlugin
 
     /** @noinspection PhpUnused - Invoked via reflection */
     public function report(
-        #[Subject]
-        mixed $subject = null,
+        #[Subject] mixed $subject = null,
     ): null {
         self::$subject = $subject;
         self::$countSeen = $subject->count ?? null;
@@ -83,8 +81,7 @@ class PBS_UppercasePlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
     public function shout(
-        #[Subject]
-        mixed $subject = null,
+        #[Subject] mixed $subject = null,
         mixed ...$arguments,
     ): array {
         return [strtoupper((string) ($arguments[0] ?? 'subject-was-not-first'))];
@@ -109,8 +106,7 @@ class PBS_ShortCircuitPlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
     public function greet(
-        #[Subject]
-        mixed $subject = null,
+        #[Subject] mixed $subject = null,
         mixed ...$arguments,
     ): string {
         return $subject instanceof PBS_GreeterInterface

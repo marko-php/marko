@@ -159,7 +159,7 @@ class LimitsSecretArgumentJob extends Job
     }
 
     private function connect(
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         throw new RuntimeException('Connection refused');
     }
@@ -426,8 +426,9 @@ describe('Worker memory and job limits', function (): void {
 });
 
 describe('Worker failed job trace', function (): void {
-    it('stores the trace without call arguments, which can hold secrets', function (): void {
-        $previous = ini_set('zend.exception_ignore_args', '0');
+    it('masks a SensitiveParameter argument in the trace the worker stores for a failed job', function (): void {
+        $previousIgnoreArgs = ini_set('zend.exception_ignore_args', '0');
+        $previousMaxLength = ini_set('zend.exception_string_param_max_len', '15');
 
         try {
             $job = new LimitsSecretArgumentJob();
@@ -437,15 +438,16 @@ describe('Worker failed job trace', function (): void {
 
             $worker->work(once: true);
         } finally {
-            ini_set('zend.exception_ignore_args', (string) $previous);
+            ini_set('zend.exception_ignore_args', (string) $previousIgnoreArgs);
+            ini_set('zend.exception_string_param_max_len', (string) $previousMaxLength);
         }
 
         $exception = $failed->find('secret')->exception;
 
         expect($exception)->toStartWith("Connection refused\n#0 ")
-            ->and($exception)->toContain('LimitsSecretArgumentJob->connect()')
-            ->and($exception)->toContain('{main}')
-            ->and($exception)->not->toContain('super-secret');
+            ->toContain('LimitsSecretArgumentJob->connect(Object(SensitiveParameterValue))')
+            ->toContain('{main}')
+            ->not->toContain('super-secret');
     });
 });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Command\ClearCommand;
 use Marko\Log\Config\LogConfig;
 use Marko\Testing\Fake\FakeClock;
@@ -20,7 +21,7 @@ function runLogClearCommand(
     $command = new ClearCommand(new LogConfig(new FakeConfigRepository([
         'log.path' => $logPath,
         'log.max_files' => 7,
-    ])), $clock ?? new FakeClock());
+    ]), new ProjectPaths('/project')), $clock ?? new FakeClock());
     $stream = fopen('php://memory', 'r+');
 
     $command->execute(new Input($args), new Output($stream));
@@ -76,4 +77,30 @@ it('deletes only files older than the cutoff on the injected clock', function ()
 
     expect($written)->toContain('Deleted 1 log file(s)')
         ->and($remaining)->toEqualCanonicalizing(['app-boundary.log', 'app-recent.log']);
+});
+
+it('clears log files from the resolved log directory', function (): void {
+    $clock = new FakeClock('2026-01-21 12:00:00 UTC');
+    $project = sys_get_temp_dir() . '/marko_log_clear_project_' . bin2hex(random_bytes(8));
+    mkdir($project . '/storage/logs', 0755, true);
+    $old = $project . '/storage/logs/app-old.log';
+    touch($old, $clock->now()->getTimestamp() - 30 * 86400);
+    $command = new ClearCommand(new LogConfig(new FakeConfigRepository([
+        'log.path' => 'storage/logs',
+        'log.max_files' => 7,
+    ]), new ProjectPaths($project)), $clock);
+    $stream = fopen('php://memory', 'r+');
+
+    $command->execute(new Input(['marko', 'log:clear']), new Output($stream));
+    fclose($stream);
+
+    $remains = file_exists($old);
+    if ($remains) {
+        unlink($old);
+    }
+    rmdir($project . '/storage/logs');
+    rmdir($project . '/storage');
+    rmdir($project);
+
+    expect($remains)->toBeFalse();
 });

@@ -34,8 +34,7 @@ class ThrowingController
     }
 
     public function needsCount(
-        #[FromQuery]
-        int $count,
+        #[FromQuery] int $count,
     ): Response {
         return new Response("count=$count");
     }
