@@ -9,6 +9,7 @@ use Marko\Authentication\Exceptions\InvalidPasswordException;
 use Marko\Hashing\Exceptions\HasherNotFoundException;
 use Marko\Hashing\HashManager;
 use Random\RandomException;
+use SensitiveParameter;
 
 /**
  * Password hasher backed by marko/hashing, so its configured driver (HASH_DRIVER) governs login passwords.
@@ -35,7 +36,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws InvalidPasswordException|HasherNotFoundException
      */
     public function hash(
-        string $password,
+        #[SensitiveParameter] string $password,
     ): string {
         if ($this->hashManager->hasher()->algorithm() === 'bcrypt') {
             if (strlen($password) > BcryptPasswordHasher::MAX_PASSWORD_BYTES) {
@@ -59,7 +60,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws HasherNotFoundException|RandomException
      */
     public function verify(
-        string $password,
+        #[SensitiveParameter] string $password,
         string $hash,
     ): bool {
         // Every bcrypt variant ($2a$, $2b$, $2x$, $2y$); password_get_info() only recognises $2y$
@@ -91,7 +92,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
      * @throws HasherNotFoundException|RandomException
      */
     public function verifyDummy(
-        string $password,
+        #[SensitiveParameter] string $password,
     ): void {
         if ($this->dummyHash === null) {
             $this->dummyHash = $this->hashManager->hash(bin2hex(random_bytes(16)));
@@ -103,7 +104,7 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
     }
 
     private function isBcryptHashable(
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool {
         return strlen($password) <= BcryptPasswordHasher::MAX_PASSWORD_BYTES
             && !str_contains($password, "\0");
