@@ -189,11 +189,33 @@ function interpolationRecord(
     );
 }
 
-it('interpolates a throwable context value without call arguments', function (): void {
-    $exception = interpolationCapture();
+/**
+ * Renders with string arguments shown in traces, whatever php.ini says
+ * (php.ini-production sets zend.exception_string_param_max_len to 0).
+ *
+ * @return array{raw: string, interpolated: string}
+ */
+function interpolationRender(
+    Throwable $exception,
+): array {
+    $original = ini_get('zend.exception_string_param_max_len');
+    ini_set('zend.exception_string_param_max_len', '15');
 
-    expect((string) $exception)->toContain(INTERPOLATION_TRACE_SECRET)
-        ->and(interpolationRecord(['exception' => $exception])->interpolatedMessage())
+    try {
+        return [
+            'raw' => (string) $exception,
+            'interpolated' => interpolationRecord(['exception' => $exception])->interpolatedMessage(),
+        ];
+    } finally {
+        ini_set('zend.exception_string_param_max_len', (string) $original);
+    }
+}
+
+it('interpolates a throwable context value without call arguments', function (): void {
+    ['raw' => $raw, 'interpolated' => $interpolated] = interpolationRender(interpolationCapture());
+
+    expect($raw)->toContain(INTERPOLATION_TRACE_SECRET)
+        ->and($interpolated)
         ->not->toContain(INTERPOLATION_TRACE_SECRET);
 });
 
@@ -207,13 +229,12 @@ it('keeps the throwable class, message and trace frames in an interpolated excep
 });
 
 it('interpolates a previous exception chain without call arguments', function (): void {
-    $previous = interpolationCapture();
-    $exception = interpolationCapture($previous);
+    ['raw' => $raw, 'interpolated' => $interpolated] = interpolationRender(
+        interpolationCapture(interpolationCapture()),
+    );
 
-    $message = interpolationRecord(['exception' => $exception])->interpolatedMessage();
-
-    expect((string) $exception)->toContain(INTERPOLATION_TRACE_SECRET)
-        ->and($message)
+    expect($raw)->toContain(INTERPOLATION_TRACE_SECRET)
+        ->and($interpolated)
         ->not->toContain(INTERPOLATION_TRACE_SECRET)
         ->toContain('Next RuntimeException: Boom');
 });
