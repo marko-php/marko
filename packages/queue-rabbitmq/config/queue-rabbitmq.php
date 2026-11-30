@@ -10,7 +10,8 @@ return [
     'user' => Env::string('RABBITMQ_USER', 'guest'),
     'password' => Env::string('RABBITMQ_PASSWORD', 'guest'),
     'vhost' => Env::string('RABBITMQ_VHOST', '/'),
-    // SSL stream context options (e.g. ['cafile' => '/path/ca.pem', 'verify_peer' => true]), or null for plain TCP
+    // SSL stream context options (e.g. ['cafile' => '/path/ca.pem']). Any array, even [], means TLS with peer
+    // verification (verify_peer and verify_peer_name default to true; set values win). null means plain TCP.
     'tls' => null,
     'exchange' => [
         'name' => Env::string('RABBITMQ_EXCHANGE', 'marko'),

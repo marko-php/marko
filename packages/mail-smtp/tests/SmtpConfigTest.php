@@ -125,3 +125,70 @@ it('uses FakeConfigRepository in SmtpConfigTest', function (): void {
 
     expect($smtpConfig->host())->toBe('localhost');
 });
+
+it(
+    'rejects an encryption value outside ssl, tls and none with a MailException naming the value and the allowed values',
+    function (mixed $encryption, string $rendered): void {
+        $configRepo = new FakeConfigRepository([
+            'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => $encryption, 'timeout' => 30, 'auth_mode' => 'login'],
+        ]);
+        $smtpConfig = new SmtpConfig(new MailConfig($configRepo));
+
+        try {
+            $smtpConfig->encryption();
+            $exception = null;
+        } catch (MailException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(MailException::class)
+            ->and($exception->getMessage() . ' ' . $exception->getContext())
+            ->toContain($rendered)
+            ->toContain('ssl')
+            ->toContain('tls')
+            ->toContain('none')
+            ->and($exception->getSuggestion())->toContain('none');
+    },
+)->with([
+    'uppercase' => ['TLS', "'TLS'"],
+    'starttls' => ['starttls', "'starttls'"],
+    'smtps' => ['smtps', "'smtps'"],
+    'empty string' => ['', "''"],
+    'null' => [null, 'null'],
+    'true' => [true, 'true'],
+]);
+
+it(
+    'rejects an unknown SMTP auth mode with a MailException naming the allowed modes',
+    function (mixed $authMode): void {
+        $configRepo = new FakeConfigRepository([
+            'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => 'tls', 'timeout' => 30, 'auth_mode' => $authMode],
+        ]);
+        $smtpConfig = new SmtpConfig(new MailConfig($configRepo));
+
+        try {
+            $smtpConfig->authMode();
+            $exception = null;
+        } catch (MailException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(MailException::class)
+            ->and($exception->getContext())
+            ->toContain('login')
+            ->toContain('plain');
+    },
+)->with([
+    'cram-md5' => ['cram-md5'],
+    'empty string' => [''],
+    'null' => [null],
+    'true' => [true],
+]);
+
+it('accepts login and plain auth modes in any case', function (string $authMode): void {
+    $configRepo = new FakeConfigRepository([
+        'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => 'tls', 'timeout' => 30, 'auth_mode' => $authMode],
+    ]);
+
+    expect((new SmtpConfig(new MailConfig($configRepo)))->authMode())->toBe($authMode);
+})->with(['login', 'plain', 'LOGIN', 'Plain']);

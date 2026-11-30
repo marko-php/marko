@@ -9,6 +9,10 @@ use Marko\Mail\Exception\MailException;
 
 readonly class SmtpConfig
 {
+    private const array ENCRYPTION_MODES = ['ssl', 'tls', 'none'];
+
+    private const array AUTH_MODES = ['login', 'plain'];
+
     public function __construct(
         private MailConfig $mailConfig,
     ) {}
@@ -42,6 +46,9 @@ readonly class SmtpConfig
     }
 
     /**
+     * The encryption mode: 'ssl' (implicit TLS), 'tls' (STARTTLS) or 'none'. Matching is exact and
+     * case-sensitive; any other value throws rather than silently falling back to plain text.
+     *
      * @throws MailException
      */
     public function encryption(): string
@@ -52,7 +59,13 @@ readonly class SmtpConfig
             throw MailException::missingRequiredSmtpKey('encryption');
         }
 
-        return $config['encryption'];
+        $encryption = $config['encryption'];
+
+        if (!in_array($encryption, self::ENCRYPTION_MODES, true)) {
+            throw MailException::invalidSmtpValue('encryption', $encryption, self::ENCRYPTION_MODES);
+        }
+
+        return $encryption;
     }
 
     /**
@@ -88,6 +101,9 @@ readonly class SmtpConfig
     }
 
     /**
+     * The SMTP auth mode: 'login' or 'plain', in any case. Any other value (including a non-string)
+     * throws rather than silently skipping authentication.
+     *
      * @throws MailException
      */
     public function authMode(): string
@@ -98,7 +114,16 @@ readonly class SmtpConfig
             throw MailException::missingRequiredSmtpKey('auth_mode');
         }
 
-        return $config['auth_mode'];
+        $authMode = $config['auth_mode'];
+
+        if (
+            !is_string($authMode)
+            || !in_array(strtolower($authMode), self::AUTH_MODES, true)
+        ) {
+            throw MailException::invalidSmtpValue('auth_mode', $authMode, self::AUTH_MODES);
+        }
+
+        return $authMode;
     }
 
     /**

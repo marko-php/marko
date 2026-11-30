@@ -220,6 +220,31 @@ it('authenticates when the configured auth mode is lowercase "login" (case-insen
     expect($socket->written)->toContain("AUTH LOGIN\r\n");
 });
 
+it(
+    'throws when SmtpTransport::authenticate is given an unknown mode instead of skipping authentication',
+    function (): void {
+        $socket = createMockSocket([
+            '220 smtp.example.com ESMTP ready',
+        ]);
+
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
+
+        try {
+            $transport->authenticate('user@example.com', 'secret', 'cram-md5');
+            $exception = null;
+        } catch (TransportException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(TransportException::class)
+            ->and($exception->getMessage())->toContain('cram-md5')
+            ->and($exception->getSuggestion())->toContain('login')
+            ->toContain('plain')
+            ->and($socket->written)->toBeEmpty();
+    },
+);
+
 it('authenticates when the configured auth mode is lowercase "plain"', function (): void {
     $socket = createMockSocket([
         '220 smtp.example.com ESMTP ready',
