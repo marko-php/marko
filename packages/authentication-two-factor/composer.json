@@ -12,7 +12,7 @@
         "marko/core": "self.version",
         "marko/ratelimiter": "self.version",
         "marko/routing": "self.version",
-        "spomky-labs/otphp": "^11.3"
+        "spomky-labs/otphp": "^11.5.1"
     },
     "require-dev": {
         "marko/cache-array": "self.version",

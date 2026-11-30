@@ -202,6 +202,8 @@ class SettingsController
 }
 ```
 
+`#[RequiresPermission]` is resolved across the controller's class hierarchy, so a subclass (a `#[Preference]` route override or a child of an abstract base) keeps the parent's requirement. The method-level attribute from the nearest class (child first) that declares the action with it wins. Otherwise the class-level attribute from the nearest class carrying it applies. A method-level attribute always beats a class-level one, even a class-level one on the child. Upgrade note: a subclass that previously dropped a parent's `#[RequiresPermission]` is now protected by it.
+
 ### Registering Permissions
 
 The usual way to declare a permission is `#[AdminPermission]` on an admin section class (see [marko/admin](/docs/packages/admin/)):

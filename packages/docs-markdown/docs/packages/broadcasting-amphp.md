@@ -16,7 +16,7 @@ This installs `marko/broadcasting`, `marko/amphp`, `marko/pubsub` and `amphp/htt
 - A pub/sub driver: [`marko/pubsub-redis`](/docs/packages/pubsub-redis/) (recommended) or [`marko/pubsub-pgsql`](/docs/packages/pubsub-pgsql/).
 - A log driver such as [`marko/log-file`](/docs/packages/log-file/). The server logs through `LoggerInterface`.
 - `ext-pcntl` for the PHP CLI, so the server can handle `SIGINT`/`SIGTERM` for graceful shutdown.
-- **For more than about 1,000 connections, install `ext-ev`, `ext-uv` or `ext-event`.** Without one of them, Revolt falls back to `stream_select()`, which cannot watch more than 1,024 sockets. The server then caps `max_connections` at 1,000 and logs a warning at startup.
+- **For more than about 1,000 connections, install `ext-ev`, `ext-uv` or `ext-event`.** Without one of them, Revolt falls back to `stream_select()`, which cannot watch more than 1,024 sockets. The server then caps `max_connections` at 992, so that open streams plus the socket headroom stay within 1,000 sockets, and logs a warning at startup.
 
 ## Configuration
 
@@ -44,6 +44,7 @@ return [
     'replay_ttl' => Env::int('BROADCASTING_AMPHP_REPLAY_TTL', 300, min: 0),
     'max_connections' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS', 10000, min: 0),
     'max_connections_per_ip' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS_PER_IP', 100, min: 0),
+    'idle_timeout' => Env::int('BROADCASTING_AMPHP_IDLE_TIMEOUT', 10, min: 1),
     'allowed_origins' => Env::list('BROADCASTING_AMPHP_ALLOWED_ORIGINS', ['*']),
     'trusted_proxies' => Env::list('BROADCASTING_AMPHP_TRUSTED_PROXIES', []),
     'token_ttl' => Env::int('BROADCASTING_AMPHP_TOKEN_TTL', 3600, min: 0),
@@ -63,8 +64,9 @@ return [
 | `heartbeat` | Seconds between `:` comment frames on every stream |
 | `replay_buffer`, `replay_ttl` | Events kept per channel, and for how many seconds, for `Last-Event-ID` replay (`0` disables replay) |
 | `max_connections`, `max_connections_per_ip` | Open streams per process and per client IP. Requests over a limit get `503` with `Retry-After`. Set `max_connections_per_ip` to `0` to disable the per-IP limit |
+| `idle_timeout` | Seconds a connection may stay open without sending a request before the server closes it (default `10`, minimum `1`, env `BROADCASTING_AMPHP_IDLE_TIMEOUT`). Building the config throws below `1`, because an unlimited timeout lets clients hold sockets forever |
 | `allowed_origins` | Origins allowed to open streams (`*` allows any). Other origins get `403` |
-| `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP limit |
+| `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP stream limit. When set, the per-IP socket limit is turned off (see [Connection Limits](#connection-limits)) |
 | `token_ttl` | Lifetime of subscriber tokens, in seconds |
 | `log_interval` | Seconds between connection-count log lines (`0` disables them) |
 
@@ -182,6 +184,17 @@ Replay is **per process** and in memory: a restart, or a reconnect that lands on
 - A stream may request at most 50 channels (`400` otherwise).
 - Over `max_connections` or `max_connections_per_ip`, the server answers `503` with `Retry-After: 5`. It also answers `503` when the pub/sub backend cannot be reached.
 
+### Connection Limits
+
+The limits apply to TCP sockets as well as open streams, so a client that connects without opening a stream cannot hold the server's capacity.
+
+- **Total sockets** are capped at `max_connections` plus a small headroom (8) for health checks and rejected requests. Without `ext-ev`, `ext-uv` or `ext-event`, the total is also kept within the `stream_select()` limit.
+- **Sockets per client IP** are capped at `max_connections_per_ip` plus the same headroom. This applies only when `trusted_proxies` is empty and `max_connections_per_ip` is above `0`. Localhost is excluded.
+- **Idle connections** that send no request within `idle_timeout` seconds (default 10) are closed.
+- **Responses that are not event streams** (health checks, rejections) close their connection.
+
+Behind a reverse proxy every socket comes from the proxy, so the per-IP socket cap is off when `trusted_proxies` is set. The per-IP stream cap still works, using the client address from `X-Forwarded-For`. Have the proxy limit client connections (for example nginx `limit_conn`).
+
 ### Health and Logs
 
 `GET /health` returns aggregate counts only: open streams and active channels.
@@ -225,7 +238,7 @@ location /stream {
 }
 ```
 
-The server also sends `X-Accel-Buffering: no`. If you rely on `max_connections_per_ip`, set `trusted_proxies` to your proxy's address. Otherwise every viewer appears to come from the proxy. Set `allowed_origins` to your site's origin when the server runs on a different host or port.
+The server also sends `X-Accel-Buffering: no`. If you rely on `max_connections_per_ip`, set `trusted_proxies` to your proxy's address. Otherwise every viewer appears to come from the proxy. With `trusted_proxies` set, the per-IP socket cap is off, so limit client connections in the proxy (see [Connection Limits](#connection-limits)). Set `allowed_origins` to your site's origin when the server runs on a different host or port.
 
 ### Scaling Out
 
@@ -316,6 +329,7 @@ A readonly value object built from `config/broadcasting-amphp.php` by the module
 | `AmphpBroadcastException::payloadTooLarge()` | An event is too large for a Postgres `NOTIFY` |
 | `AmphpBroadcastException::serverStartFailed()` | The server cannot bind its address |
 | `AmphpBroadcastException::invalidPort()` | `--port` is not a number from 0 to 65535 |
+| `AmphpBroadcastException::invalidIdleTimeout()` | `idle_timeout` is below 1 second |
 | `AmphpBroadcastException::signalsUnsupported()` | The event loop cannot handle `SIGINT`/`SIGTERM` (install `ext-pcntl`) |
 | `BroadcastException::publishFailed()` | The pub/sub driver fails to publish |
 | `BroadcastException::invalidChannelName()` | A channel name uses characters outside the allowed set |

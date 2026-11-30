@@ -21,6 +21,12 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeUserPersister;
 use Psr\Clock\ClockInterface;
 
+it('requires spomky-labs/otphp at a release without known advisories', function (): void {
+    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['require']['spomky-labs/otphp'])->toBe('^11.5.1');
+});
+
 it('has a composer.json for marko/authentication-two-factor as a marko module', function (): void {
     $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
 

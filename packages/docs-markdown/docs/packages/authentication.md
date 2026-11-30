@@ -165,7 +165,9 @@ public function login(
 3. Each further lockout doubles, up to `max_lockout_seconds`. The lockout history lasts twice `max_lockout_seconds` from the first lockout.
 4. A successful login clears the failures and the lockout history.
 
-The throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
+When the credentials resolve to a user, failures and lockouts are counted per user (and client), so every spelling of the identifier that your database treats as the same account shares one counter. For example, on a MySQL collation that ignores accents, `ádmin@example.com` and `admin@example.com` cannot each get their own set of guesses. A locked user's password is not checked, and the same `TooManyLoginAttemptsException` is thrown either way. Identifiers that match no user keep the credential-based key described next.
+
+The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
 
 Counters live in the cache, so login throttling needs a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or, across several servers, [marko/cache-redis](/docs/packages/cache-redis/). Without one, `attempt()` throws an `AuthException` that says which driver to install. Cache errors propagate, so the throttle fails closed. Set `authentication.throttle.enabled` to `false` to turn throttling off, for example when you throttle logins yourself from a [`FailedLoginEvent`](#failedloginevent) observer or at a reverse proxy.
 
@@ -2038,16 +2040,23 @@ Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.e
 public function ensureNotLockedOut(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void; // throws TooManyLoginAttemptsException
 public function recordFailure(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void;
 public function clear(
     string $guard,
     array $credentials,
+    ?AuthenticatableInterface $user = null,
 ): void;
 ```
+
+`$user` is the user the credentials resolved to, or `null` when none matched. Implementations should count against the user when it is given, and fall back to the credentials otherwise.
+
+**Upgrading:** all three methods gained the trailing `?AuthenticatableInterface $user = null` parameter. A custom `LoginThrottleInterface` implementation must add it to its method signatures.
 
 ### TooManyLoginAttemptsException
 
