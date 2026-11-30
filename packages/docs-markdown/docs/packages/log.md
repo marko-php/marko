@@ -40,6 +40,7 @@ return [
         'secret',
         'api_key',
         'authorization',
+        'cookie',
     ],
     'file_mode' => 0600,
     'dir_mode' => 0700,
@@ -191,7 +192,18 @@ Set `LOG_FORMATTER=json` to write each record as one JSON object per line, for l
 {"datetime":"2026-01-21T10:30:45.000+00:00","level":"error","channel":"app","message":"Payment failed for order 42","context":{"order_id":42}}
 ```
 
-`JsonFormatter` applies the same `redact_keys` as `LineFormatter`, then makes every context value encodable instead of failing: an object becomes its class name, or its `__toString()` value when it defines one. An exception becomes `class`, `message`, `code`, `file`, `line`, `trace` and `previous`. Arrays deeper than 10 levels (including recursive ones) are cut off with `[max depth reached]`, invalid UTF-8 is replaced with U+FFFD, `INF`/`NAN` become strings and resources become their type. JSON escapes newlines, control characters and U+2028/U+2029, so a record is always one line.
+`JsonFormatter` normalizes the context (see [Context Normalization](#context-normalization)) and applies the same `redact_keys` as `LineFormatter`, so every context value is encodable instead of failing. Invalid UTF-8 is replaced with U+FFFD in the affected value rather than turning the whole context into `{}`, `INF`/`NAN` become strings and resources become their type. JSON escapes newlines, control characters and U+2028/U+2029, so a record is always one line.
+
+### Context Normalization
+
+Every built-in formatter (`LineFormatter` and `JsonFormatter`) turns the context into plain arrays and scalars before redaction, so redaction sees every value that is written:
+
+- **Objects** become their public properties, which are redacted by key name like any array. An object without public properties becomes its class name, and a `Stringable` object becomes its `__toString()` value.
+- **Depth and cycles** --- nesting deeper than 10 levels is replaced with `[max depth reached]`, and an object that contains itself is replaced with `[circular reference]` where it repeats.
+- **Dates** --- a `DateTimeInterface` becomes an ISO-8601 string (`2026-01-21T10:30:45+00:00`).
+- **Enums** --- a backed enum becomes its value, a unit enum its case name.
+- **`JsonSerializable`** --- becomes its `jsonSerialize()` result, normalized and redacted like any other value. If `jsonSerialize()` throws, the class name is written instead, so a log entry is never lost.
+- **Exceptions** become structured data: `class`, `message`, `code`, `file`, `line`, `trace` and `previous`.
 
 ### Custom Formatters
 
@@ -253,7 +265,13 @@ The default `LineFormatter` uses the format `[{datetime}] {channel}.{level}: {me
 
 - **Control characters** --- in the interpolated message, backslashes are escaped first (`\` becomes `\\`, so a literal `\n` in the input can never be confused with an escaped newline), then every C0 control, DEL, C1 control and the U+2028/U+2029 line terminators are written as escape sequences (`\t`, `\x1b`, `\u0085`, ` `, ...). An ANSI sequence in a value such as `"Login failed for {username}"` therefore cannot repaint an admin's terminal during `tail -f`. In the context JSON the same characters become `\uXXXX` escapes, so it stays valid JSON.
 - **Newlines** --- the `escapeNewlines` boolean (default `true`, `log.escape_newlines`) controls whether CR and LF in the message are written as `\r` and `\n`, which prevents log line-injection where one message masquerades as several entries. Disable it only if a downstream log processor requires literal newlines; the other control characters are escaped regardless.
-- **Redaction** --- the `redactKeys` list (`log.redact_keys`, default `password`, `password_confirmation`, `token`, `secret`, `api_key`, `authorization`) replaces the value of any matching context key with `[redacted]`. Keys match case-insensitively at any nesting depth of context arrays, and redaction happens before interpolation, so `{token}` in a message is masked too. Pass an empty list to disable it. Objects in the context are not traversed --- convert them to arrays first if they carry secrets.
+- **Redaction** --- the `redactKeys` list (`log.redact_keys`, default `password`, `password_confirmation`, `token`, `secret`, `api_key`, `authorization`, `cookie`) replaces the value of any matching context key with `[redacted]`. Matching ignores case, `-`, `_` and spaces, so `rememberToken`, `remember_token` and `Remember-Token` are one key. The credential words `password`, `token`, `secret`, `api_key`, `authorization` and `cookie` also match inside longer keys (`access_token`, `client_secret`, `X-Api-Key`, `rememberToken`), as long as the list names them. This over-redacts harmless keys such as `token_count`, which is intended. A custom list behaves as before for its own entries: each one matches only a key of that name. Keys match at any nesting depth, including the public properties of logged objects, and redaction happens before interpolation, so `{token}` in a message is masked too. Pass an empty list to disable it.
+
+### Upgrade Note
+
+- JSON output now shows an object's public properties where it used to show the class name.
+- Line-format output prints dates as ISO-8601 strings.
+- More keys are redacted by default: `cookie` is a new default, and the credential words now match inside longer keys.
 
 ## API Reference
 

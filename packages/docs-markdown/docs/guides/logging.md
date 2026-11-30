@@ -44,6 +44,7 @@ return [
         'secret',
         'api_key',
         'authorization',
+        'cookie',
     ],
     'file_mode' => 0600,
     'dir_mode' => 0700,
@@ -62,7 +63,7 @@ return [
 | `max_files` | `30` | Days of logs to keep (used by `log:clear`) |
 | `max_file_size` | `10485760` | Max file size in bytes for size-based rotation (10 MB) |
 | `escape_newlines` | `true` | Escape CR/LF in messages so each record stays on one line (other control characters are always escaped) |
-| `redact_keys` | `password`, `password_confirmation`, `token`, `secret`, `api_key`, `authorization` | Context keys (case-insensitive, at any depth) whose values are written as `[redacted]` |
+| `redact_keys` | `password`, `password_confirmation`, `token`, `secret`, `api_key`, `authorization`, `cookie` | Context keys (at any depth) whose values are written as `[redacted]`. Matching ignores case, `-`, `_` and spaces, and the credential words also match inside longer keys such as `access_token` or `X-Api-Key` |
 | `file_mode` | `0600` | Permissions applied to newly created log files |
 | `dir_mode` | `0700` | Permissions applied to a newly created log directory |
 
@@ -141,6 +142,8 @@ Output:
 ```
 [2025-01-15 10:30:00] app.ERROR: Import failed {"file":"products.csv","line":42,"reason":"Invalid SKU format"}
 ```
+
+Before redaction, both formatters normalize the context: an object becomes its public properties (redacted by key name), a `DateTimeInterface` an ISO-8601 string, a backed enum its value and a unit enum its case name, a `JsonSerializable` its `jsonSerialize()` result (the class name if it throws), and an exception structured data. Nesting deeper than 10 levels becomes `[max depth reached]` and a repeated object `[circular reference]`. Invalid UTF-8 in a value is substituted rather than turning the whole context into `{}`. See the [log package](/docs/packages/log/#context-normalization) for details.
 
 ### Message Placeholders
 
@@ -242,7 +245,7 @@ class LargeFileRotation extends SizeRotation
 
 ### Custom Log Formatters
 
-For JSON output, set `LOG_FORMATTER=json` --- the built-in `JsonFormatter` redacts the same keys as `LineFormatter` and safely encodes objects, exceptions and invalid UTF-8. For any other format, replace a built-in formatter via [Preference](/docs/packages/core/):
+For JSON output, set `LOG_FORMATTER=json` --- the built-in `JsonFormatter` redacts the same keys as `LineFormatter` and safely encodes objects, exceptions and invalid UTF-8. When upgrading, note that JSON output now shows an object's public properties where it used to show the class name, line-format dates print as ISO-8601 strings, and more keys are redacted by default (`cookie`, and credential words inside longer keys). For any other format, replace a built-in formatter via [Preference](/docs/packages/core/):
 
 ```php
 use Marko\Core\Attributes\Preference;
