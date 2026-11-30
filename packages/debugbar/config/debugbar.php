@@ -13,7 +13,7 @@ return [
     'route' => [
         'open' => Env::bool('DEBUGBAR_ROUTE_OPEN', false),
         'allowed_ips' => ['127.0.0.1', '::1'],
-        'allowed_hosts' => [],
+        'allowed_hosts' => ['*.localhost'],
         'trusted_proxies' => [],
     ],
     'storage' => [

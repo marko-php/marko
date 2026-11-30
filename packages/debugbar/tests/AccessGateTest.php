@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Config\ConfigRepository;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Debugbar\Access\AccessGate;
+use Marko\Debugbar\Exceptions\DebugbarConfigException;
 
 function makeAccessGate(
     array $debugbar = [],
@@ -186,6 +187,52 @@ describe('host check', function (): void {
 
         expect(makeAccessGate()->clientAllowed($server))->toBeFalse()
             ->and($configured->clientAllowed($server))->toBeTrue();
+    });
+
+    it('allows a host matching a leading wildcard entry', function (): void {
+        $gate = makeAccessGate(['route' => ['allowed_hosts' => ['*.Test']]]);
+
+        foreach (['myapp.test', 'MyApp.TEST:8080', 'a.b.test', 'myapp.test.'] as $host) {
+            expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => $host]))
+                ->toBeTrue($host);
+        }
+    });
+
+    it('does not let a wildcard entry match the bare domain or a lookalike suffix', function (): void {
+        $gate = makeAccessGate(['route' => ['allowed_hosts' => ['*.test']]]);
+
+        foreach (['test', 'myapptest', 'myapp.test.attacker.example', '.test', 'myapp.testing'] as $host) {
+            expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => $host]))
+                ->toBeFalse($host);
+        }
+    });
+
+    it('allows a .localhost subdomain by default', function (): void {
+        $gate = makeAccessGate();
+
+        $subdomain = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'myapp.localhost:8000'];
+        $lookalike = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'myapp.localhost.attacker.example'];
+
+        expect($gate->clientAllowed($subdomain))->toBeTrue()
+            ->and($gate->clientAllowed($lookalike))->toBeFalse();
+    });
+
+    it('rejects a malformed wildcard host entry', function (): void {
+        foreach (['*', '*.', 'my*.test', '*.*.test', 'myapp.*', '**.test', '*test'] as $entry) {
+            $gate = makeAccessGate(['route' => ['allowed_hosts' => [$entry]]]);
+
+            expect(fn () => $gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'myapp.test']))
+                ->toThrow(DebugbarConfigException::class, $entry);
+        }
+    });
+
+    it('still rejects a host that matches no entry', function (): void {
+        $gate = makeAccessGate(['route' => ['allowed_hosts' => ['*.test', 'exact.example']]]);
+
+        foreach (['attacker.example', 'exact.example.attacker.example', 'sub.exact.example'] as $host) {
+            expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => $host]))
+                ->toBeFalse($host);
+        }
     });
 
     it('denies a loopback client with a missing or empty Host header', function (): void {

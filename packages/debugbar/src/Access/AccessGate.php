@@ -6,6 +6,7 @@ namespace Marko\Debugbar\Access;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Debugbar\Exceptions\DebugbarConfigException;
 
 /**
  * Decides whether the debugbar may run at all, and whether the current client may see it.
@@ -29,7 +30,7 @@ class AccessGate
     ];
 
     /** @var list<string> */
-    private const array DEFAULT_ALLOWED_HOSTS = [];
+    private const array DEFAULT_ALLOWED_HOSTS = ['*.localhost'];
 
     /** @var list<string> */
     private const array BUILT_IN_ALLOWED_HOSTS = ['localhost'];
@@ -74,6 +75,8 @@ class AccessGate
      * against the allowlist instead of the proxy's own address.
      *
      * @param array<mixed> $server
+     *
+     * @throws DebugbarConfigException
      */
     public function clientAllowed(
         array $server,
@@ -125,27 +128,69 @@ class AccessGate
      * DNS rebinding: a rebound hostname still sends its own name in the Host header.
      *
      * @param array<mixed> $server
+     *
+     * @throws DebugbarConfigException
      */
     private function hostAllowed(
         array $server,
     ): bool {
+        $exactHosts = [];
+        $wildcardSuffixes = [];
+
+        foreach ($this->configList('debugbar.route.allowed_hosts', self::DEFAULT_ALLOWED_HOSTS) as $allowed) {
+            if (str_contains($allowed, '*')) {
+                $wildcardSuffixes[] = $this->wildcardSuffix($allowed);
+            } else {
+                $exactHosts[] = $this->parseHost($allowed) ?? '';
+            }
+        }
+
         $host = $this->parseHost($server['HTTP_HOST'] ?? null);
 
         if ($host === null) {
             return false;
         }
 
-        $configuredHosts = array_map(
-            fn (string $allowed): string => $this->parseHost($allowed) ?? '',
-            $this->configList('debugbar.route.allowed_hosts', self::DEFAULT_ALLOWED_HOSTS),
-        );
-
         return in_array($host, self::BUILT_IN_ALLOWED_HOSTS, true)
-            || in_array($host, $configuredHosts, true)
+            || in_array($host, $exactHosts, true)
+            || $this->matchesWildcardSuffix($host, $wildcardSuffixes)
             || (
                 filter_var($host, FILTER_VALIDATE_IP) !== false
                 && $this->isLoopback($host)
             );
+    }
+
+    /**
+     * Return the `.domain` part of a `*.domain` entry, or throw when the wildcard is anything else.
+     *
+     * @throws DebugbarConfigException
+     */
+    private function wildcardSuffix(
+        string $entry,
+    ): string {
+        $normalized = strtolower(trim($entry));
+
+        if (preg_match('/^\*(\.[a-z0-9_-]+)+$/', $normalized) !== 1) {
+            throw DebugbarConfigException::malformedWildcardHost($entry);
+        }
+
+        return substr($normalized, 1);
+    }
+
+    /**
+     * @param list<string> $suffixes
+     */
+    private function matchesWildcardSuffix(
+        string $host,
+        array $suffixes,
+    ): bool {
+        return array_any(
+            $suffixes,
+            fn (string $suffix): bool => preg_match(
+                '/^[a-z0-9_-]+(\.[a-z0-9_-]+)*' . preg_quote($suffix, '/') . '$/',
+                $host,
+            ) === 1,
+        );
     }
 
     /**

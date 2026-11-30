@@ -31,7 +31,7 @@ return [
     'route' => [
         'open' => Env::bool('DEBUGBAR_ROUTE_OPEN', false),
         'allowed_ips' => ['127.0.0.1', '::1'],
-        'allowed_hosts' => [],
+        'allowed_hosts' => ['*.localhost'],
         'trusted_proxies' => [],
     ],
     'storage' => [
@@ -93,7 +93,7 @@ Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` 
 | `theme` | Toolbar theme: `auto`, `light`, or `dark`. |
 | `route.open` | When false, the toolbar and profiler routes are restricted to `route.allowed_ips`. Set to `true` only on trusted networks. |
 | `route.allowed_ips` | Client IPs allowed to see the toolbar and reach `/_debugbar`. |
-| `route.allowed_hosts` | Extra `Host` header values accepted for loopback clients, in addition to `localhost` and loopback IP literals. Exact names only, no wildcards. Empty by default. |
+| `route.allowed_hosts` | Extra `Host` header values accepted for loopback clients, in addition to `localhost` and loopback IP literals. An entry is an exact name or a leading wildcard such as `*.test`, which matches any subdomain (`myapp.test`, `a.b.test`) but not `test` itself or `myapptest`. A malformed wildcard (`*`, `*.`, `my*.test`) throws `DebugbarConfigException`. Defaults to `['*.localhost']`; setting the key replaces the default, so keep `*.localhost` in your list if you still want it. |
 | `route.trusted_proxies` | Reverse-proxy IPs whose `X-Forwarded-For`/`Forwarded` headers are honoured. Empty by default. |
 | `storage.path` | Directory where request snapshots are written. A relative path resolves against the project root; an absolute path (Unix, Windows drive or UNC) is used as given. |
 | `storage.max_files` | Snapshot retention cap. Older files are pruned. |
@@ -192,13 +192,13 @@ Rule 4 matters when a reverse proxy (nginx, Caddy, Traefik) runs on the same hos
 ],
 ```
 
-The `Host` check (rule 6) reads `HTTP_HOST` only. The port and one trailing dot are stripped and the comparison is case-insensitive and exact. A missing or empty `Host` is denied. `route.open` skips it, along with the other client rules.
+The `Host` check (rule 6) reads `HTTP_HOST` only. The port and one trailing dot are stripped and the comparison is case-insensitive. Entries are exact names except a leading `*.` wildcard, which matches subdomains only. A missing or empty `Host` is denied. `route.open` skips it, along with the other client rules.
 
 If you develop on a custom dev domain such as `myapp.test`, add the host or the toolbar will not appear:
 
 ```php title="config/debugbar.php"
 'route' => [
-    'allowed_hosts' => ['myapp.test'],
+    'allowed_hosts' => ['*.localhost', 'myapp.test'],  // or '*.test' for every .test host
 ],
 ```
 

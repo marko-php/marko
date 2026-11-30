@@ -76,8 +76,8 @@ it('keeps production access off by default', function (): void {
         ->and($config['route']['trusted_proxies'])->toBeEmpty();
 });
 
-it('ships an empty route.allowed_hosts list', function (): void {
-    expect((require DEBUGBAR_CONFIG_FILE)['route']['allowed_hosts'])->toBeEmpty();
+it('ships route.allowed_hosts with only the .localhost wildcard', function (): void {
+    expect((require DEBUGBAR_CONFIG_FILE)['route']['allowed_hosts'])->toBe(['*.localhost']);
 });
 
 it('ships query bindings and the response preview off by default', function (): void {
