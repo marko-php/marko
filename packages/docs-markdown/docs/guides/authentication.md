@@ -177,7 +177,7 @@ class ApiKeyGuard implements StatelessGuardInterface
     }
 
     public function attempt(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool {
         throw new AuthException(

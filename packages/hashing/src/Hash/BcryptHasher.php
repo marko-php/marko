@@ -7,6 +7,7 @@ namespace Marko\Hashing\Hash;
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Exceptions\InvalidHasherConfigException;
 use Marko\Hashing\Exceptions\InvalidValueException;
+use SensitiveParameter;
 
 readonly class BcryptHasher implements HasherInterface
 {
@@ -42,7 +43,7 @@ readonly class BcryptHasher implements HasherInterface
      * @throws InvalidValueException When the value is longer than 72 bytes or contains a NUL byte
      */
     public function hash(
-        string $value,
+        #[SensitiveParameter] string $value,
     ): string {
         if (strlen($value) > self::MAX_VALUE_BYTES) {
             throw InvalidValueException::tooLong($this->algorithm(), self::MAX_VALUE_BYTES, strlen($value));
@@ -61,7 +62,7 @@ readonly class BcryptHasher implements HasherInterface
      * so rejecting such a value costs the same time as checking a real one.
      */
     public function verify(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
         if (
@@ -92,7 +93,7 @@ readonly class BcryptHasher implements HasherInterface
      * long as a real check.
      */
     protected function verifyDummy(
-        string $value,
+        #[SensitiveParameter] string $value,
     ): void {
         password_verify($value, $this->dummyHash);
     }

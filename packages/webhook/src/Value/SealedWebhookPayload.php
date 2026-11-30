@@ -11,6 +11,7 @@ use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\WebhookSecret;
 use Random\RandomException;
+use SensitiveParameter;
 
 /**
  * A WebhookPayload whose signing secret is encrypted, so it can be serialized into a queue
@@ -27,7 +28,7 @@ readonly class SealedWebhookPayload
         public string $event,
         public array $data,
         public string $id,
-        public string $encryptedSecret,
+        #[SensitiveParameter] public string $encryptedSecret,
     ) {}
 
     /**
