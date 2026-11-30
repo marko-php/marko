@@ -39,6 +39,7 @@ return [
                 )),
                 tokenTtl: $config->getInt(key: 'broadcasting-amphp.token_ttl'),
                 logInterval: $config->getInt(key: 'broadcasting-amphp.log_interval'),
+                idleTimeout: $config->getInt(key: 'broadcasting-amphp.idle_timeout'),
             );
         },
     ],

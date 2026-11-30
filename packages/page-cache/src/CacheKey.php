@@ -18,7 +18,8 @@ readonly class CacheKey
 
     /**
      * Build the key for a request. Only the query parameters named in $queryParams form part of the
-     * key; every other parameter is ignored, so arbitrary query strings cannot mint new entries.
+     * key. Requests carrying any other parameter never reach the cache (the middleware bypasses them),
+     * so arbitrary query strings cannot mint new entries.
      *
      * @param array<string> $queryParams Allowlisted query parameter names (#[Cacheable(query: [...])])
      */

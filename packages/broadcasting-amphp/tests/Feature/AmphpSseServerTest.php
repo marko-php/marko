@@ -317,6 +317,22 @@ describe('AmphpSseServer private channels', function (): void {
             ->and($client->waitFor('id: evt-1'))->toContain('event: order.shipped');
     });
 
+    it('stops delivering private events to a stream after its token expires', function (): void {
+        $this->sse = startSseServer();
+        $expiresAt = time() + 2;
+        $token = $this->sse['signature']->sign(7, ['private-orders.7'], $expiresAt);
+        $client = SseTestClient::get($this->sse['port'], "/stream?channels=private-orders.7&token=$token");
+        $client->waitFor(":ok\n\n");
+        Poll::until(fn (): bool => time() > $expiresAt, 'the token to expire', 10.0);
+
+        // The heartbeat is 30s, so only the delivery path can react to this event.
+        $this->sse['broadcaster']->broadcast(new PrivateChannel('orders.7'), 'order.shipped', [], 'evt-late');
+        $firstEvent = $client->waitFor('event: ');
+
+        expect($firstEvent)->not->toContain('evt-late')
+            ->and($client->waitForEnd())->toEndWith("retry: 1000\nevent: reconnect\ndata: {}\n\n");
+    });
+
     it('accepts the token as an Authorization bearer header', function (): void {
         $this->sse = startSseServer();
         $token = $this->sse['signature']->sign(7, ['private-orders.7'], time() + 60);
@@ -409,7 +425,7 @@ describe('AmphpSseServer limits', function (): void {
 
         expect(array_column($this->sse['logger']->entriesForLevel(LogLevel::Warning), 'message'))
             ->toContain(
-                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 1000. Install ext-ev, ext-uv or ext-event for more connections.',
+                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 992. Install ext-ev, ext-uv or ext-event for more connections.',
             );
     });
 

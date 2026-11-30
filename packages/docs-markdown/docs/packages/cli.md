@@ -171,6 +171,31 @@ marko cache:warmup
 
 The CLI itself has no commands --- all commands come from modules in your project.
 
+### Project Trust Check
+
+Loading the project's autoloader runs the project's code, so the global `marko` binary checks the project first. It refuses a discovered project when:
+
+- the project root, `vendor/`, `vendor/composer/`, or `vendor/autoload.php` is owned by someone other than the current user or root, or
+- the project root, `vendor/`, or `vendor/autoload.php` is world-writable.
+
+The error names the path and the running uid, and suggests the fix (an `UntrustedProjectException`).
+
+The check is skipped when:
+
+- the project's own autoloader is already loaded (running `vendor/bin/marko`),
+- the `posix` functions are unavailable (Windows), or
+- the project root is listed in the `MARKO_SAFE_DIRECTORIES` environment variable: a list of absolute paths separated by `PATH_SEPARATOR` (`:` on Linux and macOS), or `*` to trust every project.
+
+```bash
+MARKO_SAFE_DIRECTORIES=/srv/app:/srv/other marko list
+```
+
+The typical case is a shared dev container or bind mount where the project files are owned by another uid. Run the project's own `vendor/bin/marko`, or list the project root in `MARKO_SAFE_DIRECTORIES`.
+
+:::note[Upgrade note]
+Global `marko` now refuses projects it does not trust, where it used to load any project it found. If a project that worked before is refused, use `vendor/bin/marko` or set `MARKO_SAFE_DIRECTORIES`.
+:::
+
 ## API Reference
 
 ### CommandInterface
@@ -267,6 +292,7 @@ The CLI provides rich error messages with context and suggestions via `CliExcept
 
 - `ProjectNotFoundException` --- thrown when no Marko project is found in the current directory or any parent directory.
 - `CommandNotFoundException` --- thrown when the requested command does not exist. Suggests running `marko list`.
+- `UntrustedProjectException` --- thrown when the discovered project's files are owned by another user or are world-writable. Suggests `vendor/bin/marko` or `MARKO_SAFE_DIRECTORIES`.
 - `BootstrapException` --- thrown when the application fails to boot.
 
 All CLI exceptions extend `CliException`, which includes `getContext()` and `getSuggestion()` methods for helpful error output. The context and suggestion of a `MarkoException` thrown by a command (such as the `CommandException` for an undeclared option) are printed the same way.

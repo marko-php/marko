@@ -5,11 +5,31 @@ declare(strict_types=1);
 use Marko\Authentication\Contracts\LoginChallengeInterface;
 use Marko\Authentication\Event\LoginEvent;
 use Marko\AuthenticationTwoFactor\Event\TwoFactorChallengeFailedEvent;
+use Marko\AuthenticationTwoFactor\Event\TwoFactorLockedOutEvent;
 use Marko\AuthenticationTwoFactor\Exceptions\TooManyTwoFactorAttemptsException;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
 use Marko\AuthenticationTwoFactor\Tests\Fixtures\TwoFactorHarness;
 use Marko\AuthenticationTwoFactor\TwoFactorLoginChallenge;
 use Marko\Testing\Fake\FakeAuthenticatable;
+
+/**
+ * A harness with two-factor enabled, a lockout after three wrong codes and a
+ * window throttle high enough not to interfere.
+ *
+ * @param array<string, mixed> $config
+ */
+function lockoutHarness(
+    array $config = [],
+): TwoFactorHarness {
+    $harness = new TwoFactorHarness([
+        'authentication-two-factor.lockout.max_failed_attempts' => 3,
+        'authentication-two-factor.throttle.max_attempts' => 10,
+        ...$config,
+    ]);
+    $harness->enableTwoFactor();
+
+    return $harness;
+}
 
 describe('TwoFactorLoginChallenge', function (): void {
     it('is a login challenge named two_factor', function (): void {
@@ -37,7 +57,7 @@ describe('TwoFactorLoginChallenge', function (): void {
     it('does not challenge users that cannot store two-factor state', function (): void {
         $challenge = new TwoFactorLoginChallenge(new TwoFactorHarness()->manager());
 
-        expect($challenge->requiresChallenge(new FakeAuthenticatable(id: 1)))->toBeFalse();
+        expect($challenge->requiresChallenge(new FakeAuthenticatable()))->toBeFalse();
     });
 });
 
@@ -210,5 +230,164 @@ describe('TwoFactorChallenge', function (): void {
 
         expect($challenge->isPending())->toBeFalse()
             ->and($harness->authManager()->check())->toBeFalse();
+    });
+});
+
+describe('TwoFactorChallenge lockout', function (): void {
+    it('cancels the pending challenge after the configured number of wrong codes', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        $first = $challenge->verify('000000');
+        $second = $challenge->verify('000000');
+
+        expect($first)->toBeFalse()
+            ->and($second)->toBeFalse()
+            ->and($challenge->isPending())->toBeTrue();
+
+        $third = $challenge->verify('000000');
+
+        expect($third)->toBeFalse()
+            ->and($challenge->isPending())->toBeFalse()
+            ->and($harness->authManager()->check())->toBeFalse();
+    });
+
+    it('refuses codes during the lockout even after the password step is repeated', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        try {
+            $challenge->verify($harness->currentCode());
+        } catch (TooManyTwoFactorAttemptsException $exception) {
+            expect($exception->getStatusCode())->toBe(429)
+                ->and($exception->getRetryAfter())->toBe(900)
+                ->and($challenge->isPending())->toBeTrue()
+                ->and($harness->authManager()->check())->toBeFalse();
+
+            return;
+        }
+
+        throw new RuntimeException('Expected TooManyTwoFactorAttemptsException');
+    });
+
+    it('counts wrong recovery codes toward the limit', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        $challenge->verify('wrong-recovery-1');
+        $challenge->verify('wrong-recovery-2');
+        $challenge->verify('wrong-recovery-3');
+
+        expect($challenge->isPending())->toBeFalse();
+    });
+
+    it('keeps counting wrong codes across a repeated password step', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        $challenge->verify('000000');
+
+        expect($challenge->isPending())->toBeFalse();
+    });
+
+    it('locks out even when the wrong codes are spread wider than the throttle window', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        $challenge->verify('000000');
+        $harness->clock->travel('+61 seconds');
+        $challenge->verify('000000');
+        $harness->clock->travel('+61 seconds');
+        $challenge->verify('000000');
+
+        expect($challenge->isPending())->toBeFalse();
+    });
+
+    it('clears the failure count after a correct code', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+        $challenge->verify($harness->currentCode());
+        $harness->authManager()->logout();
+        $harness->clock->travel('+30 seconds');
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+
+        expect($challenge->isPending())->toBeTrue();
+    });
+
+    it('accepts codes again once the lockout has passed', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+        $harness->clock->travel('+901 seconds');
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+        expect($challenge->verify($harness->currentCode()))->toBeTrue()
+            ->and($harness->authManager()->check())->toBeTrue();
+    });
+
+    it('doubles the lockout for each further lockout up to the configured maximum', function (): void {
+        $harness = lockoutHarness(['authentication-two-factor.lockout.max_lockout_seconds' => 2000]);
+        $challenge = $harness->challenge();
+        $durations = [];
+
+        foreach ([901, 1801, 2001] as $wait) {
+            $harness->authManager()->attempt(['email' => 'ada@example.com']);
+            $challenge->verify('000000');
+            $challenge->verify('000000');
+            $challenge->verify('000000');
+            $harness->authManager()->attempt(['email' => 'ada@example.com']);
+
+            try {
+                $challenge->verify('000000');
+            } catch (TooManyTwoFactorAttemptsException $exception) {
+                $durations[] = $exception->getRetryAfter();
+            }
+
+            $harness->clock->travel("+$wait seconds");
+        }
+
+        expect($durations)->toBe([900, 1800, 2000]);
+    });
+
+    it('dispatches TwoFactorLockedOutEvent with the lockout duration when it locks out', function (): void {
+        $harness = lockoutHarness();
+        $challenge = $harness->challenge();
+        $harness->authManager()->attempt(['email' => 'ada@example.com']);
+        $challenge->verify('000000');
+        $challenge->verify('000000');
+
+        expect($harness->events->dispatched(TwoFactorLockedOutEvent::class))->toBeEmpty();
+
+        $challenge->verify('000000');
+
+        $lockedOut = $harness->events->dispatched(TwoFactorLockedOutEvent::class);
+        expect($lockedOut)->toHaveCount(1)
+            ->and($lockedOut[0]->user)->toBe($harness->user)
+            ->and($lockedOut[0]->guard)->toBe('web')
+            ->and($lockedOut[0]->lockoutSeconds)->toBe(900)
+            ->and($lockedOut[0]->getLockoutSeconds())->toBe(900)
+            ->and($harness->events->dispatched(TwoFactorChallengeFailedEvent::class))->toHaveCount(3);
     });
 });

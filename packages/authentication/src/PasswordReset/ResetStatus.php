@@ -9,9 +9,9 @@ enum ResetStatus: string
     /** The password was changed and the token used up. */
     case PasswordReset = 'password_reset';
 
-    /** The token is wrong, already used, or older than authentication.password_reset.expire_seconds. */
+    /**
+     * The token is wrong, already used, or older than authentication.password_reset.expire_seconds,
+     * or no user matches the credentials.
+     */
     case InvalidToken = 'invalid_token';
-
-    /** No user matches the credentials. */
-    case InvalidUser = 'invalid_user';
 }

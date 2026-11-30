@@ -200,7 +200,20 @@ public function update(
 
 ### Revoking Tokens
 
-Revoke a single token by its database ID:
+For a user-facing "revoke my token" endpoint, use `revokeTokenFor()`. It revokes the token only when it belongs to the given user and returns `false` (revoking nothing and dispatching no event) when the token is someone else's or does not exist:
+
+```php
+$revoked = $this->tokenManager->revokeTokenFor(
+    user: $user,
+    tokenId: (int) $tokenId,
+);
+
+if (!$revoked) {
+    return new Response('Not found', 404);
+}
+```
+
+`revokeToken()` revokes any token by its database ID, whoever owns it. Use it only for administrative code; passing it an id from a request lets a user revoke other users' tokens.
 
 ```php
 $this->tokenManager->revokeToken(
@@ -223,7 +236,7 @@ The package dispatches token lifecycle [events](/docs/packages/events/) through 
 | Event | Dispatched by | Properties |
 |---|---|---|
 | `TokenCreatedEvent` | `TokenManager::createToken()` | `user`, `tokenId`, `name`, `abilities`, `expiresAt` (`?DateTimeImmutable`: the stored expiry, including the configured default) |
-| `TokenRevokedEvent` | `TokenManager::revokeToken()` | `tokenId` |
+| `TokenRevokedEvent` | `TokenManager::revokeToken()`, `TokenManager::revokeTokenFor()` (when it revokes) | `tokenId` |
 | `AllTokensRevokedEvent` | `TokenManager::revokeAllTokens()` | `user` |
 | `TokenAuthenticationFailedEvent` | `TokenGuard`, when a request presents an unknown, revoked or expired token | `guard`, `reason` (`TokenFailureReason::Invalid` or `::Expired`), `tokenId` (expired tokens only), `ipAddress` |
 
@@ -303,7 +316,11 @@ public function createToken(
     array $abilities = [],
     ?DateTimeInterface $expiresAt = null,
 ): NewAccessToken;
-public function revokeToken(int $tokenId): void;
+public function revokeToken(int $tokenId): void; // any token, for administrative use
+public function revokeTokenFor(
+    AuthenticatableInterface $user,
+    int $tokenId,
+): bool; // only the user's own token; false otherwise
 public function revokeAllTokens(AuthenticatableInterface $user): void;
 ```
 

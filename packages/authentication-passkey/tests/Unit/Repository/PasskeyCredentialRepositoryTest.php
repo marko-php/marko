@@ -6,6 +6,10 @@ use Marko\AuthenticationPasskey\Contracts\PasskeyCredentialRepositoryInterface;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Repository\PasskeyCredentialRepository;
 use Marko\AuthenticationPasskey\Tests\Fixtures\PasskeyHarness;
+use Marko\AuthenticationPasskey\Tests\Fixtures\ReplicaPasskeyConnection;
+use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Testing\Fake\FakeClock;
 
 function passkeyEntity(
     string $credentialId,
@@ -33,7 +37,8 @@ beforeEach(function (): void {
 it('is the module binding for the repository interface', function (): void {
     $module = require dirname(__DIR__, 3) . '/module.php';
 
-    expect($module['bindings'][PasskeyCredentialRepositoryInterface::class])->toBe(PasskeyCredentialRepository::class)
+    expect($module['bindings'][PasskeyCredentialRepositoryInterface::class])
+        ->toBe(PasskeyCredentialRepository::class)
         ->and($this->repository)->toBeInstanceOf(PasskeyCredentialRepositoryInterface::class);
 });
 
@@ -74,5 +79,69 @@ it('updates and deletes a passkey', function (): void {
 
     $this->repository->delete($passkey);
 
-    expect($this->harness->connection->rows())->toBe([]);
+    expect($this->harness->connection->rows())->toBeEmpty();
+});
+
+function replicaPasskeyRepository(
+    ReplicaPasskeyConnection $connection,
+): PasskeyCredentialRepository {
+    $metadataFactory = new EntityMetadataFactory();
+
+    return new PasskeyCredentialRepository(
+        connection: $connection,
+        metadataFactory: $metadataFactory,
+        hydrator: new EntityHydrator($metadataFactory),
+        clock: new FakeClock('2026-06-01 12:00:00'),
+    );
+}
+
+it('looks up a credential on the primary when the connection splits reads', function (): void {
+    $connection = new ReplicaPasskeyConnection();
+    $repository = replicaPasskeyRepository($connection);
+    $repository->save(passkeyEntity('abc'));
+
+    expect($repository->findByCredentialId('abc')?->credentialId)->toBe('abc')
+        ->and($connection->primaryReads)->toBe(1);
+});
+
+it('does not return a passkey that only a stale replica still has', function (): void {
+    $connection = new ReplicaPasskeyConnection();
+    $metadataFactory = new EntityMetadataFactory();
+    new PasskeyCredentialRepository(
+        connection: $connection->replica,
+        metadataFactory: $metadataFactory,
+        hydrator: new EntityHydrator($metadataFactory),
+        clock: new FakeClock('2026-06-01 12:00:00'),
+    )->save(passkeyEntity('deleted'));
+
+    expect($connection->replica->rows())->toHaveCount(1)
+        ->and(replicaPasskeyRepository($connection)->findByCredentialId('deleted'))->toBeNull();
+});
+
+it('records a use only when the stored sign count is unchanged', function (): void {
+    $passkey = passkeyEntity('abc');
+    $this->repository->save($passkey);
+    $this->harness->connection->execute('UPDATE passkey_credentials SET sign_count = 8 WHERE id = 1');
+    $passkey->signCount = 4;
+    $passkey->lastUsedAt = new DateTimeImmutable('2026-06-02 08:30:00');
+
+    expect($this->repository->recordUse($passkey, 3))->toBeFalse()
+        ->and($this->harness->connection->rows()[0]['sign_count'])->toBe(8)
+        ->and($this->harness->connection->rows()[0]['last_used_at'])->toBeNull();
+
+    $passkey->signCount = 9;
+
+    expect($this->repository->recordUse($passkey, 8))->toBeTrue()
+        ->and($this->harness->connection->rows()[0]['sign_count'])->toBe(9)
+        ->and($this->harness->connection->rows()[0]['last_used_at'])->toBe('2026-06-02 08:30:00');
+});
+
+it('reports a counter-less passkey use as recorded even when no row changed', function (): void {
+    $passkey = passkeyEntity('abc');
+    $passkey->signCount = 0;
+    $this->repository->save($passkey);
+    $passkey->lastUsedAt = new DateTimeImmutable('2026-06-02 08:30:00');
+
+    expect($this->repository->recordUse($passkey, 7))->toBeTrue()
+        ->and($this->harness->connection->rows()[0]['last_used_at'])->toBeNull();
 });

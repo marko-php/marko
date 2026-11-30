@@ -15,7 +15,7 @@ readonly class Cacheable
      * @param array<string> $tags
      * @param int $ttl Seconds to cache the page; 0 falls back to page-cache.default_ttl
      * @param class-string<CacheTagProviderInterface>|null $provider
-     * @param array<string> $query Query parameter names that vary the cached page; all others are ignored
+     * @param array<string> $query Query parameter names that vary the cached page; a request carrying any other parameter bypasses the cache
      *
      * @throws PageCacheException
      */
