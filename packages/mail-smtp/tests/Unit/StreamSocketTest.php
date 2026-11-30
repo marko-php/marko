@@ -187,3 +187,111 @@ it('reads the server greeting over a real loopback connection', function (): voi
     fclose($peer);
     fclose($server);
 });
+
+it('throws and closes the socket when a reply has too many continuation lines', function (): void {
+    $socket = new TestableStreamSocket();
+    $mem = fopen('php://memory', 'r+');
+    fwrite($mem, str_repeat("250-x\r\n", 101));
+    rewind($mem);
+    $socket->injectStream($mem);
+
+    expect(fn (): string => $socket->read())->toThrow(TransportException::class)
+        ->and($socket->connected)->toBeFalse();
+});
+
+it('throws and closes the socket when a reply line is too long', function (): void {
+    $socket = new TestableStreamSocket();
+    $mem = fopen('php://memory', 'r+');
+    fwrite($mem, '250 ' . str_repeat('a', 2000) . "\r\n");
+    rewind($mem);
+    $socket->injectStream($mem);
+
+    expect(fn (): string => $socket->read())->toThrow(TransportException::class)
+        ->and($socket->connected)->toBeFalse();
+});
+
+it('accepts a reply of exactly the maximum number of lines', function (): void {
+    $socket = new TestableStreamSocket();
+    $mem = fopen('php://memory', 'r+');
+    fwrite($mem, str_repeat("250-x\r\n", 99) . "250 end\r\n");
+    rewind($mem);
+    $socket->injectStream($mem);
+
+    expect($socket->read())->toEndWith('250 end')
+        ->and($socket->connected)->toBeTrue();
+});
+
+it('accepts a reply line of exactly the maximum length', function (): void {
+    $socket = new TestableStreamSocket();
+    $mem = fopen('php://memory', 'r+');
+    fwrite($mem, '250 ' . str_repeat('a', 994) . "\r\n");
+    rewind($mem);
+    $socket->injectStream($mem);
+
+    expect($socket->read())->toHaveLength(998)
+        ->and($socket->connected)->toBeTrue();
+});
+
+it('throws when the server stalls in the middle of a reply line', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    $previousTimeout = ini_set('default_socket_timeout', '5');
+    $socket = new StreamSocket();
+    $peer = null;
+
+    try {
+        $socket->connect('127.0.0.1', (int) $port, null, 1);
+        $peer = stream_socket_accept($server, 5);
+        fwrite($peer, '250 ok');
+
+        expect(fn (): string => $socket->read())->toThrow(TransportException::class)
+            ->and($socket->connected)->toBeFalse();
+    } finally {
+        ini_set('default_socket_timeout', (string) $previousTimeout);
+        $socket->close();
+
+        if (is_resource($peer)) {
+            fclose($peer);
+        }
+
+        fclose($server);
+    }
+});
+
+it('throws and closes the socket when the server does not reply within the timeout', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    // A socket takes its default timeout when it opens, so a stall that only
+    // honoured the ini would take 5s; the configured 1s must win
+    $previousTimeout = ini_set('default_socket_timeout', '5');
+    $socket = new StreamSocket();
+    $peer = null;
+
+    try {
+        $socket->connect('127.0.0.1', (int) $port, null, 1);
+        $peer = stream_socket_accept($server, 5);
+
+        $started = microtime(true);
+
+        try {
+            $socket->read();
+            $this->fail('Expected TransportException');
+        } catch (TransportException) {
+            $elapsed = microtime(true) - $started;
+        }
+
+        expect($socket->connected)->toBeFalse()
+            ->and($elapsed)->toBeLessThan(3.0);
+    } finally {
+        ini_set('default_socket_timeout', (string) $previousTimeout);
+        $socket->close();
+
+        if (is_resource($peer)) {
+            fclose($peer);
+        }
+
+        fclose($server);
+    }
+});

@@ -4,8 +4,20 @@ declare(strict_types=1);
 
 namespace Marko\Env;
 
+use Marko\Env\Exceptions\EnvException;
+
 class EnvLoader
 {
+    /**
+     * Under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` is
+     * exposed as the environment-style variable HTTP_FOO_BAR, so a client could
+     * set it. Such names are never mirrored, and a .env line defining one
+     * throws. marko/env cannot depend on marko/core, so this repeats
+     * Marko\Core\Environment\EnvironmentVariables::REQUEST_HEADER_PREFIX; keep
+     * both in step with EnvironmentVariables::isRequestHeaderName().
+     */
+    private const string REQUEST_HEADER_PREFIX = 'HTTP_';
+
     /**
      * Load environment variables from a .env file.
      *
@@ -18,6 +30,8 @@ class EnvLoader
      *
      * System environment variables take precedence over .env values,
      * allowing production deployments to override via system env vars.
+     *
+     * @throws EnvException When a .env line defines an HTTP_ prefixed name
      */
     public function load(
         string $path,
@@ -36,8 +50,8 @@ class EnvLoader
             return;
         }
 
-        foreach ($lines as $line) {
-            $this->processLine($line);
+        foreach ($lines as $index => $line) {
+            $this->processLine($line, $file, $index + 1);
         }
     }
 
@@ -47,12 +61,21 @@ class EnvLoader
     private function mirrorRealEnvironment(): void
     {
         foreach (getenv() as $name => $value) {
+            if (str_starts_with((string) $name, self::REQUEST_HEADER_PREFIX)) {
+                continue;
+            }
+
             $_ENV[$name] ??= $value;
         }
     }
 
+    /**
+     * @throws EnvException
+     */
     private function processLine(
         string $line,
+        string $file,
+        int $lineNumber,
     ): void {
         $trimmed = trim($line);
 
@@ -73,6 +96,11 @@ class EnvLoader
         // Skip empty names
         if ($name === '') {
             return;
+        }
+
+        // Fail on names a request header could set
+        if (str_starts_with($name, self::REQUEST_HEADER_PREFIX)) {
+            throw EnvException::reservedRequestHeaderName($name, $file, $lineNumber);
         }
 
         // Remove surrounding quotes if present

@@ -5,6 +5,46 @@ declare(strict_types=1);
 $workflowPath = dirname(__DIR__) . '/.github/workflows/split.yml';
 $workflowContent = file_exists($workflowPath) ? file_get_contents($workflowPath) : '';
 
+$jobSection = function (string $job) use ($workflowContent): string {
+    $start = strpos($workflowContent, "\n  $job:\n");
+    expect($start)->not->toBeFalse();
+
+    $end = preg_match('/\n  [a-z-]+:\n/', $workflowContent, $match, PREG_OFFSET_CAPTURE, $start + 1)
+        ? $match[0][1]
+        : strlen($workflowContent);
+
+    return substr($workflowContent, $start, $end - $start);
+};
+
+$runScripts = function () use ($workflowContent): array {
+    preg_match_all(
+        '/^( *)(?:- )?run: (\|[-+]?)?(.*)$/m',
+        $workflowContent,
+        $matches,
+        PREG_SET_ORDER | PREG_OFFSET_CAPTURE,
+    );
+
+    return array_map(function (array $match) use ($workflowContent): string {
+        if ($match[2][0] === '') {
+            return $match[3][0];
+        }
+
+        $rest = substr($workflowContent, $match[0][1] + strlen($match[0][0]));
+        $indent = strlen($match[1][0]);
+        preg_match('/\A(?:\n(?: {' . ($indent + 1) . ',}.*)?)*/', $rest, $block);
+
+        return $block[0];
+    }, $matches);
+};
+
+$stepContaining = function (string $section, string $needle): string {
+    $steps = preg_split('/\n(?=      - )/', $section);
+    $found = array_values(array_filter($steps, fn (string $step): bool => str_contains($step, $needle)));
+    expect($found)->toHaveCount(1);
+
+    return $found[0];
+};
+
 it('creates a split workflow at .github/workflows/split.yml', function () use ($workflowPath): void {
     expect(file_exists($workflowPath))->toBeTrue();
 });
@@ -23,7 +63,7 @@ it('dynamically discovers packages from the packages directory', function () use
 
 it('splits each package subdirectory to its own repository', function () use ($workflowContent): void {
     expect($workflowContent)->toContain('splitsh-lite')
-        ->toContain('packages/${{ matrix.package }}');
+        ->toContain('packages/${PACKAGE}');
 });
 
 it('tags each split repository with the same version tag on tag push', function () use ($workflowContent): void {
@@ -40,9 +80,12 @@ it('uses MARKO_BUILD_PAT secret for authentication', function () use ($workflowC
         ->toContain('MARKO_BUILD_PAT');
 });
 
-it('configures the target organization as an environment variable for easy changes', function () use ($workflowContent): void {
-    expect($workflowContent)->toContain('SPLIT_ORG: marko-php');
-});
+it(
+    'configures the target organization as an environment variable for easy changes',
+    function () use ($workflowContent): void {
+        expect($workflowContent)->toContain('SPLIT_ORG: marko-php');
+    },
+);
 
 it('retries the Packagist update on transient upstream failures', function () use ($workflowContent): void {
     // All 92 split jobs POST to Packagist within the same second, so a release
@@ -55,28 +98,84 @@ it('treats 5xx, 429, and curl transport errors as retryable', function () use ($
     expect($workflowContent)->toContain('000|429|5??)');
 });
 
-it('backs off between Packagist retries with jitter so they do not re-collide', function () use ($workflowContent): void {
-    // Every job fails at the same instant, so a fixed backoff would just line
-    // the retries up again on the same second.
-    expect($workflowContent)->toContain('RANDOM')
-        ->toContain('sleep "$delay"');
-});
+it(
+    'backs off between Packagist retries with jitter so they do not re-collide',
+    function () use ($workflowContent): void {
+        // Every job fails at the same instant, so a fixed backoff would just line
+        // the retries up again on the same second.
+        expect($workflowContent)->toContain('RANDOM')
+            ->toContain('sleep "$delay"');
+    },
+);
 
 it('still self-heals an unregistered package via create-package on 404', function () use ($workflowContent): void {
     expect($workflowContent)->toContain('api/create-package')
         ->toContain('"$HTTP" == "404"');
 });
 
-it('fails the job on any non-2xx Packagist response once retries are exhausted', function () use ($workflowContent): void {
-    // Retrying means the curl can no longer abort the step itself, so a
-    // transport failure arrives here as 000 — numerically zero, and waved
-    // through by a `-ge 400` test as if it had succeeded.
-    expect($workflowContent)->toContain('2??)')
-        ->toContain('exit 1');
-});
+it(
+    'fails the job on any non-2xx Packagist response once retries are exhausted',
+    function () use ($workflowContent): void {
+        // Retrying means the curl can no longer abort the step itself, so a
+        // transport failure arrives here as 000 — numerically zero, and waved
+        // through by a `-ge 400` test as if it had succeeded.
+        expect($workflowContent)->toContain('2??)')
+            ->toContain('exit 1');
+    },
+);
 
 it('clears the response file between attempts', function () use ($workflowContent): void {
     // curl leaves it untouched when it cannot connect, which otherwise reports
     // the previous attempt's body as though it belonged to this one.
     expect($workflowContent)->toContain(': > "$RESP_FILE"');
 });
+
+it('never interpolates an expression inside a run script', function () use ($runScripts): void {
+    $scripts = $runScripts();
+
+    expect(implode("\n", $scripts))->toContain('splitsh-lite --prefix')
+        ->toContain('update_with_retry')
+        ->and(array_filter($scripts, fn (string $script): bool => str_contains($script, '${{')))->toBeEmpty();
+});
+
+it('passes the package name to scripts through the split job env', function () use ($jobSection): void {
+    $job = $jobSection('split');
+    $env = substr($job, 0, strpos($job, "    steps:\n"));
+
+    expect($env)->toContain("\n    env:\n")
+        ->toContain("\n      PACKAGE: \${{ matrix.package }}\n");
+});
+
+it(
+    'rejects package directory names with unexpected characters before any step holds the token',
+    function () use ($jobSection): void {
+        $setup = $jobSection('setup');
+        $validation = strpos($setup, '^[a-z0-9-]+$');
+
+        expect($validation)->toBeInt()
+            ->and(strpos($setup, 'actions/checkout'))->toBeLessThan($validation)
+            ->and($validation)->toBeLessThan(strpos($setup, 'create-split-repos.sh'))
+            ->and($validation)->toBeLessThan(strpos($setup, 'secrets.MARKO_BUILD_PAT'));
+    },
+);
+
+it('limits the split workflow token to read access', function () use ($workflowContent): void {
+    $header = substr($workflowContent, 0, strpos($workflowContent, "\njobs:\n"));
+
+    expect($workflowContent)->toContain('name: Split Packages')
+        ->and($header)->toContain("\npermissions:\n  contents: read\n");
+});
+
+it(
+    'verifies the splitsh-lite download against a pinned sha256 before extracting it',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
+
+        expect(preg_match('/SPLITSH_LITE_SHA256: [0-9a-f]{64}\n/', $step))->toBe(1)
+            ->and($step)->toContain('curl -fsSL')
+            ->toContain(' -o ')
+            ->not->toMatch('/\|\s*tar/')
+            ->and(strpos($step, 'sha256sum -c'))->toBeInt()
+            ->and(strpos($step, 'sha256sum -c'))->toBeLessThan(strpos($step, 'tar x'));
+    },
+);

@@ -29,6 +29,39 @@ class TransportException extends MailException
         );
     }
 
+    public static function readTimedOut(
+        string $host,
+        int $timeout,
+    ): self {
+        return new self(
+            message: 'Timed out waiting for the mail server to reply.',
+            context: "No complete reply from $host within $timeout seconds",
+            suggestion: 'Check that the server is reachable, or raise mail.smtp.timeout if it is slow to answer.',
+        );
+    }
+
+    public static function replyTooLong(
+        string $host,
+        int $limit,
+    ): self {
+        return new self(
+            message: 'Mail server reply line is too long.',
+            context: "$host sent a reply line longer than $limit bytes",
+            suggestion: 'Check that the host and port point at a real SMTP server.',
+        );
+    }
+
+    public static function tooManyReplyLines(
+        string $host,
+        int $limit,
+    ): self {
+        return new self(
+            message: 'Mail server reply has too many lines.',
+            context: "$host sent more than $limit lines in a single reply",
+            suggestion: 'Check that the host and port point at a real SMTP server.',
+        );
+    }
+
     private static function withReason(
         string $context,
         ?string $reason,
@@ -56,6 +89,16 @@ class TransportException extends MailException
             message: 'Unexpected SMTP response.',
             context: "Server responded with code $code: $response",
             suggestion: 'Check the recipient address and server error message for details.',
+        );
+    }
+
+    public static function unknownAuthMode(
+        string $mode,
+    ): self {
+        return new self(
+            message: "Unknown SMTP auth mode '$mode'.",
+            context: 'Refusing to continue without authenticating',
+            suggestion: 'Use login or plain as the SMTP auth mode.',
         );
     }
 

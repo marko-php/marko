@@ -201,3 +201,23 @@ it('does not issue STARTTLS when encryption is "ssl" (implicit TLS from connect)
 
     expect($socket->written)->not->toContain("STARTTLS\r\n");
 });
+
+it('passes the configured timeout from SmtpConfig to the socket', function (): void {
+    $socket = Helpers::createMockSocket([
+        '220 smtp.example.com ESMTP ready',
+        "250-smtp.example.com\r\n250 AUTH LOGIN PLAIN",
+    ]);
+
+    $smtpConfig = Helpers::createSmtpConfig([
+        'host' => 'smtp.example.com',
+        'port' => 465,
+        'encryption' => 'ssl',
+        'timeout' => 7,
+        'auth_mode' => 'login',
+    ]);
+
+    $factory = new SmtpMailerFactory($smtpConfig, $socket);
+    $factory->create();
+
+    expect($socket->timeout)->toBe(7);
+});

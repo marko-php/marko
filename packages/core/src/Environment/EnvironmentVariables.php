@@ -22,11 +22,29 @@ use Marko\Core\Exceptions\EnvironmentException;
  */
 class EnvironmentVariables
 {
+    /**
+     * Under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` is
+     * exposed as the environment-style variable HTTP_FOO_BAR, so a client could
+     * set any such name by sending the request. These names are never read.
+     */
+    public const string REQUEST_HEADER_PREFIX = 'HTTP_';
+
     /** @var array<string, true>|null Names read since startRecording(), or null when not recording */
     private static ?array $recordedNames = null;
 
     /**
-     * The raw value, or null when the variable is unset. Recorded while recording.
+     * Whether the name is one a request header can set. Case-sensitive, because
+     * SAPIs upper-case header names.
+     */
+    public static function isRequestHeaderName(
+        string $name,
+    ): bool {
+        return str_starts_with($name, self::REQUEST_HEADER_PREFIX);
+    }
+
+    /**
+     * The raw value, or null when the variable is unset or its name starts with
+     * HTTP_ (see REQUEST_HEADER_PREFIX). Recorded while recording.
      */
     public static function read(
         string $name,
@@ -105,9 +123,17 @@ class EnvironmentVariables
         return $hashes;
     }
 
+    /**
+     * HTTP_ names resolve as unset whatever the environment holds (see
+     * REQUEST_HEADER_PREFIX), so read() and valueHashes() both ignore them.
+     */
     private static function lookup(
         string $name,
     ): ?string {
+        if (self::isRequestHeaderName($name)) {
+            return null;
+        }
+
         if (
             array_key_exists($name, $_ENV)
             && is_scalar($_ENV[$name])

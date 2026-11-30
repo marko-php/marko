@@ -9,6 +9,9 @@ concurrency:
   group: split-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+permissions:
+  contents: read
+
 env:
   SPLIT_ORG: marko-php
 
@@ -19,6 +22,15 @@ jobs:
       packages: ${{ steps.list.outputs.packages }}
     steps:
       - uses: actions/checkout@v7
+      - name: Validate package names
+        run: |
+          for dir in packages/*/; do
+            name=$(basename "$dir")
+            if [[ ! "$name" =~ ^[a-z0-9-]+$ ]]; then
+              echo "::error::Invalid package directory name '${name}': only lowercase letters, digits and hyphens are allowed"
+              exit 1
+            fi
+          done
       - name: Create missing split repos
         env:
           GH_TOKEN: ${{ secrets.MARKO_BUILD_PAT }}
@@ -36,6 +48,8 @@ jobs:
       matrix:
         package: ${{ fromJson(needs.setup.outputs.packages) }}
       fail-fast: false
+    env:
+      PACKAGE: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,16 +62,23 @@ jobs:
           git config --global user.name "GitHub Action"
 
       - name: Install splitsh-lite
+        env:
+          # SHA-256 of lite_linux_amd64.tar.gz from the splitsh/lite v1.0.1 release.
+          # Computed with `shasum -a 256` on the asset fetched by `gh release download`
+          # (the GitHub API exposes no digest for this old release).
+          SPLITSH_LITE_SHA256: 2539301ce5e21d0ca44b689d0dd2c1b20d9f9e996c1fe6c462afb8af4e7141cc
         run: |
-          curl -sL https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz | tar xz
+          curl -fsSL -o lite_linux_amd64.tar.gz https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz
+          echo "${SPLITSH_LITE_SHA256}  lite_linux_amd64.tar.gz" | sha256sum -c -
+          tar xzf lite_linux_amd64.tar.gz
           sudo mv splitsh-lite /usr/local/bin/splitsh-lite
 
       - name: Split and push
         env:
           MARKO_BUILD_PAT: ${{ secrets.MARKO_BUILD_PAT }}
         run: |
-          REPO="https://x-access-token:${MARKO_BUILD_PAT}@github.com/${SPLIT_ORG}/marko-${{ matrix.package }}.git"
-          SHA=$(splitsh-lite --prefix="packages/${{ matrix.package }}")
+          REPO="https://x-access-token:${MARKO_BUILD_PAT}@github.com/${SPLIT_ORG}/marko-${PACKAGE}.git"
+          SHA=$(splitsh-lite --prefix="packages/${PACKAGE}")
 
           # During a release, release.sh pushes main, the tag, and develop in
           # quick succession, so the main-run and tag-run race to push the same
@@ -89,7 +110,7 @@ jobs:
         env:
           PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
         run: |
-          PKG_URL="https://github.com/${SPLIT_ORG}/marko-${{ matrix.package }}"
+          PKG_URL="https://github.com/${SPLIT_ORG}/marko-${PACKAGE}"
           RESP_FILE=/tmp/packagist_resp
 
           # Every package in the matrix reaches this step within the same second,
@@ -151,7 +172,7 @@ jobs:
           update_with_retry
 
           if [[ "$HTTP" == "404" ]]; then
-            echo "marko/${{ matrix.package }} not registered on Packagist — registering now..."
+            echo "marko/${PACKAGE} not registered on Packagist — registering now..."
             curl -sf -X POST \
               "https://packagist.org/api/create-package?username=markshust&apiToken=${PACKAGIST_TOKEN}" \
               -H "Content-Type: application/json" \
@@ -167,7 +188,7 @@ jobs:
           # stale behind a green job.
           case "$HTTP" in
             2??)
-              echo "marko/${{ matrix.package }} updated on Packagist (HTTP ${HTTP})"
+              echo "marko/${PACKAGE} updated on Packagist (HTTP ${HTTP})"
               ;;
             *)
               echo "Packagist update failed with HTTP ${HTTP} after 5 attempts:"

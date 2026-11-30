@@ -27,7 +27,7 @@ readonly class SmtpMailerFactory
         $encryption = $this->smtpConfig->encryption();
         $hostname = gethostname();
 
-        $transport->connect($host, $port, $encryption);
+        $transport->connect($host, $port, $encryption, $this->smtpConfig->timeout());
         $transport->ehlo($hostname);
 
         if ($encryption === 'tls') {
