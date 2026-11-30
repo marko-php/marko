@@ -1129,8 +1129,7 @@ class PIT_PingPlugin
 
     /** @noinspection PhpUnused - Invoked via reflection */
     public function ping(
-        #[Subject]
-        ?object $subject = null,
+        #[Subject] ?object $subject = null,
     ): null {
         self::$subject = $subject;
 
