@@ -13,6 +13,7 @@ return [
     'route' => [
         'open' => Env::bool('DEBUGBAR_ROUTE_OPEN', false),
         'allowed_ips' => ['127.0.0.1', '::1'],
+        'allowed_hosts' => ['*.localhost'],
         'trusted_proxies' => [],
     ],
     'storage' => [
@@ -53,8 +54,11 @@ return [
             ],
         ],
         'database' => [
-            'with_bindings' => Env::bool('DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS', true),
+            'with_bindings' => Env::bool('DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS', false),
             'slow_threshold_ms' => Env::int('DEBUGBAR_OPTIONS_DATABASE_SLOW_THRESHOLD_MS', 100, min: 0),
+        ],
+        'response' => [
+            'preview' => Env::bool('DEBUGBAR_OPTIONS_RESPONSE_PREVIEW', false),
         ],
     ],
 ];
