@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Env\EnvLoader;
+use Marko\Env\Exceptions\EnvException;
 
 beforeEach(function () {
     // Store original env state
@@ -18,7 +19,22 @@ afterEach(function () {
     $_ENV = $this->originalEnv;
 
     // Clean up any env vars we set via putenv
-    foreach (['TEST_VAR', 'QUOTED_VAR', 'SINGLE_QUOTED', 'SPACED_VAR', 'EMPTY_VAR', 'EXISTING_VAR', 'APP_ENV', 'DB_HOST', 'DB_PORT', 'REAL_ENV_VAR', 'HTTP_MARKO_ENV_LOADER_TEST', 'MARKO_ENV_LOADER_TEST_SAFE'] as $var) {
+    $vars = [
+        'TEST_VAR',
+        'QUOTED_VAR',
+        'SINGLE_QUOTED',
+        'SPACED_VAR',
+        'EMPTY_VAR',
+        'EXISTING_VAR',
+        'APP_ENV',
+        'DB_HOST',
+        'DB_PORT',
+        'REAL_ENV_VAR',
+        'HTTP_MARKO_ENV_LOADER_TEST',
+        'MARKO_ENV_LOADER_TEST_SAFE',
+    ];
+
+    foreach ($vars as $var) {
         putenv($var);
     }
 
@@ -210,15 +226,39 @@ it('does not mirror HTTP_ prefixed variables from the real environment into $_EN
     expect($_ENV)->not->toHaveKey('HTTP_MARKO_ENV_LOADER_TEST');
 });
 
-it('skips an env file line that defines an HTTP_ prefixed name', function () {
-    putenv('HTTP_MARKO_ENV_LOADER_TEST');
-    unset($_ENV['HTTP_MARKO_ENV_LOADER_TEST']);
+it('throws when a .env line defines an HTTP_ variable', function () {
     file_put_contents($this->tempDir . '/.env', "HTTP_MARKO_ENV_LOADER_TEST=1\nMARKO_ENV_LOADER_TEST_SAFE=ok");
+
+    $loader = new EnvLoader();
+
+    expect(fn () => $loader->load($this->tempDir))->toThrow(EnvException::class);
+});
+
+it('names the variable and suggests a rename in the HTTP_ variable error', function () {
+    file_put_contents($this->tempDir . '/.env', "TEST_VAR=hello\nHTTP_MARKO_ENV_LOADER_TEST=1");
+
+    $loader = new EnvLoader();
+
+    try {
+        $loader->load($this->tempDir);
+        $exception = null;
+    } catch (EnvException $exception) {
+    }
+
+    expect($exception)->toBeInstanceOf(EnvException::class)
+        ->and($exception->getMessage())->toContain('HTTP_MARKO_ENV_LOADER_TEST')
+        ->and($exception->getContext())->toContain('line 2')
+        ->and($exception->getSuggestion())
+        ->toContain('Rename')
+        ->toContain('HTTP_');
+});
+
+it('still loads other variables from a .env file without HTTP_ names', function () {
+    file_put_contents($this->tempDir . '/.env', "MARKO_ENV_LOADER_TEST_SAFE=ok\nTEST_VAR=hello");
 
     $loader = new EnvLoader();
     $loader->load($this->tempDir);
 
-    expect($_ENV)->not->toHaveKey('HTTP_MARKO_ENV_LOADER_TEST')
-        ->and(getenv('HTTP_MARKO_ENV_LOADER_TEST'))->toBeFalse()
-        ->and($_ENV['MARKO_ENV_LOADER_TEST_SAFE'])->toBe('ok');
+    expect($_ENV['MARKO_ENV_LOADER_TEST_SAFE'])->toBe('ok')
+        ->and($_ENV['TEST_VAR'])->toBe('hello');
 });

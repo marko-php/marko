@@ -34,7 +34,7 @@ Before reading `.env`, the loader copies every real environment variable (everyt
 
 PHP only fills `$_ENV` itself when the `variables_order` ini setting contains `E`, and the `php.ini-production` default (`GPCS`) does not. Without mirroring, a config file such as `'host' => $_ENV['DB_HOST'] ?? 'localhost'` would silently fall back to its default in a typical container deployment. With mirroring, `$_ENV` and `getenv()` agree no matter how PHP is configured, so config files can safely read `$_ENV`, which is where [`Marko\Config\Env`](/docs/packages/config/#environment-variables) looks first.
 
-Names starting with `HTTP_` are not mirrored, and `.env` lines that define them are skipped. Under CGI, PHP-FPM and mod_php a request header is exposed to PHP as `HTTP_*`, so a client could otherwise set those "environment variables". `Env` rejects such names too; rename the variable.
+Names starting with `HTTP_` are not mirrored, and a `.env` line that defines one throws an `EnvException` naming the variable and the line. Under CGI, PHP-FPM and mod_php a request header is exposed to PHP as `HTTP_*`, so a client could otherwise set those "environment variables". Rename the variable.
 
 ### .env File Format
 
@@ -155,4 +155,4 @@ Search your config files for `env(` rather than relying on the error. If an upgr
 public function load(string $path): void;
 ```
 
-Mirrors real environment variables (from `getenv()`) into `$_ENV` without overwriting existing entries (skipping names that start with `HTTP_`), then loads environment variables from a `.env` file in the given directory, if one exists. Skips comments, blank lines, and lines without `=`. Removes surrounding quotes (single or double) from values. Does not overwrite existing system environment variables — real environment variables win over `.env` values.
+Mirrors real environment variables (from `getenv()`) into `$_ENV` without overwriting existing entries (skipping names that start with `HTTP_`), then loads environment variables from a `.env` file in the given directory, if one exists. Skips comments, blank lines, and lines without `=`. Throws `EnvException` when a line defines a name starting with `HTTP_`. Removes surrounding quotes (single or double) from values. Does not overwrite existing system environment variables — real environment variables win over `.env` values.
