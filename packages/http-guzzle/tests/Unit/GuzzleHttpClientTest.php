@@ -16,6 +16,7 @@ use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\Exceptions\InvalidRequestOptionException;
+use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\Guzzle\GuzzleHttpClient;
 use Marko\Http\HttpResponse;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -624,6 +625,9 @@ describe('GuzzleHttpClient resolve_to', function (): void {
         'guzzle redirects' => ['https://example.com/a', ['allow_redirects' => true], "requires 'allow_redirects' => false"],
         'curl resolve' => ['https://example.com/a', ['curl' => [CURLOPT_RESOLVE => ['x:443:1.1.1.1']]], 'CURLOPT_RESOLVE'],
         'curl connect_to' => ['https://example.com/a', ['curl' => [CURLOPT_CONNECT_TO => ['::1.1.1.1:']]], 'CURLOPT_CONNECT_TO'],
+        'curl proxy' => ['https://example.com/a', ['curl' => [CURLOPT_PROXY => 'http://proxy:8080']], 'CURLOPT_PROXY'],
+        'curl noproxy' => ['https://example.com/a', ['curl' => [CURLOPT_NOPROXY => 'example.com']], 'CURLOPT_NOPROXY'],
+        'curl pre_proxy' => ['https://example.com/a', ['curl' => [CURLOPT_PRE_PROXY => 'socks5://proxy:1080']], 'CURLOPT_PRE_PROXY'],
         'curl not an array' => ['https://example.com/a', ['curl' => 'x'], "'guzzle.curl'"],
         'relative url' => ['/a', [], 'needs an absolute http or https URL'],
         'ftp url' => ['ftp://example.com/a', [], 'needs an absolute http or https URL'],
@@ -649,6 +653,55 @@ describe('GuzzleHttpClient resolve_to', function (): void {
         }
     });
 
+    it('sends a pinned request without a proxy when a proxy environment variable is set', function (): void {
+        withEnvironment(
+            ['HTTPS_PROXY' => 'http://127.0.0.1:1', 'https_proxy' => 'http://127.0.0.1:1', 'ALL_PROXY' => 'http://127.0.0.1:1'],
+            function (): void {
+                $history = [];
+                $client = createTestableClient(new MockHandler([new Response(200)]), $history);
+
+                $client->get('https://example.com/a', ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]);
+
+                expect($history[0]['options']['proxy'])->toBe('');
+            },
+        );
+    });
+
+    it('leaves proxy handling unchanged for requests without a pin', function (): void {
+        withEnvironment(
+            ['HTTPS_PROXY' => 'http://127.0.0.1:1', 'https_proxy' => 'http://127.0.0.1:1', 'ALL_PROXY' => 'http://127.0.0.1:1'],
+            function (): void {
+                $history = [];
+                $client = createTestableClient(new MockHandler([new Response(200)]), $history);
+
+                $client->get('https://example.com/a');
+
+                expect($history[0]['options']['proxy'])->toBe(['https' => 'http://127.0.0.1:1']);
+            },
+        );
+    });
+
+    it('reaches the pinned address directly when an environment proxy points elsewhere', function (): void {
+        $server = startPinningTestServer();
+
+        try {
+            withEnvironment(
+                ['HTTP_PROXY' => 'http://127.0.0.1:1', 'http_proxy' => 'http://127.0.0.1:1'],
+                function () use ($server): void {
+                    $client = new GuzzleHttpClient(guzzleConfig());
+                    $response = $client->get("http://pinned.marko.invalid:{$server['port']}/hook", [
+                        'resolve_to' => '127.0.0.1',
+                        'allow_redirects' => false,
+                    ]);
+
+                    expect($response->statusCode())->toBe(200);
+                },
+            );
+        } finally {
+            stopLoopbackTestServer($server);
+        }
+    });
+
     it('cannot reach a name that does not resolve without resolve_to', function (): void {
         $client = new GuzzleHttpClient(guzzleConfig(connectTimeout: 5.0));
 
@@ -657,6 +710,203 @@ describe('GuzzleHttpClient resolve_to', function (): void {
     });
 });
 
+describe('GuzzleHttpClient max_response_bytes', function (): void {
+    it('forwards decode_content false to guzzle', function (): void {
+        $mock = new MockHandler([new Response(200, [], 'ok')]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://example.com/a', ['decode_content' => false]);
+
+        expect($history[0]['options']['decode_content'])->toBeFalse();
+    });
+
+    it('does not pass max_response_bytes through to guzzle', function (): void {
+        $mock = new MockHandler([new Response(200, [], 'ok')]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://example.com/a', ['max_response_bytes' => 1000]);
+
+        expect($history[0]['options'])->not->toHaveKey('max_response_bytes');
+    });
+
+    it('rejects a response whose Content-Length exceeds the maximum before reading the body', function (): void {
+        $mock = new MockHandler([new Response(200, ['Content-Length' => '5000'], 'tiny')]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(fn () => $client->get('https://example.com/a', [
+            'max_response_bytes' => 1000,
+            'http_errors' => false,
+        ]))->toThrow(ResponseTooLargeException::class);
+    });
+
+    it('throws ResponseTooLargeException when a body without Content-Length exceeds the maximum', function (): void {
+        $mock = new MockHandler([new Response(200, [], str_repeat('a', 1001))]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(fn () => $client->get('https://example.com/a', ['max_response_bytes' => 1000]))
+            ->toThrow(ResponseTooLargeException::class);
+    });
+
+    it('returns a body whose size equals the maximum unchanged', function (): void {
+        $body = str_repeat('a', 1000);
+        $mock = new MockHandler([new Response(200, ['Content-Length' => '1000'], $body)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $response = $client->get('https://example.com/a', ['max_response_bytes' => 1000]);
+
+        expect($response->body())->toBe($body);
+    });
+
+    it('applies the maximum per response when following redirects', function (): void {
+        $mock = new MockHandler([
+            new Response(302, ['Location' => 'https://example.com/b'], str_repeat('a', 600)),
+            new Response(200, [], str_repeat('b', 600)),
+        ]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $response = $client->get('https://example.com/a', [
+            'max_response_bytes' => 1000,
+            'allow_redirects' => true,
+        ]);
+
+        expect($response->body())->toBe(str_repeat('b', 600));
+    });
+
+    it('rejects escape-hatch options that would bypass max_response_bytes, before sending', function (
+        array $guzzle,
+        string $message,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(fn () => $client->get('https://example.com/a', [
+            'max_response_bytes' => 1000,
+            'guzzle' => $guzzle,
+        ]))->toThrow(InvalidRequestOptionException::class, $message)
+            ->and($history)->toBeEmpty();
+    })->with([
+        'sink' => [['sink' => '/dev/null'], "'guzzle.sink'"],
+        'on_headers' => [['on_headers' => static fn (): null => null], "'guzzle.on_headers'"],
+        'stream' => [['stream' => true], "'guzzle.stream'"],
+        'curl write function' => [['curl' => [CURLOPT_WRITEFUNCTION => static fn (): int => 0]], 'CURLOPT_WRITEFUNCTION'],
+        'curl header function' => [['curl' => [CURLOPT_HEADERFUNCTION => static fn (): int => 0]], 'CURLOPT_HEADERFUNCTION'],
+        'decode_content' => [['decode_content' => false], "'guzzle.decode_content'"],
+    ]);
+
+    it('rejects a curl write function combined with resolve_to and max_response_bytes', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(fn () => $client->get('https://example.com/a', [
+            'max_response_bytes' => 1000,
+            'resolve_to' => '93.184.215.14',
+            'allow_redirects' => false,
+            'guzzle' => ['curl' => [CURLOPT_WRITEFUNCTION => static fn (): int => 0]],
+        ]))->toThrow(InvalidRequestOptionException::class, 'CURLOPT_WRITEFUNCTION')
+            ->and($history)->toBeEmpty();
+    });
+
+    it('adds no sink or on_headers when no maximum is set', function (): void {
+        $mock = new MockHandler([new Response(200, [], 'ok')]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://example.com/a');
+
+        expect($history[0]['options'])->not->toHaveKey('on_headers')
+            ->and($history[0]['options'])->not->toHaveKey('sink');
+    });
+
+    it('reads the whole body when no maximum is set', function (): void {
+        $body = str_repeat('a', 100_000);
+        $mock = new MockHandler([new Response(200, [], $body)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect($client->get('https://example.com/a')->body())->toBe($body);
+    });
+
+    it('aborts a real transfer once the maximum is exceeded', function (): void {
+        $server = startLoopbackTestServer(<<<'PHP'
+            <?php
+            set_time_limit(0);
+            header('Content-Type: application/octet-stream');
+            $chunk = str_repeat('a', 65536);
+            for ($sent = 0; $sent < 1024; $sent++) {
+                echo $chunk;
+                flush();
+            }
+            PHP);
+
+        try {
+            $client = new GuzzleHttpClient(guzzleConfig());
+            memory_reset_peak_usage();
+            $before = memory_get_peak_usage();
+            $thrown = null;
+
+            try {
+                $client->get("http://127.0.0.1:{$server['port']}/big", ['max_response_bytes' => 65536]);
+            } catch (HttpException $exception) {
+                $thrown = $exception;
+            }
+
+            $growth = memory_get_peak_usage() - $before;
+
+            expect($thrown)->toBeInstanceOf(ResponseTooLargeException::class)
+                ->and($growth)->toBeLessThan(16 * 1024 * 1024);
+        } finally {
+            stopLoopbackTestServer($server);
+        }
+    });
+});
+
+/**
+ * Runs $callback with the given environment variables set, then restores each one.
+ * The $_SERVER copy is cleared too, because Guzzle reads it before getenv().
+ *
+ * @param array<string, string> $variables
+ */
+function withEnvironment(
+    array $variables,
+    Closure $callback,
+): void {
+    $originals = [];
+    $serverOriginals = [];
+
+    foreach (array_keys($variables) as $name) {
+        $originals[$name] = getenv($name);
+
+        if (array_key_exists($name, $_SERVER)) {
+            $serverOriginals[$name] = $_SERVER[$name];
+            unset($_SERVER[$name]);
+        }
+    }
+
+    try {
+        foreach ($variables as $name => $value) {
+            putenv("$name=$value");
+        }
+
+        $callback();
+    } finally {
+        foreach ($originals as $name => $original) {
+            putenv($original === false ? $name : "$name=$original");
+        }
+
+        foreach ($serverOriginals as $name => $original) {
+            $_SERVER[$name] = $original;
+        }
+    }
+}
+
 /**
  * Starts PHP's built-in server on a free loopback port, answering every request with its Host header.
  *
@@ -664,17 +914,36 @@ describe('GuzzleHttpClient resolve_to', function (): void {
  */
 function startPinningTestServer(): array
 {
+    return startLoopbackTestServer('<?php echo $_SERVER["HTTP_HOST"] ?? "";');
+}
+
+/**
+ * Starts PHP's built-in server on a free loopback port, routing every request to $routerCode.
+ *
+ * @return array{process: resource, port: int, router: string}
+ */
+function startLoopbackTestServer(
+    string $routerCode,
+): array {
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     $port = (int) substr((string) strrchr((string) stream_socket_get_name($socket, false), ':'), 1);
     fclose($socket);
 
-    $router = sys_get_temp_dir() . '/marko-pinning-router-' . getmypid() . '.php';
-    file_put_contents($router, '<?php echo $_SERVER["HTTP_HOST"] ?? "";');
+    $router = sys_get_temp_dir() . '/marko-loopback-router-' . bin2hex(random_bytes(8)) . '.php';
+    file_put_contents($router, $routerCode);
 
+    $environment = array_filter(
+        getenv(),
+        static fn (string $name): bool => !in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+            && !str_starts_with($name, 'PEST_PARALLEL'),
+        ARRAY_FILTER_USE_KEY,
+    );
     $process = proc_open(
         [PHP_BINARY, '-S', "127.0.0.1:$port", $router],
         [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
         $pipes,
+        null,
+        $environment,
     );
 
     // Connection attempts are refused until the server is listening; those warnings are expected.
@@ -699,5 +968,16 @@ function startPinningTestServer(): array
     proc_terminate($process);
     unlink($router);
 
-    throw new RuntimeException("The pinning test server did not start on port $port.");
+    throw new RuntimeException("The loopback test server did not start on port $port.");
+}
+
+/**
+ * @param array{process: resource, port: int, router: string} $server
+ */
+function stopLoopbackTestServer(
+    array $server,
+): void {
+    proc_terminate($server['process']);
+    proc_close($server['process']);
+    unlink($server['router']);
 }

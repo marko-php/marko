@@ -53,6 +53,7 @@ describe('Webhook package scaffolding', function (): void {
             ->and($config)->toHaveKey('allow_http')
             ->and($config['allow_http'])->toBeFalse()
             ->and($config['max_body_bytes'])->toBe(1048576)
+            ->and($config['max_response_bytes'])->toBe(65536)
             ->and($config['replay_protection'])->toBeFalse();
     });
 });

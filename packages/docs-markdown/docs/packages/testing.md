@@ -450,6 +450,7 @@ Each request is resolved in this order: the first registered stub whose pattern 
 The fake applies the same rules as a real driver:
 
 - Options are validated with `RequestOptions::validate()`, so an unknown key such as `form_param` (or the Guzzle-only `guzzle` key) throws `InvalidRequestOptionException`.
+- With `max_response_bytes`, a stubbed body longer than the limit throws `ResponseTooLargeException`.
 - A stubbed 4xx/5xx response throws `HttpException` with the response attached, unless the request passes `'http_errors' => false`, in which case the `HttpResponse` is returned.
 
 Every sent request is recorded as a readonly `RecordedRequest` in `$http->requests`, with `method` (uppercased), `url` and `options`, plus helpers:
