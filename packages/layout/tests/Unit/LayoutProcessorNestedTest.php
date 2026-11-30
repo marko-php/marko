@@ -205,6 +205,30 @@ function lpnMakeCollection(
     return $collection;
 }
 
+function lpnProcessorRenderingUndeclaredSubSlot(): LayoutProcessor
+{
+    $collection = lpnMakeCollection([
+        new ComponentDefinition(
+            className: LpnFixtureTabsComponent::class,
+            template: 'components/tabs.html',
+            slot: 'content',
+            handles: ['default'],
+            slots: [],
+            sortOrder: 10,
+        ),
+    ]);
+
+    $view = lpnStubView(function (string $template, array $data): string {
+        if ($template === 'components/tabs.html') {
+            return '<tabs>' . Slot::placeholder('undeclared', $data[Slot::NONCE_VARIABLE] ?? '') . '</tabs>';
+        }
+
+        return '<div/>';
+    });
+
+    return lpnBuildProcessor($collection, $view);
+}
+
 describe('LayoutProcessor nested slots', function (): void {
     it('renders components into parent component sub-slots', function (): void {
         // tabs component in "content" renders with placeholders for tab.details and tab.reviews
@@ -652,12 +676,43 @@ describe('LayoutProcessor nested slots', function (): void {
             ->and($slotsPassed['content'])->toBe('<tabs title="{slot tab.details}{/slot}"><details/></tabs>');
     });
 
-    it('removes the placeholder of a slot the component does not declare', function (): void {
+    it('throws when a component renders a sub-slot it does not declare', function (): void {
+        $processor = lpnProcessorRenderingUndeclaredSubSlot();
+
+        expect(fn () => $processor->process(LpnFixtureController::class, 'index', '/products', [], new Request()))
+            ->toThrow(SlotNotFoundException::class);
+    });
+
+    it('names the component and the sub-slot in the error', function (): void {
+        $processor = lpnProcessorRenderingUndeclaredSubSlot();
+
+        try {
+            $processor->process(LpnFixtureController::class, 'index', '/products', [], new Request());
+            $exception = null;
+        } catch (SlotNotFoundException $exception) {
+        }
+
+        expect($exception)->toBeInstanceOf(SlotNotFoundException::class)
+            ->and($exception->getMessage())->toContain('undeclared')
+            ->toContain(LpnFixtureTabsComponent::class)
+            ->and($exception->getSuggestion())->toContain('undeclared')
+            ->toContain('slots');
+    });
+
+    it('still renders declared sub-slots', function (): void {
         $collection = lpnMakeCollection([
             new ComponentDefinition(
                 className: LpnFixtureTabsComponent::class,
                 template: 'components/tabs.html',
                 slot: 'content',
+                handles: ['default'],
+                slots: ['tab.details'],
+                sortOrder: 10,
+            ),
+            new ComponentDefinition(
+                className: LpnFixtureTabDetailsComponent::class,
+                template: 'components/tab-details.html',
+                slot: 'tab.details',
                 handles: ['default'],
                 slots: [],
                 sortOrder: 10,
@@ -672,16 +727,16 @@ describe('LayoutProcessor nested slots', function (): void {
             }
 
             if ($template === 'components/tabs.html') {
-                return '<tabs>' . Slot::placeholder('undeclared', $data[Slot::NONCE_VARIABLE] ?? '') . '</tabs>';
+                return '<tabs>' . Slot::placeholder('tab.details', $data[Slot::NONCE_VARIABLE]) . '</tabs>';
             }
 
-            return '<div/>';
+            return '<details/>';
         });
 
-        $processor = lpnBuildProcessor($collection, $view);
-        $processor->process(LpnFixtureController::class, 'index', '/products', [], new Request());
+        lpnBuildProcessor($collection, $view)
+            ->process(LpnFixtureController::class, 'index', '/products', [], new Request());
 
         expect($slotsPassed)->toBeArray()
-            ->and($slotsPassed['content'])->toBe('<tabs></tabs>');
+            ->and($slotsPassed['content'])->toBe('<tabs><details/></tabs>');
     });
 });

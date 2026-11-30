@@ -93,7 +93,7 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
      * Render all components in a slot and fill any sub-slots they define.
      *
      * @param array<string, mixed> $routeParameters
-     * @throws AmbiguousSortOrderException|ContainerExceptionInterface
+     * @throws AmbiguousSortOrderException|ContainerExceptionInterface|SlotNotFoundException
      */
     private function renderSlot(
         string $slotName,
@@ -122,11 +122,32 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
                 }
             }
 
-            // Placeholders of slots the component did not declare never reach the page
-            $html .= preg_replace('/\{slot [^{}]*? ' . preg_quote($nonce, '/') . '\}\{\/slot\}/', '', $componentHtml);
+            $this->assertNoUndeclaredSubSlots($componentHtml, $definition->className, $nonce);
+
+            $html .= $componentHtml;
         }
 
         return $html;
+    }
+
+    /**
+     * A placeholder still carrying the nonce after filling names a sub-slot the component never declared.
+     *
+     * @param class-string $componentClass
+     * @throws SlotNotFoundException
+     */
+    private function assertNoUndeclaredSubSlots(
+        string $componentHtml,
+        string $componentClass,
+        string $nonce,
+    ): void {
+        if (preg_match(
+            '/\{slot ([^{}]*?) ' . preg_quote($nonce, '/') . '\}\{\/slot\}/',
+            $componentHtml,
+            $matches,
+        ) === 1) {
+            throw SlotNotFoundException::forUndeclaredSubSlot($matches[1], $componentClass);
+        }
     }
 
     /**

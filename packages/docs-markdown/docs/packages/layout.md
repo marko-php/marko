@@ -118,6 +118,8 @@ class ReviewsTab {}
 
 Sub-slot placeholders carry a random per-render nonce, so user text that merely looks like `{slot name}{/slot}` is never replaced with sub-slot HTML. Component templates receive the nonce in the reserved variable `markoSlotNonce`.
 
+A component that renders a sub-slot it did not list in its `slots` throws a `SlotNotFoundException` naming the component and the sub-slot. Declare the sub-slot on the component, or remove it from the template.
+
 A slot tag inside a partial that is included without the parent's variables does not get the nonce, so its sub-slot is not filled. This applies to Twig `include ... only` and `include(..., {}, false)`, and to a Latte include that does not pass the variables through. Pass `markoSlotNonce` to the partial explicitly. Plain includes work.
 
 ### Cross-Module Injection
