@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authentication\Event;
 
 use Marko\Core\Event\Event;
+use SensitiveParameter;
 
 class FailedLoginEvent extends Event
 {
@@ -23,7 +24,7 @@ class FailedLoginEvent extends Event
      * @param array<string, mixed> $credentials
      */
     public function __construct(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         public readonly string $guard,
     ) {
         $this->credentials = $this->redact($credentials);
@@ -47,7 +48,7 @@ class FailedLoginEvent extends Event
      * @return array<array-key, mixed>
      */
     private function redact(
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
     ): array {
         $redacted = [];
 

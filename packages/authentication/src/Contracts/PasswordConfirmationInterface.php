@@ -7,6 +7,7 @@ namespace Marko\Authentication\Contracts;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyPasswordConfirmationAttemptsException;
+use SensitiveParameter;
 
 /**
  * Tracks when the user last proved they are present by re-entering their
@@ -31,7 +32,7 @@ interface PasswordConfirmationInterface
      */
     public function confirm(
         AuthenticatableInterface $user,
-        string $password,
+        #[SensitiveParameter] string $password,
     ): bool;
 
     /**
