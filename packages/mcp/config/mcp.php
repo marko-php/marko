@@ -30,5 +30,10 @@ return [
         // Lets the query_database tool run writes when the agent passes allowWrite and confirm. Off by default:
         // reads always run in a read-only transaction, and the agent's own arguments can never turn writes on.
         'allow_writes' => Env::bool('MCP_ALLOW_WRITES', false),
+        // The connection query_database runs on. null (default) uses the app's main database connection. Set an
+        // array with the same keys as config/database.php (driver, host, port, database, username, password) to run
+        // on a dedicated one. A least-privilege, read-only database user is the durable guard: the database itself
+        // then refuses writes, whatever SQL the agent sends.
+        'connection' => null,
     ],
 ];
