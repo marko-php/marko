@@ -348,11 +348,24 @@ return ($userAgent === null || $userAgent === '')
 
 ## Attribute Standards
 
-Attributes go on their own line above the target. Stack multiple attributes vertically:
+Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:
 ```php
 #[Get('/posts/{id}')]
 #[Middleware(AuthMiddleware::class)]
 public function show(int $id): Response {}
+```
+
+Attributes on parameters, including promoted constructor properties, go on the same line as the parameter, so each parameter stays on one line:
+```php
+public function validateCredentials(
+    AuthenticatableInterface $user,
+    #[SensitiveParameter] array $credentials,
+): bool {}
+
+public function __construct(
+    private string $host,
+    #[SensitiveParameter] private ?string $password = null,
+) {}
 ```
 
 ## Exception Standards (Loud Errors)

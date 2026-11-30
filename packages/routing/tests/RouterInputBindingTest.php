@@ -76,18 +76,12 @@ class QueryController
     public array $received = [];
 
     public function action(
-        #[FromQuery]
-        int $page = 1,
-        #[FromQuery('per_page')]
-        ?int $perPage = null,
-        #[FromQuery]
-        bool $includeDeleted = false,
-        #[FromQuery]
-        float $ratio = 1.0,
-        #[FromQuery]
-        ?string $term = null,
-        #[FromQuery]
-        array $tags = [],
+        #[FromQuery] int $page = 1,
+        #[FromQuery('per_page')] ?int $perPage = null,
+        #[FromQuery] bool $includeDeleted = false,
+        #[FromQuery] float $ratio = 1.0,
+        #[FromQuery] ?string $term = null,
+        #[FromQuery] array $tags = [],
     ): Response {
         $this->received = [
             'page' => $page,
@@ -107,8 +101,7 @@ class BodyController
     public ?string $title = null;
 
     public function action(
-        #[FromBody]
-        string $title,
+        #[FromBody] string $title,
     ): Response {
         $this->title = $title;
 
@@ -121,8 +114,7 @@ class InputController
     public ?string $title = null;
 
     public function action(
-        #[FromInput]
-        string $title,
+        #[FromInput] string $title,
     ): Response {
         $this->title = $title;
 
@@ -142,9 +134,7 @@ class RequiredScalarController
 class DoubleSourceController
 {
     public function action(
-        #[FromQuery]
-        #[FromBody]
-        string $title,
+        #[FromQuery] #[FromBody] string $title,
     ): Response {
         return new Response($title);
     }
@@ -153,8 +143,7 @@ class DoubleSourceController
 class ObjectInputController
 {
     public function action(
-        #[FromQuery]
-        stdClass $filter,
+        #[FromQuery] stdClass $filter,
     ): Response {
         return new Response('OK');
     }
