@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace Marko\CodeIndexer\Module;
 
 use Closure;
-use FilesystemIterator;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\Core\Module\ModuleDiscovery;
 use Marko\Core\Path\ProjectPaths;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 
 class ModuleWalker
 {
@@ -45,7 +42,8 @@ class ModuleWalker
 
     /**
      * Only Marko modules (composer.json extra.marko.module: true, the same rule
-     * core's ModuleDiscovery boots by) are indexed from vendor/. Other Composer
+     * core's ModuleDiscovery boots by, applied to vendor/, modules/ and app/
+     * alike) are indexed. Other Composer
      * packages hold no attributes, config or translations Marko reads, and some
      * ship huge generated PHP files that are too costly to parse.
      *
@@ -57,26 +55,6 @@ class ModuleWalker
         $pattern = $this->rootPath . '/vendor/*/*/composer.json';
 
         foreach (glob($pattern) ?: [] as $composerFile) {
-            $info = $this->buildModuleInfo($composerFile, requireModuleFlag: true);
-            if ($info !== null) {
-                $results[] = $info;
-            }
-        }
-
-        return $results;
-    }
-
-    /** @return list<ModuleInfo> */
-    private function collectModules(): array
-    {
-        $results = [];
-        $modulesDir = $this->rootPath . '/modules';
-
-        if (!is_dir($modulesDir)) {
-            return $results;
-        }
-
-        foreach ($this->findRecursive($modulesDir) as $composerFile) {
             $info = $this->buildModuleInfo($composerFile);
             if ($info !== null) {
                 $results[] = $info;
@@ -86,7 +64,31 @@ class ModuleWalker
         return $results;
     }
 
-    /** @return list<ModuleInfo> */
+    /**
+     * Mirrors core's ModuleDiscovery::discoverInModules(): a directory that is
+     * a flagged Marko module (extra.marko.module: true) is taken and never
+     * descended into, so a module's
+     * own vendor/ stays unindexed. Any other directory, including one holding
+     * an unflagged composer.json, is recursed through.
+     *
+     * @return list<ModuleInfo>
+     */
+    private function collectModules(): array
+    {
+        $modulesDir = $this->rootPath . '/modules';
+
+        if (!is_dir($modulesDir)) {
+            return [];
+        }
+
+        return $this->discoverRecursively($modulesDir);
+    }
+
+    /**
+     * One level only (app/*), flagged modules only, like core's discoverInApp().
+     *
+     * @return list<ModuleInfo>
+     */
     private function collectApp(): array
     {
         $results = [];
@@ -102,28 +104,48 @@ class ModuleWalker
         return $results;
     }
 
-    /** @return list<string> */
-    private function findRecursive(
+    /** @return list<ModuleInfo> */
+    private function discoverRecursively(
         string $dir,
     ): array {
-        $found = [];
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
-        );
+        $info = $this->buildModuleInfo($dir . '/composer.json');
 
-        foreach ($iterator as $file) {
-            if ($file->getFilename() === 'composer.json') {
-                $found[] = $file->getPathname();
+        if ($info !== null) {
+            return [$info];
+        }
+
+        $results = [];
+
+        foreach (scandir($dir) ?: [] as $item) {
+            if (
+                $item === '.'
+                || $item === '..'
+            ) {
+                continue;
+            }
+
+            $itemPath = $dir . '/' . $item;
+
+            if (is_dir($itemPath)) {
+                array_push($results, ...$this->discoverRecursively($itemPath));
             }
         }
 
-        return $found;
+        return $results;
     }
 
+    /**
+     * Returns null, without loading module.php, unless composer.json names a
+     * package that declares the Marko module flag. Core boots nothing else, so
+     * a manifest it would not load is never executed here either.
+     */
     private function buildModuleInfo(
         string $composerFile,
-        bool $requireModuleFlag = false,
     ): ?ModuleInfo {
+        if (!is_file($composerFile)) {
+            return null;
+        }
+
         $contents = file_get_contents($composerFile);
         if ($contents === false) {
             return null;
@@ -138,10 +160,7 @@ class ModuleWalker
             return null;
         }
 
-        if (
-            $requireModuleFlag
-            && !ModuleDiscovery::declaresMarkoModule($data)
-        ) {
+        if (!ModuleDiscovery::declaresMarkoModule($data)) {
             return null;
         }
 

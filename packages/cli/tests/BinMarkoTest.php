@@ -67,6 +67,15 @@ it('displays error message on failure', function () use ($binMarkoPath) {
         ->and($content)->toContain('$e->getMessage()');
 });
 
+it('prints the suggestion when the binary fails with a CLI exception', function () use ($binMarkoPath) {
+    $content = file_get_contents($binMarkoPath);
+
+    expect($content)->toContain('use Marko\Cli\Exceptions\CliException')
+        ->and($content)->toContain('$e instanceof CliException')
+        ->and($content)->toContain('$e->getContext()')
+        ->and($content)->toContain('$e->getSuggestion()');
+});
+
 it('returns exit code 1 on unhandled error', function () use ($binMarkoPath) {
     $content = file_get_contents($binMarkoPath);
 

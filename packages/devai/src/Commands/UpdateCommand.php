@@ -9,18 +9,28 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
+use Marko\DevAi\Installation\GlobalLspInstallConsent;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\InstallationOrchestrator;
 
-#[Command(name: 'devai:update', description: 'Re-run Marko devai install using prior agent selection')]
+#[Command(
+    name: 'devai:update',
+    description: 'Re-run Marko devai install using prior agent selection',
+    flags: ['skip-lsp-deps', 'yes'],
+)]
 class UpdateCommand implements CommandInterface
 {
     public function __construct(
         private readonly InstallationOrchestrator $orchestrator,
         private readonly GuidelinesAggregator $aggregator,
+        private readonly GlobalLspInstallConsent $globalLspInstallConsent,
     ) {}
 
+    /**
+     * @throws DevAiInstallException
+     */
     public function execute(
         Input $input,
         Output $output,
@@ -51,10 +61,19 @@ class UpdateCommand implements CommandInterface
         $previousGuidelines = $config['guidelines'] ?? [];
         $newPackages = array_diff($currentGuidelines, $previousGuidelines);
 
+        $skipLspDeps = $input->hasOption('skip-lsp-deps')
+            || $this->globalLspInstallConsent->declines(
+                selectedAgents: $config['agents'],
+                assumeYes: $input->hasOption('yes'),
+                installWhenNonInteractive: false,
+                output: $output,
+            );
+
         $context = new InstallationContext(
             selectedAgents: $config['agents'],
             force: true,
             updateGitignore: false,
+            skipLspDeps: $skipLspDeps,
         );
 
         $result = $this->orchestrator->install($context, $projectRoot);

@@ -61,6 +61,15 @@ marko devai:update
 
 Claude Code's PHP language server needs [intelephense](https://intelephense.com). When it is not on `PATH`, `devai:install` installs one exact, pinned release (`IntelephenseEnsurer::VERSION`) with `npm install -g intelephense@<version>` — never whatever is latest. Because a global install changes your machine outside the project, an interactive run asks first; answering no skips it and prints the command to run later. `--yes` accepts without asking, and a non-interactive run (`--no-interaction`, CI, no TTY) installs without a prompt. `--skip-lsp-deps` skips it entirely.
 
+### Options for `devai:update`
+
+| Option | Effect |
+|--------|--------|
+| `--skip-lsp-deps` | Skip installing the intelephense LSP dependency (Claude Code) |
+| `--yes` | Install the pinned intelephense globally without asking first (Claude Code) |
+
+`devai:update` asks before the global npm install when the session is interactive. Without a terminal (`--no-interaction`, CI, no TTY) and without `--yes`, it skips the install and prints the `npm install -g` command to run yourself. This differs from `devai:install`, which installs without asking in a non-interactive run.
+
 ## Configuration
 
 devai reads `config/devai.php`. Override any key in your project's `config/devai.php`:
@@ -83,13 +92,23 @@ return [
 | Key | Default | Effect |
 |-----|---------|--------|
 | `claude_code.marketplace_ref` | `null` | Git tag or commit the Claude Code plugin marketplace (`github: marko-php/marko`) is pinned to. `null` uses the installed `marko/devai` release tag, falling back to a known-good tag (`ClaudeCodeAgent::DEFAULT_MARKETPLACE_REF`) on dev installs. `devai:install` and Claude Code install the plugins from this ref on every developer's machine, so never point this at a branch. |
-| `guidelines.allow_packages` | `null` | Which third-party (non-`marko/*`) packages may contribute `resources/ai/guidelines.md` to the generated guidelines. `null` includes every installed package; a list such as `['acme/blog']` includes only those; `[]` includes none. `marko/*` packages are always included. |
+| `guidelines.allow_packages` | `null` | Which third-party (non-`marko/*`) packages may contribute `resources/ai/guidelines.md` and skills (`resources/ai/skills`). `null` allows every installed package; a list such as `['acme/blog']` allows only those; `[]` allows none. `marko/*` packages are always allowed. |
 
 An invalid value (an empty ref, or an allowlist that is not a list of package names) fails the install with an error naming the key.
 
 ### Third-party guidelines
 
 Any installed module can ship `resources/ai/guidelines.md`, and devai copies it into `AGENTS.md`/`CLAUDE.md` so your agent reads it. Guidelines from packages outside `marko/*` are written under a `### Third-party guidelines: vendor/package` header with a note that they come from that package, not from Marko, and end with a matching closing line — so you (and the agent) can see exactly which instructions a dependency added. Review them as you would the package's code, and use `guidelines.allow_packages` to limit which packages may contribute.
+
+The header and closing line each carry a token derived from the package name and its content, for example `### Third-party guidelines: acme/blog (3f2a9c1d5b7e4a60)`. A guideline cannot forge its own closing line to look like Marko's text.
+
+:::note[Upgrade note]
+The token is new, so the generated `AGENTS.md` shows a one-time diff on the next `devai:update` or `devai:install`. Later runs only change it when a package's guideline content changes.
+:::
+
+### Third-party skills
+
+Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning.
 
 ## How agents are installed
 
