@@ -429,7 +429,7 @@ class AuthMiddleware implements MiddlewareInterface
 }
 ```
 
-`#[Middleware]` on a class applies to every route in the class, and to the routes a subclass (such as a `#[Preference]`) inherits. Class-level middleware and exclusions are collected from the class and all its ancestors.
+`#[Middleware]` on a class applies to every route in the class, and to the routes a subclass (such as a `#[Preference]`) inherits. Class-level middleware and exclusions are collected from the class and all its ancestors. A subclass that overrides a routed action keeps the middleware that action had in its ancestors (see [Overriding Vendor Routes](#overriding-vendor-routes)).
 
 ### Skipping Middleware
 
@@ -808,6 +808,35 @@ class MyPostController extends PostController
 
 Inherited routes keep everything the parent declared: path, `#[RoutePrefix]`, name, class-level `#[Middleware]` and `#[WithoutMiddleware]`. They dispatch to your class.
 
+An override that declares its own route attribute keeps the middleware the same action had in every ancestor class: `#[Middleware]`, the route attribute's `middleware:` argument and `#[WithoutMiddleware]` exclusions. Overriding an admin action does not drop its `AdminAuthMiddleware`, and overriding a login action does not drop its rate-limit or CSRF middleware. The stack is built in this order, with duplicates dropped (first occurrence wins):
+
+1. Class-level middleware, from the whole hierarchy
+2. Method-level middleware of the ancestors, root ancestor first
+3. The override's own middleware
+
+An `#[InheritRoute]` override keeps the parent's path and name, and also picks up the child's class-level `#[Middleware]` and `#[WithoutMiddleware]` and any `#[Middleware]` or `#[WithoutMiddleware]` on the override itself.
+
+To drop inherited middleware on purpose, exclude it on the override:
+
+```php title="MyAdminController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\WithoutMiddleware;
+
+#[Preference(replaces: AdminController::class)]
+class MyAdminController extends AdminController
+{
+    #[Get('/admin/dashboard')]
+    #[WithoutMiddleware(LegacyAuditMiddleware::class)]
+    public function dashboard(): Response { /* ... */ }
+}
+```
+
+An exclusion a parent action declared cannot be undone by a child.
+
+#### Upgrading
+
+An override that relied on dropping the parent's method-level middleware by redeclaring the route must now say so with `#[WithoutMiddleware]`. Without it, the parent's middleware now runs on the override.
+
 ### Disabling Routes
 
 Explicitly remove an inherited route:
@@ -1107,7 +1136,17 @@ public function acceptsValue(
     string $parameter,
     string $value,
 ): bool; // the decoded-value rules the matcher and URL generator apply
+/**
+ * @param array<int, string> $middleware
+ * @param array<int, string> $withoutMiddleware
+ */
+public function withMiddleware(
+    array $middleware,
+    array $withoutMiddleware,
+): static; // a copy of the route with another middleware stack and exclusion list
 ```
+
+`RouteDiscovery::inheritedActionMiddleware(string $className, string $action)` returns `['middleware' => [...], 'withoutMiddleware' => [...]]`, the stack an override of that action inherits from its ancestors.
 
 ### SafePath
 
