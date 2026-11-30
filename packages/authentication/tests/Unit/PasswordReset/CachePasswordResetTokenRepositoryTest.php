@@ -108,3 +108,44 @@ it('throws when the cached record is not a token record', function (): void {
 
     expect(fn () => $repository->find(7))->toThrow(AuthException::class, 'password reset token');
 });
+
+it('consumes a matching token and returns its record', function (): void {
+    [$repository, $clock] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+
+    $record = $repository->consume(7, 'hash-7');
+
+    expect($record)->not->toBeNull()
+        ->and($record->tokenHash)->toBe('hash-7')
+        ->and($repository->find(7))->toBeNull();
+});
+
+it('returns null and deletes nothing when the token hash does not match', function (): void {
+    [$repository, $clock] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+
+    $record = $repository->consume(7, 'other-hash');
+
+    expect($record)->toBeNull()
+        ->and($repository->find(7)->tokenHash)->toBe('hash-7');
+});
+
+it('returns null when the token was already consumed', function (): void {
+    [$repository, $clock] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+    $repository->consume(7, 'hash-7');
+
+    expect($repository->consume(7, 'hash-7'))->toBeNull();
+});
+
+it('lets only one caller consume a token even when the entry is read again before its deletion', function (): void {
+    [$repository, $clock] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+
+    $first = $repository->consume(7, 'hash-7');
+    $repository->store(7, 'hash-7', $clock->now());
+    $second = $repository->consume(7, 'hash-7');
+
+    expect($first)->not->toBeNull()
+        ->and($second)->toBeNull();
+});

@@ -14,6 +14,9 @@ function makeImagickConfig(
     int $maxWidth = 16384,
     int $maxHeight = 16384,
     int $maxPixels = 50_000_000,
+    int $maxFrames = 100,
+    int $diskBytes = 1_073_741_824,
+    int $mapBytes = 536_870_912,
 ): ImagickConfig {
     $configRepo = new FakeConfigRepository([
         'media-imagick.allowed_raster_formats' => $allowedRasterFormats,
@@ -22,6 +25,9 @@ function makeImagickConfig(
         'media-imagick.limits.max_pixels' => $maxPixels,
         'media-imagick.limits.memory_bytes' => 268_435_456,
         'media-imagick.limits.time_seconds' => 60,
+        'media-imagick.limits.max_frames' => $maxFrames,
+        'media-imagick.limits.disk_bytes' => $diskBytes,
+        'media-imagick.limits.map_bytes' => $mapBytes,
     ]);
 
     return new ImagickConfig($configRepo);
@@ -42,13 +48,53 @@ function makeImagickFixture(
     return $imagePath;
 }
 
+function makeAnimatedGifFixture(
+    int $frames,
+    int $width = 10,
+    int $height = 10,
+    bool $noisy = false,
+): string {
+    $imagePath = sys_get_temp_dir() . '/' . uniqid('test_', true) . '.gif';
+    $animation = new Imagick();
+
+    for ($index = 0; $index < $frames; $index++) {
+        $frame = new Imagick();
+        $frame->newImage(
+            $width,
+            $height,
+            new ImagickPixel(sprintf('rgb(%d,%d,%d)', $index * 7 % 256, $index * 13 % 256, $index * 29 % 256)),
+        );
+        if ($noisy) {
+            $frame->addNoiseImage(Imagick::NOISE_RANDOM);
+        }
+
+        $frame->setImageFormat('gif');
+        $frame->setImageDelay(10);
+        $animation->addImage($frame);
+    }
+
+    $animation->writeImages($imagePath, true);
+    $animation->clear();
+
+    return $imagePath;
+}
+
 describe('ImagickImageProcessor', function (): void {
     beforeEach(function (): void {
         // Resource limits are process-wide; reset them so one test's limits never leak into the next.
         if (class_exists('Imagick')) {
+            $this->originalDiskLimit = Imagick::getResourceLimit(Imagick::RESOURCETYPE_DISK);
+            $this->originalMapLimit = Imagick::getResourceLimit(Imagick::RESOURCETYPE_MAP);
             Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, 16384);
             Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, 16384);
             Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, 50_000_000);
+        }
+    });
+
+    afterEach(function (): void {
+        if (class_exists('Imagick')) {
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_DISK, $this->originalDiskLimit);
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, $this->originalMapLimit);
         }
     });
 
@@ -279,6 +325,87 @@ describe('ImagickImageProcessor', function (): void {
         @unlink($result);
     })->skip(!class_exists('Imagick'), 'Imagick extension not available');
 
+    it('rejects an image with more frames than the configured maximum', function (): void {
+        $imagePath = makeAnimatedGifFixture(5);
+        $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 3));
+
+        try {
+            expect(fn () => $processor->thumbnail($imagePath, 5))
+                ->toThrow(ImagickProcessingException::class);
+        } finally {
+            @unlink($imagePath);
+        }
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('rejects the image before decoding its frames', function (): void {
+        // Half of the file is missing, so decoding the frames fails: only a header scan can report the frame count.
+        $imagePath = makeAnimatedGifFixture(6, 200, 200, noisy: true);
+        file_put_contents($imagePath, substr((string) file_get_contents($imagePath), 0, 160_000));
+        $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 2));
+
+        try {
+            expect(fn () => $processor->thumbnail($imagePath, 5))
+                ->toThrow(ImagickProcessingException::class, 'exceeds the configured limit of 2');
+        } finally {
+            @unlink($imagePath);
+        }
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('processes an animated image within the frame limit', function (): void {
+        $imagePath = makeAnimatedGifFixture(3, 20, 20);
+        $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 3));
+        $result = $processor->convert($imagePath, 'gif');
+
+        // Output is the first frame only, as before the frame limit existed.
+        $output = new Imagick($result);
+
+        expect($output->getImageFormat())->toBe('GIF')
+            ->and($output->getImageWidth())->toBe(20);
+
+        @unlink($imagePath);
+        @unlink($result);
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('sets a finite disk resource limit while processing', function (): void {
+        $imagePath = makeImagickFixture(10, 10);
+        $processor = new ImagickImageProcessor(makeImagickConfig(diskBytes: 123_456_789));
+        $result = $processor->thumbnail($imagePath, 5);
+
+        expect(Imagick::getResourceLimit(Imagick::RESOURCETYPE_DISK))->toEqual(123_456_789);
+
+        @unlink($imagePath);
+        @unlink($result);
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('sets a finite map resource limit while processing', function (): void {
+        $imagePath = makeImagickFixture(10, 10);
+        $processor = new ImagickImageProcessor(makeImagickConfig(mapBytes: 98_765_432));
+        $result = $processor->thumbnail($imagePath, 5);
+
+        expect(Imagick::getResourceLimit(Imagick::RESOURCETYPE_MAP))->toEqual(98_765_432);
+
+        @unlink($imagePath);
+        @unlink($result);
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('names the frame limit in the rejection message', function (): void {
+        $imagePath = makeAnimatedGifFixture(5);
+        $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 3));
+
+        try {
+            $processor->thumbnail($imagePath, 5);
+            $exception = null;
+        } catch (ImagickProcessingException $exception) {
+        } finally {
+            @unlink($imagePath);
+        }
+
+        expect($exception)->toBeInstanceOf(ImagickProcessingException::class)
+            ->and($exception->getMessage())->toContain('5 frames')->toContain('limit of 3')
+            ->and($exception->getContext())->toContain('media-imagick.limits.max_frames')
+            ->and($exception->getSuggestion())->toContain('media-imagick.limits.max_frames');
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
     it('processes and writes an allowlisted raster image successfully', function (): void {
         $config = makeImagickConfig(allowedRasterFormats: ['JPEG', 'PNG', 'GIF', 'WEBP']);
         $processor = new ImagickImageProcessor($config);
@@ -323,7 +450,10 @@ describe('ImagickConfig', function (): void {
             ->and($config->maxHeight())->toBe(2000)
             ->and($config->maxPixels())->toBe(3000)
             ->and($config->memoryBytes())->toBe(268_435_456)
-            ->and($config->timeSeconds())->toBe(60);
+            ->and($config->timeSeconds())->toBe(60)
+            ->and($config->maxFrames())->toBe(100)
+            ->and($config->diskBytes())->toBe(1_073_741_824)
+            ->and($config->mapBytes())->toBe(536_870_912);
     });
 
     it('ships safe default limits including a 50 megapixel area cap', function (): void {
@@ -333,6 +463,9 @@ describe('ImagickConfig', function (): void {
             ->and($defaults['limits']['max_width'])->toBeGreaterThan(0)
             ->and($defaults['limits']['max_height'])->toBeGreaterThan(0)
             ->and($defaults['limits']['memory_bytes'])->toBeGreaterThan(0)
-            ->and($defaults['limits']['time_seconds'])->toBeGreaterThan(0);
+            ->and($defaults['limits']['time_seconds'])->toBeGreaterThan(0)
+            ->and($defaults['limits']['max_frames'])->toBeGreaterThan(0)
+            ->and($defaults['limits']['disk_bytes'])->toBeGreaterThan(0)
+            ->and($defaults['limits']['map_bytes'])->toBeGreaterThan(0);
     });
 });
