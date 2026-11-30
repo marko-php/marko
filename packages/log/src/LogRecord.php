@@ -56,7 +56,13 @@ readonly class LogRecord
             return '';
         }
 
-        $json = json_encode($this->context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = json_encode(
+            $this->context,
+            JSON_UNESCAPED_SLASHES
+            | JSON_UNESCAPED_UNICODE
+            | JSON_INVALID_UTF8_SUBSTITUTE
+            | JSON_PARTIAL_OUTPUT_ON_ERROR,
+        );
 
         return $json !== false ? $json : '{}';
     }
