@@ -7,6 +7,60 @@ use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
 
+const JSON_TRACE_SECRET = 'sens-pw-4711';
+const JSON_TRACE_PLAIN = 'plain-arg-0815';
+
+function jsonTraceThrowWith(
+    #[SensitiveParameter] string $secret,
+    string $plain,
+    ?Throwable $previous = null,
+): never {
+    throw new RuntimeException('Boom', 0, $previous);
+}
+
+/**
+ * Builds an exception with zend.exception_ignore_args set as given while it is created.
+ */
+function jsonTraceCapture(
+    string $ignoreArgs,
+    ?Throwable $previous = null,
+): Throwable {
+    $original = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', $ignoreArgs);
+
+    try {
+        jsonTraceThrowWith(JSON_TRACE_SECRET, JSON_TRACE_PLAIN, $previous);
+    } catch (Throwable $throwable) {
+        return $throwable;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $original);
+    }
+}
+
+/**
+ * Formats the exception with string arguments shown in traces, whatever php.ini says
+ * (php.ini-production sets zend.exception_string_param_max_len to 0).
+ *
+ * @return array{written: array<string, mixed>, native: string}
+ */
+function jsonTraceWrite(
+    Throwable $exception,
+): array {
+    $original = ini_get('zend.exception_string_param_max_len');
+    ini_set('zend.exception_string_param_max_len', '15');
+
+    try {
+        $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
+
+        return [
+            'written' => decodeJsonLine($line)['context']['exception'],
+            'native' => $exception->getTraceAsString(),
+        ];
+    } finally {
+        ini_set('zend.exception_string_param_max_len', (string) $original);
+    }
+}
+
 function jsonRecord(
     array $context = [],
     string $message = 'Hello',
@@ -108,15 +162,47 @@ it('writes an object as its class name, or its string form when it defines __toS
 
 it('writes an exception as class, message, code, file, line and trace', function (): void {
     $exception = new RuntimeException('Boom', 12);
-    $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
-    $written = decodeJsonLine($line)['context']['exception'];
+    ['written' => $written, 'native' => $native] = jsonTraceWrite($exception);
 
     expect($written['class'])->toBe(RuntimeException::class)
         ->and($written['message'])->toBe('Boom')
         ->and($written['code'])->toBe(12)
         ->and($written['file'])->toBe($exception->getFile())
         ->and($written['line'])->toBe($exception->getLine())
-        ->and($written['trace'])->toBe($exception->getTraceAsString());
+        ->and($written['trace'])->toBe($native);
+});
+
+it('writes call arguments in a JSON formatted trace when php.ini allows them', function (): void {
+    $exception = jsonTraceCapture('0');
+    ['written' => $written, 'native' => $native] = jsonTraceWrite($exception);
+
+    expect($native)->toContain(JSON_TRACE_PLAIN)
+        ->and($written['trace'])->toBe($native)
+        ->toContain(JSON_TRACE_PLAIN);
+});
+
+it('masks a SensitiveParameter argument in a JSON formatted trace', function (): void {
+    ['written' => $written] = jsonTraceWrite(jsonTraceCapture('0'));
+
+    expect($written['trace'])->toContain(JSON_TRACE_PLAIN)
+        ->toContain('SensitiveParameterValue')
+        ->not->toContain(JSON_TRACE_SECRET);
+});
+
+it('masks a SensitiveParameter argument in a previous exception\'s JSON formatted trace', function (): void {
+    ['written' => $written] = jsonTraceWrite(jsonTraceCapture('0', jsonTraceCapture('0')));
+
+    expect($written['previous']['trace'])->toContain(JSON_TRACE_PLAIN)
+        ->toContain('SensitiveParameterValue')
+        ->not->toContain(JSON_TRACE_SECRET);
+});
+
+it('writes no call arguments in a JSON formatted trace when zend.exception_ignore_args is on', function (): void {
+    ['written' => $written] = jsonTraceWrite(jsonTraceCapture('1'));
+
+    expect($written['trace'])->toContain('jsonTraceThrowWith()')
+        ->not->toContain(JSON_TRACE_PLAIN)
+        ->not->toContain(JSON_TRACE_SECRET);
 });
 
 it('includes the previous exception chain', function (): void {

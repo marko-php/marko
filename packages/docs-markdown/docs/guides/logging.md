@@ -54,7 +54,7 @@ return [
 |---|---|---|
 | `handlers` | `file` | Handlers that receive every record, in order (`file`, `stream`, or several: `file,stream`) |
 | `formatter` | `line` | `line` for the `format` below, or `json` for one JSON object per line |
-| `path` | `storage/logs` | Directory where log files are written |
+| `path` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root |
 | `level` | `debug` | Minimum severity --- messages below this are skipped |
 | `channel` | `app` | Channel name used in filenames and log output |
 | `format` | `[{datetime}] {channel}.{level}: {message} {context}` | Log line format |
@@ -216,6 +216,8 @@ Pick handlers by where the app runs, not by what is installed:
 - **Servers you SSH into** --- `LOG_HANDLERS=file`. `marko/log-file` rotates the files (see [File Rotation](#file-rotation)); schedule `marko log:clear` to prune old ones.
 - **Both** --- `LOG_HANDLERS=file,stream` writes every record to each.
 - **RoadRunner** --- `marko/log-stream` must target stderr (the default `LOG_STREAM_TARGET=php://stderr`). Stdout carries RoadRunner's worker protocol.
+
+Logged stack traces follow `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off. Use `php.ini-production` or set `zend.exception_ignore_args=1` in production. PHP with no `php.ini` loaded (common in Docker images) records arguments by default. Parameters marked `#[SensitiveParameter]` are masked either way, so mark your own secret parameters too. In development you can set `zend.exception_ignore_args=0` to see arguments while debugging.
 
 Config is compiled into the [discovery cache](/docs/packages/core/#deploying-to-production), so run `marko discovery:cache` again after changing `LOG_HANDLERS`.
 
