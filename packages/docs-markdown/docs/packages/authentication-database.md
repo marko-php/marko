@@ -68,6 +68,14 @@ It deletes every token created more than `expire_seconds` ago, of every provider
 
 Rows are keyed by provider and user id, so a token issued for user 7 of the `users` provider never matches user 7 of `admins`. If you change `password_reset.provider`, tokens issued under the old provider stop matching anyone and `auth:clear-reset-tokens` removes them once they expire.
 
+### Primary Read Scope
+
+Under [read/write splitting](/docs/packages/database-readwrite/), the session guard must not validate a session against a lagging replica: a password reset ends other sessions by changing the session version and revoking remember-me tokens, and a replica that has not caught up would still accept them. This package provides `DatabasePrimaryReadScope`, which implements `PrimaryReadScopeInterface` over the container's `ConnectionInterface`. `SessionGuard` runs its session, remember-me and pending-challenge reads inside it, so they reach the primary. Nothing needs configuring: [marko/authentication](/docs/packages/authentication/) picks it up when this package is installed. A `PrimaryReadScopeInterface` bound by your app takes precedence.
+
+When the connection has no replicas, the scope just runs the read.
+
+Only providers that read through the container's `ConnectionInterface` are covered. A user provider that queries another connection, such as a second database or an external service, keeps reading wherever that connection routes, and needs its own `PrimaryReadScopeInterface` binding.
+
 ## API Reference
 
 ### DatabasePasswordResetTokenRepository
@@ -81,6 +89,14 @@ Implements `PasswordResetTokenRepositoryInterface`. Takes a `ConnectionInterface
 | `consume(int\|string $userId, string $tokenHash): ?PasswordResetTokenRecord` | Delete the user's token only when its hash matches and return the deleted record, or `null`. It reads on the primary connection, so a token can't be redeemed twice through a lagging replica. |
 | `delete(int\|string $userId): void` | Delete the user's token for the configured provider. |
 | `deleteExpired(DateTimeImmutable $before): int` | Delete every token, of every provider, created before `$before`. Returns the number of deleted rows. |
+
+### DatabasePrimaryReadScope
+
+Implements `PrimaryReadScopeInterface`. Takes the `ConnectionInterface`.
+
+| Method | Description |
+|---|---|
+| `onPrimary(callable $callback): mixed` | Run the callback with reads routed to the primary when the connection supports it, otherwise run it directly. Returns what the callback returns. |
 
 ### PasswordResetToken
 
