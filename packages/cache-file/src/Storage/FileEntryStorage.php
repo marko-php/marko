@@ -40,6 +40,11 @@ readonly class FileEntryStorage
      * or signed by an older release) is a miss and is deleted, so a planted file
      * can never reach unserialize(). Expiry is not checked here.
      *
+     * The entry is read under a shared lock, so a rewrite in progress (which
+     * holds an exclusive lock) is never seen half-done. An entry that does not
+     * verify is read again under an exclusive lock before it is deleted, so a
+     * rewrite that landed in between is never removed.
+     *
      * @return array{value: mixed, expires_at: ?int, created_at: int}|null
      *
      * @throws TamperedCacheValueException when no signing key is configured
@@ -48,22 +53,20 @@ readonly class FileEntryStorage
         string $key,
     ): ?array {
         $filePath = $this->path($key);
+        $fh = ErrorCapture::run($reason, fn (): mixed => fopen($filePath, 'rb'));
 
-        if (!file_exists($filePath)) {
+        if (!is_resource($fh)) {
             return null;
         }
 
-        $content = file_get_contents($filePath);
-
-        if ($content === false) {
-            return null;
+        try {
+            $serialized = $this->readVerified($fh, $filePath, $key);
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
         }
-
-        $serialized = $this->cacheValueSigner->unwrap($content, $key);
 
         if ($serialized === null) {
-            @unlink($filePath);
-
             return null;
         }
 
@@ -78,6 +81,61 @@ readonly class FileEntryStorage
         }
 
         return $data;
+    }
+
+    /**
+     * Verify the open entry under a shared lock, so a writer's in-place rewrite
+     * (which holds an exclusive lock) is never seen half-done. An entry that
+     * still fails verification is deleted only after it was read again under an
+     * exclusive lock, so a rewrite that landed in between is never removed.
+     *
+     * @param resource $fh
+     *
+     * @throws TamperedCacheValueException when no signing key is configured
+     */
+    private function readVerified(
+        mixed $fh,
+        string $filePath,
+        string $key,
+    ): ?string {
+        if (!flock($fh, LOCK_SH)) {
+            return null;
+        }
+
+        $serialized = $this->unwrapContent($fh, $key);
+
+        if ($serialized !== null) {
+            return $serialized;
+        }
+
+        if (!flock($fh, LOCK_EX)) {
+            return null;
+        }
+
+        $serialized = $this->unwrapContent($fh, $key);
+
+        if ($serialized === null) {
+            ErrorCapture::run($reason, fn (): bool => unlink($filePath));
+        }
+
+        return $serialized;
+    }
+
+    /**
+     * @param resource $fh
+     *
+     * @throws TamperedCacheValueException when no signing key is configured
+     */
+    private function unwrapContent(
+        mixed $fh,
+        string $key,
+    ): ?string {
+        rewind($fh);
+        $content = stream_get_contents($fh);
+
+        return $content === false
+            ? null
+            : $this->cacheValueSigner->unwrap($content, $key);
     }
 
     /**

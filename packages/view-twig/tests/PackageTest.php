@@ -29,12 +29,12 @@ describe('marko/view-twig package', function (): void {
             ->and($composer['require']['marko/view'])->toBe('self.version');
     });
 
-    test('it requires twig/twig ^3.0', function (): void {
+    test('it requires twig/twig ^3.31.1', function (): void {
         $composerPath = dirname(__DIR__) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('twig/twig')
-            ->and($composer['require']['twig/twig'])->toBe('^3.0');
+            ->and($composer['require']['twig/twig'])->toBe('^3.31.1');
     });
 
     test('it autoloads Marko\\View\\Twig namespace from src/', function (): void {

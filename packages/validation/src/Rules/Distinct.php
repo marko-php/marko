@@ -7,25 +7,34 @@ namespace Marko\Validation\Rules;
 use InvalidArgumentException;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
+use Marko\Validation\Validation\DistinctIndex;
 
 /**
  * No other value matched by the same wildcard key equals this one (`items.*.sku`).
  *
  * By default numeric values compare by value (`1`, `"1"` and `"01"` are duplicates) and other
  * scalars by their string form. `strict` compares with `===`; `ignore_case` lowercases strings
- * first. Absent and null siblings are ignored.
+ * first. Absent and null siblings are ignored. The key's values are counted once per validation,
+ * so each element is checked with a lookup rather than against every sibling.
  */
 readonly class Distinct implements WildcardAwareRuleInterface
 {
+    /** Shared by every copy bound to a field, so the key's values are counted once per validation */
+    private DistinctIndex $index;
+
     /**
      * @param ?string $key The wildcard rules key whose values are compared; the validator sets
      *                     it through forWildcardIndexes()
+     * @param ?DistinctIndex $index The index of the key's values, shared by the copies the validator binds
      */
     public function __construct(
         private bool $strict = false,
         private bool $ignoreCase = false,
         private ?string $key = null,
-    ) {}
+        ?DistinctIndex $index = null,
+    ) {
+        $this->index = $index ?? new DistinctIndex($strict, $ignoreCase);
+    }
 
     /**
      * @throws InvalidArgumentException When the rule has not been bound to a wildcard key
@@ -48,17 +57,7 @@ readonly class Distinct implements WildcardAwareRuleInterface
             return true;
         }
 
-        foreach ($this->values(explode('.', $this->key), $data, '') as $path => $other) {
-            if (
-                (string) $path !== $field
-                && $other !== null
-                && $this->same($value, $other)
-            ) {
-                return false;
-            }
-        }
-
-        return true;
+        return !$this->index->hasDuplicate($this->key, $data, $field, $value);
     }
 
     public function message(
@@ -81,72 +80,6 @@ readonly class Distinct implements WildcardAwareRuleInterface
             );
         }
 
-        return new self($this->strict, $this->ignoreCase, $key);
-    }
-
-    /**
-     * Every value the key's segments reach in the data, keyed by its concrete path.
-     *
-     * @param list<string> $segments
-     *
-     * @return array<string, mixed>
-     */
-    private function values(
-        array $segments,
-        mixed $value,
-        string $prefix,
-    ): array {
-        if ($segments === []) {
-            return [$prefix => $value];
-        }
-
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $segment = array_shift($segments);
-        $keys = $segment === '*' ? array_keys($value) : [$segment];
-        $values = [];
-
-        foreach ($keys as $index) {
-            $index = (string) $index;
-
-            if (array_key_exists($index, $value)) {
-                // `+` keeps the path keys: a spread would renumber a top-level path such as `0`.
-                $values += $this->values($segments, $value[$index], $prefix === '' ? $index : "$prefix.$index");
-            }
-        }
-
-        return $values;
-    }
-
-    private function same(
-        mixed $value,
-        mixed $other,
-    ): bool {
-        if ($this->ignoreCase) {
-            $value = is_string($value) ? mb_strtolower($value) : $value;
-            $other = is_string($other) ? mb_strtolower($other) : $other;
-        }
-
-        if ($this->strict) {
-            return $value === $other;
-        }
-
-        if (
-            is_numeric($value)
-            && is_numeric($other)
-        ) {
-            return (float) $value === (float) $other;
-        }
-
-        if (
-            is_scalar($value)
-            && is_scalar($other)
-        ) {
-            return (string) $value === (string) $other;
-        }
-
-        return $value === $other;
+        return new self($this->strict, $this->ignoreCase, $key, $this->index);
     }
 }
