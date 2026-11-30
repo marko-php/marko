@@ -21,17 +21,21 @@ Every request gets a timeout by default, so a slow or unresponsive upstream can'
 use Marko\Config\Env;
 
 return [
-    'timeout' => Env::float('HTTP_GUZZLE_TIMEOUT', 30.0, min: 0.0),
-    'connect_timeout' => Env::float('HTTP_GUZZLE_CONNECT_TIMEOUT', 10.0, min: 0.0),
+    'timeout' => Env::float('GUZZLE_TIMEOUT', 30.0, min: 0.0),
+    'connect_timeout' => Env::float('GUZZLE_CONNECT_TIMEOUT', 10.0, min: 0.0),
 ];
 ```
 
 | Key | Env var | Default | Description |
 |---|---|---|---|
-| `timeout` | `HTTP_GUZZLE_TIMEOUT` | `30.0` | Seconds to wait for the whole request. `0` waits forever. |
-| `connect_timeout` | `HTTP_GUZZLE_CONNECT_TIMEOUT` | `10.0` | Seconds to wait while connecting. `0` waits forever. |
+| `timeout` | `GUZZLE_TIMEOUT` | `30.0` | Seconds to wait for the whole request. `0` waits forever. |
+| `connect_timeout` | `GUZZLE_CONNECT_TIMEOUT` | `10.0` | Seconds to wait while connecting. `0` waits forever. |
 
 A `timeout` or `connect_timeout` passed on an individual request (or in the `guzzle` escape hatch) overrides the configured value for that request. A negative configured value throws `ConfigException` on the first request.
+
+### Upgrading: renamed variables
+
+`HTTP_GUZZLE_TIMEOUT` is now `GUZZLE_TIMEOUT` and `HTTP_GUZZLE_CONNECT_TIMEOUT` is now `GUZZLE_CONNECT_TIMEOUT`. Config variable names must not start with `HTTP_`, because a request header such as `Guzzle-Timeout: 0` is exposed to PHP as `HTTP_GUZZLE_TIMEOUT` under CGI, PHP-FPM and mod_php and could remove the outbound timeout. Rename the variables in your `.env` and server environment. The old names are no longer read, so the defaults apply until you do. If you use the discovery cache, run `marko discovery:cache` again, because a cache built with the old variables still holds their values.
 
 ## Usage
 

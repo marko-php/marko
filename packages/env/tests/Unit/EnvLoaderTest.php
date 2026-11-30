@@ -18,7 +18,7 @@ afterEach(function () {
     $_ENV = $this->originalEnv;
 
     // Clean up any env vars we set via putenv
-    foreach (['TEST_VAR', 'QUOTED_VAR', 'SINGLE_QUOTED', 'SPACED_VAR', 'EMPTY_VAR', 'EXISTING_VAR', 'APP_ENV', 'DB_HOST', 'DB_PORT', 'REAL_ENV_VAR'] as $var) {
+    foreach (['TEST_VAR', 'QUOTED_VAR', 'SINGLE_QUOTED', 'SPACED_VAR', 'EMPTY_VAR', 'EXISTING_VAR', 'APP_ENV', 'DB_HOST', 'DB_PORT', 'REAL_ENV_VAR', 'HTTP_MARKO_ENV_LOADER_TEST', 'MARKO_ENV_LOADER_TEST_SAFE'] as $var) {
         putenv($var);
     }
 
@@ -198,4 +198,27 @@ ENV;
 
     expect($_ENV['TEST_VAR'])->toBe('value1')
         ->and($_ENV['APP_ENV'])->toBe('testing');
+});
+
+it('does not mirror HTTP_ prefixed variables from the real environment into $_ENV', function () {
+    putenv('HTTP_MARKO_ENV_LOADER_TEST=1');
+    unset($_ENV['HTTP_MARKO_ENV_LOADER_TEST']);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV)->not->toHaveKey('HTTP_MARKO_ENV_LOADER_TEST');
+});
+
+it('skips an env file line that defines an HTTP_ prefixed name', function () {
+    putenv('HTTP_MARKO_ENV_LOADER_TEST');
+    unset($_ENV['HTTP_MARKO_ENV_LOADER_TEST']);
+    file_put_contents($this->tempDir . '/.env', "HTTP_MARKO_ENV_LOADER_TEST=1\nMARKO_ENV_LOADER_TEST_SAFE=ok");
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV)->not->toHaveKey('HTTP_MARKO_ENV_LOADER_TEST')
+        ->and(getenv('HTTP_MARKO_ENV_LOADER_TEST'))->toBeFalse()
+        ->and($_ENV['MARKO_ENV_LOADER_TEST_SAFE'])->toBe('ok');
 });

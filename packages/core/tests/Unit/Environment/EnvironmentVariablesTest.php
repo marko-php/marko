@@ -45,6 +45,32 @@ describe('EnvironmentVariables', function (): void {
         expect(EnvironmentVariables::read(ENVIRONMENT_VARIABLES_TEST_NAME))->toBe('from-env');
     })->issue(618);
 
+    it('reports names starting with HTTP_ as request header names, case-sensitively', function (): void {
+        expect(EnvironmentVariables::isRequestHeaderName('HTTP_X'))->toBeTrue()
+            ->and(EnvironmentVariables::isRequestHeaderName('http_x'))->toBeFalse()
+            ->and(EnvironmentVariables::isRequestHeaderName('XHTTP_'))->toBeFalse()
+            ->and(EnvironmentVariables::isRequestHeaderName('APP_ENV'))->toBeFalse();
+    });
+
+    it('returns null when reading an HTTP_ prefixed name even if the environment sets it', function (): void {
+        $name = 'HTTP_MARKO_ENVIRONMENT_VARIABLES_TEST';
+        $this->originalGetenv[$name] = getenv($name);
+        putenv($name . '=from-getenv');
+        $_ENV[$name] = 'from-env';
+
+        expect(EnvironmentVariables::read($name))->toBeNull();
+    });
+
+    it('hashes an HTTP_ prefixed name as unset whatever the environment holds', function (): void {
+        $name = 'HTTP_MARKO_ENVIRONMENT_VARIABLES_TEST';
+        $this->originalGetenv[$name] = getenv($name);
+        $unset = EnvironmentVariables::valueHashes([$name]);
+        putenv($name . '=0');
+        $_ENV[$name] = '0';
+
+        expect(EnvironmentVariables::valueHashes([$name]))->toBe($unset);
+    });
+
     it('returns an empty value as an empty string, not as unset', function (): void {
         $_ENV[ENVIRONMENT_VARIABLES_TEST_NAME] = '';
 

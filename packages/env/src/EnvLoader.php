@@ -7,6 +7,16 @@ namespace Marko\Env;
 class EnvLoader
 {
     /**
+     * Under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` is
+     * exposed as the environment-style variable HTTP_FOO_BAR, so a client could
+     * set it. Such names are never mirrored or loaded. marko/env cannot
+     * depend on marko/core, so this repeats
+     * Marko\Core\Environment\EnvironmentVariables::REQUEST_HEADER_PREFIX; keep
+     * both in step with EnvironmentVariables::isRequestHeaderName().
+     */
+    private const string REQUEST_HEADER_PREFIX = 'HTTP_';
+
+    /**
      * Load environment variables from a .env file.
      *
      * The .env file is optional - if it doesn't exist, the application
@@ -47,6 +57,10 @@ class EnvLoader
     private function mirrorRealEnvironment(): void
     {
         foreach (getenv() as $name => $value) {
+            if (str_starts_with((string) $name, self::REQUEST_HEADER_PREFIX)) {
+                continue;
+            }
+
             $_ENV[$name] ??= $value;
         }
     }
@@ -72,6 +86,11 @@ class EnvLoader
 
         // Skip empty names
         if ($name === '') {
+            return;
+        }
+
+        // Skip names a request header could set
+        if (str_starts_with($name, self::REQUEST_HEADER_PREFIX)) {
             return;
         }
 
