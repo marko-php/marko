@@ -21,6 +21,8 @@ use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeEventDispatcher;
 
+class OtherFakeUser extends FakeAuthenticatable {}
+
 class FakeTokenRepository implements TokenRepositoryInterface
 {
     /** @var list<PersonalAccessToken> */
@@ -35,12 +37,15 @@ class FakeTokenRepository implements TokenRepositoryInterface
     public function find(
         int $id,
     ): ?PersonalAccessToken {
-        return null;
+        return array_find(
+            $this->created,
+            fn (PersonalAccessToken $token): bool => $token->id === $id,
+        );
     }
 
     public function findByToken(
         string $tokenHash,
-    ): ?PersonalAccessToken {
+    ): null {
         return null;
     }
 
@@ -88,7 +93,7 @@ function tokenManager(
 it('creates a new personal access token with SHA-256 hashed storage', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable();
 
     $result = $manager->createToken($user, 'My Token');
 
@@ -98,7 +103,7 @@ it('creates a new personal access token with SHA-256 hashed storage', function (
 
 it('returns NewAccessToken value object with plain-text token at creation time', function (): void {
     $manager = tokenManager();
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable();
 
     $result = $manager->createToken($user, 'Test Token');
 
@@ -110,7 +115,7 @@ it('returns NewAccessToken value object with plain-text token at creation time',
 it('assigns abilities array to created token', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable();
 
     $manager->createToken($user, 'Admin Token', ['read', 'write', 'delete']);
 
@@ -128,6 +133,80 @@ it('revokes a token by its id', function (): void {
         ->and($repository->revoked[0])->toBe(42);
 });
 
+it('revokes a token owned by the user', function (): void {
+    $repository = new FakeTokenRepository();
+    $manager = tokenManager($repository);
+    $user = new FakeAuthenticatable(id: 7);
+    $token = $manager->createToken($user, 'Mine')->accessToken;
+
+    $revoked = $manager->revokeTokenFor($user, $token->id);
+
+    expect($revoked)->toBeTrue()
+        ->and($repository->revoked)->toBe([$token->id]);
+});
+
+it('does not revoke a token owned by another user', function (): void {
+    $repository = new FakeTokenRepository();
+    $manager = tokenManager($repository);
+    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Theirs')->accessToken;
+
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: 8), $token->id);
+
+    expect($revoked)->toBeFalse()
+        ->and($repository->revoked)->toBeEmpty();
+});
+
+it('does not revoke a token owned by a different user type with the same id', function (): void {
+    $repository = new FakeTokenRepository();
+    $manager = tokenManager($repository);
+    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Theirs')->accessToken;
+
+    $revoked = $manager->revokeTokenFor(new OtherFakeUser(id: 7), $token->id);
+
+    expect($revoked)->toBeFalse()
+        ->and($repository->revoked)->toBeEmpty();
+});
+
+it('returns false for a token id that does not exist', function (): void {
+    $repository = new FakeTokenRepository();
+    $manager = tokenManager($repository);
+
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: 7), 999);
+
+    expect($revoked)->toBeFalse()
+        ->and($repository->revoked)->toBeEmpty();
+});
+
+it('dispatches TokenRevokedEvent only when revokeTokenFor revoked a token', function (): void {
+    $events = new FakeEventDispatcher();
+    $manager = tokenManager(eventDispatcher: $events);
+    $owner = new FakeAuthenticatable(id: 7);
+    $token = $manager->createToken($owner, 'Mine')->accessToken;
+
+    $manager->revokeTokenFor(new FakeAuthenticatable(id: 8), $token->id);
+    $manager->revokeTokenFor($owner, 999);
+
+    expect($events->dispatched(TokenRevokedEvent::class))->toBeEmpty();
+
+    $manager->revokeTokenFor($owner, $token->id);
+
+    $dispatched = $events->dispatched(TokenRevokedEvent::class);
+
+    expect($dispatched)->toHaveCount(1)
+        ->and($dispatched[0]->tokenId)->toBe($token->id);
+});
+
+it('matches the owner when the user\'s identifier is a numeric string', function (): void {
+    $repository = new FakeTokenRepository();
+    $manager = tokenManager($repository);
+    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Mine')->accessToken;
+
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: '7'), $token->id);
+
+    expect($revoked)->toBeTrue()
+        ->and($repository->revoked)->toBe([$token->id]);
+});
+
 it('revokes all tokens for a user', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
@@ -143,7 +222,7 @@ it('stores an expiry of now plus the configured days when no expiresAt is given'
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository, expirationDays: 30);
 
-    $manager->createToken(new FakeAuthenticatable(id: 1), 'Default Lifetime Token');
+    $manager->createToken(new FakeAuthenticatable(), 'Default Lifetime Token');
 
     expect($repository->created)->toHaveCount(1)
         ->and($repository->created[0]->expiresAt)->toBe('2026-03-31 09:30:00');
@@ -153,7 +232,7 @@ it('stores a null expiry when token_expiration_days is null', function (): void 
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository, expirationDays: null);
 
-    $manager->createToken(new FakeAuthenticatable(id: 1), 'Permanent Token');
+    $manager->createToken(new FakeAuthenticatable(), 'Permanent Token');
 
     expect($repository->created)->toHaveCount(1)
         ->and($repository->created[0]->expiresAt)->toBeNull();
@@ -164,7 +243,7 @@ it('stores the explicit expiresAt instead of the configured default', function (
     $manager = tokenManager($repository, expirationDays: 30);
 
     $manager->createToken(
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(),
         'Short Token',
         expiresAt: new DateTimeImmutable('2026-03-01 10:30:00'),
     );
@@ -177,7 +256,7 @@ it('sets createdAt from the clock', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
 
-    $manager->createToken(new FakeAuthenticatable(id: 1), 'Token');
+    $manager->createToken(new FakeAuthenticatable(), 'Token');
 
     expect($repository->created)->toHaveCount(1)
         ->and($repository->created[0]->createdAt)->toBe('2026-03-01 09:30:00');
@@ -188,7 +267,7 @@ it('stores an explicit expiry in the database timezone whatever the caller timez
     $manager = tokenManager($repository);
 
     $manager->createToken(
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(),
         'ci',
         expiresAt: new DateTimeImmutable('2026-03-01 10:30:00', new DateTimeZone('America/New_York')),
     );
@@ -205,7 +284,7 @@ it('stores the default expiry and created_at in the database timezone', function
         databaseTimezone: 'Europe/Berlin',
     );
 
-    $manager->createToken(new FakeAuthenticatable(id: 1), 'ci');
+    $manager->createToken(new FakeAuthenticatable(), 'ci');
 
     expect($repository->created[0]->createdAt)->toBe('2026-03-01 01:30:00')
         ->and($repository->created[0]->expiresAt)->toBe('2026-03-31 02:30:00');
@@ -216,7 +295,7 @@ it('fails loudly on an invalid token_expiration_days even when an explicit expir
     $manager = tokenManager($repository, expirationDays: 0);
 
     expect(fn (): NewAccessToken => $manager->createToken(
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(),
         'Token',
         expiresAt: new DateTimeImmutable('2026-03-01 10:30:00'),
     ))->toThrow(ConfigException::class)

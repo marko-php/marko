@@ -14,10 +14,23 @@ interface PasskeyCredentialRepositoryInterface
 {
     /**
      * The passkey with this base64url credential id, or null.
+     *
+     * Read from the primary database when the connection splits reads, so a
+     * deleted or just-used passkey is never seen stale.
      */
     public function findByCredentialId(
         string $id,
     ): ?PasskeyCredential;
+
+    /**
+     * Store the credential's signCount and lastUsedAt only if the stored sign
+     * count still equals $previousSignCount. False when another sign-in changed
+     * it first (or the passkey was deleted).
+     */
+    public function recordUse(
+        PasskeyCredential $credential,
+        int $previousSignCount,
+    ): bool;
 
     /**
      * Every passkey of one user of one provider, oldest first.
