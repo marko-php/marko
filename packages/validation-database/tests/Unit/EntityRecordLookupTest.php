@@ -71,7 +71,7 @@ it('matches nothing, without a query, for a value an integer column cannot hold'
     expect($this->lookup->exists(LookupChannel::class, 'id', $value))->toBeFalse()
         ->and($this->lookup->isTaken(LookupAccount::class, 'email', 'a@example.com', where: ['tenantId' => $value]))
         ->toBeFalse()
-        ->and($this->connection->queries)->toBe([]);
+        ->and($this->connection->queries)->toBeEmpty();
 })->with(['word' => ['abc'], 'number prefix' => ['1abc'], 'decimal' => ['1.5'], 'bool' => [true]]);
 
 it('ignores nothing for an ignored id the primary key cannot hold', function (): void {
@@ -107,4 +107,28 @@ it('throws a helpful error naming the entity properties for an unknown property'
 it('refuses a case-insensitive comparison on a property that is not a string', function (): void {
     expect(fn () => $this->lookup->isTaken(LookupAccount::class, 'tenantId', 3, caseInsensitive: true))
         ->toThrow(RecordLookupException::class, "Cannot compare 'tenantId'");
+});
+
+it('binds an integer zero as its string form for a string column', function (): void {
+    $this->connection->rows = [['?column?' => 1]];
+
+    $this->lookup->exists(LookupChannel::class, 'slug', 0);
+
+    expect($this->connection->queries[0]['bindings'])->toBe(['0']);
+});
+
+it('finds no record when a boolean is checked against a string column', function (bool $value): void {
+    expect($this->lookup->exists(LookupChannel::class, 'slug', $value))->toBeFalse()
+        ->and($this->lookup->exists(LookupChannel::class, 'id', 1, ['slug' => $value]))->toBeFalse()
+        ->and($this->connection->queries)->toBeEmpty();
+})->with(['true' => [true], 'false' => [false]]);
+
+it('matches a numeric string column value given as an integer by its string form', function (): void {
+    $this->lookup->exists(LookupChannel::class, 'slug', 123);
+    $this->lookup->exists(LookupChannel::class, 'slug', 1.5);
+    $this->lookup->exists(LookupChannel::class, 'id', 1, ['slug' => 7]);
+
+    expect($this->connection->queries[0]['bindings'])->toBe(['123'])
+        ->and($this->connection->queries[1]['bindings'])->toBe(['1.5'])
+        ->and($this->connection->queries[2]['bindings'])->toBe([1, '7']);
 });
