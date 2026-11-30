@@ -89,6 +89,8 @@ class AccountController
 }
 ```
 
+`#[RateLimit]` is resolved across the controller's class hierarchy, so a subclass (a `#[Preference]` route override or a child of an abstract base) keeps the parent's limits. The method-level attribute from the nearest class (child first) that declares the action with it wins. Otherwise the class-level attribute from the nearest class carrying it applies. A method-level attribute always beats a class-level one, even a class-level one on the child. Upgrade note: a subclass that previously dropped a parent's `#[RateLimit]` is now throttled by it.
+
 Give routes the same `name` to make them share one counter (for example, login and password reset). Without a name, each controller action gets its own counter. Setting `maxAttempts` or `decaySeconds` below 1, or `name` to an empty string, throws a `RateLimitException`.
 
 ### Client Identity

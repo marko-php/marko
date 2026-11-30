@@ -36,6 +36,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
+use Marko\Session\Contracts\SessionInterface;
 use Psr\Clock\ClockInterface;
 
 // Whether a module is installed, for defaults a sibling package replaces when present.
@@ -123,6 +124,15 @@ return [
             'rememberTokenStorage' => fn (ContainerInterface $container): ?RememberTokenStorageInterface => $container
                 ->has(RememberTokenStorageInterface::class)
                 ? $container->get(RememberTokenStorageInterface::class)
+                : null,
+        ],
+        // AuthManager needs a SessionInterface, which only the session driver packages bind. Without one there are
+        // no sessions for a reset to end, and the broker must still build.
+        PasswordResetBroker::class => [
+            'authManager' => fn (ContainerInterface $container): ?AuthManager => $container->has(
+                SessionInterface::class,
+            )
+                ? $container->get(AuthManager::class)
                 : null,
         ],
         RememberTokenManager::class => [
