@@ -6,6 +6,7 @@ namespace Marko\AuthenticationTwoFactor\Contracts;
 
 use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
+use SensitiveParameter;
 
 /**
  * A user entity that can store a two-factor secret and recovery codes.
@@ -23,7 +24,7 @@ interface TwoFactorAuthenticatableInterface extends AuthenticatableInterface
     public function getTwoFactorSecret(): ?string;
 
     public function setTwoFactorSecret(
-        ?string $secret,
+        #[SensitiveParameter] ?string $secret,
     ): void;
 
     /**

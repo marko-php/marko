@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Config\LogConfig;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\LoggerFactory;
@@ -25,7 +26,7 @@ function loggerFactoryWith(
                 'stream' => SecondRecordingHandler::class,
             ],
             ...$config,
-        ])),
+        ]), new ProjectPaths('/project')),
         container: $container,
         clock: new FakeClock('2026-01-21 09:30:15'),
     );

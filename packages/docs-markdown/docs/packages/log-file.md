@@ -35,7 +35,7 @@ The handler reads these [`marko/log` settings](/docs/packages/log/#configuration
 
 | Key | Env | Default | Description |
 |---|---|---|---|
-| `path` | `LOG_PATH` | `storage/logs` | Directory where log files are written |
+| `path` | `LOG_PATH` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root |
 | `max_file_size` | `LOG_MAX_FILE_SIZE` | `10485760` | Size limit for `SizeRotation` (10 MB) |
 | `file_mode` | --- | `0600` | Mode applied to newly created log files |
 | `dir_mode` | --- | `0700` | Mode applied to a newly created log directory |
@@ -162,7 +162,7 @@ The constructor accepts the following parameters:
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$path` | `string` | Directory where log files are written (`log.path`) |
+| `$path` | `string` | Directory where log files are written (`log.path`, a relative path resolved against the project root) |
 | `$formatter` | `LogFormatterInterface` | Formats log records into strings (`log.formatter`) |
 | `$rotation` | `RotationStrategyInterface` | Picks the file for each record's channel |
 | `$fileMode` | `int` | Mode applied to newly created log files (default `0600`, from `log.file_mode`) |

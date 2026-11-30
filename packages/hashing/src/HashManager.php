@@ -8,6 +8,7 @@ use Marko\Hashing\Config\HashConfig;
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Exceptions\HasherNotFoundException;
 use Marko\Hashing\Factory\HasherFactory;
+use SensitiveParameter;
 
 class HashManager
 {
@@ -23,7 +24,7 @@ class HashManager
      * @throws HasherNotFoundException
      */
     public function hash(
-        string $value,
+        #[SensitiveParameter] string $value,
     ): string {
         return $this->hasher()->hash($value);
     }
@@ -32,7 +33,7 @@ class HashManager
      * @throws HasherNotFoundException
      */
     public function verify(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
         return $this->hasher()->verify($value, $hash);

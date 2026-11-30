@@ -52,7 +52,9 @@ try {
     // Boot failure must not loop: write the real reason to STDERR (the only
     // stream a worker may write to — STDOUT carries the goridge protocol)
     // and exit non-zero so RoadRunner restarts the worker instead of this
-    // process answering every request with a 500 forever.
+    // process answering every request with a 500 forever. The trace follows
+    // php.ini (zend.exception_ignore_args); #[SensitiveParameter] arguments
+    // are always masked.
     fwrite(STDERR, sprintf(
         'Marko application failed to boot: %s: %s in %s:%d%s%s' . PHP_EOL,
         $throwable::class,

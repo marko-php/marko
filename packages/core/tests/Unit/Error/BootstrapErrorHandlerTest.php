@@ -29,6 +29,53 @@ function bootstrapHandlerRender(
     return $output;
 }
 
+function bootstrapTraceThrowWith(
+    #[SensitiveParameter] string $password,
+    string $visible,
+): never {
+    throw new RuntimeException('connection failed', 0, new LogicException('inner cause'));
+}
+
+function bootstrapTraceException(
+    string $ignoreArgs,
+): RuntimeException {
+    $originalArgs = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', $ignoreArgs);
+
+    try {
+        bootstrapTraceThrowWith('sens-pw-4711', 'plain-arg-0815');
+    } catch (RuntimeException $exception) {
+        return $exception;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $originalArgs);
+    }
+}
+
+function bootstrapTraceLog(
+    Throwable $throwable,
+): string {
+    $originalLen = ini_get('zend.exception_string_param_max_len');
+    ini_set('zend.exception_string_param_max_len', '15');
+    $originalLog = ini_get('error_log');
+    $logFile = sys_get_temp_dir() . '/marko-bootstrap-log-' . bin2hex(random_bytes(8));
+    ini_set('error_log', $logFile);
+
+    ob_start();
+
+    try {
+        (new BootstrapErrorHandler(new AppEnvironment([])))->handle($throwable);
+    } finally {
+        ob_end_clean();
+        ini_set('error_log', (string) $originalLog);
+        ini_set('zend.exception_string_param_max_len', (string) $originalLen);
+    }
+
+    $log = (string) file_get_contents($logFile);
+    unlink($logFile);
+
+    return $log;
+}
+
 describe('BootstrapErrorHandler', function (): void {
     beforeEach(function (): void {
         $this->originalAccept = $_SERVER['HTTP_ACCEPT'] ?? null;
@@ -87,6 +134,35 @@ describe('BootstrapErrorHandler', function (): void {
 
         expect($log)->toContain('RuntimeException: logged detail')
             ->and($log)->toContain('Stack trace');
+    });
+
+    it('logs boot failure call arguments when php.ini allows them', function (): void {
+        $exception = bootstrapTraceException('0');
+
+        $log = bootstrapTraceLog($exception);
+
+        expect($log)->toContain("'plain-arg-0815'")
+            ->toContain(
+                'RuntimeException: connection failed in ' . $exception->getFile() . ':' . $exception->getLine(),
+            )
+            ->toContain('LogicException: inner cause')
+            ->toContain('Stack trace');
+    });
+
+    it('masks a SensitiveParameter argument in the logged boot failure', function (): void {
+        $log = bootstrapTraceLog(bootstrapTraceException('0'));
+
+        expect($log)->toContain("'plain-arg-0815'")
+            ->toContain('SensitiveParameterValue')
+            ->not->toContain('sens-pw-4711');
+    });
+
+    it('logs no boot failure call arguments when zend.exception_ignore_args is on', function (): void {
+        $log = bootstrapTraceLog(bootstrapTraceException('1'));
+
+        expect($log)->toContain('bootstrapTraceThrowWith()')
+            ->not->toContain('plain-arg-0815')
+            ->not->toContain('SensitiveParameterValue');
     });
 
     it('turns display_errors off outside development when registered', function (): void {
