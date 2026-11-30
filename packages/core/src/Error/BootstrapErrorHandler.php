@@ -19,7 +19,9 @@ use Throwable;
  * Outside development (an unset environment counts as production) it answers
  * with a generic 500 and no details, turns display_errors off, and writes the
  * full exception to error_log(). In development it shows the exception's
- * class and message, escaped.
+ * class and message, escaped. The logged trace follows php.ini
+ * (zend.exception_ignore_args): arguments appear only when PHP captured them,
+ * and #[SensitiveParameter] arguments are always masked.
  *
  * The environment is resolved when an exception is handled, so a value set by
  * the .env file is honoured once it has been loaded.
@@ -118,7 +120,7 @@ class BootstrapErrorHandler
     public function handle(
         Throwable $throwable,
     ): void {
-        error_log('Uncaught exception during application boot: ' . $throwable);
+        error_log('Uncaught exception during application boot: ' . (string) $throwable);
 
         $development = $this->appEnvironment->isDevelopment();
         $json = $this->acceptsJson();
