@@ -65,7 +65,6 @@ class UpdateCommand implements CommandInterface
             || $this->globalLspInstallConsent->declines(
                 selectedAgents: $config['agents'],
                 assumeYes: $input->hasOption('yes'),
-                installWhenNonInteractive: false,
                 output: $output,
             );
 
