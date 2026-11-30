@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Authentication\Contracts\StatelessGuardInterface;
+use Marko\Authentication\Exceptions\PasswordConfirmationRequiredException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\AuthenticationPasskey\Ceremony\Base64Url;
 use Marko\AuthenticationPasskey\Ceremony\PasskeyUserEntity;
@@ -31,6 +32,7 @@ beforeEach(function (): void {
     $this->harness = new PasskeyHarness();
     $this->authenticator = new SoftwareAuthenticator();
     $this->harness->guard()->login($this->harness->ada);
+    $this->harness->passwordConfirmation()->markConfirmed();
 });
 
 it('builds creation options for the signed-in user with an opaque user handle', function (): void {
@@ -42,7 +44,7 @@ it('builds creation options for the signed-in user with an opaque user handle', 
         'displayName' => 'Ada Lovelace',
     ])
         ->and(strlen(PasskeyHarness::challengeOf($options)))->toBe(32)
-        ->and($options['excludeCredentials'])->toBe([]);
+        ->and($options['excludeCredentials'])->toBeEmpty();
 });
 
 it('stores a verified passkey for the signed-in user and dispatches PasskeyRegisteredEvent', function (): void {
@@ -73,6 +75,7 @@ it('stores a verified passkey for the signed-in user and dispatches PasskeyRegis
 it('excludes the user\'s existing passkeys from new creation options', function (): void {
     $passkey = $this->harness->registerPasskey($this->authenticator, $this->harness->ada);
     $this->harness->guard()->login($this->harness->ada);
+    $this->harness->passwordConfirmation()->markConfirmed();
 
     $options = $this->harness->registration()->creationOptions('ada@example.com', 'Ada');
 
@@ -107,6 +110,7 @@ it('rejects a replayed registration response', function (): void {
 it('rejects a challenge issued while another user was signed in', function (): void {
     $options = $this->harness->registration()->creationOptions('ada@example.com', 'Ada');
     $this->harness->guard()->login($this->harness->grace);
+    $this->harness->passwordConfirmation()->markConfirmed();
 
     expect(registrationReason(fn () => $this->harness->registration()->register(
         $this->authenticator->register(PasskeyHarness::challengeOf($options)),
@@ -144,6 +148,7 @@ it('rejects a get response sent to registration', function (): void {
 it('rejects a credential id that is already registered', function (): void {
     $this->harness->registerPasskey($this->authenticator, $this->harness->grace);
     $this->harness->guard()->login($this->harness->ada);
+    $this->harness->passwordConfirmation()->markConfirmed();
     $options = $this->harness->registration()->creationOptions('ada@example.com', 'Ada');
 
     expect(registrationReason(fn () => $this->harness->registration()->register(
@@ -193,7 +198,48 @@ it('throws a configuration error when the guard names no user provider', functio
         'authentication.providers' => null,
     ]);
     $harness->guard()->login($harness->ada);
+    $harness->passwordConfirmation()->markConfirmed();
 
     expect(fn () => $harness->registration()->creationOptions('ada@example.com', 'Ada'))
         ->toThrow(PasskeyConfigurationException::class, "Guard 'session' names no user provider");
+});
+
+it('refuses passkey creation options without a recent password confirmation', function (): void {
+    $this->harness->guard()->login($this->harness->ada);
+
+    expect(fn () => $this->harness->registration()->creationOptions('ada@example.com', 'Ada'))
+        ->toThrow(PasswordConfirmationRequiredException::class)
+        ->and($this->harness->session->all())->not->toHaveKey('passkey.challenge.registration');
+});
+
+it('refuses to register a passkey without a recent password confirmation', function (): void {
+    $options = $this->harness->registration()->creationOptions('ada@example.com', 'Ada');
+    $this->harness->guard()->login($this->harness->ada);
+
+    expect(fn () => $this->harness->registration()->register(
+        $this->authenticator->register(PasskeyHarness::challengeOf($options)),
+        'Laptop',
+    ))->toThrow(PasswordConfirmationRequiredException::class)
+        ->and($this->harness->connection->rows())->toBeEmpty()
+        ->and($this->harness->eventDispatcher->dispatched(PasskeyRegisteredEvent::class))->toBeEmpty();
+});
+
+it('checks the confirmation before using the registration challenge', function (): void {
+    $options = $this->harness->registration()->creationOptions('ada@example.com', 'Ada');
+    $response = $this->authenticator->register(PasskeyHarness::challengeOf($options));
+    $this->harness->guard()->login($this->harness->ada);
+
+    expect(fn () => $this->harness->registration()->register($response, 'Laptop'))
+        ->toThrow(PasswordConfirmationRequiredException::class);
+
+    $this->harness->passwordConfirmation()->markConfirmed();
+
+    expect($this->harness->registration()->register($response, 'Laptop')->name)->toBe('Laptop');
+});
+
+it('refuses registration once the confirmation has expired', function (): void {
+    $this->harness->clock->travel('+10801 seconds');
+
+    expect(fn () => $this->harness->registration()->creationOptions('ada@example.com', 'Ada'))
+        ->toThrow(PasswordConfirmationRequiredException::class);
 });

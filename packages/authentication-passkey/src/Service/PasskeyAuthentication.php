@@ -17,7 +17,6 @@ use Marko\AuthenticationPasskey\Ceremony\PasskeyUserEntity;
 use Marko\AuthenticationPasskey\Config\PasskeyConfig;
 use Marko\AuthenticationPasskey\Contracts\PasskeyCredentialRepositoryInterface;
 use Marko\AuthenticationPasskey\Contracts\PasskeyVerifierInterface;
-use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Event\PasskeyFailureReason;
 use Marko\AuthenticationPasskey\Event\PasskeyLoginFailedEvent;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyAuthenticationFailedException;
@@ -103,8 +102,7 @@ readonly class PasskeyAuthentication
         $guard = $this->passkeyGuard->guard();
         $throttleKey = $this->throttle();
 
-        [$passkey, $user] = $this->verify($credential, null);
-        $this->touch($passkey);
+        $user = $this->verify($credential, null);
 
         // A password login abandoned at its challenge (e.g. a two-factor code) is superseded:
         // the passkey already proves both factors, so drop the pending challenge rather than
@@ -139,8 +137,7 @@ readonly class PasskeyAuthentication
         $user = $this->passkeyGuard->user();
         $throttleKey = $this->throttle();
 
-        [$passkey] = $this->verify($credential, $user);
-        $this->touch($passkey);
+        $this->verify($credential, $user);
 
         $this->passwordConfirmation->markConfirmed();
         $this->rateLimiter->clear($throttleKey);
@@ -173,13 +170,13 @@ readonly class PasskeyAuthentication
     /**
      * @param array<mixed> $credential
      * @param AuthenticatableInterface|null $expectedUser The user the passkey must belong to, or null for any user
-     * @return array{PasskeyCredential, AuthenticatableInterface}
+     * @return AuthenticatableInterface The passkey's owner, once the use is recorded
      * @throws PasskeyAuthenticationFailedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
      */
     private function verify(
         array $credential,
         ?AuthenticatableInterface $expectedUser,
-    ): array {
+    ): AuthenticatableInterface {
         $credentialId = is_string($credential['rawId'] ?? null) ? $credential['rawId'] : null;
 
         try {
@@ -245,6 +242,17 @@ readonly class PasskeyAuthentication
                     "user '$passkey->userId' of provider '$passkey->provider' no longer exists",
                 );
             }
+
+            $previousSignCount = $passkey->signCount;
+            $passkey->signCount = $verified->signCount;
+            $passkey->lastUsedAt = $this->clock->now();
+
+            if (!$this->passkeyCredentialRepository->recordUse($passkey, $previousSignCount)) {
+                throw PasskeyVerificationException::because(
+                    PasskeyFailureReason::SignCountRegressed,
+                    'the passkey was used by another sign-in at the same time; the authenticator may have been cloned',
+                );
+            }
         } catch (PasskeyVerificationException $exception) {
             $this->eventDispatcher->dispatch(new PasskeyLoginFailedEvent(
                 guard: $this->config->guard(),
@@ -256,19 +264,7 @@ readonly class PasskeyAuthentication
             throw PasskeyAuthenticationFailedException::fromVerification($exception);
         }
 
-        $passkey->signCount = $verified->signCount;
-
-        return [$passkey, $user];
-    }
-
-    /**
-     * Store the new signature counter and the time of use.
-     */
-    private function touch(
-        PasskeyCredential $passkey,
-    ): void {
-        $passkey->lastUsedAt = $this->clock->now();
-        $this->passkeyCredentialRepository->save($passkey);
+        return $user;
     }
 
     private function client(): string

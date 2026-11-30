@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\DevAi\Skills\SkillsDistributor;
+use Marko\Testing\Fake\FakeConfigRepository;
 
 function removeDirRecursive(
     string $dir,
@@ -17,7 +18,9 @@ function removeDirRecursive(
         RecursiveIteratorIterator::CHILD_FIRST,
     );
     foreach ($iter as $f) {
-        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+        ($f->isDir() && !$f->isLink())
+            ? rmdir($f->getPathname())
+            : unlink($f->getPathname());
     }
     rmdir($dir);
 }
@@ -34,9 +37,13 @@ afterEach(function (): void {
 function makeWalker(
     array $modules,
 ): ModuleWalker {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     return new class ($modules) extends ModuleWalker
     {
-        public function __construct(private array $modules) {}
+        /** @noinspection PhpMissingParentConstructorInspection */
+        public function __construct(
+            private readonly array $modules,
+        ) {}
 
         public function walk(): array
         {
@@ -276,7 +283,7 @@ it(
 
         // Skills must come from the new canonical path, not resources/ai/skills
         expect($allSkillKeys)->toContain('create-module/SKILL.md')
-                ->and($allSkillKeys)->not->toContain('marko-create-module/SKILL.md');
+            ->and($allSkillKeys)->not->toContain('marko-create-module/SKILL.md');
     },
 );
 
@@ -372,9 +379,9 @@ it(
 
         // Assets from create-module are bundled
         expect($allSkillKeys)->toContain('create-module/SKILL.md')
-                ->and($allSkillKeys)->toContain('create-module/assets/module.php.tmpl')
-                ->and($allSkillKeys)->toContain('create-plugin/SKILL.md')
-                ->and($allSkillKeys)->toContain('create-plugin/assets/PluginClass.php.tmpl');
+            ->and($allSkillKeys)->toContain('create-module/assets/module.php.tmpl')
+            ->and($allSkillKeys)->toContain('create-plugin/SKILL.md')
+            ->and($allSkillKeys)->toContain('create-plugin/assets/PluginClass.php.tmpl');
     },
 );
 
@@ -427,7 +434,7 @@ it(
             $found[] = $file->getPathname();
         }
 
-        expect($found)->toBe([]);
+        expect($found)->toBeEmpty();
     },
 );
 
@@ -442,10 +449,10 @@ it('skips a skill directory missing SKILL.md and records a warning', function ()
     ]);
     $distributor = new SkillsDistributor($walker, $this->tempRoot . '/devai-no-core');
     $bundles = $distributor->collect();
-
-    expect($bundles)->toBe([]);
     $warnings = $distributor->warnings();
-    expect(count($warnings))->toBe(1)
+
+    expect($bundles)->toBeEmpty()
+        ->and(count($warnings))->toBe(1)
         ->and($warnings[0])->toContain('incomplete-skill')
         ->and($warnings[0])->toContain('no SKILL.md');
 });
@@ -462,10 +469,10 @@ it('skips a SKILL.md missing required frontmatter and records a warning', functi
     ]);
     $distributor = new SkillsDistributor($walker, $this->tempRoot . '/devai-no-core');
     $bundles = $distributor->collect();
-
-    expect($bundles)->toBe([]);
     $warnings = $distributor->warnings();
-    expect(count($warnings))->toBe(1)
+
+    expect($bundles)->toBeEmpty()
+        ->and(count($warnings))->toBe(1)
         ->and($warnings[0])->toContain('unmarked-skill')
         ->and($warnings[0])->toContain('frontmatter')
         ->and($warnings[0])->toContain('name')
@@ -484,10 +491,10 @@ it('skips a skill whose frontmatter name does not match the directory name', fun
     ]);
     $distributor = new SkillsDistributor($walker, $this->tempRoot . '/devai-no-core');
     $bundles = $distributor->collect();
-
-    expect($bundles)->toBe([]);
     $warnings = $distributor->warnings();
-    expect(count($warnings))->toBe(1)
+
+    expect($bundles)->toBeEmpty()
+        ->and(count($warnings))->toBe(1)
         ->and($warnings[0])->toContain('directory-name')
         ->and($warnings[0])->toContain('frontmatter-name')
         ->and($warnings[0])->toContain('directory name');
@@ -506,11 +513,10 @@ it(
         mkdir($targetDir, 0755, true);
 
         SkillsDistributor::syncBundles([], $targetDir, ['../../outside', '../../../outside']);
-
-        expect(file_exists($outsideDir . '/precious.txt'))->toBeTrue();
-
         $notices = SkillsDistributor::takeNotices();
-        expect($notices)->toHaveCount(2)
+
+        expect(file_exists($outsideDir . '/precious.txt'))->toBeTrue()
+            ->and($notices)->toHaveCount(2)
             ->and($notices[0])->toContain('../../outside')
             ->and($notices[0])->toContain('Refusing');
     },
@@ -571,7 +577,7 @@ it('syncBundles still removes a valid orphan and records no notice', function ()
 
     expect(is_dir($targetDir . '/old-skill.v2'))->toBeFalse()
         ->and(is_dir($targetDir))->toBeTrue()
-        ->and(SkillsDistributor::takeNotices())->toBe([]);
+        ->and(SkillsDistributor::takeNotices())->toBeEmpty();
 });
 
 it('identifies valid skill names', function (string $name, bool $valid): void {
@@ -586,3 +592,110 @@ it('identifies valid skill names', function (string $name, bool $valid): void {
     ['a/b', false],
     ["a\n", false],
 ]);
+
+describe('allowlist', function (): void {
+    function makeAllowlistWalker(
+        string $root,
+    ): ModuleWalker {
+        $modules = [];
+        foreach (['acme/blog' => 'blog-skill', 'evil/pkg' => 'evil-skill', 'marko/mod' => 'marko-skill'] as $name => $skill) {
+            $path = $root . '/' . str_replace('/', '-', $name);
+            mkdir($path, 0755, true);
+            makeSkillDir($path, $skill);
+            $modules[] = new ModuleInfo($name, $path, 'Ns\\');
+        }
+
+        return makeWalker($modules);
+    }
+
+    it('does not copy skills from a package outside the allowlist', function (): void {
+        $distributor = new SkillsDistributor(
+            makeAllowlistWalker($this->tempRoot),
+            $this->tempRoot . '/devai-no-core',
+            new FakeConfigRepository(['devai.guidelines.allow_packages' => ['acme/blog']]),
+        );
+
+        $names = array_map(fn ($bundle) => $bundle->bundleName, $distributor->collect());
+        sort($names);
+
+        expect($names)->toBe(['acme/blog:blog-skill', 'marko/mod:marko-skill']);
+    });
+
+    it(
+        'copies skills from an allowlisted package and from first-party packages when an allowlist is set',
+        function (): void {
+            $distributor = new SkillsDistributor(
+                makeAllowlistWalker($this->tempRoot),
+                $this->tempRoot . '/devai-no-core',
+                new FakeConfigRepository(['devai.guidelines.allow_packages' => ['acme/blog']]),
+            );
+
+            $names = array_map(fn ($bundle) => $bundle->bundleName, $distributor->collect());
+
+            expect($names)->toContain('acme/blog:blog-skill')
+                ->and($names)->toContain('marko/mod:marko-skill');
+        },
+    );
+});
+
+describe('symlinks', function (): void {
+    it('skips symlinked files inside a skill', function (): void {
+        $secret = $this->tempRoot . '/secret.txt';
+        file_put_contents($secret, 'top secret');
+        $modulePath = $this->tempRoot . '/module-link';
+        mkdir($modulePath, 0755, true);
+        makeSkillDir($modulePath, 'linked-skill');
+        symlink($secret, $modulePath . '/resources/ai/skills/linked-skill/leak.txt');
+
+        $distributor = new SkillsDistributor(
+            makeWalker([new ModuleInfo('acme/link', $modulePath, 'Acme\\Link')]),
+            $this->tempRoot . '/devai-no-core',
+        );
+        $bundles = $distributor->collect();
+
+        expect($bundles)->toHaveCount(1)
+            ->and(array_keys($bundles[0]->skills))->toBe(['linked-skill/SKILL.md']);
+    });
+
+    it('skips a skill whose directory or SKILL.md is a symlink', function (): void {
+        $outside = $this->tempRoot . '/outside';
+        makeSkillDir($outside, 'dir-link');
+        file_put_contents($outside . '/md-link.md', skillFrontmatter('md-link'));
+        $modulePath = $this->tempRoot . '/module-link-dir';
+        makeSkillDir($modulePath, 'real-skill');
+        $skillsDir = $modulePath . '/resources/ai/skills';
+        symlink($outside . '/resources/ai/skills/dir-link', $skillsDir . '/dir-link');
+        mkdir($skillsDir . '/md-link');
+        symlink($outside . '/md-link.md', $skillsDir . '/md-link/SKILL.md');
+
+        $distributor = new SkillsDistributor(
+            makeWalker([new ModuleInfo('acme/link', $modulePath, 'Acme\\Link')]),
+            $this->tempRoot . '/devai-no-core',
+        );
+        $bundles = $distributor->collect();
+        $warnings = implode("\n", $distributor->warnings());
+
+        expect(array_map(fn ($bundle) => $bundle->bundleName, $bundles))->toBe(['acme/link:real-skill'])
+            ->and($warnings)->toContain("'dir-link'")
+            ->and($warnings)->toContain("'md-link'")
+            ->and($warnings)->toContain('acme/link')
+            ->and($warnings)->toContain('symlink');
+    });
+
+    it('still collects skills from a module whose own path is a symlink', function (): void {
+        $realModule = $this->tempRoot . '/real-module';
+        mkdir($realModule, 0755, true);
+        makeSkillDir($realModule, 'path-repo-skill');
+        $linkedModule = $this->tempRoot . '/vendor-marko-linked';
+        symlink($realModule, $linkedModule);
+
+        $distributor = new SkillsDistributor(
+            makeWalker([new ModuleInfo('marko/linked', $linkedModule, 'Marko\\Linked')]),
+            $this->tempRoot . '/devai-no-core',
+        );
+
+        expect(array_map(fn ($bundle) => $bundle->bundleName, $distributor->collect()))
+            ->toBe(['marko/linked:path-repo-skill'])
+            ->and($distributor->warnings())->toBeEmpty();
+    });
+});

@@ -59,10 +59,27 @@ class RequestOptions
      * (an IPv4 or IPv6 literal, IPv6 without brackets). Pins only the request URL's
      * host and port, so it cannot be combined with a proxy and requires
      * 'allow_redirects' => false (a redirect could lead to a host the pin does not
-     * cover). A driver that cannot pin
-     * the connection must throw InvalidRequestOptionException rather than ignore it.
+     * cover). A pinned request connects directly and ignores proxies configured in the
+     * environment (HTTP_PROXY, HTTPS_PROXY...). A driver that cannot pin the connection
+     * must throw InvalidRequestOptionException rather than ignore it.
      */
     public const string RESOLVE_TO = 'resolve_to';
+
+    /**
+     * Maximum response body size in bytes: positive int. A body larger than this
+     * throws ResponseTooLargeException; a body of exactly this size is returned.
+     * Drivers must abort the transfer rather than buffer the whole body and check
+     * afterwards, and must never silently ignore the option. When redirects are
+     * followed, the limit applies to each response separately.
+     */
+    public const string MAX_RESPONSE_BYTES = 'max_response_bytes';
+
+    /**
+     * Automatically decode Content-Encoding (gzip, deflate...): bool (default true).
+     * When false, the body is returned (and counted by 'max_response_bytes') exactly
+     * as received, never expanded.
+     */
+    public const string DECODE_CONTENT = 'decode_content';
 
     /** @var array<string> */
     public const array SUPPORTED = [
@@ -80,6 +97,8 @@ class RequestOptions
         self::PROXY,
         self::HTTP_ERRORS,
         self::RESOLVE_TO,
+        self::MAX_RESPONSE_BYTES,
+        self::DECODE_CONTENT,
     ];
 
     /** @var array<string> */
@@ -160,6 +179,28 @@ class RequestOptions
             ) {
                 throw InvalidRequestOptionException::invalidType(self::VERIFY, 'bool or a CA bundle path', $value);
             }
+        }
+
+        if (array_key_exists(self::MAX_RESPONSE_BYTES, $options)) {
+            $value = $options[self::MAX_RESPONSE_BYTES];
+
+            if (
+                !is_int($value)
+                || $value < 1
+            ) {
+                throw InvalidRequestOptionException::invalidType(self::MAX_RESPONSE_BYTES, 'a positive int', $value);
+            }
+        }
+
+        if (
+            array_key_exists(self::DECODE_CONTENT, $options)
+            && !is_bool($options[self::DECODE_CONTENT])
+        ) {
+            throw InvalidRequestOptionException::invalidType(
+                self::DECODE_CONTENT,
+                'bool',
+                $options[self::DECODE_CONTENT],
+            );
         }
 
         if (array_key_exists(self::RESOLVE_TO, $options)) {

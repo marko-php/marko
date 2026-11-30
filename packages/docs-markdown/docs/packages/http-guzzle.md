@@ -112,6 +112,10 @@ Portable options map to Guzzle as follows:
 | `allow_redirects` `int` | Guzzle `allow_redirects` with `['max' => $int]` |
 | `http_errors` | Guzzle `http_errors` (default `true`) |
 | `resolve_to` | Guzzle `curl` options `CURLOPT_RESOLVE` (`host:port:address`) and `CURLOPT_FRESH_CONNECT` |
+| `max_response_bytes` | A size-limited sink plus a `Content-Length` check: the transfer is aborted with `ResponseTooLargeException` once the body exceeds the limit, and a declared `Content-Length` above it is rejected before the body is read |
+| `decode_content` | Guzzle `decode_content` |
+
+With `max_response_bytes` set, the `guzzle` escape hatch may not set `sink`, `on_headers`, `stream` or `decode_content` (use the portable `decode_content` option), or the cURL write and header functions (`CURLOPT_WRITEFUNCTION`, `CURLOPT_HEADERFUNCTION`). Each would bypass the limit, so the request throws `InvalidRequestOptionException` before anything is sent.
 
 ### Pinning to an IP
 
@@ -123,7 +127,7 @@ Only Guzzle's cURL handlers can pin a connection, so the request throws `Invalid
 - the `guzzle` escape hatch sets `stream`, `proxy`, a non-`false` `allow_redirects`, or `curl` options `CURLOPT_RESOLVE` / `CURLOPT_CONNECT_TO`,
 - the URL is not an absolute `http`/`https` URL, or its host is an IP literal other than the pinned address.
 
-Other `curl` options in the escape hatch are kept alongside the pin. Proxies configured through `HTTP_PROXY`/`HTTPS_PROXY` environment variables are applied by Guzzle and cURL themselves; a proxied request is resolved by the proxy, so don't route pinned requests through one.
+Other `curl` options in the escape hatch are kept alongside the pin, except cURL proxy options, which are rejected together with `resolve_to`. A pinned request ignores proxy environment variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, ...), because a proxy would resolve the hostname itself and defeat the pin.
 
 ### The `guzzle` Escape Hatch
 

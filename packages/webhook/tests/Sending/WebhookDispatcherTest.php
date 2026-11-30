@@ -145,6 +145,34 @@ describe('WebhookDispatcher', function (): void {
         expect($httpClient->requests[0]->options[RequestOptions::TIMEOUT])->toBe(7);
     });
 
+    it('dispatches webhooks with the configured maximum response size', function (): void {
+        $httpClient = new FakeHttpClient()->stub('https://example.com/webhook', new HttpResponse(200, 'OK'));
+
+        $dispatcher = new WebhookDispatcher(
+            $httpClient,
+            new FakeClock(),
+            webhookDispatcherConfig(maxResponseBytes: 4096),
+            FakeHostResolver::policy(),
+        );
+        $dispatcher->dispatch(webhookDispatcherPayload());
+
+        expect($httpClient->requests[0]->options[RequestOptions::MAX_RESPONSE_BYTES])->toBe(4096);
+    });
+
+    it('dispatches webhooks with content decoding disabled', function (): void {
+        $httpClient = new FakeHttpClient()->stub('https://example.com/webhook', new HttpResponse(200, 'OK'));
+
+        $dispatcher = new WebhookDispatcher(
+            $httpClient,
+            new FakeClock(),
+            webhookDispatcherConfig(),
+            FakeHostResolver::policy(),
+        );
+        $dispatcher->dispatch(webhookDispatcherPayload());
+
+        expect($httpClient->requests[0]->options[RequestOptions::DECODE_CONTENT])->toBeFalse();
+    });
+
     it('returns an unsuccessful response when the receiver answers with a 4xx or 5xx status', function (
         int $status,
     ): void {
@@ -307,6 +335,7 @@ function webhookDispatcherPayload(
 
 function webhookDispatcherConfig(
     int $timeout = 30,
+    int $maxResponseBytes = 65536,
 ): WebhookConfig {
     return new WebhookConfig(new FakeConfigRepository([
         'webhook.timeout' => $timeout,
@@ -314,6 +343,7 @@ function webhookDispatcherConfig(
         'webhook.retry_delay' => 60,
         'webhook.timestamp_tolerance' => 300,
         'webhook.max_body_bytes' => 1048576,
+        'webhook.max_response_bytes' => $maxResponseBytes,
         'webhook.replay_protection' => false,
     ]));
 }

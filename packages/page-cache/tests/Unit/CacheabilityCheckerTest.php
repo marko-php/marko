@@ -408,3 +408,104 @@ it(
         expect($checker->getRouteAttribute($request))->toBeNull();
     },
 );
+
+// ─── isVaryCompatible ─────────────────────────────────────────────────────────
+
+it('treats a response without a Vary header as compatible', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isVaryCompatible(
+        new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']),
+        makeCacheCheckerResponse(),
+    ))->toBeTrue();
+});
+
+it('treats a Vary header as compatible only when the request carries none of the named headers', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+    $response = makeCacheCheckerResponse(headers: ['Vary' => 'Accept-Encoding, X-Inertia']);
+    $plain = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $inertia = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']);
+    $encoded = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
+    );
+
+    expect($checker->isVaryCompatible($plain, $response))->toBeTrue()
+        ->and($checker->isVaryCompatible($inertia, $response))->toBeFalse()
+        ->and($checker->isVaryCompatible($encoded, $response))->toBeTrue();
+});
+
+it('treats Vary star as never compatible', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isVaryCompatible(
+        makeCacheCheckerRequest(),
+        makeCacheCheckerResponse(headers: ['Vary' => '*']),
+    ))->toBeFalse();
+});
+
+// ─── hasOnlyDeclaredQuery ─────────────────────────────────────────────────────
+
+it('accepts a request whose query parameters are all declared', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
+        query: ['page' => '2'],
+    );
+
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeTrue();
+});
+
+it('rejects a request with an undeclared query parameter', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+    $request = new Request(
+        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2&evil=1'],
+        query: ['page' => '2', 'evil' => '1'],
+    );
+
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeFalse();
+});
+
+it('rejects a raw query pair that PHP drops from the parsed query', function (): void {
+    $checker = makeChecker(makeNullMatcher());
+    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?=payload']);
+
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeFalse();
+});
+
+// ─── non-canonical paths ──────────────────────────────────────────────────────
+
+it('does not cache a request path with a trailing slash', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeFalse();
+})->with(['/about/', '/blog/post/']);
+
+it('does not cache a request path with an empty segment', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeFalse();
+})->with(['/about//', '/a//b', '//about']);
+
+it('does not cache a percent-encoded spelling of an unreserved character', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeFalse();
+})->with(['/blog/my%2Dpost', '/blog/caf%c3%a9', '/tags/c%2B%2B']);
+
+it('does not cache a path with an encoded slash', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeFalse();
+})->with(['/docs/a%2Fb', '/docs/a%2fb']);
+
+it('still caches paths whose percent-encoding is required', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeTrue();
+})->with(['/blog/caf%C3%A9', '/files/my%20doc', '/blog/100%25']);
+
+it('still caches the root path and canonical paths', function (string $uri): void {
+    $checker = makeChecker(makeNullMatcher());
+
+    expect($checker->isRequestCacheable(makeCacheCheckerRequest(uri: $uri)))->toBeTrue();
+})->with(['/', '/about', '/@alice', '/tags/c++', '/a/b/c']);

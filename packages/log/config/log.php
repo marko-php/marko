@@ -18,7 +18,12 @@ return [
     'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
     'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 0),
     'escape_newlines' => true,
-    // Context keys (case-insensitive, at any depth) whose values are written as [redacted].
+    // Context keys (at any depth, including public properties of logged objects) whose values are
+    // written as [redacted]. Matching ignores case and '-', '_' and spaces, so rememberToken,
+    // remember_token and Remember-Token are the same key. Every entry matches a key of that name;
+    // the credential words password, token, secret, api_key, authorization and cookie also match any
+    // key that contains them (access_token, client_secret, X-Api-Key, Set-Cookie). That over-redacts
+    // harmless keys such as token_count, which is intended. An empty list turns redaction off.
     'redact_keys' => [
         'password',
         'password_confirmation',
@@ -26,6 +31,7 @@ return [
         'secret',
         'api_key',
         'authorization',
+        'cookie',
     ],
     // Permissions for newly created log files and directories (owner-only by default).
     'file_mode' => 0600,

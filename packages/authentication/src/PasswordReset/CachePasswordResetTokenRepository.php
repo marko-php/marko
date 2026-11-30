@@ -9,6 +9,7 @@ use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordResetTokenRepositoryInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 
@@ -19,10 +20,17 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
  * time to live, so the cache removes expired tokens on its own and deleteExpired()
  * has nothing left to delete. Use a persistent cache driver (file, Redis) in
  * production: the array driver forgets tokens at the end of the request.
+ *
+ * Single use relies on CacheInterface::add(), the one atomic operation every cache
+ * driver offers: consume() records the token hash under a "consumed" key, and only
+ * the one caller whose add() succeeds gets the record. delete() and pull() are not
+ * atomic, so they are never the deciding step.
  */
 readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRepositoryInterface
 {
     private const string KEY_PREFIX = 'auth.password_reset.';
+
+    private const string CONSUMED_KEY_PREFIX = 'auth.password_reset.consumed.';
 
     public function __construct(
         private CacheInterface $cache,
@@ -69,6 +77,37 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
             tokenHash: $data['token_hash'],
             createdAt: new DateTimeImmutable()->setTimestamp($data['created_at']),
         );
+    }
+
+    /**
+     * @throws InvalidKeyException|AuthException|CacheException|ConfigNotFoundException
+     */
+    public function consume(
+        int|string $userId,
+        string $tokenHash,
+    ): ?PasswordResetTokenRecord {
+        $record = $this->find($userId);
+
+        if (
+            $record === null
+            || !hash_equals($record->tokenHash, $tokenHash)
+        ) {
+            return null;
+        }
+
+        if (
+            !$this->cache->add(
+                self::CONSUMED_KEY_PREFIX . $tokenHash,
+                true,
+                $this->authConfig->passwordResetExpireSeconds(),
+            )
+        ) {
+            return null;
+        }
+
+        $this->delete($userId);
+
+        return $record;
     }
 
     /**

@@ -161,7 +161,9 @@ readonly class Validator implements ValidatorInterface
      * (`items.0.name`, `items.1.name`, ...), each with the indexes its wildcards matched.
      * A `*` segment is always a wildcard. Over an absent or empty value it expands to nothing;
      * over any other non-array value it records an error under the path reached, so a rule
-     * the data cannot reach never passes silently.
+     * the data cannot reach never passes silently. An element key that contains `.` or equals
+     * `*` cannot be addressed as a path, so it is skipped and the parent field gets one error,
+     * however many such keys it has; the other elements are still validated.
      *
      * @param list<string> $segments The key's segments still to walk
      * @param list<string> $indexes The indexes matched so far
@@ -201,20 +203,37 @@ readonly class Validator implements ValidatorInterface
         }
 
         $fields = [];
+        $hasInvalidKey = false;
 
         foreach (array_keys($value) as $index) {
             $index = (string) $index;
-            $fields = [
-                ...$fields,
-                ...$this->expand(
+
+            if (
+                str_contains($index, '.')
+                || $index === '*'
+            ) {
+                $hasInvalidKey = true;
+
+                continue;
+            }
+
+            // Append one by one: spreading the list so far into a new one is quadratic
+            foreach (
+                $this->expand(
                     $key,
                     $segments,
                     $value[$index],
                     $this->join($prefix, $index),
                     [...$indexes, $index],
                     $errors,
-                ),
-            ];
+                ) as $expanded
+            ) {
+                $fields[] = $expanded;
+            }
+        }
+
+        if ($hasInvalidKey) {
+            $errors->add($prefix, "The $prefix field contains a key that cannot be validated.");
         }
 
         return $fields;

@@ -9,6 +9,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
+use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Job;
 use Marko\Queue\JobEnvelope;
@@ -78,9 +79,10 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
         // not be mistaken for a failed delivery and re-sent.
         try {
             $response = $dispatcher->dispatch($payload);
-        } catch (UnsafeWebhookUrlException|InvalidWebhookPayloadException $e) {
+        } catch (UnsafeWebhookUrlException|InvalidWebhookPayloadException|ResponseTooLargeException $e) {
             // The URL policy rejected the destination, or the data cannot be encoded: nothing was sent,
-            // and a retry would fail the same way.
+            // and a retry would fail the same way. An oversize response fails the same way every time,
+            // and the receiver may already have accepted the delivery, so a retry would only re-send it.
             $deliveryService->recordFailure($payload, $e->getMessage(), $this->attemptNumber);
 
             return;

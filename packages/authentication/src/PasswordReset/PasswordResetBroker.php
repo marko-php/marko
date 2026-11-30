@@ -6,6 +6,7 @@ namespace Marko\Authentication\PasswordReset;
 
 use JsonException;
 use Marko\Authentication\AuthenticatableInterface;
+use Marko\Authentication\AuthManager;
 use Marko\Authentication\CanResetPasswordInterface;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
@@ -28,12 +29,19 @@ use SensitiveParameter;
  * Issues and redeems password reset tokens.
  *
  * Tokens are 64 random bytes, sent to the user in hex and stored only as a SHA-256
- * hash with their creation time. A token is checked with hash_equals(), rejected
- * once it is expire_seconds old, and deleted when it is used, so it works once.
+ * hash with their creation time. A token is rejected once it is expire_seconds old.
+ * Redeeming it goes through the repository's atomic consume(), which compares the
+ * hash and deletes the token in one step, so it works once even when two requests
+ * race. tokenIsValid() only reads and never consumes.
  *
- * Link requests are throttled to one per throttle_seconds: per user when the
- * credentials match one, per credentials when they do not, so the Throttled
- * status does not reveal which emails are registered either.
+ * Link requests are throttled to one per throttle_seconds per credentials (trimmed and
+ * lowercased), whether or not a user matches, and answered with Throttled. A matched user is
+ * then throttled on their own too, but that hit returns Sent without storing or sending, so
+ * no status reveals which emails are registered.
+ *
+ * A successful reset ends the user's other sessions and remember-me tokens on every guard that uses the
+ * reset provider and supports it, through the AuthManager. module.php passes the AuthManager only when a
+ * session driver is bound; without one there are no sessions to end.
  */
 readonly class PasswordResetBroker implements PasswordResetBrokerInterface
 {
@@ -49,6 +57,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         private RateLimiterInterface $rateLimiter,
         private EventDispatcherInterface $eventDispatcher,
         private ClockInterface $clock,
+        private ?AuthManager $authManager = null,
     ) {}
 
     /**
@@ -63,17 +72,16 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         $this->userPersisterResolver->forProvider($providerName);
         $user = $this->userProviderResolver->forProvider($providerName)->retrieveByCredentials($credentials);
 
-        $attempt = $this->rateLimiter->attempt(
-            $this->throttleKey($providerName, $user, $credentials),
-            1,
-            $this->authConfig->passwordResetThrottleSeconds(),
-        );
-
-        if (!$attempt->allowed()) {
+        if (!$this->attempt($this->credentialsThrottleKey($providerName, $credentials))) {
             return ResetLinkStatus::Throttled;
         }
 
         if ($user === null) {
+            return ResetLinkStatus::Sent;
+        }
+
+        // Silent, so a provider-matched variant of a registered email looks like an unregistered one.
+        if (!$this->attempt("password_reset:$providerName:user:{$user->getAuthIdentifier()}")) {
             return ResetLinkStatus::Sent;
         }
 
@@ -127,24 +135,23 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         $user = $this->resettableUser($providerName, $credentials);
 
         if ($user === null) {
-            return ResetStatus::InvalidUser;
-        }
-
-        $record = $this->matchingRecord($user, $token);
-
-        if ($record === null) {
             return ResetStatus::InvalidToken;
         }
 
-        // Single use: the token is gone before the password changes, whatever happens next.
-        $this->passwordResetTokenRepository->delete($user->getAuthIdentifier());
+        // Single use: consuming is atomic, so of two requests with one token only one gets the record, and the
+        // token is gone before the password changes, whatever happens next.
+        $record = $this->passwordResetTokenRepository->consume($user->getAuthIdentifier(), hash('sha256', $token));
 
-        if ($this->isExpired($record)) {
+        if (
+            $record === null
+            || $this->isExpired($record)
+        ) {
             return ResetStatus::InvalidToken;
         }
 
         $user->setAuthPassword($this->passwordHasher->hash($newPassword));
         $userPersister->persist($user);
+        $this->authManager?->logoutOtherDevicesForProvider($user, $providerName);
         $this->eventDispatcher->dispatch(new PasswordResetEvent($user));
 
         return ResetStatus::PasswordReset;
@@ -200,21 +207,44 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * Per user when the credentials match one, per credentials otherwise.
+     * @throws ConfigNotFoundException
+     */
+    private function attempt(
+        string $key,
+    ): bool {
+        return $this->rateLimiter->attempt($key, 1, $this->authConfig->passwordResetThrottleSeconds())->allowed();
+    }
+
+    /**
+     * Trimmed and lowercased string values, recursively, with sorted keys, so spelling variants share a throttle key.
      *
+     * @param array<array-key, mixed> $credentials
+     * @return array<array-key, mixed>
+     */
+    private function normalised(
+        #[SensitiveParameter] array $credentials,
+    ): array {
+        ksort($credentials);
+
+        return array_map(
+            fn (mixed $value): mixed => match (true) {
+                is_string($value) => mb_strtolower(trim($value)),
+                is_array($value) => $this->normalised($value),
+                default => $value,
+            },
+            $credentials,
+        );
+    }
+
+    /**
      * @param array<string, mixed> $credentials
      * @throws JsonException
      */
-    private function throttleKey(
+    private function credentialsThrottleKey(
         string $providerName,
-        ?AuthenticatableInterface $user,
         #[SensitiveParameter] array $credentials,
     ): string {
-        if ($user !== null) {
-            return "password_reset:$providerName:user:{$user->getAuthIdentifier()}";
-        }
-
-        $credentialsHash = hash('sha256', json_encode($credentials, JSON_THROW_ON_ERROR));
+        $credentialsHash = hash('sha256', json_encode($this->normalised($credentials), JSON_THROW_ON_ERROR));
 
         return "password_reset:$providerName:credentials:$credentialsHash";
     }

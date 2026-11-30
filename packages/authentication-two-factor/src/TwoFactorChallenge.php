@@ -11,11 +11,16 @@ use Marko\AuthenticationTwoFactor\Config\TwoFactorConfig;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorAuthenticatableInterface;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
 use Marko\AuthenticationTwoFactor\Event\TwoFactorChallengeFailedEvent;
+use Marko\AuthenticationTwoFactor\Event\TwoFactorLockedOutEvent;
 use Marko\AuthenticationTwoFactor\Exceptions\TooManyTwoFactorAttemptsException;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
+use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * Handles the two-factor step of a login held by TwoFactorLoginChallenge.
@@ -27,6 +32,11 @@ use Marko\RateLimiter\Contracts\RateLimiterInterface;
  * Attempts are throttled per guard and pending user through marko/ratelimiter:
  * more than authentication-two-factor.throttle.max_attempts within
  * decay_seconds throws TooManyTwoFactorAttemptsException (429).
+ *
+ * Wrong codes are also counted per guard and user in the cache. At
+ * authentication-two-factor.lockout.max_failed_attempts the pending login is
+ * cancelled and every verify() throws TooManyTwoFactorAttemptsException for an
+ * escalating lockout, until it ends. Only a correct code resets the count.
  */
 readonly class TwoFactorChallenge
 {
@@ -36,6 +46,8 @@ readonly class TwoFactorChallenge
         private TwoFactorConfig $twoFactorConfig,
         private RateLimiterInterface $rateLimiter,
         private EventDispatcherInterface $eventDispatcher,
+        private CacheInterface $cache,
+        private ClockInterface $clock,
     ) {}
 
     /**
@@ -57,7 +69,7 @@ readonly class TwoFactorChallenge
      *
      * @param bool|null $remember Issue a remember-me cookie when the login completes;
      *                            null keeps the flag the login was attempted with
-     * @throws AuthException|ConfigNotFoundException|TooManyTwoFactorAttemptsException|TwoFactorException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|TooManyTwoFactorAttemptsException|TwoFactorException
      */
     public function verify(
         string $code,
@@ -79,6 +91,8 @@ readonly class TwoFactorChallenge
             throw TwoFactorException::userNotTwoFactorAuthenticatable($user::class);
         }
 
+        $this->assertNotLockedOut($guardName, $user);
+
         $throttleKey = "two_factor:$guardName:user:{$user->getAuthIdentifier()}";
         $attempt = $this->rateLimiter->attempt(
             $throttleKey,
@@ -95,14 +109,99 @@ readonly class TwoFactorChallenge
 
         if (!$this->twoFactorManager->verify($user, $code, $guardName)) {
             $this->eventDispatcher->dispatch(new TwoFactorChallengeFailedEvent($user, $guardName));
+            $this->recordFailure($challengeableGuard, $guardName, $user);
 
             return false;
         }
 
         $this->rateLimiter->clear($throttleKey);
+        $this->cache->deleteMultiple([
+            $this->lockoutKey($guardName, $user, 'failures'),
+            $this->lockoutKey($guardName, $user, 'lockouts'),
+            $this->lockoutKey($guardName, $user, 'lockout'),
+        ]);
         $challengeableGuard->completeChallenge($remember);
 
         return true;
+    }
+
+    /**
+     * @throws CacheException|ConfigNotFoundException|InvalidKeyException|TwoFactorException
+     */
+    private function recordFailure(
+        ChallengeableGuardInterface $challengeableGuard,
+        string $guardName,
+        TwoFactorAuthenticatableInterface $user,
+    ): void {
+        $failures = $this->cache->increment(
+            $this->lockoutKey($guardName, $user, 'failures'),
+            2 * $this->twoFactorConfig->maxLockoutSeconds(),
+        );
+
+        if ($failures < $this->twoFactorConfig->lockoutMaxFailedAttempts()) {
+            return;
+        }
+
+        $this->cache->delete($this->lockoutKey($guardName, $user, 'failures'));
+
+        $lockouts = $this->cache->increment(
+            $this->lockoutKey($guardName, $user, 'lockouts'),
+            2 * $this->twoFactorConfig->maxLockoutSeconds(),
+        );
+        $duration = $this->lockoutDuration($lockouts);
+        $this->cache->set(
+            $this->lockoutKey($guardName, $user, 'lockout'),
+            $this->clock->now()->getTimestamp() + $duration,
+            $duration,
+        );
+        $challengeableGuard->cancelChallenge();
+        $this->eventDispatcher->dispatch(new TwoFactorLockedOutEvent($user, $guardName, $duration));
+    }
+
+    /**
+     * lockoutSeconds doubled for every lockout before this one, capped at maxLockoutSeconds.
+     *
+     * @throws ConfigNotFoundException|TwoFactorException
+     */
+    private function lockoutDuration(
+        int $lockouts,
+    ): int {
+        $max = $this->twoFactorConfig->maxLockoutSeconds();
+        $duration = $this->twoFactorConfig->lockoutSeconds();
+
+        for ($i = 1; $i < $lockouts
+            && $duration < $max; $i++) {
+            $duration *= 2;
+        }
+
+        return min($duration, $max);
+    }
+
+    /**
+     * @throws CacheException|InvalidKeyException|TooManyTwoFactorAttemptsException
+     */
+    private function assertNotLockedOut(
+        string $guardName,
+        TwoFactorAuthenticatableInterface $user,
+    ): void {
+        $lockedUntil = $this->cache->get($this->lockoutKey($guardName, $user, 'lockout'));
+        $retryAfter = is_int($lockedUntil)
+            ? $lockedUntil - $this->clock->now()->getTimestamp()
+            : 0;
+
+        if ($retryAfter > 0) {
+            throw TooManyTwoFactorAttemptsException::lockedOut($guardName, $retryAfter);
+        }
+    }
+
+    private function lockoutKey(
+        string $guardName,
+        TwoFactorAuthenticatableInterface $user,
+        string $suffix,
+    ): string {
+        $identity = implode("\0", [$guardName, (string) $user->getAuthIdentifier()]);
+
+        return 'two_factor_lockout.' . hash('xxh128', $identity) . '.' . $suffix;
     }
 
     /**

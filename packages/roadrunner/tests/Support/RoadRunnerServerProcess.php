@@ -20,6 +20,8 @@ use RuntimeException;
  */
 class RoadRunnerServerProcess
 {
+    public const int MAX_REQUEST_SIZE_MEGABYTES = 1;
+
     private const int READY_TIMEOUT_SECONDS = 15;
 
     private const int WORKER_COUNT = 1;
@@ -157,6 +159,7 @@ class RoadRunnerServerProcess
         $port = $this->port;
         $basePath = $this->basePath;
         $workers = self::WORKER_COUNT;
+        $maxRequestSize = self::MAX_REQUEST_SIZE_MEGABYTES;
 
         // An absolute path to both the PHP binary and the worker script:
         // rr resolves the command relative to wherever it was itself
@@ -174,6 +177,7 @@ class RoadRunnerServerProcess
 
         http:
           address: $host:$port
+          max_request_size: $maxRequestSize
           pool:
             num_workers: $workers
 

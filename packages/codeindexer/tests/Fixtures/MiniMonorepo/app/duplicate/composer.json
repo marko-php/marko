@@ -5,5 +5,10 @@
         "psr-4": {
             "App\\Duplicate\\": "src/"
         }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
     }
 }
