@@ -78,6 +78,7 @@ Implements `PasswordResetTokenRepositoryInterface`. Takes a `ConnectionInterface
 |---|---|
 | `store(int\|string $userId, string $tokenHash, DateTimeImmutable $createdAt): void` | Upsert the user's row for the configured provider, replacing any token the user already has. |
 | `find(int\|string $userId): ?PasswordResetTokenRecord` | The user's token hash and creation time for the configured provider, or `null`. |
+| `consume(int\|string $userId, string $tokenHash): ?PasswordResetTokenRecord` | Delete the user's token only when its hash matches and return the deleted record, or `null`. It reads on the primary connection, so a token can't be redeemed twice through a lagging replica. |
 | `delete(int\|string $userId): void` | Delete the user's token for the configured provider. |
 | `deleteExpired(DateTimeImmutable $before): int` | Delete every token, of every provider, created before `$before`. Returns the number of deleted rows. |
 

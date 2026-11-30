@@ -30,6 +30,24 @@ class InMemoryPasswordResetTokenRepository implements PasswordResetTokenReposito
         return $this->records[$userId] ?? null;
     }
 
+    public function consume(
+        int|string $userId,
+        string $tokenHash,
+    ): ?PasswordResetTokenRecord {
+        $record = $this->records[$userId] ?? null;
+
+        if (
+            $record === null
+            || !hash_equals($record->tokenHash, $tokenHash)
+        ) {
+            return null;
+        }
+
+        unset($this->records[$userId]);
+
+        return $record;
+    }
+
     public function delete(
         int|string $userId,
     ): void {
