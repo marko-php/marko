@@ -6,6 +6,7 @@ namespace Marko\Log\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Exceptions\InvalidLogLevelException;
@@ -16,6 +17,7 @@ readonly class LogConfig
 {
     public function __construct(
         private ConfigRepositoryInterface $config,
+        private ProjectPaths $paths,
     ) {}
 
     /**
@@ -65,11 +67,14 @@ readonly class LogConfig
     }
 
     /**
+     * The log directory, resolved against the project root: FPM, CGI and mod_php chdir into public/,
+     * so a relative path must never be used as-is.
+     *
      * @throws ConfigNotFoundException
      */
     public function path(): string
     {
-        return $this->config->getString('log.path');
+        return $this->paths->resolve($this->config->getString('log.path'));
     }
 
     /**
