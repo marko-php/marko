@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use SensitiveParameter;
 
 /**
  * Reversible stand-in for a real encryptor. The ciphertext carries the associated
@@ -26,7 +27,7 @@ class FakeEncryptor implements EncryptorInterface
     private int $counter = 0;
 
     public function encrypt(
-        string $value,
+        #[SensitiveParameter] string $value,
         string $aad = '',
     ): string {
         $this->counter++;

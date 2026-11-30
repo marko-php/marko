@@ -6,6 +6,7 @@ namespace Marko\Authentication\Throttle;
 
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
+use SensitiveParameter;
 
 /**
  * Bound when authentication.throttle.enabled is false: login attempts are not
@@ -16,19 +17,19 @@ readonly class NullLoginThrottle implements LoginThrottleInterface
 {
     public function ensureNotLockedOut(
         string $guard,
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         ?AuthenticatableInterface $user = null,
     ): void {}
 
     public function recordFailure(
         string $guard,
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         ?AuthenticatableInterface $user = null,
     ): void {}
 
     public function clear(
         string $guard,
-        array $credentials,
+        #[SensitiveParameter] array $credentials,
         ?AuthenticatableInterface $user = null,
     ): void {}
 }
