@@ -7,10 +7,10 @@ namespace Marko\Debugbar\Collectors;
 use JsonException;
 use Marko\Debugbar\Support\Redactor;
 
-readonly class InertiaCollector
+class InertiaCollector
 {
     public function __construct(
-        private Redactor $redactor = new Redactor(),
+        private readonly Redactor $redactor = new Redactor(),
     ) {}
 
     /**

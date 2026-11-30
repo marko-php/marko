@@ -8,10 +8,10 @@ use Marko\Debugbar\Data\QueryRecord;
 use Marko\Debugbar\Debugbar;
 use Marko\Debugbar\Support\Redactor;
 
-readonly class DatabaseCollector implements CollectorInterface
+class DatabaseCollector implements CollectorInterface
 {
     public function __construct(
-        private Redactor $redactor = new Redactor(),
+        private readonly Redactor $redactor = new Redactor(),
     ) {}
 
     public function name(): string

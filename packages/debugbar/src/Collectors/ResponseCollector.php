@@ -6,10 +6,10 @@ namespace Marko\Debugbar\Collectors;
 
 use Marko\Debugbar\Support\Redactor;
 
-readonly class ResponseCollector
+class ResponseCollector
 {
     public function __construct(
-        private Redactor $redactor = new Redactor(),
+        private readonly Redactor $redactor = new Redactor(),
     ) {}
 
     /**

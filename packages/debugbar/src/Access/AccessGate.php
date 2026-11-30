@@ -13,7 +13,7 @@ use Marko\Core\Environment\AppEnvironment;
  * Both the injected toolbar and the /_debugbar profiler routes go through this gate, so the
  * production hard-stop and the IP allowlist apply to every surface that exposes captured data.
  */
-readonly class AccessGate
+class AccessGate
 {
     /** @var list<string> */
     private const array DEFAULT_ALLOWED_IPS = ['127.0.0.1', '::1'];
@@ -41,8 +41,8 @@ readonly class AccessGate
     private const string IPV4_MAPPED_PREFIX = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
     public function __construct(
-        private ConfigRepositoryInterface $config,
-        private AppEnvironment $environment = new AppEnvironment(),
+        private readonly ConfigRepositoryInterface $config,
+        private readonly AppEnvironment $environment = new AppEnvironment(),
     ) {}
 
     /**
