@@ -237,3 +237,30 @@ it(
             ->and(strpos($step, 'sha256sum -c'))->toBeLessThan(strpos($step, 'tar x'));
     },
 );
+
+it(
+    'retries the splitsh-lite download on any HTTP error',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
+        $curlStart = strpos($step, 'curl ');
+        $download = substr($step, $curlStart, strpos($step, "\n", $curlStart) - $curlStart);
+
+        expect($download)
+            ->toContain('-fsSL')
+            ->toContain('--retry 5')
+            ->toContain('--retry-all-errors')
+            ->toContain('--retry-delay 2')
+            ->toContain('--connect-timeout 10');
+    },
+);
+
+it(
+    'still verifies the splitsh-lite checksum after downloading',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
+
+        expect($step)->toContain('"${SPLITSH_LITE_SHA256}  lite_linux_amd64.tar.gz" | sha256sum -c -')
+            ->and(strpos($step, 'curl '))->toBeLessThan(strpos($step, 'sha256sum -c'))
+            ->and(strpos($step, 'sha256sum -c'))->toBeLessThan(strpos($step, 'tar x'));
+    },
+);
