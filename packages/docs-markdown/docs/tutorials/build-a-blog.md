@@ -15,7 +15,7 @@ This tutorial walks you through building a blog from scratch using Marko's core 
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.5.13+
 - Composer 2.x
 - PostgreSQL (or MySQL)
 

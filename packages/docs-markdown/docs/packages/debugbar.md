@@ -89,7 +89,7 @@ Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` 
 | `enabled` | Master switch. Defaults to `APP_DEBUG`. Ignored in production unless `allow_production` is true. |
 | `allow_production` | Explicit override for the production hard-stop. Leave `false`. |
 | `inject` | When true, the toolbar is injected into HTML responses before `</body>`. |
-| `capture_cli` | When true, captures CLI invocations as well as HTTP requests. |
+| `capture_cli` | When true, captures CLI invocations as well as HTTP requests. With the default `false`, a CLI process records nothing, so a queue worker does not accumulate queries and logs. |
 | `theme` | Toolbar theme: `auto`, `light`, or `dark`. |
 | `route.open` | When false, the toolbar and profiler routes are restricted to `route.allowed_ips`. Set to `true` only on trusted networks. |
 | `route.allowed_ips` | Client IPs allowed to see the toolbar and reach `/_debugbar`. |
@@ -141,6 +141,10 @@ The package ships three plugins (`DatabaseConnectionPlugin`, `LoggerPlugin`, `Vi
 Captured query data: type (`query` or `execute`), SQL, bindings (configurable), start offset, duration, and row count. Bindings are captured only when `options.database.with_bindings` is true; see [Sensitive value masking](#sensitive-value-masking). Queries above `options.database.slow_threshold_ms` are highlighted.
 
 Current limitation: prepared statement execution is captured only when it goes through `ConnectionInterface::query()` or `ConnectionInterface::execute()`.
+
+### Long-running workers
+
+In long-running workers (RoadRunner, `queue:work`, `schedule:work` and the marko/testing HTTP `TestClient`) the debugbar is reset before each request or job: its recorded messages, measures, queries, logs and view renders are cleared and capture stops. Stored snapshots are kept. `capture_cli=true` is meant for one-shot CLI commands, not long-running workers.
 
 ### Inertia
 
@@ -254,7 +258,7 @@ Top-level entries (e.g. `key`, `password`) match root config keys directly. Wild
 ```php
 namespace Marko\Debugbar;
 
-class Debugbar
+class Debugbar implements ResettableInterface
 {
     public static function current(): ?self;
     public static function forgetCurrent(): void;
@@ -262,7 +266,8 @@ class Debugbar
     public function boot(): void;
     public function isEnabled(): bool;
     public function clientAllowed(): bool;
-    public function isCapturing(): bool;
+    public function isCapturing(): bool; // recording methods below are no-ops unless this is true and the debugbar is enabled
+    public function reset(): void;
     public function id(): string;
     public function profilerUrl(): string;
 

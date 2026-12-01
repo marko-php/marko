@@ -18,6 +18,7 @@ use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
@@ -113,10 +114,7 @@ class StatementRecordingConnection implements ConnectionInterface
         return array_values(array_filter(
             $this->executed,
             fn (string $sql): bool => str_contains($sql, 'INSERT INTO "sessions"')
-                || str_contains(
-                    $sql,
-                    'UPDATE "sessions"',
-                ),
+                || str_contains($sql, 'UPDATE "sessions"'),
         ));
     }
 }
@@ -163,7 +161,10 @@ function botTrafficHarness(): array
         'session.gc_divisor' => 100,
     ]));
     $clock = new FakeClock();
-    $session = new Session(new DatabaseSessionHandler($connection, $config, $clock), $config);
+    $session = new Session(
+        new DatabaseSessionHandler($connection, $config, $clock, new SessionIdGenerator()),
+        $config,
+    );
 
     $container = new Container();
     $container->instance(SessionConfig::class, $config);
@@ -269,7 +270,7 @@ it('creates no session row when an unknown cookie is replayed repeatedly', funct
 it('refreshes last activity without rewriting the payload for a resumed unmodified session', function (): void {
     ['router' => $router, 'connection' => $connection] = botTrafficHarness();
     $knownId = str_repeat('b', 40);
-    $connection->storedPayloads[$knownId] = 'cart|a:1:{i:0;s:5:"sku-1";}';
+    $connection->storedPayloads[$knownId] = serialize(['cart' => ['sku-1']]);
 
     $response = $router->handle(botGetWithCookie('/', $knownId));
 

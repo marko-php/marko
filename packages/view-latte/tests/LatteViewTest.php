@@ -33,7 +33,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('test::page')
             ->willReturn($templatePath);
 
@@ -62,7 +62,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('test::content')
             ->willReturn($templatePath);
 
@@ -89,7 +89,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('test::greeting')
             ->willReturn($templatePath);
 
@@ -118,7 +118,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::post/show')
             ->willReturn($templatePath);
 
@@ -145,7 +145,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('test::invalid')
             ->willReturn($templatePath);
 
@@ -172,7 +172,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::article')
             ->willReturn($templatePath);
 
@@ -238,7 +238,7 @@ describe('LatteView', function (): void {
         $engine->setTempDirectory($cacheDir);
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::parent')
             ->willReturn($templatePath);
 

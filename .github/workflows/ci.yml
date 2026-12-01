@@ -49,6 +49,44 @@ jobs:
       - name: Run test suite
         run: composer test
 
+  # Not a required status check, like Integration, but a red run blocks merging.
+  # It runs the suite on PHP 8.6; the required Tests job above stays on 8.5 and keeps its name.
+  test-php86:
+    name: Tests (PHP 8.6)
+    runs-on: ubuntu-latest
+    services:
+      # Redis integration suites (packages/cache-redis, packages/ratelimiter)
+      # skip without a server; this keeps them running on every build.
+      redis:
+        image: mirror.gcr.io/library/redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: sockets, :imagick
+          coverage: none
+          ini-values: memory_limit=2G
+
+      # ext-imagick: imagick segfaults on PHP 8.6 and is disabled above; its tests skip.
+      - name: Install dependencies
+        uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
+
+      - name: Run test suite
+        run: composer test
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

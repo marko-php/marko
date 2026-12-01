@@ -13,10 +13,19 @@ use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
 use Marko\Session\Flash\FlashBag;
 use Marko\Session\Flash\SessionFlashData;
+use Marko\Session\Handler\LegacyPayloadConverter;
+use Marko\Session\Handler\LegacyPayloadMigratingHandler;
 use Override;
 
 class Session implements SessionInterface, ResettableInterface
 {
+    /**
+     * The serializer PHP encodes and decodes stored session payloads with.
+     * Not configurable: an ini change must never switch how stored sessions
+     * are read.
+     */
+    private const string SERIALIZE_HANDLER = 'php_serialize';
+
     public private(set) bool $started = false;
 
     private string $id = '';
@@ -50,7 +59,7 @@ class Session implements SessionInterface, ResettableInterface
     ) {}
 
     /**
-     * @throws SessionException
+     * @throws SessionException|InvalidSessionIdException
      */
     public function start(): void
     {
@@ -82,6 +91,8 @@ class Session implements SessionInterface, ResettableInterface
                 suggestion: 'Check session configuration and handler setup',
             );
         }
+
+        $this->assertHandlerCreatedValidId();
 
         $this->id = session_id();
         $this->loadedData = $_SESSION ?? [];
@@ -186,7 +197,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidSessionIdException
      */
     public function regenerate(
         bool $deleteOldSession = true,
@@ -200,6 +211,8 @@ class Session implements SessionInterface, ResettableInterface
                 suggestion: 'Check session configuration and permissions',
             );
         }
+
+        $this->assertHandlerCreatedValidId();
 
         $this->id = session_id();
     }
@@ -276,8 +289,20 @@ class Session implements SessionInterface, ResettableInterface
         }
 
         $_SESSION = $this->data;
-        session_write_close();
-        $this->started = false;
+
+        try {
+            session_write_close();
+        } finally {
+            $this->started = false;
+            $this->abortNativeSession();
+        }
+    }
+
+    private function abortNativeSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
     }
 
     public function discard(): void
@@ -295,7 +320,12 @@ class Session implements SessionInterface, ResettableInterface
     #[Override]
     public function reset(): void
     {
+        if ($this->started) {
+            $this->abortNativeSession();
+        }
+
         $this->armed = false;
+        $this->started = false;
         $this->id = '';
         $this->data = [];
         $this->loadedData = [];
@@ -303,6 +333,9 @@ class Session implements SessionInterface, ResettableInterface
         $this->flashBag = null;
     }
 
+    /**
+     * @throws SessionException
+     */
     private function configure(): void
     {
         // Note: session.save_handler is automatically set to 'user' by session_set_save_handler()
@@ -317,6 +350,8 @@ class Session implements SessionInterface, ResettableInterface
         ini_set('session.lazy_write', '1');
         ini_set('session.use_cookies', '0');
         ini_set('session.use_only_cookies', '1');
+        ini_set('session.serialize_handler', self::SERIALIZE_HANDLER);
+        $this->assertSerializerPinned();
 
         session_name($this->config->cookieName());
 
@@ -326,7 +361,10 @@ class Session implements SessionInterface, ResettableInterface
         // of shutdown callbacks in a long-running worker, so this must happen
         // at most once, not on every start().
         if (!$this->handlerRegistered) {
-            session_set_save_handler($this->handler, true);
+            session_set_save_handler(
+                new LegacyPayloadMigratingHandler($this->handler, new LegacyPayloadConverter()),
+                true,
+            );
             $this->handlerRegistered = true;
         }
     }
@@ -352,9 +390,52 @@ class Session implements SessionInterface, ResettableInterface
         $this->start();
     }
 
+    /**
+     * The handler's create_sid() chooses the id PHP just started or
+     * regenerated to. An id outside the accepted format would be dropped by
+     * SessionMiddleware on the next request, silently losing the session, so
+     * it ends the native session and fails loudly instead.
+     *
+     * @throws InvalidSessionIdException
+     */
+    private function assertHandlerCreatedValidId(): void
+    {
+        $id = (string) session_id();
+
+        if ($this->validateId($id)) {
+            return;
+        }
+
+        $this->started = false;
+        $this->abortNativeSession();
+
+        throw InvalidSessionIdException::createdByHandler($this->handler::class, $id);
+    }
+
     private function validateId(
         string $id,
     ): bool {
         return preg_match('/^[a-zA-Z0-9-]{32,128}$/', $id) === 1;
+    }
+
+    /**
+     * ini_set() fails (returns false) when php_admin_value locks the key or
+     * headers were already sent, so the value read back is what counts.
+     *
+     * @throws SessionException
+     */
+    private function assertSerializerPinned(): void
+    {
+        $actual = (string) ini_get('session.serialize_handler');
+
+        if ($actual === self::SERIALIZE_HANDLER) {
+            return;
+        }
+
+        throw new SessionException(
+            message: 'Could not pin the session serializer',
+            context: "session.serialize_handler is '$actual' but must be '" . self::SERIALIZE_HANDLER . "'",
+            suggestion: 'Do not lock session.serialize_handler to another value with php_admin_value, and do not start the session after output has been sent',
+        );
     }
 }

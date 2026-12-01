@@ -7,6 +7,7 @@ namespace Marko\Log;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Log\Config\LogConfig;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Exceptions\InvalidLogLevelException;
 use Marko\Log\Exceptions\NoDriverException;
@@ -25,7 +26,7 @@ readonly class LoggerFactory
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|InvalidLogConfigException|InvalidLogLevelException|NoDriverException
+     * @throws ConfigNotFoundException|InsecureLogPathException|InvalidLogConfigException|InvalidLogLevelException|NoDriverException
      */
     public function create(): Logger
     {

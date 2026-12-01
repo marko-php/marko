@@ -22,6 +22,7 @@ use Marko\AuthenticationTwoFactor\TwoFactorLoginChallenge;
 use Marko\AuthenticationTwoFactor\TwoFactorManager;
 use Marko\Cache\CacheOperations;
 use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
@@ -60,7 +61,7 @@ class TwoFactorHarness
 
     private ?TwoFactorManager $manager = null;
 
-    private ?ArrayCacheDriver $cache = null;
+    private ?CacheInterface $cache = null;
 
     /**
      * @param array<string, mixed> $config
@@ -102,6 +103,16 @@ class TwoFactorHarness
         ]));
     }
 
+    /**
+     * Replace the cache; the next manager() call builds a manager on it.
+     */
+    public function useCache(
+        CacheInterface $cache,
+    ): void {
+        $this->cache = $cache;
+        $this->manager = null;
+    }
+
     public function totp(): TotpInterface
     {
         return new OtphpTotp($this->clock);
@@ -118,6 +129,7 @@ class TwoFactorHarness
                 twoFactorConfig: $this->twoFactorConfig(),
                 eventDispatcher: $this->events,
                 clock: $this->clock,
+                cache: $this->cache(),
             );
         }
 
@@ -160,7 +172,7 @@ class TwoFactorHarness
     /**
      * One cache for the harness, so counts survive across challenge() calls.
      */
-    private function cache(): ArrayCacheDriver
+    private function cache(): CacheInterface
     {
         return $this->cache ??= new ArrayCacheDriver(new CacheConfig(
             new FakeConfigRepository([

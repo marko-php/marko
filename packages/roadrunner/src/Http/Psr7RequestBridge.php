@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Roadrunner\Http;
 
+use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\Exceptions\RoadRunnerException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\UploadedFile;
@@ -19,6 +20,10 @@ class Psr7RequestBridge
      */
     private array $temporaryFiles = [];
 
+    public function __construct(
+        private readonly UploadedPathRegistry $uploadedPathRegistry = new UploadedPathRegistry(),
+    ) {}
+
     /**
      * The body is handed to Request as a string, so post_max_size does not apply here:
      * RoadRunner's own `http.max_request_size` bounds it.
@@ -28,6 +33,8 @@ class Psr7RequestBridge
     public function bridge(
         ServerRequestInterface $psr7Request,
     ): Request {
+        $this->uploadedPathRegistry->activate();
+
         $server = $this->buildServer($psr7Request);
         $body = (string) $psr7Request->getBody();
 
@@ -189,6 +196,8 @@ class Psr7RequestBridge
             && is_string($uri)
             && is_file($uri)
         ) {
+            $this->uploadedPathRegistry->register($uri);
+
             return $uri;
         }
 
@@ -198,6 +207,7 @@ class Psr7RequestBridge
         }
 
         $this->temporaryFiles[] = $path;
+        $this->uploadedPathRegistry->register($path);
 
         if ($stream->isSeekable()) {
             $stream->rewind();

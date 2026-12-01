@@ -201,6 +201,8 @@ Functions from every other discovered `#[TemplateFunctions]` provider are availa
 |---|---|
 | `{slot name/}` | The rendered HTML of a [layout](/docs/guides/layout/) slot (`Marko\View\Latte\Extensions\SlotExtension`) |
 
+`{slot}` reads the reserved `markoSlotNonce` variable that layout rendering passes in. A Latte include that does not pass the parent's variables through does not get it, so sub-slots in that partial are not filled; pass `markoSlotNonce` to the partial explicitly. The extension's `getCacheKey()` invalidates Latte's compiled template cache automatically when the compiled output changes.
+
 ### Configuration Options
 
 | Option | Type | Description |

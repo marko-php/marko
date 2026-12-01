@@ -127,6 +127,8 @@ Multipart uploads work the same as under PHP-FPM. `Marko\Roadrunner\Http\Psr7Req
 
 RoadRunner writes each upload to its own temporary file and hands the worker a stream opened on it; the bridge reuses that file path directly, with no copy. A stream that is not backed by a local file is copied to a temporary file the bridge owns, and `WorkerRequestHandler` calls the bridge's `removeTemporaryFiles()` after every request — including one that throws — so a long-running worker never accumulates upload files. Move an upload with `moveTo()` during the request if you want to keep it. Under the worker SAPI (`cli`), `moveTo()` uses `rename()` rather than `move_uploaded_file()`.
 
+Because the worker runs under the `cli` SAPI, `marko/media` would otherwise trust every path. The bridge therefore activates `Marko\Core\Upload\UploadedPathRegistry` and registers each upload's temporary path, so media's uploaded-file check trusts only the paths registered for the current request. The registry is a shared singleton and is reset with the other `ResettableInterface` instances before each request.
+
 A request body larger than `http.max_request_size` (16 MB by default) is rejected with a 413 before it reaches the worker, so raise [the limit](#request-size-limit) for larger uploads.
 
 An upload RoadRunner rejected (for example, larger than its `http.uploads` limits) arrives as an `UploadedFile` whose `isValid()` is `false`, with the PSR-7 error code in `error()`.

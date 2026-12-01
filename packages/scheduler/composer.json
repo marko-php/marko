@@ -4,7 +4,7 @@
     "type": "marko-module",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/core": "self.version",
         "marko/cli": "self.version",
         "marko/clock": "self.version"
@@ -14,7 +14,7 @@
         "marko/cache-redis": "self.version",
         "marko/redis": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/cache": "Atomic locks for onOneServer() and LockTaskMutex; pair it with marko/cache-redis so the lock is shared by every server"

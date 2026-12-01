@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "project",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/env": "*",
         "marko/framework": "*",
         "marko/log": "*",
@@ -14,7 +14,7 @@
     "require-dev": {
         "marko/devserver": "*",
         "marko/testing": "*",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/database-pgsql": "PostgreSQL database driver (recommended; strong JSON, FTS, pgvector support)",

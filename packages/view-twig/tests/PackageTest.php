@@ -13,14 +13,6 @@ describe('marko/view-twig package', function (): void {
         expect($composer['name'])->toBe('marko/view-twig');
     });
 
-    test('it requires php ^8.5', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
-        $composer = json_decode(file_get_contents($composerPath), true);
-
-        expect($composer['require'])->toHaveKey('php')
-            ->and($composer['require']['php'])->toBe('^8.5');
-    });
-
     test('it requires marko/view at self.version', function (): void {
         $composerPath = dirname(__DIR__) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);

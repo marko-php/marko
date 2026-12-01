@@ -198,6 +198,19 @@ Reading never counts as a modification. A visitor without a session cookie who o
 
 A session cookie only resumes a session the store already knows. `Session` runs PHP with `session.use_strict_mode=1`, so before resuming an inbound ID PHP asks the handler's `validateId()`. An ID the store has never issued, or one whose session is older than the configured `lifetime`, is discarded: the request gets a fresh ID, starts with an empty session and stores nothing unless it writes to the session. A client can never choose its own session ID, which closes off session fixation and stops replayed or made-up cookies from creating a stored session on every request.
 
+`Session` also pins `session.serialize_handler=php_serialize` on every start, so a php.ini or runtime ini change cannot switch how stored sessions are encoded and decoded. Unlike the older `php` format, `php_serialize` keeps session keys containing `|` and numeric keys intact. If the pin cannot take effect (for example `php_admin_value` locks the setting to another value, or output was already sent), `Session::start()` throws a `SessionException`.
+
+#### Upgrading sessions stored in the old `php` format
+
+Earlier releases stored sessions in PHP's `php` format. Those sessions are not lost on upgrade: `Session` wraps the configured handler (any `SessionHandlerInterface`, including your own) in a decorator that converts a legacy payload to `php_serialize` as it is read, and the session is written back in the new format when the request ends, even if the request changed nothing. A payload already in `php_serialize` (or an empty one) is passed through untouched, so the check costs nothing on the hot path. The conversion is purely textual: nothing is unserialized and no object is instantiated while converting.
+
+Two kinds of legacy payload are not converted, and `Session::start()` throws a `SessionException` for them (PHP cannot decode them, so the stored session is discarded and the next request starts a fresh one):
+
+- A payload that cannot be parsed as `key|value` entries.
+- A payload holding an object reference (`r:` or `R:`), such as the same object stored under two keys. Reference numbers span the whole legacy payload, so they cannot be carried over safely.
+
+A rollback to the previous release cannot read sessions written in the new format: every session that has been resumed since the upgrade becomes undecodable there, so its user is logged out.
+
 When the inbound cookie resumed nothing (an unknown, expired, malformed or tampered ID) and the request stored nothing, the response carries an expired session cookie so the client stops sending it. If the request did write to the session, the new session's cookie replaces the old one instead.
 
 The session cookie is attached to the `Response` rather than emitted directly by PHP --- `Session::configure()` disables PHP's built-in cookie handling, so `SessionMiddleware` reads the inbound cookie off the `Request`, seeds the session ID before `start()`, and attaches an outbound cookie only when a saved session's ID changed (a new session that was written to, a regenerated ID, or an expired cookie after `destroy()` of a session the client already had), or when an inbound cookie was rejected (an expired cookie, see above). A repeat visitor whose session ID is unchanged gets no `Set-Cookie` header. An invalid or tampered inbound cookie never raises an error --- the middleware falls through to a fresh session.
@@ -261,6 +274,8 @@ if ($this->session instanceof ResettableInterface) {
 ```
 
 `save()` does not clear session state on its own --- `SessionMiddleware` reads `getId()` after `save()` runs to decide whether to attach a cookie, so clearing happens explicitly via `reset()` instead.
+
+`reset()` leaves the session not started, and aborts a native PHP session that is still active. A `save()` that fails also leaves the session not started and aborts the native session. Either way the next request in the worker starts and loads its own session instead of inheriting the previous one.
 
 ### Garbage Collection
 
@@ -378,7 +393,7 @@ public function keep(string ...$keys): void;                    // carry values 
 
 ### SessionHandlerInterface
 
-Extends PHP's native `SessionHandlerInterface` and `SessionUpdateTimestampHandlerInterface`:
+Extends PHP's native `SessionHandlerInterface`, `SessionIdInterface` and `SessionUpdateTimestampHandlerInterface`:
 
 ```php
 use Marko\Session\Contracts\SessionHandlerInterface;
@@ -395,6 +410,7 @@ public function write(
 ): bool;
 public function destroy(string $id): bool;
 public function gc(int $max_lifetime): int|false;
+public function create_sid(): string;
 public function validateId(string $id): bool;
 public function updateTimestamp(
     string $id,
@@ -404,21 +420,33 @@ public function updateTimestamp(
 
 ### Custom Session Handlers
 
-To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the two methods strict session IDs depend on:
+To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the three methods strict session IDs depend on:
 
+- `create_sid(): string` --- create a new session ID. PHP calls it whenever it needs one: the request has none, strict mode rejected the inbound ID, or `regenerate()` ran. Inject `SessionIdGenerator` and return `$this->sessionIdGenerator->generate()`. A hand-rolled ID must be 32--128 characters of `[a-zA-Z0-9-]` from a CSPRNG (at least 128 bits); `Session` throws an `InvalidSessionIdException` for any other format, because the session would otherwise be silently dropped on the next request. PHP 9 requires the method on every handler.
 - `validateId(string $id): bool` --- return `true` only when the store holds a session with this ID that is still within the configured lifetime. Return `false` for an unknown or expired ID; PHP then starts a fresh session instead of adopting the ID.
 - `updateTimestamp(string $id, string $data): bool` --- refresh the expiry of an existing session without rewriting its payload. PHP calls it instead of `write()` when the data didn't change. It must never create a session that doesn't exist; return `true` when there's nothing to update.
 
 ```php title="app/sessions/src/Handler/RedisSessionHandler.php"
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
+use Marko\Session\SessionIdGenerator;
+use Random\RandomException;
 
 class RedisSessionHandler implements SessionHandlerInterface
 {
     public function __construct(
         private readonly Redis $redis,
         private readonly SessionConfig $sessionConfig,
+        private readonly SessionIdGenerator $sessionIdGenerator,
     ) {}
+
+    /**
+     * @throws RandomException
+     */
+    public function create_sid(): string
+    {
+        return $this->sessionIdGenerator->generate();
+    }
 
     public function validateId(string $id): bool
     {
@@ -465,5 +493,5 @@ public function gcDivisor(): int;
 |-----------|-------------|
 | `SessionException` | Base exception for all session errors --- includes `getContext()` and `getSuggestion()` methods |
 | `SessionNotStartedException` | Thrown when accessing session data before calling `start()` |
-| `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters) |
+| `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters), including when a handler's `create_sid()` returns one while `start()` or `regenerate()` runs. The message reports only the ID's length and the handler class |
 | `InvalidFlashDataException` | Thrown when `FlashDataInterface::put()` gets a closure or other object, naming the nested path |

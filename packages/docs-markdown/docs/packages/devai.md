@@ -59,7 +59,7 @@ marko devai:update
 
 ### Global intelephense install
 
-Claude Code's PHP language server needs [intelephense](https://intelephense.com). When it is not on `PATH`, `devai:install` installs one exact, pinned release (`IntelephenseEnsurer::VERSION`) with `npm install -g intelephense@<version>` — never whatever is latest. Because a global install changes your machine outside the project, an interactive run asks first; answering no skips it and prints the command to run later. `--yes` accepts without asking, and a non-interactive run (`--no-interaction`, CI, no TTY) installs without a prompt. `--skip-lsp-deps` skips it entirely.
+Claude Code's PHP language server needs [intelephense](https://intelephense.com). When it is not on `PATH`, `devai:install` installs one exact, pinned release (`IntelephenseEnsurer::VERSION`) with `npm install -g intelephense@<version>` — never whatever is latest. Because a global install changes your machine outside the project, an interactive run asks first; answering no skips it and prints the command to run later. A non-interactive run (`--no-interaction`, CI, no TTY) without `--yes` skips the install and prints the `npm install -g` command to run yourself. `--yes` installs without asking, interactive or not. `--skip-lsp-deps` skips it entirely.
 
 ### Options for `devai:update`
 
@@ -68,7 +68,7 @@ Claude Code's PHP language server needs [intelephense](https://intelephense.com)
 | `--skip-lsp-deps` | Skip installing the intelephense LSP dependency (Claude Code) |
 | `--yes` | Install the pinned intelephense globally without asking first (Claude Code) |
 
-`devai:update` asks before the global npm install when the session is interactive. Without a terminal (`--no-interaction`, CI, no TTY) and without `--yes`, it skips the install and prints the `npm install -g` command to run yourself. This differs from `devai:install`, which installs without asking in a non-interactive run.
+`devai:update` asks before the global npm install when the session is interactive. Without a terminal (`--no-interaction`, CI, no TTY) and without `--yes`, it skips the install and prints the `npm install -g` command to run yourself. `devai:update` behaves the same as `devai:install`.
 
 ## Configuration
 
@@ -100,6 +100,8 @@ An invalid value (an empty ref, or an allowlist that is not a list of package na
 
 Any installed module can ship `resources/ai/guidelines.md`, and devai copies it into `AGENTS.md`/`CLAUDE.md` so your agent reads it. Guidelines from packages outside `marko/*` are written under a `### Third-party guidelines: vendor/package` header with a note that they come from that package, not from Marko, and end with a matching closing line — so you (and the agent) can see exactly which instructions a dependency added. Review them as you would the package's code, and use `guidelines.allow_packages` to limit which packages may contribute.
 
+A `resources/ai/guidelines.md` that is a symlink, or that sits under a symlinked `resources` or `resources/ai` directory, is skipped with a warning in the install output.
+
 The header and closing line each carry a token derived from the package name and its content, for example `### Third-party guidelines: acme/blog (3f2a9c1d5b7e4a60)`. A guideline cannot forge its own closing line to look like Marko's text.
 
 :::note[Upgrade note]
@@ -108,7 +110,7 @@ The token is new, so the generated `AGENTS.md` shows a one-time diff on the next
 
 ### Third-party skills
 
-Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning.
+Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning. A skill is also skipped with a warning when its name conflicts with an earlier skill, it has no `SKILL.md`, its frontmatter lacks `name` or `description`, or its frontmatter `name` does not match its directory. `devai:install` and `devai:update` print each of these as a `[skills] WARNING:` line in the install output.
 
 ## How agents are installed
 

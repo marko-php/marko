@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "library",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "ext-fileinfo": "*",
         "marko/clock": "self.version",
         "marko/config": "self.version",
@@ -14,7 +14,7 @@
         "marko/filesystem": "self.version",
         "marko/filesystem-local": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/filesystem": "Serve files from a filesystem disk with FilesystemFileSource"

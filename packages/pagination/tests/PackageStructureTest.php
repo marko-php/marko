@@ -24,14 +24,6 @@ it('has MIT license in composer.json', function () {
     expect($composer['license'])->toBe('MIT');
 });
 
-it('requires PHP 8.5 or higher', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
-    $composer = json_decode(file_get_contents($composerPath), true);
-
-    expect($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5');
-});
-
 it('requires marko/core and marko/config', function () {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);

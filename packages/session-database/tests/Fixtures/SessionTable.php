@@ -17,6 +17,7 @@ use Marko\Database\Schema\Table;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Database\Entity\DatabaseSession;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -77,9 +78,20 @@ class SessionTable
     ): DatabaseSessionHandler {
         return new DatabaseSessionHandler(
             $connection,
-            new SessionConfig(new FakeConfigRepository(['session.lifetime' => self::LIFETIME_MINUTES])),
+            self::sessionConfig(),
             $clock,
+            new SessionIdGenerator(),
         );
+    }
+
+    public static function sessionConfig(): SessionConfig
+    {
+        return new SessionConfig(new FakeConfigRepository([
+            'session.lifetime' => self::LIFETIME_MINUTES,
+            'session.cookie.name' => 'marko_session',
+            'session.gc_probability' => 0,
+            'session.gc_divisor' => 100,
+        ]));
     }
 
     public static function clock(): FakeClock

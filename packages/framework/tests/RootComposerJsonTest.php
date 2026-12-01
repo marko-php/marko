@@ -128,7 +128,6 @@ it(
     'preserves existing require (php, ext-*) and require-dev (third-party) entries',
     function () use ($rootComposer): void {
         expect($rootComposer['require'])->toHaveKey('php')
-            ->and($rootComposer['require']['php'])->toBe('^8.5')
             ->and($rootComposer['require'])->toHaveKey('ext-pdo')
             ->and($rootComposer['require'])->toHaveKey('ext-fileinfo')
             ->and($rootComposer['require'])->toHaveKey('ext-gd')

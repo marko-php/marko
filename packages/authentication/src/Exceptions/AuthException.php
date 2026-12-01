@@ -54,6 +54,15 @@ class AuthException extends Exception
         );
     }
 
+    public static function primaryReadScopeMissing(): self
+    {
+        return new self(
+            message: 'The session guard cannot read from the primary database: database.driver is readwrite but nothing provides a primary read scope. Run composer require marko/authentication-database or bind your own PrimaryReadScopeInterface',
+            context: "database.driver is 'readwrite' and marko/authentication-database is not installed, so session, remember-me and pending-challenge reads could hit a lagging replica",
+            suggestion: 'Run composer require marko/authentication-database, or bind Marko\\Authentication\\Contracts\\PrimaryReadScopeInterface to your own implementation',
+        );
+    }
+
     public static function otherDeviceLogoutUnsupported(
         string $guard,
         string $guardClass,

@@ -16,12 +16,14 @@ use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\PasswordResetBrokerInterface;
 use Marko\Authentication\Contracts\PasswordResetTokenRepositoryInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
+use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Contracts\VerificationNotifierInterface;
 use Marko\Authentication\EmailVerification\EmailVerifier;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
@@ -30,6 +32,7 @@ use Marko\Authentication\Http\IntendedUrl;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
 use Marko\Authentication\PasswordReset\CachePasswordResetTokenRepository;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
+use Marko\Authentication\Tests\Fixtures\RecordingPrimaryReadScope;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Config\ConfigRepositoryInterface;
@@ -337,12 +340,83 @@ it(
     },
 );
 
-it('declares only the rememberTokenStorage argument for AuthManager', function () {
+it('declares only the rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(AuthManager::class)
-        ->and(array_keys($config['arguments'][AuthManager::class]))->toBe(['rememberTokenStorage']);
+        ->and(array_keys($config['arguments'][AuthManager::class]))->toBe(
+            ['rememberTokenStorage', 'primaryReadScope'],
+        );
 });
+
+/**
+ * The primaryReadScope argument of AuthManager, resolved against a container with the given modules installed.
+ *
+ * @param list<string> $modules module names installed besides marko/authentication
+ * @param array<string, mixed> $config flat config values; null leaves ConfigRepositoryInterface unbound
+ */
+function primaryReadScopeArgument(
+    array $modules,
+    ?array $config = null,
+    ?PrimaryReadScopeInterface $bound = null,
+): ?PrimaryReadScopeInterface {
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(ModuleRepositoryInterface::class, new ModuleRepository(array_map(
+        fn (string $name): ModuleManifest => new ModuleManifest(name: $name, version: '1.0.0'),
+        ['marko/authentication', ...$modules],
+    )));
+
+    if ($config !== null) {
+        $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($config));
+    }
+
+    if ($bound !== null) {
+        $container->instance(PrimaryReadScopeInterface::class, $bound);
+    }
+
+    $argument = (require dirname(__DIR__, 2) . '/module.php')['arguments'][AuthManager::class]['primaryReadScope'];
+
+    return $argument($container);
+}
+
+it('supplies no primary read scope when no read/write database needs one', function (
+    array $modules,
+    ?array $config,
+): void {
+    expect(primaryReadScopeArgument($modules, $config))->toBeNull();
+})->with([
+    'nothing installed' => [[], null],
+    'database-readwrite installed without the readwrite driver' => [
+        ['marko/database-readwrite'],
+        ['database.driver' => 'mysql'],
+    ],
+]);
+
+it(
+    'throws an AuthException naming marko/authentication-database when the database driver is readwrite without it',
+    function (): void {
+        expect(fn () => primaryReadScopeArgument(
+            ['marko/database-readwrite'],
+            ['database.driver' => 'readwrite'],
+        ))->toThrow(AuthException::class, 'composer require marko/authentication-database');
+    },
+);
+
+it('supplies an app-bound primary read scope', function (
+    array $modules,
+    ?array $config,
+): void {
+    $bound = new RecordingPrimaryReadScope();
+
+    expect(primaryReadScopeArgument($modules, $config, $bound))->toBe($bound);
+})->with([
+    'with marko/authentication-database loaded' => [['marko/authentication-database'], null],
+    'on readwrite without marko/authentication-database' => [
+        ['marko/database-readwrite'],
+        ['database.driver' => 'readwrite'],
+    ],
+]);
 
 it('passes the AuthManager to PasswordResetBroker when a session driver is bound', function () {
     $container = authManagerContainer();

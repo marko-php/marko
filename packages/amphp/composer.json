@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "amphp/amp": "^3",
         "revolt/event-loop": "^1",
         "marko/core": "self.version",
@@ -12,7 +12,7 @@
         "marko/pubsub": "self.version"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/testing": "self.version"
     },
     "autoload": {

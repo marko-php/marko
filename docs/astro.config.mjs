@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { unified } from '@astrojs/markdown-remark';
 import { readFileSync } from 'node:fs';
 
 const arcadeDark = JSON.parse(
@@ -16,6 +17,13 @@ latteGrammar.name = 'latte';
 export default defineConfig({
 	site: 'https://marko.build',
 	base: '/docs',
+	// Starlight 0.43 follows Astro's setting instead of forcing 'where'; keep the
+	// low-specificity scoped styles so src/styles/custom.css overrides still win.
+	scopedStyleStrategy: 'where',
+	// Keep the Astro 6 unified pipeline: Sätteri's smartypants turns `--flag` into an en dash and `---` into an em dash.
+	markdown: { processor: unified() },
+	// Astro 7 defaults to 'jsx', which drops whitespace between inline elements.
+	compressHTML: true,
 	// Docs content is symlinked from packages/docs-markdown/docs. preserveSymlinks
 	// keeps Vite resolving imports (e.g. @astrojs/starlight/components in .mdx
 	// pages) from the symlink path so they find docs/node_modules, not the
@@ -119,7 +127,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Packages',
-					autogenerate: { directory: 'packages' },
+					items: [{ autogenerate: { directory: 'packages' } }],
 				},
 				{
 					label: 'Guides',

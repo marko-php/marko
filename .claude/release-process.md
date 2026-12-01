@@ -124,7 +124,7 @@ The script does everything else, in order:
 2. Confirms working directory is clean
 3. Checks out `main`, pulls, and merges `develop` into `main`
 4. Confirms the tag does not already exist
-5. Verifies PHP 8.5 is the active interpreter (override with `PHP_BIN`)
+5. Verifies PHP 8.5.13 or later on the 8.5 line is the active interpreter (override with `PHP_BIN`)
 6. Runs the full test suite **including** the `integration-destructive` group (`vendor/bin/pest --parallel`). Must pass.
 7. Generates release notes deterministically from git history: walks `git log PREV_TAG..HEAD`, extracts every `#NN` reference, fetches each PR by number via `gh api repos/.../pulls/N`, buckets by label per `.github/release.yml`, and computes new contributors via the GitHub search API. We do **not** use `gh api releases/generate-notes` — that endpoint matches PRs to the tag range by their stored `merge_commit_sha`, which can go stale during rapid concurrent merges and silently drop PRs. Walking git ourselves removes that dependency entirely.
 8. Prepends a new `## [VERSION] - YYYY-MM-DD` section to `CHANGELOG.md` directly under the insertion marker, then commits `chore: changelog for VERSION` on `main`
@@ -169,7 +169,7 @@ When a new package is added under `packages/`:
      "type": "library",
      "license": "MIT",
      "require": {
-       "php": "^8.5"
+       "php": "^8.5.13"
      },
      "autoload": {
        "psr-4": {
@@ -317,7 +317,7 @@ The split token holds Administration write on `marko-php/marko` itself (all repo
 
 **Tests fail before release**
 - Fix the failing tests. They must pass before tagging.
-- Run locally: `php vendor/bin/pest --parallel` (ensure PHP 8.5+ is on your PATH, or set `PHP_BIN` env var)
+- Run locally: `php vendor/bin/pest --parallel` (ensure PHP 8.5.13+ is on your PATH, or set `PHP_BIN` env var)
 
 **`composer update` fails locally**
 - Always run from the repo root (not inside a package directory)

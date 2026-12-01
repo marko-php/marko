@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/core": "self.version",
         "marko/codeindexer": "self.version",
         "marko/docs": "self.version",
@@ -12,7 +12,7 @@
         "marko/config": "self.version"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/testing": "self.version",
         "marko/database": "self.version",
         "marko/database-mysql": "self.version",

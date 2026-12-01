@@ -8,7 +8,9 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
+use Marko\Session\SessionIdGenerator;
 use Psr\Clock\ClockInterface;
+use Random\RandomException;
 
 readonly class DatabaseSessionHandler implements SessionHandlerInterface
 {
@@ -20,6 +22,7 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
         private ConnectionInterface $connection,
         private SessionConfig $config,
         private ClockInterface $clock,
+        private SessionIdGenerator $sessionIdGenerator,
     ) {}
 
     /**
@@ -121,6 +124,16 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
             "DELETE FROM {$this->table()} WHERE last_activity < ?",
             [$expireTime],
         );
+    }
+
+    /**
+     * Create a new session id with the shared session id generator.
+     *
+     * @throws RandomException
+     */
+    public function create_sid(): string
+    {
+        return $this->sessionIdGenerator->generate();
     }
 
     /**

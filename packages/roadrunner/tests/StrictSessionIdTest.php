@@ -124,3 +124,38 @@ describe('strict session ids in a long-running worker', function (): void {
             ->and(file_exists(strictSessionFixtureDirectory() . '/sess_' . $sessionId))->toBeFalse();
     })->issue(266);
 });
+
+describe('serializer pin in a long-running worker', function (): void {
+    it(
+        'keeps resuming an issued session across worker requests after the serializer ini is switched between them',
+        function (): void {
+            $previous = ini_get('session.serialize_handler');
+            $harness = new InProcessRequestHarness(inProcessHarnessFixturePath());
+            $cookieName = inProcessHarnessSessionCookieName();
+
+            try {
+                $first = $harness->handle(inProcessHarnessRequest('GET', '/session/write'));
+                $harness->reset();
+                $sessionId = (string) strictSessionCookieValue($first);
+
+                ini_set('session.serialize_handler', 'php');
+                $replayed = $harness->handle(
+                    inProcessHarnessRequest('GET', '/session/read', [$cookieName => $sessionId]),
+                );
+                $harness->reset();
+
+                ini_set('session.serialize_handler', 'php');
+                $replayedAgain = $harness->handle(
+                    inProcessHarnessRequest('GET', '/session/read', [$cookieName => $sessionId]),
+                );
+                $harness->reset();
+
+                expect($sessionId)->not->toBe('')
+                    ->and($replayed->body())->toBe("session=$sessionId;visits=1;user=1")
+                    ->and($replayedAgain->body())->toBe("session=$sessionId;visits=1;user=1");
+            } finally {
+                ini_set('session.serialize_handler', (string) $previous);
+            }
+        },
+    )->issue(767);
+});

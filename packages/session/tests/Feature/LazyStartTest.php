@@ -17,6 +17,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
@@ -81,6 +82,11 @@ class LazyStartSpyHandler implements SessionHandlerInterface
         $this->calls[] = 'gc';
 
         return 0;
+    }
+
+    public function create_sid(): string
+    {
+        return (new SessionIdGenerator())->generate();
     }
 
     public function validateId(
@@ -267,7 +273,7 @@ describe('lazy session start', function (): void {
     it('still reads a resumed session before the controller runs', function (): void {
         ['router' => $router, 'handler' => $handler] = lazyStartHarness();
         $knownId = str_repeat('c', 40);
-        $handler->stored[$knownId] = 'cart|a:1:{i:0;s:5:"sku-1";}';
+        $handler->stored[$knownId] = serialize(['cart' => ['sku-1']]);
 
         $response = $router->handle(lazyGet('/', $knownId));
 

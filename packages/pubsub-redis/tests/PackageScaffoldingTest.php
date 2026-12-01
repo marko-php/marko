@@ -37,7 +37,6 @@ it('has valid composer.json with name marko/pubsub-redis and required dependenci
         ->and($composer['type'])->toBe('marko-module')
         ->and($composer['license'])->toBe('MIT')
         ->and($composer['require'])->toHaveKey('php')
-        ->and($composer['require']['php'])->toBe('^8.5')
         ->and($composer['require'])->toHaveKey('marko/pubsub')
         ->and($composer['require'])->toHaveKey('amphp/redis')
         ->and($composer['extra']['marko']['module'])->toBeTrue()

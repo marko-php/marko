@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/core": "self.version",
         "marko/cache": "self.version",
         "marko/clock": "self.version",
@@ -30,7 +30,7 @@
         "marko/database-sqlite": "self.version",
         "marko/filesystem-local": "self.version",
         "marko/forms": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/database": "Required for TestDatabase, RefreshDatabase and TruncateDatabase (install a driver such as marko/database-pgsql)",
@@ -38,7 +38,7 @@
         "pestphp/pest": "Required for the Pest expectations (toHavePushed, toHaveSent, ...); the fakes and their assert*() methods work without it"
     },
     "conflict": {
-        "pestphp/pest": "<4.0"
+        "pestphp/pest": "<5.0"
     },
     "autoload": {
         "psr-4": {

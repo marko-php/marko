@@ -3,10 +3,10 @@
     "description": "Claude Code marketplace manifest and plugin assets (marko-skills, marko-lsp, marko-mcp) for AI-assisted Marko development",
     "license": "MIT",
     "require": {
-        "php": "^8.5"
+        "php": "^8.5.13"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/testing": "self.version"
     },
     "autoload-dev": {

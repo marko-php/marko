@@ -70,7 +70,6 @@ readonly class InstallCommand implements CommandInterface
             && new GlobalLspInstallConsent($this->confirmationPrompter, $this->commandRunner)->declines(
                 selectedAgents: $context->selectedAgents,
                 assumeYes: $input->hasOption('yes'),
-                installWhenNonInteractive: true,
                 output: $output,
             )
         ) {

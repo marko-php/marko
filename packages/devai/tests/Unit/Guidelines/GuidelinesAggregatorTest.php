@@ -37,7 +37,9 @@ afterEach(function () {
         RecursiveIteratorIterator::CHILD_FIRST,
     );
     foreach ($iter as $f) {
-        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+        ($f->isLink() || !$f->isDir())
+            ? unlink($f->getPathname())
+            : rmdir($f->getPathname());
     }
     rmdir($this->tempDir);
 });
@@ -187,4 +189,130 @@ it('classifies only marko/* packages as first-party', function () {
     expect(GuidelinesAggregator::isFirstParty('marko/core'))->toBeTrue()
         ->and(GuidelinesAggregator::isFirstParty('acme/blog'))->toBeFalse()
         ->and(GuidelinesAggregator::isFirstParty('markoplus/thing'))->toBeFalse();
+});
+
+function makeSymlinkedGuidelinesModule(
+    string $tempDir,
+    string $name,
+): string {
+    $path = $tempDir . '/' . $name;
+    mkdir($path . '/resources/ai', 0755, true);
+
+    return $path;
+}
+
+it(
+    'skips a module whose resources/ai/guidelines.md is a symlink and never includes the target\'s content',
+    function () {
+        $secret = $this->tempDir . '/secret.txt';
+        file_put_contents($secret, 'SECRET-MARKER-123');
+        $path = makeSymlinkedGuidelinesModule($this->tempDir, 'linked');
+        symlink($secret, $path . '/resources/ai/guidelines.md');
+
+        $aggregator = new GuidelinesAggregator(
+            makeGuidelinesWalker([makeGuidelinesModule('acme/linked', $path)]),
+            $this->devaiRoot,
+        );
+        $result = $aggregator->aggregate();
+
+        expect($result)->not->toHaveKey('acme/linked')
+            ->and(json_encode($result))->not->toContain('SECRET-MARKER-123');
+    },
+);
+
+it('skips a module whose resources/ai directory is a symlink', function () {
+    $realAi = $this->tempDir . '/real-ai';
+    mkdir($realAi, 0755, true);
+    file_put_contents($realAi . '/guidelines.md', 'SECRET-AI-DIR');
+    $path = $this->tempDir . '/linked-ai';
+    mkdir($path . '/resources', 0755, true);
+    symlink($realAi, $path . '/resources/ai');
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/linked-ai', $path)]),
+        $this->devaiRoot,
+    );
+
+    expect($aggregator->aggregate())->not->toHaveKey('acme/linked-ai');
+});
+
+it('skips a module whose resources directory is a symlink', function () {
+    $realResources = $this->tempDir . '/real-resources';
+    mkdir($realResources . '/ai', 0755, true);
+    file_put_contents($realResources . '/ai/guidelines.md', 'SECRET-RESOURCES-DIR');
+    $path = $this->tempDir . '/linked-resources';
+    mkdir($path, 0755, true);
+    symlink($realResources, $path . '/resources');
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/linked-resources', $path)]),
+        $this->devaiRoot,
+    );
+
+    expect($aggregator->aggregate())->not->toHaveKey('acme/linked-resources');
+});
+
+it('records a warning naming the package when it skips a symlinked guidelines file', function () {
+    $secret = $this->tempDir . '/secret.txt';
+    file_put_contents($secret, 'SECRET-MARKER-123');
+    $path = makeSymlinkedGuidelinesModule($this->tempDir, 'linked');
+    symlink($secret, $path . '/resources/ai/guidelines.md');
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/linked', $path)]),
+        $this->devaiRoot,
+    );
+    $aggregator->aggregate();
+
+    expect($aggregator->warnings())->toHaveCount(1)
+        ->and($aggregator->warnings()[0])
+        ->toContain('acme/linked')
+        ->toContain('symlink')
+        ->toContain('skipped');
+});
+
+it('does not warn about a symlinked resources directory that holds no guidelines file', function () {
+    $realResources = $this->tempDir . '/real-assets';
+    mkdir($realResources . '/views', 0755, true);
+    $path = $this->tempDir . '/assets-only';
+    mkdir($path, 0755, true);
+    symlink($realResources, $path . '/resources');
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/assets-only', $path)]),
+        $this->devaiRoot,
+    );
+    $aggregator->aggregate();
+
+    expect($aggregator->warnings())->toBeEmpty();
+});
+
+it('still includes real guidelines from a module whose root directory is a symlink', function () {
+    $linkedRoot = $this->tempDir . '/root-link';
+    symlink($this->modAPath, $linkedRoot);
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/root-link', $linkedRoot)]),
+        $this->devaiRoot,
+    );
+    $result = $aggregator->aggregate();
+
+    expect($result['acme/root-link'])->toBe("# Module A\n\nA-specific guidelines.")
+        ->and($aggregator->warnings())->toBeEmpty();
+});
+
+it('clears warnings from a previous aggregate call', function () {
+    $secret = $this->tempDir . '/secret.txt';
+    file_put_contents($secret, 'SECRET-MARKER-123');
+    $path = makeSymlinkedGuidelinesModule($this->tempDir, 'linked');
+    symlink($secret, $path . '/resources/ai/guidelines.md');
+
+    $aggregator = new GuidelinesAggregator(
+        makeGuidelinesWalker([makeGuidelinesModule('acme/linked', $path)]),
+        $this->devaiRoot,
+    );
+    $aggregator->aggregate();
+    $aggregator->aggregate();
+
+    expect($aggregator->warnings())->toHaveCount(1);
 });

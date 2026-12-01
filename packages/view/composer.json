@@ -4,14 +4,14 @@
     "license": "MIT",
     "type": "library",
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.13",
         "marko/core": "self.version",
         "marko/routing": "self.version",
         "marko/config": "self.version"
     },
     "require-dev": {
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

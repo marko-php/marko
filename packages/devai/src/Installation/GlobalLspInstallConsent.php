@@ -24,15 +24,14 @@ readonly class GlobalLspInstallConsent
      * Returns true when the global install must be skipped. Nothing is asked and false is
      * returned with --yes, when Claude Code is not selected, or when there is nothing to
      * install (intelephense already on PATH, or npm missing, which fails loudly later).
-     * When the session is not interactive, $installWhenNonInteractive decides: true keeps
-     * installing silently, false skips and prints how to install it later.
+     * When the session is not interactive, the install is skipped and the message printed
+     * says how to install it later.
      *
      * @param list<string> $selectedAgents
      */
     public function declines(
         array $selectedAgents,
         bool $assumeYes,
-        bool $installWhenNonInteractive,
         Output $output,
     ): bool {
         if (
@@ -47,11 +46,10 @@ readonly class GlobalLspInstallConsent
         $package = IntelephenseEnsurer::PACKAGE;
 
         $install = $this->confirmationPrompter->isInteractive()
-            ? $this->confirmationPrompter->confirm(
+            && $this->confirmationPrompter->confirm(
                 "Claude Code's PHP language server needs intelephense. Install $package globally with `npm install -g`?",
                 default: true,
-            )
-            : $installWhenNonInteractive;
+            );
 
         if ($install) {
             return false;

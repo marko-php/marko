@@ -7,6 +7,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Docs\Contract\DocsSearchInterface;
+use Marko\Mcp\Exceptions\McpException;
 use Marko\Mcp\Protocol\JsonRpcProtocol;
 use Marko\Mcp\Server\McpServer;
 use Marko\Mcp\Tools\CheckConfigKeyTool;
@@ -21,6 +22,7 @@ use Marko\Mcp\Tools\ResolveTemplateTool;
 use Marko\Mcp\Tools\Runtime\Adapters\FileLogReader;
 use Marko\Mcp\Tools\Runtime\Adapters\MarkoConsoleDispatcher;
 use Marko\Mcp\Tools\Runtime\Adapters\MarkoQueryConnection;
+use Marko\Mcp\Tools\Runtime\Adapters\QueryConnectionFactory;
 use Marko\Mcp\Tools\Runtime\AppInfoTool;
 use Marko\Mcp\Tools\Runtime\Contracts\LogReaderInterface;
 use Marko\Mcp\Tools\Runtime\QueryDatabaseTool;
@@ -82,15 +84,33 @@ return [
                 allowDestructive: $config->getBool('mcp.console.allow_destructive'),
             ));
 
-            try {
-                // Writes stay off unless the operator sets mcp.database.allow_writes (MCP_ALLOW_WRITES);
-                // the agent's allowWrite/confirm arguments alone never enable them.
+            // Writes stay off unless the operator sets mcp.database.allow_writes (MCP_ALLOW_WRITES);
+            // the agent's allowWrite/confirm arguments alone never enable them.
+            $writesEnabled = $config->getBool('mcp.database.allow_writes');
+            $dedicatedSettings = $config->get('mcp.database.connection');
+
+            if ($dedicatedSettings !== null) {
+                // A dedicated connection is set: build it outside any catch, so an invalid setting fails loudly
+                // instead of dropping the tool or falling back to the app connection.
+                try {
+                    $queryConnectionFactory = $c->get(QueryConnectionFactory::class);
+                } catch (Throwable $e) {
+                    throw McpException::queryConnectionUnavailable($e);
+                }
+
                 $server->registerTool(QueryDatabaseTool::definition(
-                    $c->get(MarkoQueryConnection::class),
-                    writesEnabled: $config->getBool('mcp.database.allow_writes'),
+                    new MarkoQueryConnection($queryConnectionFactory->make($dedicatedSettings)),
+                    writesEnabled: $writesEnabled,
                 ));
-            } catch (Throwable) {
-                // marko/database driver not installed — query_database tool unavailable
+            } else {
+                try {
+                    $server->registerTool(QueryDatabaseTool::definition(
+                        $c->get(MarkoQueryConnection::class),
+                        writesEnabled: $writesEnabled,
+                    ));
+                } catch (Throwable) {
+                    // marko/database driver not installed — query_database tool unavailable
+                }
             }
 
             try {

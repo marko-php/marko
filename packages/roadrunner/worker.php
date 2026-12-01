@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\GuardRails\UnsafePackageChecker;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
 use Marko\Roadrunner\Http\Psr7ResponseBridge;
@@ -91,7 +92,7 @@ $psr7Worker = new PSR7Worker(
 $requestHandler = new WorkerRequestHandler(
     psr7Worker: $psr7Worker,
     router: $app->router,
-    requestBridge: new Psr7RequestBridge(),
+    requestBridge: new Psr7RequestBridge($app->container->get(UploadedPathRegistry::class)),
     responseBridge: new Psr7ResponseBridge(),
     logger: $workerLogger,
     container: $app->container,

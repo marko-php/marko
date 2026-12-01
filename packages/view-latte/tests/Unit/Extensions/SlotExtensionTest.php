@@ -10,6 +10,7 @@ use Marko\View\Latte\LatteEngineFactory;
 use Marko\View\Latte\LatteViewConfig;
 use Marko\View\Latte\Tests\Fixtures\PathTemplateResolver;
 use Marko\View\Latte\Tests\Fixtures\ViewProviders;
+use Marko\View\Slot;
 use Marko\View\ViewConfig;
 
 describe('SlotExtension', function (): void {
@@ -149,6 +150,25 @@ describe('SlotExtension', function (): void {
         $html = $engine->renderToString($templatePath, []);
 
         expect($html)->toBe('<div>{slot tab.details}{/slot}</div>');
+
+        array_map('unlink', glob($cacheDir . '/*'));
+        rmdir($cacheDir);
+    });
+
+    test('it prints a nonce placeholder from the slot tag when the template is given a nonce', function (): void {
+        $cacheDir = sys_get_temp_dir() . '/latte-slot-test-' . bin2hex(random_bytes(8));
+        mkdir($cacheDir, 0755, true);
+
+        $engine = new Engine();
+        $engine->setTempDirectory($cacheDir);
+        $engine->addExtension(new SlotExtension());
+
+        $templatePath = $cacheDir . '/nonce-placeholder.latte';
+        file_put_contents($templatePath, '<div>{slot tab.details/}</div>');
+
+        $html = $engine->renderToString($templatePath, [Slot::NONCE_VARIABLE => 'abc123']);
+
+        expect($html)->toBe('<div>' . Slot::placeholder('tab.details', 'abc123') . '</div>');
 
         array_map('unlink', glob($cacheDir . '/*'));
         rmdir($cacheDir);

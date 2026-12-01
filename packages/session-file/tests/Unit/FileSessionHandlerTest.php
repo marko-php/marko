@@ -8,6 +8,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\File\Exceptions\InsecureSessionPathException;
 use Marko\Session\File\Exceptions\SessionWriteException;
 use Marko\Session\File\Handler\FileSessionHandler;
+use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -198,6 +199,7 @@ beforeEach(function (): void {
         createSessionConfig($this->sessionPath),
         $this->clock,
         new ProjectPaths(sys_get_temp_dir()),
+        new SessionIdGenerator(),
     );
 });
 
@@ -207,6 +209,24 @@ afterEach(function (): void {
 
 it('implements SessionHandlerInterface', function (): void {
     expect($this->handler)->toBeInstanceOf(SessionHandlerInterface::class);
+});
+
+it('creates new session ids with the session id generator', function (): void {
+    $generator = new readonly class () extends SessionIdGenerator
+    {
+        public function generate(): string
+        {
+            return 'fixedidfromgenerator0123456789ab';
+        }
+    };
+    $handler = new FileSessionHandler(
+        createSessionConfig($this->sessionPath),
+        $this->clock,
+        new ProjectPaths(sys_get_temp_dir()),
+        $generator,
+    );
+
+    expect($handler->create_sid())->toBe('fixedidfromgenerator0123456789ab');
 });
 
 it('creates directory on open', function (): void {
@@ -225,6 +245,7 @@ it('uses a UNC session path as given instead of prefixing the project root', fun
         createSessionConfig($uncPath),
         $this->clock,
         new ProjectPaths('/nonexistent-project-root'),
+        new SessionIdGenerator(),
     );
     $originalCwd = getcwd();
     chdir($workDir);
@@ -389,6 +410,7 @@ it('throws SessionWriteException when fwrite does not write all bytes', function
             createSessionConfig('partial-write://session-dir'),
             new FakeClock(),
             new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
         );
         expect(fn () => $handler->write('test-id', 'some-data'))
             ->toThrow(SessionWriteException::class);
@@ -407,6 +429,7 @@ it('throws SessionWriteException when ftruncate fails', function (): void {
             createSessionConfig('fail-truncate://session-dir'),
             new FakeClock(),
             new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
         );
         expect(fn () => $handler->write('test-id', 'some-data'))
             ->toThrow(SessionWriteException::class);
@@ -560,6 +583,7 @@ describe('session path resolution', function (): void {
             createSessionConfig('storage/sessions'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
         $handler->open('', 'PHPSESSID');
         $handler->write('resolved-session', 'data');
@@ -575,6 +599,7 @@ describe('session path resolution', function (): void {
             createSessionConfig($absolute),
             new FakeClock(),
             new ProjectPaths('/some/other/base'),
+            new SessionIdGenerator(),
         );
         $handler->open('', 'PHPSESSID');
         $handler->write('absolute-session', 'data');
@@ -587,6 +612,7 @@ describe('session path resolution', function (): void {
             createSessionConfig('public/storage/sessions'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
     })->throws(InsecureSessionPathException::class);
 
@@ -595,6 +621,7 @@ describe('session path resolution', function (): void {
             createSessionConfig($this->projectBase . '/public/sessions'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
     })->throws(InsecureSessionPathException::class);
 
@@ -603,6 +630,7 @@ describe('session path resolution', function (): void {
             createSessionConfig('public'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
     })->throws(InsecureSessionPathException::class);
 
@@ -611,6 +639,7 @@ describe('session path resolution', function (): void {
             createSessionConfig('storage/../public/./sessions'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
     })->throws(InsecureSessionPathException::class);
 
@@ -619,6 +648,7 @@ describe('session path resolution', function (): void {
             createSessionConfig('public-sessions'),
             new FakeClock(),
             new ProjectPaths($this->projectBase),
+            new SessionIdGenerator(),
         );
         $handler->open('', 'PHPSESSID');
 
@@ -631,6 +661,7 @@ describe('session path resolution', function (): void {
                 createSessionConfig('public/storage/sessions'),
                 new FakeClock(),
                 new ProjectPaths($this->projectBase),
+                new SessionIdGenerator(),
             );
         } catch (InsecureSessionPathException $e) {
             expect($e->getMessage())->toContain('public')

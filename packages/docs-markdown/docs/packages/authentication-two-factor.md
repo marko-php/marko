@@ -11,7 +11,9 @@ Two-factor authentication for Marko --- TOTP codes from any authenticator app, s
 composer require marko/authentication-two-factor
 ```
 
-The challenge throttle counts attempts through [marko/ratelimiter](/docs/packages/ratelimiter/), and the lockout counts wrong codes through [marko/cache](/docs/packages/cache/). Both need a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/).
+The challenge throttle counts attempts through [marko/ratelimiter](/docs/packages/ratelimiter/), the lockout counts wrong codes through [marko/cache](/docs/packages/cache/), and code redemption claims each accepted TOTP step and recovery code in the same cache. All of them need a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/).
+
+The redemption guarantee holds only when every app server uses the same cache store, for example [marko/cache-redis](/docs/packages/cache-redis/). The array driver (one store per process), or a file cache on each of several hosts, does not stop concurrent redemptions. If the cache fails, the exception propagates and the code is not accepted, so redemption fails closed.
 
 ## Configuration
 
@@ -110,7 +112,7 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 - **Repeat `#[SensitiveParameter]`** on `setTwoFactorSecret()` in your entity, as shown above. Attributes are not inherited from the interface, and the attribute keeps the secret out of any captured stack trace.
 - **The secret must be reversible**, because every login recomputes codes from it. Store it encrypted at rest with [`#[Encrypted]`](/docs/packages/database/#encrypted-columns) from marko/database (which needs an encryption driver such as [marko/encryption-openssl](/docs/packages/encryption-openssl/)). This package ships no entity, so it does not require marko/database; your entity does.
 - **Recovery codes are stored as SHA-256 hashes**, never in plain text. They are single-use secrets you never need to show again, so they need not be reversible.
-- **`twoFactorLastUsedStep`** records the last accepted TOTP time step. A code for that step or an earlier one is rejected, so a code seen over someone's shoulder cannot be replayed.
+- **`twoFactorLastUsedStep`** records the last accepted TOTP time step. A code for that step or an earlier one is rejected, so a code seen over someone's shoulder cannot be replayed. Redemption is atomic: of concurrent requests with the same TOTP code, only one succeeds. Each accepted step is claimed in the cache for the user, and a request that loses the claim is rejected like a wrong code. If the cache is cleared mid-window, only the concurrent window reopens; the stored step still blocks later replays.
 
 ### Enabling Two-Factor
 
@@ -234,7 +236,7 @@ class LoginController
 }
 ```
 
-`verify()` accepts either a 6-digit TOTP code or a recovery code. A valid one calls `completeChallenge()` on the guard, which logs the user in, dispatches `LoginEvent` and, when the login was attempted with `remember: true`, issues the remember-me cookie. Pass `remember: true` or `remember: false` to `verify()` to override the flag from `attempt()`. A remember cookie therefore only ever exists after a completed challenge. A recovery code is spent the moment it is used. `cancel()` abandons the pending login.
+`verify()` accepts either a 6-digit TOTP code or a recovery code. A valid one calls `completeChallenge()` on the guard, which logs the user in, dispatches `LoginEvent` and, when the login was attempted with `remember: true`, issues the remember-me cookie. Pass `remember: true` or `remember: false` to `verify()` to override the flag from `attempt()`. A remember cookie therefore only ever exists after a completed challenge. A recovery code is spent the moment it is used, and atomically: of concurrent requests with the same recovery code, only one succeeds, because the spent code is claimed in the cache with no expiry. If the cache is cleared, the stored hashes still block later reuse; only the concurrent window reopens. `cancel()` abandons the pending login.
 
 Every method takes an optional `guard` argument for guards other than `authentication.default.guard`. `verify()` throws `TwoFactorException` when no two-factor challenge is pending on the guard (check `isPending()` first; the session may have expired).
 
@@ -247,6 +249,8 @@ Every method takes an optional `guard` argument for guards other than `authentic
 The throttle only slows guessing within a window. The lockout stops it: `verify()` counts wrong codes per guard and user in the cache. After `lockout.max_failed_attempts` of them, the pending login is cancelled and every `verify()` throws `TooManyTwoFactorAttemptsException` (429, `Retry-After` set to the time left) for `lockout.lockout_seconds`, even after the password step is repeated. Each further lockout doubles the time, up to `lockout.max_lockout_seconds`. Only a correct code resets the failure count and the doubling, so the lockout outlasts the throttle window. Only someone who knows the password can reach the code step, so a lockout means the password is probably compromised: listen for `TwoFactorLockedOutEvent` to tell the user.
 
 > **Upgrade note:** `TwoFactorChallenge` now takes `CacheInterface $cache` and `ClockInterface $clock` as its last two constructor arguments, and the package requires `marko/cache`. If you construct `TwoFactorChallenge` yourself or extend it, add them. The `lockout` block has defaults in the package config; publish it only to change them. Users who previously could guess codes indefinitely across throttle windows are now locked out after 5 wrong codes.
+
+> **Upgrade note:** `TwoFactorManager` now takes `CacheInterface $cache` as its last constructor argument. If you construct `TwoFactorManager` yourself or extend it, add it. Apps that use `TwoFactorManager` without `TwoFactorChallenge` now also need a cache driver bound.
 
 ### Managing Recovery Codes and Disabling
 
@@ -453,5 +457,5 @@ Bound to `OtphpTotp`. `verify()` returns the accepted time step, or `null` for a
 
 - [marko/authentication](/docs/packages/authentication/) --- Guards, user providers and the login challenge hook this package plugs into.
 - [marko/ratelimiter](/docs/packages/ratelimiter/) --- Counts two-factor challenge attempts.
-- [marko/cache](/docs/packages/cache/) --- Stores the lockout counters.
+- [marko/cache](/docs/packages/cache/) --- Stores the lockout counters and the redemption claims for TOTP steps and recovery codes.
 - [marko/database](/docs/packages/database/) --- `#[Encrypted]` for storing the secret at rest.

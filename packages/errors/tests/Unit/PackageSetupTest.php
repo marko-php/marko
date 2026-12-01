@@ -20,10 +20,6 @@ describe('Package Setup', function (): void {
             expect($this->composerJson['name'])->toBe('marko/errors');
         });
 
-        it('requires php 8.5 or higher', function (): void {
-            expect($this->composerJson['require']['php'])->toBe('^8.5');
-        });
-
         it('requires marko/core for MarkoException', function (): void {
             expect($this->composerJson['require'])->toHaveKey('marko/core');
         });

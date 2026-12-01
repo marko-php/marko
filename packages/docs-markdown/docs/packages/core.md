@@ -516,7 +516,7 @@ Before including the file, boot checks the file and the directory that holds it.
 - **world-writable**, or
 - **owned by another user**: the owner must be the user running PHP, or root. This check is skipped on Windows and when the `posix` extension is not loaded.
 
-Run `marko discovery:cache` as the same user that serves the application (for example `sudo -u www-data vendor/bin/marko discovery:cache`), and make sure that user (or root) owns the cache directory. Otherwise the ownership check refuses the file. Temp files written during `discovery:cache` get random names so other users cannot guess them.
+Run `marko discovery:cache` as the same user that serves the application (for example `sudo -u www-data vendor/bin/marko discovery:cache`), and make sure that user (or root) owns the cache directory. Otherwise the ownership check refuses the file. Temp files written during `discovery:cache` get random names so other users cannot guess them, and are written under a `0077` umask so they are never readable by other users, even briefly.
 
 In a **development** environment (`development`, `dev`, or `local` --- the skeleton ships `APP_ENV=local`) the cache is always bypassed, so adding or editing a module, route, `#[Plugin]`, `#[Observer]`, `#[Preference]`, or `#[Command]` takes effect on the next request without any manual step.
 
@@ -687,6 +687,23 @@ ProjectPaths::isAbsolute('\\\\server\\share'); // true
 `isAbsolute()` recognizes Unix paths (`/var/cache`), Windows drive paths (`C:\cache` or `C:/cache`) and UNC paths (`\\server\share`) on every OS. A drive-relative path such as `C:cache` is not absolute.
 
 Every framework setting that takes a filesystem path resolves it this way, including `DISCOVERY_CACHE_PATH`, the session, debugbar, page-cache and queue restart-signal paths, the compiled-template cache directory and `rr:serve --config`.
+
+### Checking for the Public Directory
+
+A setting that writes files (logs, sessions) must not point into `public/`, where the web server would serve them. `isInsidePublicDirectory()` takes the raw, unresolved configured path, resolves it against the project root and answers whether it is `public/` itself or inside it. The check is lexical: `.`, `..` and duplicate slashes are collapsed without touching the filesystem, so it works before the directory exists, and it does not follow symlinks. A path containing `://` (a stream wrapper) is never reported as inside.
+
+```php
+$paths->isInsidePublicDirectory('public/logs');          // true
+$paths->isInsidePublicDirectory('./public/../public/x'); // true
+$paths->isInsidePublicDirectory('publicity/logs');       // false
+$paths->isInsidePublicDirectory('storage/logs');         // false
+
+$paths->publicDirectory(); // "/srv/app/public"
+
+ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
+```
+
+`publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
 
 ## API Reference
 

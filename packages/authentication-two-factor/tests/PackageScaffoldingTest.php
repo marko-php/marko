@@ -11,10 +11,15 @@ use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
 use Marko\AuthenticationTwoFactor\Totp\OtphpTotp;
 use Marko\AuthenticationTwoFactor\TwoFactorManager;
+use Marko\Cache\CacheOperations;
+use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -64,6 +69,14 @@ it('binds TotpInterface and TwoFactorManagerInterface to working implementations
     $container->instance(ClockInterface::class, new FakeClock());
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(UserPersisterInterface::class, new FakeUserPersister());
+    $container->instance(CacheInterface::class, new ArrayCacheDriver(new CacheConfig(
+        new FakeConfigRepository([
+            'cache.path' => sys_get_temp_dir(),
+            'cache.default_ttl' => 3600,
+            'cache.driver' => 'array',
+        ]),
+        new ProjectPaths(),
+    ), new FakeClock(), new CacheOperations()));
     // marko/authentication's module builds the real AuthManager; its wiring is tested there
     $container->instance(AuthManager::class, $this->createStub(AuthManager::class));
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([

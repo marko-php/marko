@@ -6,6 +6,7 @@ namespace Marko\Debugbar;
 
 use Closure;
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Debugbar\Access\AccessGate;
 use Marko\Debugbar\Collectors\CollectorInterface;
 use Marko\Debugbar\Collectors\ConfigCollector;
@@ -29,7 +30,7 @@ use Marko\Debugbar\Support\Redactor;
 use Random\RandomException;
 use Throwable;
 
-class Debugbar
+class Debugbar implements ResettableInterface
 {
     private static ?self $current = null;
 
@@ -138,6 +139,27 @@ class Debugbar
         return $this->capturing;
     }
 
+    public function reset(): void
+    {
+        $this->capturing = false;
+        $this->messages = [];
+        $this->openMeasures = [];
+        $this->measures = [];
+        $this->queries = [];
+        $this->logs = [];
+        $this->viewRenders = [];
+    }
+
+    /**
+     * Records are kept only while enabled and a request capture is active, so a
+     * long-running process that never started a capture accumulates nothing.
+     */
+    private function isRecording(): bool
+    {
+        return $this->capturing
+            && $this->isEnabled();
+    }
+
     /**
      * True when debugbar.enabled is on and the app is not in production (unless
      * debugbar.allow_production explicitly permits it).
@@ -179,7 +201,7 @@ class Debugbar
         string $level = 'info',
         array $context = [],
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -235,7 +257,7 @@ class Debugbar
     public function startMeasure(
         string $name,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -282,7 +304,7 @@ class Debugbar
         float $durationMs,
         int $rows,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -297,7 +319,7 @@ class Debugbar
         string $message,
         array $context = [],
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 
@@ -315,7 +337,7 @@ class Debugbar
         float $durationMs,
         int $outputSize,
     ): void {
-        if (! $this->isEnabled()) {
+        if (! $this->isRecording()) {
             return;
         }
 

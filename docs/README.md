@@ -28,7 +28,7 @@ You also need [Developer Mode](https://learn.microsoft.com/windows/apps/get-star
 
 ## Commands
 
-All commands are run from the `docs/` directory:
+All commands are run from the `docs/` directory. The site needs Node 22.23.4 or newer (Node 24 recommended).
 
 | Command | Action |
 | :------ | :----- |

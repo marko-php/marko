@@ -6,6 +6,7 @@ namespace Marko\Mcp\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\UnsupportedFeature;
+use Throwable;
 
 class McpException extends MarkoException
 {
@@ -24,12 +25,14 @@ class McpException extends MarkoException
         int $jsonRpcCode,
         string $context = '',
         string $suggestion = '',
+        ?Throwable $previous = null,
     ) {
         parent::__construct(
             message: $message,
             context: $context,
             suggestion: $suggestion,
             code: $jsonRpcCode,
+            previous: $previous,
         );
         $this->jsonRpcCode = $jsonRpcCode;
     }
@@ -102,6 +105,46 @@ class McpException extends MarkoException
         return new self(
             message: "Internal error: $message",
             jsonRpcCode: self::INTERNAL_ERROR,
+        );
+    }
+
+    public static function invalidQueryConnection(
+        string $reason,
+    ): self {
+        return new self(
+            message: "Invalid mcp.database.connection setting: $reason",
+            jsonRpcCode: self::INTERNAL_ERROR,
+            context: 'The query_database tool runs on the dedicated connection configured in mcp.database.connection. '
+                . 'It refuses to start rather than fall back to the app connection.',
+            suggestion: 'Set mcp.database.connection to null to use the app connection, or to an array with the same '
+                . 'keys as config/database.php (driver, host, port, database, username, password).',
+        );
+    }
+
+    public static function queryConnectionDriverMismatch(
+        string $configured,
+        string $installed,
+    ): self {
+        return new self(
+            message: "mcp.database.connection driver '$configured' does not match the installed database driver '$installed'",
+            jsonRpcCode: self::INTERNAL_ERROR,
+            context: 'The dedicated query_database connection is built by the installed database driver, '
+                . 'so its driver setting must name that driver (a readwrite app names the real driver, not readwrite).',
+            suggestion: "Set the driver in mcp.database.connection to '$installed', or install the '$configured' database driver.",
+        );
+    }
+
+    public static function queryConnectionUnavailable(
+        Throwable $previous,
+    ): self {
+        return new self(
+            message: 'mcp.database.connection is set but no database driver is available to build it: ' . $previous->getMessage(),
+            jsonRpcCode: self::INTERNAL_ERROR,
+            context: 'The query_database tool runs on the dedicated connection configured in mcp.database.connection, '
+                . 'which is built by the installed marko/database driver. It refuses to start rather than fall back to the app connection.',
+            suggestion: 'Install a database driver (marko/database-pgsql, marko/database-mysql or marko/database-sqlite), '
+                . 'or set mcp.database.connection to null.',
+            previous: $previous,
         );
     }
 }

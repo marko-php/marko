@@ -14,7 +14,7 @@ Build a RESTful API for managing articles, complete with authentication, validat
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.5.13+
 - Composer 2.x
 - PostgreSQL (or MySQL)
 
