@@ -43,6 +43,23 @@ if (!function_exists('devserverWaitUntil')) {
     }
 
     /**
+     * Whether a process is gone, counting an unreaped zombie as gone.
+     *
+     * A process orphaned by stop() is re-parented to init and stays a zombie until init reaps it, and
+     * posix_kill($pid, 0) succeeds on a zombie. Under load that makes an immediate "no longer exists"
+     * assertion race the reaper, so a zombie is treated as dead.
+     */
+    function devserverProcessGone(
+        int $pid,
+    ): bool {
+        if (!posix_kill($pid, 0)) {
+            return true;
+        }
+
+        return str_starts_with(trim((string) shell_exec('ps -o stat= -p ' . $pid)), 'Z');
+    }
+
+    /**
      * A unique temp file path a test process can touch to signal it is ready.
      */
     function devserverMarkerPath(): string

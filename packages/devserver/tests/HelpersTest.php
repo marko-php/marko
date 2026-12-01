@@ -52,3 +52,43 @@ it('reads the PID a test process wrote to a marker file, or 0 until it is writte
 
     unlink($marker);
 });
+
+it('counts an unreaped zombie as gone', function (): void {
+    $proc = proc_open(['sh', '-c', 'read line'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $pid = proc_get_status($proc)['pid'];
+
+    // Closing stdin ends the read, so the child exits. Nothing reaps it until proc_close().
+    fclose($pipes[0]);
+
+    $state = static fn (): string => trim((string) shell_exec('ps -o stat= -p ' . $pid));
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => str_starts_with($state(), 'Z')))->toBeTrue(
+            'child never became a zombie, ps says: ' . $state(),
+        )
+            ->and(posix_kill($pid, 0))->toBeTrue('a zombie still answers signal 0')
+            ->and(devserverProcessGone($pid))->toBeTrue();
+    } finally {
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+    }
+});
+
+it('does not count a live process as gone', function (): void {
+    $proc = proc_open(['sleep', '30'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $pid = proc_get_status($proc)['pid'];
+
+    try {
+        expect(devserverProcessGone($pid))->toBeFalse();
+    } finally {
+        proc_terminate($proc);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+    }
+});
+
+it('counts a pid with no process as gone', function (): void {
+    expect(devserverProcessGone(devserverDeadPid()))->toBeTrue();
+});
