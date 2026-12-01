@@ -88,7 +88,7 @@ it(
         expect($deploy)
             ->not->toBeEmpty()
             ->toContain('needs: build')
-            ->toContain('secrets.MARKO_BUILD_PAT')
+            ->toContain('secrets.MARKO_DOCS_TOKEN')
             ->not->toContain('npm')
             ->not->toContain('npx')
             ->not->toContain('setup-node')
@@ -145,10 +145,25 @@ it(
         expect($scripts)
             ->not->toBeEmpty()
             ->and($deployDocsJob($deployDocs, 'deploy'))
-            ->toContain('MARKO_BUILD_PAT: ${{ secrets.MARKO_BUILD_PAT }}');
+            ->toContain('MARKO_DOCS_TOKEN: ${{ secrets.MARKO_DOCS_TOKEN }}');
 
         foreach ($scripts as $script) {
             expect($script)->not->toContain('${{');
         }
     },
 );
+
+it(
+    'pushes to marko.build with the MARKO_DOCS_TOKEN secret passed through the step env',
+    function () use ($deployDocs, $deployDocsJob): void {
+        expect($deployDocsJob($deployDocs, 'deploy'))
+            ->toContain('MARKO_DOCS_TOKEN: ${{ secrets.MARKO_DOCS_TOKEN }}')
+            ->toContain('https://x-access-token:${MARKO_DOCS_TOKEN}@github.com/markshust/marko.build.git');
+    },
+);
+
+it('never hands the split token to the docs workflow', function () use ($deployDocs): void {
+    expect($deployDocs)
+        ->not->toContain('MARKO_SPLIT_TOKEN')
+        ->not->toContain('MARKO_BUILD_PAT');
+});

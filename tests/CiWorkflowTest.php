@@ -364,3 +364,25 @@ it('excludes deliberately-unparseable fixtures from both linters', function (): 
 
     expect($phpcs)->toContain('src/Broken/');
 });
+
+$workflowFiles = glob(dirname(__DIR__) . '/.github/workflows/*.yml');
+$workflowsContaining = fn (string $needle): array => array_values(array_map(
+    basename(...),
+    array_filter($workflowFiles, fn (string $file): bool => str_contains(file_get_contents($file), $needle)),
+));
+
+it(
+    'references the retired MARKO_BUILD_PAT secret in no workflow',
+    function () use ($workflowFiles, $workflowsContaining): void {
+        expect($workflowFiles)->not->toBeEmpty()
+            ->and($workflowsContaining('MARKO_BUILD_PAT'))->toBeEmpty();
+    },
+);
+
+it(
+    'uses the split token only in the split workflow and the docs token only in the docs deploy workflow',
+    function () use ($workflowsContaining): void {
+        expect($workflowsContaining('MARKO_SPLIT_TOKEN'))->toBe(['split.yml'])
+            ->and($workflowsContaining('MARKO_DOCS_TOKEN'))->toBe(['deploy-docs.yml']);
+    },
+);
