@@ -65,7 +65,7 @@ echo "  ✓ Tag ${TAG} available"
 echo ""
 echo "Running test suite (including integration-destructive group to verify clean install)..."
 
-"$PHP_BIN" -d memory_limit=2G vendor/bin/pest --parallel || {
+"$PHP_BIN" -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php="-d memory_limit=2G" || {
     echo ""
     echo "Error: Tests failed. Fix failing tests before releasing."
     exit 1

@@ -31,9 +31,25 @@ it('creates an annotated git tag with version as tag name', function () use ($sc
 it('runs the test suite and aborts if tests fail', function () use ($script): void {
     $contents = file_get_contents($script);
 
-    expect($contents)->toContain('vendor/bin/pest --parallel')
+    expect($contents)->toContain('vendor/bin/pest -c phpunit.xml --parallel')
         ->and($contents)->toContain('Tests failed')
         ->and($contents)->toContain('Fix failing tests before releasing');
+});
+
+it(
+    'gives the release test run\'s parallel workers the same memory limit as composer test',
+    function () use ($script): void {
+        $contents = file_get_contents($script);
+
+        expect($contents)->toContain('--passthru-php="-d memory_limit=2G"');
+    },
+);
+
+it('runs every test group including integration-destructive before releasing', function () use ($script): void {
+    $contents = file_get_contents($script);
+
+    expect($contents)->not->toContain('--exclude-group')
+        ->and($contents)->not->toContain('--group');
 });
 
 it('validates the tag does not already exist', function () use ($script): void {
