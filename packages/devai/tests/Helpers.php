@@ -36,7 +36,14 @@ if (!function_exists('devaiTempDir')) {
             RecursiveIteratorIterator::CHILD_FIRST,
         );
         foreach ($iter as $f) {
-            $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            if (
+                $f->isDir()
+                && !$f->isLink()
+            ) {
+                rmdir($f->getPathname());
+            } else {
+                unlink($f->getPathname());
+            }
         }
         rmdir($dir);
     }
