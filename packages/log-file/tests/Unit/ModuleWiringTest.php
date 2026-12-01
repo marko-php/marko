@@ -11,6 +11,7 @@ use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Contracts\LoggerInterface;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\File\Handler\FileLogHandler;
 use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\SizeRotation;
@@ -184,4 +185,21 @@ it('writes the log file under the project root when the working directory is the
 
     expect($written)->toBeTrue()
         ->and($leaked)->toBeFalse();
+});
+
+it('refuses to build the file handler when log.path is inside the public directory', function () {
+    $project = sys_get_temp_dir() . '/marko-log-project-' . bin2hex(random_bytes(8));
+    mkdir($project . '/public', 0755, true);
+    $container = logFileContainer('public/logs', projectRoot: $project);
+
+    try {
+        expect(fn () => $container->get(FileLogHandler::class))
+            ->toThrow(InsecureLogPathException::class);
+        $created = file_exists($project . '/public/logs');
+    } finally {
+        rmdir($project . '/public');
+        rmdir($project);
+    }
+
+    expect($created)->toBeFalse();
 });

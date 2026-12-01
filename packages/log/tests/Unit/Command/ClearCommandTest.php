@@ -7,6 +7,7 @@ use Marko\Core\Command\Output;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Command\ClearCommand;
 use Marko\Log\Config\LogConfig;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -103,4 +104,9 @@ it('clears log files from the resolved log directory', function (): void {
     rmdir($project);
 
     expect($remains)->toBeFalse();
+});
+
+it('fails log:clear loudly when the log path is inside the public directory', function (): void {
+    expect(fn () => runLogClearCommand('public/logs', ['marko', 'log:clear']))
+        ->toThrow(InsecureLogPathException::class);
 });

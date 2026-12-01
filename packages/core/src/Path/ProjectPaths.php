@@ -67,4 +67,64 @@ readonly class ProjectPaths
             || str_starts_with($path, '\\\\')
             || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1;
     }
+
+    /**
+     * The project's public/ directory, normalized for lexical comparison.
+     */
+    public function publicDirectory(): string
+    {
+        return self::normalize($this->base . '/public');
+    }
+
+    /**
+     * Whether a configured path is the public/ directory or inside it.
+     *
+     * Pass the raw, unresolved configured path: it is resolved against the
+     * project root here. Stream paths ("://") are never inside. The check is
+     * lexical (no realpath), so it works before the directory exists.
+     */
+    public function isInsidePublicDirectory(
+        string $path,
+    ): bool {
+        if (str_contains($path, '://')) {
+            return false;
+        }
+
+        $normalized = self::normalize($this->resolve($path));
+        $publicDirectory = $this->publicDirectory();
+
+        return $normalized === $publicDirectory
+            || str_starts_with($normalized, $publicDirectory . '/');
+    }
+
+    /**
+     * Collapse "." and ".." segments and duplicate slashes lexically, without
+     * touching the filesystem, so a path can be compared before it exists.
+     * Always returns a path starting with "/" and does not handle backslashes:
+     * use it for comparison only, never to build a path to open.
+     */
+    public static function normalize(
+        string $path,
+    ): string {
+        $segments = [];
+
+        foreach (explode('/', $path) as $segment) {
+            if (
+                $segment === ''
+                || $segment === '.'
+            ) {
+                continue;
+            }
+
+            if ($segment === '..') {
+                array_pop($segments);
+
+                continue;
+            }
+
+            $segments[] = $segment;
+        }
+
+        return '/' . implode('/', $segments);
+    }
 }

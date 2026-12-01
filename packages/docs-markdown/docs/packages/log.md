@@ -55,9 +55,11 @@ return [
 | `channel` | `LOG_CHANNEL` | `app` | Channel name in each record (and in log file names) |
 | `format`, `date_format`, `escape_newlines` | --- | see above | `LineFormatter` settings |
 | `redact_keys` | --- | see above | Context keys masked by both formatters |
-| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is |
+| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is. A `path` inside the project's `public/` directory is refused with `InsecureLogPathException`, because the web server would serve the log files |
 
 > **Upgrade note:** a relative `log.path` used to be resolved against the process working directory, which under PHP-FPM, CGI or mod_php is `public/`. Deployments that logged to `public/storage/logs` there now log to `<project>/storage/logs`. Delete the old `public/storage/logs` directory, since the web server could serve it.
+
+> **Upgrade note:** a `log.path` that resolves to `public/` or inside it now throws `InsecureLogPathException`, naming the resolved path and the public directory. The error fires when the logger is first created (the first log write, or `log:clear`), not at boot. Move the logs outside `public/`, for example `LOG_PATH=storage/logs`, and delete the old directory under `public/`. The check is textual: a symlink from `storage/` into `public/` is not detected, and only a docroot named `public/` is protected. Windows backslash paths are not detected.
 
 ### Handlers
 
@@ -409,7 +411,7 @@ use Marko\Log\LogLevel;
 
 public function handlers(): array; // log.handlers resolved through log.handler_map: name => class
 public function formatter(): string; // log.formatter: 'line' or 'json'
-public function path(): string; // log.path, a relative path resolved against the project root
+public function path(): string; // log.path, a relative path resolved against the project root; throws InsecureLogPathException inside public/
 public function level(): LogLevel;
 public function channel(): string;
 public function format(): string;
@@ -431,6 +433,7 @@ public function dirMode(): int; // log.dir_mode, default 0700
 | `LogException` | Base exception for all log errors --- includes `getContext()` and `getSuggestion()` methods |
 | `InvalidLogLevelException` | Thrown when a log level string does not match any valid level |
 | `InvalidLogConfigException` | Thrown when `log.handlers`, `log.handler_map`, `log.formatter`, `log.redact_keys`, `log.file_mode` or `log.dir_mode` holds an invalid value |
+| `InsecureLogPathException` | Thrown by `LogConfig::path()` when `log.path` resolves to the project's `public/` directory or inside it |
 | `LogWriteException` | Thrown when a handler cannot write a record (file permissions, a closed stream) |
 | `NoDriverException` | Thrown when `LoggerInterface` is resolved but no handler package is installed |
 

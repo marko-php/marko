@@ -42,3 +42,54 @@ it('joins relative paths onto the project base path', function (): void {
 
     expect($paths->resolve('storage/views'))->toBe('/srv/app/storage/views');
 });
+
+it('reports a relative path under public as inside the public directory', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('public/logs'))->toBeTrue();
+});
+
+it('reports the public directory itself as inside', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('public'))->toBeTrue();
+});
+
+it('reports an absolute path under the project public directory as inside', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('/srv/app/public/logs'))->toBeTrue();
+});
+
+it('collapses dot and dot-dot segments before checking', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('./public/../public/x'))->toBeTrue()
+        ->and($paths->isInsidePublicDirectory('storage/../public//logs'))->toBeTrue()
+        ->and($paths->isInsidePublicDirectory('public/../storage/logs'))->toBeFalse();
+});
+
+it('does not treat a sibling directory whose name starts with public as inside', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('publicity/logs'))->toBeFalse()
+        ->and($paths->isInsidePublicDirectory('/srv/app/public_html'))->toBeFalse();
+});
+
+it('never reports a stream path as inside the public directory', function (): void {
+    $paths = new ProjectPaths('/srv/app');
+
+    expect($paths->isInsidePublicDirectory('/srv/app/public/vfs://logs'))->toBeFalse();
+});
+
+it('normalizes a path lexically without touching the filesystem', function (): void {
+    expect(ProjectPaths::normalize('/srv//app/./storage/../logs/'))->toBe('/srv/app/logs')
+        ->and(ProjectPaths::normalize('/../../x'))->toBe('/x')
+        ->and(ProjectPaths::normalize('/..'))->toBe('/')
+        ->and(ProjectPaths::normalize('/does/not/exist'))->toBe('/does/not/exist');
+});
+
+it('returns the normalized public directory of the project', function (): void {
+    expect((new ProjectPaths('/srv/app/'))->publicDirectory())->toBe('/srv/app/public')
+        ->and((new ProjectPaths('/srv/app'))->publicDirectory())->toBe('/srv/app/public');
+});
