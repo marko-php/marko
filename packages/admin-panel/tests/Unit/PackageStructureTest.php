@@ -22,7 +22,7 @@ it('has valid composer.json with admin, admin-auth, view, auth, session, routing
         ->and($composer['require']['marko/authentication'])->toBe('self.version')
         ->and($composer['require']['marko/session'])->toBe('self.version')
         ->and($composer['require']['marko/routing'])->toBe('self.version')
-        ->and($composer['require-dev']['pestphp/pest'])->toBe('^4.0')
+        ->and($composer['require-dev']['pestphp/pest'])->toBe('^5.3')
         ->and($composer['autoload']['psr-4'])->toHaveKey('Marko\\AdminPanel\\')
         ->and($composer['autoload']['psr-4']['Marko\\AdminPanel\\'])->toBe('src/')
         ->and($composer['autoload-dev']['psr-4'])->toHaveKey('Marko\\AdminPanel\\Tests\\')

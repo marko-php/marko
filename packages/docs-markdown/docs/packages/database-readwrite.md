@@ -176,7 +176,7 @@ $rows = $connection instanceof PrimaryReadInterface
 
 [`marko/session-database`](/docs/packages/session-database/) reads and validates session rows this way, so a logged-out or regenerated session ID cannot be revived from a lagging replica.
 
-[`marko/authentication-database`](/docs/packages/authentication-database/) does the same for the session guard: the user a session, remember-me cookie or pending login challenge points at is loaded on the primary, so a password reset's logout of other sessions is not undone by replica lag.
+[`marko/authentication-database`](/docs/packages/authentication-database/) does the same for the session guard: the user a session, remember-me cookie or pending login challenge points at, the user matching `attempt()` credentials, the user `loginById()` loads and the device token `logout()` looks up are all read on the primary, so a password reset's logout of other sessions is not undone by replica lag.
 
 ## `prepare()` Policy
 

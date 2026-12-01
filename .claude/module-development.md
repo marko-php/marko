@@ -90,7 +90,7 @@ A complete module composer.json with all common fields:
         "stripe/stripe-php": "^10.0"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

@@ -38,6 +38,7 @@ class InstallationOrchestrator
         string $projectRoot,
         ?callable $onProgress = null,
     ): array {
+        $this->log = [];
         $progress = $onProgress ?? static function (string $message): void {};
         $marker = $projectRoot . '/.marko/devai.json';
         if (
@@ -61,6 +62,9 @@ class InstallationOrchestrator
         ]);
 
         $skills = $this->skillsDistributor->collect();
+        foreach ($this->skillsDistributor->warnings() as $warning) {
+            $this->log[] = '[skills] WARNING: ' . $warning;
+        }
         $previouslyShipped = $this->readPreviouslyShipped($marker);
         $currentlyShipped = $this->extractSkillNames($skills);
 

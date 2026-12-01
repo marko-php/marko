@@ -708,13 +708,13 @@ it('drops unsafe shippedSkills names from the marker and warns loudly in the log
         $this->tempRoot,
     );
 
-    expect($agent->installedCtx->previouslyShipped)->toBe(['old-skill']);
-
     $warnings = array_values(array_filter(
         $result['log'],
         static fn (string $line): bool => str_contains($line, 'shippedSkills'),
     ));
-    expect($warnings)->toHaveCount(2)
+
+    expect($agent->installedCtx->previouslyShipped)->toBe(['old-skill'])
+        ->and($warnings)->toHaveCount(2)
         ->and($warnings[0])->toContain('../../outside')
         ->and($warnings[1])->toContain('.hidden');
 });
@@ -778,4 +778,143 @@ it('surfaces skipped symlinked guidelines as a warning in the install log', func
     expect($warnings)->toHaveCount(1)
         ->and($warnings[0])->toContain('acme/linked')
         ->toContain('symlink');
+});
+
+/**
+ * @param callable(string, string): void $buildSkills receives the module's skills directory and the root
+ * @return array{orchestrator: InstallationOrchestrator, distributor: SkillsDistributor}
+ */
+function makeSkillWarningOrchestrator(
+    string $root,
+    string $moduleName,
+    callable $buildSkills,
+): array {
+    $modulePath = $root . '/' . str_replace('/', '-', $moduleName);
+    mkdir($modulePath . '/resources/ai/skills', 0755, true);
+    $buildSkills($modulePath . '/resources/ai/skills', $root);
+    $walker = devaiWalker([new ModuleInfo(name: $moduleName, path: $modulePath, namespace: '')]);
+    $distributor = new SkillsDistributor($walker, '/dev/null');
+
+    return [
+        'orchestrator' => new InstallationOrchestrator(
+            registry: makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+            agentsRenderer: new AgentsMdRenderer(),
+            guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
+            skillsDistributor: $distributor,
+            runner: makeRecordingRunner(),
+        ),
+        'distributor' => $distributor,
+    ];
+}
+
+/**
+ * @param list<string> $log
+ * @return list<string>
+ */
+function skillWarningLines(
+    array $log,
+): array {
+    return array_values(array_filter(
+        $log,
+        static fn (string $line): bool => str_starts_with($line, '[skills] WARNING: ')
+            && !str_contains($line, 'orphan'),
+    ));
+}
+
+function makeSymlinkedSkill(
+    string $skillsDir,
+    string $root,
+): void {
+    mkdir($root . '/real-skill', 0755, true);
+    file_put_contents($root . '/real-skill/SKILL.md', "---\nname: linked-skill\ndescription: x\n---\n");
+    symlink($root . '/real-skill', $skillsDir . '/linked-skill');
+}
+
+it('logs a warning for each skipped symlinked skill', function (): void {
+    ['orchestrator' => $orchestrator] = makeSkillWarningOrchestrator(
+        $this->tempRoot,
+        'acme/linked',
+        makeSymlinkedSkill(...),
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $warnings = skillWarningLines($result['log']);
+    expect($warnings)->toHaveCount(1)
+        ->and($warnings[0])->toContain('linked-skill')
+        ->toContain('acme/linked')
+        ->toContain('symlink');
+});
+
+it('logs skill conflict, missing SKILL.md and frontmatter warnings too', function (): void {
+    ['orchestrator' => $orchestrator] = makeSkillWarningOrchestrator(
+        $this->tempRoot,
+        'acme/invalid',
+        function (string $skillsDir): void {
+            mkdir($skillsDir . '/no-skill-md', 0755, true);
+            mkdir($skillsDir . '/no-frontmatter', 0755, true);
+            file_put_contents($skillsDir . '/no-frontmatter/SKILL.md', "# nothing\n");
+            mkdir($skillsDir . '/wrong-name', 0755, true);
+            file_put_contents($skillsDir . '/wrong-name/SKILL.md', "---\nname: other\ndescription: x\n---\n");
+        },
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $text = implode("\n", skillWarningLines($result['log']));
+    expect(skillWarningLines($result['log']))->toHaveCount(3)
+        ->and($text)->toContain('no-skill-md')
+        ->toContain('no SKILL.md')
+        ->toContain('no-frontmatter')
+        ->toContain('frontmatter')
+        ->toContain('wrong-name')
+        ->toContain('does not match');
+});
+
+it('prefixes skill warnings so they are distinguishable from guideline warnings', function (): void {
+    ['orchestrator' => $orchestrator] = makeSkillWarningOrchestrator(
+        $this->tempRoot,
+        'acme/linked',
+        makeSymlinkedSkill(...),
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $guidelineWarnings = array_filter(
+        $result['log'],
+        static fn (string $line): bool => str_starts_with($line, '[guidelines] WARNING: '),
+    );
+    expect(skillWarningLines($result['log']))->toHaveCount(1)
+        ->and($guidelineWarnings)->toBeEmpty();
+});
+
+it('logs each skill warning once per install run', function (): void {
+    ['orchestrator' => $orchestrator] = makeSkillWarningOrchestrator(
+        $this->tempRoot,
+        'acme/linked',
+        makeSymlinkedSkill(...),
+    );
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $second = $orchestrator->install(
+        new InstallationContext(selectedAgents: ['test-agent'], force: true),
+        $this->tempRoot,
+    );
+
+    expect(skillWarningLines($second['log']))->toHaveCount(1);
+});
+
+it('logs no skill warnings when no skill was skipped', function (): void {
+    ['orchestrator' => $orchestrator] = makeSkillWarningOrchestrator(
+        $this->tempRoot,
+        'acme/valid',
+        function (string $skillsDir): void {
+            mkdir($skillsDir . '/good-skill', 0755, true);
+            file_put_contents($skillsDir . '/good-skill/SKILL.md', "---\nname: good-skill\ndescription: x\n---\n");
+        },
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    expect(skillWarningLines($result['log']))->toBeEmpty();
 });

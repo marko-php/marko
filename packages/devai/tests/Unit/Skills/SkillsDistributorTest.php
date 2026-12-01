@@ -699,3 +699,17 @@ describe('symlinks', function (): void {
             ->and($distributor->warnings())->toBeEmpty();
     });
 });
+
+it('does not repeat skill warnings when collect() runs twice on one distributor', function (): void {
+    $modulePath = $this->tempRoot . '/module-repeat';
+    mkdir($modulePath . '/resources/ai/skills/incomplete-skill', 0755, true);
+
+    $walker = makeWalker([
+        new ModuleInfo('vendor/module-repeat', $modulePath, 'Vendor\\ModuleRepeat'),
+    ]);
+    $distributor = new SkillsDistributor($walker, $this->tempRoot . '/devai-no-core');
+    $distributor->collect();
+    $distributor->collect();
+
+    expect($distributor->warnings())->toHaveCount(1);
+});

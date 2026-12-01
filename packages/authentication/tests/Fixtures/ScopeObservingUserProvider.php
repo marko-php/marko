@@ -6,6 +6,7 @@ namespace Marko\Authentication\Tests\Fixtures;
 
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Testing\Fake\FakeUserProvider;
+use SensitiveParameter;
 
 /**
  * A FakeUserProvider that records whether each read ran inside the primary read scope.
@@ -37,5 +38,31 @@ class ScopeObservingUserProvider extends FakeUserProvider
         $this->scope->observe('retrieveByRememberToken');
 
         return parent::retrieveByRememberToken($identifier, $token);
+    }
+
+    public function retrieveByCredentials(
+        #[SensitiveParameter] array $credentials,
+    ): ?AuthenticatableInterface {
+        $this->scope->observe('retrieveByCredentials');
+
+        return parent::retrieveByCredentials($credentials);
+    }
+
+    public function validateCredentials(
+        AuthenticatableInterface $user,
+        #[SensitiveParameter] array $credentials,
+    ): bool {
+        $this->scope->observe('validateCredentials');
+
+        return parent::validateCredentials($user, $credentials);
+    }
+
+    public function rehashPasswordIfNeeded(
+        AuthenticatableInterface $user,
+        #[SensitiveParameter] array $credentials,
+    ): void {
+        $this->scope->observe('rehashPasswordIfNeeded');
+
+        parent::rehashPasswordIfNeeded($user, $credentials);
     }
 }

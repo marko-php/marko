@@ -138,13 +138,13 @@ describe('serializer pin in a long-running worker', function (): void {
                 $harness->reset();
                 $sessionId = (string) strictSessionCookieValue($first);
 
-                ini_set('session.serialize_handler', 'php_serialize');
+                ini_set('session.serialize_handler', 'php');
                 $replayed = $harness->handle(
                     inProcessHarnessRequest('GET', '/session/read', [$cookieName => $sessionId]),
                 );
                 $harness->reset();
 
-                ini_set('session.serialize_handler', 'php_serialize');
+                ini_set('session.serialize_handler', 'php');
                 $replayedAgain = $harness->handle(
                     inProcessHarnessRequest('GET', '/session/read', [$cookieName => $sessionId]),
                 );

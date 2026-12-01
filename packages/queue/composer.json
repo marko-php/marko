@@ -20,7 +20,7 @@
         "marko/cache-array": "self.version",
         "marko/cache-redis": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

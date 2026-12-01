@@ -19,7 +19,7 @@
         "marko/encryption-openssl": "Encryption driver required to queue webhooks with WebhookQueue (the signing secret is stored encrypted)"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/cache": "self.version",
         "marko/testing": "self.version"
     },

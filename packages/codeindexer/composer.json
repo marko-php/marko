@@ -9,7 +9,7 @@
         "nikic/php-parser": "^5.4"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.3"
     },
     "autoload": {
         "psr-4": {

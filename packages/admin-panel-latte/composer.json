@@ -9,7 +9,7 @@
         "marko/view-latte": "self.version"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^5.3",
         "marko/testing": "self.version",
         "marko/view": "self.version",
         "marko/core": "self.version"

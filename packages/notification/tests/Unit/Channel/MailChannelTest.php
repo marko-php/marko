@@ -45,7 +45,7 @@ test('it resolves recipient from notifiable when message has no to address', fun
         ->willReturn(true);
 
     $notifiable = $this->createMock(NotifiableInterface::class);
-    $notifiable->method('routeNotificationFor')
+    $notifiable->expects($this->atLeastOnce())->method('routeNotificationFor')
         ->with('mail')
         ->willReturn('resolved@example.com');
 
@@ -85,7 +85,7 @@ test('it throws ChannelException when notifiable has no mail route', function ()
     $mailer = $this->createStub(MailerInterface::class);
 
     $notifiable = $this->createMock(NotifiableInterface::class);
-    $notifiable->method('routeNotificationFor')->with('mail')->willReturn(null);
+    $notifiable->expects($this->atLeastOnce())->method('routeNotificationFor')->with('mail')->willReturn(null);
     $notifiable->method('getNotifiableType')->willReturn('App\\Entity\\User');
 
     $notification = $this->createStub(NotificationInterface::class);

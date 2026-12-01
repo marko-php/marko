@@ -110,7 +110,7 @@ The token is new, so the generated `AGENTS.md` shows a one-time diff on the next
 
 ### Third-party skills
 
-Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning.
+Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning. A skill is also skipped with a warning when its name conflicts with an earlier skill, it has no `SKILL.md`, its frontmatter lacks `name` or `description`, or its frontmatter `name` does not match its directory. `devai:install` and `devai:update` print each of these as a `[skills] WARNING:` line in the install output.
 
 ## How agents are installed
 

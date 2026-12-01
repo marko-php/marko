@@ -555,7 +555,7 @@
         "guzzlehttp/guzzle": "^7.15.2",
         "marko/debugbar": "self.version",
         "nyholm/psr7": "^1.8",
-        "pestphp/pest": "^4.3",
+        "pestphp/pest": "^5.3",
         "php-amqplib/php-amqplib": "^3.7",
         "phpstan/phpstan": "^2.3.7",
         "predis/predis": "^2.0",
@@ -566,8 +566,8 @@
         "squizlabs/php_codesniffer": "^4.0"
     },
     "scripts": {
-        "test": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --exclude-group=integration-destructive",
-        "test:all": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel",
+        "test": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\" --exclude-group=integration-destructive",
+        "test:all": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\"",
         "test:integration": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services",
         "cs:check": "phpcs --standard=phpcs.xml",
         "cs:fix": [

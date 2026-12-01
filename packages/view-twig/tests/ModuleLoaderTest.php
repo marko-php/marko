@@ -17,7 +17,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<h1>Hello Twig</h1>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::post/show')
             ->willReturn($templatePath);
 
@@ -41,7 +41,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<p>Cache test</p>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::test')
             ->willReturn($templatePath);
 
@@ -61,7 +61,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<p>Fresh test</p>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::fresh')
             ->willReturn($templatePath);
 
@@ -82,7 +82,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<p>Stale test</p>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::stale')
             ->willReturn($templatePath);
 
@@ -97,7 +97,7 @@ describe('ModuleLoader', function (): void {
 
     it('returns true from exists when the resolver finds the template', function (): void {
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::post/show')
             ->willReturn('/some/path/post/show.twig');
 
@@ -108,7 +108,7 @@ describe('ModuleLoader', function (): void {
 
     it('returns false from exists when the resolver cannot find the template', function (): void {
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::missing')
             ->willThrowException(TemplateNotFoundException::forTemplate('blog::missing', []));
 
@@ -152,7 +152,7 @@ describe('ModuleLoader', function (): void {
 
     it('throws LoaderError from getSourceContext when the resolved file cannot be read', function (): void {
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::unreadable')
             ->willReturn('/nonexistent/path/template.twig');
 

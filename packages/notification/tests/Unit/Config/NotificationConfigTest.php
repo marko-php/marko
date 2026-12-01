@@ -7,7 +7,7 @@ use Marko\Notification\Config\NotificationConfig;
 
 test('it loads default channels from config', function (): void {
     $configRepo = $this->createMock(ConfigRepositoryInterface::class);
-    $configRepo->method('getArray')
+    $configRepo->expects($this->atLeastOnce())->method('getArray')
         ->with('notification.channels')
         ->willReturn(['mail', 'database']);
 
@@ -18,11 +18,11 @@ test('it loads default channels from config', function (): void {
 
 test('it returns empty array when no channels configured', function (): void {
     $configRepo = $this->createMock(ConfigRepositoryInterface::class);
-    $configRepo->method('getArray')
+    $configRepo->expects($this->atLeastOnce())->method('getArray')
         ->with('notification.channels')
         ->willReturn([]);
 
     $config = new NotificationConfig($configRepo);
 
-    expect($config->channels())->toBe([]);
+    expect($config->channels())->toBeEmpty();
 });

@@ -23,7 +23,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<h1>Hello</h1>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::post/show')
             ->willReturn($templatePath);
 
@@ -39,7 +39,7 @@ describe('ModuleLoader', function (): void {
 
     test('getContent throws when template file not found', function (): void {
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::missing')
             ->willReturn('/nonexistent/path.latte');
 
@@ -82,7 +82,7 @@ describe('ModuleLoader', function (): void {
         file_put_contents($templatePath, '<p>Test</p>');
 
         $resolver = $this->createMock(TemplateResolverInterface::class);
-        $resolver->method('resolve')
+        $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::test')
             ->willReturn($templatePath);
 

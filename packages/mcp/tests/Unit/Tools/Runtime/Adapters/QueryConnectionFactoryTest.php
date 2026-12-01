@@ -131,6 +131,11 @@ function exposedByFailure(
 
     for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
         foreach ($current->getTrace() as $frame) {
+            // Frames from the test body upwards hold the test runner's object graph, not code under test.
+            if (str_starts_with($frame['function'], '{closure')) {
+                break;
+            }
+
             $exposed .= var_export($frame['args'] ?? [], true);
         }
     }

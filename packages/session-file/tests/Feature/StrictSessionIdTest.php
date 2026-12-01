@@ -208,8 +208,8 @@ it('creates no session file when an unknown cookie is replayed repeatedly', func
         $cookieValues[] = $response->cookies()[0]->value();
     }
 
-    expect(strictFileSessionFiles($this->sessionPath))->toBe([])
-        ->and($harness['handler']->calls)->toBe([])
+    expect(strictFileSessionFiles($this->sessionPath))->toBeEmpty()
+        ->and($harness['handler']->calls)->toBeEmpty()
         ->and($cookieValues)->toBe(['', '', '', '', '']);
 })->issue(266);
 
@@ -278,7 +278,7 @@ it(
         });
 
         expect($response->cookies())->toBeEmpty()
-            ->and(strictFileSessionFiles($this->sessionPath))->toBe([]);
+            ->and(strictFileSessionFiles($this->sessionPath))->toBeEmpty();
     },
 )->issue(266);
 
@@ -300,7 +300,7 @@ it('sends an expired cookie and removes the file when destroying a session the c
 
     expect($response->cookies())->toHaveCount(1)
         ->and($response->cookies()[0]->value())->toBe('')
-        ->and(strictFileSessionFiles($this->sessionPath))->toBe([]);
+        ->and(strictFileSessionFiles($this->sessionPath))->toBeEmpty();
 })->issue(266);
 
 it('gives a request without a session cookie an id created by the handler', function (): void {
@@ -366,4 +366,22 @@ it('regenerates the session to an id created by the handler', function (): void 
         ->and($idB)->not->toBe($idA)
         ->and(is_file($this->sessionPath . '/sess_' . $idA))->toBeFalse()
         ->and(file_get_contents($this->sessionPath . '/sess_' . $idB))->toContain('sku-1');
+});
+
+it('migrates a legacy php-format session file to php_serialize when a session starts over it', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    $id = str_repeat('f', 40);
+    file_put_contents($this->sessionPath . '/sess_' . $id, 'user_id|i:42;cart|' . serialize(['a|b', 'c']));
+    $harness = strictFileSessionHarness($this->sessionPath);
+    $loaded = [];
+
+    strictFileSessionRequest($harness, $id, function () use ($harness, &$loaded): Response {
+        $loaded = $harness['session']->all();
+
+        return new Response('ok');
+    });
+
+    expect($loaded)->toBe(['user_id' => 42, 'cart' => ['a|b', 'c']])
+        ->and(file_get_contents($this->sessionPath . '/sess_' . $id))
+        ->toBe(serialize(['user_id' => 42, 'cart' => ['a|b', 'c']]));
 });
