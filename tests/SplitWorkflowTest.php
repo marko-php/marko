@@ -131,10 +131,45 @@ it(
     },
 );
 
-it('still self-heals an unregistered package via create-package on 404', function () use ($workflowContent): void {
-    expect($workflowContent)->toContain('api/create-package')
-        ->toContain('"$HTTP" == "404"');
+it(
+    'notifies Packagist with the safe token secret',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Notify Packagist');
+
+        expect($step)
+            ->toContain('PACKAGIST_SAFE_TOKEN: ${{ secrets.PACKAGIST_SAFE_TOKEN }}')
+            ->toContain('Authorization: Bearer markshust:${PACKAGIST_SAFE_TOKEN}');
+    },
+);
+
+it('never gives the main Packagist token to the split workflow', function () use ($workflowContent): void {
+    // The only allowed mention is the hint telling the maintainer which token to use locally.
+    expect(preg_match('/PACKAGIST_(?!SAFE_)TOKEN(?!=<main API token>)/', $workflowContent))->toBe(0);
 });
+
+it('never calls create-package from CI', function () use ($workflowContent): void {
+    expect($workflowContent)->not->toContain('create-package');
+});
+
+it(
+    'fails an unregistered package with the local register-packagist command',
+    function () use ($jobSection, $stepContaining): void {
+        $step = $stepContaining($jobSection('split'), 'name: Notify Packagist');
+        $start = strpos($step, 'if [[ "$HTTP" == "404" ]]; then');
+
+        expect($start)->toBeInt();
+
+        $branch = substr($step, $start, strpos($step, "\n          fi\n", $start) - $start);
+
+        expect($branch)
+            ->toContain('marko/${PACKAGE}')
+            ->toContain(
+                'PACKAGIST_USERNAME=markshust PACKAGIST_TOKEN=<main API token> ./bin/register-packagist.sh ${PACKAGE}',
+            )
+            ->toContain('re-run the failed job')
+            ->toContain('exit 1');
+    },
+);
 
 it(
     'fails the job on any non-2xx Packagist response once retries are exhausted',
