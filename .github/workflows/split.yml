@@ -108,7 +108,7 @@ jobs:
       - name: Notify Packagist
         if: startsWith(github.ref, 'refs/tags/')
         env:
-          PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+          PACKAGIST_SAFE_TOKEN: ${{ secrets.PACKAGIST_SAFE_TOKEN }}
         run: |
           PKG_URL="https://github.com/${SPLIT_ORG}/marko-${PACKAGE}"
           RESP_FILE=/tmp/packagist_resp
@@ -121,8 +121,8 @@ jobs:
           # marko/core, which everything else resolves against.
           #
           # Retry the transient classes and let the definitive ones fall through
-          # to the caller: 404 means "not registered" and drives the create-package
-          # self-heal below, and 401/403 mean a bad token, which no retry fixes.
+          # to the caller: 404 means "not registered" and is reported below,
+          # and 401/403 mean a bad token, which no retry fixes.
           # HTTP is global rather than echoed so the log lines below can't be
           # captured as part of the status code.
           HTTP=""
@@ -140,7 +140,7 @@ jobs:
                 --connect-timeout 10 --max-time 60 \
                 -X POST https://packagist.org/api/update-package \
                 -H "Content-Type: application/json" \
-                -H "Authorization: Bearer markshust:${PACKAGIST_TOKEN}" \
+                -H "Authorization: Bearer markshust:${PACKAGIST_SAFE_TOKEN}" \
                 -d "{\"repository\":\"${PKG_URL}\"}") || true
 
               case "$HTTP" in
@@ -163,22 +163,19 @@ jobs:
             return 0
           }
 
-          # Try to update first. If Packagist returns 404 the package isn't
-          # registered yet — self-heal by calling create-package, then retry
-          # the update so the new tag actually gets indexed. This removes
-          # the manual `register-packagist.sh` step from the new-package
-          # workflow: contributors can add `packages/foo/` via PR and the
-          # first release tag will register + publish it automatically.
+          # The Packagist SAFE token can only call update-package, so a package
+          # that is not registered yet cannot be registered from CI. The MAIN
+          # token (registering packages, repository edits) never goes into CI: a leak
+          # would let someone repoint marko/* at their own repositories. See the
+          # SAFE vs UNSAFE calls at https://packagist.org/apidoc. A 404 is
+          # definitive, so fail with the local fix instead of retrying.
           update_with_retry
 
           if [[ "$HTTP" == "404" ]]; then
-            echo "marko/${PACKAGE} not registered on Packagist — registering now..."
-            curl -sf -X POST \
-              "https://packagist.org/api/create-package?username=markshust&apiToken=${PACKAGIST_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"repository\":{\"url\":\"${PKG_URL}\"}}"
-            echo "Registered. Re-running update so the tag gets indexed..."
-            update_with_retry
+            echo "marko/${PACKAGE} is not registered on Packagist."
+            echo "Register it locally with the main API token, then re-run the failed job:"
+            echo "  PACKAGIST_USERNAME=markshust PACKAGIST_TOKEN=<main API token> ./bin/register-packagist.sh ${PACKAGE}"
+            exit 1
           fi
 
           # Match on the success class rather than testing `-ge 400`. The curl
