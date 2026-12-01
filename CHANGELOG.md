@@ -8,6 +8,63 @@ Entries from `0.4.0` onward are generated automatically by `bin/release.sh` from
 
 <!-- new-entries-below — do not remove this marker; bin/release.sh inserts new versions directly below it -->
 
+## [0.16.0] - 2026-12-01
+
+### Breaking Changes
+* fix!: resolve log.path against the project root by @markshust in https://github.com/marko-php/marko/pull/729
+* fix!: keep #[Can], #[RateLimit] and #[RequiresPermission] on subclassed controllers by @markshust in https://github.com/marko-php/marko/pull/730
+* fix!: close wildcard validation bypass, quadratic expansion and numeric exists match by @markshust in https://github.com/marko-php/marko/pull/733
+* fix!: group or conditions so they cannot escape other where constraints by @markshust in https://github.com/marko-php/marko/pull/734
+* fix!: keep method-level middleware when a preference overrides a routed action by @markshust in https://github.com/marko-php/marko/pull/736
+* fix!: close page cache poisoning and variant cap bypasses by @markshust in https://github.com/marko-php/marko/pull/737
+* fix!: stop request headers overriding HTTP_* environment variables by @markshust in https://github.com/marko-php/marko/pull/738
+* fix!: harden password reset: atomic single use, no enumeration, sessions ended by @markshust in https://github.com/marko-php/marko/pull/740
+* fix!: limit request body size in the generated roadrunner config by @markshust in https://github.com/marko-php/marko/pull/741
+* fix!: count login failures per resolved user by @markshust in https://github.com/marko-php/marko/pull/744
+* fix!: fail loudly on unknown tls settings instead of using plaintext by @markshust in https://github.com/marko-php/marko/pull/747
+* fix!: harden request handling: body caps, signed urls, file responses, forwarded-for by @markshust in https://github.com/marko-php/marko/pull/748
+* fix!: two-factor lockout, passkey confirmation and owner-scoped token revocation by @markshust in https://github.com/marko-php/marko/pull/749
+* fix!: debugbar checks the host header and redacts bindings and previews by @markshust in https://github.com/marko-php/marko/pull/751
+* fix!: log redaction covers objects and survives invalid utf-8 by @markshust in https://github.com/marko-php/marko/pull/753
+* fix!: bound search paging, hide raw values in entity errors, unblock queues on bad payloads by @markshust in https://github.com/marko-php/marko/pull/754
+* fix!: private discovery temp file, session reset, worker upload trust, slot nonce, debugbar capture guard by @markshust in https://github.com/marko-php/marko/pull/755
+* fix!: dev tooling follows core module rules, validates pids, gates devai skills, checks project ownership by @markshust in https://github.com/marko-php/marko/pull/756
+* fix!: skip global intelephense install in non-interactive devai:install by @markshust in https://github.com/marko-php/marko/pull/769
+* fix!: pin session.serialize_handler to php in session configure by @markshust in https://github.com/marko-php/marko/pull/774
+* fix!: redeem two-factor codes atomically through the cache by @markshust in https://github.com/marko-php/marko/pull/776
+* fix!: read the session guard's user from the primary database by @markshust in https://github.com/marko-php/marko/pull/778
+* fix!: require php 8.5.13 as the minimum by @markshust in https://github.com/marko-php/marko/pull/779
+* feat!: run cleanly on php 8.6 and test it in ci by @markshust in https://github.com/marko-php/marko/pull/780
+* feat!: close the post-audit follow-ups and move to pest 5 by @markshust in https://github.com/marko-php/marko/pull/781
+* feat!: refuse a log.path inside the public directory by @markshust in https://github.com/marko-php/marko/pull/783
+### New Features
+* feat: run mcp query_database on a dedicated read-only connection by @markshust in https://github.com/marko-php/marko/pull/777
+### Bug Fixes
+* fix: limit tcp connections to the amphp sse server by @markshust in https://github.com/marko-php/marko/pull/731
+* fix: raise third-party dependency floors past known advisories by @markshust in https://github.com/marko-php/marko/pull/732
+* fix: keep credentials out of logged stack traces by @markshust in https://github.com/marko-php/marko/pull/739
+* fix: bound outgoing webhook responses and keep the dns pin behind a proxy by @markshust in https://github.com/marko-php/marko/pull/742
+* fix: file cache reads no longer delete an entry that is being rewritten by @markshust in https://github.com/marko-php/marko/pull/743
+* fix: close private sse streams when their token expires by @markshust in https://github.com/marko-php/marko/pull/745
+* fix: bound frame count and disk cache in the imagick image processor by @markshust in https://github.com/marko-php/marko/pull/746
+* fix: close the query_database read-check bypasses by @markshust in https://github.com/marko-php/marko/pull/750
+* fix: skip symlinked guideline files in devai with a logged warning by @markshust in https://github.com/marko-php/marko/pull/770
+* fix: reset debugbar state per request in long-running workers by @markshust in https://github.com/marko-php/marko/pull/771
+* fix: treat pr text as untrusted data in the release announcement by @markshust in https://github.com/marko-php/marko/pull/773
+* fix: give release test workers the same memory as composer test by @markshust in https://github.com/marko-php/marko/pull/786
+### Testing
+* fix: unlink symlinks in the devai test cleanup helper by @markshust in https://github.com/marko-php/marko/pull/782
+* test: count unreaped zombies as gone in devserver stop tests by @markshust in https://github.com/marko-php/marko/pull/787
+### CI
+* ci: keep the split and deploy token away from third-party code by @markshust in https://github.com/marko-php/marko/pull/752
+* ci: split MARKO_BUILD_PAT into narrower docs and split tokens by @markshust in https://github.com/marko-php/marko/pull/772
+* ci: notify packagist with the safe token only by @markshust in https://github.com/marko-php/marko/pull/784
+* ci: retry the splitsh-lite download in the split workflow by @markshust in https://github.com/marko-php/marko/pull/785
+### Maintenance
+* chore: apply non-breaking npm audit fixes to the docs site by @markshust in https://github.com/marko-php/marko/pull/735
+* chore: upgrade docs site to astro 7 and starlight 0.43 by @markshust in https://github.com/marko-php/marko/pull/775
+
+
 ## [0.15.0] - 2026-11-28
 
 ### Breaking Changes
