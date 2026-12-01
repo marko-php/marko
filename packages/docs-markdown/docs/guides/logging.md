@@ -55,7 +55,7 @@ return [
 |---|---|---|
 | `handlers` | `file` | Handlers that receive every record, in order (`file`, `stream`, or several: `file,stream`) |
 | `formatter` | `line` | `line` for the `format` below, or `json` for one JSON object per line |
-| `path` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root |
+| `path` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root. A path inside `public/` is refused with `InsecureLogPathException` |
 | `level` | `debug` | Minimum severity --- messages below this are skipped |
 | `channel` | `app` | Channel name used in filenames and log output |
 | `format` | `[{datetime}] {channel}.{level}: {message} {context}` | Log line format |
@@ -67,7 +67,7 @@ return [
 | `file_mode` | `0600` | Permissions applied to newly created log files |
 | `dir_mode` | `0700` | Permissions applied to a newly created log directory |
 
-Override any value via environment variables (`LOG_HANDLERS`, `LOG_FORMATTER`, `LOG_PATH`, `LOG_LEVEL`, `LOG_CHANNEL`, `LOG_MAX_FILES`, `LOG_MAX_FILE_SIZE`). An unknown or uninstalled name in `LOG_HANDLERS` throws `InvalidLogConfigException`, listing the installed handlers.
+Override any value via environment variables (`LOG_HANDLERS`, `LOG_FORMATTER`, `LOG_PATH`, `LOG_LEVEL`, `LOG_CHANNEL`, `LOG_MAX_FILES`, `LOG_MAX_FILE_SIZE`). A `LOG_PATH` that resolves inside `public/` throws `InsecureLogPathException` when the logger is first created. The check is textual: a symlink from `storage/` into `public/` is not detected, and only a docroot named `public/` is protected. An unknown or uninstalled name in `LOG_HANDLERS` throws `InvalidLogConfigException`, listing the installed handlers.
 
 ## Core Usage
 

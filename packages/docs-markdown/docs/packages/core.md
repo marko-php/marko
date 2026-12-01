@@ -688,6 +688,23 @@ ProjectPaths::isAbsolute('\\\\server\\share'); // true
 
 Every framework setting that takes a filesystem path resolves it this way, including `DISCOVERY_CACHE_PATH`, the session, debugbar, page-cache and queue restart-signal paths, the compiled-template cache directory and `rr:serve --config`.
 
+### Checking for the Public Directory
+
+A setting that writes files (logs, sessions) must not point into `public/`, where the web server would serve them. `isInsidePublicDirectory()` takes the raw, unresolved configured path, resolves it against the project root and answers whether it is `public/` itself or inside it. The check is lexical: `.`, `..` and duplicate slashes are collapsed without touching the filesystem, so it works before the directory exists, and it does not follow symlinks. A path containing `://` (a stream wrapper) is never reported as inside.
+
+```php
+$paths->isInsidePublicDirectory('public/logs');          // true
+$paths->isInsidePublicDirectory('./public/../public/x'); // true
+$paths->isInsidePublicDirectory('publicity/logs');       // false
+$paths->isInsidePublicDirectory('storage/logs');         // false
+
+$paths->publicDirectory(); // "/srv/app/public"
+
+ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
+```
+
+`publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
+
 ## API Reference
 
 ### Attributes

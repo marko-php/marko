@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Log\Command;
 
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Log\Config\LogConfig;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Psr\Clock\ClockInterface;
 
 /** @noinspection PhpUnused */
@@ -20,6 +22,9 @@ readonly class ClearCommand implements CommandInterface
         private ClockInterface $clock,
     ) {}
 
+    /**
+     * @throws ConfigNotFoundException|InsecureLogPathException
+     */
     public function execute(
         Input $input,
         Output $output,
@@ -62,6 +67,9 @@ readonly class ClearCommand implements CommandInterface
         return 0;
     }
 
+    /**
+     * @throws ConfigNotFoundException
+     */
     private function parseDaysOption(
         Input $input,
     ): int {

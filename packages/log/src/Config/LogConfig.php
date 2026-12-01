@@ -8,6 +8,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Contracts\LogHandlerInterface;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Exceptions\InvalidLogLevelException;
 use Marko\Log\Exceptions\NoDriverException;
@@ -70,11 +71,21 @@ readonly class LogConfig
      * The log directory, resolved against the project root: FPM, CGI and mod_php chdir into public/,
      * so a relative path must never be used as-is.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InsecureLogPathException
      */
     public function path(): string
     {
-        return $this->paths->resolve($this->config->getString('log.path'));
+        $path = $this->config->getString('log.path');
+        $resolved = $this->paths->resolve($path);
+
+        if ($this->paths->isInsidePublicDirectory($path)) {
+            throw InsecureLogPathException::insidePublicDirectory(
+                ProjectPaths::normalize($resolved),
+                $this->paths->publicDirectory(),
+            );
+        }
+
+        return $resolved;
     }
 
     /**

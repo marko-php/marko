@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Config\LogConfig;
+use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Exceptions\InvalidLogLevelException;
 use Marko\Log\Exceptions\NoDriverException;
@@ -146,6 +147,95 @@ it('returns an absolute log path unchanged', function (): void {
     );
 
     expect($config->path())->toBe('/var/log/app');
+});
+
+it('refuses a log path inside the public directory', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => 'public/logs']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect(fn () => $config->path())
+        ->toThrow(InsecureLogPathException::class);
+});
+
+it('refuses the public directory itself as the log path', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => 'public']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect(fn () => $config->path())
+        ->toThrow(InsecureLogPathException::class);
+});
+
+it('names the resolved path and the public directory in the error', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => 'public/logs']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    try {
+        $config->path();
+    } catch (InsecureLogPathException $exception) {
+        expect($exception->getMessage())->toContain('public directory')
+            ->and($exception->getContext())->toContain('/srv/app/public/logs')->toContain('/srv/app/public')
+            ->and($exception->getSuggestion())->toContain('storage/logs');
+
+        return;
+    }
+
+    $this->fail('Expected InsecureLogPathException');
+});
+
+it('accepts the default storage/logs path', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => 'storage/logs']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect($config->path())->toBe('/srv/app/storage/logs');
+});
+
+it('accepts an absolute log path outside the project', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => '/var/log/app']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect($config->path())->toBe('/var/log/app');
+});
+
+it('refuses a log path that reaches public through dot and dot-dot segments', function (string $path): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => $path]),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect(fn () => $config->path())
+        ->toThrow(InsecureLogPathException::class);
+})->with([
+    './public/../public/x',
+    'storage/../public/logs',
+]);
+
+it('refuses an absolute log path under the project public directory', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => '/srv/app/public/logs']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect(fn () => $config->path())
+        ->toThrow(InsecureLogPathException::class);
+});
+
+it('accepts a sibling directory whose name starts with public', function (): void {
+    $config = new LogConfig(
+        new FakeConfigRepository(['log.path' => 'publicity/logs']),
+        new ProjectPaths('/srv/app'),
+    );
+
+    expect($config->path())->toBe('/srv/app/publicity/logs');
 });
 
 it('throws when path is not configured', function (): void {

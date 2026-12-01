@@ -28,26 +28,23 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         ProjectPaths $paths,
         private SessionIdGenerator $sessionIdGenerator,
     ) {
-        $path = $config->path();
+        $raw = $config->path();
 
-        if (str_contains($path, '://')) {
-            $this->path = $path;
+        if (str_contains($raw, '://')) {
+            $this->path = $raw;
 
             return;
         }
 
         // Resolve against the project root, never getcwd(): FPM, CGI and
         // mod_php chdir into public/ before running the front controller.
-        $path = $paths->resolve($path);
+        $path = $paths->resolve($raw);
 
-        $publicDirectory = $this->normalize($paths->base . '/public');
-        $normalized = $this->normalize($path);
-
-        if (
-            $normalized === $publicDirectory
-            || str_starts_with($normalized, $publicDirectory . '/')
-        ) {
-            throw InsecureSessionPathException::insidePublicDirectory($normalized, $publicDirectory);
+        if ($paths->isInsidePublicDirectory($raw)) {
+            throw InsecureSessionPathException::insidePublicDirectory(
+                ProjectPaths::normalize($path),
+                $paths->publicDirectory(),
+            );
         }
 
         $this->path = $path;
@@ -233,34 +230,5 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         string $id,
     ): string {
         return $this->path . '/sess_' . $id;
-    }
-
-    /**
-     * Collapse "." and ".." segments and duplicate slashes lexically, so the
-     * public-directory check works before the session directory exists.
-     */
-    private function normalize(
-        string $path,
-    ): string {
-        $segments = [];
-
-        foreach (explode('/', $path) as $segment) {
-            if (
-                $segment === ''
-                || $segment === '.'
-            ) {
-                continue;
-            }
-
-            if ($segment === '..') {
-                array_pop($segments);
-
-                continue;
-            }
-
-            $segments[] = $segment;
-        }
-
-        return '/' . implode('/', $segments);
     }
 }
