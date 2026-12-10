@@ -400,7 +400,6 @@ function createAdminUserMockConnectionWithHistory(
         /**
          * @param string $sql
          * @param array $bindings
-         * @return int
          */
         public function execute(
             string $sql,

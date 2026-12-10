@@ -980,8 +980,6 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      * Execute an aggregate query and return the raw value or null.
      *
      * Reuses buildWhereClause() so any WHERE conditions are respected.
-     *
-     * @return int|float|null
      */
     private function runAggregate(
         string $aggregateExpr,
