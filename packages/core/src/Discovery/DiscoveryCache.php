@@ -221,7 +221,6 @@ class DiscoveryCache
         $this->assertTrusted($path);
         $this->assertTrusted(dirname($path));
 
-        /** @var mixed $data */
         $data = include $path;
 
         if (!is_array($data)) {

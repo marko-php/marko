@@ -21,7 +21,6 @@ final class Helpers
      *
      * @param array<string> $log Reference to log array for tracking operations
      *
-     *
      * @throws Throwable
      * @noinspection PhpIncompatibleReturnTypeInspection - Anonymous class implements intersection type
      */

@@ -46,6 +46,10 @@ $rules = [
     'single_quote' => true,
     'no_extra_blank_lines' => true,
     'no_whitespace_in_blank_line' => true,
+    // A tag that only repeats the native type says nothing; keep tags that add a description or a narrower type.
+    'no_superfluous_phpdoc_tags' => ['allow_mixed' => false, 'remove_inheritdoc' => false, 'allow_unused_params' => false],
+    'no_empty_phpdoc' => true,
+    'phpdoc_trim_consecutive_blank_line_separation' => true,
     'Marko/phpdoc_consolidate_throws' => true,
     'Marko/remove_unnecessary_curly_braces' => true,
 ];
