@@ -10,7 +10,7 @@
         "marko/core": "self.version",
         "marko/queue": "self.version",
         "marko/redis": "self.version",
-        "predis/predis": "^2.0"
+        "predis/predis": "^3.7.1"
     },
     "require-dev": {
         "marko/cache-array": "self.version",

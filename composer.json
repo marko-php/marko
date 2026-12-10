@@ -558,7 +558,7 @@
         "pestphp/pest": "^5.3",
         "php-amqplib/php-amqplib": "^3.7",
         "phpstan/phpstan": "^2.3.7",
-        "predis/predis": "^2.0",
+        "predis/predis": "^3.7.1",
         "rector/rector": "^2.3",
         "slevomat/coding-standard": "^8.26",
         "spiral/roadrunner-cli": "^3.1",
