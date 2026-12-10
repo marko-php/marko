@@ -31,7 +31,6 @@ function createStubMigrator(
         /** @var array<string> */
         public array $rolledBack = [];
 
-        /** @var int */
         public int $rollbackCallCount = 0;
 
         /** @noinspection PhpMissingParentConstructorInspection */

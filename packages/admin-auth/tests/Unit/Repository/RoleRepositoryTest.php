@@ -733,8 +733,6 @@ function createRoleMockConnectionWithHistory(
         }
 
         /**
-         * @param string $sql
-         * @param array $bindings
          * @return array<array<string, mixed>>
          */
         public function query(
@@ -746,11 +744,6 @@ function createRoleMockConnectionWithHistory(
             return $this->queryResult;
         }
 
-        /**
-         * @param string $sql
-         * @param array $bindings
-         * @return int
-         */
         public function execute(
             string $sql,
             array $bindings = [],

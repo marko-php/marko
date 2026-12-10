@@ -21,10 +21,7 @@ final class Helpers
      *
      * @param array<string> $log Reference to log array for tracking operations
      *
-     * @return ConnectionInterface&TransactionInterface
-     *
      * @throws Throwable
-     *
      * @noinspection PhpIncompatibleReturnTypeInspection - Anonymous class implements intersection type
      */
     public static function createLoggingTransactionConnection(

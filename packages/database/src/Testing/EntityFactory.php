@@ -155,7 +155,6 @@ abstract class EntityFactory
      * entity it builds, starting again from the first after the last.
      *
      * @param callable(TEntity): mixed ...$states
-     * @return static
      * @throws EntityFactoryException
      */
     public function sequence(
