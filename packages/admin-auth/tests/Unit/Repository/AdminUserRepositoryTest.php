@@ -395,9 +395,6 @@ function createAdminUserMockConnectionWithHistory(
             return $this->queryResult;
         }
 
-        /**
-         * @return int
-         */
         public function execute(
             string $sql,
             array $bindings = [],

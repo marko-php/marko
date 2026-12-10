@@ -28,7 +28,6 @@ readonly class MiddlewarePipeline
      *
      * @param array<class-string<MiddlewareInterface>> $middlewareClasses
      * @param callable(Request): Response $handler
-     * @return Response
      * @throws JsonException
      */
     public function process(
