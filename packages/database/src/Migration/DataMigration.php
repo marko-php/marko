@@ -21,7 +21,6 @@ abstract class DataMigration extends Migration
     /**
      * Insert one or more rows into a table.
      *
-     * @param ConnectionInterface $connection
      * @param string $table Table name
      * @param array<string, mixed>|array<array<string, mixed>> $data Single row or array of rows
      * @return int Number of affected rows
@@ -67,7 +66,6 @@ abstract class DataMigration extends Migration
     /**
      * Update rows in a table.
      *
-     * @param ConnectionInterface $connection
      * @param string $table Table name
      * @param array<string, mixed> $data Column-value pairs to update
      * @param array<string, mixed> $where Where conditions (ANDed together)
@@ -107,7 +105,6 @@ abstract class DataMigration extends Migration
     /**
      * Delete rows from a table.
      *
-     * @param ConnectionInterface $connection
      * @param string $table Table name
      * @param array<string, mixed> $where Where conditions (ANDed together)
      * @return int Number of affected rows
@@ -137,7 +134,6 @@ abstract class DataMigration extends Migration
     /**
      * Check if the data represents multiple rows.
      *
-     * @param array $data
      * @return bool
      */
     private function isMultipleRows(

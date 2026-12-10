@@ -848,8 +848,6 @@ function createTestConnection(
         }
 
         /**
-         * @param string $sql
-         * @param array $bindings
          * @return array<array<string, mixed>>
          */
         public function query(

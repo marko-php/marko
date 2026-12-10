@@ -384,8 +384,6 @@ function createAdminUserMockConnectionWithHistory(
         }
 
         /**
-         * @param string $sql
-         * @param array $bindings
          * @return array<array<string, mixed>>
          */
         public function query(
@@ -398,8 +396,6 @@ function createAdminUserMockConnectionWithHistory(
         }
 
         /**
-         * @param string $sql
-         * @param array $bindings
          * @return int
          */
         public function execute(

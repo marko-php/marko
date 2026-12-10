@@ -468,9 +468,7 @@ class DiscoveryCache
     }
 
     /**
-     * @param mixed $records
      * @return PreferenceRecord[]
-     *
      * @throws DiscoveryCacheException
      */
     private function hydratePreferences(
@@ -499,9 +497,7 @@ class DiscoveryCache
     }
 
     /**
-     * @param mixed $records
      * @return PluginDefinition[]
-     *
      * @throws DiscoveryCacheException
      */
     private function hydratePlugins(
@@ -534,9 +530,7 @@ class DiscoveryCache
     }
 
     /**
-     * @param mixed $records
      * @return ObserverDefinition[]
-     *
      * @throws DiscoveryCacheException
      */
     private function hydrateObservers(
@@ -569,9 +563,7 @@ class DiscoveryCache
     }
 
     /**
-     * @param mixed $records
      * @return CommandDefinition[]
-     *
      * @throws DiscoveryCacheException
      */
     private function hydrateCommands(

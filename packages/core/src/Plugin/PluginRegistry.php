@@ -204,8 +204,6 @@ class PluginRegistry
     /**
      * Get sorted plugin methods for a specific target method.
      *
-     * @param string $targetClass
-     * @param string $targetMethod
      * @param 'before'|'after' $type
      * @return array<array{pluginClass: class-string, method: string, sortOrder: int, subject: bool}>
      */

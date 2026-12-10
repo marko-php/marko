@@ -17,7 +17,6 @@ class ResourceCollection implements ResourceCollectionInterface
     private array $additionalMeta = [];
 
     /**
-     * @param array $items
      * @param class-string<JsonResource> $resourceClass
      */
     public function __construct(
