@@ -377,7 +377,6 @@ describe('AsyncObserverJob', function (): void {
             );
 
             $serialized = $job->serialize();
-            /** @var AsyncObserverJob $unserialized */
             $unserialized = AsyncObserverJob::unserialize($serialized);
 
             expect($unserialized)->toBeInstanceOf(AsyncObserverJob::class)
