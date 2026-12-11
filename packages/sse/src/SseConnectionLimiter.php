@@ -47,7 +47,7 @@ readonly class SseConnectionLimiter
         }
 
         foreach (self::PROCESS_LOCAL_CACHE_DRIVERS as $driverClass) {
-            if (is_a($this->cache, $driverClass)) {
+            if ($this->cache instanceof $driverClass) {
                 throw SseException::processLocalCache($this->cache::class);
             }
         }
