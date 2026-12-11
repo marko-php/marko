@@ -501,7 +501,7 @@ class AttributeParser
         }
 
         // Fall back to positional
-        $positional = array_values(array_filter($args, static fn ($a): bool => $a->name === null));
+        $positional = array_values(array_filter($args, static fn (Arg $a): bool => $a->name === null));
 
         return $positional[$positionalIndex]?->value ?? null;
     }

@@ -39,6 +39,6 @@ class InvalidKeyException extends CacheException
             return false;
         }
 
-        return array_all(self::INVALID_CHARS, fn ($char): bool => !str_contains($key, $char));
+        return array_all(self::INVALID_CHARS, fn (string $char): bool => !str_contains($key, $char));
     }
 }
