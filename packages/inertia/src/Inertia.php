@@ -242,7 +242,7 @@ class Inertia implements ResettableInterface
         string $header,
     ): array {
         return array_values(array_filter(
-            array_map('trim', explode(',', $header)),
+            array_map(trim(...), explode(',', $header)),
             static fn (string $key): bool => $key !== '',
         ));
     }

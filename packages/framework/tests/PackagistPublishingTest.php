@@ -24,7 +24,7 @@ it('removes repositories key from all 38 package composer.json files that have p
     expect($withRepos)->toBeEmpty(
         'These package composer.json files still contain a "repositories" key: ' . implode(
             ', ',
-            array_map('basename', array_map('dirname', $withRepos)),
+            array_map(basename(...), array_map(dirname(...), $withRepos)),
         ),
     );
 });

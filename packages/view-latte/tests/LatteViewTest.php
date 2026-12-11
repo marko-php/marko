@@ -47,7 +47,7 @@ describe('LatteView', function (): void {
             ->and($response->headers()['Content-Type'])->toBe('text/html; charset=utf-8');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -74,7 +74,7 @@ describe('LatteView', function (): void {
             ->and($html)->toBe('<p>Test content</p>');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -103,7 +103,7 @@ describe('LatteView', function (): void {
         expect($html)->toBe('<h1>Hello World</h1><p>Welcome!</p>');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -129,7 +129,7 @@ describe('LatteView', function (): void {
         expect($html)->toBe('<div>Resolved!</div>');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -156,7 +156,7 @@ describe('LatteView', function (): void {
             ->toThrow(CompileException::class);
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -183,7 +183,7 @@ describe('LatteView', function (): void {
         expect($html)->toBe('<article>Custom Extension</article>');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -222,7 +222,7 @@ describe('LatteView', function (): void {
         expect($html)->toBe('<ul><li>First</li><li>Second</li><li>Third</li></ul>');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -249,7 +249,7 @@ describe('LatteView', function (): void {
             ->toThrow(RuntimeException::class, 'must use module namespace format');
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -271,7 +271,7 @@ describe('LatteView', function (): void {
             ->and($view->render('test::page', ['title' => 'Home'])->body())->toBe('Marko|Home')
             ->and($view->renderToString('test::page', ['title' => 'Home', 'siteName' => 'Mine']))->toBe('Mine|Home');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 });

@@ -61,7 +61,7 @@ class JsonPathParser
         }
 
         $column = trim($parts[0]);
-        $segments = array_map('trim', array_slice($parts, 1));
+        $segments = array_map(trim(...), array_slice($parts, 1));
 
         self::validateIdentifier($column, $expression);
 

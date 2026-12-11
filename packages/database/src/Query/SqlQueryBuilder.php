@@ -842,7 +842,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     ): int {
         $updateColumns = UpsertValidator::validate($rows, $uniqueBy, $update);
         $rows = array_values($rows);
-        $columns = array_map('strval', array_keys($rows[0]));
+        $columns = array_map(strval(...), array_keys($rows[0]));
 
         $bindings = [];
         foreach ($rows as $row) {

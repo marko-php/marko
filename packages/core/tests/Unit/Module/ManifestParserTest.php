@@ -26,7 +26,7 @@ function createTempModuleDir(
 function removeTempModuleDir(
     string $tmpDir,
 ): void {
-    array_map('unlink', glob($tmpDir . '/*'));
+    array_map(unlink(...), glob($tmpDir . '/*'));
     rmdir($tmpDir);
 }
 

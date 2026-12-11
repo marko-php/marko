@@ -103,7 +103,7 @@ it('gives every worker token a slice inside 20000-29999, below the ephemeral ran
 });
 
 it('gives different worker tokens slices that do not overlap', function (): void {
-    $slices = array_map(devserverPortSlice(...), array_map('strval', range(1, 100)));
+    $slices = array_map(devserverPortSlice(...), array_map(strval(...), range(1, 100)));
     $firsts = array_column($slices, 0);
 
     expect(array_unique($firsts))->toHaveCount(100)

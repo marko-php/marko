@@ -100,7 +100,7 @@ readonly class InertiaMiddleware implements MiddlewareInterface
     private function mergeVaryHeader(
         ?string $vary,
     ): string {
-        $values = array_map('trim', explode(',', (string) $vary));
+        $values = array_map(trim(...), explode(',', (string) $vary));
         $values = array_filter($values, static fn (string $value): bool => $value !== '');
 
         if (! in_array('X-Inertia', $values, true)) {

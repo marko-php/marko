@@ -416,6 +416,6 @@ class AccessGate
             return $default;
         }
 
-        return array_values(array_map('strval', array_filter($value, 'is_scalar')));
+        return array_values(array_map(strval(...), array_filter($value, is_scalar(...))));
     }
 }

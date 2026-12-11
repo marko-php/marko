@@ -204,7 +204,7 @@ describe('Entity to Migration Workflow', function (): void {
             ->toContain('function down');
 
         // Cleanup
-        array_map('unlink', glob($tempDir . '/database/migrations/*.php'));
+        array_map(unlink(...), glob($tempDir . '/database/migrations/*.php'));
         rmdir($tempDir . '/database/migrations');
         rmdir($tempDir . '/database');
         rmdir($tempDir);

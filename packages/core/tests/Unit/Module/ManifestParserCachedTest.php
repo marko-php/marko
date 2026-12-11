@@ -32,7 +32,7 @@ function cachedManifestModule(
 function cachedManifestCleanup(
     string $dir,
 ): void {
-    array_map('unlink', glob($dir . '/*') ?: []);
+    array_map(unlink(...), glob($dir . '/*') ?: []);
     rmdir($dir);
 }
 

@@ -38,7 +38,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -59,7 +59,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<h1>Hello World</h1>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -80,7 +80,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<h1>Nested Title</h1>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -108,7 +108,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<header><h1>Title</h1></header><main><p>Body</p></main><footer><p>Footer</p></footer>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -132,7 +132,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<header><h1>Title</h1></header><main><p>Body</p></main>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -151,7 +151,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<div>{slot tab.details}{/slot}</div>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -170,7 +170,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<div>' . Slot::placeholder('tab.details', 'abc123') . '</div>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -203,7 +203,7 @@ describe('SlotExtension', function (): void {
 
         expect($html)->toBe('<p>Factory Slot</p>');
 
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 });

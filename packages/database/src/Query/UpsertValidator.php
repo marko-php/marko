@@ -61,7 +61,7 @@ class UpsertValidator
 
         if ($update === null) {
             return array_values(array_filter(
-                array_map('strval', $columns),
+                array_map(strval(...), $columns),
                 fn (string $column): bool => !in_array($column, $uniqueBy, true),
             ));
         }

@@ -103,7 +103,7 @@ class CronExpression
             }
 
             // a-b/n: generate values starting from a, stepping by n up to b
-            [$min, $max] = array_map('intval', explode('-', $range, 2));
+            [$min, $max] = array_map(intval(...), explode('-', $range, 2));
 
             for ($v = $min; $v <= $max; $v += $step) {
                 if ($v === $value) {
@@ -116,7 +116,7 @@ class CronExpression
 
         // Handle plain ranges: 1-5
         if (str_contains($field, '-')) {
-            [$min, $max] = array_map('intval', explode('-', $field, 2));
+            [$min, $max] = array_map(intval(...), explode('-', $field, 2));
 
             return $value >= $min
                 && $value <= $max;

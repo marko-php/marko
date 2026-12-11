@@ -51,7 +51,7 @@ describe('TwigView', function (): void {
             ->and($response->headers())->toHaveKey('Content-Type')
             ->and($response->headers()['Content-Type'])->toBe('text/html; charset=utf-8');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -71,7 +71,7 @@ describe('TwigView', function (): void {
         expect($html)->toBeString()
             ->and($html)->toBe('<p>Test content</p>');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -93,7 +93,7 @@ describe('TwigView', function (): void {
 
         expect($html)->toBe('<h1>Hello World</h1><p>Welcome!</p>');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -123,7 +123,7 @@ describe('TwigView', function (): void {
 
         expect($html)->toBe('<ul><li>First</li><li>Second</li><li>Third</li></ul>');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -145,7 +145,7 @@ describe('TwigView', function (): void {
         expect($html)->toContain('&lt;script&gt;')
             ->and($html)->not->toContain('<script>');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -164,7 +164,7 @@ describe('TwigView', function (): void {
         expect(fn () => $view->renderToString('test::strict'))
             ->toThrow(RuntimeError::class);
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 
@@ -183,7 +183,7 @@ describe('TwigView', function (): void {
             ->and($view->render('test::shared', ['title' => 'Home'])->body())->toBe('Marko|Home')
             ->and($view->renderToString('test::shared', ['title' => 'Home', 'siteName' => 'Mine']))->toBe('Mine|Home');
 
-        array_map('unlink', glob($templateDir . '/*'));
+        array_map(unlink(...), glob($templateDir . '/*'));
         rmdir($templateDir);
     });
 });

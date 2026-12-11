@@ -159,7 +159,7 @@ readonly class ClientIpResolver
         string $xff,
         array $trustedProxies,
     ): ?string {
-        $entries = array_reverse(array_map('trim', explode(',', $xff)));
+        $entries = array_reverse(array_map(trim(...), explode(',', $xff)));
 
         foreach ($entries as $entry) {
             $hop = $this->normalizeHop($entry);

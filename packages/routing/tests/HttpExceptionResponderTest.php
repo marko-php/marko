@@ -109,7 +109,7 @@ function responderTestModule(
 function removeResponderTestModule(
     ModuleManifest $module,
 ): void {
-    array_map('unlink', glob($module->path . '/src/*.php') ?: []);
+    array_map(unlink(...), glob($module->path . '/src/*.php') ?: []);
     rmdir($module->path . '/src');
     rmdir($module->path);
 }

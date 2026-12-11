@@ -63,7 +63,7 @@ final class StatusTestContext
     {
         $files = glob($this->migrationsPath . '/*.php');
         if ($files) {
-            array_map('unlink', $files);
+            array_map(unlink(...), $files);
         }
         rmdir($this->migrationsPath);
     }
