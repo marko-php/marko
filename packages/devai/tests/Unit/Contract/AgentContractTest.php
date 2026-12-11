@@ -17,7 +17,7 @@ it('defines AgentInterface with identity and a single install() method', functio
 });
 
 it('install() takes an InstallationContext and a project root (force lives on the context)', function (): void {
-    $params = (new ReflectionMethod(AgentInterface::class, 'install'))->getParameters();
+    $params = new ReflectionMethod(AgentInterface::class, 'install')->getParameters();
     $names = array_map(fn ($p) => $p->getName(), $params);
 
     expect($names)->toBe(['ctx', 'projectRoot'])
@@ -41,6 +41,6 @@ it('removed the empty AbstractAgent base class', function (): void {
 
 it('includes readonly value objects for GuidelinesContent, McpRegistration, SkillBundle', function (): void {
     foreach ([GuidelinesContent::class, McpRegistration::class, SkillBundle::class] as $vo) {
-        expect((new ReflectionClass($vo))->isReadOnly())->toBeTrue();
+        expect(new ReflectionClass($vo)->isReadOnly())->toBeTrue();
     }
 });

@@ -85,7 +85,7 @@ describe('HTTP mapping', function (): void {
     it('renders 422 with an errors object matching ValidationErrors::all', function (): void {
         $errors = new ValidationErrors(['email' => ['Email is required.', 'Email is invalid.']]);
 
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             ValidationException::withErrors($errors),
             new Request(server: ['HTTP_ACCEPT' => 'application/json']),
         );

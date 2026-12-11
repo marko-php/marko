@@ -58,7 +58,7 @@ describe('Channel', function (): void {
     });
 
     it('accepts channel names made of letters, digits and common separators', function (string $name): void {
-        expect((new Channel($name))->name)->toBe($name);
+        expect(new Channel($name)->name)->toBe($name);
     })->with([
         ['orders.42'],
         ['private-orders.7'],
@@ -85,9 +85,9 @@ describe('presence', function (): void {
     });
 
     it('reports only presence channels as presence channels', function (): void {
-        expect((new Channel('a'))->isPresence())->toBeFalse()
-            ->and((new PrivateChannel('a'))->isPresence())->toBeFalse()
-            ->and((new PresenceChannel('a'))->isPresence())->toBeTrue();
+        expect(new Channel('a')->isPresence())->toBeFalse()
+            ->and(new PrivateChannel('a')->isPresence())->toBeFalse()
+            ->and(new PresenceChannel('a')->isPresence())->toBeTrue();
     });
 
     it('normalizes a presence channel without changing its type', function (): void {
@@ -108,7 +108,7 @@ describe('presence', function (): void {
     });
 
     it('defaults presence member info to an empty array', function (): void {
-        expect((new PresenceMember('u1'))->info)->toBeEmpty();
+        expect(new PresenceMember('u1')->info)->toBeEmpty();
     });
 
     it('rejects an empty presence member id', function (): void {

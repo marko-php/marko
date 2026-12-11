@@ -21,6 +21,6 @@ it(
 
 it('places CacheTagProviderInterface under the Marko PageCache Contracts namespace', function (): void {
     expect(interface_exists(CacheTagProviderInterface::class))->toBeTrue()
-        ->and((new ReflectionClass(CacheTagProviderInterface::class))->getNamespaceName())
+        ->and(new ReflectionClass(CacheTagProviderInterface::class)->getNamespaceName())
         ->toBe('Marko\PageCache\Contracts');
 });

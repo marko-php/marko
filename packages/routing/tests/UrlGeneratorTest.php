@@ -164,7 +164,7 @@ describe('UrlGenerator', function (): void {
 
 describe('RoutingConfig', function (): void {
     it('reads the base URL from routing.url', function (): void {
-        expect((new RoutingConfig(new FakeConfigRepository(['routing.url' => 'https://example.com'])))->url())
+        expect(new RoutingConfig(new FakeConfigRepository(['routing.url' => 'https://example.com']))->url())
             ->toBe('https://example.com');
     });
 

@@ -122,7 +122,7 @@ trait PluginInterception
                 : $plugin->{$beforeMethod['method']}(...$arguments);
 
             if (is_array($result)) {
-                $expectedCount = (new ReflectionMethod($this->pluginTarget, $method))->getNumberOfParameters();
+                $expectedCount = new ReflectionMethod($this->pluginTarget, $method)->getNumberOfParameters();
                 if (count($result) !== $expectedCount) {
                     throw PluginArgumentCountException::wrongCount(
                         pluginClass: $beforeMethod['pluginClass'],

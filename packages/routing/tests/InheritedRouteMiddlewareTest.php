@@ -99,12 +99,12 @@ function inheritedMiddlewareRouter(
         $registry->register($parent, $child);
     }
 
-    return (new RoutingBootstrapper(
+    return new RoutingBootstrapper(
         modules: [new ModuleManifest(name: 'test/inherited', version: '1.0.0', path: __DIR__ . "/Fixtures/$module")],
         container: new Container($registry),
         preferenceRegistry: $registry,
         classFileParser: new ClassFileParser(),
-    ))->boot($globalMiddleware);
+    )->boot($globalMiddleware);
 }
 
 function inheritedMiddlewareRequest(
@@ -120,7 +120,7 @@ function inheritedMiddlewareRequest(
 function inheritedRouteMiddleware(
     string $controller,
 ): array {
-    return (new RouteDiscovery())->discoverFromClass($controller)[0]->middleware;
+    return new RouteDiscovery()->discoverFromClass($controller)[0]->middleware;
 }
 
 /**
@@ -142,7 +142,7 @@ function inheritRouteRoutes(
 
     $routes = [];
 
-    foreach ((new PreferenceRouteResolver($registry, new RouteDiscovery()))->resolveRoutes($controller) as $route) {
+    foreach (new PreferenceRouteResolver($registry, new RouteDiscovery())->resolveRoutes($controller) as $route) {
         $routes[$route->action] = $route;
     }
 
@@ -227,7 +227,7 @@ describe('method-level middleware on overriding actions', function (): void {
         );
 
         $response = $router->handle(inheritedMiddlewareRequest('/inherit/w'));
-        $route = (new RouteDiscovery())->discoverFromClass(ChildFour::class)[0];
+        $route = new RouteDiscovery()->discoverFromClass(ChildFour::class)[0];
 
         expect($response->body())->toBe('ok')
             ->and($response->headers())->not->toHaveKey('X-Ran')

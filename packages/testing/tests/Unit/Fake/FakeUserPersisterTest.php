@@ -24,7 +24,7 @@ it('records every persisted user in order, including repeats', function (): void
 });
 
 it('starts with nothing persisted', function (): void {
-    expect((new FakeUserPersister())->persisted())->toBe([]);
+    expect(new FakeUserPersister()->persisted())->toBe([]);
 });
 
 it('passes assertPersisted when the user was persisted', function (): void {
@@ -64,7 +64,7 @@ it('fails assertPersisted when a different user class has the same identifier', 
 });
 
 it('passes assertNothingPersisted when nothing was persisted', function (): void {
-    (new FakeUserPersister())->assertNothingPersisted();
+    new FakeUserPersister()->assertNothingPersisted();
 
     expect(true)->toBeTrue();
 });

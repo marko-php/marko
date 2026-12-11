@@ -60,7 +60,7 @@ it('accepts globalMiddleware as a flat list of class strings', function (): void
         ],
     );
 
-    $result = (new GlobalMiddlewareResolver())->resolve([$module]);
+    $result = new GlobalMiddlewareResolver()->resolve([$module]);
 
     expect($result)->toBe([
         'Acme\Mw\AlphaMiddleware',
@@ -79,7 +79,7 @@ it('rejects array-form entries with a helpful exception', function (): void {
         ],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn () => new GlobalMiddlewareResolver()->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Invalid globalMiddleware entry in module 'acme/test'",
@@ -105,7 +105,7 @@ it('preserves declaration order within a single module', function (): void {
         ],
     );
 
-    $result = (new GlobalMiddlewareResolver())->resolve([$module]);
+    $result = new GlobalMiddlewareResolver()->resolve([$module]);
 
     expect($result)->toBe([
         'Acme\Mw\FirstMiddleware',
@@ -139,7 +139,7 @@ it('preserves module load order across modules', function (): void {
         ),
     ];
 
-    $result = (new GlobalMiddlewareResolver())->resolve($modules);
+    $result = new GlobalMiddlewareResolver()->resolve($modules);
 
     expect($result)->toBe([
         'Acme\Mw\PageCacheMiddleware',
@@ -166,7 +166,7 @@ it('merges globalMiddleware from multiple modules in module order', function ():
         ),
     ];
 
-    $result = (new GlobalMiddlewareResolver())->resolve($modules);
+    $result = new GlobalMiddlewareResolver()->resolve($modules);
 
     expect($result)->toBe([
         'Acme\Mw\ModuleAFirst',
@@ -195,7 +195,7 @@ it('deduplicates by class string, emitting each middleware once', function (): v
         ),
     ];
 
-    $result = (new GlobalMiddlewareResolver())->resolve($modules);
+    $result = new GlobalMiddlewareResolver()->resolve($modules);
 
     expect($result)->toBe(['Acme\Mw\DupedMiddleware']);
 });
@@ -219,7 +219,7 @@ it('lets a higher-source declaration override the position of a lower-source one
         ),
     ];
 
-    $result = (new GlobalMiddlewareResolver())->resolve($modules);
+    $result = new GlobalMiddlewareResolver()->resolve($modules);
 
     expect($result)->toBe([
         'Acme\Mw\OverrideB',
@@ -244,7 +244,7 @@ it('does not let a lower-source declaration override a higher-source position', 
         ),
     ];
 
-    $result = (new GlobalMiddlewareResolver())->resolve($modules);
+    $result = new GlobalMiddlewareResolver()->resolve($modules);
 
     expect($result)->toBe([
         'Acme\Mw\KeepAppPosition',
@@ -263,7 +263,7 @@ it('throws a clear exception when a declared class does not exist', function ():
         globalMiddleware: ['Acme\Mw\NonExistentMiddleware'],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn () => new GlobalMiddlewareResolver()->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Class 'Acme\\Mw\\NonExistentMiddleware' does not exist",
@@ -279,7 +279,7 @@ it('throws a clear exception when a declared class does not implement Middleware
         globalMiddleware: ['Acme\Mw\NotAMiddleware'],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn () => new GlobalMiddlewareResolver()->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             'does not implement Marko\\Routing\\Middleware\\MiddlewareInterface',
@@ -293,7 +293,7 @@ it('throws a clear exception when an entry is not a string', function (): void {
         globalMiddleware: [123],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn () => new GlobalMiddlewareResolver()->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Invalid globalMiddleware entry in module 'acme/test'",
@@ -310,9 +310,9 @@ it('returns empty array when modules exist but none declare globalMiddleware', f
         makeModuleManifest(name: 'acme/empty-two', source: 'modules'),
     ];
 
-    expect((new GlobalMiddlewareResolver())->resolve($modules))->toBe([]);
+    expect(new GlobalMiddlewareResolver()->resolve($modules))->toBe([]);
 });
 
 it('returns empty array when no modules are loaded', function (): void {
-    expect((new GlobalMiddlewareResolver())->resolve([]))->toBe([]);
+    expect(new GlobalMiddlewareResolver()->resolve([]))->toBe([]);
 });

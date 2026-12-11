@@ -148,7 +148,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG', 'JPEG']));
         $result = $processor->convert($imagePath, 'jpg');
 
-        expect(strtoupper((new Imagick($result))->getImageFormat()))->toBe('JPEG')
+        expect(strtoupper(new Imagick($result)->getImageFormat()))->toBe('JPEG')
             ->and($result)->toEndWith('.jpeg');
 
         @unlink($imagePath);
@@ -278,7 +278,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG']));
         $result = $processor->crop($disguisedPath, 0, 0, 10, 10);
 
-        expect(strtoupper((new Imagick($result))->getImageFormat()))->toBe('PNG');
+        expect(strtoupper(new Imagick($result)->getImageFormat()))->toBe('PNG');
 
         @unlink($disguisedPath);
         @unlink($result);

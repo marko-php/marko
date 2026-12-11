@@ -90,6 +90,6 @@ it('normalizes a path lexically without touching the filesystem', function (): v
 });
 
 it('returns the normalized public directory of the project', function (): void {
-    expect((new ProjectPaths('/srv/app/'))->publicDirectory())->toBe('/srv/app/public')
-        ->and((new ProjectPaths('/srv/app'))->publicDirectory())->toBe('/srv/app/public');
+    expect(new ProjectPaths('/srv/app/')->publicDirectory())->toBe('/srv/app/public')
+        ->and(new ProjectPaths('/srv/app')->publicDirectory())->toBe('/srv/app/public');
 });

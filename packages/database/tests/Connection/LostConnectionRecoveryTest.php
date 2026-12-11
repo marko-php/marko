@@ -18,7 +18,7 @@ function lostConnection(): LostConnectionException
 it('returns the result of the attempt when it succeeds without dropping the connection', function (): void {
     $drops = 0;
 
-    $result = (new LostConnectionRecovery())->run(
+    $result = new LostConnectionRecovery()->run(
         attempt: fn (): string => 'rows',
         dropConnection: function () use (&$drops): void {
             $drops++;
@@ -36,7 +36,7 @@ it(
         $attempts = 0;
         $drops = 0;
 
-        $result = (new LostConnectionRecovery())->run(
+        $result = new LostConnectionRecovery()->run(
             attempt: function () use (&$attempts): string {
                 $attempts++;
 
@@ -68,7 +68,7 @@ it(
         $caught = null;
 
         try {
-            (new LostConnectionRecovery())->run(
+            new LostConnectionRecovery()->run(
                 attempt: function () use (&$attempts, $second): string {
                     $attempts++;
 
@@ -100,7 +100,7 @@ it(
         $caught = null;
 
         try {
-            (new LostConnectionRecovery())->run(
+            new LostConnectionRecovery()->run(
                 attempt: function () use (&$attempts): string {
                     $attempts++;
 
@@ -132,7 +132,7 @@ it('keeps the sql and previous exception of the lost connection on the transacti
     $caught = null;
 
     try {
-        (new LostConnectionRecovery())->run(
+        new LostConnectionRecovery()->run(
             attempt: function () use ($driverError): never {
                 throw LostConnectionException::fromDriverError($driverError, 'UPDATE t SET a = ?', ['x']);
             },
@@ -156,7 +156,7 @@ it('refuses without running the attempt while the transaction is marked lost', f
     $caught = null;
 
     try {
-        (new LostConnectionRecovery())->run(
+        new LostConnectionRecovery()->run(
             attempt: function () use (&$attempts): string {
                 $attempts++;
 
@@ -182,7 +182,7 @@ it('rethrows any other exception without dropping the connection or retrying', f
     $caught = null;
 
     try {
-        (new LostConnectionRecovery())->run(
+        new LostConnectionRecovery()->run(
             attempt: function () use (&$attempts, $failure): never {
                 $attempts++;
 

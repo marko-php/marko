@@ -27,7 +27,7 @@ function mysqlDriverError(
 ): PDOException {
     $exception = new PDOException("SQLSTATE[$sqlState]: Integrity constraint violation: $driverCode $serverMessage");
     $exception->errorInfo = [$sqlState, $driverCode, $serverMessage];
-    (new ReflectionProperty(Exception::class, 'code'))->setValue($exception, $sqlState);
+    new ReflectionProperty(Exception::class, 'code')->setValue($exception, $sqlState);
 
     return $exception;
 }
@@ -204,7 +204,7 @@ describe('MySqlExceptionTranslator', function (): void {
         $pdoException = new PDOException(
             "SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'x' for key 'users.users_email_unique'",
         );
-        (new ReflectionProperty(Exception::class, 'code'))->setValue($pdoException, '23000');
+        new ReflectionProperty(Exception::class, 'code')->setValue($pdoException, '23000');
 
         $exception = new MySqlExceptionTranslator()->translate(
             $pdoException,
@@ -275,7 +275,7 @@ describe('MySqlExceptionTranslator', function (): void {
             'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; '
             . 'try restarting transaction',
         );
-        (new ReflectionProperty(Exception::class, 'code'))->setValue($pdoException, '40001');
+        new ReflectionProperty(Exception::class, 'code')->setValue($pdoException, '40001');
 
         $exception = new MySqlExceptionTranslator()->translate($pdoException, 'UPDATE accounts SET n = ?', [1]);
 

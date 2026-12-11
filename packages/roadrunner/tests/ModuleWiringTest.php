@@ -14,7 +14,7 @@ describe('roadrunner module.php', function (): void {
         $moduleConfig = require dirname(__DIR__) . '/module.php';
         $container = new Container();
 
-        (new BindingRegistry($container))->registerModule(new ModuleManifest(
+        new BindingRegistry($container)->registerModule(new ModuleManifest(
             name: 'marko/roadrunner',
             version: 'dev',
             bindings: $moduleConfig['bindings'],

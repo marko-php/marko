@@ -802,7 +802,7 @@ it('validates the key on add (file driver)', function (): void {
 });
 
 it('lets exactly one of several concurrent processes add the same key (file driver)', function (): void {
-    $autoload = dirname((new ReflectionClass(ClassLoader::class))->getFileName(), 2) . '/autoload.php';
+    $autoload = dirname(new ReflectionClass(ClassLoader::class)->getFileName(), 2) . '/autoload.php';
     $worker = dirname(__DIR__) . '/Fixtures/add-worker.php';
     $startAt = (string) (microtime(true) + 0.5);
     $processes = [];

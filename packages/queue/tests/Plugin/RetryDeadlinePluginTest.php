@@ -46,7 +46,7 @@ function createRetryDeadlineInterceptedQueue(): QueueInterface
 {
     $container = new Container();
     $registry = new PluginRegistry();
-    $registry->register((new PluginDiscovery())->parsePluginClass(RetryDeadlinePlugin::class));
+    $registry->register(new PluginDiscovery()->parsePluginClass(RetryDeadlinePlugin::class));
     $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));
     $container->bind(QueueInterface::class, FakeQueue::class);
 

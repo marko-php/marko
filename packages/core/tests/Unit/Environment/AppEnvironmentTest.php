@@ -44,7 +44,7 @@ describe('AppEnvironment', function (): void {
     })->with(['production', 'prod', 'PRODUCTION', 'Prod']);
 
     it('returns the trimmed, lowercased name', function (): void {
-        expect((new AppEnvironment(['APP_ENV' => ' Staging ']))->name())->toBe('staging');
+        expect(new AppEnvironment(['APP_ENV' => ' Staging '])->name())->toBe('staging');
     });
 
     it('reads the environment lazily on each call', function (): void {
@@ -81,11 +81,11 @@ describe('AppEnvironment', function (): void {
     })->with(['testing', 'test', 'TESTING', 'Test']);
 
     it('does not treat production, development or staging names as testing', function (string $value): void {
-        expect((new AppEnvironment(['APP_ENV' => $value]))->isTesting())->toBeFalse();
+        expect(new AppEnvironment(['APP_ENV' => $value])->isTesting())->toBeFalse();
     })->with(['production', 'prod', 'development', 'dev', 'local', 'staging', 'tests']);
 
     it('does not treat an unset environment as testing', function (): void {
-        expect((new AppEnvironment([]))->isTesting())->toBeFalse();
+        expect(new AppEnvironment([])->isTesting())->toBeFalse();
     });
 
     it('prefers MARKO_ENV over APP_ENV', function (): void {
@@ -99,13 +99,13 @@ describe('AppEnvironment', function (): void {
         $_ENV['APP_ENV'] = 'production';
         putenv('MARKO_ENV=dev');
 
-        expect((new AppEnvironment())->name())->toBe('dev');
+        expect(new AppEnvironment()->name())->toBe('dev');
     });
 
     it('reads APP_ENV from $_ENV', function (): void {
         $_ENV['APP_ENV'] = 'local';
 
-        expect((new AppEnvironment())->isDevelopment())->toBeTrue();
+        expect(new AppEnvironment()->isDevelopment())->toBeTrue();
     });
 
     it('reads APP_ENV from getenv when $_ENV lacks it', function (): void {
@@ -121,12 +121,12 @@ describe('AppEnvironment', function (): void {
         $_ENV['APP_ENV'] = 'staging';
         putenv('APP_ENV=local');
 
-        expect((new AppEnvironment())->name())->toBe('staging');
+        expect(new AppEnvironment()->name())->toBe('staging');
     });
 
     it('ignores the real environment when variables are injected', function (): void {
         $_ENV['APP_ENV'] = 'local';
 
-        expect((new AppEnvironment([]))->name())->toBe('production');
+        expect(new AppEnvironment([])->name())->toBe('production');
     });
 });

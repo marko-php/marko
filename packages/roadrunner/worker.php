@@ -40,7 +40,7 @@ require $bootstrapBasePath . '/vendor/autoload.php';
 // Now that Marko classes are autoloadable, get the authoritative, validated
 // base path — anchored on the just-registered Composer ClassLoader's own
 // (never-symlinked) file, correcting the bootstrap guess above if needed.
-$basePath = (new BasePathResolver(new SplComposerAutoloaderLocator()))->resolve();
+$basePath = new BasePathResolver(new SplComposerAutoloaderLocator())->resolve();
 
 try {
     $app = Application::boot($basePath);
@@ -79,7 +79,7 @@ $workerLogger = new WorkerLogger($logger);
 // Installed after boot: module boot callbacks (e.g. marko/errors-simple's)
 // are what install a handler that would otherwise echo to STDOUT, so this
 // must run last to be the one PHP actually keeps.
-(new WorkerSafeExceptionHandler($workerLogger))->install();
+new WorkerSafeExceptionHandler($workerLogger)->install();
 
 $psr17Factory = new Psr17Factory();
 $psr7Worker = new PSR7Worker(

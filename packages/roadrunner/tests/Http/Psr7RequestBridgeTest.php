@@ -15,7 +15,7 @@ describe('Psr7RequestBridge', function (): void {
     it('maps the request method from the psr7 request', function (): void {
         $psr7Request = new ServerRequest('POST', 'https://example.test/users');
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->method())->toBe('POST');
     });
@@ -23,7 +23,7 @@ describe('Psr7RequestBridge', function (): void {
     it('maps the request path from the psr7 uri', function (): void {
         $psr7Request = new ServerRequest('GET', 'https://example.test/users/42');
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->path())->toBe('/users/42');
     });
@@ -31,17 +31,17 @@ describe('Psr7RequestBridge', function (): void {
     it('maps query parameters from the psr7 request', function (): void {
         $psr7Request = new ServerRequest('GET', 'https://example.test/users?page=2&sort=name');
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->query('page'))->toBe('2')
             ->and($request->query('sort'))->toBe('name');
     });
 
     it('maps parsed body parameters to the post array', function (): void {
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withParsedBody(['name' => 'Ada']);
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->post('name'))->toBe('Ada');
     });
@@ -53,7 +53,7 @@ describe('Psr7RequestBridge', function (): void {
             ['X-Custom-Header' => 'custom-value'],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('X-Custom-Header'))->toBe('custom-value');
     });
@@ -65,7 +65,7 @@ describe('Psr7RequestBridge', function (): void {
             ['Accept' => ['text/html', 'application/json']],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('Accept'))->toBe('text/html, application/json');
     });
@@ -80,7 +80,7 @@ describe('Psr7RequestBridge', function (): void {
             ],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('X-Forwarded-For'))->toBe('10.0.0.1')
             ->and($request->server('HTTP_X_FORWARDED_FOR'))->toBe('10.0.0.1');
@@ -96,7 +96,7 @@ describe('Psr7RequestBridge', function (): void {
             ],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('X-Forwarded-Proto'))->toBe('https');
     });
@@ -108,7 +108,7 @@ describe('Psr7RequestBridge', function (): void {
             ['X_Forwarded_For' => '6.6.6.6'],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('X-Forwarded-For'))->toBeNull()
             ->and($request->server('HTTP_X_FORWARDED_FOR'))->toBeNull();
@@ -125,7 +125,7 @@ describe('Psr7RequestBridge', function (): void {
             ],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->header('X-Request-Id'))->toBe('abc-123')
             ->and($request->server('CONTENT_TYPE'))->toBe('application/json');
@@ -134,7 +134,7 @@ describe('Psr7RequestBridge', function (): void {
     it('includes the query string in the request uri server key', function (): void {
         $psr7Request = new ServerRequest('GET', 'https://example.test/users?page=2&sort=name');
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->server('REQUEST_URI'))->toBe('/users?page=2&sort=name');
     });
@@ -149,7 +149,7 @@ describe('Psr7RequestBridge', function (): void {
             ['REMOTE_ADDR' => '203.0.113.7'],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->ip())->toBe('203.0.113.7');
     });
@@ -164,7 +164,7 @@ describe('Psr7RequestBridge', function (): void {
             ],
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->server('CONTENT_TYPE'))->toBe('application/json')
             ->and($request->server('CONTENT_LENGTH'))->toBe('42');
@@ -181,10 +181,10 @@ describe('Psr7RequestBridge', function (): void {
     });
 
     it('maps cookies from the psr7 request', function (): void {
-        $psr7Request = (new ServerRequest('GET', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('GET', 'https://example.test/users')
             ->withCookieParams(['session' => 'abc123']);
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->cookie('session'))->toBe('abc123');
     });
@@ -197,14 +197,14 @@ describe('Psr7RequestBridge', function (): void {
             'name=Ada&role=admin',
         );
 
-        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $request = new Psr7RequestBridge()->bridge($psr7Request);
 
         expect($request->post('name'))->toBe('Ada')
             ->and($request->post('role'))->toBe('admin');
     });
 
     it('maps a psr7 uploaded file to an UploadedFile', function (): void {
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(
                     Stream::create('file contents'),
@@ -229,7 +229,7 @@ describe('Psr7RequestBridge', function (): void {
     });
 
     it('maps nested and multiple psr7 uploaded files', function (): void {
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'photos' => [
                     new Psr7UploadedFile(Stream::create('one'), 3, UPLOAD_ERR_OK, 'one.jpg', 'image/jpeg'),
@@ -251,12 +251,12 @@ describe('Psr7RequestBridge', function (): void {
     });
 
     it('maps a failed psr7 upload with its error code', function (): void {
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(Stream::create(''), 0, UPLOAD_ERR_INI_SIZE, 'huge.png', 'image/png'),
             ]);
 
-        $file = (new Psr7RequestBridge())->bridge($psr7Request)->file('avatar');
+        $file = new Psr7RequestBridge()->bridge($psr7Request)->file('avatar');
 
         expect($file->error())->toBe(UPLOAD_ERR_INI_SIZE)
             ->and($file->isValid())->toBeFalse()
@@ -267,7 +267,7 @@ describe('Psr7RequestBridge', function (): void {
         $path = tempnam(sys_get_temp_dir(), 'rr-upload-');
         file_put_contents($path, 'from roadrunner');
 
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(
                     Stream::create(fopen($path, 'rb')),
@@ -289,7 +289,7 @@ describe('Psr7RequestBridge', function (): void {
     });
 
     it('removes temporary upload files it created', function (): void {
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(
                     Stream::create('file contents'),
@@ -313,7 +313,7 @@ describe('Psr7RequestBridge', function (): void {
     it('activates the uploaded path registry when it bridges a request without uploads', function (): void {
         $registry = new UploadedPathRegistry();
 
-        (new Psr7RequestBridge($registry))->bridge(new ServerRequest('GET', 'https://example.test/'));
+        new Psr7RequestBridge($registry)->bridge(new ServerRequest('GET', 'https://example.test/'));
 
         expect($registry->isActive())->toBeTrue();
     });
@@ -323,7 +323,7 @@ describe('Psr7RequestBridge', function (): void {
         file_put_contents($path, 'from roadrunner');
         $registry = new UploadedPathRegistry();
 
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(
                     Stream::create(fopen($path, 'rb')),
@@ -334,7 +334,7 @@ describe('Psr7RequestBridge', function (): void {
                 ),
             ]);
 
-        $file = (new Psr7RequestBridge($registry))->bridge($psr7Request)->file('avatar');
+        $file = new Psr7RequestBridge($registry)->bridge($psr7Request)->file('avatar');
 
         expect($registry->isRegistered($file->tempPath()))->toBeTrue()
             ->and($registry->isRegistered($path . '-other'))->toBeFalse();
@@ -345,7 +345,7 @@ describe('Psr7RequestBridge', function (): void {
     it('registers the temp file it copied a non-file upload stream to', function (): void {
         $registry = new UploadedPathRegistry();
 
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(
                     Stream::create('file contents'),
@@ -367,12 +367,12 @@ describe('Psr7RequestBridge', function (): void {
     it('does not register a path for an upload that failed', function (): void {
         $registry = new UploadedPathRegistry();
 
-        $psr7Request = (new ServerRequest('POST', 'https://example.test/users'))
+        $psr7Request = new ServerRequest('POST', 'https://example.test/users')
             ->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(Stream::create(''), 0, UPLOAD_ERR_INI_SIZE, 'huge.png', 'image/png'),
             ]);
 
-        (new Psr7RequestBridge($registry))->bridge($psr7Request);
+        new Psr7RequestBridge($registry)->bridge($psr7Request);
 
         expect($registry->isRegistered(''))->toBeFalse();
     });

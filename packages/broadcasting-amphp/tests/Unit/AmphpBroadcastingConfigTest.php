@@ -7,7 +7,7 @@ use Marko\Broadcasting\Amphp\Exceptions\AmphpBroadcastException;
 
 describe('AmphpBroadcastingConfig', function (): void {
     it('defaults the idle timeout to 10 seconds', function (): void {
-        expect((new AmphpBroadcastingConfig())->idleTimeout)->toBe(10);
+        expect(new AmphpBroadcastingConfig()->idleTimeout)->toBe(10);
     });
 
     it('rejects an idle timeout below one second', function (int $seconds): void {

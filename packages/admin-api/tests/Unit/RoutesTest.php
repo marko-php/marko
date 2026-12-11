@@ -8,11 +8,11 @@ use Marko\Routing\Attributes\Get;
 
 it('registers API routes under /admin/api/v1 prefix', function (): void {
     // Verify MeController routes
-    $meRouteAttributes = (new ReflectionMethod(MeController::class, 'me'))->getAttributes(Get::class);
+    $meRouteAttributes = new ReflectionMethod(MeController::class, 'me')->getAttributes(Get::class);
 
     // Verify SectionController routes
-    $indexRouteAttributes = (new ReflectionMethod(SectionController::class, 'index'))->getAttributes(Get::class);
-    $showRouteAttributes = (new ReflectionMethod(SectionController::class, 'show'))->getAttributes(Get::class);
+    $indexRouteAttributes = new ReflectionMethod(SectionController::class, 'index')->getAttributes(Get::class);
+    $showRouteAttributes = new ReflectionMethod(SectionController::class, 'show')->getAttributes(Get::class);
 
     expect($meRouteAttributes)->toHaveCount(1)
         ->and($meRouteAttributes[0]->newInstance()->path)->toStartWith('/admin/api/v1/')

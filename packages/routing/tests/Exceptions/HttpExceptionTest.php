@@ -38,10 +38,10 @@ describe('HttpException', function (): void {
     });
 
     it('defaults the message to the status reason phrase', function (): void {
-        expect((new HttpException(404))->getMessage())->toBe('Not Found')
-            ->and((new HttpException(503))->getMessage())->toBe('Service Unavailable')
-            ->and((new HttpException(499))->getMessage())->toBe('Client Error')
-            ->and((new HttpException(599))->getMessage())->toBe('Server Error');
+        expect(new HttpException(404)->getMessage())->toBe('Not Found')
+            ->and(new HttpException(503)->getMessage())->toBe('Service Unavailable')
+            ->and(new HttpException(499)->getMessage())->toBe('Client Error')
+            ->and(new HttpException(599)->getMessage())->toBe('Server Error');
     });
 
     it('rejects status codes outside the 4xx and 5xx range', function (): void {

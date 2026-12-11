@@ -353,7 +353,7 @@ class CommentedHelper
 PHP,
     ]);
 
-    $files = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $files = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($files)->toBe([]);
 
@@ -386,7 +386,7 @@ class SalesWidget {}
 PHP,
     ]);
 
-    $files = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $files = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($files)->toBe([]);
 
@@ -405,7 +405,7 @@ return [];
 PHP,
     ]);
 
-    $files = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $files = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($files)->toBe([]);
 
@@ -428,7 +428,7 @@ class BrokenSection {}
 PHP,
     ]);
 
-    $files = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $files = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($files)
         ->toHaveCount(1)
@@ -506,7 +506,7 @@ class InvoicesSection implements AdminSectionInterface
 PHP,
     ]);
 
-    $classNames = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $classNames = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($classNames)->toBe([
         'AdminDiscoveryTestSeveral\\OrdersSection',
@@ -527,7 +527,7 @@ it('discovers a section marked with the fully-qualified attribute name', functio
         ),
     ]);
 
-    $classNames = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $classNames = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($classNames)->toBe(['AdminDiscoveryTestQualified\\QualifiedSection']);
 
@@ -545,7 +545,7 @@ it('discovers a section marked with an aliased attribute import', function (): v
         ),
     ]);
 
-    $classNames = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $classNames = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($classNames)->toBe(['AdminDiscoveryTestAliased\\AliasedSection']);
 
@@ -563,7 +563,7 @@ it('discovers a section whose attribute is grouped with another attribute', func
         ),
     ]);
 
-    $classNames = (new AdminSectionDiscovery())->discoverInModule($manifest);
+    $classNames = new AdminSectionDiscovery()->discoverInModule($manifest);
 
     expect($classNames)->toBe(['AdminDiscoveryTestGrouped\\GroupedSection']);
 
@@ -578,7 +578,7 @@ it('parses every discovered section across modules in module order', function ()
         'ReportsSection.php' => adminTestSectionSource('AdminDiscoveryTestAllSecond', 'ReportsSection', 'reports'),
     ]);
 
-    $definitions = (new AdminSectionDiscovery())->discoverAll([$first, $second]);
+    $definitions = new AdminSectionDiscovery()->discoverAll([$first, $second]);
 
     expect(array_map(fn (AdminSectionDefinition $definition): string => $definition->className, $definitions))
         ->toBe(['AdminDiscoveryTestAllFirst\\BillingSection', 'AdminDiscoveryTestAllSecond\\ReportsSection'])
@@ -598,7 +598,7 @@ it('throws duplicateSection naming both classes when two sections share an id', 
     ]);
 
     try {
-        expect(fn () => (new AdminSectionDiscovery())->discoverAll([$first, $second]))
+        expect(fn () => new AdminSectionDiscovery()->discoverAll([$first, $second]))
             ->toThrow(
                 AdminException::class,
                 "Admin section with id 'team' is declared by both 'AdminDiscoveryTestDupFirst\\TeamSection'"

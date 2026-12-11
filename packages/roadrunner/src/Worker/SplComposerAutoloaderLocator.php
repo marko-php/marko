@@ -24,7 +24,7 @@ readonly class SplComposerAutoloaderLocator implements ComposerAutoloaderLocator
                 continue;
             }
 
-            $file = (new ReflectionClass($function[0]))->getFileName();
+            $file = new ReflectionClass($function[0])->getFileName();
 
             return $file === false ? null : $file;
         }

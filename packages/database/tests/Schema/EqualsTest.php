@@ -173,7 +173,7 @@ describe('Column default equality with expressions and literals', function (): v
         expect($noDefault->equals($draft))->toBeTrue()
             ->and($noDefault->hasSameDefaultAs($draft))->toBeFalse()
             ->and($draft->hasSameDefaultAs($noDefault))->toBeFalse()
-            ->and((new Column(name: 'at', type: 'timestamp', default: 'NOW()'))
+            ->and(new Column(name: 'at', type: 'timestamp', default: 'NOW()')
                 ->hasSameDefaultAs(new Column(name: 'at', type: 'timestamp', default: new Expression('now()'))))
             ->toBeTrue();
     });

@@ -6,7 +6,7 @@ use Marko\Database\Connection\TransactionState;
 
 describe('TransactionState', function (): void {
     it('starts at level zero', function (): void {
-        expect((new TransactionState())->level())->toBe(0);
+        expect(new TransactionState()->level())->toBe(0);
     });
 
     it('increments the level on begin and decrements on commit and rollback', function (): void {

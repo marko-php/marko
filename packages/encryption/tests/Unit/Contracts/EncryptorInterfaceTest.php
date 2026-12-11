@@ -15,7 +15,7 @@ describe('EncryptorInterface', function (): void {
 
     it('accepts optional associated data on encrypt and decrypt defaulting to an empty string', function (): void {
         foreach (['encrypt', 'decrypt'] as $name) {
-            $aad = (new ReflectionMethod(EncryptorInterface::class, $name))->getParameters()[1];
+            $aad = new ReflectionMethod(EncryptorInterface::class, $name)->getParameters()[1];
 
             expect($aad->getName())->toBe('aad')
                 ->and($aad->getType()->getName())->toBe('string')

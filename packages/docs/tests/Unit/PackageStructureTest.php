@@ -46,7 +46,7 @@ it('defines readonly DocsQuery value object with query text and limit', function
     expect($reflection->isReadOnly())->toBeTrue()
         ->and($query->query)->toBe('how to install')
         ->and($query->limit)->toBe(5)
-        ->and((new DocsQuery('x'))->limit)->toBe(10);
+        ->and(new DocsQuery('x')->limit)->toBe(10);
 });
 
 it('defines readonly DocsResult value object with pageId title excerpt score', function (): void {

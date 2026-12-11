@@ -49,7 +49,7 @@ function makeDebugbarTransactionContainer(): array
         new DebugbarStorage($config, new ProjectPaths($basePath)),
         access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])),
     );
-    (new ReflectionProperty(Debugbar::class, 'capturing'))->setValue($debugbar, true);
+    new ReflectionProperty(Debugbar::class, 'capturing')->setValue($debugbar, true);
 
     $driverBindings = (require dirname(__DIR__, 2) . '/database-sqlite/module.php')['bindings'];
 
@@ -67,7 +67,7 @@ function makeDebugbarTransactionContainer(): array
     $container->singleton(DatabaseConnectionPlugin::class);
 
     $registry = new PluginRegistry();
-    $registry->register((new PluginDiscovery())->parsePluginClass(DatabaseConnectionPlugin::class));
+    $registry->register(new PluginDiscovery()->parsePluginClass(DatabaseConnectionPlugin::class));
     $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));
 
     return ['container' => $container, 'debugbar' => $debugbar, 'basePath' => $basePath];

@@ -89,15 +89,15 @@ function handleWith(
 
 describe('Environment::acceptsJson()', function (): void {
     it('detects a JSON-accepting request from the server Accept header', function (): void {
-        expect((new Environment(server: ['HTTP_ACCEPT' => 'application/json']))->acceptsJson())->toBeTrue()
-            ->and((new Environment(server: ['HTTP_ACCEPT' => 'application/vnd.api+json']))->acceptsJson())->toBeTrue()
-            ->and((new Environment(server: ['CONTENT_TYPE' => 'application/json']))->acceptsJson())->toBeTrue()
+        expect(new Environment(server: ['HTTP_ACCEPT' => 'application/json'])->acceptsJson())->toBeTrue()
+            ->and(new Environment(server: ['HTTP_ACCEPT' => 'application/vnd.api+json'])->acceptsJson())->toBeTrue()
+            ->and(new Environment(server: ['CONTENT_TYPE' => 'application/json'])->acceptsJson())->toBeTrue()
             ->and(
-                (new Environment(
+                new Environment(
                     server: ['HTTP_ACCEPT' => 'text/html', 'CONTENT_TYPE' => 'application/json'],
-                ))->acceptsJson(),
+                )->acceptsJson(),
             )->toBeFalse()
-            ->and((new Environment(server: []))->acceptsJson())->toBeFalse();
+            ->and(new Environment(server: [])->acceptsJson())->toBeFalse();
     });
 });
 
@@ -109,7 +109,7 @@ describe('JsonFormatter', function (): void {
             new DateTimeImmutable(),
         );
 
-        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+        $json = new JsonFormatter(webEnvironment(production: true))->format($report);
 
         expect(json_decode($json, true))->toBe(['message' => 'Server Error'])
             ->and($json)->not->toContain('SQLSTATE')->not->toContain('/var/www');
@@ -118,7 +118,7 @@ describe('JsonFormatter', function (): void {
     it('renders message, class and trimmed trace as JSON in development', function (): void {
         $report = ErrorReport::fromThrowable(new RuntimeException('Boom'), Severity::Error, new DateTimeImmutable());
 
-        $data = json_decode((new JsonFormatter(webEnvironment(production: false)))->format($report), true);
+        $data = json_decode(new JsonFormatter(webEnvironment(production: false))->format($report), true);
 
         expect($data['message'])->toBe('Boom')
             ->and($data['exception'])->toBe(RuntimeException::class)
@@ -136,7 +136,7 @@ describe('JsonFormatter', function (): void {
             new DateTimeImmutable(),
         );
 
-        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+        $json = new JsonFormatter(webEnvironment(production: true))->format($report);
 
         expect(json_decode($json, true))->toBe(['message' => 'Slow down.']);
     });

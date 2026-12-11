@@ -21,8 +21,8 @@ it('declares initInterception on the interface, not only on the trait', function
 });
 
 it('declares initInterception with the signature the trait implements', function (): void {
-    $interface = (new ReflectionClass(PluginInterceptedInterface::class))->getMethod('initInterception');
-    $trait = (new ReflectionClass(PluginInterception::class))->getMethod('initInterception');
+    $interface = new ReflectionClass(PluginInterceptedInterface::class)->getMethod('initInterception');
+    $trait = new ReflectionClass(PluginInterception::class)->getMethod('initInterception');
 
     $typeName = function (ReflectionParameter $p): string {
         $type = $p->getType();

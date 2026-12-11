@@ -140,7 +140,7 @@ describe('Request files', function (): void {
         expect($request->hasFile('avatar'))->toBeTrue()
             ->and($request->hasFile('photos'))->toBeTrue()
             ->and($request->hasFile('missing'))->toBeFalse()
-            ->and((new Request())->files())->toBe([]);
+            ->and(new Request()->files())->toBe([]);
     });
 
     it('preserves files and json through withRoute()', function (): void {

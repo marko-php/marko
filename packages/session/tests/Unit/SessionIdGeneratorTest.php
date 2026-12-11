@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Session\SessionIdGenerator;
 
 it('generates a 32-character lowercase hexadecimal session id', function (): void {
-    $id = (new SessionIdGenerator())->generate();
+    $id = new SessionIdGenerator()->generate();
 
     expect($id)->toMatch('/^[0-9a-f]{32}$/');
 });

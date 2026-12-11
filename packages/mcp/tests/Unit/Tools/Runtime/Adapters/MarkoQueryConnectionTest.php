@@ -9,7 +9,7 @@ use Marko\Mcp\Tools\Runtime\Adapters\MarkoQueryConnection;
 it('wraps a MySQL read in START TRANSACTION READ ONLY and rolls it back', function (): void {
     $connection = new RecordingConnection('mysql', [['id' => 1]]);
 
-    $rows = (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT id FROM users');
+    $rows = new MarkoQueryConnection($connection)->readOnlyQuery('SELECT id FROM users');
 
     expect($rows)->toBe([['id' => 1]])
         ->and($connection->statements)->toBe([
@@ -22,7 +22,7 @@ it('wraps a MySQL read in START TRANSACTION READ ONLY and rolls it back', functi
 it('wraps a PostgreSQL read in BEGIN READ ONLY and rolls it back', function (): void {
     $connection = new RecordingConnection('pgsql');
 
-    (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1');
+    new MarkoQueryConnection($connection)->readOnlyQuery('SELECT 1');
 
     expect($connection->statements)->toBe([
         'execute: BEGIN READ ONLY',
@@ -34,7 +34,7 @@ it('wraps a PostgreSQL read in BEGIN READ ONLY and rolls it back', function (): 
 it('wraps a SQLite read in PRAGMA query_only and a rolled-back transaction', function (): void {
     $connection = new RecordingConnection('sqlite');
 
-    (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1');
+    new MarkoQueryConnection($connection)->readOnlyQuery('SELECT 1');
 
     expect($connection->statements)->toBe([
         'execute: PRAGMA query_only = ON',
@@ -48,7 +48,7 @@ it('wraps a SQLite read in PRAGMA query_only and a rolled-back transaction', fun
 it('rolls back even when the read throws', function (): void {
     $connection = new RecordingConnection('mysql', queryFailure: new RuntimeException('read-only transaction'));
 
-    expect(fn () => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
+    expect(fn () => new MarkoQueryConnection($connection)->readOnlyQuery('SELECT 1'))
         ->toThrow(RuntimeException::class, 'read-only transaction')
         ->and($connection->statements)->toBe([
             'execute: START TRANSACTION READ ONLY',
@@ -60,7 +60,7 @@ it('rolls back even when the read throws', function (): void {
 it('refuses to run a read on a driver it cannot make read-only', function (): void {
     $connection = new RecordingConnection('oracle');
 
-    expect(fn () => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
+    expect(fn () => new MarkoQueryConnection($connection)->readOnlyQuery('SELECT 1'))
         ->toThrow(McpException::class, "driver 'oracle'")
         ->and($connection->statements)->toBe([]);
 });
@@ -68,7 +68,7 @@ it('refuses to run a read on a driver it cannot make read-only', function (): vo
 it('runs a write through the plain connection without a transaction', function (): void {
     $connection = new RecordingConnection('pgsql', [['affected' => 1]]);
 
-    $rows = (new MarkoQueryConnection($connection))->query('DELETE FROM users');
+    $rows = new MarkoQueryConnection($connection)->query('DELETE FROM users');
 
     expect($rows)->toBe([['affected' => 1]])
         ->and($connection->statements)->toBe(['query: DELETE FROM users']);

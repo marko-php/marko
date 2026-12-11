@@ -88,19 +88,19 @@ it('route attributes are readonly', function () {
 });
 
 it('route attributes expose method property matching HTTP method', function () {
-    expect((new Get('/posts'))->getMethod())->toBe('GET')
-        ->and((new Post('/posts'))->getMethod())->toBe('POST')
-        ->and((new Put('/posts/{id}'))->getMethod())->toBe('PUT')
-        ->and((new Patch('/posts/{id}'))->getMethod())->toBe('PATCH')
-        ->and((new Delete('/posts/{id}'))->getMethod())->toBe('DELETE');
+    expect(new Get('/posts')->getMethod())->toBe('GET')
+        ->and(new Post('/posts')->getMethod())->toBe('POST')
+        ->and(new Put('/posts/{id}')->getMethod())->toBe('PUT')
+        ->and(new Patch('/posts/{id}')->getMethod())->toBe('PATCH')
+        ->and(new Delete('/posts/{id}')->getMethod())->toBe('DELETE');
 });
 
 it('returns HEAD from the Head attribute', function () {
-    expect((new Head('/posts'))->getMethod())->toBe('HEAD');
+    expect(new Head('/posts')->getMethod())->toBe('HEAD');
 });
 
 it('returns OPTIONS from the Options attribute', function () {
-    expect((new Options('/posts'))->getMethod())->toBe('OPTIONS');
+    expect(new Options('/posts')->getMethod())->toBe('OPTIONS');
 });
 
 it('declares Head and Options as readonly method-only route attributes', function () {

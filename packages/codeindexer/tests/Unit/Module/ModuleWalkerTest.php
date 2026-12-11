@@ -190,7 +190,7 @@ it('skips modules and app packages that are not marked as Marko modules', functi
     try {
         $names = array_map(
             fn (ModuleInfo $m): string => $m->name,
-            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+            new ModuleWalker(new ProjectPaths($root))->walk(),
         );
 
         expect($names)->toBeEmpty()
@@ -209,7 +209,7 @@ it('recurses through an unflagged directory under modules to reach flagged modul
     try {
         $names = array_map(
             fn (ModuleInfo $m): string => $m->name,
-            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+            new ModuleWalker(new ProjectPaths($root))->walk(),
         );
 
         expect($names)->toBe(['acme/child']);
@@ -225,7 +225,7 @@ it('does not execute a module manifest nested inside another module', function (
     walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', flagged: true, manifestCode: walkerMarkerManifest());
 
     try {
-        (new ModuleWalker(new ProjectPaths($root)))->walk();
+        new ModuleWalker(new ProjectPaths($root))->walk();
 
         expect(file_exists($blog . '/vendor/evil/pkg/executed.marker'))->toBeFalse();
     } finally {
@@ -242,7 +242,7 @@ it('does not index packages inside a module\'s own vendor directory', function (
     try {
         $names = array_map(
             fn (ModuleInfo $m): string => $m->name,
-            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+            new ModuleWalker(new ProjectPaths($root))->walk(),
         );
 
         expect($names)->toContain('acme/blog')

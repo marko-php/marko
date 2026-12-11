@@ -34,7 +34,7 @@ describe('SlotExtension', function (): void {
     test('it registers a slot function', function (): void {
         $names = array_map(
             fn ($function): string => $function->getName(),
-            (new SlotExtension())->getFunctions(),
+            new SlotExtension()->getFunctions(),
         );
 
         expect($names)->toBe(['slot']);

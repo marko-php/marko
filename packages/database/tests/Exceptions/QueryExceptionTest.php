@@ -34,7 +34,7 @@ describe('QueryException', function (): void {
 
     it('reads the SQLSTATE from the exception code when errorInfo is missing', function (): void {
         $pdoException = new PDOException('SQLSTATE[HY000]: General error');
-        (new ReflectionProperty(Exception::class, 'code'))->setValue($pdoException, 'HY000');
+        new ReflectionProperty(Exception::class, 'code')->setValue($pdoException, 'HY000');
 
         expect(QueryException::fromDriverError($pdoException, 'SELECT 1', [])->sqlState())->toBe('HY000');
     });

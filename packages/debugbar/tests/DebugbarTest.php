@@ -102,7 +102,7 @@ function makeDebugbar(
 function startDebugbarCapture(
     Debugbar $debugbar,
 ): Debugbar {
-    (new ReflectionProperty(Debugbar::class, 'capturing'))->setValue($debugbar, true);
+    new ReflectionProperty(Debugbar::class, 'capturing')->setValue($debugbar, true);
 
     return $debugbar;
 }
@@ -436,15 +436,15 @@ test('debugbar does not store a response preview by default', function (): void 
 });
 
 test('response collector previews only html bodies when the preview is enabled', function (): void {
-    $json = (new ResponseCollector())->collect('{"token":"abc"}', [], true);
-    $html = (new ResponseCollector())->collect('<html><body>Hi</body></html>', [], true);
+    $json = new ResponseCollector()->collect('{"token":"abc"}', [], true);
+    $html = new ResponseCollector()->collect('<html><body>Hi</body></html>', [], true);
 
     expect($json)->not->toHaveKey('preview')
         ->and($html['preview'])->toBe('<html><body>Hi</body></html>');
 });
 
 test('response collector masks set-cookie values', function (): void {
-    $collected = (new ResponseCollector())->collect('<html></html>', [
+    $collected = new ResponseCollector()->collect('<html></html>', [
         'Content-Type: text/html',
         'Set-Cookie: marko_session=new-session-id; Path=/; HttpOnly',
     ]);

@@ -20,7 +20,7 @@ test('inertia-vue binds the inertia frontend marker', function () {
 });
 
 test('vue inertia frontend identifies itself', function () {
-    expect((new VueInertiaFrontend())->name())->toBe('vue');
+    expect(new VueInertiaFrontend()->name())->toBe('vue');
 });
 
 test('inertia-vue is a marko module', function () {

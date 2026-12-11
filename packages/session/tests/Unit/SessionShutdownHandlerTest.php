@@ -74,7 +74,7 @@ it('registers the session save handler shutdown function only once', function ()
 
         public function create_sid(): string
         {
-            return (new SessionIdGenerator())->generate();
+            return new SessionIdGenerator()->generate();
         }
 
         public function validateId(

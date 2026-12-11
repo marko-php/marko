@@ -57,7 +57,7 @@ function statelessPreferenceRoutes(): array
     $registry->register(GuardedParentController::class, GuardedChildController::class);
     $routes = [];
 
-    foreach ((new PreferenceRouteResolver($registry, new RouteDiscovery()))->resolveRoutes(
+    foreach (new PreferenceRouteResolver($registry, new RouteDiscovery())->resolveRoutes(
         GuardedChildController::class,
     ) as $route) {
         $routes[$route->action] = $route;
@@ -74,17 +74,17 @@ function statelessRequest(
 
 describe('#[WithoutMiddleware]', function (): void {
     it('accepts a single class or a list of classes on classes and methods', function (): void {
-        $flags = (new ReflectionClass(WithoutMiddleware::class))->getAttributes(
+        $flags = new ReflectionClass(WithoutMiddleware::class)->getAttributes(
             Attribute::class,
         )[0]->newInstance()->flags;
 
-        expect((new WithoutMiddleware('A'))->middleware)->toBe(['A'])
-            ->and((new WithoutMiddleware(['A', 'B']))->middleware)->toBe(['A', 'B'])
+        expect(new WithoutMiddleware('A')->middleware)->toBe(['A'])
+            ->and(new WithoutMiddleware(['A', 'B'])->middleware)->toBe(['A', 'B'])
             ->and($flags)->toBe(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD);
     });
 
     it('collects excluded middleware from class and method attributes', function (): void {
-        $routes = (new RouteDiscovery())->discoverFromClass(StatelessController::class);
+        $routes = new RouteDiscovery()->discoverFromClass(StatelessController::class);
         $excluded = [];
 
         foreach ($routes as $route) {

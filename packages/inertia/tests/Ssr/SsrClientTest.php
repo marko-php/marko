@@ -60,7 +60,7 @@ test('ssr client throws a loud exception when ssr url config is missing', functi
 });
 
 test('curl ssr transport returns null when curl extension is unavailable', function () {
-    expect((new CurlSsrTransport())->post('http://localhost:13714/render', '{}'))->toBeNull();
+    expect(new CurlSsrTransport()->post('http://localhost:13714/render', '{}'))->toBeNull();
 })->skip(
     function_exists('curl_init'),
     'The curl extension is available in this environment.',

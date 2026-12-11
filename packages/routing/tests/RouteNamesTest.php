@@ -29,11 +29,11 @@ describe('named routes', function (): void {
     })->with([Get::class, Post::class, Put::class, Patch::class, Delete::class, Head::class, Options::class]);
 
     it('defaults the route attribute name to null', function (): void {
-        expect((new Get('/posts'))->name)->toBeNull();
+        expect(new Get('/posts')->name)->toBeNull();
     });
 
     it('stores the route name from the attribute on the definition', function (): void {
-        $routes = (new RouteDiscovery())->discoverFromClass(PostController::class);
+        $routes = new RouteDiscovery()->discoverFromClass(PostController::class);
         $names = array_map(fn (RouteDefinition $route): ?string => $route->name, $routes);
 
         expect($names)->toBe(['posts.index', 'posts.show', null]);

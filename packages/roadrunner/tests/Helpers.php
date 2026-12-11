@@ -124,7 +124,7 @@ function inProcessHarnessPsr7Request(
     string $uri,
     string $sessionId,
 ): ServerRequestInterface {
-    return (new ServerRequest($method, 'https://example.test' . $uri))
+    return new ServerRequest($method, 'https://example.test' . $uri)
         ->withCookieParams([inProcessHarnessSessionCookieName() => $sessionId]);
 }
 
@@ -154,7 +154,7 @@ function monorepoRootPath(): string
  */
 function locateRoadRunnerBinary(): ?string
 {
-    $binary = (new BinaryLocator(new ProjectPaths(monorepoRootPath())))->locate();
+    $binary = new BinaryLocator(new ProjectPaths(monorepoRootPath()))->locate();
 
     if ($binary === null) {
         return null;

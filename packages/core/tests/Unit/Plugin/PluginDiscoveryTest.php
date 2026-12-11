@@ -526,7 +526,7 @@ class PDSubjectBeforePlugin
 }
 
 it('records that a before method takes the subject when its first parameter is marked Subject', function (): void {
-    $definition = (new PluginDiscovery())->parsePluginClass(PDSubjectBeforePlugin::class);
+    $definition = new PluginDiscovery()->parsePluginClass(PDSubjectBeforePlugin::class);
 
     expect($definition->beforeMethods['save'])->toBe([
         'pluginMethod' => 'save',
@@ -550,7 +550,7 @@ class PDPlainPlugin
 }
 
 it('records that a method without a Subject parameter does not take the subject', function (): void {
-    $definition = (new PluginDiscovery())->parsePluginClass(PDPlainPlugin::class);
+    $definition = new PluginDiscovery()->parsePluginClass(PDPlainPlugin::class);
 
     expect($definition->beforeMethods['save']['subject'])->toBeFalse()
         ->and($definition->afterMethods['load']['subject'])->toBeFalse();
@@ -569,7 +569,7 @@ class PDSubjectSecondPlugin
 
 it('throws when the Subject parameter is not the first parameter', function (): void {
     try {
-        (new PluginDiscovery())->parsePluginClass(PDSubjectSecondPlugin::class);
+        new PluginDiscovery()->parsePluginClass(PDSubjectSecondPlugin::class);
         expect(false)->toBeTrue('Expected PluginException to be thrown');
     } catch (PluginException $e) {
         expect($e->getMessage())->toContain('PDSubjectSecondPlugin')
@@ -603,7 +603,7 @@ class PDSubjectByReferencePlugin
 
 it('throws when the Subject parameter is variadic or passed by reference', function (string $pluginClass): void {
     try {
-        (new PluginDiscovery())->parsePluginClass($pluginClass);
+        new PluginDiscovery()->parsePluginClass($pluginClass);
         expect(false)->toBeTrue('Expected PluginException to be thrown');
     } catch (PluginException $e) {
         expect($e->getMessage())->toContain($pluginClass)
@@ -631,7 +631,7 @@ it(
     'throws when a plugin class method marked with a Subject parameter has no Before or After attribute',
     function (): void {
         try {
-            (new PluginDiscovery())->parsePluginClass(PDSubjectNonHookPlugin::class);
+            new PluginDiscovery()->parsePluginClass(PDSubjectNonHookPlugin::class);
             expect(false)->toBeTrue('Expected PluginException to be thrown');
         } catch (PluginException $e) {
             expect($e->getMessage())->toContain('PDSubjectNonHookPlugin')
@@ -658,7 +658,7 @@ class PDSubjectAfterPlugin
 }
 
 it('records that an after method takes the subject when its first parameter is marked Subject', function (): void {
-    $definition = (new PluginDiscovery())->parsePluginClass(PDSubjectAfterPlugin::class);
+    $definition = new PluginDiscovery()->parsePluginClass(PDSubjectAfterPlugin::class);
 
     expect($definition->afterMethods['save'])->toBe([
         'pluginMethod' => 'save',
@@ -833,7 +833,7 @@ class PDTypeNullableExactPlugin
 it(
     'accepts a Subject parameter that is untyped or typed as object, mixed, the target or a nullable target',
     function (string $pluginClass): void {
-        $definition = (new PluginDiscovery())->parsePluginClass($pluginClass);
+        $definition = new PluginDiscovery()->parsePluginClass($pluginClass);
 
         expect($definition->beforeMethods['save']['subject'])->toBeTrue();
     },
@@ -880,7 +880,7 @@ class PDTypeParentKeywordPlugin extends PDTypeParent
 it(
     'accepts a Subject parameter typed as a parent class or an interface the target implements',
     function (string $pluginClass): void {
-        $definition = (new PluginDiscovery())->parsePluginClass($pluginClass);
+        $definition = new PluginDiscovery()->parsePluginClass($pluginClass);
 
         expect($definition->beforeMethods['save']['subject'])->toBeTrue();
     },
@@ -926,7 +926,7 @@ class PDTypeDnfPlugin
 it(
     'accepts a Subject parameter whose union or intersection type can hold the target',
     function (string $pluginClass): void {
-        $definition = (new PluginDiscovery())->parsePluginClass($pluginClass);
+        $definition = new PluginDiscovery()->parsePluginClass($pluginClass);
 
         expect($definition->beforeMethods['save']['subject'])->toBeTrue();
     },
@@ -946,7 +946,7 @@ class PDTypeMissingTargetPlugin
 }
 
 it('skips the Subject type check when the plugin target does not exist', function (): void {
-    $definition = (new PluginDiscovery())->parsePluginClass(PDTypeMissingTargetPlugin::class);
+    $definition = new PluginDiscovery()->parsePluginClass(PDTypeMissingTargetPlugin::class);
 
     expect($definition->beforeMethods['save']['subject'])->toBeTrue();
 });
@@ -955,7 +955,7 @@ it(
     'throws when the Subject parameter is typed as a scalar, array, an unrelated class or a subtype of an interface target',
     function (string $pluginClass, string $declaredType, string $targetClass): void {
         try {
-            (new PluginDiscovery())->parsePluginClass($pluginClass);
+            new PluginDiscovery()->parsePluginClass($pluginClass);
             expect(false)->toBeTrue('Expected PluginException to be thrown');
         } catch (PluginException $e) {
             expect($e->getMessage())->toContain($pluginClass)

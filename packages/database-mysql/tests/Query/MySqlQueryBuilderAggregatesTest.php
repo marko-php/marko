@@ -112,11 +112,11 @@ describe('MySqlQueryBuilder aggregates', function (): void {
 
     it('returns the count of non-null values via count(column)', function (): void {
         // Insert a row with null points
-        (new MySqlQueryBuilder($this->connection))
+        new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->insert(['player' => 'Dave', 'points' => null, 'rating' => null]);
 
-        $result = (new MySqlQueryBuilder($this->connection))
+        $result = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->count('points');
 
@@ -124,22 +124,22 @@ describe('MySqlQueryBuilder aggregates', function (): void {
     });
 
     it('returns null from min/max/sum/avg when the result set is empty', function (): void {
-        $min = (new MySqlQueryBuilder($this->connection))
+        $min = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->where('player', '=', 'NonExistent')
             ->min('points');
 
-        $max = (new MySqlQueryBuilder($this->connection))
+        $max = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->where('player', '=', 'NonExistent')
             ->max('points');
 
-        $sum = (new MySqlQueryBuilder($this->connection))
+        $sum = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->where('player', '=', 'NonExistent')
             ->sum('points');
 
-        $avg = (new MySqlQueryBuilder($this->connection))
+        $avg = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->where('player', '=', 'NonExistent')
             ->avg('points');
@@ -160,7 +160,7 @@ describe('MySqlQueryBuilder aggregates', function (): void {
     });
 
     it('respects WHERE clauses when computing aggregates', function (): void {
-        $min = (new MySqlQueryBuilder($this->connection))
+        $min = new MySqlQueryBuilder($this->connection)
             ->table('scores')
             ->where('points', '>', 10)
             ->min('points');

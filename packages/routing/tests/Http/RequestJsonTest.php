@@ -33,7 +33,7 @@ describe('Request JSON', function (): void {
     it('does not treat form content types as json', function (): void {
         expect(jsonRequest('a=1', 'application/x-www-form-urlencoded')->isJson())->toBeFalse()
             ->and(jsonRequest('a=1', 'multipart/form-data; boundary=x')->isJson())->toBeFalse()
-            ->and((new Request())->isJson())->toBeFalse();
+            ->and(new Request()->isJson())->toBeFalse();
     });
 
     it('reports wantsJson when the Accept header asks for json', function (): void {
@@ -44,7 +44,7 @@ describe('Request JSON', function (): void {
         expect($wantsJson->wantsJson())->toBeTrue()
             ->and($wantsApiJson->wantsJson())->toBeTrue()
             ->and($wantsHtml->wantsJson())->toBeFalse()
-            ->and((new Request())->wantsJson())->toBeFalse();
+            ->and(new Request()->wantsJson())->toBeFalse();
     });
 
     it('returns the decoded json body', function (): void {

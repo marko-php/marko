@@ -25,7 +25,7 @@ describe('ImageFormatSniffer', function (): void {
         $path = writeSnifferFixture($bytes);
 
         try {
-            expect((new ImageFormatSniffer())->sniff($path))->toBe($expected);
+            expect(new ImageFormatSniffer()->sniff($path))->toBe($expected);
         } finally {
             unlink($path);
         }
@@ -47,7 +47,7 @@ describe('ImageFormatSniffer', function (): void {
         $path = writeSnifferFixture($bytes);
 
         try {
-            expect(fn () => (new ImageFormatSniffer())->sniff($path))
+            expect(fn () => new ImageFormatSniffer()->sniff($path))
                 ->toThrow(ImageFormatException::class, 'not a recognised raster image');
         } finally {
             unlink($path);
@@ -63,7 +63,7 @@ describe('ImageFormatSniffer', function (): void {
     ]);
 
     it('rejects paths carrying an ImageMagick coder prefix or a PHP stream wrapper', function (string $path): void {
-        expect(fn () => (new ImageFormatSniffer())->sniff($path))
+        expect(fn () => new ImageFormatSniffer()->sniff($path))
             ->toThrow(ImageFormatException::class, 'coder prefix or stream wrapper');
     })->with([
         'msl coder' => ['msl:/tmp/x'],
@@ -78,14 +78,14 @@ describe('ImageFormatSniffer', function (): void {
     it('rejects a path that does not point to a readable regular file', function (): void {
         $missing = sys_get_temp_dir() . '/' . uniqid('marko_missing_', true) . '.png';
 
-        expect(fn () => (new ImageFormatSniffer())->sniff($missing))
+        expect(fn () => new ImageFormatSniffer()->sniff($missing))
             ->toThrow(ImageFormatException::class, 'not a readable file')
-            ->and(fn () => (new ImageFormatSniffer())->sniff(sys_get_temp_dir()))
+            ->and(fn () => new ImageFormatSniffer()->sniff(sys_get_temp_dir()))
             ->toThrow(ImageFormatException::class, 'not a readable file');
     });
 
     it('rejects empty paths and paths containing NUL bytes', function (string $path): void {
-        expect(fn () => (new ImageFormatSniffer())->sniff($path))
+        expect(fn () => new ImageFormatSniffer()->sniff($path))
             ->toThrow(ImageFormatException::class, 'Unsafe image path');
     })->with([
         'empty' => [''],

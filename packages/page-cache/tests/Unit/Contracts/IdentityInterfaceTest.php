@@ -6,7 +6,7 @@ use Marko\PageCache\Contracts\IdentityInterface;
 
 it('defines IdentityInterface in the Marko PageCache Contracts namespace', function (): void {
     expect(interface_exists(IdentityInterface::class))->toBeTrue()
-        ->and((new ReflectionClass(IdentityInterface::class))->getNamespaceName())
+        ->and(new ReflectionClass(IdentityInterface::class)->getNamespaceName())
         ->toBe('Marko\PageCache\Contracts');
 });
 

@@ -27,7 +27,7 @@ function configModuleContainer(
     $container->instance(ProjectPaths::class, new ProjectPaths($basePath));
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([]));
 
-    (new BindingRegistry($container))->registerModule(new ModuleManifest(
+    new BindingRegistry($container)->registerModule(new ModuleManifest(
         name: 'marko/config',
         version: '1.0.0',
         bindings: $moduleConfig['bindings'],

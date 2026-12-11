@@ -47,7 +47,7 @@ describe('CommandRunner', function (): void {
     });
 
     it('returns a non-zero exit code and a helpful stderr when the executable does not exist', function (): void {
-        $result = (new CommandRunner())->run('/nonexistent/binary/that/does/not/exist/xyz123');
+        $result = new CommandRunner()->run('/nonexistent/binary/that/does/not/exist/xyz123');
 
         expect($result['exitCode'])->toBe(127)
             ->and($result['stdout'])->toBe('')
@@ -63,7 +63,7 @@ describe('CommandRunner', function (): void {
         chmod($bin, 0755);
 
         try {
-            $result = (new CommandRunner())->run($bin, ['mcp:serve']);
+            $result = new CommandRunner()->run($bin, ['mcp:serve']);
         } finally {
             unlink($bin);
             rmdir($dir);
@@ -77,7 +77,7 @@ describe('CommandRunner', function (): void {
     });
 
     it('passes arguments verbatim without shell interpretation', function (): void {
-        $result = (new CommandRunner())->run('printf', ['%s', 'a b; echo injected $HOME']);
+        $result = new CommandRunner()->run('printf', ['%s', 'a b; echo injected $HOME']);
 
         expect($result['stdout'])->toBe('a b; echo injected $HOME');
     });

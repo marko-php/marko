@@ -56,7 +56,7 @@ it('filters resolved instances by interface through the interface type', functio
 });
 
 it('documents that the accessor never forces instantiation', function (): void {
-    $method = (new ReflectionClass(ContainerInterface::class))->getMethod('resolvedInstances');
+    $method = new ReflectionClass(ContainerInterface::class)->getMethod('resolvedInstances');
     $methodDoc = $method->getDocComment();
 
     expect($methodDoc)
