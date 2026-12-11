@@ -10,7 +10,7 @@ use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 
 #[Table(extends: ProductEntity::class, unmanagedIndexes: ['products_search_gin_idx'])]
-#[Index(name: 'idx_products_active_sku', columns: ['sku'], where: 'sku IS NOT NULL')]
+#[Index(columns: ['sku'], where: 'sku IS NOT NULL', name: 'idx_products_active_sku')]
 class ProductPartialIndexExtenderEntity extends Entity
 {
     /** @noinspection PhpUnused - Entity property for structural definition */

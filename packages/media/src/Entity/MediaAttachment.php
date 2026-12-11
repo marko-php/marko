@@ -20,6 +20,6 @@ class MediaAttachment extends Entity
     #[Column(length: 255)]
     public string $attachableType = '';
 
-    #[Column(type: 'varchar', length: 255)]
+    #[Column(length: 255, type: 'varchar')]
     public int|string $attachableId = 0;
 }

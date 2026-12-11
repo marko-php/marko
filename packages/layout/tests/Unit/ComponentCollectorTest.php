@@ -32,7 +32,7 @@ class OtherPageComponent {}
 )]
 class MultiHandleComponent {}
 
-#[Component(template: 'root/layout.phtml', slots: ['content', 'sidebar'], handle: 'default')]
+#[Component(template: 'root/layout.phtml', handle: 'default', slots: ['content', 'sidebar'])]
 class RootLayoutComponent {}
 
 it('discovers component attributes from a class', function (): void {

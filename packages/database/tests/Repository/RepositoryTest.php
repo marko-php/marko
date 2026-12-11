@@ -1760,7 +1760,7 @@ function createSpyConnection(
 #[Table('orders')]
 class OrderWithCustomPk extends Entity
 {
-    #[Column(primaryKey: true, autoIncrement: true, name: 'order_uuid')]
+    #[Column(name: 'order_uuid', primaryKey: true, autoIncrement: true)]
     public ?int $orderUuid = null;
 
     #[Column]

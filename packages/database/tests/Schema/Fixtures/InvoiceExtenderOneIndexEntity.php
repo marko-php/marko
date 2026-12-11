@@ -10,7 +10,7 @@ use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 
 #[Table(extends: InvoiceEntity::class)]
-#[Index(name: 'idx_invoices_ref', columns: ['reference'])]
+#[Index(columns: ['reference'], name: 'idx_invoices_ref')]
 class InvoiceExtenderOneIndexEntity extends Entity
 {
     /** @noinspection PhpUnused - Entity property for structural definition */

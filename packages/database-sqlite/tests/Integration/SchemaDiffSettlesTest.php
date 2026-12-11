@@ -54,7 +54,7 @@ describe('SQLite schema diffs that settle', function (): void {
         function (string $kind): void {
             SqliteTestDatabase::using($kind, function (SqliteTestDatabase $database): void {
                 $posts = SqliteMigrations::schema(
-                    new #[Table('settle_posts'), Index(name: 'idx_settle_posts_title', columns: ['title'])]
+                    new #[Table('settle_posts'), Index(columns: ['title'], name: 'idx_settle_posts_title')]
                     class () extends Entity
                     {
                         /** @noinspection PhpUnused - Entity property for structural definition */

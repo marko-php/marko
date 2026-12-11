@@ -15,10 +15,10 @@ use Marko\Database\Entity\Entity;
 #[Table('failed_jobs')]
 class DatabaseFailedJob extends Entity
 {
-    #[Column(type: 'varchar', length: 36, primaryKey: true)]
+    #[Column(primaryKey: true, length: 36, type: 'varchar')]
     public string $id;
 
-    #[Column(type: 'varchar', length: 255)]
+    #[Column(length: 255, type: 'varchar')]
     public string $queue;
 
     #[Column(type: 'text')]

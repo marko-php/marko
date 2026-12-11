@@ -35,8 +35,8 @@ class LpnFixtureRootComponent {}
     template: 'components/tabs.html',
     slot: 'content',
     handle: 'default',
-    sortOrder: 10,
     slots: ['tab.details', 'tab.reviews'],
+    sortOrder: 10,
 )]
 class LpnFixtureTabsComponent {}
 
@@ -64,8 +64,8 @@ class LpnFixtureNavComponent {}
     template: 'components/body.html',
     slot: 'main',
     handle: 'default',
-    sortOrder: 10,
     slots: ['body.sidebar', 'body.content'],
+    sortOrder: 10,
 )]
 class LpnFixtureBodyComponent {}
 
@@ -80,8 +80,8 @@ class LpnFixtureMainContentComponent {}
     template: 'components/tabs-deep.html',
     slot: 'content',
     handle: 'default',
-    sortOrder: 10,
     slots: ['tab.details'],
+    sortOrder: 10,
 )]
 class LpnFixtureDeepTabsComponent {}
 
@@ -89,8 +89,8 @@ class LpnFixtureDeepTabsComponent {}
     template: 'components/deep-details.html',
     slot: 'tab.details',
     handle: 'default',
-    sortOrder: 10,
     slots: ['detail.images', 'detail.description'],
+    sortOrder: 10,
 )]
 class LpnFixtureDeepDetailsComponent {}
 
@@ -114,8 +114,8 @@ class LpnFixtureDetailDescriptionComponent {}
     template: 'components/cycle-x.html',
     slot: 'content',
     handle: 'default',
-    sortOrder: 10,
     slots: ['cycle.y'],
+    sortOrder: 10,
 )]
 class LpnFixtureCycleXComponent {}
 
@@ -123,8 +123,8 @@ class LpnFixtureCycleXComponent {}
     template: 'components/cycle-y.html',
     slot: 'cycle.y',
     handle: 'default',
-    sortOrder: 10,
     slots: ['cycle.x'],
+    sortOrder: 10,
 )]
 class LpnFixtureCycleYComponent {}
 

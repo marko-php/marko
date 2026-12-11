@@ -43,7 +43,7 @@ class ExplicitTypeTestEntity extends Entity
     #[Column(type: 'text')]
     public string $content;
 
-    #[Column(type: 'decimal', length: 10)]
+    #[Column(length: 10, type: 'decimal')]
     public float $price;
 }
 

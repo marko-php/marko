@@ -88,7 +88,7 @@ class EncryptedUniqueEntity extends Entity
 }
 
 #[Table('bad_encrypted_index')]
-#[Index(name: 'idx_secret', columns: ['secret'])]
+#[Index(columns: ['secret'], name: 'idx_secret')]
 class EncryptedIndexedEntity extends Entity
 {
     #[Column(primaryKey: true, autoIncrement: true)]
@@ -113,7 +113,7 @@ class SchemaTypesEntity extends Entity
     #[Encrypted]
     public string $name = '';
 
-    #[Column(type: 'char', length: 26)]
+    #[Column(length: 26, type: 'char')]
     #[Cast(JsonCast::class)]
     public array $declared = [];
 

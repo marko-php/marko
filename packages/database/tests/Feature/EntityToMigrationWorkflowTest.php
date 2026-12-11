@@ -24,7 +24,7 @@ use Marko\Testing\Fake\FakeClock;
 // Test entities for the workflow tests
 
 #[Table('workflow_users')]
-#[Index(name: 'idx_email', columns: ['email'], unique: true)]
+#[Index(columns: ['email'], unique: true, name: 'idx_email')]
 class WorkflowUser extends Entity
 {
     #[Column(primaryKey: true, autoIncrement: true)]

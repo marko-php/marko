@@ -15,7 +15,7 @@ use Marko\Database\Entity\Entity;
 #[Table('sessions')]
 class DatabaseSession extends Entity
 {
-    #[Column(type: 'varchar', length: 128, primaryKey: true)]
+    #[Column(primaryKey: true, length: 128, type: 'varchar')]
     public string $id;
 
     #[Column(type: 'text')]

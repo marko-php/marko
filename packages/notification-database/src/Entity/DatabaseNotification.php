@@ -11,16 +11,16 @@ use Marko\Database\Entity\Entity;
 #[Table(name: 'notifications')]
 class DatabaseNotification extends Entity
 {
-    #[Column(type: 'varchar', length: 36, primaryKey: true)]
+    #[Column(primaryKey: true, length: 36, type: 'varchar')]
     public string $id;
 
-    #[Column(type: 'varchar', length: 255)]
+    #[Column(length: 255, type: 'varchar')]
     public string $type;
 
-    #[Column(type: 'varchar', length: 255)]
+    #[Column(length: 255, type: 'varchar')]
     public string $notifiableType;
 
-    #[Column(type: 'varchar', length: 255)]
+    #[Column(length: 255, type: 'varchar')]
     public string $notifiableId;
 
     #[Column(type: 'text')]

@@ -189,7 +189,7 @@ it('infers default from property initializer', function (): void {
 it('uses Column attribute name when specified', function (): void {
     $entity = new #[Table('test')] class () extends Entity
     {
-        #[Column(primaryKey: true, name: 'author')]
+        #[Column(name: 'author', primaryKey: true)]
         public int $userId;
 
         #[Column]
@@ -319,7 +319,7 @@ it('parses a union-typed property when an explicit column type is declared', fun
         #[Column(primaryKey: true, autoIncrement: true)]
         public ?int $id = null;
 
-        #[Column(type: 'varchar', length: 255)]
+        #[Column(length: 255, type: 'varchar')]
         public int|string $attachableId = 0;
     };
 

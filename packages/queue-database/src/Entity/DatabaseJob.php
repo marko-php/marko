@@ -17,10 +17,10 @@ use Marko\Database\Entity\Entity;
 #[Index(['queue', 'available_at'])]
 class DatabaseJob extends Entity
 {
-    #[Column(type: 'varchar', length: 36, primaryKey: true)]
+    #[Column(primaryKey: true, length: 36, type: 'varchar')]
     public string $id;
 
-    #[Column(type: 'varchar', length: 255, default: 'default')]
+    #[Column(length: 255, type: 'varchar', default: 'default')]
     public string $queue = 'default';
 
     #[Column(type: 'text')]
