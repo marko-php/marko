@@ -31,7 +31,7 @@ class UploadController
                 $request->files('photos'),
             ),
             'passport' => $request->file('documents.passport')?->clientFilename(),
-            'temp_paths' => self::tempPaths($request->files()),
+            'temp_paths' => $this->tempPaths($request->files()),
         ]);
     }
 
@@ -39,7 +39,7 @@ class UploadController
      * @param array<mixed> $files
      * @return list<string>
      */
-    private static function tempPaths(
+    private function tempPaths(
         array $files,
     ): array {
         $paths = [];

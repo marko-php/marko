@@ -83,7 +83,7 @@ class FakeNotificationSender implements NotificationSenderInterface
         if ($this->sentTo($notifiable, $notificationClass, $filter) === []) {
             throw AssertionFailedException::expectedContains(
                 'sent notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                $this->describe($notifiable, $notificationClass, $filter),
             );
         }
     }
@@ -103,14 +103,14 @@ class FakeNotificationSender implements NotificationSenderInterface
         if ($this->sentTo($notifiable, $notificationClass, $filter) !== []) {
             throw AssertionFailedException::unexpectedContains(
                 'sent notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                $this->describe($notifiable, $notificationClass, $filter),
             );
         }
 
         if ($this->queuedTo($notifiable, $notificationClass, $filter) !== []) {
             throw AssertionFailedException::unexpectedContains(
                 'queued notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                $this->describe($notifiable, $notificationClass, $filter),
             );
         }
     }
@@ -127,7 +127,7 @@ class FakeNotificationSender implements NotificationSenderInterface
         if ($this->queuedTo($notifiable, $notificationClass, $filter) === []) {
             throw AssertionFailedException::expectedContains(
                 'queued notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                $this->describe($notifiable, $notificationClass, $filter),
             );
         }
     }
@@ -223,7 +223,7 @@ class FakeNotificationSender implements NotificationSenderInterface
             && (string) $a->getNotifiableId() === (string) $b->getNotifiableId();
     }
 
-    private static function describe(
+    private function describe(
         NotifiableInterface $notifiable,
         string $notificationClass,
         ?callable $filter,

@@ -55,7 +55,7 @@ class RoadRunnerServerProcess
         private readonly string $basePath,
     ) {
         $this->host = self::DEFAULT_HOST;
-        $this->port = self::findFreePort($this->host);
+        $this->port = $this->findFreePort($this->host);
 
         $this->workDir = sys_get_temp_dir() . '/marko-roadrunner-e2e-' . bin2hex(random_bytes(8));
         mkdir($this->workDir, 0755, true);
@@ -187,7 +187,7 @@ class RoadRunnerServerProcess
     /**
      * @throws RuntimeException
      */
-    private static function findFreePort(
+    private function findFreePort(
         string $host,
     ): int {
         $socket = stream_socket_server("tcp://$host:0", $errno, $errstr);

@@ -182,8 +182,8 @@ class TestClient
         ?string $domain = null,
         bool $secure = false,
     ): static {
-        $domain = $domain === null ? null : self::normalizeDomain($domain);
-        $this->cookies[self::cookieKey($name, $domain, $path)] = new JarCookie(
+        $domain = $domain === null ? null : $this->normalizeDomain($domain);
+        $this->cookies[$this->cookieKey($name, $domain, $path)] = new JarCookie(
             name: $name,
             value: $value,
             domain: $domain,
@@ -308,9 +308,9 @@ class TestClient
         $this->evictExpiredCookies();
         $cookie = array_find(
             $this->cookiesFor(
-                self::requestHost($server),
+                $this->requestHost($server),
                 $request?->path() ?? '/',
-                self::isSecureRequest($server),
+                $this->isSecureRequest($server),
                 null,
             ),
             static fn (JarCookie $cookie): bool => $cookie->name === $name,
@@ -417,7 +417,7 @@ class TestClient
         ?string $clientFilename = null,
         ?string $clientMediaType = null,
     ): static {
-        $segments = self::uploadFieldSegments($field);
+        $segments = $this->uploadFieldSegments($field);
 
         if (
             !is_file($path)
@@ -670,7 +670,7 @@ class TestClient
         return $this->call(
             $method,
             $uri,
-            headers: [...self::jsonHeaders(), ...$headers],
+            headers: [...$this->jsonHeaders(), ...$headers],
             body: json_encode($data, JSON_THROW_ON_ERROR),
         );
     }
@@ -808,13 +808,13 @@ class TestClient
         }
 
         $server = [...$server, ...$this->headersNotOverridden($headers), ...$this->serverVariables];
-        $requestHost = self::requestHost($server);
+        $requestHost = $this->requestHost($server);
         $this->evictExpiredCookies();
         $cookies = $this->cookiesFor(
             $requestHost,
             $path,
-            self::isSecureRequest($server),
-            self::isCrossSiteRequest($server, $requestHost) ? $method : null,
+            $this->isSecureRequest($server),
+            $this->isCrossSiteRequest($server, $requestHost) ? $method : null,
         );
         $requestCookies = [];
 
@@ -875,7 +875,7 @@ class TestClient
      *
      * @param array<string, mixed> $server
      */
-    private static function requestHost(
+    private function requestHost(
         array $server,
     ): string {
         $host = (string) ($server['HTTP_HOST'] ?? $server['SERVER_NAME'] ?? 'localhost');
@@ -896,7 +896,7 @@ class TestClient
      *
      * @param array<string, mixed> $server
      */
-    private static function isCrossSiteRequest(
+    private function isCrossSiteRequest(
         array $server,
         string $host,
     ): bool {
@@ -923,7 +923,7 @@ class TestClient
     /**
      * @param array<string, mixed> $server
      */
-    private static function isSecureRequest(
+    private function isSecureRequest(
         array $server,
     ): bool {
         $https = $server['HTTPS'] ?? '';
@@ -967,10 +967,10 @@ class TestClient
         }
 
         $now = $this->now();
-        $host = self::requestHost(['HTTP_HOST' => $request->server('HTTP_HOST') ?? 'localhost']);
+        $host = $this->requestHost(['HTTP_HOST' => $request->server('HTTP_HOST') ?? 'localhost']);
 
         foreach ($cookies as $cookie) {
-            $domain = $cookie->domain() === null ? '' : self::normalizeDomain($cookie->domain());
+            $domain = $cookie->domain() === null ? '' : $this->normalizeDomain($cookie->domain());
 
             // RFC 6265 §5.3 step 5: a Domain that is a public suffix is ignored, unless it is
             // the request host itself, which makes the cookie host-only.
@@ -997,11 +997,11 @@ class TestClient
 
             $path = (string) $cookie->path();
             $path = str_starts_with($path, '/') ? $path : JarCookie::defaultPath($request->path());
-            $key = self::cookieKey($cookie->name(), $domain, $path);
+            $key = $this->cookieKey($cookie->name(), $domain, $path);
 
-            unset($this->cookies[self::cookieKey($cookie->name(), null, $path)]);
+            unset($this->cookies[$this->cookieKey($cookie->name(), null, $path)]);
 
-            $expiresAt = self::expiresAt($cookie, $now);
+            $expiresAt = $this->expiresAt($cookie, $now);
 
             if (
                 $expiresAt !== null
@@ -1043,7 +1043,7 @@ class TestClient
         );
     }
 
-    private static function cookieKey(
+    private function cookieKey(
         string $name,
         ?string $domain,
         string $path,
@@ -1051,7 +1051,7 @@ class TestClient
         return implode("\n", [$name, $domain ?? '*', $path]);
     }
 
-    private static function normalizeDomain(
+    private function normalizeDomain(
         string $domain,
     ): string {
         return strtolower(ltrim($domain, '.'));
@@ -1078,7 +1078,7 @@ class TestClient
      * When a cookie the response sets expires, as a Unix timestamp: Max-Age counted from $now wins
      * over Expires (RFC 6265 §5.3 step 3); null for a session cookie (no expiry, or Expires 0).
      */
-    private static function expiresAt(
+    private function expiresAt(
         Cookie $cookie,
         int $now,
     ): ?int {
@@ -1106,7 +1106,7 @@ class TestClient
      * @return non-empty-list<string>
      * @throws TestClientException
      */
-    private static function uploadFieldSegments(
+    private function uploadFieldSegments(
         string $field,
     ): array {
         if (preg_match('/^([^\[\]]+)((?:\[[^\[\]]*])*)$/', $field, $matches) !== 1) {
@@ -1181,7 +1181,7 @@ class TestClient
     /**
      * @return array<string, string>
      */
-    private static function jsonHeaders(): array
+    private function jsonHeaders(): array
     {
         return [
             'Content-Type' => 'application/json',

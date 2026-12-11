@@ -33,13 +33,13 @@ readonly class WebhookPayload
             throw InvalidWebhookPayloadException::emptyId();
         }
 
-        $this->id = $id ?? self::uuid();
+        $this->id = $id ?? $this->uuid();
     }
 
     /**
      * @throws RandomException
      */
-    private static function uuid(): string
+    private function uuid(): string
     {
         $bytes = random_bytes(16);
         $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);

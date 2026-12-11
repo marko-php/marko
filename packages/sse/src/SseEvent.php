@@ -21,14 +21,14 @@ readonly class SseEvent
     ) {
         if (
             $this->event !== null
-            && self::containsForbiddenCharacter($this->event)
+            && $this->containsForbiddenCharacter($this->event)
         ) {
             throw SseException::invalidField('event', $this->event);
         }
 
         if (
             is_string($this->id)
-            && self::containsForbiddenCharacter($this->id)
+            && $this->containsForbiddenCharacter($this->id)
         ) {
             throw SseException::invalidField('id', $this->id);
         }
@@ -37,7 +37,7 @@ readonly class SseEvent
     /**
      * CR and LF end an SSE field line; a NUL in `id` makes browsers ignore the field.
      */
-    private static function containsForbiddenCharacter(
+    private function containsForbiddenCharacter(
         string $value,
     ): bool {
         return strpbrk($value, "\r\n\0") !== false;

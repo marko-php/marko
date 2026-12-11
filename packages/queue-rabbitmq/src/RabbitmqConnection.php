@@ -37,7 +37,7 @@ class RabbitmqConnection
         if (
             $user === 'guest'
             && $password === 'guest'
-            && !self::isLoopbackHost($host)
+            && !$this->isLoopbackHost($host)
         ) {
             throw RabbitmqException::defaultCredentialsOnRemoteHost($host);
         }
@@ -46,7 +46,7 @@ class RabbitmqConnection
     /**
      * Whether the host names this machine: localhost, an address in 127.0.0.0/8, or ::1.
      */
-    private static function isLoopbackHost(
+    private function isLoopbackHost(
         string $host,
     ): bool {
         $host = strtolower(trim($host, '[]'));
