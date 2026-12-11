@@ -391,15 +391,13 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         $grouped = [];
         foreach ($rows as $row) {
             $constraintName = $row['constraint_name'];
-            if (!isset($grouped[$constraintName])) {
-                $grouped[$constraintName] = [
-                    'columns' => [],
-                    'referenced_columns' => [],
-                    'referenced_table' => $row['referenced_table'],
-                    'delete_rule' => self::FOREIGN_KEY_RULES[$row['delete_type']],
-                    'update_rule' => self::FOREIGN_KEY_RULES[$row['update_type']],
-                ];
-            }
+            $grouped[$constraintName] ??= [
+                'columns' => [],
+                'referenced_columns' => [],
+                'referenced_table' => $row['referenced_table'],
+                'delete_rule' => self::FOREIGN_KEY_RULES[$row['delete_type']],
+                'update_rule' => self::FOREIGN_KEY_RULES[$row['update_type']],
+            ];
             $grouped[$constraintName]['columns'][] = $row['column_name'];
             $grouped[$constraintName]['referenced_columns'][] = $row['referenced_column'];
         }

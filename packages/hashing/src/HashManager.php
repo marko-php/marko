@@ -56,9 +56,7 @@ class HashManager
     ): HasherInterface {
         $name ??= $this->config->defaultHasher();
 
-        if (!isset($this->hashers[$name])) {
-            $this->hashers[$name] = $this->factory->make($name);
-        }
+        $this->hashers[$name] ??= $this->factory->make($name);
 
         return $this->hashers[$name];
     }

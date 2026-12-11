@@ -165,9 +165,7 @@ class Translator implements TranslatorInterface
     ): array {
         $cacheKey = $namespace !== null ? "$namespace::$locale.$group" : "$locale.$group";
 
-        if (!isset($this->loaded[$cacheKey])) {
-            $this->loaded[$cacheKey] = $this->loader->load($locale, $group, $namespace);
-        }
+        $this->loaded[$cacheKey] ??= $this->loader->load($locale, $group, $namespace);
 
         return $this->loaded[$cacheKey];
     }

@@ -84,8 +84,6 @@ class PcntlProcessControl implements ProcessControlInterface
 
     private function enableAsyncSignals(): void
     {
-        if ($this->previousAsyncSignals === null) {
-            $this->previousAsyncSignals = pcntl_async_signals(true);
-        }
+        $this->previousAsyncSignals ??= pcntl_async_signals(true);
     }
 }

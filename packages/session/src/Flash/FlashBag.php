@@ -29,9 +29,7 @@ class FlashBag
         string $type,
         string $message,
     ): void {
-        if (!isset($this->messages[$type])) {
-            $this->messages[$type] = [];
-        }
+        $this->messages[$type] ??= [];
 
         $this->messages[$type][] = $message;
         $this->syncToSession();

@@ -59,9 +59,7 @@ class PluginRegistry
             }
         }
 
-        if (!isset($this->plugins[$targetClass])) {
-            $this->plugins[$targetClass] = [];
-        }
+        $this->plugins[$targetClass] ??= [];
 
         foreach ($this->plugins[$targetClass] as $existing) {
             foreach ($plugin->beforeMethods as $targetMethod => $entry) {

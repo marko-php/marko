@@ -107,9 +107,7 @@ class PermissionRepository extends Repository implements PermissionRepositoryInt
             foreach ($registry->all() as $registered) {
                 $permission = $permissions[$registered->key] ?? null;
 
-                if ($permission === null) {
-                    $permission = $this->caseVariantOf($registered->key, $permissions);
-                }
+                $permission ??= $this->caseVariantOf($registered->key, $permissions);
 
                 if (
                     $permission !== null

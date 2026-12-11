@@ -143,9 +143,7 @@ class EntityCollection implements Countable, IteratorAggregate
         $groups = [];
         foreach ($this->entities as $entity) {
             $key = (string) $entity->$property;
-            if (!isset($groups[$key])) {
-                $groups[$key] = [];
-            }
+            $groups[$key] ??= [];
 
             $groups[$key][] = $entity;
         }
