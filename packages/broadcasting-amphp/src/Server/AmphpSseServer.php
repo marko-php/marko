@@ -54,6 +54,8 @@ class AmphpSseServer
 
     /**
      * stream_select() is limited to FD_SETSIZE (1024) descriptors, minus a few for listeners and pub/sub.
+     * On PHP 8.6 Revolt uses stream_select() only on Windows or when REVOLT_DRIVER selects
+     * StreamSelectDriver; the poll driver has no such limit.
      */
     public const int STREAM_SELECT_LIMIT = 1000;
 
@@ -156,9 +158,24 @@ class AmphpSseServer
 
         if ($maxConnections < $config->maxConnections) {
             $this->logger->warning(sprintf(
-                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from %d to %d. Install ext-ev, ext-uv or ext-event for more connections.',
+                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from %d to %d. Unset REVOLT_DRIVER if it is set; otherwise install ext-uv, ext-ev or ext-event for more connections.',
                 $config->maxConnections,
                 $maxConnections,
+            ));
+        }
+
+        $socketLimit = $this->socketLimit();
+        $openFileLimit = $this->openFileLimit();
+
+        if (
+            $openFileLimit !== null
+            && $socketLimit >= $openFileLimit
+        ) {
+            $this->logger->warning(sprintf(
+                'max_connections needs %d sockets, but this process may open only %d files (ulimit -n): connections beyond that limit will fail. Raise the open-file limit above %d or lower broadcasting-amphp.max_connections.',
+                $socketLimit,
+                $openFileLimit,
+                $socketLimit,
             ));
         }
 
@@ -229,7 +246,9 @@ class AmphpSseServer
 
     /**
      * Open streams this process accepts. stream_select() aborts the whole loop past FD_SETSIZE, so
-     * without ev/uv/event the limit is capped to leave room for the socket headroom below it.
+     * when the loop uses it the limit is capped to leave room for the socket headroom below it. On
+     * PHP 8.6 that is only on Windows or when REVOLT_DRIVER selects StreamSelectDriver; the poll
+     * driver has no such limit.
      */
     protected function maxConnections(): int
     {
@@ -250,6 +269,21 @@ class AmphpSseServer
     protected function socketLimit(): int
     {
         return $this->maxConnections() + self::SOCKET_HEADROOM;
+    }
+
+    /**
+     * Soft limit on files this process may open (ulimit -n), or null when it cannot be read: no
+     * ext-posix (Windows) or no limit set.
+     */
+    protected function openFileLimit(): ?int
+    {
+        if (!function_exists('posix_getrlimit')) {
+            return null;
+        }
+
+        $soft = posix_getrlimit(POSIX_RLIMIT_NOFILE)[0] ?? null;
+
+        return is_int($soft) ? $soft : null;
     }
 
     /**

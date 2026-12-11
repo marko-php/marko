@@ -81,4 +81,14 @@ class SearchException extends MarkoException
             suggestion: 'Narrow the search with a more specific query or filters, or raise search.max_offset in config/search.php',
         );
     }
+
+    public static function invalidMaxPerPage(
+        int $value,
+    ): self {
+        return new self(
+            message: "search.max_per_page must be a positive integer, got $value",
+            context: 'While reading search.max_per_page from the search config',
+            suggestion: 'Set max_per_page to 1 or more in config/search.php',
+        );
+    }
 }

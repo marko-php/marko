@@ -43,7 +43,7 @@ readonly class ReadLogEntriesTool implements ToolHandlerInterface
         array $arguments,
     ): array {
         $requested = isset($arguments['count']) ? (int) $arguments['count'] : self::DEFAULT_COUNT;
-        $count = max(1, min(self::MAX_COUNT, $requested));
+        $count = clamp($requested, 1, self::MAX_COUNT);
 
         try {
             $entries = $this->reader->readLast($count);

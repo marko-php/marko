@@ -172,7 +172,7 @@ An `In` filter with an empty list matches no rows. The `Like` filter's value is 
 
 The search query is matched literally: `%`, `_` and the escape character `!` are escaped (with `ESCAPE '!'`, which every supported database spells the same way), so searching for `100%` finds rows containing `100%` rather than every row.
 
-The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-page count is clamped to between 1 and `max_per_page`, and `SearchResult::$perPage` reports the clamped value.
+The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-page count is clamped to between 1 and `max_per_page`, and `SearchResult::$perPage` reports the clamped value. `search.max_per_page` must be 1 or more; if it is lower, `SearchConfig::maxPerPage()` and `clampPerPage()` throw `SearchException`.
 
 A page whose row offset, `(page - 1) * perPage`, is greater than `max_offset` (default 10000) throws `SearchException::pageBeyondMaxOffset()` before any SQL runs, because deep pages force the database to scan and discard every row before the page. Narrow the search with a more specific query or filters, or raise `max_offset`.
 
@@ -183,6 +183,7 @@ A page whose row offset, `(page - 1) * perPage`, is greater than `max_offset` (d
 ```php
 return [
     // DatabaseSearchDriver clamps SearchCriteria::$perPage to between 1 and this value.
+    // Must be 1 or more; a lower value throws SearchException.
     'max_per_page' => 100,
 
     // The largest row offset ((page - 1) * perPage) a search may request.
@@ -260,9 +261,9 @@ public function getSelectableFields(): array;   // SelectableInterface
 ```php
 use Marko\Search\Config\SearchConfig;
 
-public function maxPerPage(): int;                 // search.max_per_page
+public function maxPerPage(): int;                 // search.max_per_page; throws SearchException if below 1
 public function maxOffset(): int;                  // search.max_offset
-public function clampPerPage(int $requested): int; // between 1 and maxPerPage()
+public function clampPerPage(int $requested): int; // between 1 and maxPerPage(); throws SearchException if maxPerPage() is below 1
 ```
 
 ### SearchCriteria
@@ -355,4 +356,4 @@ The driver uses `LIKE`, so searchable fields must be text columns; PostgreSQL ha
 
 | Exception | Description |
 |-----------|-------------|
-| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, and a page beyond `search.max_offset` (`pageBeyondMaxOffset()`) |
+| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, a page beyond `search.max_offset` (`pageBeyondMaxOffset()`), and a `search.max_per_page` below 1 (`invalidMaxPerPage()`) |

@@ -151,6 +151,12 @@ describe('broadcasting-amphp module', function (): void {
         expect($composer['require']['amphp/http-server'])->toBe('^3.4.4');
     });
 
+    it('requires revolt/event-loop ^1.1 so PHP 8.6 uses the poll driver', function (): void {
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['require']['revolt/event-loop'])->toBe('^1.1');
+    });
+
     it('has a valid composer.json requiring broadcasting, amphp, pubsub and http-server', function (): void {
         $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
 

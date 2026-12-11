@@ -96,7 +96,7 @@ public function list(
 }
 ```
 
-`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys.
+`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys. `pagination.max_per_page` must be 1 or more. If it is lower, `maxPerPage()` and `clampPerPage()` throw `PaginationException`.
 
 ## Customization
 
@@ -160,8 +160,8 @@ public static function decode(string $encoded): static;
 
 ```php
 public function perPage(): int;
-public function maxPerPage(): int;
-public function clampPerPage(int $requested): int;
+public function maxPerPage(): int; // throws PaginationException if pagination.max_per_page is below 1
+public function clampPerPage(int $requested): int; // throws PaginationException if pagination.max_per_page is below 1
 ```
 
 ### PaginationException
@@ -172,4 +172,5 @@ Thrown when invalid values are provided. Extends [`MarkoException`](/docs/packag
 |---|---|
 | `invalidPage(int $page)` | Page number less than 1 |
 | `invalidPerPage(int $perPage)` | Per-page value less than 1 |
+| `invalidMaxPerPage(int $value)` | `pagination.max_per_page` less than 1 |
 | `invalidCursor(string $encoded)` | Cursor string that cannot be base64/JSON decoded |

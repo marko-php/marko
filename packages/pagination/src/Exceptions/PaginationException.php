@@ -28,6 +28,16 @@ class PaginationException extends MarkoException
         );
     }
 
+    public static function invalidMaxPerPage(
+        int $value,
+    ): self {
+        return new self(
+            message: "pagination.max_per_page must be a positive integer, got $value",
+            context: 'While reading pagination.max_per_page from the pagination config',
+            suggestion: 'Set max_per_page to 1 or more in config/pagination.php',
+        );
+    }
+
     public static function invalidCursor(
         string $encoded,
     ): self {

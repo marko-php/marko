@@ -15,9 +15,10 @@ use Marko\Broadcasting\Amphp\Driver\AmphpBroadcaster;
 use Marko\Broadcasting\Amphp\Server\AmphpSseServer;
 use Marko\Broadcasting\Amphp\Tests\Support\InMemoryPubSub;
 use Marko\Broadcasting\Amphp\Tests\Support\SseTestClient;
+use Marko\Broadcasting\Amphp\Tests\Support\StreamSelectServerProbe;
 use Marko\Clock\SystemClock;
+use Marko\Log\LogLevel;
 use Marko\Testing\Fake\FakeLogger;
-use Revolt\EventLoop;
 use Revolt\EventLoop\Driver\StreamSelectDriver;
 
 class LimitedSseServer extends AmphpSseServer
@@ -29,12 +30,13 @@ class LimitedSseServer extends AmphpSseServer
         FakeLogger $logger,
         SystemClock $clock,
         private readonly ?int $socketLimitOverride = null,
+        private readonly int|false|null $openFileLimitOverride = false,
     ) {
         parent::__construct($amphpBroadcastingConfig, $subscriber, $amphpSignature, $logger, $clock);
     }
 
     /**
-     * @return array{streams: int, sockets: int, perIp: ?int}
+     * @return array{streams: int, sockets: int, perIp: ?int, openFiles: ?int}
      */
     public function limits(): array
     {
@@ -42,6 +44,7 @@ class LimitedSseServer extends AmphpSseServer
             'streams' => $this->maxConnections(),
             'sockets' => $this->socketLimit(),
             'perIp' => $this->perIpSocketLimit(),
+            'openFiles' => $this->openFileLimit(),
         ];
     }
 
@@ -49,15 +52,24 @@ class LimitedSseServer extends AmphpSseServer
     {
         return $this->socketLimitOverride ?? parent::socketLimit();
     }
+
+    protected function openFileLimit(): ?int
+    {
+        return $this->openFileLimitOverride === false
+            ? parent::openFileLimit()
+            : $this->openFileLimitOverride;
+    }
 }
 
 /**
  * @param array<string, mixed> $overrides AmphpBroadcastingConfig constructor arguments
- * @return array{server: LimitedSseServer, broadcaster: AmphpBroadcaster, port: int}
+ * @param int|false|null $openFileLimit false reads the process limit; null means it cannot be read
+ * @return array{server: LimitedSseServer, broadcaster: AmphpBroadcaster, port: int, logger: FakeLogger}
  */
 function startLimitedSseServer(
     array $overrides = [],
     ?int $socketLimit = null,
+    int|false|null $openFileLimit = false,
 ): array {
     $config = new AmphpBroadcastingConfig(...[
         'host' => '127.0.0.1',
@@ -70,13 +82,15 @@ function startLimitedSseServer(
     ]);
     $pubSub = new InMemoryPubSub();
     $clock = new SystemClock();
+    $logger = new FakeLogger();
     $server = new LimitedSseServer(
         $config,
         $pubSub,
         new AmphpSignature($config, $clock),
-        new FakeLogger(),
+        $logger,
         $clock,
         $socketLimit,
+        $openFileLimit,
     );
     $server->start();
 
@@ -84,6 +98,7 @@ function startLimitedSseServer(
         'server' => $server,
         'broadcaster' => new AmphpBroadcaster($pubSub, $config, $clock),
         'port' => (int) $server->port(),
+        'logger' => $logger,
     ];
 }
 
@@ -169,22 +184,60 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it(
-        'keeps the socket limit at or below the stream_select limit when the loop uses stream_select',
+        'keeps the socket limit at or below the stream_select limit when REVOLT_DRIVER selects StreamSelectDriver',
         function (): void {
-            if (!EventLoop::getDriver() instanceof StreamSelectDriver) {
-                $this->markTestSkipped(
-                    'An ev/uv/event loop driver is installed, so stream_select() limits do not apply.',
-                );
-            }
+            $probe = StreamSelectServerProbe::run();
 
-            $this->sse = startLimitedSseServer(['maxConnections' => 5000]);
-            $limits = $this->sse['server']->limits();
-
-            expect($limits['sockets'])->toBeLessThanOrEqual(AmphpSseServer::STREAM_SELECT_LIMIT)
-                ->and($limits['streams'])
-                ->toBeLessThanOrEqual($limits['sockets'] - AmphpSseServer::SOCKET_HEADROOM);
+            expect($probe['driver'])->toBe(StreamSelectDriver::class)
+                ->and($probe['sockets'])->toBeLessThanOrEqual(AmphpSseServer::STREAM_SELECT_LIMIT)
+                ->and($probe['streams'])
+                ->toBeLessThanOrEqual($probe['sockets'] - AmphpSseServer::SOCKET_HEADROOM);
         },
     );
+
+    it('reads the soft open-file limit of the process', function (): void {
+        if (!function_exists('posix_getrlimit')) {
+            $this->markTestSkipped('ext-posix is not loaded, so the open-file limit cannot be read.');
+        }
+
+        $soft = posix_getrlimit(POSIX_RLIMIT_NOFILE)[0];
+
+        if (!is_int($soft)) {
+            $this->markTestSkipped('The soft open-file limit is unlimited.');
+        }
+
+        $this->sse = startLimitedSseServer();
+
+        expect($this->sse['server']->limits()['openFiles'])->toBe($soft);
+    });
+
+    it(
+        'warns about the open-file limit only when the socket limit reaches it',
+        function (?int $openFileLimit, bool $warns): void {
+            $this->sse = startLimitedSseServer(socketLimit: 1000, openFileLimit: $openFileLimit);
+            $warnings = array_filter(
+                array_column($this->sse['logger']->entriesForLevel(LogLevel::Warning), 'message'),
+                fn (string $message): bool => str_contains($message, 'open-file')
+                    || str_contains($message, 'ulimit'),
+            );
+
+            expect(array_values($warnings))->toBe(
+                $warns
+                    ? [sprintf(
+                        'max_connections needs %d sockets, but this process may open only %d files (ulimit -n): connections beyond that limit will fail. Raise the open-file limit above %d or lower broadcasting-amphp.max_connections.',
+                        1000,
+                        $openFileLimit,
+                        1000,
+                    )]
+                    : [],
+            );
+        },
+    )->with([
+        'far below the socket limit' => [10, true],
+        'equal to the socket limit' => [1000, true],
+        'one above the socket limit' => [1001, false],
+        'unreadable' => [null, false],
+    ]);
 
     it('applies a per-IP socket limit when no trusted proxies are configured', function (): void {
         $this->sse = startLimitedSseServer(['maxConnectionsPerIp' => 5]);
