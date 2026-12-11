@@ -50,14 +50,14 @@ function createTestRequestCollector(
     };
 }
 
-describe('PrettyHtmlFormatter', function () {
-    it('implements FormatterInterface', function () {
+describe('PrettyHtmlFormatter', function (): void {
+    it('implements FormatterInterface', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
 
         expect($formatter)->toBeInstanceOf(FormatterInterface::class);
     });
 
-    it('formats ErrorReport to HTML', function () {
+    it('formats ErrorReport to HTML', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -67,7 +67,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain('</html>');
     });
 
-    it('includes exception message', function () {
+    it('includes exception message', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $exception = createTestException('Something went wrong');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -77,7 +77,7 @@ describe('PrettyHtmlFormatter', function () {
         expect($output)->toContain('Something went wrong');
     });
 
-    it('includes file and line number', function () {
+    it('includes file and line number', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -87,7 +87,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain((string) $report->line);
     });
 
-    it('includes code snippet', function () {
+    it('includes code snippet', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -98,7 +98,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain('</code>');
     });
 
-    it('embeds CSS in HTML output', function () {
+    it('embeds CSS in HTML output', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -108,7 +108,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain('</style>');
     });
 
-    it('produces valid HTML document', function () {
+    it('produces valid HTML document', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -124,7 +124,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain('<meta charset="UTF-8">');
     });
 
-    it('includes dark mode CSS via media query', function () {
+    it('includes dark mode CSS via media query', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -133,7 +133,7 @@ describe('PrettyHtmlFormatter', function () {
         expect($output)->toContain('@media (prefers-color-scheme: dark)');
     });
 
-    it('includes light mode as default', function () {
+    it('includes light mode as default', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -145,7 +145,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toMatch('/\.message\s*\{[^}]*color:\s*#333/');
     });
 
-    it('uses prefers-color-scheme media query', function () {
+    it('uses prefers-color-scheme media query', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -156,7 +156,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->not->toContain('prefers-color-scheme: light'); // Light is the default, not a media query
     });
 
-    it('syntax highlighting colors work in both modes', function () {
+    it('syntax highlighting colors work in both modes', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -173,7 +173,7 @@ describe('PrettyHtmlFormatter', function () {
             ->and($output)->toContain('.string { color: #ce9178; }');
     });
 
-    it('has responsive layout for mobile', function () {
+    it('has responsive layout for mobile', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -187,8 +187,8 @@ describe('PrettyHtmlFormatter', function () {
     });
 });
 
-describe('PrettyHtmlFormatter Environment Handling', function () {
-    it('shows full details in development mode', function () {
+describe('PrettyHtmlFormatter Environment Handling', function (): void {
+    it('shows full details in development mode', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'development']),
         );
@@ -203,7 +203,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->toContain('<code');
     });
 
-    it('shows generic message in production mode', function () {
+    it('shows generic message in production mode', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'production']),
         );
@@ -217,7 +217,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->not->toContain('secret123');
     });
 
-    it('hides stack trace in production', function () {
+    it('hides stack trace in production', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'production']),
         );
@@ -229,7 +229,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->not->toContain('stack-frame');
     });
 
-    it('hides request data in production', function () {
+    it('hides request data in production', function (): void {
         $collector = createTestRequestCollector([
             'method' => 'POST',
             'uri' => '/api/users/123',
@@ -253,7 +253,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->not->toContain('request-data');
     });
 
-    it('respects environment configuration', function () {
+    it('respects environment configuration', function (): void {
         $devFormatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'development']),
         );
@@ -276,7 +276,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($prodOutput)->not->toContain('stack-trace');
     });
 
-    it('treats an unset environment as production', function () {
+    it('treats an unset environment as production', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment([]),
         );
@@ -292,7 +292,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->not->toContain('Secret detail');
     });
 
-    it('treats non-development environments such as staging as production', function () {
+    it('treats non-development environments such as staging as production', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'staging']),
         );
@@ -308,7 +308,7 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
             ->and($output)->not->toContain('Secret detail');
     });
 
-    it('shows details for every development name AppEnvironment accepts', function (string $name) {
+    it('shows details for every development name AppEnvironment accepts', function (string $name): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['MARKO_ENV' => $name]),
         );
@@ -322,8 +322,8 @@ describe('PrettyHtmlFormatter Environment Handling', function () {
     })->with(['development', 'dev', 'local', 'LOCAL']);
 });
 
-describe('PrettyHtmlFormatter Stack Trace', function () {
-    it('formats stack trace entries', function () {
+describe('PrettyHtmlFormatter Stack Trace', function (): void {
+    it('formats stack trace entries', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -333,7 +333,7 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
             ->and($output)->toContain('stack-frame');
     });
 
-    it('shows file and line for each frame', function () {
+    it('shows file and line for each frame', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -345,7 +345,7 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
             ->and($output)->toContain(__FILE__);
     });
 
-    it('highlights code at each frame', function () {
+    it('highlights code at each frame', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -356,7 +356,7 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
             ->and($output)->toContain('<code');
     });
 
-    it('shows function/method name', function () {
+    it('shows function/method name', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $report = createTestErrorReport();
 
@@ -367,7 +367,7 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
             ->and($output)->toContain('createTestException');
     });
 
-    it('handles previous exceptions', function () {
+    it('handles previous exceptions', function (): void {
         $formatter = new PrettyHtmlFormatter(environment: new AppEnvironment(['APP_ENV' => 'development']));
         $previous = new Exception('Original database error');
         $exception = new Exception('Failed to save user', 0, $previous);
@@ -380,7 +380,7 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
             ->and($output)->toContain('Original database error');
     });
 
-    it('limits context lines per frame', function () {
+    it('limits context lines per frame', function (): void {
         $formatter = new PrettyHtmlFormatter(
             environment: new AppEnvironment(['APP_ENV' => 'development']),
             contextLines: 2,
@@ -396,8 +396,8 @@ describe('PrettyHtmlFormatter Stack Trace', function () {
     });
 });
 
-describe('PrettyHtmlFormatter Request Display', function () {
-    it('displays request method and URI', function () {
+describe('PrettyHtmlFormatter Request Display', function (): void {
+    it('displays request method and URI', function (): void {
         $collector = createTestRequestCollector([
             'method' => 'POST',
             'uri' => '/api/users/123',
@@ -415,7 +415,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('/api/users/123');
     });
 
-    it('displays request headers', function () {
+    it('displays request headers', function (): void {
         $collector = createTestRequestCollector([
             'headers' => [
                 'Content-Type' => 'application/json',
@@ -437,7 +437,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('text/html');
     });
 
-    it('displays query parameters', function () {
+    it('displays query parameters', function (): void {
         $collector = createTestRequestCollector([
             'query' => [
                 'page' => '2',
@@ -459,7 +459,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('name');
     });
 
-    it('displays POST data', function () {
+    it('displays POST data', function (): void {
         $collector = createTestRequestCollector([
             'post' => [
                 'username' => 'john_doe',
@@ -481,7 +481,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('john@example.com');
     });
 
-    it('displays PHP version', function () {
+    it('displays PHP version', function (): void {
         $collector = createTestRequestCollector([
             'server' => [
                 'php_version' => '8.5.1',
@@ -502,7 +502,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('8.5.1');
     });
 
-    it('displays server information', function () {
+    it('displays server information', function (): void {
         $collector = createTestRequestCollector([
             'server' => [
                 'php_version' => '8.5.0',
@@ -525,7 +525,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('api.example.com');
     });
 
-    it('formats data in readable sections', function () {
+    it('formats data in readable sections', function (): void {
         $collector = createTestRequestCollector([
             'method' => 'POST',
             'uri' => '/api/data',
@@ -553,7 +553,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->toContain('<table class="data-table">');
     });
 
-    it('renders nested request data as JSON instead of casting arrays to string', function () {
+    it('renders nested request data as JSON instead of casting arrays to string', function (): void {
         $collector = createTestRequestCollector([
             'query' => ['filter' => ['status' => 'active', 'tags' => ['a', 'b']]],
         ]);
@@ -572,7 +572,7 @@ describe('PrettyHtmlFormatter Request Display', function () {
             ->and($output)->not->toContain('<td>Array</td>');
     });
 
-    it('renders list-style request data from a real collector without crashing', function () {
+    it('renders list-style request data from a real collector without crashing', function (): void {
         $collector = new RequestDataCollector(
             server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/?0=x&ids[]=1&ids[]=2'],
             get: [0 => 'x', 'ids' => [1, 2]],

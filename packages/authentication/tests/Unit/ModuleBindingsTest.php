@@ -95,7 +95,7 @@ function authManagerContainer(): Container
     return $container;
 }
 
-it('has enabled set to true', function () {
+it('has enabled set to true', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
@@ -105,7 +105,7 @@ it('has enabled set to true', function () {
     expect($config)->toBeArray();
 });
 
-it('has bindings array', function () {
+it('has bindings array', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
@@ -113,7 +113,7 @@ it('has bindings array', function () {
         ->and($config['bindings'])->toBeArray();
 });
 
-it('binds PasswordHasherInterface with a factory', function () {
+it('binds PasswordHasherInterface with a factory', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
@@ -121,7 +121,7 @@ it('binds PasswordHasherInterface with a factory', function () {
         ->and($config['bindings'][PasswordHasherInterface::class])->toBeInstanceOf(Closure::class);
 });
 
-it('binds GuardInterface with factory', function () {
+it('binds GuardInterface with factory', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
@@ -129,7 +129,7 @@ it('binds GuardInterface with factory', function () {
         ->and($config['bindings'][GuardInterface::class])->toBeInstanceOf(Closure::class);
 });
 
-it('creates password hasher with config cost', function () {
+it('creates password hasher with config cost', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
     $binding = $config['bindings'][PasswordHasherInterface::class];
@@ -151,7 +151,7 @@ it('creates password hasher with config cost', function () {
         ->and($result)->toBeInstanceOf(PasswordHasherInterface::class);
 });
 
-it('creates the bcrypt password hasher when marko/hashing is not loaded', function () {
+it('creates the bcrypt password hasher when marko/hashing is not loaded', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $binding = $config['bindings'][PasswordHasherInterface::class];
 
@@ -171,7 +171,7 @@ it('creates the bcrypt password hasher when marko/hashing is not loaded', functi
     expect($binding($container))->toBeInstanceOf(BcryptPasswordHasher::class);
 });
 
-it('delegates password hashing to marko/hashing when that module is loaded', function () {
+it('delegates password hashing to marko/hashing when that module is loaded', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $binding = $config['bindings'][PasswordHasherInterface::class];
 
@@ -193,14 +193,14 @@ it('delegates password hashing to marko/hashing when that module is loaded', fun
     expect($binding($container))->toBe($hashingHasher);
 });
 
-it('declares only the lifetimeMinutes argument for RememberTokenManager', function () {
+it('declares only the lifetimeMinutes argument for RememberTokenManager', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(RememberTokenManager::class)
         ->and(array_keys($config['arguments'][RememberTokenManager::class]))->toBe(['lifetimeMinutes']);
 });
 
-it('builds RememberTokenManager with the configured remember lifetime', function () {
+it('builds RememberTokenManager with the configured remember lifetime', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     $authConfig = $this->createStub(AuthConfig::class);
@@ -223,7 +223,7 @@ it('builds RememberTokenManager with the configured remember lifetime', function
     expect($manager->isExpired($createdAt))->toBeTrue();
 });
 
-it('creates guard via AuthManager', function () {
+it('creates guard via AuthManager', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
     $binding = $config['bindings'][GuardInterface::class];
@@ -246,7 +246,7 @@ it('creates guard via AuthManager', function () {
     expect($result)->toBeInstanceOf(GuardInterface::class);
 });
 
-it('registers AuthManager as singleton', function () {
+it('registers AuthManager as singleton', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
@@ -254,27 +254,27 @@ it('registers AuthManager as singleton', function () {
         ->and($config['singletons'])->toContain(AuthManager::class);
 });
 
-it('registers GuardInterface as singleton', function () {
+it('registers GuardInterface as singleton', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
     expect($config['singletons'])->toContain(GuardInterface::class);
 });
 
-it('registers the guard driver registry as a singleton', function () {
+it('registers the guard driver registry as a singleton', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
     $config = require $modulePath;
 
     expect($config['singletons'])->toContain(GuardDriverRegistry::class);
 });
 
-it('binds the password reset broker', function () {
+it('binds the password reset broker', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'][PasswordResetBrokerInterface::class])->toBe(PasswordResetBroker::class);
 });
 
-it('uses the cache token repository when marko/authentication-database is not loaded', function () {
+it('uses the cache token repository when marko/authentication-database is not loaded', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $binding = $config['bindings'][PasswordResetTokenRepositoryInterface::class];
 
@@ -293,7 +293,7 @@ it('uses the cache token repository when marko/authentication-database is not lo
     expect($binding($container))->toBe($cacheRepository);
 });
 
-it('uses the database token repository when marko/authentication-database is loaded', function () {
+it('uses the database token repository when marko/authentication-database is loaded', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $binding = $config['bindings'][PasswordResetTokenRepositoryInterface::class];
 
@@ -315,7 +315,7 @@ it('uses the database token repository when marko/authentication-database is loa
     expect($binding($container))->toBe($databaseRepository);
 });
 
-it('binds the password verifier, password confirmation and intended URL', function () {
+it('binds the password verifier, password confirmation and intended URL', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'][PasswordVerifierInterface::class])->toBe(PasswordVerifier::class)
@@ -323,7 +323,7 @@ it('binds the password verifier, password confirmation and intended URL', functi
         ->and($config['bindings'][IntendedUrlInterface::class])->toBe(IntendedUrl::class);
 });
 
-it('binds the email verifier', function () {
+it('binds the email verifier', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'][EmailVerifierInterface::class])->toBe(EmailVerifier::class);
@@ -331,7 +331,7 @@ it('binds the email verifier', function () {
 
 it(
     'ships no default UserPersisterInterface, ResetLinkNotifierInterface or VerificationNotifierInterface binding',
-    function () {
+    function (): void {
         $config = require dirname(__DIR__, 2) . '/module.php';
 
         expect($config['bindings'])->not->toHaveKey(UserPersisterInterface::class)
@@ -340,7 +340,7 @@ it(
     },
 );
 
-it('declares only the rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
+it('declares only the rememberTokenStorage and primaryReadScope arguments for AuthManager', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(AuthManager::class)
@@ -418,20 +418,20 @@ it('supplies an app-bound primary read scope', function (
     ],
 ]);
 
-it('passes the AuthManager to PasswordResetBroker when a session driver is bound', function () {
+it('passes the AuthManager to PasswordResetBroker when a session driver is bound', function (): void {
     $container = authManagerContainer();
     $argument = (require dirname(__DIR__, 2) . '/module.php')['arguments'][PasswordResetBroker::class]['authManager'];
 
     expect($argument($container))->toBe($container->get(AuthManager::class));
 });
 
-it('passes no AuthManager to PasswordResetBroker when no session driver is bound', function () {
+it('passes no AuthManager to PasswordResetBroker when no session driver is bound', function (): void {
     $argument = (require dirname(__DIR__, 2) . '/module.php')['arguments'][PasswordResetBroker::class]['authManager'];
 
     expect($argument(new Container()))->toBeNull();
 });
 
-it('builds AuthManager without remember token storage when none is bound', function () {
+it('builds AuthManager without remember token storage when none is bound', function (): void {
     $container = authManagerContainer();
 
     $storage = new ReflectionProperty(AuthManager::class, 'rememberTokenStorage');
@@ -439,7 +439,7 @@ it('builds AuthManager without remember token storage when none is bound', funct
     expect($storage->getValue($container->get(AuthManager::class)))->toBeNull();
 });
 
-it('builds AuthManager with the bound remember token storage', function () {
+it('builds AuthManager with the bound remember token storage', function (): void {
     $container = authManagerContainer();
     $bound = $this->createStub(RememberTokenStorageInterface::class);
     $container->instance(RememberTokenStorageInterface::class, $bound);
@@ -449,7 +449,7 @@ it('builds AuthManager with the bound remember token storage', function () {
     expect($storage->getValue($container->get(AuthManager::class)))->toBe($bound);
 });
 
-it('builds AuthManager with a LoginChallengeResolver so guards get their configured challenges', function () {
+it('builds AuthManager with a LoginChallengeResolver so guards get their configured challenges', function (): void {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $session = new FakeSession();
     $session->start();

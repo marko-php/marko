@@ -6,7 +6,7 @@ use Marko\Filesystem\Attributes\FilesystemDriver;
 use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
 use Marko\Filesystem\Local\Factory\LocalFilesystemFactory;
 
-it('has a valid composer.json with correct package name marko/filesystem-local', function () {
+it('has a valid composer.json with correct package name marko/filesystem-local', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
@@ -14,35 +14,35 @@ it('has a valid composer.json with correct package name marko/filesystem-local',
         ->and(json_decode(file_get_contents($composerPath), true)['name'])->toBe('marko/filesystem-local');
 });
 
-it('has correct description in composer.json', function () {
+it('has correct description in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('Local filesystem driver for Marko Framework');
 });
 
-it('has type marko-module in composer.json', function () {
+it('has type marko-module in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
-it('has MIT license in composer.json', function () {
+it('has MIT license in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
-it('requires marko/filesystem package', function () {
+it('requires marko/filesystem package', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem');
 });
 
-it('has PSR-4 autoloading configured for Marko\\Filesystem\\Local namespace', function () {
+it('has PSR-4 autoloading configured for Marko\\Filesystem\\Local namespace', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -52,19 +52,19 @@ it('has PSR-4 autoloading configured for Marko\\Filesystem\\Local namespace', fu
         ->and($composer['autoload']['psr-4']['Marko\\Filesystem\\Local\\'])->toBe('src/');
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     $srcPath = dirname(__DIR__) . '/src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
-it('has tests directory for tests', function () {
+it('has tests directory for tests', function (): void {
     $testsPath = dirname(__DIR__) . '/tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });
 
-it('has LocalFilesystemFactory with FilesystemDriver attribute', function () {
+it('has LocalFilesystemFactory with FilesystemDriver attribute', function (): void {
     $reflection = new ReflectionClass(LocalFilesystemFactory::class);
     $attributes = $reflection->getAttributes(FilesystemDriver::class);
 
@@ -75,7 +75,7 @@ it('has LocalFilesystemFactory with FilesystemDriver attribute', function () {
     expect($attribute->name)->toBe('local');
 });
 
-it('has LocalFilesystemFactory implementing FilesystemDriverFactoryInterface', function () {
+it('has LocalFilesystemFactory implementing FilesystemDriverFactoryInterface', function (): void {
     $reflection = new ReflectionClass(LocalFilesystemFactory::class);
 
     expect($reflection->implementsInterface(FilesystemDriverFactoryInterface::class))->toBeTrue();

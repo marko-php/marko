@@ -7,7 +7,7 @@ use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteMatcher;
 
-it('stores RouteDefinition objects', function () {
+it('stores RouteDefinition objects', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -21,7 +21,7 @@ it('stores RouteDefinition objects', function () {
     expect($collection->count())->toBe(1);
 });
 
-it('indexes routes by method and path', function () {
+it('indexes routes by method and path', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -35,7 +35,7 @@ it('indexes routes by method and path', function () {
     expect($collection->has('GET', '/posts'))->toBeTrue();
 });
 
-it('retrieves route by method and path', function () {
+it('retrieves route by method and path', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -49,13 +49,13 @@ it('retrieves route by method and path', function () {
     expect($collection->get('GET', '/posts'))->toBe($route);
 });
 
-it('returns null for non-existent route', function () {
+it('returns null for non-existent route', function (): void {
     $collection = new RouteCollection();
 
     expect($collection->get('GET', '/non-existent'))->toBeNull();
 });
 
-it('throws RouteConflictException for duplicate GET routes', function () {
+it('throws RouteConflictException for duplicate GET routes', function (): void {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
         method: 'GET',
@@ -74,7 +74,7 @@ it('throws RouteConflictException for duplicate GET routes', function () {
     $collection->add($route2);
 })->throws(RouteConflictException::class);
 
-it('throws RouteConflictException for duplicate POST routes', function () {
+it('throws RouteConflictException for duplicate POST routes', function (): void {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
         method: 'POST',
@@ -93,7 +93,7 @@ it('throws RouteConflictException for duplicate POST routes', function () {
     $collection->add($route2);
 })->throws(RouteConflictException::class);
 
-it('allows same path with different methods', function () {
+it('allows same path with different methods', function (): void {
     $collection = new RouteCollection();
     $getRoute = new RouteDefinition(
         method: 'GET',
@@ -116,7 +116,7 @@ it('allows same path with different methods', function () {
         ->and($collection->get('POST', '/posts'))->toBe($postRoute);
 });
 
-it('RouteConflictException includes both controller class names', function () {
+it('RouteConflictException includes both controller class names', function (): void {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
         method: 'GET',
@@ -146,7 +146,7 @@ it('RouteConflictException includes both controller class names', function () {
     throw new Exception('Expected RouteConflictException was not thrown');
 });
 
-it('returns all routes as array', function () {
+it('returns all routes as array', function (): void {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
         method: 'GET',
@@ -180,7 +180,7 @@ it('returns all routes as array', function () {
         ->and($allRoutes)->toContain($route3);
 });
 
-it('RouteConflictException includes the conflicting path', function () {
+it('RouteConflictException includes the conflicting path', function (): void {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
         method: 'GET',
@@ -208,7 +208,7 @@ it('RouteConflictException includes the conflicting path', function () {
     throw new Exception('Expected RouteConflictException was not thrown');
 });
 
-it('returns routes filtered by HTTP method', function () {
+it('returns routes filtered by HTTP method', function (): void {
     $collection = new RouteCollection();
     $getRoute1 = new RouteDefinition(
         method: 'GET',

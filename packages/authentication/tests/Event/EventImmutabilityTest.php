@@ -7,7 +7,7 @@ use Marko\Authentication\Event\LoginEvent;
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Authentication\Event\PasswordResetEvent;
 
-it('all events are immutable', function () {
+it('all events are immutable', function (): void {
 
     // Check LoginEvent properties are readonly
     $loginEvent = new ReflectionClass(LoginEvent::class);

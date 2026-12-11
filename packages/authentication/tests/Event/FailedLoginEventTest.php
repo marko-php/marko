@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Authentication\Event\FailedLoginEvent;
 
-it('creates FailedLoginEvent with credentials and guard name', function () {
+it('creates FailedLoginEvent with credentials and guard name', function (): void {
     $credentials = [
         'email' => 'test@example.com',
         'password' => 'secret123',
@@ -19,7 +19,7 @@ it('creates FailedLoginEvent with credentials and guard name', function () {
         ->and($event->guard)->toBe('web');
 });
 
-it('creates FailedLoginEvent without exposing password', function () {
+it('creates FailedLoginEvent without exposing password', function (): void {
     $credentials = [
         'email' => 'test@example.com',
         'password' => 'super_secret_password_123',
@@ -34,7 +34,7 @@ it('creates FailedLoginEvent without exposing password', function () {
         ->and($event->credentials)->toHaveKey('email');
 });
 
-it('strips every secret-looking credential key regardless of case', function () {
+it('strips every secret-looking credential key regardless of case', function (): void {
     $event = new FailedLoginEvent(
         credentials: [
             'email' => 'test@example.com',
@@ -55,7 +55,7 @@ it('strips every secret-looking credential key regardless of case', function () 
         ->and($event->getCredentials())->toBe(['email' => 'test@example.com']);
 });
 
-it('strips secret-looking keys from nested credential arrays', function () {
+it('strips secret-looking keys from nested credential arrays', function (): void {
     $event = new FailedLoginEvent(
         credentials: [
             'email' => 'test@example.com',
@@ -82,7 +82,7 @@ it('strips secret-looking keys from nested credential arrays', function () {
     ]);
 });
 
-it('keeps non-secret credential keys untouched', function () {
+it('keeps non-secret credential keys untouched', function (): void {
     $event = new FailedLoginEvent(
         credentials: [
             'email' => 'test@example.com',

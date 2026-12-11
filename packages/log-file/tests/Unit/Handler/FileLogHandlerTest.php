@@ -65,7 +65,7 @@ function cleanupLogDir(
     rmdir($dir);
 }
 
-it('implements LogHandlerInterface', function () {
+it('implements LogHandlerInterface', function (): void {
     $dir = createTempLogDir();
     $handler = new FileLogHandler(
         path: $dir,
@@ -78,7 +78,7 @@ it('implements LogHandlerInterface', function () {
     cleanupLogDir($dir);
 });
 
-it('names the file after the record channel', function () {
+it('names the file after the record channel', function (): void {
     $dir = createTempLogDir();
     $handler = new FileLogHandler(
         path: $dir,
@@ -100,7 +100,7 @@ it('names the file after the record channel', function () {
     expect($content)->toBe("[2026-01-21 09:30:15] billing.INFO: Direct\n");
 });
 
-it('throws LogWriteException when the log directory is not writable', function () {
+it('throws LogWriteException when the log directory is not writable', function (): void {
     $dir = createTempLogDir();
     chmod($dir, 0500);
     $handler = new FileLogHandler(
@@ -125,7 +125,7 @@ it('throws LogWriteException when the log directory is not writable', function (
 })->skip(fn (): bool => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can write to any directory');
 
-it('writes debug log message', function () {
+it('writes debug log message', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -149,7 +149,7 @@ it('writes debug log message', function () {
     cleanupLogDir($dir);
 });
 
-it('writes info log message', function () {
+it('writes info log message', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -170,7 +170,7 @@ it('writes info log message', function () {
     cleanupLogDir($dir);
 });
 
-it('writes error log message', function () {
+it('writes error log message', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -191,7 +191,7 @@ it('writes error log message', function () {
     cleanupLogDir($dir);
 });
 
-it('writes all log levels', function () {
+it('writes all log levels', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -225,7 +225,7 @@ it('writes all log levels', function () {
     cleanupLogDir($dir);
 });
 
-it('respects minimum log level threshold', function () {
+it('respects minimum log level threshold', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -253,7 +253,7 @@ it('respects minimum log level threshold', function () {
     cleanupLogDir($dir);
 });
 
-it('includes context in log output', function () {
+it('includes context in log output', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -274,7 +274,7 @@ it('includes context in log output', function () {
     cleanupLogDir($dir);
 });
 
-it('interpolates placeholders in message', function () {
+it('interpolates placeholders in message', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -294,7 +294,7 @@ it('interpolates placeholders in message', function () {
     cleanupLogDir($dir);
 });
 
-it('creates log directory if it does not exist', function () {
+it('creates log directory if it does not exist', function (): void {
     $dir = sys_get_temp_dir() . '/marko-log-test-create-' . bin2hex(random_bytes(8));
 
     expect(is_dir($dir))->toBeFalse();
@@ -314,7 +314,7 @@ it('creates log directory if it does not exist', function () {
     cleanupLogDir($dir);
 });
 
-it('uses daily rotation', function () {
+it('uses daily rotation', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -335,7 +335,7 @@ it('uses daily rotation', function () {
     cleanupLogDir($dir);
 });
 
-it('appends to existing log file', function () {
+it('appends to existing log file', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -359,7 +359,7 @@ it('appends to existing log file', function () {
     cleanupLogDir($dir);
 });
 
-it('uses specified channel in log output', function () {
+it('uses specified channel in log output', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -379,7 +379,7 @@ it('uses specified channel in log output', function () {
     cleanupLogDir($dir);
 });
 
-it('uses log method with LogLevel enum', function () {
+it('uses log method with LogLevel enum', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -400,7 +400,7 @@ it('uses log method with LogLevel enum', function () {
     cleanupLogDir($dir);
 });
 
-it('stamps records with the injected clock', function () {
+it('stamps records with the injected clock', function (): void {
     $dir = createTempLogDir();
     $clock = new FakeClock('2026-01-21 09:30:15');
     $logger = fileLogger(
@@ -421,7 +421,7 @@ it('stamps records with the injected clock', function () {
     cleanupLogDir($dir);
 });
 
-it('creates new log files readable only by the owner by default', function () {
+it('creates new log files readable only by the owner by default', function (): void {
     $dir = createTempLogDir();
     $logger = fileLogger(
         path: $dir,
@@ -440,7 +440,7 @@ it('creates new log files readable only by the owner by default', function () {
     expect($mode)->toBe(0600);
 });
 
-it('creates a missing log directory readable only by the owner by default', function () {
+it('creates a missing log directory readable only by the owner by default', function (): void {
     $parent = createTempLogDir();
     $dir = $parent . '/logs';
     $logger = fileLogger(
@@ -461,7 +461,7 @@ it('creates a missing log directory readable only by the owner by default', func
     expect($mode)->toBe(0700);
 });
 
-it('applies configured file and directory modes', function () {
+it('applies configured file and directory modes', function (): void {
     $parent = createTempLogDir();
     $dir = $parent . '/logs';
     $logger = fileLogger(
@@ -486,7 +486,7 @@ it('applies configured file and directory modes', function () {
         ->and($dirMode)->toBe(0750);
 });
 
-it('does not change the mode of an existing log file', function () {
+it('does not change the mode of an existing log file', function (): void {
     $dir = createTempLogDir();
     $file = $dir . '/app-2026-01-21.log';
     touch($file);

@@ -5,11 +5,11 @@ declare(strict_types=1);
 use Marko\Hashing\Exceptions\HasherException;
 use Marko\Hashing\Exceptions\InvalidValueException;
 
-it('extends HasherException', function () {
+it('extends HasherException', function (): void {
     expect(InvalidValueException::tooLong('bcrypt', 72, 80))->toBeInstanceOf(HasherException::class);
 });
 
-it('reports the byte length and limit for a value that is too long', function () {
+it('reports the byte length and limit for a value that is too long', function (): void {
     $exception = InvalidValueException::tooLong('bcrypt', 72, 80);
 
     expect($exception->getMessage())->toBe('Value is longer than 72 bytes')
@@ -18,7 +18,7 @@ it('reports the byte length and limit for a value that is too long', function ()
         ->and($exception->getSuggestion())->not->toBeEmpty();
 });
 
-it('explains a NUL byte rejection', function () {
+it('explains a NUL byte rejection', function (): void {
     $exception = InvalidValueException::containsNulByte('bcrypt');
 
     expect($exception->getMessage())->toBe('Value contains a NUL byte')

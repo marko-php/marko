@@ -16,8 +16,8 @@ use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Marko\ErrorsSimple\SimpleErrorHandler;
 use Marko\Testing\Fake\FakeClock;
 
-describe('Integration with marko/errors-simple', function () {
-    it('module.php declares bindings', function () {
+describe('Integration with marko/errors-simple', function (): void {
+    it('module.php declares bindings', function (): void {
         $modulePath = dirname(__DIR__, 2) . '/module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
@@ -31,7 +31,7 @@ describe('Integration with marko/errors-simple', function () {
             ->toBeInstanceOf(AdvancedErrorHandler::class);
     });
 
-    it('can use BasicHtmlFormatter as fallback', function () {
+    it('can use BasicHtmlFormatter as fallback', function (): void {
         // Create a formatter that throws to trigger fallback
         $failingFormatter = new class () implements FormatterInterface
         {
@@ -70,7 +70,7 @@ describe('Integration with marko/errors-simple', function () {
             ->and($output)->not->toContain('prefers-color-scheme: dark');
     });
 
-    it('can use TextFormatter from errors-simple', function () {
+    it('can use TextFormatter from errors-simple', function (): void {
         $environment = new Environment(
             sapi: 'cli',
             envVars: ['MARKO_ENV' => 'development'],
@@ -94,7 +94,7 @@ describe('Integration with marko/errors-simple', function () {
             ->and($output)->not->toContain('<html');
     });
 
-    it('preference overrides ErrorHandlerInterface', function () {
+    it('preference overrides ErrorHandlerInterface', function (): void {
         // Load both module configurations
         $simpleModulePath = dirname(__DIR__, 3) . '/errors-simple/module.php';
         $advancedModulePath = dirname(__DIR__, 2) . '/module.php';
@@ -116,7 +116,7 @@ describe('Integration with marko/errors-simple', function () {
         expect($handler)->toBeInstanceOf(ErrorHandlerInterface::class);
     });
 
-    it('packages can coexist', function () {
+    it('packages can coexist', function (): void {
         // errors-advanced depends on errors-simple and uses its classes
         $composerJsonPath = dirname(__DIR__, 2) . '/composer.json';
         $composerJson = json_decode(file_get_contents($composerJsonPath), true);

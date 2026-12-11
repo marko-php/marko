@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Hashing\Exceptions\HasherException;
 use Marko\Hashing\Exceptions\InvalidHasherConfigException;
 
-it('extends HasherException', function () {
+it('extends HasherException', function (): void {
     $exception = new InvalidHasherConfigException(
         message: 'Invalid configuration',
     );
@@ -13,7 +13,7 @@ it('extends HasherException', function () {
     expect($exception)->toBeInstanceOf(HasherException::class);
 });
 
-it('stores message correctly', function () {
+it('stores message correctly', function (): void {
     $exception = new InvalidHasherConfigException(
         message: 'Invalid bcrypt cost',
     );
@@ -21,7 +21,7 @@ it('stores message correctly', function () {
     expect($exception->getMessage())->toBe('Invalid bcrypt cost');
 });
 
-it('stores context correctly', function () {
+it('stores context correctly', function (): void {
     $exception = new InvalidHasherConfigException(
         message: 'Invalid configuration',
         context: 'Cost must be between 4 and 31',
@@ -30,7 +30,7 @@ it('stores context correctly', function () {
     expect($exception->getContext())->toBe('Cost must be between 4 and 31');
 });
 
-it('stores suggestion correctly', function () {
+it('stores suggestion correctly', function (): void {
     $exception = new InvalidHasherConfigException(
         message: 'Invalid configuration',
         suggestion: 'Update your config file',

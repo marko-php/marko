@@ -7,13 +7,13 @@ use Marko\Log\LogLevel;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeLogger;
 
-it('implements LoggerInterface', function () {
+it('implements LoggerInterface', function (): void {
     $logger = new FakeLogger();
 
     expect($logger)->toBeInstanceOf(LoggerInterface::class);
 });
 
-it('captures log entries with level, message, and context', function () {
+it('captures log entries with level, message, and context', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('User logged in', ['user_id' => 42]);
@@ -24,7 +24,7 @@ it('captures log entries with level, message, and context', function () {
         ->and($logger->entries[0]['context'])->toBe(['user_id' => 42]);
 });
 
-it('returns all log entries', function () {
+it('returns all log entries', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('First message');
@@ -37,7 +37,7 @@ it('returns all log entries', function () {
         ->and($logger->entries[2]['message'])->toBe('Third message');
 });
 
-it('returns log entries filtered by level', function () {
+it('returns log entries filtered by level', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('Info message');
@@ -51,7 +51,7 @@ it('returns log entries filtered by level', function () {
         ->and($infoEntries[1]['message'])->toBe('Another info');
 });
 
-it('asserts message was logged', function () {
+it('asserts message was logged', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('User logged in');
@@ -60,7 +60,7 @@ it('asserts message was logged', function () {
         ->not->toThrow(AssertionFailedException::class);
 });
 
-it('asserts message was logged at specific level', function () {
+it('asserts message was logged at specific level', function (): void {
     $logger = new FakeLogger();
 
     $logger->error('Something failed');
@@ -69,21 +69,21 @@ it('asserts message was logged at specific level', function () {
         ->not->toThrow(AssertionFailedException::class);
 });
 
-it('throws AssertionFailedException when asserting logged message that was not logged', function () {
+it('throws AssertionFailedException when asserting logged message that was not logged', function (): void {
     $logger = new FakeLogger();
 
     expect(fn () => $logger->assertLogged('Not logged message'))
         ->toThrow(AssertionFailedException::class);
 });
 
-it('asserts nothing was logged', function () {
+it('asserts nothing was logged', function (): void {
     $logger = new FakeLogger();
 
     expect(fn () => $logger->assertNothingLogged())
         ->not->toThrow(AssertionFailedException::class);
 });
 
-it('clears all captured entries', function () {
+it('clears all captured entries', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('First');

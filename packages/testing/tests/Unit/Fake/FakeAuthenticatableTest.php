@@ -5,13 +5,13 @@ declare(strict_types=1);
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-it('FakeAuthenticatable implements AuthenticatableInterface', function () {
+it('FakeAuthenticatable implements AuthenticatableInterface', function (): void {
     $user = new FakeAuthenticatable();
 
     expect($user)->toBeInstanceOf(AuthenticatableInterface::class);
 });
 
-it('FakeAuthenticatable has configurable identifier, password, and remember token', function () {
+it('FakeAuthenticatable has configurable identifier, password, and remember token', function (): void {
     $user = new FakeAuthenticatable(
         id: 42,
         password: 'secret',
@@ -23,7 +23,7 @@ it('FakeAuthenticatable has configurable identifier, password, and remember toke
         ->and($user->getRememberToken())->toBe('token123');
 });
 
-it('FakeAuthenticatable defaults to sensible values (id=1, password=hashed-password)', function () {
+it('FakeAuthenticatable defaults to sensible values (id=1, password=hashed-password)', function (): void {
     $user = new FakeAuthenticatable();
 
     expect($user->getAuthIdentifier())->toBe(1)
@@ -33,7 +33,7 @@ it('FakeAuthenticatable defaults to sensible values (id=1, password=hashed-passw
         ->and($user->getRememberTokenName())->toBe('remember_token');
 });
 
-it('FakeAuthenticatable tracks remember token changes', function () {
+it('FakeAuthenticatable tracks remember token changes', function (): void {
     $user = new FakeAuthenticatable();
 
     expect($user->getRememberToken())->toBeNull();

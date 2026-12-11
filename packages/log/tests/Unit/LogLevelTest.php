@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Log\LogLevel;
 
-it('has all PSR-3 log levels', function () {
+it('has all PSR-3 log levels', function (): void {
     expect(LogLevel::cases())->toHaveCount(8)
         ->and(LogLevel::Emergency->value)->toBe('emergency')
         ->and(LogLevel::Alert->value)->toBe('alert')
@@ -16,7 +16,7 @@ it('has all PSR-3 log levels', function () {
         ->and(LogLevel::Debug->value)->toBe('debug');
 });
 
-it('returns correct severity for each level', function () {
+it('returns correct severity for each level', function (): void {
     expect(LogLevel::Emergency->severity())->toBe(0)
         ->and(LogLevel::Alert->severity())->toBe(1)
         ->and(LogLevel::Critical->severity())->toBe(2)
@@ -27,36 +27,36 @@ it('returns correct severity for each level', function () {
         ->and(LogLevel::Debug->severity())->toBe(7);
 });
 
-it('checks emergency meets all thresholds', function () {
+it('checks emergency meets all thresholds', function (): void {
     expect(LogLevel::Emergency->meetsThreshold(LogLevel::Emergency))->toBeTrue()
         ->and(LogLevel::Emergency->meetsThreshold(LogLevel::Debug))->toBeTrue();
 });
 
-it('checks debug only meets debug threshold', function () {
+it('checks debug only meets debug threshold', function (): void {
     expect(LogLevel::Debug->meetsThreshold(LogLevel::Debug))->toBeTrue()
         ->and(LogLevel::Debug->meetsThreshold(LogLevel::Info))->toBeFalse()
         ->and(LogLevel::Debug->meetsThreshold(LogLevel::Error))->toBeFalse();
 });
 
-it('checks info meets info and higher thresholds', function () {
+it('checks info meets info and higher thresholds', function (): void {
     expect(LogLevel::Info->meetsThreshold(LogLevel::Debug))->toBeTrue()
         ->and(LogLevel::Info->meetsThreshold(LogLevel::Info))->toBeTrue()
         ->and(LogLevel::Info->meetsThreshold(LogLevel::Notice))->toBeFalse();
 });
 
-it('checks error meets error and higher thresholds', function () {
+it('checks error meets error and higher thresholds', function (): void {
     expect(LogLevel::Error->meetsThreshold(LogLevel::Debug))->toBeTrue()
         ->and(LogLevel::Error->meetsThreshold(LogLevel::Error))->toBeTrue()
         ->and(LogLevel::Error->meetsThreshold(LogLevel::Critical))->toBeFalse();
 });
 
-it('returns uppercase name', function () {
+it('returns uppercase name', function (): void {
     expect(LogLevel::Emergency->upperName())->toBe('EMERGENCY')
         ->and(LogLevel::Debug->upperName())->toBe('DEBUG')
         ->and(LogLevel::Info->upperName())->toBe('INFO');
 });
 
-it('can be created from string value', function () {
+it('can be created from string value', function (): void {
     /** @noinspection PhpCaseWithValueNotFoundInEnumInspection */
     expect(LogLevel::from('error'))->toBe(LogLevel::Error)
         ->and(LogLevel::from('debug'))->toBe(LogLevel::Debug)

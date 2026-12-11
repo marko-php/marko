@@ -7,13 +7,13 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 
-it('gets simple key value', function () {
+it('gets simple key value', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect($config->get('name'))->toBe('Marko');
 });
 
-it('gets nested value with dot notation', function () {
+it('gets nested value with dot notation', function (): void {
     $config = new ConfigRepository([
         'database' => [
             'connection' => [
@@ -25,7 +25,7 @@ it('gets nested value with dot notation', function () {
     expect($config->get('database.connection.host'))->toBe('localhost');
 });
 
-it('throws ConfigNotFoundException when get is called with missing key', function () {
+it('throws ConfigNotFoundException when get is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): mixed => $config->get('missing'))
@@ -34,7 +34,7 @@ it('throws ConfigNotFoundException when get is called with missing key', functio
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('checks if key exists with has()', function () {
+it('checks if key exists with has()', function (): void {
     $config = new ConfigRepository([
         'name' => 'Marko',
         'database' => [
@@ -48,7 +48,7 @@ it('checks if key exists with has()', function () {
         ->and($config->has('database.missing'))->toBeFalse();
 });
 
-it('returns value when key exists for all getter types', function () {
+it('returns value when key exists for all getter types', function (): void {
     $config = new ConfigRepository([
         'name' => 'Marko',
         'port' => 8080,
@@ -65,7 +65,7 @@ it('returns value when key exists for all getter types', function () {
         ->and($config->getArray('tags'))->toBe(['php', 'framework']);
 });
 
-it('throws ConfigException on type mismatch', function () {
+it('throws ConfigException on type mismatch', function (): void {
     $config = new ConfigRepository([
         'name' => 'Marko',
         'tags' => ['php', 'framework'],
@@ -83,75 +83,75 @@ it('throws ConfigException on type mismatch', function () {
         ->toThrow(ConfigException::class);
 });
 
-it('returns false from getBool for the false tokens off, no, false and 0', function (mixed $value) {
+it('returns false from getBool for the false tokens off, no, false and 0', function (mixed $value): void {
     $config = new ConfigRepository(['flag' => $value]);
 
     expect($config->getBool('flag'))->toBeFalse();
 })->with(['off', 'no', 'false', '0', 'OFF', 0, false]);
 
-it('returns true from getBool for the true tokens on, yes, true and 1', function (mixed $value) {
+it('returns true from getBool for the true tokens on, yes, true and 1', function (mixed $value): void {
     $config = new ConfigRepository(['flag' => $value]);
 
     expect($config->getBool('flag'))->toBeTrue();
 })->with(['on', 'yes', 'true', '1', 'Yes', 1, true]);
 
-it('throws from getBool for a value that is not a boolean token', function (mixed $value) {
+it('throws from getBool for a value that is not a boolean token', function (mixed $value): void {
     $config = new ConfigRepository(['flag' => $value]);
 
     expect(fn (): bool => $config->getBool('flag'))
         ->toThrow(ConfigException::class, 'Configuration key "flag" is not a boolean');
 })->with(['ture', 'enabled', '', 2, 1.0]);
 
-it('returns an int from getInt for an integer string', function () {
+it('returns an int from getInt for an integer string', function (): void {
     $config = new ConfigRepository(['port' => '8080', 'offset' => '-5']);
 
     expect($config->getInt('port'))->toBe(8080)
         ->and($config->getInt('offset'))->toBe(-5);
 });
 
-it('throws from getInt for a value that is not a whole number', function (mixed $value) {
+it('throws from getInt for a value that is not a whole number', function (mixed $value): void {
     $config = new ConfigRepository(['port' => $value]);
 
     expect(fn (): int => $config->getInt('port'))
         ->toThrow(ConfigException::class, 'Configuration key "port" is not an integer');
 })->with(['1.5', '1e3', '10s', 1.5, true]);
 
-it('throws ConfigNotFoundException when getString is called with missing key', function () {
+it('throws ConfigNotFoundException when getString is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): string => $config->getString('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('throws ConfigNotFoundException when getInt is called with missing key', function () {
+it('throws ConfigNotFoundException when getInt is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): int => $config->getInt('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('throws ConfigNotFoundException when getBool is called with missing key', function () {
+it('throws ConfigNotFoundException when getBool is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): bool => $config->getBool('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('throws ConfigNotFoundException when getFloat is called with missing key', function () {
+it('throws ConfigNotFoundException when getFloat is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): float => $config->getFloat('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('throws ConfigNotFoundException when getArray is called with missing key', function () {
+it('throws ConfigNotFoundException when getArray is called with missing key', function (): void {
     $config = new ConfigRepository(['name' => 'Marko']);
 
     expect(fn (): array => $config->getArray('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
-it('returns scope-specific value when scope is provided', function () {
+it('returns scope-specific value when scope is provided', function (): void {
     $config = new ConfigRepository([
         'store' => [
             'scopes' => [
@@ -172,7 +172,7 @@ it('returns scope-specific value when scope is provided', function () {
         ->and($config->get('store.currency', scope: 'eu'))->toBe('EUR');
 });
 
-it('falls back to default scope when scope-specific value is missing', function () {
+it('falls back to default scope when scope-specific value is missing', function (): void {
     $config = new ConfigRepository([
         'store' => [
             'scopes' => [
@@ -192,7 +192,7 @@ it('falls back to default scope when scope-specific value is missing', function 
         ->and($config->get('store.timezone', scope: 'us'))->toBe('UTC');
 });
 
-it('falls back to unscoped value when scope and default are missing', function () {
+it('falls back to unscoped value when scope and default are missing', function (): void {
     $config = new ConfigRepository([
         'store' => [
             'name' => 'My Store',
@@ -209,7 +209,7 @@ it('falls back to unscoped value when scope and default are missing', function (
         ->and($config->get('store.name', scope: 'unknown'))->toBe('My Store');
 });
 
-it('still supports scoped config cascade for missing scope keys', function () {
+it('still supports scoped config cascade for missing scope keys', function (): void {
     $config = new ConfigRepository([
         'app' => [
             'default' => [
@@ -233,7 +233,7 @@ it('still supports scoped config cascade for missing scope keys', function () {
         ->and($config->get('app.name', scope: 'unknown'))->toBe('DefaultApp');
 });
 
-it('returns entire config with all()', function () {
+it('returns entire config with all()', function (): void {
     $configData = [
         'name' => 'Marko',
         'database' => [
@@ -248,7 +248,7 @@ it('returns entire config with all()', function () {
 
 // Scoped Configuration Support Tests
 
-it('supports scoped config structure with default and scopes keys', function () {
+it('supports scoped config structure with default and scopes keys', function (): void {
     $config = new ConfigRepository([
         'pricing' => [
             'default' => [
@@ -275,7 +275,7 @@ it('supports scoped config structure with default and scopes keys', function () 
         ->and($config->get('pricing.currency', scope: 'unknown'))->toBe('USD');
 });
 
-it('follows correct scope resolution order: scoped -> default -> unscoped', function () {
+it('follows correct scope resolution order: scoped -> default -> unscoped', function (): void {
     $config = new ConfigRepository([
         'settings' => [
             // Unscoped value (level 3 fallback)
@@ -302,7 +302,7 @@ it('follows correct scope resolution order: scoped -> default -> unscoped', func
         ->and($config->get('settings.feature_c', scope: 'tenant-1'))->toBe('unscoped-c');
 });
 
-it('withScope returns a new ConfigRepository with default scope set', function () {
+it('withScope returns a new ConfigRepository with default scope set', function (): void {
     $config = new ConfigRepository([
         'pricing' => [
             'default' => [
@@ -325,7 +325,7 @@ it('withScope returns a new ConfigRepository with default scope set', function (
         ->and(fn (): mixed => $config->get('pricing.currency'))->toThrow(ConfigNotFoundException::class);
 });
 
-it('uses unscoped values when scope is null', function () {
+it('uses unscoped values when scope is null', function (): void {
     $config = new ConfigRepository([
         'app' => [
             'name' => 'MyApp',
@@ -344,7 +344,7 @@ it('uses unscoped values when scope is null', function () {
     expect($config->get('app.name'))->toBe('MyApp');
 });
 
-it('scoped repository respects scope on all methods', function () {
+it('scoped repository respects scope on all methods', function (): void {
     $config = new ConfigRepository([
         'settings' => [
             'default' => [
@@ -378,7 +378,7 @@ it('scoped repository respects scope on all methods', function () {
         ->and($tenantConfig->getArray('settings.tags'))->toBe(['tenant', 'custom']);
 });
 
-it('supports nested scoped values multiple levels deep', function () {
+it('supports nested scoped values multiple levels deep', function (): void {
     $config = new ConfigRepository([
         'database' => [
             'default' => [

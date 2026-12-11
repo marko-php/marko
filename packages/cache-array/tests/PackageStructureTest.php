@@ -4,7 +4,7 @@ declare(strict_types=1);
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 
-it('has a valid composer.json with correct package name marko/cache-array', function () {
+it('has a valid composer.json with correct package name marko/cache-array', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
@@ -12,42 +12,42 @@ it('has a valid composer.json with correct package name marko/cache-array', func
         ->and(json_decode(file_get_contents($composerPath), true)['name'])->toBe('marko/cache-array');
 });
 
-it('has correct description in composer.json', function () {
+it('has correct description in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('In-memory array cache driver for Marko Framework');
 });
 
-it('has type marko-module in composer.json', function () {
+it('has type marko-module in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
-it('has MIT license in composer.json', function () {
+it('has MIT license in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
-it('requires marko/cache package', function () {
+it('requires marko/cache package', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/cache');
 });
 
-it('requires marko/clock package', function () {
+it('requires marko/clock package', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/clock');
 });
 
-it('has PSR-4 autoloading configured for Marko\\Cache\\Memory namespace', function () {
+it('has PSR-4 autoloading configured for Marko\\Cache\\Memory namespace', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -57,7 +57,7 @@ it('has PSR-4 autoloading configured for Marko\\Cache\\Memory namespace', functi
         ->and($composer['autoload']['psr-4']['Marko\\Cache\\Memory\\'])->toBe('src/');
 });
 
-it('has module.php with bindings array', function () {
+it('has module.php with bindings array', function (): void {
     $modulePath = dirname(__DIR__) . '/module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
@@ -69,7 +69,7 @@ it('has module.php with bindings array', function () {
         ->and($config['bindings'])->toBeArray();
 });
 
-it('binds CacheInterface to ArrayCacheDriver', function () {
+it('binds CacheInterface to ArrayCacheDriver', function (): void {
     $modulePath = dirname(__DIR__) . '/module.php';
     $config = require $modulePath;
 
@@ -78,13 +78,13 @@ it('binds CacheInterface to ArrayCacheDriver', function () {
         ->toBe(ArrayCacheDriver::class);
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     $srcPath = dirname(__DIR__) . '/src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
-it('has tests directory for tests', function () {
+it('has tests directory for tests', function (): void {
     $testsPath = dirname(__DIR__) . '/tests';
 
     expect(is_dir($testsPath))->toBeTrue();

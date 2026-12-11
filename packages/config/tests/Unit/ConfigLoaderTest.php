@@ -55,7 +55,7 @@ function clearConfigLoaderTestVariables(): void
     }
 }
 
-it('loads a valid config file and returns the array', function () {
+it('loads a valid config file and returns the array', function (): void {
     $loader = new ConfigLoader();
 
     $configPath = __DIR__ . '/fixtures/valid-config.php';
@@ -70,13 +70,13 @@ it('loads a valid config file and returns the array', function () {
     ]);
 });
 
-it('throws ConfigLoadException when file does not exist', function () {
+it('throws ConfigLoadException when file does not exist', function (): void {
     $loader = new ConfigLoader();
 
     $loader->load('/non/existent/path/config.php');
 })->throws(ConfigLoadException::class);
 
-it('throws ConfigLoadException when file returns non-array', function () {
+it('throws ConfigLoadException when file returns non-array', function (): void {
     $loader = new ConfigLoader();
 
     $configPath = __DIR__ . '/fixtures/returns-string.php';
@@ -84,7 +84,7 @@ it('throws ConfigLoadException when file returns non-array', function () {
     $loader->load($configPath);
 })->throws(ConfigLoadException::class);
 
-it('throws ConfigLoadException with helpful message for PHP syntax errors', function () {
+it('throws ConfigLoadException with helpful message for PHP syntax errors', function (): void {
     $loader = new ConfigLoader();
 
     $configPath = __DIR__ . '/fixtures/syntax-error.php';
@@ -92,7 +92,7 @@ it('throws ConfigLoadException with helpful message for PHP syntax errors', func
     $loader->load($configPath);
 })->throws(ConfigLoadException::class);
 
-it('loadIfExists returns array when file exists', function () {
+it('loadIfExists returns array when file exists', function (): void {
     $loader = new ConfigLoader();
 
     $configPath = __DIR__ . '/fixtures/valid-config.php';
@@ -107,7 +107,7 @@ it('loadIfExists returns array when file exists', function () {
     ]);
 });
 
-it('loadIfExists returns null when file does not exist', function () {
+it('loadIfExists returns null when file does not exist', function (): void {
     $loader = new ConfigLoader();
 
     $result = $loader->loadIfExists('/non/existent/path/config.php');
@@ -115,7 +115,7 @@ it('loadIfExists returns null when file does not exist', function () {
     expect($result)->toBeNull();
 });
 
-it('keeps the default suggestion and parse-error context for existing ConfigLoadException callers', function () {
+it('keeps the default suggestion and parse-error context for existing ConfigLoadException callers', function (): void {
     $exception = new ConfigLoadException(
         filePath: '/config/app.php',
         parseError: 'syntax error, unexpected end of file',

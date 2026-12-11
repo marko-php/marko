@@ -8,7 +8,7 @@ use Marko\Filesystem\Exceptions\PathException;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
 
-it('lists entries at the prefixed root without a double-slash prefix', function () {
+it('lists entries at the prefixed root without a double-slash prefix', function (): void {
     $capturedArgs = [];
 
     $client = MockS3Client::create([
@@ -49,7 +49,7 @@ it('refuses to delete the disk root and makes no S3 call', function (string $pre
     'prefixed disk' => 'uploads',
 ]);
 
-it('throws a loud FilesystemException naming the keys when deleteObjects reports per-key errors', function () {
+it('throws a loud FilesystemException naming the keys when deleteObjects reports per-key errors', function (): void {
     $client = MockS3Client::create([
         'listObjectsV2' => fn (array $args): Result => new Result([
             'IsTruncated' => false,
@@ -76,7 +76,7 @@ it('throws a loud FilesystemException naming the keys when deleteObjects reports
         );
 });
 
-it('deletes more than one thousand objects by paging through continuation tokens', function () {
+it('deletes more than one thousand objects by paging through continuation tokens', function (): void {
     $listCallCount = 0;
     $deleteCallArgs = [];
 
@@ -121,7 +121,7 @@ it('deletes more than one thousand objects by paging through continuation tokens
         ->and($deleteCallArgs[1]['Delete']['Objects'])->toHaveCount(1);
 });
 
-it('aggregates common prefixes across multiple truncated listing pages', function () {
+it('aggregates common prefixes across multiple truncated listing pages', function (): void {
     $callCount = 0;
 
     $client = MockS3Client::create([
@@ -160,7 +160,7 @@ it('aggregates common prefixes across multiple truncated listing pages', functio
         ->and($directories[1]->path)->toBe('docs/videos');
 });
 
-it('follows the continuation token to return objects beyond the first listing page', function () {
+it('follows the continuation token to return objects beyond the first listing page', function (): void {
     $callCount = 0;
 
     $client = MockS3Client::create([

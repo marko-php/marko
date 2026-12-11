@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Translation\Contracts\TranslationLoaderInterface;
 use Marko\Translation\Contracts\TranslatorInterface;
 
-it('defines TranslatorInterface with get, choice, setLocale, and getLocale methods', function () {
+it('defines TranslatorInterface with get, choice, setLocale, and getLocale methods', function (): void {
     $reflection = new ReflectionClass(TranslatorInterface::class);
 
     expect($reflection->isInterface())->toBeTrue()
@@ -54,22 +54,25 @@ it('defines TranslatorInterface with get, choice, setLocale, and getLocale metho
         ->and($getLocale->getReturnType()->getName())->toBe('string');
 });
 
-it('defines TranslationLoaderInterface with load method accepting locale, group, and optional namespace', function () {
-    $reflection = new ReflectionClass(TranslationLoaderInterface::class);
+it(
+    'defines TranslationLoaderInterface with load method accepting locale, group, and optional namespace',
+    function (): void {
+        $reflection = new ReflectionClass(TranslationLoaderInterface::class);
 
-    expect($reflection->isInterface())->toBeTrue()
-        ->and($reflection->hasMethod('load'))->toBeTrue();
+        expect($reflection->isInterface())->toBeTrue()
+            ->and($reflection->hasMethod('load'))->toBeTrue();
 
-    $load = $reflection->getMethod('load');
-    $loadParams = $load->getParameters();
-    expect($loadParams)->toHaveCount(3)
-        ->and($loadParams[0]->getName())->toBe('locale')
-        ->and($loadParams[0]->getType()->getName())->toBe('string')
-        ->and($loadParams[1]->getName())->toBe('group')
-        ->and($loadParams[1]->getType()->getName())->toBe('string')
-        ->and($loadParams[2]->getName())->toBe('namespace')
-        ->and($loadParams[2]->getType()->allowsNull())->toBeTrue()
-        ->and($loadParams[2]->isDefaultValueAvailable())->toBeTrue()
-        ->and($loadParams[2]->getDefaultValue())->toBeNull()
-        ->and($load->getReturnType()->getName())->toBe('array');
-});
+        $load = $reflection->getMethod('load');
+        $loadParams = $load->getParameters();
+        expect($loadParams)->toHaveCount(3)
+            ->and($loadParams[0]->getName())->toBe('locale')
+            ->and($loadParams[0]->getType()->getName())->toBe('string')
+            ->and($loadParams[1]->getName())->toBe('group')
+            ->and($loadParams[1]->getType()->getName())->toBe('string')
+            ->and($loadParams[2]->getName())->toBe('namespace')
+            ->and($loadParams[2]->getType()->allowsNull())->toBeTrue()
+            ->and($loadParams[2]->isDefaultValueAvailable())->toBeTrue()
+            ->and($loadParams[2]->getDefaultValue())->toBeNull()
+            ->and($load->getReturnType()->getName())->toBe('array');
+    },
+);

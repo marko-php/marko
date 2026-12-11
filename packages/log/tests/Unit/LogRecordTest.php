@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
 
-it('stores all properties immutably', function () {
+it('stores all properties immutably', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:00');
     $record = new LogRecord(
         level: LogLevel::Error,
@@ -22,7 +22,7 @@ it('stores all properties immutably', function () {
         ->and($record->channel)->toBe('app');
 });
 
-it('interpolates placeholders in message', function () {
+it('interpolates placeholders in message', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'User {username} logged in from {ip}',
@@ -34,7 +34,7 @@ it('interpolates placeholders in message', function () {
     expect($record->interpolatedMessage())->toBe('User john logged in from 192.168.1.1');
 });
 
-it('returns original message when no placeholders', function () {
+it('returns original message when no placeholders', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Simple message without placeholders',
@@ -46,7 +46,7 @@ it('returns original message when no placeholders', function () {
     expect($record->interpolatedMessage())->toBe('Simple message without placeholders');
 });
 
-it('returns original message when context is empty', function () {
+it('returns original message when context is empty', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Message with {placeholder}',
@@ -58,7 +58,7 @@ it('returns original message when context is empty', function () {
     expect($record->interpolatedMessage())->toBe('Message with {placeholder}');
 });
 
-it('handles numeric context values', function () {
+it('handles numeric context values', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Order {order_id} has {count} items',
@@ -70,7 +70,7 @@ it('handles numeric context values', function () {
     expect($record->interpolatedMessage())->toBe('Order 123 has 5 items');
 });
 
-it('handles float context values', function () {
+it('handles float context values', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Total: {amount}',
@@ -82,7 +82,7 @@ it('handles float context values', function () {
     expect($record->interpolatedMessage())->toBe('Total: 99.99');
 });
 
-it('ignores non-stringable context values', function () {
+it('ignores non-stringable context values', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Data: {array}',
@@ -94,7 +94,7 @@ it('ignores non-stringable context values', function () {
     expect($record->interpolatedMessage())->toBe('Data: {array}');
 });
 
-it('returns context as JSON', function () {
+it('returns context as JSON', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Test',
@@ -106,7 +106,7 @@ it('returns context as JSON', function () {
     expect($record->contextAsJson())->toBe('{"user_id":42,"action":"login"}');
 });
 
-it('returns empty string when context is empty', function () {
+it('returns empty string when context is empty', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Test',
@@ -118,7 +118,7 @@ it('returns empty string when context is empty', function () {
     expect($record->contextAsJson())->toBe('');
 });
 
-it('preserves unicode in context JSON', function () {
+it('preserves unicode in context JSON', function (): void {
     $record = new LogRecord(
         level: LogLevel::Info,
         message: 'Test',
@@ -130,7 +130,7 @@ it('preserves unicode in context JSON', function () {
     expect($record->contextAsJson())->toBe('{"name":"日本語"}');
 });
 
-it('handles stringable objects in interpolation', function () {
+it('handles stringable objects in interpolation', function (): void {
     $stringable = new class ()
     {
         public function __toString(): string

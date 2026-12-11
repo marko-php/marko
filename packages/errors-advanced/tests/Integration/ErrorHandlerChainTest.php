@@ -13,8 +13,8 @@ use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\SimpleErrorHandler;
 use Marko\Testing\Fake\FakeClock;
 
-describe('Error Handler Chain Integration', function () {
-    it('full error handling flow works', function () {
+describe('Error Handler Chain Integration', function (): void {
+    it('full error handling flow works', function (): void {
         // Test complete flow: Exception -> ErrorReport -> AdvancedErrorHandler -> Formatter -> Output
         $exception = new RuntimeException('Integration test error', 500);
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -42,7 +42,7 @@ describe('Error Handler Chain Integration', function () {
             ->and($output)->toContain('Stack Trace:');
     });
 
-    it('fallback to BasicHtmlFormatter works', function () {
+    it('fallback to BasicHtmlFormatter works', function (): void {
         // Create formatter that throws to trigger fallback
         $failingFormatter = new class () implements FormatterInterface
         {
@@ -80,7 +80,7 @@ describe('Error Handler Chain Integration', function () {
             ->and($output)->not->toContain('prefers-color-scheme: dark');
     });
 
-    it('CLI uses TextFormatter', function () {
+    it('CLI uses TextFormatter', function (): void {
         $environment = new Environment(
             sapi: 'cli',
             envVars: ['MARKO_ENV' => 'development'],
@@ -106,7 +106,7 @@ describe('Error Handler Chain Integration', function () {
             ->and($output)->not->toContain('<!DOCTYPE');
     });
 
-    it('web uses PrettyHtmlFormatter', function () {
+    it('web uses PrettyHtmlFormatter', function (): void {
         $environment = new Environment(
             sapi: 'apache',
             envVars: ['MARKO_ENV' => 'development'],
@@ -131,7 +131,7 @@ describe('Error Handler Chain Integration', function () {
             ->and($output)->toContain('<style>');
     });
 
-    it('module bindings resolve correctly', function () {
+    it('module bindings resolve correctly', function (): void {
         $modulePath = dirname(__DIR__, 2) . '/module.php';
         $config = require $modulePath;
 
@@ -146,7 +146,7 @@ describe('Error Handler Chain Integration', function () {
         expect($handler)->toBeInstanceOf(ErrorHandlerInterface::class);
     });
 
-    it('preference system works', function () {
+    it('preference system works', function (): void {
         // Both packages bind to the same interface
         $simpleModulePath = dirname(__DIR__, 3) . '/errors-simple/module.php';
         $advancedModulePath = dirname(__DIR__, 2) . '/module.php';

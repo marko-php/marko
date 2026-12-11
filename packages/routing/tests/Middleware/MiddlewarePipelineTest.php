@@ -8,7 +8,7 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\Middleware\MiddlewarePipeline;
 
-it('executes single middleware', function () {
+it('executes single middleware', function (): void {
     $executed = false;
 
     $middleware = new class ($executed) implements MiddlewareInterface
@@ -44,7 +44,7 @@ it('executes single middleware', function () {
         ->and($response->body())->toBe('handler response');
 });
 
-it('executes multiple middleware in order', function () {
+it('executes multiple middleware in order', function (): void {
     $executionOrder = [];
 
     $middleware1 = new class ($executionOrder) implements MiddlewareInterface
@@ -99,7 +99,7 @@ it('executes multiple middleware in order', function () {
         ->and($response->body())->toBe('handler response');
 });
 
-it('passes request through middleware chain', function () {
+it('passes request through middleware chain', function (): void {
     $receivedRequest = null;
 
     $middleware = new class ($receivedRequest) implements MiddlewareInterface
@@ -145,7 +145,7 @@ it('passes request through middleware chain', function () {
         ->and($handlerRequest)->toBe($originalRequest);
 });
 
-it('executes final handler after all middleware', function () {
+it('executes final handler after all middleware', function (): void {
     $executionOrder = [];
 
     $middleware1 = new class ($executionOrder) implements MiddlewareInterface
@@ -203,7 +203,7 @@ it('executes final handler after all middleware', function () {
     expect($executionOrder)->toBe(['middleware1', 'middleware2', 'handler']);
 });
 
-it('allows middleware to short-circuit by returning early', function () {
+it('allows middleware to short-circuit by returning early', function (): void {
     $middleware2Called = false;
     $handlerCalled = false;
 
@@ -260,7 +260,7 @@ it('allows middleware to short-circuit by returning early', function () {
         ->and($response->statusCode())->toBe(401);
 });
 
-it('allows middleware to modify request before passing', function () {
+it('allows middleware to modify request before passing', function (): void {
     $handlerRequest = null;
 
     // Middleware creates a new request with modified query parameters
@@ -307,7 +307,7 @@ it('allows middleware to modify request before passing', function () {
         ->and($handlerRequest->query('original'))->toBeNull();
 });
 
-it('allows middleware to modify response after receiving', function () {
+it('allows middleware to modify response after receiving', function (): void {
     // Middleware wraps the response body with modified content
     $middleware = new class () implements MiddlewareInterface
     {
@@ -342,7 +342,7 @@ it('allows middleware to modify response after receiving', function () {
     expect($response->body())->toBe('MODIFIED: original response');
 });
 
-it('resolves middleware classes through container', function () {
+it('resolves middleware classes through container', function (): void {
     $resolvedClasses = [];
 
     $middleware = new class () implements MiddlewareInterface
@@ -379,7 +379,7 @@ it('resolves middleware classes through container', function () {
     ]);
 });
 
-it('handles empty middleware array (just runs handler)', function () {
+it('handles empty middleware array (just runs handler)', function (): void {
     $handlerCalled = false;
 
     $container = $this->createMock(ContainerInterface::class);
@@ -403,7 +403,7 @@ it('handles empty middleware array (just runs handler)', function () {
         ->and($response->body())->toBe('handler response');
 });
 
-it('propagates exceptions from middleware', function () {
+it('propagates exceptions from middleware', function (): void {
     $middleware = new class () implements MiddlewareInterface
     {
         public function handle(
@@ -428,7 +428,7 @@ it('propagates exceptions from middleware', function () {
     ))->toThrow(RuntimeException::class, 'Middleware error');
 });
 
-it('propagates exceptions from handler', function () {
+it('propagates exceptions from handler', function (): void {
     $middleware = new class () implements MiddlewareInterface
     {
         public function handle(

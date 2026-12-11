@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-it('has a valid composer.json with correct package name marko/core', function () {
+it('has a valid composer.json with correct package name marko/core', function (): void {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue('composer.json should exist');
@@ -14,7 +14,7 @@ it('has a valid composer.json with correct package name marko/core', function ()
         ->and($composer['name'])->toBe('marko/core');
 });
 
-it('has PSR-4 autoloading configured for Marko\Core namespace', function () {
+it('has PSR-4 autoloading configured for Marko\Core namespace', function (): void {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -24,7 +24,7 @@ it('has PSR-4 autoloading configured for Marko\Core namespace', function () {
         ->and($composer['autoload']['psr-4']['Marko\\Core\\'])->toBe('src/');
 });
 
-it('has an optional module.php for Marko-specific config', function () {
+it('has an optional module.php for Marko-specific config', function (): void {
     $modulePath = dirname(__DIR__, 2) . '/module.php';
 
     // module.php is optional but if present must return an array
@@ -39,25 +39,25 @@ it('has an optional module.php for Marko-specific config', function () {
     expect($composer['name'])->toBe('marko/core');
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     $srcPath = dirname(__DIR__, 2) . '/src';
 
     expect(is_dir($srcPath))->toBeTrue('src directory should exist');
 });
 
-it('has tests/Unit directory for unit tests', function () {
+it('has tests/Unit directory for unit tests', function (): void {
     $unitTestsPath = dirname(__DIR__, 2) . '/tests/Unit';
 
     expect(is_dir($unitTestsPath))->toBeTrue('tests/Unit directory should exist');
 });
 
-it('has tests/Feature directory for feature tests', function () {
+it('has tests/Feature directory for feature tests', function (): void {
     $featureTestsPath = dirname(__DIR__, 2) . '/tests/Feature';
 
     expect(is_dir($featureTestsPath))->toBeTrue('tests/Feature directory should exist');
 });
 
-it('requires psr/container for PSR-11 ContainerInterface', function () {
+it('requires psr/container for PSR-11 ContainerInterface', function (): void {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -65,7 +65,7 @@ it('requires psr/container for PSR-11 ContainerInterface', function () {
         ->and($composer['require'])->toHaveKey('psr/container');
 });
 
-it('requires pestphp/pest as dev dependency for testing', function () {
+it('requires pestphp/pest as dev dependency for testing', function (): void {
     $composerPath = dirname(__DIR__, 2) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 

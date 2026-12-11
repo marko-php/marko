@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Log\Exceptions\LogException;
 
-it('stores message correctly', function () {
+it('stores message correctly', function (): void {
     $exception = new LogException(
         message: 'Log error occurred',
     );
@@ -12,7 +12,7 @@ it('stores message correctly', function () {
     expect($exception->getMessage())->toBe('Log error occurred');
 });
 
-it('stores context correctly', function () {
+it('stores context correctly', function (): void {
     $exception = new LogException(
         message: 'Log error',
         context: 'While writing to file',
@@ -21,7 +21,7 @@ it('stores context correctly', function () {
     expect($exception->getContext())->toBe('While writing to file');
 });
 
-it('stores suggestion correctly', function () {
+it('stores suggestion correctly', function (): void {
     $exception = new LogException(
         message: 'Log error',
         suggestion: 'Check file permissions',
@@ -30,7 +30,7 @@ it('stores suggestion correctly', function () {
     expect($exception->getSuggestion())->toBe('Check file permissions');
 });
 
-it('defaults context to empty string', function () {
+it('defaults context to empty string', function (): void {
     $exception = new LogException(
         message: 'Log error',
     );
@@ -38,7 +38,7 @@ it('defaults context to empty string', function () {
     expect($exception->getContext())->toBe('');
 });
 
-it('defaults suggestion to empty string', function () {
+it('defaults suggestion to empty string', function (): void {
     $exception = new LogException(
         message: 'Log error',
     );
@@ -46,7 +46,7 @@ it('defaults suggestion to empty string', function () {
     expect($exception->getSuggestion())->toBe('');
 });
 
-it('extends Exception', function () {
+it('extends Exception', function (): void {
     $exception = new LogException(
         message: 'Log error',
     );

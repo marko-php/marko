@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Routing\Exceptions\RouteException;
 
-it('creates RouteException extending MarkoException', function () {
+it('creates RouteException extending MarkoException', function (): void {
     $exception = new RouteException(
         message: 'Test message',
         context: 'Test context',
@@ -18,22 +18,25 @@ it('creates RouteException extending MarkoException', function () {
         ->and($exception->getSuggestion())->toBe('Test suggestion');
 });
 
-it('RouteException::ambiguousOverride provides helpful message for method override without attribute', function () {
-    $exception = RouteException::ambiguousOverride(
-        parentClass: 'Vendor\Blog\Controller\PostController',
-        childClass: 'App\Blog\Controller\PostController',
-        method: 'show',
-    );
+it(
+    'RouteException::ambiguousOverride provides helpful message for method override without attribute',
+    function (): void {
+        $exception = RouteException::ambiguousOverride(
+            parentClass: 'Vendor\Blog\Controller\PostController',
+            childClass: 'App\Blog\Controller\PostController',
+            method: 'show',
+        );
 
-    expect($exception)->toBeInstanceOf(RouteException::class)
-        ->and($exception->getMessage())->toContain('show')
-        ->and($exception->getMessage())->toContain('overrides')
-        ->and($exception->getContext())->toContain('Vendor\Blog\Controller\PostController')
-        ->and($exception->getContext())->toContain('App\Blog\Controller\PostController')
-        ->and($exception->getSuggestion())->toContain('#[Route]');
-});
+        expect($exception)->toBeInstanceOf(RouteException::class)
+            ->and($exception->getMessage())->toContain('show')
+            ->and($exception->getMessage())->toContain('overrides')
+            ->and($exception->getContext())->toContain('Vendor\Blog\Controller\PostController')
+            ->and($exception->getContext())->toContain('App\Blog\Controller\PostController')
+            ->and($exception->getSuggestion())->toContain('#[Route]');
+    },
+);
 
-it('RouteException::invalidParameter provides helpful message for malformed route parameters', function () {
+it('RouteException::invalidParameter provides helpful message for malformed route parameters', function (): void {
     $exception = RouteException::invalidParameter(
         path: '/posts/{id',
         parameter: '{id',
@@ -48,7 +51,7 @@ it('RouteException::invalidParameter provides helpful message for malformed rout
         ->and($exception->getSuggestion())->toContain('{id}');
 });
 
-it('RouteException::controllerNotFound provides helpful message when controller class missing', function () {
+it('RouteException::controllerNotFound provides helpful message when controller class missing', function (): void {
     $exception = RouteException::controllerNotFound(
         controller: 'App\Blog\Controller\PostController',
         path: '/posts/{id}',
@@ -62,7 +65,7 @@ it('RouteException::controllerNotFound provides helpful message when controller 
         ->and($exception->getSuggestion())->toContain('autoload');
 });
 
-it('RouteException::methodNotFound provides helpful message when method missing', function () {
+it('RouteException::methodNotFound provides helpful message when method missing', function (): void {
     $exception = RouteException::methodNotFound(
         controller: 'App\Blog\Controller\PostController',
         method: 'show',

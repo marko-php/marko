@@ -5,13 +5,13 @@ declare(strict_types=1);
 use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Testing\Fake\FakeCookieJar;
 
-it('FakeCookieJar implements CookieJarInterface', function () {
+it('FakeCookieJar implements CookieJarInterface', function (): void {
     $jar = new FakeCookieJar();
 
     expect($jar)->toBeInstanceOf(CookieJarInterface::class);
 });
 
-it('FakeCookieJar stores and retrieves cookies in memory', function () {
+it('FakeCookieJar stores and retrieves cookies in memory', function (): void {
     $jar = new FakeCookieJar();
 
     $jar->set('session', 'abc123');
@@ -22,7 +22,7 @@ it('FakeCookieJar stores and retrieves cookies in memory', function () {
         ->and($jar->cookies)->toBe(['session' => 'abc123', 'user_id' => '42']);
 });
 
-it('FakeCookieJar deletes cookies', function () {
+it('FakeCookieJar deletes cookies', function (): void {
     $jar = new FakeCookieJar();
 
     $jar->set('session', 'abc123');
@@ -36,7 +36,7 @@ it('FakeCookieJar deletes cookies', function () {
         ->and($jar->cookies)->not->toHaveKey('session');
 });
 
-it('FakeCookieJar returns null for missing cookies', function () {
+it('FakeCookieJar returns null for missing cookies', function (): void {
     $jar = new FakeCookieJar();
 
     expect($jar->get('nonexistent'))->toBeNull()

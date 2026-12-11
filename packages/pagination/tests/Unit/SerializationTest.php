@@ -6,7 +6,7 @@ use Marko\Pagination\Cursor;
 use Marko\Pagination\CursorPaginator;
 use Marko\Pagination\OffsetPaginator;
 
-it('serializes OffsetPaginator to array with items, meta, and links', function () {
+it('serializes OffsetPaginator to array with items, meta, and links', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a', 'b', 'c'],
         total: 150,
@@ -19,7 +19,7 @@ it('serializes OffsetPaginator to array with items, meta, and links', function (
     expect($result)->toHaveKeys(['items', 'meta', 'links']);
 });
 
-it('includes total, per_page, current_page, last_page in offset meta', function () {
+it('includes total, per_page, current_page, last_page in offset meta', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a', 'b', 'c'],
         total: 150,
@@ -37,7 +37,7 @@ it('includes total, per_page, current_page, last_page in offset meta', function 
     ]);
 });
 
-it('includes previous and next page numbers in offset links', function () {
+it('includes previous and next page numbers in offset links', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a', 'b', 'c'],
         total: 150,
@@ -53,7 +53,7 @@ it('includes previous and next page numbers in offset links', function () {
     ]);
 });
 
-it('returns null offset links when no previous or next page exists', function () {
+it('returns null offset links when no previous or next page exists', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 1,
@@ -69,7 +69,7 @@ it('returns null offset links when no previous or next page exists', function ()
     ]);
 });
 
-it('passes items through as-is in OffsetPaginator toArray', function () {
+it('passes items through as-is in OffsetPaginator toArray', function (): void {
     $items = [
         ['id' => 1, 'name' => 'Alice'],
         ['id' => 2, 'name' => 'Bob'],
@@ -87,7 +87,7 @@ it('passes items through as-is in OffsetPaginator toArray', function () {
     expect($result['items'])->toBe($items);
 });
 
-it('serializes CursorPaginator to array with items, meta, and links', function () {
+it('serializes CursorPaginator to array with items, meta, and links', function (): void {
     $paginator = new CursorPaginator(
         items: ['a', 'b', 'c'],
         perPage: 15,
@@ -101,7 +101,7 @@ it('serializes CursorPaginator to array with items, meta, and links', function (
     expect($result)->toHaveKeys(['items', 'meta', 'links']);
 });
 
-it('includes per_page and has_more in cursor meta', function () {
+it('includes per_page and has_more in cursor meta', function (): void {
     $paginator = new CursorPaginator(
         items: ['a', 'b'],
         perPage: 15,
@@ -116,7 +116,7 @@ it('includes per_page and has_more in cursor meta', function () {
     ]);
 });
 
-it('includes encoded cursor strings in cursor links', function () {
+it('includes encoded cursor strings in cursor links', function (): void {
     $nextCursor = new Cursor(['id' => 42]);
     $prevCursor = new Cursor(['id' => 1]);
 
@@ -133,7 +133,7 @@ it('includes encoded cursor strings in cursor links', function () {
         ->and($result['links']['previous'])->toBe($prevCursor->encode());
 });
 
-it('returns null cursor links when no previous or next cursor exists', function () {
+it('returns null cursor links when no previous or next cursor exists', function (): void {
     $paginator = new CursorPaginator(
         items: ['a', 'b'],
         perPage: 15,
@@ -147,7 +147,7 @@ it('returns null cursor links when no previous or next cursor exists', function 
     ]);
 });
 
-it('includes has_more false in cursor meta when no next cursor', function () {
+it('includes has_more false in cursor meta when no next cursor', function (): void {
     $paginator = new CursorPaginator(
         items: ['a', 'b'],
         perPage: 15,
@@ -159,7 +159,7 @@ it('includes has_more false in cursor meta when no next cursor', function () {
     expect($result['meta']['has_more'])->toBeFalse();
 });
 
-it('passes items through as-is in CursorPaginator toArray', function () {
+it('passes items through as-is in CursorPaginator toArray', function (): void {
     $items = [
         ['id' => 1, 'name' => 'Alice'],
         ['id' => 2, 'name' => 'Bob'],

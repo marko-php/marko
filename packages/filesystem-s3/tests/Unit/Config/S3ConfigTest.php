@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Filesystem\S3\Config\S3Config;
 
-it('creates S3Config with all required parameters', function () {
+it('creates S3Config with all required parameters', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -22,7 +22,7 @@ it('creates S3Config with all required parameters', function () {
         ->and($config->pathStyleEndpoint)->toBeFalse();
 });
 
-it('creates S3Config with optional endpoint for S3-compatible services', function () {
+it('creates S3Config with optional endpoint for S3-compatible services', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -36,7 +36,7 @@ it('creates S3Config with optional endpoint for S3-compatible services', functio
         ->and($config->pathStyleEndpoint)->toBeTrue();
 });
 
-it('normalizes prefix by trimming leading and trailing slashes', function () {
+it('normalizes prefix by trimming leading and trailing slashes', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -48,7 +48,7 @@ it('normalizes prefix by trimming leading and trailing slashes', function () {
     expect($config->prefix)->toBe('uploads/images');
 });
 
-it('allows empty prefix for bucket root', function () {
+it('allows empty prefix for bucket root', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -60,7 +60,7 @@ it('allows empty prefix for bucket root', function () {
     expect($config->prefix)->toBe('');
 });
 
-it('stores path_style_endpoint flag for MinIO compatibility', function () {
+it('stores path_style_endpoint flag for MinIO compatibility', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -72,7 +72,7 @@ it('stores path_style_endpoint flag for MinIO compatibility', function () {
     expect($config->pathStyleEndpoint)->toBeTrue();
 });
 
-it('builds S3Client options array with correct credentials and region', function () {
+it('builds S3Client options array with correct credentials and region', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-west-2',
@@ -92,7 +92,7 @@ it('builds S3Client options array with correct credentials and region', function
         ->and($options)->not->toHaveKey('endpoint');
 });
 
-it('includes endpoint in client options when custom endpoint is set', function () {
+it('includes endpoint in client options when custom endpoint is set', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',

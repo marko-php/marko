@@ -5,11 +5,11 @@ declare(strict_types=1);
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Mail\Exception\MailException;
 
-test('MailException::noDriverInstalled() method is removed', function () {
+test('MailException::noDriverInstalled() method is removed', function (): void {
     expect(method_exists(MailException::class, 'noDriverInstalled'))->toBeFalse();
 });
 
-test('MailException has invalidSmtpValue factory method rendering any value safely', function () {
+test('MailException has invalidSmtpValue factory method rendering any value safely', function (): void {
     $exception = MailException::invalidSmtpValue('encryption', null, ['ssl', 'tls', 'none']);
 
     expect($exception)
@@ -21,7 +21,7 @@ test('MailException has invalidSmtpValue factory method rendering any value safe
         );
 });
 
-test('MailException has configFileNotFound factory method', function () {
+test('MailException has configFileNotFound factory method', function (): void {
     $exception = MailException::configFileNotFound('/path/to/config/mail.php');
 
     expect($exception)

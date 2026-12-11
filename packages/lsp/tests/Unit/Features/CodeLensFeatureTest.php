@@ -45,7 +45,7 @@ function firstLensWithCommand(
     return array_values(array_filter($lenses, fn ($l): bool => $l['command']['command'] === $command))[0] ?? null;
 }
 
-it('publishes a code lens above every event class indicating observer count', function () {
+it('publishes a code lens above every event class indicating observer count', function (): void {
     $index = makeCodeLensIndex(
         observers: [
             new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
@@ -65,7 +65,7 @@ it('publishes a code lens above every event class indicating observer count', fu
         ->and($observerLens['range']['start']['line'])->toBe(2);
 });
 
-it('publishes a code lens above every target class indicating plugin count', function () {
+it('publishes a code lens above every target class indicating plugin count', function (): void {
     $index = makeCodeLensIndex(
         plugins: [
             new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before', 10),
@@ -84,7 +84,7 @@ it('publishes a code lens above every target class indicating plugin count', fun
         ->and($pluginLens['range']['start']['line'])->toBe(2);
 });
 
-it('shows zero count lenses when nothing listens or intercepts', function () {
+it('shows zero count lenses when nothing listens or intercepts', function (): void {
     $index = makeCodeLensIndex();
     $feature = new CodeLensFeature($index);
 
@@ -98,7 +98,7 @@ it('shows zero count lenses when nothing listens or intercepts', function () {
         ->and($pluginLens['command']['title'])->toBe('0 plugins intercept');
 });
 
-it('resolves lens click to a list of observer or plugin locations', function () {
+it('resolves lens click to a list of observer or plugin locations', function (): void {
     $index = makeCodeLensIndex(
         observers: [
             new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
@@ -123,7 +123,7 @@ it('resolves lens click to a list of observer or plugin locations', function () 
         ->and($pluginLocations[0]['range']['start']['line'])->toBe(0);
 });
 
-it('refreshes lenses when the workspace re-indexes', function () {
+it('refreshes lenses when the workspace re-indexes', function (): void {
     $observers = [
         new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
     ];

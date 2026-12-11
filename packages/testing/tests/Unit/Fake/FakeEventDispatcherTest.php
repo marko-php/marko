@@ -7,13 +7,13 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeEventDispatcher;
 
-it('implements EventDispatcherInterface', function () {
+it('implements EventDispatcherInterface', function (): void {
     $dispatcher = new FakeEventDispatcher();
 
     expect($dispatcher)->toBeInstanceOf(EventDispatcherInterface::class);
 });
 
-it('captures dispatched events in memory', function () {
+it('captures dispatched events in memory', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
 
@@ -23,7 +23,7 @@ it('captures dispatched events in memory', function () {
         ->and($dispatcher->dispatched[0])->toBe($event);
 });
 
-it('returns all dispatched events', function () {
+it('returns all dispatched events', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event1 = new class () extends Event {};
     $event2 = new class () extends Event {};
@@ -36,7 +36,7 @@ it('returns all dispatched events', function () {
         ->and($dispatcher->dispatched[1])->toBe($event2);
 });
 
-it('asserts event was dispatched by class name', function () {
+it('asserts event was dispatched by class name', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
     $class = $event::class;
@@ -46,20 +46,20 @@ it('asserts event was dispatched by class name', function () {
     expect(fn () => $dispatcher->assertDispatched($class))->not->toThrow(AssertionFailedException::class);
 });
 
-it('throws AssertionFailedException when asserting dispatched event that was not dispatched', function () {
+it('throws AssertionFailedException when asserting dispatched event that was not dispatched', function (): void {
     $dispatcher = new FakeEventDispatcher();
 
     expect(fn () => $dispatcher->assertDispatched('SomeEvent'))
         ->toThrow(AssertionFailedException::class, 'Expected [SomeEvent] to be dispatched but it was not.');
 });
 
-it('asserts event was not dispatched', function () {
+it('asserts event was not dispatched', function (): void {
     $dispatcher = new FakeEventDispatcher();
 
     expect(fn () => $dispatcher->assertNotDispatched('SomeEvent'))->not->toThrow(AssertionFailedException::class);
 });
 
-it('throws AssertionFailedException when asserting not dispatched event that was dispatched', function () {
+it('throws AssertionFailedException when asserting not dispatched event that was dispatched', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
     $class = $event::class;
@@ -70,7 +70,7 @@ it('throws AssertionFailedException when asserting not dispatched event that was
         ->toThrow(AssertionFailedException::class, "Expected [$class] NOT to be dispatched but it was.");
 });
 
-it('asserts dispatched count for a specific event class', function () {
+it('asserts dispatched count for a specific event class', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
     $class = $event::class;
@@ -83,7 +83,7 @@ it('asserts dispatched count for a specific event class', function () {
         ->toThrow(AssertionFailedException::class, 'Expected 3');
 });
 
-it('clears all captured events', function () {
+it('clears all captured events', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
 
@@ -93,7 +93,7 @@ it('clears all captured events', function () {
     expect($dispatcher->dispatched)->toBeEmpty();
 });
 
-it('returns dispatched events filtered by event class', function () {
+it('returns dispatched events filtered by event class', function (): void {
     $dispatcher = new FakeEventDispatcher();
 
     $eventA = new class () extends Event {};

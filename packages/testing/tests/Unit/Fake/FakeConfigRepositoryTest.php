@@ -7,7 +7,7 @@ use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
-it('applies the ConfigRepository boolean rules in getBool', function () {
+it('applies the ConfigRepository boolean rules in getBool', function (): void {
     $config = new FakeConfigRepository(['flag.off' => 'off', 'flag.yes' => 'yes', 'flag.typo' => 'ture']);
 
     expect($config->getBool('flag.off'))->toBeFalse()
@@ -16,7 +16,7 @@ it('applies the ConfigRepository boolean rules in getBool', function () {
         ->toThrow(ConfigException::class, 'Configuration key "flag.typo" is not a boolean');
 });
 
-it('applies the ConfigRepository integer rules in getInt', function () {
+it('applies the ConfigRepository integer rules in getInt', function (): void {
     $config = new FakeConfigRepository(['port' => '8080', 'ratio' => '1.5', 'size' => 2.0]);
 
     expect($config->getInt('port'))->toBe(8080)
@@ -26,13 +26,13 @@ it('applies the ConfigRepository integer rules in getInt', function () {
         ->toThrow(ConfigException::class, 'Configuration key "size" is not an integer');
 });
 
-it('implements ConfigRepositoryInterface', function () {
+it('implements ConfigRepositoryInterface', function (): void {
     $config = new FakeConfigRepository();
 
     expect($config)->toBeInstanceOf(ConfigRepositoryInterface::class);
 });
 
-it('stores and retrieves values using dot notation', function () {
+it('stores and retrieves values using dot notation', function (): void {
     $config = new FakeConfigRepository([
         'auth.defaults.guard' => 'web',
         'auth.guards.web.driver' => 'session',
@@ -42,7 +42,7 @@ it('stores and retrieves values using dot notation', function () {
         ->and($config->get('auth.guards.web.driver'))->toBe('session');
 });
 
-it('checks if key exists with has()', function () {
+it('checks if key exists with has()', function (): void {
     $config = new FakeConfigRepository([
         'app.name' => 'Marko',
     ]);
@@ -51,13 +51,13 @@ it('checks if key exists with has()', function () {
         ->and($config->has('app.missing'))->toBeFalse();
 });
 
-it('throws ConfigNotFoundException for missing keys', function () {
+it('throws ConfigNotFoundException for missing keys', function (): void {
     $config = new FakeConfigRepository();
 
     $config->get('missing.key');
 })->throws(ConfigNotFoundException::class);
 
-it('returns typed values via getString, getInt, getBool, getFloat, getArray', function () {
+it('returns typed values via getString, getInt, getBool, getFloat, getArray', function (): void {
     $config = new FakeConfigRepository([
         'app.name' => 'Marko',
         'app.port' => 8080,
@@ -73,7 +73,7 @@ it('returns typed values via getString, getInt, getBool, getFloat, getArray', fu
         ->and($config->getArray('app.tags'))->toBe(['php', 'framework']);
 });
 
-it('supports scoped config access', function () {
+it('supports scoped config access', function (): void {
     $config = new FakeConfigRepository([
         'scopes.eu.app.name' => 'Marko EU',
         'default.app.name' => 'Marko Default',
@@ -88,7 +88,7 @@ it('supports scoped config access', function () {
         ->and($config->get('app.name'))->toBe('Marko');
 });
 
-it('returns all config values', function () {
+it('returns all config values', function (): void {
     $values = [
         'app.name' => 'Marko',
         'app.debug' => false,
@@ -98,7 +98,7 @@ it('returns all config values', function () {
     expect($config->all())->toBe($values);
 });
 
-it('creates scoped instance via withScope', function () {
+it('creates scoped instance via withScope', function (): void {
     $config = new FakeConfigRepository([
         'scopes.eu.app.name' => 'Marko EU',
         'default.app.name' => 'Marko Default',
@@ -113,7 +113,7 @@ it('creates scoped instance via withScope', function () {
         ->and($scoped)->not->toBe($config);
 });
 
-it('accepts initial config values via constructor', function () {
+it('accepts initial config values via constructor', function (): void {
     $config = new FakeConfigRepository([
         'auth.defaults.guard' => 'web',
         'auth.guards.web.driver' => 'session',
@@ -127,7 +127,7 @@ it('accepts initial config values via constructor', function () {
         ->and($config->get('auth.session_key'))->toBe('auth_user_id');
 });
 
-it('supports setting values after construction', function () {
+it('supports setting values after construction', function (): void {
     $config = new FakeConfigRepository();
 
     $config->set('app.name', 'Marko');

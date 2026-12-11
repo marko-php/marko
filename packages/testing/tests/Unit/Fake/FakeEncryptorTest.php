@@ -7,11 +7,11 @@ use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeEncryptor;
 
-it('implements EncryptorInterface', function () {
+it('implements EncryptorInterface', function (): void {
     expect(new FakeEncryptor())->toBeInstanceOf(EncryptorInterface::class);
 });
 
-it('round-trips a value through encrypt and decrypt', function () {
+it('round-trips a value through encrypt and decrypt', function (): void {
     $encryptor = new FakeEncryptor();
 
     $encrypted = $encryptor->encrypt('top-secret');
@@ -21,26 +21,26 @@ it('round-trips a value through encrypt and decrypt', function () {
         ->and($encryptor->decrypt($encrypted))->toBe('top-secret');
 });
 
-it('round-trips binary values', function () {
+it('round-trips binary values', function (): void {
     $encryptor = new FakeEncryptor();
     $bytes = random_bytes(32);
 
     expect($encryptor->decrypt($encryptor->encrypt($bytes)))->toBe($bytes);
 });
 
-it('produces different ciphertext for each call, like a real encryptor', function () {
+it('produces different ciphertext for each call, like a real encryptor', function (): void {
     $encryptor = new FakeEncryptor();
 
     expect($encryptor->encrypt('same'))->not->toBe($encryptor->encrypt('same'));
 });
 
-it('decrypts values encrypted by another instance', function () {
+it('decrypts values encrypted by another instance', function (): void {
     $encrypted = new FakeEncryptor()->encrypt('shared', 'users.ssn');
 
     expect(new FakeEncryptor()->decrypt($encrypted, 'users.ssn'))->toBe('shared');
 });
 
-it('round-trips a value with matching associated data', function () {
+it('round-trips a value with matching associated data', function (): void {
     $encryptor = new FakeEncryptor();
 
     $encrypted = $encryptor->encrypt('123-45-6789', 'users.ssn');
@@ -48,7 +48,7 @@ it('round-trips a value with matching associated data', function () {
     expect($encryptor->decrypt($encrypted, 'users.ssn'))->toBe('123-45-6789');
 });
 
-it('throws when decrypt is given different associated data than encrypt', function () {
+it('throws when decrypt is given different associated data than encrypt', function (): void {
     $encryptor = new FakeEncryptor();
     $encrypted = $encryptor->encrypt('123-45-6789', 'users.ssn');
 
@@ -60,7 +60,7 @@ it('throws when decrypt is given different associated data than encrypt', functi
         );
 });
 
-it('throws when decrypt omits associated data that encrypt was given', function () {
+it('throws when decrypt omits associated data that encrypt was given', function (): void {
     $encryptor = new FakeEncryptor();
     $encrypted = $encryptor->encrypt('value', 'users.ssn');
 
@@ -71,7 +71,7 @@ it('throws when decrypt omits associated data that encrypt was given', function 
         );
 });
 
-it('throws an invalid payload exception for values it did not encrypt', function () {
+it('throws an invalid payload exception for values it did not encrypt', function (): void {
     $encryptor = new FakeEncryptor();
 
     expect(fn (): string => $encryptor->decrypt('not-valid-ciphertext'))
@@ -80,7 +80,7 @@ it('throws an invalid payload exception for values it did not encrypt', function
         ->toThrow(DecryptionException::class, 'The encrypted payload is invalid');
 });
 
-it('records encrypt calls with the value, associated data and result', function () {
+it('records encrypt calls with the value, associated data and result', function (): void {
     $encryptor = new FakeEncryptor();
 
     $encrypted = $encryptor->encrypt('secret', 'users.ssn');
@@ -90,7 +90,7 @@ it('records encrypt calls with the value, associated data and result', function 
     ]);
 });
 
-it('records decrypt calls with the payload, associated data and result', function () {
+it('records decrypt calls with the payload, associated data and result', function (): void {
     $encryptor = new FakeEncryptor();
     $encrypted = $encryptor->encrypt('secret', 'users.ssn');
 
@@ -101,7 +101,7 @@ it('records decrypt calls with the payload, associated data and result', functio
     ]);
 });
 
-it('does not record a decrypt call that fails', function () {
+it('does not record a decrypt call that fails', function (): void {
     $encryptor = new FakeEncryptor();
 
     try {
@@ -112,7 +112,7 @@ it('does not record a decrypt call that fails', function () {
     expect($encryptor->decrypted)->toBe([]);
 });
 
-it('passes assertEncrypted when a matching value was encrypted', function () {
+it('passes assertEncrypted when a matching value was encrypted', function (): void {
     $encryptor = new FakeEncryptor();
     $encryptor->encrypt('secret', 'users.ssn');
 
@@ -124,11 +124,11 @@ it('passes assertEncrypted when a matching value was encrypted', function () {
     expect($encryptor->encrypted)->toHaveCount(1);
 });
 
-it('throws from assertEncrypted when nothing was encrypted', function () {
+it('throws from assertEncrypted when nothing was encrypted', function (): void {
     new FakeEncryptor()->assertEncrypted();
 })->throws(AssertionFailedException::class, 'Expected at least one encrypted value');
 
-it('throws from assertEncrypted when no call matches the value or associated data', function () {
+it('throws from assertEncrypted when no call matches the value or associated data', function (): void {
     $encryptor = new FakeEncryptor();
     $encryptor->encrypt('secret', 'users.ssn');
 
@@ -138,7 +138,7 @@ it('throws from assertEncrypted when no call matches the value or associated dat
         ->toThrow(AssertionFailedException::class, "associated data 'users.email'");
 });
 
-it('passes assertDecrypted when a matching value was decrypted', function () {
+it('passes assertDecrypted when a matching value was decrypted', function (): void {
     $encryptor = new FakeEncryptor();
     $encryptor->decrypt($encryptor->encrypt('secret', 'users.ssn'), 'users.ssn');
 
@@ -150,7 +150,7 @@ it('passes assertDecrypted when a matching value was decrypted', function () {
     expect($encryptor->decrypted)->toHaveCount(1);
 });
 
-it('throws from assertDecrypted when no call matches', function () {
+it('throws from assertDecrypted when no call matches', function (): void {
     $encryptor = new FakeEncryptor();
     $encryptor->encrypt('secret', 'users.ssn');
 
@@ -160,7 +160,7 @@ it('throws from assertDecrypted when no call matches', function () {
         ->toThrow(AssertionFailedException::class);
 });
 
-it('asserts nothing was encrypted or decrypted', function () {
+it('asserts nothing was encrypted or decrypted', function (): void {
     $encryptor = new FakeEncryptor();
 
     $encryptor->assertNothingEncrypted();
@@ -178,7 +178,7 @@ it('asserts nothing was encrypted or decrypted', function () {
         ->toThrow(AssertionFailedException::class, 'Expected no decrypted values');
 });
 
-it('clears recorded calls', function () {
+it('clears recorded calls', function (): void {
     $encryptor = new FakeEncryptor();
     $encryptor->decrypt($encryptor->encrypt('secret'));
 

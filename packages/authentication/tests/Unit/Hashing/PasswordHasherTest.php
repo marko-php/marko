@@ -7,7 +7,7 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\InvalidPasswordException;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 
-it('creates PasswordHasherInterface with hash method', function () {
+it('creates PasswordHasherInterface with hash method', function (): void {
     $interface = new ReflectionClass(PasswordHasherInterface::class);
 
     expect($interface->isInterface())->toBeTrue()
@@ -22,7 +22,7 @@ it('creates PasswordHasherInterface with hash method', function () {
         ->and($method->getReturnType()->getName())->toBe('string');
 });
 
-it('creates PasswordHasherInterface with verify method', function () {
+it('creates PasswordHasherInterface with verify method', function (): void {
     $interface = new ReflectionClass(PasswordHasherInterface::class);
 
     expect($interface->hasMethod('verify'))->toBeTrue();
@@ -38,7 +38,7 @@ it('creates PasswordHasherInterface with verify method', function () {
         ->and($method->getReturnType()->getName())->toBe('bool');
 });
 
-it('creates PasswordHasherInterface with needsRehash method', function () {
+it('creates PasswordHasherInterface with needsRehash method', function (): void {
     $interface = new ReflectionClass(PasswordHasherInterface::class);
 
     expect($interface->hasMethod('needsRehash'))->toBeTrue();
@@ -52,13 +52,13 @@ it('creates PasswordHasherInterface with needsRehash method', function () {
         ->and($method->getReturnType()->getName())->toBe('bool');
 });
 
-it('creates BcryptPasswordHasher implementing interface', function () {
+it('creates BcryptPasswordHasher implementing interface', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     expect($hasher)->toBeInstanceOf(PasswordHasherInterface::class);
 });
 
-it('hashes password with bcrypt algorithm', function () {
+it('hashes password with bcrypt algorithm', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     $hash = $hasher->hash('secret');
@@ -67,7 +67,7 @@ it('hashes password with bcrypt algorithm', function () {
         ->and(strlen($hash))->toBe(60);
 });
 
-it('verifies correct password returns true', function () {
+it('verifies correct password returns true', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     $hash = $hasher->hash('secret');
@@ -75,7 +75,7 @@ it('verifies correct password returns true', function () {
     expect($hasher->verify('secret', $hash))->toBeTrue();
 });
 
-it('verifies incorrect password returns false', function () {
+it('verifies incorrect password returns false', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     $hash = $hasher->hash('secret');
@@ -83,7 +83,7 @@ it('verifies incorrect password returns false', function () {
     expect($hasher->verify('wrong-password', $hash))->toBeFalse();
 });
 
-it('detects when rehash is needed', function () {
+it('detects when rehash is needed', function (): void {
     $lowCostHasher = new BcryptPasswordHasher(cost: 4);
     $highCostHasher = new BcryptPasswordHasher(cost: 6);
 
@@ -92,7 +92,7 @@ it('detects when rehash is needed', function () {
     expect($highCostHasher->needsRehash($hash))->toBeTrue();
 });
 
-it('supports configurable cost parameter', function () {
+it('supports configurable cost parameter', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 5);
 
     $hash = $hasher->hash('secret');
@@ -100,12 +100,12 @@ it('supports configurable cost parameter', function () {
     expect($hash)->toStartWith('$2y$05$');
 });
 
-it('uses default cost of 12', function () {
+it('uses default cost of 12', function (): void {
     // Verify default cost constant (without slow hashing)
     expect(BcryptPasswordHasher::DEFAULT_COST)->toBe(12);
 });
 
-it('hashes password to non-readable format', function () {
+it('hashes password to non-readable format', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
     $password = 'my-secret-password';
 
@@ -116,7 +116,7 @@ it('hashes password to non-readable format', function () {
         ->and(strlen($hash))->toBe(60);
 });
 
-it('produces different hash for same password', function () {
+it('produces different hash for same password', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
     $password = 'same-password';
 
@@ -128,7 +128,7 @@ it('produces different hash for same password', function () {
         ->and($hasher->verify($password, $hash2))->toBeTrue();
 });
 
-it('detects rehash needed for lower cost', function () {
+it('detects rehash needed for lower cost', function (): void {
     $lowCostHasher = new BcryptPasswordHasher(cost: 4);
     $higherCostHasher = new BcryptPasswordHasher(cost: 6);
 
@@ -137,7 +137,7 @@ it('detects rehash needed for lower cost', function () {
     expect($higherCostHasher->needsRehash($hashWithLowCost))->toBeTrue();
 });
 
-it('detects no rehash needed for same cost', function () {
+it('detects no rehash needed for same cost', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     $hash = $hasher->hash('secret');
@@ -145,7 +145,7 @@ it('detects no rehash needed for same cost', function () {
     expect($hasher->needsRehash($hash))->toBeFalse();
 });
 
-it('uses custom cost when provided', function () {
+it('uses custom cost when provided', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 5);
 
     $hash = $hasher->hash('secret');
@@ -153,14 +153,14 @@ it('uses custom cost when provided', function () {
     expect($hash)->toStartWith('$2y$05$');
 });
 
-it('validates minimum cost requirement', function () {
+it('validates minimum cost requirement', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 3);
 
     expect(fn (): string => $hasher->hash('secret'))
         ->toThrow(ValueError::class);
 });
 
-it('creates PasswordHasherInterface with verifyDummy method', function () {
+it('creates PasswordHasherInterface with verifyDummy method', function (): void {
     $interface = new ReflectionClass(PasswordHasherInterface::class);
 
     expect($interface->hasMethod('verifyDummy'))->toBeTrue();
@@ -174,7 +174,7 @@ it('creates PasswordHasherInterface with verifyDummy method', function () {
         ->and($method->getReturnType()->getName())->toBe('void');
 });
 
-it('verifies dummy passwords against a well-formed bcrypt hash of the configured cost', function () {
+it('verifies dummy passwords against a well-formed bcrypt hash of the configured cost', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 5);
     $dummyHash = new ReflectionMethod($hasher, 'dummyHash')->invoke($hasher);
 
@@ -186,14 +186,14 @@ it('verifies dummy passwords against a well-formed bcrypt hash of the configured
         ->and($hasher->needsRehash($dummyHash))->toBeFalse();
 });
 
-it('uses the default cost for the dummy hash when none is configured', function () {
+it('uses the default cost for the dummy hash when none is configured', function (): void {
     $hasher = new BcryptPasswordHasher();
     $dummyHash = new ReflectionMethod($hasher, 'dummyHash')->invoke($hasher);
 
     expect(password_get_info($dummyHash)['options']['cost'])->toBe(BcryptPasswordHasher::DEFAULT_COST);
 });
 
-it('spends real hashing work on a dummy verification', function () {
+it('spends real hashing work on a dummy verification', function (): void {
     $cheapHasher = new BcryptPasswordHasher(cost: 4);
     $realHash = $cheapHasher->hash('secret');
     $costlyHasher = new BcryptPasswordHasher(cost: 10);
@@ -210,14 +210,14 @@ it('spends real hashing work on a dummy verification', function () {
     expect($dummyNs)->toBeGreaterThan($cheapNs * 4);
 });
 
-it('rejects a password longer than 72 bytes instead of silently truncating it', function () {
+it('rejects a password longer than 72 bytes instead of silently truncating it', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     expect(fn (): string => $hasher->hash(str_repeat('a', 73)))
         ->toThrow(InvalidPasswordException::class, 'Password is longer than 72 bytes');
 });
 
-it('counts bytes rather than characters when enforcing the 72-byte limit', function () {
+it('counts bytes rather than characters when enforcing the 72-byte limit', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     // 37 two-byte characters = 74 bytes
@@ -225,14 +225,14 @@ it('counts bytes rather than characters when enforcing the 72-byte limit', funct
         ->toThrow(InvalidPasswordException::class);
 });
 
-it('rejects a password containing a NUL byte with a specific exception', function () {
+it('rejects a password containing a NUL byte with a specific exception', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     expect(fn (): string => $hasher->hash("secret\0suffix"))
         ->toThrow(InvalidPasswordException::class, 'Password contains a NUL byte');
 });
 
-it('accepts a password of exactly 72 bytes', function () {
+it('accepts a password of exactly 72 bytes', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
     $password = str_repeat('a', 72);
 
@@ -241,7 +241,7 @@ it('accepts a password of exactly 72 bytes', function () {
     expect($hasher->verify($password, $hash))->toBeTrue();
 });
 
-it('returns false when verifying a password longer than 72 bytes', function () {
+it('returns false when verifying a password longer than 72 bytes', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
     $hash = $hasher->hash(str_repeat('a', 72));
 
@@ -249,14 +249,14 @@ it('returns false when verifying a password longer than 72 bytes', function () {
     expect($hasher->verify(str_repeat('a', 72) . 'Y', $hash))->toBeFalse();
 });
 
-it('returns false when verifying a password containing a NUL byte', function () {
+it('returns false when verifying a password containing a NUL byte', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
     $hash = $hasher->hash('secret');
 
     expect($hasher->verify("secret\0", $hash))->toBeFalse();
 });
 
-it('does not throw when a dummy verification receives an unhashable password', function () {
+it('does not throw when a dummy verification receives an unhashable password', function (): void {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     $hasher->verifyDummy(str_repeat('a', 100));
@@ -265,7 +265,7 @@ it('does not throw when a dummy verification receives an unhashable password', f
     expect(true)->toBeTrue();
 });
 
-it('spends real hashing work when rejecting an oversize password during verification', function () {
+it('spends real hashing work when rejecting an oversize password during verification', function (): void {
     $costlyHasher = new BcryptPasswordHasher(cost: 10);
     $cheapHasher = new BcryptPasswordHasher(cost: 4);
     $cheapHash = $cheapHasher->hash('secret');
@@ -283,7 +283,7 @@ it('spends real hashing work when rejecting an oversize password during verifica
     expect($rejectedNs)->toBeGreaterThan($cheapNs * 4);
 });
 
-it('builds InvalidPasswordException with context and suggestion', function () {
+it('builds InvalidPasswordException with context and suggestion', function (): void {
     $tooLong = InvalidPasswordException::tooLong(72, 80);
     $nulByte = InvalidPasswordException::containsNulByte();
 

@@ -17,7 +17,7 @@ function createSsrClient(
     ], $config)), $transport);
 }
 
-test('ssr client posts page json and returns head and body', function () {
+test('ssr client posts page json and returns head and body', function (): void {
     $transport = new FakeSsrTransport(json_encode([
         'head' => '<title>Dashboard</title>',
         'body' => '<div>Rendered</div>',
@@ -37,7 +37,7 @@ test('ssr client posts page json and returns head and body', function () {
     ]);
 });
 
-test('ssr client returns null for transport failures and invalid payloads', function (?string $payload) {
+test('ssr client returns null for transport failures and invalid payloads', function (?string $payload): void {
     $client = createSsrClient(new FakeSsrTransport($payload));
 
     expect($client->render(['component' => 'Dashboard']))->toBeNull();
@@ -49,7 +49,7 @@ test('ssr client returns null for transport failures and invalid payloads', func
     'empty body' => ['{"head":"<title>Dashboard</title>","body":""}'],
 ]);
 
-test('ssr client throws a loud exception when ssr url config is missing', function () {
+test('ssr client throws a loud exception when ssr url config is missing', function (): void {
     $client = createSsrClient(new FakeSsrTransport(null), ['inertia.ssr.url' => '']);
 
     expect(fn () => $client->render(['component' => 'Dashboard']))
@@ -59,7 +59,7 @@ test('ssr client throws a loud exception when ssr url config is missing', functi
         );
 });
 
-test('curl ssr transport returns null when curl extension is unavailable', function () {
+test('curl ssr transport returns null when curl extension is unavailable', function (): void {
     expect((new CurlSsrTransport())->post('http://localhost:13714/render', '{}'))->toBeNull();
 })->skip(
     function_exists('curl_init'),

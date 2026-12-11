@@ -35,7 +35,7 @@ function makeEntry(
     return new ConfigKeyEntry($key, $type, $default, $module, $file, $line);
 }
 
-it('offers completion for config keys inside getString string literal', function () {
+it('offers completion for config keys inside getString string literal', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver'),
         makeEntry('cache.ttl', 'int', 3600),
@@ -49,7 +49,7 @@ it('offers completion for config keys inside getString string literal', function
         ->and($items[1]['label'])->toBe('cache.ttl');
 });
 
-it('includes documentation and default value in completion item', function () {
+it('includes documentation and default value in completion item', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver', 'string', 'smtp', 'Mailer', '/app/config/mail.php', 5),
     ]);
@@ -65,7 +65,7 @@ it('includes documentation and default value in completion item', function () {
         ->and($items[0]['insertText'])->toBe('mail.driver');
 });
 
-it('resolves goto-definition to the config file and line', function () {
+it('resolves goto-definition to the config file and line', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver', 'string', 'smtp', 'Mailer', '/app/config/mail.php', 7),
     ]);
@@ -79,7 +79,7 @@ it('resolves goto-definition to the config file and line', function () {
         ->and($result['range']['end']['line'])->toBe(6);
 });
 
-it('publishes a diagnostic when a config key literal does not exist in the index', function () {
+it('publishes a diagnostic when a config key literal does not exist in the index', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver'),
     ]);
@@ -94,7 +94,7 @@ it('publishes a diagnostic when a config key literal does not exist in the index
         ->and($diagnostics[0]['code'])->toBe('marko.config.unknown_key');
 });
 
-it('suggests closest-match keys in the diagnostic code action', function () {
+it('suggests closest-match keys in the diagnostic code action', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver'),
         makeEntry('mail.host'),
@@ -109,7 +109,7 @@ it('suggests closest-match keys in the diagnostic code action', function () {
         ->and($suggestions[0])->toBe('mail.driver');
 });
 
-it('handles scoped config cascade for multi-tenant keys', function () {
+it('handles scoped config cascade for multi-tenant keys', function (): void {
     $index = makeIndex([
         makeEntry('default.mail.driver'),
         makeEntry('default.mail.host'),
@@ -123,7 +123,7 @@ it('handles scoped config cascade for multi-tenant keys', function () {
     expect($diagnostics)->toHaveCount(0);
 });
 
-it('filters completion items by dot-prefix typed so far', function () {
+it('filters completion items by dot-prefix typed so far', function (): void {
     $index = makeIndex([
         makeEntry('mail.driver'),
         makeEntry('mail.host'),

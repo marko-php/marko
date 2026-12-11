@@ -17,7 +17,7 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Validation\Contracts\FlashedFormStateInterface;
 use Marko\Vite\Vite;
 
-test('module binds ssr transport and registers inertia singletons', function () {
+test('module binds ssr transport and registers inertia singletons', function (): void {
     $module = require dirname(__DIR__) . '/module.php';
 
     expect($module)->toHaveKey('bindings')
@@ -28,7 +28,7 @@ test('module binds ssr transport and registers inertia singletons', function () 
         ->and($module['singletons'])->toContain(SsrClient::class);
 });
 
-test('it declares only the formState argument for Inertia', function () {
+test('it declares only the formState argument for Inertia', function (): void {
     $module = require dirname(__DIR__) . '/module.php';
 
     expect($module['singletons'])->toContain(Inertia::class)
@@ -64,19 +64,19 @@ function inertiaModuleContainer(): Container
     return $container;
 }
 
-test('it builds Inertia without form state when none is bound', function () {
+test('it builds Inertia without form state when none is bound', function (): void {
     $inertia = inertiaModuleContainer()->get(Inertia::class);
 
     expect(new ReflectionProperty(Inertia::class, 'formState')->getValue($inertia))->toBeNull();
 });
 
-test('it shares one Inertia instance', function () {
+test('it shares one Inertia instance', function (): void {
     $container = inertiaModuleContainer();
 
     expect($container->get(Inertia::class))->toBe($container->get(Inertia::class));
 });
 
-test('module gives Inertia the bound flashed form state reader', function () {
+test('module gives Inertia the bound flashed form state reader', function (): void {
     $container = inertiaModuleContainer();
     $formState = new FlashedErrors(['email' => ['Required.']]);
     $container->instance(FlashedFormStateInterface::class, $formState);
@@ -86,14 +86,14 @@ test('module gives Inertia the bound flashed form state reader', function () {
     expect(new ReflectionProperty(Inertia::class, 'formState')->getValue($inertia))->toBe($formState);
 });
 
-test('module stays minimal and avoids framework defaults', function () {
+test('module stays minimal and avoids framework defaults', function (): void {
     $module = require dirname(__DIR__) . '/module.php';
 
     expect($module)->not->toHaveKey('enabled')
         ->and($module)->not->toHaveKey('sequence');
 });
 
-test('inertia config declares frontend overlay slots', function () {
+test('inertia config declares frontend overlay slots', function (): void {
     $config = require dirname(__DIR__) . '/config/inertia.php';
 
     expect($config['version'])->toBeNull()

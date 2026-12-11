@@ -5,25 +5,25 @@ declare(strict_types=1);
 use Marko\Inertia\Frontend\InertiaFrontendInterface;
 use Marko\Inertia\Svelte\SvelteInertiaFrontend;
 
-test('inertia-svelte config overlays the parent inertia config', function () {
+test('inertia-svelte config overlays the parent inertia config', function (): void {
     $config = require dirname(__DIR__).'/config/inertia.php';
 
     expect($config['assetEntry'])->toBe('app/svelte-web/resources/js/app.js');
     expect($config)->not->toHaveKey('ssrEntry');
 });
 
-test('inertia-svelte binds the inertia frontend marker', function () {
+test('inertia-svelte binds the inertia frontend marker', function (): void {
     $module = require dirname(__DIR__).'/module.php';
 
     expect($module['bindings'])->toHaveKey(InertiaFrontendInterface::class)
         ->and($module['bindings'][InertiaFrontendInterface::class])->toBe(SvelteInertiaFrontend::class);
 });
 
-test('svelte inertia frontend identifies itself', function () {
+test('svelte inertia frontend identifies itself', function (): void {
     expect((new SvelteInertiaFrontend())->name())->toBe('svelte');
 });
 
-test('inertia-svelte is a marko module', function () {
+test('inertia-svelte is a marko module', function (): void {
     $composer = json_decode(
         file_get_contents(dirname(__DIR__).'/composer.json'),
         true,

@@ -8,7 +8,7 @@ use Marko\Routing\Http\Request;
 use Marko\Validation\Exceptions\ValidationException;
 use Marko\Validation\Validation\ValidationErrors;
 
-it('stores errors correctly', function () {
+it('stores errors correctly', function (): void {
     $errors = new ValidationErrors();
     $errors->add('email', 'Invalid email');
 
@@ -17,42 +17,42 @@ it('stores errors correctly', function () {
     expect($exception->errors())->toBe($errors);
 });
 
-it('stores message correctly', function () {
+it('stores message correctly', function (): void {
     $errors = new ValidationErrors();
     $exception = new ValidationException('Custom message', $errors);
 
     expect($exception->getMessage())->toBe('Custom message');
 });
 
-it('stores context correctly', function () {
+it('stores context correctly', function (): void {
     $errors = new ValidationErrors();
     $exception = new ValidationException('Message', $errors, 'Test context');
 
     expect($exception->getContext())->toBe('Test context');
 });
 
-it('stores suggestion correctly', function () {
+it('stores suggestion correctly', function (): void {
     $errors = new ValidationErrors();
     $exception = new ValidationException('Message', $errors, '', 'Try again');
 
     expect($exception->getSuggestion())->toBe('Try again');
 });
 
-it('has empty context by default', function () {
+it('has empty context by default', function (): void {
     $errors = new ValidationErrors();
     $exception = new ValidationException('Message', $errors);
 
     expect($exception->getContext())->toBe('');
 });
 
-it('has empty suggestion by default', function () {
+it('has empty suggestion by default', function (): void {
     $errors = new ValidationErrors();
     $exception = new ValidationException('Message', $errors);
 
     expect($exception->getSuggestion())->toBe('');
 });
 
-it('creates exception with errors using factory method', function () {
+it('creates exception with errors using factory method', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Name is required');
 

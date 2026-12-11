@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\View\Exceptions\TemplateNotFoundException;
 use Marko\View\Exceptions\ViewException;
 
-it('TemplateNotFoundException has searched paths context', function () {
+it('TemplateNotFoundException has searched paths context', function (): void {
     $searchedPaths = [
         '/app/blog/views/posts/show.latte',
         '/modules/blog/views/posts/show.latte',

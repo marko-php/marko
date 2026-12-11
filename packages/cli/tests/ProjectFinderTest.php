@@ -76,7 +76,7 @@ function createTempDir(): string
     return sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
 }
 
-it('finds project root when in project directory', function () {
+it('finds project root when in project directory', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
 
@@ -90,7 +90,7 @@ it('finds project root when in project directory', function () {
     }
 });
 
-it('finds project root when in subdirectory of project', function () {
+it('finds project root when in subdirectory of project', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     mkdir($tempDir . '/src/deep/nested', 0755, true);
@@ -105,7 +105,7 @@ it('finds project root when in subdirectory of project', function () {
     }
 });
 
-it('returns null when not in a Marko project', function () {
+it('returns null when not in a Marko project', function (): void {
     $tempDir = createTempDir();
     // Create a directory without vendor/marko/core
     mkdir($tempDir . '/some/random/dir', 0755, true);
@@ -120,7 +120,7 @@ it('returns null when not in a Marko project', function () {
     }
 });
 
-it('stops at filesystem root without infinite loop', function () {
+it('stops at filesystem root without infinite loop', function (): void {
     // Start from filesystem root - should not infinite loop
     $finder = new ProjectFinder();
     $result = $finder->find('/');
@@ -128,7 +128,7 @@ it('stops at filesystem root without infinite loop', function () {
     expect($result)->toBeNull();
 });
 
-it('returns absolute path to project root', function () {
+it('returns absolute path to project root', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     mkdir($tempDir . '/src', 0755, true);
@@ -147,7 +147,7 @@ it('returns absolute path to project root', function () {
     }
 });
 
-it('detects project by presence of vendor/marko/core', function () {
+it('detects project by presence of vendor/marko/core', function (): void {
     $tempDir = createTempDir();
     // Create vendor directory but NOT vendor/marko/core
     mkdir($tempDir . '/vendor/other/package', 0755, true);
@@ -163,7 +163,7 @@ it('detects project by presence of vendor/marko/core', function () {
     }
 });
 
-it('handles symlinked directories correctly', function () {
+it('handles symlinked directories correctly', function (): void {
     $tempDir = createTempDir();
     // Create the real project directory
     mkdir($tempDir . '/real-project/vendor/marko/core', 0755, true);
@@ -184,7 +184,7 @@ it('handles symlinked directories correctly', function () {
     }
 });
 
-it('refuses a project root owned by another user', function () {
+it('refuses a project root owned by another user', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -198,7 +198,7 @@ it('refuses a project root owned by another user', function () {
     }
 });
 
-it('refuses a root-owned project whose vendor directory is owned by another user', function () {
+it('refuses a root-owned project whose vendor directory is owned by another user', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -215,7 +215,7 @@ it('refuses a root-owned project whose vendor directory is owned by another user
     }
 });
 
-it('accepts a project whose root and vendor are owned by the current user or root', function () {
+it('accepts a project whose root and vendor are owned by the current user or root', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -232,7 +232,7 @@ it('accepts a project whose root and vendor are owned by the current user or roo
     }
 });
 
-it('refuses a project whose vendor autoloader is owned by another user', function () {
+it('refuses a project whose vendor autoloader is owned by another user', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
@@ -247,7 +247,7 @@ it('refuses a project whose vendor autoloader is owned by another user', functio
     }
 });
 
-it('refuses a project whose vendor composer directory is owned by another user', function () {
+it('refuses a project whose vendor composer directory is owned by another user', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     mkdir($tempDir . '/vendor/composer', 0755, true);
@@ -262,7 +262,7 @@ it('refuses a project whose vendor composer directory is owned by another user',
     }
 });
 
-it('refuses a world-writable vendor directory', function () {
+it('refuses a world-writable vendor directory', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     chmod($tempDir . '/vendor', 0777);
@@ -276,22 +276,25 @@ it('refuses a world-writable vendor directory', function () {
     }
 });
 
-it('refuses a world-writable project root even when everything is owned by root or the current user', function () {
-    $tempDir = createTempDir();
-    mkdir($tempDir . '/vendor/marko/core', 0755, true);
-    chmod($tempDir, 01777);
-    $root = realpath($tempDir);
+it(
+    'refuses a world-writable project root even when everything is owned by root or the current user',
+    function (): void {
+        $tempDir = createTempDir();
+        mkdir($tempDir . '/vendor/marko/core', 0755, true);
+        chmod($tempDir, 01777);
+        $root = realpath($tempDir);
 
-    try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root => 0]);
+        try {
+            $finder = new OwnershipSeamProjectFinder(owners: [$root => 0]);
 
-        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
-    } finally {
-        removeDirectory($tempDir);
-    }
-});
+            expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+        } finally {
+            removeDirectory($tempDir);
+        }
+    },
+);
 
-it('refuses a world-writable vendor autoloader', function () {
+it('refuses a world-writable vendor autoloader', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
@@ -306,7 +309,7 @@ it('refuses a world-writable vendor autoloader', function () {
     }
 });
 
-it('skips the ownership check when the project\'s autoloader is already loaded', function () {
+it('skips the ownership check when the project\'s autoloader is already loaded', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     file_put_contents($tempDir . '/vendor/autoload.php', '<?php');
@@ -324,7 +327,7 @@ it('skips the ownership check when the project\'s autoloader is already loaded',
     }
 });
 
-it('does not exempt a project whose vendor directory is a symlink to an already-loaded autoloader', function () {
+it('does not exempt a project whose vendor directory is a symlink to an already-loaded autoloader', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/victim/vendor/marko/core', 0755, true);
     file_put_contents($tempDir . '/victim/vendor/autoload.php', '<?php');
@@ -347,7 +350,7 @@ it('does not exempt a project whose vendor directory is a symlink to an already-
     }
 });
 
-it('accepts a foreign-owned project listed in MARKO_SAFE_DIRECTORIES', function () {
+it('accepts a foreign-owned project listed in MARKO_SAFE_DIRECTORIES', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -364,7 +367,7 @@ it('accepts a foreign-owned project listed in MARKO_SAFE_DIRECTORIES', function 
     }
 });
 
-it('accepts a foreign-owned project when MARKO_SAFE_DIRECTORIES is a wildcard', function () {
+it('accepts a foreign-owned project when MARKO_SAFE_DIRECTORIES is a wildcard', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -381,7 +384,7 @@ it('accepts a foreign-owned project when MARKO_SAFE_DIRECTORIES is a wildcard', 
     }
 });
 
-it('refuses a foreign-owned project that is not listed in MARKO_SAFE_DIRECTORIES', function () {
+it('refuses a foreign-owned project that is not listed in MARKO_SAFE_DIRECTORIES', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -398,7 +401,7 @@ it('refuses a foreign-owned project that is not listed in MARKO_SAFE_DIRECTORIES
     }
 });
 
-it('skips the ownership check when ownership cannot be determined', function () {
+it('skips the ownership check when ownership cannot be determined', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);
@@ -415,7 +418,7 @@ it('skips the ownership check when ownership cannot be determined', function () 
     }
 });
 
-it('names the directory, its owner and MARKO_SAFE_DIRECTORIES in the refusal', function () {
+it('names the directory, its owner and MARKO_SAFE_DIRECTORIES in the refusal', function (): void {
     $tempDir = createTempDir();
     mkdir($tempDir . '/vendor/marko/core', 0755, true);
     $root = realpath($tempDir);

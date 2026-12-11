@@ -17,7 +17,7 @@ function extractEngineSuffix(
     return substr($packageBase, strlen($prefix));
 }
 
-test('it asserts every template provider has a sibling for every registered engine (passing case)', function () {
+test('it asserts every template provider has a sibling for every registered engine (passing case)', function (): void {
     $packagesDir = dirname(__DIR__, 3);
     $enginesPath = dirname(__DIR__, 2) . '/known-engines.php';
 
@@ -83,7 +83,7 @@ test('it asserts every template provider has a sibling for every registered engi
     }
 });
 
-test('it fails with a clear error message when an engine is missing a provider for some parent', function () {
+test('it fails with a clear error message when an engine is missing a provider for some parent', function (): void {
     $providers = ['marko/admin-panel' => ['latte' => 'marko/admin-panel-latte']];
     $engines = [
         'twig' => ['extension' => '.twig', 'driver' => 'marko/view-twig'],
@@ -104,21 +104,21 @@ test('it fails with a clear error message when an engine is missing a provider f
         ->and($caught)->toContain('admin-panel');
 });
 
-test('it skips gracefully when known-engines.php is not present', function () {
+test('it skips gracefully when known-engines.php is not present', function (): void {
     $enginesPath = '/nonexistent/path/known-engines.php';
 
     // Verify that the skip condition is correctly identified: file does not exist
     expect(file_exists($enginesPath))->toBeFalse();
 });
 
-test('it skips gracefully when the resolved packages directory is not the monorepo packages/ dir', function () {
+test('it skips gracefully when the resolved packages directory is not the monorepo packages/ dir', function (): void {
     $packagesDir = sys_get_temp_dir();
 
     // Verify that a non-'packages' directory correctly triggers the skip condition
     expect(basename($packagesDir))->not->toBe('packages');
 });
 
-test('it skips gracefully when no template provider packages are found', function () {
+test('it skips gracefully when no template provider packages are found', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-parity-test-' . bin2hex(random_bytes(6));
     mkdir($tempDir, 0755, true);
 
@@ -169,13 +169,13 @@ test('it skips gracefully when no template provider packages are found', functio
     rmdir($tempDir);
 });
 
-test('it correctly extracts engine suffix from package name (admin-panel-twig → twig)', function () {
+test('it correctly extracts engine suffix from package name (admin-panel-twig → twig)', function (): void {
     expect(extractEngineSuffix('marko/admin-panel-twig', 'marko/admin-panel'))->toBe('twig')
         ->and(extractEngineSuffix('marko/admin-panel-latte', 'marko/admin-panel'))->toBe('latte')
         ->and(extractEngineSuffix('marko/blog-twig', 'marko/blog'))->toBe('twig');
 });
 
-test('it ignores packages whose names do not follow the marko/{parent}-{engine} convention', function () {
+test('it ignores packages whose names do not follow the marko/{parent}-{engine} convention', function (): void {
     expect(extractEngineSuffix('marko/something-else', 'marko/admin-panel'))->toBeNull()
         ->and(extractEngineSuffix('marko/admin-panel', 'marko/admin-panel'))->toBeNull()
         ->and(extractEngineSuffix('marko/admin', 'marko/admin-panel'))->toBeNull();
@@ -183,7 +183,7 @@ test('it ignores packages whose names do not follow the marko/{parent}-{engine} 
 
 test(
     'it ignores packages whose extracted suffix is not in known-engines (e.g., admin-panel-twig-extra produces suffix twig-extra and is skipped if not registered)',
-    function () {
+    function (): void {
         $enginesPath = dirname(__DIR__, 2) . '/known-engines.php';
 
         if (!file_exists($enginesPath)) {

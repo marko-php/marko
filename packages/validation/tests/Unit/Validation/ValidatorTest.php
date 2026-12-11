@@ -9,11 +9,11 @@ use Marko\Validation\Rules\Required;
 use Marko\Validation\Validation\ValidationErrors;
 use Marko\Validation\Validation\Validator;
 
-it('implements ValidatorInterface', function () {
+it('implements ValidatorInterface', function (): void {
     expect(new Validator())->toBeInstanceOf(ValidatorInterface::class);
 });
 
-it('validates with string rules', function () {
+it('validates with string rules', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -24,7 +24,7 @@ it('validates with string rules', function () {
     expect($errors->has('email'))->toBeTrue();
 });
 
-it('validates with pipe-separated string rules', function () {
+it('validates with pipe-separated string rules', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -36,7 +36,7 @@ it('validates with pipe-separated string rules', function () {
         ->and($errors->count())->toBe(1);
 });
 
-it('validates with rule objects', function () {
+it('validates with rule objects', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -47,7 +47,7 @@ it('validates with rule objects', function () {
     expect($errors->has('email'))->toBeTrue();
 });
 
-it('validates with mixed rules', function () {
+it('validates with mixed rules', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -58,7 +58,7 @@ it('validates with mixed rules', function () {
     expect($errors->has('name'))->toBeTrue();
 });
 
-it('returns empty errors for valid data', function () {
+it('returns empty errors for valid data', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -69,7 +69,7 @@ it('returns empty errors for valid data', function () {
     expect($errors->isEmpty())->toBeTrue();
 });
 
-it('validates multiple fields', function () {
+it('validates multiple fields', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -84,7 +84,7 @@ it('validates multiple fields', function () {
         ->and($errors->has('email'))->toBeTrue();
 });
 
-it('passes method returns true for valid data', function () {
+it('passes method returns true for valid data', function (): void {
     $validator = new Validator();
 
     $result = $validator->passes(
@@ -95,7 +95,7 @@ it('passes method returns true for valid data', function () {
     expect($result)->toBeTrue();
 });
 
-it('passes method returns false for invalid data', function () {
+it('passes method returns false for invalid data', function (): void {
     $validator = new Validator();
 
     $result = $validator->passes(
@@ -106,7 +106,7 @@ it('passes method returns false for invalid data', function () {
     expect($result)->toBeFalse();
 });
 
-it('fails method returns true for invalid data', function () {
+it('fails method returns true for invalid data', function (): void {
     $validator = new Validator();
 
     $result = $validator->fails(
@@ -117,7 +117,7 @@ it('fails method returns true for invalid data', function () {
     expect($result)->toBeTrue();
 });
 
-it('fails method returns false for valid data', function () {
+it('fails method returns false for valid data', function (): void {
     $validator = new Validator();
 
     $result = $validator->fails(
@@ -128,7 +128,7 @@ it('fails method returns false for valid data', function () {
     expect($result)->toBeFalse();
 });
 
-it('validateOrFail does not throw for valid data', function () {
+it('validateOrFail does not throw for valid data', function (): void {
     $validator = new Validator();
 
     $validator->validateOrFail(
@@ -139,7 +139,7 @@ it('validateOrFail does not throw for valid data', function () {
     expect(true)->toBeTrue();
 });
 
-it('validateOrFail throws for invalid data', function () {
+it('validateOrFail throws for invalid data', function (): void {
     $validator = new Validator();
 
     $validator->validateOrFail(
@@ -148,7 +148,7 @@ it('validateOrFail throws for invalid data', function () {
     );
 })->throws(ValidationException::class);
 
-it('validateOrFail exception contains errors', function () {
+it('validateOrFail exception contains errors', function (): void {
     $validator = new Validator();
 
     try {
@@ -162,7 +162,7 @@ it('validateOrFail exception contains errors', function () {
     }
 });
 
-it('skips other rules when value is empty and not required', function () {
+it('skips other rules when value is empty and not required', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -173,7 +173,7 @@ it('skips other rules when value is empty and not required', function () {
     expect($errors->isEmpty())->toBeTrue();
 });
 
-it('applies all rules when value is present', function () {
+it('applies all rules when value is present', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -184,7 +184,7 @@ it('applies all rules when value is present', function () {
     expect($errors->count())->toBe(2);
 });
 
-it('handles nullable rule', function () {
+it('handles nullable rule', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -195,7 +195,7 @@ it('handles nullable rule', function () {
     expect($errors->isEmpty())->toBeTrue();
 });
 
-it('supports dot notation for nested arrays', function () {
+it('supports dot notation for nested arrays', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -206,7 +206,7 @@ it('supports dot notation for nested arrays', function () {
     expect($errors->has('user.email'))->toBeTrue();
 });
 
-it('returns empty value for missing nested field', function () {
+it('returns empty value for missing nested field', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -217,7 +217,7 @@ it('returns empty value for missing nested field', function () {
     expect($errors->has('user.email'))->toBeTrue();
 });
 
-it('validates with parameterized rules', function () {
+it('validates with parameterized rules', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -228,7 +228,7 @@ it('validates with parameterized rules', function () {
     expect($errors->has('age'))->toBeTrue();
 });
 
-it('validates with in rule', function () {
+it('validates with in rule', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -239,7 +239,7 @@ it('validates with in rule', function () {
     expect($errors->has('status'))->toBeTrue();
 });
 
-it('validates with same rule', function () {
+it('validates with same rule', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -250,7 +250,7 @@ it('validates with same rule', function () {
     expect($errors->has('password_confirm'))->toBeTrue();
 });
 
-it('validates confirmed rule', function () {
+it('validates confirmed rule', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(
@@ -261,7 +261,7 @@ it('validates confirmed rule', function () {
     expect($errors->has('password'))->toBeTrue();
 });
 
-it('passes confirmed rule when confirmation matches', function () {
+it('passes confirmed rule when confirmation matches', function (): void {
     $validator = new Validator();
 
     $errors = $validator->validate(

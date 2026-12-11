@@ -97,7 +97,7 @@ function makeNullIndexCache(): IndexCache
     );
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->in = fopen('php://memory', 'w+');
     $this->out = fopen('php://memory', 'w+');
     $this->protocol = new LspProtocol($this->in, $this->out);
@@ -123,7 +123,7 @@ function readResponse(
     return json_decode($body, true);
 }
 
-it('responds to initialize with server capabilities', function () {
+it('responds to initialize with server capabilities', function (): void {
     $this->protocol->handleMessage(
         json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'params' => [], 'id' => 1]),
     );
@@ -132,7 +132,7 @@ it('responds to initialize with server capabilities', function () {
         ->and($response['result']['serverInfo'])->toBeArray();
 });
 
-it('declares completionProvider with trigger characters', function () {
+it('declares completionProvider with trigger characters', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 2]));
     $response = readResponse($this->out);
     expect($response['result']['capabilities']['completionProvider']['triggerCharacters'])
@@ -142,32 +142,32 @@ it('declares completionProvider with trigger characters', function () {
         ->toContain('.');
 });
 
-it('declares definitionProvider — handler routes via quotedStringAt to feature gotoDefinition()', function () {
+it('declares definitionProvider — handler routes via quotedStringAt to feature gotoDefinition()', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 3]));
     $response = readResponse($this->out);
     expect($response['result']['capabilities']['definitionProvider'])->toBeTrue();
 });
 
-it('declares hoverProvider — handler routes via quotedStringAt to feature hover()', function () {
+it('declares hoverProvider — handler routes via quotedStringAt to feature hover()', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 4]));
     $response = readResponse($this->out);
     expect($response['result']['capabilities']['hoverProvider'])->toBeTrue();
 });
 
-it('declares codeLensProvider capability', function () {
+it('declares codeLensProvider capability', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 5]));
     $response = readResponse($this->out);
     expect($response['result']['capabilities']['codeLensProvider'])->toBeArray();
 });
 
-it('responds to shutdown with null and exits cleanly on exit notification', function () {
+it('responds to shutdown with null and exits cleanly on exit notification', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'shutdown', 'id' => 6]));
     expect($this->server->isShuttingDown())->toBeTrue();
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'exit']));
     expect($this->protocol->isShutdown())->toBeTrue();
 });
 
-it('returns server info including name and version', function () {
+it('returns server info including name and version', function (): void {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 7]));
     $response = readResponse($this->out);
     expect($response['result']['serverInfo']['name'])->toBe('marko-lsp')

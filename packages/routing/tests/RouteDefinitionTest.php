@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Routing\RouteDefinition;
 
-it('RouteDefinition stores HTTP method', function () {
+it('RouteDefinition stores HTTP method', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts',
@@ -15,7 +15,7 @@ it('RouteDefinition stores HTTP method', function () {
     expect($route->method)->toBe('GET');
 });
 
-it('RouteDefinition stores path pattern', function () {
+it('RouteDefinition stores path pattern', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts/{id}',
@@ -26,7 +26,7 @@ it('RouteDefinition stores path pattern', function () {
     expect($route->path)->toBe('/posts/{id}');
 });
 
-it('RouteDefinition stores controller class name', function () {
+it('RouteDefinition stores controller class name', function (): void {
     $route = new RouteDefinition(
         method: 'POST',
         path: '/posts',
@@ -37,7 +37,7 @@ it('RouteDefinition stores controller class name', function () {
     expect($route->controller)->toBe('App\\Http\\Controllers\\PostController');
 });
 
-it('RouteDefinition stores method name', function () {
+it('RouteDefinition stores method name', function (): void {
     $route = new RouteDefinition(
         method: 'PUT',
         path: '/posts/{id}',
@@ -48,7 +48,7 @@ it('RouteDefinition stores method name', function () {
     expect($route->action)->toBe('update');
 });
 
-it('RouteDefinition stores middleware array', function () {
+it('RouteDefinition stores middleware array', function (): void {
     $route = new RouteDefinition(
         method: 'DELETE',
         path: '/posts/{id}',
@@ -60,7 +60,7 @@ it('RouteDefinition stores middleware array', function () {
     expect($route->middleware)->toBe(['AuthMiddleware', 'LoggingMiddleware']);
 });
 
-it('RouteDefinition extracts parameter names from path', function () {
+it('RouteDefinition extracts parameter names from path', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/users/{userId}/posts/{postId}',
@@ -71,7 +71,7 @@ it('RouteDefinition extracts parameter names from path', function () {
     expect($route->parameters)->toBe(['userId', 'postId']);
 });
 
-it('RouteDefinition with path /posts/{id} has parameter id', function () {
+it('RouteDefinition with path /posts/{id} has parameter id', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts/{id}',
@@ -82,7 +82,7 @@ it('RouteDefinition with path /posts/{id} has parameter id', function () {
     expect($route->parameters)->toBe(['id']);
 });
 
-it('RouteDefinition with path /posts/{id}/comments/{commentId} has parameters id and commentId', function () {
+it('RouteDefinition with path /posts/{id}/comments/{commentId} has parameters id and commentId', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts/{id}/comments/{commentId}',
@@ -93,7 +93,7 @@ it('RouteDefinition with path /posts/{id}/comments/{commentId} has parameters id
     expect($route->parameters)->toBe(['id', 'commentId']);
 });
 
-it('RouteDefinition with no parameters has empty parameter array', function () {
+it('RouteDefinition with no parameters has empty parameter array', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts',
@@ -104,7 +104,7 @@ it('RouteDefinition with no parameters has empty parameter array', function () {
     expect($route->parameters)->toBe([]);
 });
 
-it('RouteDefinition generates regex pattern for matching', function () {
+it('RouteDefinition generates regex pattern for matching', function (): void {
     $route = new RouteDefinition(
         method: 'GET',
         path: '/posts/{id}',
@@ -118,7 +118,7 @@ it('RouteDefinition generates regex pattern for matching', function () {
         ->and(preg_match($route->regex, '/users/123'))->toBe(0);
 });
 
-it('RouteDefinition is readonly', function () {
+it('RouteDefinition is readonly', function (): void {
     $reflection = new ReflectionClass(RouteDefinition::class);
 
     expect($reflection->isReadOnly())->toBeTrue();

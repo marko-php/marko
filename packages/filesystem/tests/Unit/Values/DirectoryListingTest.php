@@ -6,13 +6,13 @@ use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
 
-it('implements DirectoryListingInterface', function () {
+it('implements DirectoryListingInterface', function (): void {
     $listing = new DirectoryListing([]);
 
     expect($listing)->toBeInstanceOf(DirectoryListingInterface::class);
 });
 
-it('returns all entries', function () {
+it('returns all entries', function (): void {
     $entries = [
         new DirectoryEntry('file1.txt', false, 100, 1234567890),
         new DirectoryEntry('file2.txt', false, 200, 1234567890),
@@ -25,7 +25,7 @@ it('returns all entries', function () {
         ->and($listing->entries())->toBe($entries);
 });
 
-it('filters files only', function () {
+it('filters files only', function (): void {
     $entries = [
         new DirectoryEntry('file1.txt', false, 100, 1234567890),
         new DirectoryEntry('subdir', true, 0, 1234567890),
@@ -40,7 +40,7 @@ it('filters files only', function () {
         ->and($files[1]->path)->toBe('file2.txt');
 });
 
-it('filters directories only', function () {
+it('filters directories only', function (): void {
     $entries = [
         new DirectoryEntry('file1.txt', false, 100, 1234567890),
         new DirectoryEntry('subdir1', true, 0, 1234567890),
@@ -55,7 +55,7 @@ it('filters directories only', function () {
         ->and($directories[1]->path)->toBe('subdir2');
 });
 
-it('is iterable', function () {
+it('is iterable', function (): void {
     $entries = [
         new DirectoryEntry('file1.txt', false, 100, 1234567890),
         new DirectoryEntry('file2.txt', false, 200, 1234567890),
@@ -71,7 +71,7 @@ it('is iterable', function () {
     expect($paths)->toBe(['file1.txt', 'file2.txt']);
 });
 
-it('handles empty listing', function () {
+it('handles empty listing', function (): void {
     $listing = new DirectoryListing([]);
 
     expect($listing->entries())->toBe([])

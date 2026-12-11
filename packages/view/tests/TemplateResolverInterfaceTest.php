@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\View\TemplateResolverInterface;
 
-it('TemplateResolverInterface has resolve method', function () {
+it('TemplateResolverInterface has resolve method', function (): void {
     expect(interface_exists(TemplateResolverInterface::class))->toBeTrue()
         ->and(method_exists(TemplateResolverInterface::class, 'resolve'))->toBeTrue();
 
@@ -22,7 +22,7 @@ it('TemplateResolverInterface has resolve method', function () {
         ->and($returnType->getName())->toBe('string');
 });
 
-it('TemplateResolverInterface has getSearchedPaths method', function () {
+it('TemplateResolverInterface has getSearchedPaths method', function (): void {
     expect(method_exists(TemplateResolverInterface::class, 'getSearchedPaths'))->toBeTrue();
 
     $reflection = new ReflectionMethod(TemplateResolverInterface::class, 'getSearchedPaths');

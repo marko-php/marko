@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 use Marko\Validation\Validation\ValidationErrors;
 
-it('adds error message for a field', function () {
+it('adds error message for a field', function (): void {
     $errors = new ValidationErrors();
     $errors->add('email', 'Invalid email');
 
     expect($errors->get('email'))->toBe(['Invalid email']);
 });
 
-it('adds multiple errors for same field', function () {
+it('adds multiple errors for same field', function (): void {
     $errors = new ValidationErrors();
     $errors->add('password', 'Too short');
     $errors->add('password', 'Missing number');
@@ -19,7 +19,7 @@ it('adds multiple errors for same field', function () {
     expect($errors->get('password'))->toBe(['Too short', 'Missing number']);
 });
 
-it('checks if field has errors', function () {
+it('checks if field has errors', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
 
@@ -27,13 +27,13 @@ it('checks if field has errors', function () {
         ->and($errors->has('email'))->toBeFalse();
 });
 
-it('returns empty array for missing field', function () {
+it('returns empty array for missing field', function (): void {
     $errors = new ValidationErrors();
 
     expect($errors->get('missing'))->toBe([]);
 });
 
-it('returns first error for a field', function () {
+it('returns first error for a field', function (): void {
     $errors = new ValidationErrors();
     $errors->add('email', 'First error');
     $errors->add('email', 'Second error');
@@ -41,13 +41,13 @@ it('returns first error for a field', function () {
     expect($errors->first('email'))->toBe('First error');
 });
 
-it('returns null for first when field has no errors', function () {
+it('returns null for first when field has no errors', function (): void {
     $errors = new ValidationErrors();
 
     expect($errors->first('missing'))->toBeNull();
 });
 
-it('returns all errors', function () {
+it('returns all errors', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
     $errors->add('email', 'Invalid');
@@ -58,7 +58,7 @@ it('returns all errors', function () {
     ]);
 });
 
-it('returns all field keys', function () {
+it('returns all field keys', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
     $errors->add('email', 'Invalid');
@@ -66,7 +66,7 @@ it('returns all field keys', function () {
     expect($errors->keys())->toBe(['name', 'email']);
 });
 
-it('checks if empty', function () {
+it('checks if empty', function (): void {
     $errors = new ValidationErrors();
 
     expect($errors->isEmpty())->toBeTrue();
@@ -76,7 +76,7 @@ it('checks if empty', function () {
     expect($errors->isEmpty())->toBeFalse();
 });
 
-it('checks if not empty', function () {
+it('checks if not empty', function (): void {
     $errors = new ValidationErrors();
 
     expect($errors->isNotEmpty())->toBeFalse();
@@ -86,7 +86,7 @@ it('checks if not empty', function () {
     expect($errors->isNotEmpty())->toBeTrue();
 });
 
-it('counts total errors', function () {
+it('counts total errors', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
     $errors->add('email', 'Invalid');
@@ -96,7 +96,7 @@ it('counts total errors', function () {
         ->and(count($errors))->toBe(3);
 });
 
-it('is iterable', function () {
+it('is iterable', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
     $errors->add('email', 'Invalid');
@@ -109,7 +109,7 @@ it('is iterable', function () {
     ]);
 });
 
-it('converts to flat array', function () {
+it('converts to flat array', function (): void {
     $errors = new ValidationErrors();
     $errors->add('name', 'Required');
     $errors->add('email', 'Invalid');
@@ -120,7 +120,7 @@ it('converts to flat array', function () {
     ]);
 });
 
-it('initializes with existing errors', function () {
+it('initializes with existing errors', function (): void {
     $errors = new ValidationErrors([
         'name' => ['Required'],
         'email' => ['Invalid'],
@@ -132,7 +132,7 @@ it('initializes with existing errors', function () {
     ]);
 });
 
-it('supports fluent interface', function () {
+it('supports fluent interface', function (): void {
     $errors = new ValidationErrors();
 
     $result = $errors->add('name', 'Required')

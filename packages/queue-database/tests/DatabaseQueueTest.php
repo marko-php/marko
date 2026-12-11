@@ -90,14 +90,14 @@ function runsTransactions(
     $connection->method('transaction')->willReturnCallback(fn (callable $callback): mixed => $callback());
 }
 
-test('DatabaseQueue implements QueueInterface', function () {
+test('DatabaseQueue implements QueueInterface', function (): void {
     $connection = $this->createStub(ConnectionInterface::class);
     $queue = createTestQueue($connection);
 
     expect($queue)->toBeInstanceOf(QueueInterface::class);
 });
 
-test('DatabaseQueue push stores job in database', function () {
+test('DatabaseQueue push stores job in database', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
 
@@ -124,7 +124,7 @@ test('DatabaseQueue push stores job in database', function () {
     $queue->push($job);
 });
 
-test('DatabaseQueue push returns job ID', function () {
+test('DatabaseQueue push returns job ID', function (): void {
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')->willReturn(1);
 
@@ -138,7 +138,7 @@ test('DatabaseQueue push returns job ID', function () {
         ->and($job->id)->toBe($id);
 });
 
-test('DatabaseQueue later stores job with future available_at', function () {
+test('DatabaseQueue later stores job with future available_at', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
 
@@ -165,7 +165,7 @@ test('DatabaseQueue later stores job with future available_at', function () {
         ->and($capturedBindings['created_at'])->toBe('2026-10-05 12:00:00');
 });
 
-test('DatabaseQueue pop retrieves and reserves next job', function () {
+test('DatabaseQueue pop retrieves and reserves next job', function (): void {
     $envelope = createTestEnvelope();
     $connection = $this->createMockForIntersectionOfInterfaces(
         [ConnectionInterface::class, TransactionInterface::class],
@@ -217,7 +217,7 @@ test('DatabaseQueue pop retrieves and reserves next job', function () {
         ->and($poppedJob->attempts)->toBe(0);
 });
 
-test('DatabaseQueue pop returns null when empty', function () {
+test('DatabaseQueue pop returns null when empty', function (): void {
     $connection = $this->createMockForIntersectionOfInterfaces(
         [ConnectionInterface::class, TransactionInterface::class],
     );
@@ -236,7 +236,7 @@ test('DatabaseQueue pop returns null when empty', function () {
     expect($result)->toBeNull();
 });
 
-test('DatabaseQueue size returns pending job count', function () {
+test('DatabaseQueue size returns pending job count', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->once())
@@ -256,7 +256,7 @@ test('DatabaseQueue size returns pending job count', function () {
     expect($size)->toBe(5);
 });
 
-test('DatabaseQueue clear removes all jobs', function () {
+test('DatabaseQueue clear removes all jobs', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->once())
@@ -276,7 +276,7 @@ test('DatabaseQueue clear removes all jobs', function () {
     expect($cleared)->toBe(10);
 });
 
-test('DatabaseQueue delete removes specific job', function () {
+test('DatabaseQueue delete removes specific job', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->once())
@@ -296,7 +296,7 @@ test('DatabaseQueue delete removes specific job', function () {
     expect($deleted)->toBeTrue();
 });
 
-test('DatabaseQueue delete returns false when job not found', function () {
+test('DatabaseQueue delete returns false when job not found', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->once())
@@ -309,7 +309,7 @@ test('DatabaseQueue delete returns false when job not found', function () {
     expect($deleted)->toBeFalse();
 });
 
-test('DatabaseQueue release updates job availability', function () {
+test('DatabaseQueue release updates job availability', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $capturedBindings = [];
@@ -339,7 +339,7 @@ test('DatabaseQueue release updates job availability', function () {
         ->and($capturedBindings['available_at'])->toBe('2026-10-05 12:00:30');
 });
 
-test('DatabaseQueue release with zero delay makes job immediately available', function () {
+test('DatabaseQueue release with zero delay makes job immediately available', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $capturedBindings = [];
@@ -365,7 +365,7 @@ test('DatabaseQueue release with zero delay makes job immediately available', fu
         ->and($capturedBindings['available_at'])->toBe('2026-10-05 12:00:00');
 });
 
-test('DatabaseQueue release returns false when job not found', function () {
+test('DatabaseQueue release returns false when job not found', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->once())
@@ -381,7 +381,7 @@ test('DatabaseQueue release returns false when job not found', function () {
     expect($released)->toBeFalse();
 });
 
-test('DatabaseQueue release returns false for a job that was never queued', function () {
+test('DatabaseQueue release returns false for a job that was never queued', function (): void {
     $connection = $this->createMock(ConnectionInterface::class);
 
     $connection->expects($this->never())
@@ -392,7 +392,7 @@ test('DatabaseQueue release returns false for a job that was never queued', func
     expect($queue->release(new TestJob()))->toBeFalse();
 });
 
-test('DatabaseQueue uses transactions for pop', function () {
+test('DatabaseQueue uses transactions for pop', function (): void {
     $envelope = createTestEnvelope();
     $job = new TestJob('transaction test');
     $wrappedPayload = $envelope->wrap($job->serialize());
@@ -543,7 +543,7 @@ test('DatabaseQueue uses transactions for pop', function () {
         ->and(array_values($executeCall)[0]['inTransaction'])->toBeTrue('Execute should happen inside transaction');
 });
 
-test('DatabaseQueue respects available_at for delayed jobs', function () {
+test('DatabaseQueue respects available_at for delayed jobs', function (): void {
     $envelope = createTestEnvelope();
     $connection = $this->createMockForIntersectionOfInterfaces(
         [ConnectionInterface::class, TransactionInterface::class],

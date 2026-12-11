@@ -126,13 +126,13 @@ describe('email verification', function (): void {
     });
 });
 
-it('creates AuthConfig class', function () {
+it('creates AuthConfig class', function (): void {
     $config = new AuthConfig(new FakeConfigRepository());
 
     expect($config)->toBeInstanceOf(AuthConfig::class);
 });
 
-it('loads default guard name', function () {
+it('loads default guard name', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.default.guard' => 'session',
     ]));
@@ -140,7 +140,7 @@ it('loads default guard name', function () {
     expect($config->defaultGuard())->toBe('session');
 });
 
-it('loads default provider name', function () {
+it('loads default provider name', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.default.provider' => 'users',
     ]));
@@ -148,7 +148,7 @@ it('loads default provider name', function () {
     expect($config->defaultProvider())->toBe('users');
 });
 
-it('loads guards configuration array', function () {
+it('loads guards configuration array', function (): void {
     $guardsConfig = [
         'session' => ['driver' => 'session', 'provider' => 'users'],
         'token' => ['driver' => 'token', 'provider' => 'users'],
@@ -160,7 +160,7 @@ it('loads guards configuration array', function () {
     expect($config->guards())->toBe($guardsConfig);
 });
 
-it('loads providers configuration array', function () {
+it('loads providers configuration array', function (): void {
     $providersConfig = [
         'users' => ['driver' => 'eloquent', 'model' => 'App\\User'],
         'admins' => ['driver' => 'database', 'table' => 'admins'],
@@ -172,7 +172,7 @@ it('loads providers configuration array', function () {
     expect($config->providers())->toBe($providersConfig);
 });
 
-it('loads password hasher settings', function () {
+it('loads password hasher settings', function (): void {
     $passwordConfig = [
         'driver' => 'bcrypt',
         'bcrypt' => ['cost' => 12],
@@ -184,7 +184,7 @@ it('loads password hasher settings', function () {
     expect($config->passwordConfig())->toBe($passwordConfig);
 });
 
-it('loads remember token settings', function () {
+it('loads remember token settings', function (): void {
     $rememberConfig = [
         'lifetime' => 43200,
         'cookie' => ['prefix' => 'remember_'],
@@ -196,7 +196,7 @@ it('loads remember token settings', function () {
     expect($config->rememberConfig())->toBe($rememberConfig);
 });
 
-it('provides getter for bcrypt cost', function () {
+it('provides getter for bcrypt cost', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.password.bcrypt.cost' => 14,
     ]));
@@ -204,7 +204,7 @@ it('provides getter for bcrypt cost', function () {
     expect($config->bcryptCost())->toBe(14);
 });
 
-it('reads default guard from config without fallback', function () {
+it('reads default guard from config without fallback', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.default.guard' => 'token',
     ]));
@@ -212,7 +212,7 @@ it('reads default guard from config without fallback', function () {
     expect($config->defaultGuard())->toBe('token');
 });
 
-it('reads default provider from config without fallback', function () {
+it('reads default provider from config without fallback', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.default.provider' => 'admins',
     ]));
@@ -220,7 +220,7 @@ it('reads default provider from config without fallback', function () {
     expect($config->defaultProvider())->toBe('admins');
 });
 
-it('reads bcrypt cost from config without fallback', function () {
+it('reads bcrypt cost from config without fallback', function (): void {
     $config = new AuthConfig(new FakeConfigRepository([
         'authentication.password.bcrypt.cost' => 10,
     ]));
@@ -228,7 +228,7 @@ it('reads bcrypt cost from config without fallback', function () {
     expect($config->bcryptCost())->toBe(10);
 });
 
-it('config file contains all required keys with defaults', function () {
+it('config file contains all required keys with defaults', function (): void {
     $configPath = dirname(__DIR__, 3) . '/config/authentication.php';
     $config = require $configPath;
 

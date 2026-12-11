@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Exceptions\MarkoException;
 
-it('creates valid package scaffolding with composer.json, module.php, and config', function () {
+it('creates valid package scaffolding with composer.json, module.php, and config', function (): void {
     $packageRoot = dirname(__DIR__);
 
     expect(file_exists($packageRoot . '/composer.json'))->toBeTrue()

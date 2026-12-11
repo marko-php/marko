@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\Event\LoginEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-it('creates LoginEvent with user and guard name', function () {
+it('creates LoginEvent with user and guard name', function (): void {
     $user = new FakeAuthenticatable(id: 1);
 
     $event = new LoginEvent(
@@ -17,7 +17,7 @@ it('creates LoginEvent with user and guard name', function () {
         ->and($event->guard)->toBe('web');
 });
 
-it('creates LoginEvent with remember flag', function () {
+it('creates LoginEvent with remember flag', function (): void {
     $user = new FakeAuthenticatable(id: 1);
 
     $eventWithRemember = new LoginEvent(

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Filesystem\Values\DirectoryEntry;
 
-it('stores path correctly', function () {
+it('stores path correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'uploads/file.txt',
         isDirectory: false,
@@ -15,7 +15,7 @@ it('stores path correctly', function () {
     expect($entry->path)->toBe('uploads/file.txt');
 });
 
-it('stores isDirectory correctly', function () {
+it('stores isDirectory correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'uploads',
         isDirectory: true,
@@ -26,7 +26,7 @@ it('stores isDirectory correctly', function () {
     expect($entry->isDirectory)->toBeTrue();
 });
 
-it('stores size correctly', function () {
+it('stores size correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'file.txt',
         isDirectory: false,
@@ -37,7 +37,7 @@ it('stores size correctly', function () {
     expect($entry->size)->toBe(2048);
 });
 
-it('stores lastModified correctly', function () {
+it('stores lastModified correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'file.txt',
         isDirectory: false,
@@ -48,7 +48,7 @@ it('stores lastModified correctly', function () {
     expect($entry->lastModified)->toBe(1234567890);
 });
 
-it('identifies files correctly', function () {
+it('identifies files correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'file.txt',
         isDirectory: false,
@@ -60,7 +60,7 @@ it('identifies files correctly', function () {
         ->and($entry->isDirectory)->toBeFalse();
 });
 
-it('identifies directories correctly', function () {
+it('identifies directories correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'uploads',
         isDirectory: true,
@@ -72,7 +72,7 @@ it('identifies directories correctly', function () {
         ->and($entry->isFile())->toBeFalse();
 });
 
-it('returns basename correctly', function () {
+it('returns basename correctly', function (): void {
     $entry = new DirectoryEntry(
         path: 'uploads/documents/report.pdf',
         isDirectory: false,

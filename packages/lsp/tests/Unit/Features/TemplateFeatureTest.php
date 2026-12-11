@@ -35,7 +35,7 @@ function makeTemplateEntry(
     return new TemplateEntry($moduleName, $templateName, $absolutePath, $extension);
 }
 
-it('offers completion for module::template names inside render', function () {
+it('offers completion for module::template names inside render', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view'),
         makeTemplateEntry('Checkout', 'cart/index'),
@@ -51,7 +51,7 @@ it('offers completion for module::template names inside render', function () {
         ->and($items[0]['insertText'])->toBe('Catalog::product/view');
 });
 
-it('filters by partial module name and partial template path', function () {
+it('filters by partial module name and partial template path', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view'),
         makeTemplateEntry('Catalog', 'category/list'),
@@ -69,7 +69,7 @@ it('filters by partial module name and partial template path', function () {
         ->and($byTemplate[0]['label'])->toBe('Catalog::product/view');
 });
 
-it('resolves goto-definition to the template absolute path', function () {
+it('resolves goto-definition to the template absolute path', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view', '/modules/Catalog/resources/views/product/view.php'),
         makeTemplateEntry('Checkout', 'cart/index', '/modules/Checkout/resources/views/cart/index.php'),
@@ -86,7 +86,7 @@ it('resolves goto-definition to the template absolute path', function () {
     expect($feature->gotoDefinition('Unknown::template'))->toBeNull();
 });
 
-it('publishes a diagnostic when the referenced template does not exist', function () {
+it('publishes a diagnostic when the referenced template does not exist', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view'),
     ]);
@@ -102,7 +102,7 @@ it('publishes a diagnostic when the referenced template does not exist', functio
         ->and($diagnostics[0]['code'])->toBe('marko.template.not_found');
 });
 
-it('suggests the closest known template name in the diagnostic code action', function () {
+it('suggests the closest known template name in the diagnostic code action', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view'),
         makeTemplateEntry('Catalog', 'product/list'),
@@ -116,7 +116,7 @@ it('suggests the closest known template name in the diagnostic code action', fun
         ->and($suggestions[0])->toBe('Catalog::product/view');
 });
 
-it('supports plain template names without module prefix', function () {
+it('supports plain template names without module prefix', function (): void {
     $index = makeTemplateIndex([
         makeTemplateEntry('Catalog', 'product/view', '/modules/Catalog/resources/views/product/view.php'),
         makeTemplateEntry('Checkout', 'cart/index', '/modules/Checkout/resources/views/cart/index.php'),

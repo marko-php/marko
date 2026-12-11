@@ -7,7 +7,7 @@ use Marko\Database\Connection\StatementInterface;
 use Marko\Health\Checks\DatabaseHealthCheck;
 use Marko\Health\Value\HealthStatus;
 
-it('checks database connectivity via DatabaseHealthCheck', function () {
+it('checks database connectivity via DatabaseHealthCheck', function (): void {
     $connection = new class () implements ConnectionInterface
     {
         public function connect(): void {}
@@ -71,7 +71,7 @@ it('checks database connectivity via DatabaseHealthCheck', function () {
         ->and($result->name)->toBe('database');
 });
 
-it('returns unhealthy status when database query fails', function () {
+it('returns unhealthy status when database query fails', function (): void {
     $connection = new class () implements ConnectionInterface
     {
         public function connect(): void {}

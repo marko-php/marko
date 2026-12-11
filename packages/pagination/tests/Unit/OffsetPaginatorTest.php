@@ -6,7 +6,7 @@ use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 use Marko\Pagination\OffsetPaginator;
 
-it('implements PaginatorInterface', function () {
+it('implements PaginatorInterface', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a', 'b', 'c'],
         total: 50,
@@ -17,7 +17,7 @@ it('implements PaginatorInterface', function () {
     expect($paginator)->toBeInstanceOf(PaginatorInterface::class);
 });
 
-it('creates OffsetPaginator with items, total, perPage, and currentPage', function () {
+it('creates OffsetPaginator with items, total, perPage, and currentPage', function (): void {
     $items = ['a', 'b', 'c'];
     $paginator = new OffsetPaginator(
         items: $items,
@@ -32,7 +32,7 @@ it('creates OffsetPaginator with items, total, perPage, and currentPage', functi
         ->and($paginator->currentPage())->toBe(2);
 });
 
-it('calculates lastPage from total and perPage', function () {
+it('calculates lastPage from total and perPage', function (): void {
     $paginator = new OffsetPaginator(
         items: [],
         total: 150,
@@ -43,7 +43,7 @@ it('calculates lastPage from total and perPage', function () {
     expect($paginator->lastPage())->toBe(10);
 });
 
-it('calculates lastPage with ceiling for non-even division', function () {
+it('calculates lastPage with ceiling for non-even division', function (): void {
     $paginator = new OffsetPaginator(
         items: [],
         total: 151,
@@ -54,7 +54,7 @@ it('calculates lastPage with ceiling for non-even division', function () {
     expect($paginator->lastPage())->toBe(11);
 });
 
-it('returns hasMorePages true when currentPage is less than lastPage', function () {
+it('returns hasMorePages true when currentPage is less than lastPage', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -65,7 +65,7 @@ it('returns hasMorePages true when currentPage is less than lastPage', function 
     expect($paginator->hasMorePages())->toBeTrue();
 });
 
-it('returns hasMorePages false when on lastPage', function () {
+it('returns hasMorePages false when on lastPage', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -76,7 +76,7 @@ it('returns hasMorePages false when on lastPage', function () {
     expect($paginator->hasMorePages())->toBeFalse();
 });
 
-it('returns previousPage as null on first page', function () {
+it('returns previousPage as null on first page', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -87,7 +87,7 @@ it('returns previousPage as null on first page', function () {
     expect($paginator->previousPage())->toBeNull();
 });
 
-it('returns previousPage as currentPage minus 1', function () {
+it('returns previousPage as currentPage minus 1', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -98,7 +98,7 @@ it('returns previousPage as currentPage minus 1', function () {
     expect($paginator->previousPage())->toBe(2);
 });
 
-it('returns nextPage as null on last page', function () {
+it('returns nextPage as null on last page', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -109,7 +109,7 @@ it('returns nextPage as null on last page', function () {
     expect($paginator->nextPage())->toBeNull();
 });
 
-it('returns nextPage as currentPage plus 1', function () {
+it('returns nextPage as currentPage plus 1', function (): void {
     $paginator = new OffsetPaginator(
         items: ['a'],
         total: 30,
@@ -120,7 +120,7 @@ it('returns nextPage as currentPage plus 1', function () {
     expect($paginator->nextPage())->toBe(2);
 });
 
-it('handles empty result set with zero total', function () {
+it('handles empty result set with zero total', function (): void {
     $paginator = new OffsetPaginator(
         items: [],
         total: 0,
@@ -135,7 +135,7 @@ it('handles empty result set with zero total', function () {
         ->and($paginator->items())->toBe([]);
 });
 
-it('handles single-page result where total equals perPage', function () {
+it('handles single-page result where total equals perPage', function (): void {
     $paginator = new OffsetPaginator(
         items: range(1, 15),
         total: 15,
@@ -149,7 +149,7 @@ it('handles single-page result where total equals perPage', function () {
         ->and($paginator->nextPage())->toBeNull();
 });
 
-it('handles single item result', function () {
+it('handles single item result', function (): void {
     $paginator = new OffsetPaginator(
         items: ['only'],
         total: 1,
@@ -161,7 +161,7 @@ it('handles single item result', function () {
         ->and($paginator->hasMorePages())->toBeFalse();
 });
 
-it('throws PaginationException for zero page number', function () {
+it('throws PaginationException for zero page number', function (): void {
     new OffsetPaginator(
         items: [],
         total: 10,
@@ -170,7 +170,7 @@ it('throws PaginationException for zero page number', function () {
     );
 })->throws(PaginationException::class);
 
-it('throws PaginationException for negative page number', function () {
+it('throws PaginationException for negative page number', function (): void {
     new OffsetPaginator(
         items: [],
         total: 10,
@@ -179,7 +179,7 @@ it('throws PaginationException for negative page number', function () {
     );
 })->throws(PaginationException::class);
 
-it('throws PaginationException for zero perPage', function () {
+it('throws PaginationException for zero perPage', function (): void {
     new OffsetPaginator(
         items: [],
         total: 10,
@@ -188,7 +188,7 @@ it('throws PaginationException for zero perPage', function () {
     );
 })->throws(PaginationException::class);
 
-it('throws PaginationException for negative perPage', function () {
+it('throws PaginationException for negative perPage', function (): void {
     new OffsetPaginator(
         items: [],
         total: 10,

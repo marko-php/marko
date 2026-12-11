@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Config\ConfigMerger;
 use Marko\Config\RemoveKey;
 
-it('overrides scalar values when merging', function () {
+it('overrides scalar values when merging', function (): void {
     $merger = new ConfigMerger();
 
     $base = ['name' => 'original', 'count' => 5];
@@ -16,7 +16,7 @@ it('overrides scalar values when merging', function () {
     expect($result)->toBe(['name' => 'overridden', 'count' => 5]);
 });
 
-it('replaces indexed arrays entirely when merging', function () {
+it('replaces indexed arrays entirely when merging', function (): void {
     $merger = new ConfigMerger();
 
     $base = ['items' => ['apple', 'banana', 'cherry']];
@@ -27,7 +27,7 @@ it('replaces indexed arrays entirely when merging', function () {
     expect($result)->toBe(['items' => ['orange', 'grape']]);
 });
 
-it('recursively merges associative arrays', function () {
+it('recursively merges associative arrays', function (): void {
     $merger = new ConfigMerger();
 
     $base = [
@@ -54,7 +54,7 @@ it('recursively merges associative arrays', function () {
     ]);
 });
 
-it('keeps a key whose override value is null', function () {
+it('keeps a key whose override value is null', function (): void {
     $merger = new ConfigMerger();
 
     $result = $merger->merge(['a' => 1, 'b' => 2], ['a' => null]);
@@ -62,7 +62,7 @@ it('keeps a key whose override value is null', function () {
     expect($result)->toBe(['a' => null, 'b' => 2]);
 });
 
-it('keeps a nested key whose override value is null', function () {
+it('keeps a nested key whose override value is null', function (): void {
     $merger = new ConfigMerger();
 
     $result = $merger->merge(['x' => ['y' => 1, 'z' => 2]], ['x' => ['y' => null]]);
@@ -70,7 +70,7 @@ it('keeps a nested key whose override value is null', function () {
     expect($result)->toBe(['x' => ['y' => null, 'z' => 2]]);
 });
 
-it('keeps a null key from a package default overridden by the same null', function () {
+it('keeps a null key from a package default overridden by the same null', function (): void {
     $merger = new ConfigMerger();
 
     $package = ['remember' => ['cookie' => ['secure' => null, 'path' => '/']]];
@@ -79,14 +79,14 @@ it('keeps a null key from a package default overridden by the same null', functi
     expect($merger->merge($package, $app))->toBe($package);
 });
 
-it('keeps top-level null keys with mergeAll', function () {
+it('keeps top-level null keys with mergeAll', function (): void {
     $merger = new ConfigMerger();
 
     expect($merger->mergeAll(['a' => null]))->toBe(['a' => null])
         ->and($merger->mergeAll(['a' => 1], ['a' => null]))->toBe(['a' => null]);
 });
 
-it('replaces a null base value with an array override', function () {
+it('replaces a null base value with an array override', function (): void {
     $merger = new ConfigMerger();
 
     $result = $merger->merge(['tls' => null], ['tls' => ['verify_peer' => true]]);
@@ -94,7 +94,7 @@ it('replaces a null base value with an array override', function () {
     expect($result)->toBe(['tls' => ['verify_peer' => true]]);
 });
 
-it('removes a key whose override value is RemoveKey', function () {
+it('removes a key whose override value is RemoveKey', function (): void {
     $merger = new ConfigMerger();
 
     $base = ['name' => 'original', 'debug' => true, 'nested' => ['keep' => 1, 'drop' => 2]];
@@ -103,7 +103,7 @@ it('removes a key whose override value is RemoveKey', function () {
     expect($merger->merge($base, $override))->toBe(['name' => 'original', 'nested' => ['keep' => 1]]);
 });
 
-it('drops RemoveKey markers for keys the base does not have', function () {
+it('drops RemoveKey markers for keys the base does not have', function (): void {
     $merger = new ConfigMerger();
 
     $result = $merger->merge(
@@ -115,7 +115,7 @@ it('drops RemoveKey markers for keys the base does not have', function () {
         ->and($merger->mergeAll(['only' => new RemoveKey(), 'b' => 2]))->toBe(['b' => 2]);
 });
 
-it('drops RemoveKey markers inside an indexed array override', function () {
+it('drops RemoveKey markers inside an indexed array override', function (): void {
     $merger = new ConfigMerger();
 
     $result = $merger->merge(['items' => ['a', 'b']], ['items' => ['c', new RemoveKey(), 'd']]);
@@ -123,7 +123,7 @@ it('drops RemoveKey markers inside an indexed array override', function () {
     expect($result)->toBe(['items' => ['c', 'd']]);
 });
 
-it('merges multiple arrays with mergeAll', function () {
+it('merges multiple arrays with mergeAll', function (): void {
     $merger = new ConfigMerger();
 
     $first = ['a' => 1, 'b' => 2];
@@ -135,7 +135,7 @@ it('merges multiple arrays with mergeAll', function () {
     expect($result)->toBe(['a' => 1, 'b' => 3, 'c' => 5, 'd' => 6]);
 });
 
-it('merges deeply nested associative arrays', function () {
+it('merges deeply nested associative arrays', function (): void {
     $merger = new ConfigMerger();
 
     $base = [
@@ -174,7 +174,7 @@ it('merges deeply nested associative arrays', function () {
     ]);
 });
 
-it('handles mixed indexed and associative arrays correctly', function () {
+it('handles mixed indexed and associative arrays correctly', function (): void {
     $merger = new ConfigMerger();
 
     $base = [
@@ -200,7 +200,7 @@ it('handles mixed indexed and associative arrays correctly', function () {
     ]);
 });
 
-it('handles empty arrays in merge', function () {
+it('handles empty arrays in merge', function (): void {
     $merger = new ConfigMerger();
 
     expect($merger->merge([], ['a' => 1]))->toBe(['a' => 1])
@@ -208,7 +208,7 @@ it('handles empty arrays in merge', function () {
         ->and($merger->merge([], []))->toBe([]);
 });
 
-it('handles empty arrays in mergeAll', function () {
+it('handles empty arrays in mergeAll', function (): void {
     $merger = new ConfigMerger();
 
     expect($merger->mergeAll())->toBe([])

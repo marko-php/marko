@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Marko\ErrorsAdvanced\RequestDataCollector;
 
-describe('RequestDataCollector', function () {
-    it('collects request method', function () {
+describe('RequestDataCollector', function (): void {
+    it('collects request method', function (): void {
         $collector = new RequestDataCollector(
             server: ['REQUEST_METHOD' => 'POST'],
         );
@@ -14,7 +14,7 @@ describe('RequestDataCollector', function () {
         expect($data['method'])->toBe('POST');
     });
 
-    it('collects request URI', function () {
+    it('collects request URI', function (): void {
         $collector = new RequestDataCollector(
             server: ['REQUEST_URI' => '/api/users?page=1'],
         );
@@ -23,7 +23,7 @@ describe('RequestDataCollector', function () {
         expect($data['uri'])->toBe('/api/users?page=1');
     });
 
-    it('collects headers', function () {
+    it('collects headers', function (): void {
         $collector = new RequestDataCollector(
             server: [
                 'HTTP_CONTENT_TYPE' => 'application/json',
@@ -37,7 +37,7 @@ describe('RequestDataCollector', function () {
             ->and($data['headers']['Accept'])->toBe('text/html');
     });
 
-    it('collects query parameters', function () {
+    it('collects query parameters', function (): void {
         $collector = new RequestDataCollector(
             get: ['page' => '1', 'sort' => 'name'],
         );
@@ -48,7 +48,7 @@ describe('RequestDataCollector', function () {
             ->and($data['query']['sort'])->toBe('name');
     });
 
-    it('collects POST data', function () {
+    it('collects POST data', function (): void {
         $collector = new RequestDataCollector(
             post: ['username' => 'john', 'email' => 'john@example.com'],
         );
@@ -59,7 +59,7 @@ describe('RequestDataCollector', function () {
             ->and($data['post']['email'])->toBe('john@example.com');
     });
 
-    it('masks sensitive fields like password', function () {
+    it('masks sensitive fields like password', function (): void {
         $collector = new RequestDataCollector(
             post: ['username' => 'john', 'password' => 'secret123'],
         );
@@ -69,7 +69,7 @@ describe('RequestDataCollector', function () {
             ->and($data['post']['password'])->toBe('********');
     });
 
-    it('masks authorization headers', function () {
+    it('masks authorization headers', function (): void {
         $collector = new RequestDataCollector(
             server: [
                 'HTTP_AUTHORIZATION' => 'Bearer token123',
@@ -82,7 +82,7 @@ describe('RequestDataCollector', function () {
             ->and($data['headers']['Accept'])->toBe('text/html');
     });
 
-    it('masks API key fields', function () {
+    it('masks API key fields', function (): void {
         $collector = new RequestDataCollector(
             get: ['apiKey' => 'query-key-456'],
             post: ['username' => 'john', 'api_key' => 'secret-key-123'],
@@ -94,14 +94,14 @@ describe('RequestDataCollector', function () {
             ->and($data['query']['apiKey'])->toBe('********');
     });
 
-    it('collects PHP version', function () {
+    it('collects PHP version', function (): void {
         $collector = new RequestDataCollector();
         $data = $collector->collect();
 
         expect($data['server']['php_version'])->toBe(PHP_VERSION);
     });
 
-    it('collects server information', function () {
+    it('collects server information', function (): void {
         $collector = new RequestDataCollector(
             server: [
                 'SERVER_SOFTWARE' => 'Apache/2.4.41',
@@ -115,7 +115,7 @@ describe('RequestDataCollector', function () {
             ->and($data['server']['name'])->toBe('example.com');
     });
 
-    it('masks token fields', function () {
+    it('masks token fields', function (): void {
         $collector = new RequestDataCollector(
             get: ['access_token' => 'query-token-456', 'refresh_token' => 'refresh-789'],
             post: ['username' => 'john', 'token' => 'secret-token-123'],
@@ -128,7 +128,7 @@ describe('RequestDataCollector', function () {
             ->and($data['query']['refresh_token'])->toBe('********');
     });
 
-    it('masks cookies', function () {
+    it('masks cookies', function (): void {
         $collector = new RequestDataCollector(
             cookie: ['session_id' => 'abc123', 'user_token' => 'secret'],
         );
@@ -139,7 +139,7 @@ describe('RequestDataCollector', function () {
             ->and($data['cookies']['user_token'])->toBe('********');
     });
 
-    it('handles empty request data', function () {
+    it('handles empty request data', function (): void {
         $collector = new RequestDataCollector(
             server: [],
             get: [],
@@ -155,7 +155,7 @@ describe('RequestDataCollector', function () {
             ->and($data['cookies'])->toBe([]);
     });
 
-    it('handles nested data', function () {
+    it('handles nested data', function (): void {
         $collector = new RequestDataCollector(
             post: [
                 'user' => [
@@ -174,7 +174,7 @@ describe('RequestDataCollector', function () {
             ->and($data['post']['user']['credentials']['api_key'])->toBe('********');
     });
 
-    it('preserves non-sensitive data', function () {
+    it('preserves non-sensitive data', function (): void {
         $collector = new RequestDataCollector(
             get: ['page' => '5', 'sort' => 'name', 'filter' => 'active'],
             post: ['title' => 'Hello World', 'content' => 'Some content', 'category_id' => '42'],
@@ -189,7 +189,7 @@ describe('RequestDataCollector', function () {
             ->and($data['post']['category_id'])->toBe('42');
     });
 
-    it('masks credential-bearing headers beyond Authorization', function () {
+    it('masks credential-bearing headers beyond Authorization', function (): void {
         $collector = new RequestDataCollector(
             server: [
                 'HTTP_COOKIE' => 'PHPSESSID=live-session-id',
@@ -212,7 +212,7 @@ describe('RequestDataCollector', function () {
             ->and($data['headers']['Accept'])->toBe('text/html');
     });
 
-    it('masks headers whose names match sensitive field patterns', function () {
+    it('masks headers whose names match sensitive field patterns', function (): void {
         $collector = new RequestDataCollector(
             server: [
                 'HTTP_X_SESSION_ID' => 'live-session',
@@ -227,7 +227,7 @@ describe('RequestDataCollector', function () {
             ->and($data['headers']['User-Agent'])->toBe('Pest');
     });
 
-    it('masks csrf, auth and key fields in request data', function () {
+    it('masks csrf, auth and key fields in request data', function (): void {
         $collector = new RequestDataCollector(
             post: ['_csrf' => 'csrf-value', 'oauth_code' => 'code', 'license_key' => 'abc', 'title' => 'Hello'],
         );
@@ -239,7 +239,7 @@ describe('RequestDataCollector', function () {
             ->and($data['post']['title'])->toBe('Hello');
     });
 
-    it('handles list-style request data with integer keys', function () {
+    it('handles list-style request data with integer keys', function (): void {
         $collector = new RequestDataCollector(
             get: [0 => 'x', 'ids' => [1, 2, 3]],
             post: ['items' => [['name' => 'a', 'password' => 'p']]],

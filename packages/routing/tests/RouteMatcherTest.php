@@ -7,7 +7,7 @@ use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteMatcher;
 
-it('matches exact static path', function () {
+it('matches exact static path', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -24,7 +24,7 @@ it('matches exact static path', function () {
         ->and($result->route)->toBe($route);
 });
 
-it('matches path with single parameter', function () {
+it('matches path with single parameter', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -41,7 +41,7 @@ it('matches path with single parameter', function () {
         ->and($result->route)->toBe($route);
 });
 
-it('matches path with multiple parameters', function () {
+it('matches path with multiple parameters', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -58,7 +58,7 @@ it('matches path with multiple parameters', function () {
         ->and($result->route)->toBe($route);
 });
 
-it('extracts parameter value from matched path', function () {
+it('extracts parameter value from matched path', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -74,7 +74,7 @@ it('extracts parameter value from matched path', function () {
     expect($result->parameters)->toBe(['id' => '123']);
 });
 
-it('extracts multiple parameter values', function () {
+it('extracts multiple parameter values', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -93,7 +93,7 @@ it('extracts multiple parameter values', function () {
     ]);
 });
 
-it('returns null for non-matching path', function () {
+it('returns null for non-matching path', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -109,7 +109,7 @@ it('returns null for non-matching path', function () {
     expect($result)->toBeNull();
 });
 
-it('returns null for wrong HTTP method', function () {
+it('returns null for wrong HTTP method', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -125,7 +125,7 @@ it('returns null for wrong HTTP method', function () {
     expect($result)->toBeNull();
 });
 
-it('matches correct route when multiple routes have same prefix', function () {
+it('matches correct route when multiple routes have same prefix', function (): void {
     $collection = new RouteCollection();
     $indexRoute = new RouteDefinition(
         method: 'GET',
@@ -156,7 +156,7 @@ it('matches correct route when multiple routes have same prefix', function () {
         ->and($matcher->match('GET', '/posts/123/comments')->route)->toBe($commentsRoute);
 });
 
-it('returns MatchedRoute with route definition and parameters', function () {
+it('returns MatchedRoute with route definition and parameters', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -176,7 +176,7 @@ it('returns MatchedRoute with route definition and parameters', function () {
         ->and($result->parameters)->toBe(['id' => '456']);
 });
 
-it('handles trailing slashes consistently', function () {
+it('handles trailing slashes consistently', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -193,7 +193,7 @@ it('handles trailing slashes consistently', function () {
         ->and($matcher->match('GET', '/posts/'))->toBeInstanceOf(MatchedRoute::class);
 });
 
-it('matches root path /', function () {
+it('matches root path /', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
         method: 'GET',
@@ -211,7 +211,7 @@ it('matches root path /', function () {
         ->and($result->parameters)->toBe([]);
 });
 
-it('memoizes match() results per (method, path)', function () {
+it('memoizes match() results per (method, path)', function (): void {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
         method: 'GET',
@@ -235,7 +235,7 @@ function matcherMemoSize(
     return count((new ReflectionProperty(RouteMatcher::class, 'memo'))->getValue($matcher));
 }
 
-it('does not memoize misses', function () {
+it('does not memoize misses', function (): void {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
         method: 'GET',
@@ -253,7 +253,7 @@ it('does not memoize misses', function () {
     expect(matcherMemoSize($matcher))->toBe(0);
 });
 
-it('keeps the memo bounded after many unique paths', function () {
+it('keeps the memo bounded after many unique paths', function (): void {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
         method: 'GET',
@@ -272,7 +272,7 @@ it('keeps the memo bounded after many unique paths', function () {
         ->and($matcher->match('GET', '/shows/abc')?->parameters)->toBe(['id' => 'abc']);
 });
 
-it('does not memoize static routes', function () {
+it('does not memoize static routes', function (): void {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
         method: 'GET',
@@ -406,7 +406,7 @@ describe('allowedMethods', function (): void {
     });
 });
 
-it('distinguishes cached entries by method and by path', function () {
+it('distinguishes cached entries by method and by path', function (): void {
     $collection = new RouteCollection();
     $getRoute = new RouteDefinition(
         method: 'GET',

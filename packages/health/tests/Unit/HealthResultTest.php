@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
 
-it('defines HealthResult value object properties', function () {
+it('defines HealthResult value object properties', function (): void {
     $result = new HealthResult(
         name: 'database',
         status: HealthStatus::Healthy,
@@ -21,7 +21,7 @@ it('defines HealthResult value object properties', function () {
         ->and($result->duration)->toBe(5.2);
 });
 
-it('returns isHealthy true when status is Healthy', function () {
+it('returns isHealthy true when status is Healthy', function (): void {
     $result = new HealthResult(
         name: 'test',
         status: HealthStatus::Healthy,
@@ -35,7 +35,7 @@ it('returns isHealthy true when status is Healthy', function () {
         ->and($result->isUnhealthy())->toBeFalse();
 });
 
-it('returns isDegraded true when status is Degraded', function () {
+it('returns isDegraded true when status is Degraded', function (): void {
     $result = new HealthResult(
         name: 'test',
         status: HealthStatus::Degraded,
@@ -49,7 +49,7 @@ it('returns isDegraded true when status is Degraded', function () {
         ->and($result->isUnhealthy())->toBeFalse();
 });
 
-it('returns isUnhealthy true when status is Unhealthy', function () {
+it('returns isUnhealthy true when status is Unhealthy', function (): void {
     $result = new HealthResult(
         name: 'test',
         status: HealthStatus::Unhealthy,

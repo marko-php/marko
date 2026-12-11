@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Mail\Exception\MailException;
 use Marko\Mail\Exception\MessageException;
 
-test('MessageException has invalidEmailAddress factory method', function () {
+test('MessageException has invalidEmailAddress factory method', function (): void {
     $exception = MessageException::invalidEmailAddress('not-an-email');
 
     expect($exception)
@@ -16,7 +16,7 @@ test('MessageException has invalidEmailAddress factory method', function () {
         ->getSuggestion()->toBe('Provide a valid email address in the format: name@example.com');
 });
 
-test('MessageException has attachmentNotFound factory method', function () {
+test('MessageException has attachmentNotFound factory method', function (): void {
     $exception = MessageException::attachmentNotFound('/path/to/missing/file.pdf');
 
     expect($exception)
@@ -26,7 +26,7 @@ test('MessageException has attachmentNotFound factory method', function () {
         ->getSuggestion()->toBe('Verify the file path is correct and the file exists.');
 });
 
-test('MessageException has noRecipients factory method', function () {
+test('MessageException has noRecipients factory method', function (): void {
     $exception = MessageException::noRecipients();
 
     expect($exception)

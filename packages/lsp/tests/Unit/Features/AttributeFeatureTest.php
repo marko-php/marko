@@ -40,7 +40,7 @@ function makeAttributeIndex(
     };
 }
 
-it('offers event classes in Observer event parameter completion', function () {
+it('offers event classes in Observer event parameter completion', function (): void {
     $index = makeAttributeIndex(
         observers: [
             new ObserverEntry('App\Observers\OrderObserver', 'App\Events\OrderPlaced', 'handle', 10),
@@ -57,7 +57,7 @@ it('offers event classes in Observer event parameter completion', function () {
         ->and($items[0]['kind'])->toBe(7);
 });
 
-it('offers class references in Plugin target parameter completion', function () {
+it('offers class references in Plugin target parameter completion', function (): void {
     $index = makeAttributeIndex(
         plugins: [
             new PluginEntry('App\Plugins\CartPlugin', 'App\Services\CartService', 'beforeAdd', 'before', 10),
@@ -74,7 +74,7 @@ it('offers class references in Plugin target parameter completion', function () 
         ->and($items[0]['kind'])->toBe(7);
 });
 
-it('validates Command name format and flags invalid names as diagnostic', function () {
+it('validates Command name format and flags invalid names as diagnostic', function (): void {
     $index = makeAttributeIndex();
     $feature = new AttributeFeature($index);
 
@@ -87,7 +87,7 @@ it('validates Command name format and flags invalid names as diagnostic', functi
         ->and($diagnostics[0]['severity'])->toBe(1);
 });
 
-it('offers middleware class names in Route middleware array completion', function () {
+it('offers middleware class names in Route middleware array completion', function (): void {
     $index = makeAttributeIndex(
         routes: [
             new RouteEntry('GET', '/api/orders', 'App\Http\Controllers\OrderController', 'index'),
@@ -103,7 +103,7 @@ it('offers middleware class names in Route middleware array completion', functio
     expect($items)->toBeArray();
 });
 
-it('offers DisableRoute with zero parameters', function () {
+it('offers DisableRoute with zero parameters', function (): void {
     $index = makeAttributeIndex();
     $feature = new AttributeFeature($index);
 
@@ -113,7 +113,7 @@ it('offers DisableRoute with zero parameters', function () {
     expect($items)->toBeArray();
 });
 
-it('does not offer completion outside of Marko attributes', function () {
+it('does not offer completion outside of Marko attributes', function (): void {
     $index = makeAttributeIndex(
         observers: [
             new ObserverEntry('App\Observers\OrderObserver', 'App\Events\OrderPlaced', 'handle', 10),

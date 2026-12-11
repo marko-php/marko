@@ -50,108 +50,108 @@ function cleanupTestPath(
     rmdir($path);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->basePath = getTestBasePath();
     mkdir($this->basePath, 0755, true);
     $this->filesystem = new LocalFilesystem($this->basePath);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     cleanupTestPath($this->basePath);
 });
 
-it('implements FilesystemInterface', function () {
+it('implements FilesystemInterface', function (): void {
     expect($this->filesystem)->toBeInstanceOf(FilesystemInterface::class);
 });
 
 // exists tests
-it('returns false for non-existent file', function () {
+it('returns false for non-existent file', function (): void {
     expect($this->filesystem->exists('missing.txt'))->toBeFalse();
 });
 
-it('returns true for existing file', function () {
+it('returns true for existing file', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     expect($this->filesystem->exists('file.txt'))->toBeTrue();
 });
 
-it('returns true for existing directory', function () {
+it('returns true for existing directory', function (): void {
     mkdir($this->basePath . '/subdir');
 
     expect($this->filesystem->exists('subdir'))->toBeTrue();
 });
 
 // isFile tests
-it('identifies file correctly', function () {
+it('identifies file correctly', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     expect($this->filesystem->isFile('file.txt'))->toBeTrue();
 });
 
-it('returns false for directory on isFile', function () {
+it('returns false for directory on isFile', function (): void {
     mkdir($this->basePath . '/subdir');
 
     expect($this->filesystem->isFile('subdir'))->toBeFalse();
 });
 
 // isDirectory tests
-it('identifies directory correctly', function () {
+it('identifies directory correctly', function (): void {
     mkdir($this->basePath . '/subdir');
 
     expect($this->filesystem->isDirectory('subdir'))->toBeTrue();
 });
 
-it('returns false for file on isDirectory', function () {
+it('returns false for file on isDirectory', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     expect($this->filesystem->isDirectory('file.txt'))->toBeFalse();
 });
 
 // read tests
-it('reads file contents', function () {
+it('reads file contents', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello World');
 
     expect($this->filesystem->read('file.txt'))->toBe('Hello World');
 });
 
-it('throws exception when reading missing file', function () {
+it('throws exception when reading missing file', function (): void {
     $this->filesystem->read('missing.txt');
 })->throws(FileNotFoundException::class);
 
 // write tests
-it('writes file contents', function () {
+it('writes file contents', function (): void {
     $this->filesystem->write('file.txt', 'Hello World');
 
     expect(file_get_contents($this->basePath . '/file.txt'))->toBe('Hello World');
 });
 
-it('creates directory when writing file', function () {
+it('creates directory when writing file', function (): void {
     $this->filesystem->write('subdir/file.txt', 'content');
 
     expect(is_dir($this->basePath . '/subdir'))->toBeTrue()
         ->and(file_get_contents($this->basePath . '/subdir/file.txt'))->toBe('content');
 });
 
-it('returns true when writing successfully', function () {
+it('returns true when writing successfully', function (): void {
     expect($this->filesystem->write('file.txt', 'content'))->toBeTrue();
 });
 
 // append tests
-it('appends to file', function () {
+it('appends to file', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello');
     $this->filesystem->append('file.txt', ' World');
 
     expect(file_get_contents($this->basePath . '/file.txt'))->toBe('Hello World');
 });
 
-it('creates file when appending to non-existent', function () {
+it('creates file when appending to non-existent', function (): void {
     $this->filesystem->append('new.txt', 'content');
 
     expect(file_get_contents($this->basePath . '/new.txt'))->toBe('content');
 });
 
 // delete tests
-it('deletes existing file', function () {
+it('deletes existing file', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     $this->filesystem->delete('file.txt');
@@ -159,12 +159,12 @@ it('deletes existing file', function () {
     expect(file_exists($this->basePath . '/file.txt'))->toBeFalse();
 });
 
-it('returns true when deleting missing file', function () {
+it('returns true when deleting missing file', function (): void {
     expect($this->filesystem->delete('missing.txt'))->toBeTrue();
 });
 
 // copy tests
-it('copies file', function () {
+it('copies file', function (): void {
     file_put_contents($this->basePath . '/source.txt', 'content');
 
     $this->filesystem->copy('source.txt', 'dest.txt');
@@ -173,12 +173,12 @@ it('copies file', function () {
         ->and(file_exists($this->basePath . '/source.txt'))->toBeTrue();
 });
 
-it('throws when copying missing file', function () {
+it('throws when copying missing file', function (): void {
     $this->filesystem->copy('missing.txt', 'dest.txt');
 })->throws(FileNotFoundException::class);
 
 // move tests
-it('moves file', function () {
+it('moves file', function (): void {
     file_put_contents($this->basePath . '/source.txt', 'content');
 
     $this->filesystem->move('source.txt', 'dest.txt');
@@ -187,23 +187,23 @@ it('moves file', function () {
         ->and(file_exists($this->basePath . '/source.txt'))->toBeFalse();
 });
 
-it('throws when moving missing file', function () {
+it('throws when moving missing file', function (): void {
     $this->filesystem->move('missing.txt', 'dest.txt');
 })->throws(FileNotFoundException::class);
 
 // size tests
-it('returns file size', function () {
+it('returns file size', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello World');
 
     expect($this->filesystem->size('file.txt'))->toBe(11);
 });
 
-it('throws when getting size of missing file', function () {
+it('throws when getting size of missing file', function (): void {
     $this->filesystem->size('missing.txt');
 })->throws(FileNotFoundException::class);
 
 // lastModified tests
-it('returns last modified time', function () {
+it('returns last modified time', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
     $expected = filemtime($this->basePath . '/file.txt');
 
@@ -211,14 +211,14 @@ it('returns last modified time', function () {
 });
 
 // mimeType tests
-it('returns mime type', function () {
+it('returns mime type', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello World');
 
     expect($this->filesystem->mimeType('file.txt'))->toBe('text/plain');
 });
 
 // info tests
-it('returns file info', function () {
+it('returns file info', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello World');
 
     $info = $this->filesystem->info('file.txt');
@@ -229,12 +229,12 @@ it('returns file info', function () {
         ->and($info->isDirectory)->toBeFalse();
 });
 
-it('throws when getting info of missing file', function () {
+it('throws when getting info of missing file', function (): void {
     $this->filesystem->info('missing.txt');
 })->throws(FileNotFoundException::class);
 
 // listDirectory tests
-it('lists directory contents', function () {
+it('lists directory contents', function (): void {
     file_put_contents($this->basePath . '/file1.txt', 'content');
     file_put_contents($this->basePath . '/file2.txt', 'content');
     mkdir($this->basePath . '/subdir');
@@ -245,7 +245,7 @@ it('lists directory contents', function () {
         ->and($listing->entries())->toHaveCount(3);
 });
 
-it('filters files in directory listing', function () {
+it('filters files in directory listing', function (): void {
     file_put_contents($this->basePath . '/file1.txt', 'content');
     mkdir($this->basePath . '/subdir');
 
@@ -255,7 +255,7 @@ it('filters files in directory listing', function () {
         ->and($listing->files()[0]->path)->toBe('file1.txt');
 });
 
-it('filters directories in directory listing', function () {
+it('filters directories in directory listing', function (): void {
     file_put_contents($this->basePath . '/file1.txt', 'content');
     mkdir($this->basePath . '/subdir');
 
@@ -266,26 +266,26 @@ it('filters directories in directory listing', function () {
 });
 
 // makeDirectory tests
-it('creates directory', function () {
+it('creates directory', function (): void {
     $this->filesystem->makeDirectory('newdir');
 
     expect(is_dir($this->basePath . '/newdir'))->toBeTrue();
 });
 
-it('creates nested directories', function () {
+it('creates nested directories', function (): void {
     $this->filesystem->makeDirectory('level1/level2/level3');
 
     expect(is_dir($this->basePath . '/level1/level2/level3'))->toBeTrue();
 });
 
-it('returns true if directory already exists', function () {
+it('returns true if directory already exists', function (): void {
     mkdir($this->basePath . '/existing');
 
     expect($this->filesystem->makeDirectory('existing'))->toBeTrue();
 });
 
 // deleteDirectory tests
-it('deletes empty directory', function () {
+it('deletes empty directory', function (): void {
     mkdir($this->basePath . '/empty');
 
     $this->filesystem->deleteDirectory('empty');
@@ -293,7 +293,7 @@ it('deletes empty directory', function () {
     expect(is_dir($this->basePath . '/empty'))->toBeFalse();
 });
 
-it('deletes directory with contents', function () {
+it('deletes directory with contents', function (): void {
     mkdir($this->basePath . '/full');
     file_put_contents($this->basePath . '/full/file.txt', 'content');
     mkdir($this->basePath . '/full/subdir');
@@ -304,7 +304,7 @@ it('deletes directory with contents', function () {
     expect(is_dir($this->basePath . '/full'))->toBeFalse();
 });
 
-it('removes a symlinked directory as a link without deleting the outside target contents', function () {
+it('removes a symlinked directory as a link without deleting the outside target contents', function (): void {
     $outside = getTestBasePath();
     mkdir($outside . '/victim', 0755, true);
     file_put_contents($outside . '/victim/secret.txt', 'secret');
@@ -324,7 +324,7 @@ it('removes a symlinked directory as a link without deleting the outside target 
     }
 });
 
-it('removes a directory symlink passed directly as a link without recursing into the target', function () {
+it('removes a directory symlink passed directly as a link without recursing into the target', function (): void {
     $outside = getTestBasePath();
     mkdir($outside, 0755, true);
     file_put_contents($outside . '/secret.txt', 'secret');
@@ -344,7 +344,7 @@ it('removes a directory symlink passed directly as a link without recursing into
     }
 });
 
-it('refuses to delete the disk root', function (string $path) {
+it('refuses to delete the disk root', function (string $path): void {
     file_put_contents($this->basePath . '/keep.txt', 'keep');
 
     try {
@@ -356,7 +356,7 @@ it('refuses to delete the disk root', function (string $path) {
     }
 })->with(['', '/', '.', './', 'x/..', 'x/../', '/./.']);
 
-it('refuses to read through a symlink that resolves outside the disk root', function () {
+it('refuses to read through a symlink that resolves outside the disk root', function (): void {
     $outside = getTestBasePath();
     mkdir($outside, 0755, true);
     file_put_contents($outside . '/secret.txt', 'secret');
@@ -369,7 +369,7 @@ it('refuses to read through a symlink that resolves outside the disk root', func
     }
 });
 
-it('refuses to write into a symlinked directory that resolves outside the disk root', function () {
+it('refuses to write into a symlinked directory that resolves outside the disk root', function (): void {
     $outside = getTestBasePath();
     mkdir($outside, 0755, true);
     symlink($outside, $this->basePath . '/escape');
@@ -382,7 +382,7 @@ it('refuses to write into a symlinked directory that resolves outside the disk r
     }
 });
 
-it('refuses to copy or move into a symlinked directory that resolves outside the disk root', function () {
+it('refuses to copy or move into a symlinked directory that resolves outside the disk root', function (): void {
     $outside = getTestBasePath();
     mkdir($outside, 0755, true);
     symlink($outside, $this->basePath . '/escape');
@@ -398,7 +398,7 @@ it('refuses to copy or move into a symlinked directory that resolves outside the
     }
 });
 
-it('writes to new nested paths inside a disk root that is itself a symlink', function () {
+it('writes to new nested paths inside a disk root that is itself a symlink', function (): void {
     $link = getTestBasePath();
     symlink($this->basePath, $link);
 
@@ -413,7 +413,7 @@ it('writes to new nested paths inside a disk root that is itself a symlink', fun
     }
 });
 
-it('writes when the disk root does not exist yet', function () {
+it('writes when the disk root does not exist yet', function (): void {
     $root = getTestBasePath();
     $filesystem = new LocalFilesystem($root);
 
@@ -426,12 +426,12 @@ it('writes when the disk root does not exist yet', function () {
     }
 });
 
-it('prevents path traversal with a trailing parent segment', function () {
+it('prevents path traversal with a trailing parent segment', function (): void {
     $this->filesystem->read('subdir/..');
 })->throws(PathException::class);
 
 // visibility tests
-it('sets public visibility', function () {
+it('sets public visibility', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     $this->filesystem->setVisibility('file.txt', 'public');
@@ -440,7 +440,7 @@ it('sets public visibility', function () {
     expect($perms)->toBe(0644);
 });
 
-it('sets private visibility', function () {
+it('sets private visibility', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
 
     $this->filesystem->setVisibility('file.txt', 'private');
@@ -449,7 +449,7 @@ it('sets private visibility', function () {
     expect($perms)->toBe(0600);
 });
 
-it('returns visibility', function () {
+it('returns visibility', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'content');
     chmod($this->basePath . '/file.txt', 0644);
 
@@ -457,20 +457,20 @@ it('returns visibility', function () {
 });
 
 // path security tests
-it('prevents path traversal with double dot', function () {
+it('prevents path traversal with double dot', function (): void {
     $this->filesystem->read('../etc/passwd');
 })->throws(PathException::class);
 
-it('prevents path traversal at start', function () {
+it('prevents path traversal at start', function (): void {
     $this->filesystem->read('../../secret.txt');
 })->throws(PathException::class);
 
-it('prevents path traversal in middle', function () {
+it('prevents path traversal in middle', function (): void {
     $this->filesystem->read('subdir/../../../etc/passwd');
 })->throws(PathException::class);
 
 // stream tests
-it('reads file as stream', function () {
+it('reads file as stream', function (): void {
     file_put_contents($this->basePath . '/file.txt', 'Hello World');
 
     $stream = $this->filesystem->readStream('file.txt');
@@ -481,7 +481,7 @@ it('reads file as stream', function () {
     fclose($stream);
 });
 
-it('writes from stream', function () {
+it('writes from stream', function (): void {
     $stream = fopen('php://memory', 'r+');
     fwrite($stream, 'Hello World');
     rewind($stream);

@@ -17,12 +17,12 @@ use Test\DiscoveryModule\PatchController;
 use Test\DiscoveryModule\PostController;
 use Test\DiscoveryModule\PutController;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->discovery = new RouteDiscovery();
     $this->fixturesPath = __DIR__ . '/Fixtures/DiscoveryModule';
 });
 
-it('discovers routes in module src directories', function () {
+it('discovers routes in module src directories', function (): void {
     $manifest = new ModuleManifest(
         name: 'test/module',
         version: '1.0.0',
@@ -34,7 +34,7 @@ it('discovers routes in module src directories', function () {
     expect($routes)->toBeArray();
 });
 
-it('finds methods with Get attribute', function () {
+it('finds methods with Get attribute', function (): void {
     require_once $this->fixturesPath . '/src/GetController.php';
 
     $routes = $this->discovery->discoverFromClass(GetController::class);
@@ -44,7 +44,7 @@ it('finds methods with Get attribute', function () {
         ->and($routes[0]->method)->toBe('GET');
 });
 
-it('finds methods with Post attribute', function () {
+it('finds methods with Post attribute', function (): void {
     require_once $this->fixturesPath . '/src/PostController.php';
 
     $routes = $this->discovery->discoverFromClass(PostController::class);
@@ -54,7 +54,7 @@ it('finds methods with Post attribute', function () {
         ->and($routes[0]->method)->toBe('POST');
 });
 
-it('finds methods with Put attribute', function () {
+it('finds methods with Put attribute', function (): void {
     require_once $this->fixturesPath . '/src/PutController.php';
 
     $routes = $this->discovery->discoverFromClass(PutController::class);
@@ -64,7 +64,7 @@ it('finds methods with Put attribute', function () {
         ->and($routes[0]->method)->toBe('PUT');
 });
 
-it('finds methods with Patch attribute', function () {
+it('finds methods with Patch attribute', function (): void {
     require_once $this->fixturesPath . '/src/PatchController.php';
 
     $routes = $this->discovery->discoverFromClass(PatchController::class);
@@ -74,7 +74,7 @@ it('finds methods with Patch attribute', function () {
         ->and($routes[0]->method)->toBe('PATCH');
 });
 
-it('finds methods with Delete attribute', function () {
+it('finds methods with Delete attribute', function (): void {
     require_once $this->fixturesPath . '/src/DeleteController.php';
 
     $routes = $this->discovery->discoverFromClass(DeleteController::class);
@@ -84,7 +84,7 @@ it('finds methods with Delete attribute', function () {
         ->and($routes[0]->method)->toBe('DELETE');
 });
 
-it('discovers Head and Options routes on controller methods', function () {
+it('discovers Head and Options routes on controller methods', function (): void {
     require_once $this->fixturesPath . '/src/HeadOptionsController.php';
 
     $routes = $this->discovery->discoverFromClass(HeadOptionsController::class);
@@ -92,7 +92,7 @@ it('discovers Head and Options routes on controller methods', function () {
     expect(array_map(fn (RouteDefinition $route): string => $route->method, $routes))->toBe(['HEAD', 'OPTIONS']);
 });
 
-it('creates RouteDefinition for each discovered route', function () {
+it('creates RouteDefinition for each discovered route', function (): void {
     require_once $this->fixturesPath . '/src/GetController.php';
 
     $routes = $this->discovery->discoverFromClass(GetController::class);
@@ -100,7 +100,7 @@ it('creates RouteDefinition for each discovered route', function () {
     expect($routes[0])->toBeInstanceOf(RouteDefinition::class);
 });
 
-it('extracts path from route attribute', function () {
+it('extracts path from route attribute', function (): void {
     require_once $this->fixturesPath . '/src/GetController.php';
 
     $routes = $this->discovery->discoverFromClass(GetController::class);
@@ -108,7 +108,7 @@ it('extracts path from route attribute', function () {
     expect($routes[0]->path)->toBe('/posts');
 });
 
-it('extracts controller class name', function () {
+it('extracts controller class name', function (): void {
     require_once $this->fixturesPath . '/src/GetController.php';
 
     $routes = $this->discovery->discoverFromClass(GetController::class);
@@ -116,7 +116,7 @@ it('extracts controller class name', function () {
     expect($routes[0]->controller)->toBe(GetController::class);
 });
 
-it('extracts method name', function () {
+it('extracts method name', function (): void {
     require_once $this->fixturesPath . '/src/GetController.php';
 
     $routes = $this->discovery->discoverFromClass(GetController::class);
@@ -124,7 +124,7 @@ it('extracts method name', function () {
     expect($routes[0]->action)->toBe('index');
 });
 
-it('combines class-level middleware with method-level middleware', function () {
+it('combines class-level middleware with method-level middleware', function (): void {
     require_once $this->fixturesPath . '/src/MiddlewareController.php';
 
     $routes = $this->discovery->discoverFromClass(MiddlewareController::class);
@@ -138,7 +138,7 @@ it('combines class-level middleware with method-level middleware', function () {
         ->and($withMiddlewareRoute->middleware)->toContain('MethodMiddleware');
 });
 
-it('applies class middleware before method middleware', function () {
+it('applies class middleware before method middleware', function (): void {
     require_once $this->fixturesPath . '/src/MiddlewareController.php';
 
     $routes = $this->discovery->discoverFromClass(MiddlewareController::class);
@@ -151,7 +151,7 @@ it('applies class middleware before method middleware', function () {
     expect($withMiddlewareRoute->middleware)->toBe(['ClassMiddleware', 'MethodMiddleware']);
 });
 
-it('skips methods with DisableRoute attribute', function () {
+it('skips methods with DisableRoute attribute', function (): void {
     require_once $this->fixturesPath . '/src/DisabledRouteController.php';
 
     $routes = $this->discovery->discoverFromClass(DisabledRouteController::class);
@@ -163,7 +163,7 @@ it('skips methods with DisableRoute attribute', function () {
         ->and($actions)->not->toContain('disabled');
 });
 
-it('handles multiple routes in same controller', function () {
+it('handles multiple routes in same controller', function (): void {
     require_once $this->fixturesPath . '/src/MultiRouteController.php';
 
     $routes = $this->discovery->discoverFromClass(MultiRouteController::class);
@@ -178,7 +178,7 @@ it('handles multiple routes in same controller', function () {
         ->and($methods)->toContain('DELETE');
 });
 
-it('includes middleware from route attribute inline parameter', function () {
+it('includes middleware from route attribute inline parameter', function (): void {
     require_once $this->fixturesPath . '/src/InlineMiddlewareController.php';
 
     $routes = $this->discovery->discoverFromClass(InlineMiddlewareController::class);
@@ -192,7 +192,7 @@ it('includes middleware from route attribute inline parameter', function () {
         ->and($inlineRoute->middleware)->toContain('InlineMiddleware');
 });
 
-it('orders class middleware before inline before method middleware', function () {
+it('orders class middleware before inline before method middleware', function (): void {
     require_once $this->fixturesPath . '/src/InlineMiddlewareController.php';
 
     $routes = $this->discovery->discoverFromClass(InlineMiddlewareController::class);
@@ -205,7 +205,7 @@ it('orders class middleware before inline before method middleware', function ()
     expect($combinedRoute->middleware)->toBe(['ClassMiddleware', 'InlineMiddleware', 'MethodMiddleware']);
 });
 
-it('skips missing Marko attribute classes and still discovers routes', function () {
+it('skips missing Marko attribute classes and still discovers routes', function (): void {
     require_once $this->fixturesPath . '/src/MissingAttributeController.php';
 
     $routes = $this->discovery->discoverFromClass(MissingAttributeController::class);

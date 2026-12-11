@@ -8,7 +8,7 @@ use Marko\Pagination\Contracts\PaginatorInterface;
 
 it(
     'defines PaginatorInterface with items, total, perPage, currentPage, lastPage, hasMorePages, previousPage, nextPage, toArray methods',
-    function () {
+    function (): void {
         $reflection = new ReflectionClass(PaginatorInterface::class);
 
         expect($reflection->isInterface())->toBeTrue()
@@ -26,7 +26,7 @@ it(
 
 it(
     'defines CursorPaginatorInterface with items, perPage, hasMorePages, cursor, nextCursor, previousCursor, toArray methods',
-    function () {
+    function (): void {
         $reflection = new ReflectionClass(CursorPaginatorInterface::class);
 
         expect($reflection->isInterface())->toBeTrue()
@@ -40,7 +40,7 @@ it(
     },
 );
 
-it('defines CursorInterface with parameters, parameter, encode methods and decode static factory', function () {
+it('defines CursorInterface with parameters, parameter, encode methods and decode static factory', function (): void {
     $reflection = new ReflectionClass(CursorInterface::class);
 
     expect($reflection->isInterface())->toBeTrue()

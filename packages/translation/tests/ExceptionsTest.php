@@ -6,7 +6,7 @@ use Marko\Core\Exceptions\MarkoException;
 use Marko\Translation\Exceptions\MissingTranslationException;
 use Marko\Translation\Exceptions\TranslationException;
 
-it('defines TranslationException extending MarkoException with context and suggestion', function () {
+it('defines TranslationException extending MarkoException with context and suggestion', function (): void {
     $exception = new TranslationException(
         message: 'Translation error occurred',
         context: 'Attempted to load group "messages" for locale "fr"',
@@ -21,7 +21,7 @@ it('defines TranslationException extending MarkoException with context and sugge
 
 it(
     'defines MissingTranslationException extending TranslationException with factory method for missing key',
-    function () {
+    function (): void {
         $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
 
         expect($exception)->toBeInstanceOf(TranslationException::class)
@@ -29,7 +29,7 @@ it(
     },
 );
 
-it('includes key, locale, and resolution path in MissingTranslationException context', function () {
+it('includes key, locale, and resolution path in MissingTranslationException context', function (): void {
     $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
 
     $context = $exception->getContext();
@@ -38,7 +38,7 @@ it('includes key, locale, and resolution path in MissingTranslationException con
         ->and($context)->toContain('fr');
 });
 
-it('suggests creating the translation file in MissingTranslationException suggestion', function () {
+it('suggests creating the translation file in MissingTranslationException suggestion', function (): void {
     $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
 
     $suggestion = $exception->getSuggestion();

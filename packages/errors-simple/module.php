@@ -18,7 +18,7 @@ return [
     'singletons' => [
         ErrorHandlerInterface::class,
     ],
-    'boot' => function (ContainerInterface $container, BootstrapErrorHandler $bootstrapErrorHandler) {
+    'boot' => function (ContainerInterface $container, BootstrapErrorHandler $bootstrapErrorHandler): void {
         // Get the error handler and register it in place of core's bootstrap
         // handler, so the bootstrap handler is not left registered underneath
         $handler = $container->get(ErrorHandlerInterface::class);

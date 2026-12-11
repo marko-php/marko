@@ -15,13 +15,13 @@ use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeQueue;
 
-it('implements QueueInterface', function () {
+it('implements QueueInterface', function (): void {
     $queue = new FakeQueue();
 
     expect($queue)->toBeInstanceOf(QueueInterface::class);
 });
 
-it('captures pushed jobs with queue name', function () {
+it('captures pushed jobs with queue name', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -39,7 +39,7 @@ it('captures pushed jobs with queue name', function () {
         ->and($queue->pushed[0]['id'])->toBe($result->id);
 });
 
-it('captures delayed jobs with delay and queue name', function () {
+it('captures delayed jobs with delay and queue name', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -56,7 +56,7 @@ it('captures delayed jobs with delay and queue name', function () {
         ->and($queue->pushed[0]['id'])->toBe($result->id);
 });
 
-it('stores the released job with its current state and the new delay', function () {
+it('stores the released job with its current state and the new delay', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -75,7 +75,7 @@ it('stores the released job with its current state and the new delay', function 
         ->and($queue->pushed[0]['delay'])->toBe(30);
 });
 
-it('returns false when releasing a job it does not hold', function () {
+it('returns false when releasing a job it does not hold', function (): void {
     $job = new class () extends Job
     {
         public function handle(): void {}
@@ -85,7 +85,7 @@ it('returns false when releasing a job it does not hold', function () {
     expect(new FakeQueue()->release($job))->toBeFalse();
 });
 
-it('pops jobs in FIFO order', function () {
+it('pops jobs in FIFO order', function (): void {
     $queue = new FakeQueue();
     $first = new class () extends Job
     {
@@ -104,13 +104,13 @@ it('pops jobs in FIFO order', function () {
         ->and($queue->pushed)->toHaveCount(0);
 });
 
-it('returns null when popping from empty queue', function () {
+it('returns null when popping from empty queue', function (): void {
     $queue = new FakeQueue();
 
     expect($queue->pop('default'))->toBeNull();
 });
 
-it('returns queue size', function () {
+it('returns queue size', function (): void {
     $queue = new FakeQueue();
     $job1 = new class () extends Job
     {
@@ -134,7 +134,7 @@ it('returns queue size', function () {
         ->and($queue->size('empty'))->toBe(0);
 });
 
-it('clears all jobs from a queue', function () {
+it('clears all jobs from a queue', function (): void {
     $queue = new FakeQueue();
     $job1 = new class () extends Job
     {
@@ -160,7 +160,7 @@ it('clears all jobs from a queue', function () {
         ->and($queue->size('other'))->toBe(1);
 });
 
-it('deletes a specific job by ID', function () {
+it('deletes a specific job by ID', function (): void {
     $queue = new FakeQueue();
     $job1 = new class () extends Job
     {
@@ -183,7 +183,7 @@ it('deletes a specific job by ID', function () {
 
 });
 
-it('asserts job was pushed by class name', function () {
+it('asserts job was pushed by class name', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -195,13 +195,13 @@ it('asserts job was pushed by class name', function () {
     expect(fn () => $queue->assertPushed($job::class))->not->toThrow(AssertionFailedException::class);
 });
 
-it('throws AssertionFailedException when asserting pushed job that was not pushed', function () {
+it('throws AssertionFailedException when asserting pushed job that was not pushed', function (): void {
     $queue = new FakeQueue();
 
     expect(fn () => $queue->assertPushed(Job::class))->toThrow(AssertionFailedException::class);
 });
 
-it('asserts job was not pushed', function () {
+it('asserts job was not pushed', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -218,7 +218,7 @@ it('asserts job was not pushed', function () {
         ->and(fn () => $queue->assertNotPushed($otherJob::class))->not->toThrow(AssertionFailedException::class);
 });
 
-it('asserts pushed count', function () {
+it('asserts pushed count', function (): void {
     $queue = new FakeQueue();
     $job1 = new class () extends Job
     {
@@ -236,7 +236,7 @@ it('asserts pushed count', function () {
         ->and(fn () => $queue->assertPushedCount(1))->toThrow(AssertionFailedException::class);
 });
 
-it('asserts nothing was pushed', function () {
+it('asserts nothing was pushed', function (): void {
     $queue = new FakeQueue();
 
     expect(fn () => $queue->assertNothingPushed())->not->toThrow(AssertionFailedException::class);
@@ -284,7 +284,7 @@ function fakeQueueWithArrayLocks(): FakeQueue
     return FakeQueue::withLockFactory(new LockFactory(new ArrayLockStore($clock), $clock, new UsleepSleeper()));
 }
 
-it('skips a duplicate unique job through the unique-job push plugin', function () {
+it('skips a duplicate unique job through the unique-job push plugin', function (): void {
     $queue = fakeQueueWithArrayLocks();
 
     $first = $queue->push(new FakeQueueUniqueJob());
@@ -300,14 +300,14 @@ it('skips a duplicate unique job through the unique-job push plugin', function (
         ->and($queue->skipped[0]['reason'])->toBe($second->skipReason);
 });
 
-it('throws when a unique job is pushed to a FakeQueue without a lock factory', function () {
+it('throws when a unique job is pushed to a FakeQueue without a lock factory', function (): void {
     $queue = new FakeQueue();
 
     expect(fn (): PushResult => $queue->push(new FakeQueueUniqueJob()))
         ->toThrow(QueueException::class, 'no lock driver is bound');
 });
 
-it('pushes jobs that are not unique without a lock factory', function () {
+it('pushes jobs that are not unique without a lock factory', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -317,7 +317,7 @@ it('pushes jobs that are not unique without a lock factory', function () {
     expect($queue->push($job)->pushed)->toBeTrue();
 });
 
-it('asserts a job class was pushed exactly once', function () {
+it('asserts a job class was pushed exactly once', function (): void {
     $queue = fakeQueueWithArrayLocks();
     $queue->push(new FakeQueueUniqueJob());
     $queue->push(new FakeQueueUniqueJob());
@@ -333,12 +333,12 @@ it('asserts a job class was pushed exactly once', function () {
         );
 });
 
-it('fails assertPushedOnce when the job class was never pushed', function () {
+it('fails assertPushedOnce when the job class was never pushed', function (): void {
     expect(fn () => fakeQueueWithArrayLocks()->assertPushedOnce(FakeQueueUniqueJob::class))
         ->toThrow(AssertionFailedException::class);
 });
 
-it('asserts a job class was skipped', function () {
+it('asserts a job class was skipped', function (): void {
     $queue = fakeQueueWithArrayLocks();
     $queue->push(new FakeQueueUniqueJob());
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Env\EnvLoader;
 use Marko\Env\Exceptions\EnvException;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // Store original env state
     $this->originalEnv = $_ENV;
 
@@ -14,7 +14,7 @@ beforeEach(function () {
     mkdir($this->tempDir, 0777, true);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     // Restore original env state
     $_ENV = $this->originalEnv;
 
@@ -50,7 +50,7 @@ afterEach(function () {
     }
 });
 
-it('loads simple key-value pairs from .env file', function () {
+it('loads simple key-value pairs from .env file', function (): void {
     file_put_contents($this->tempDir . '/.env', "TEST_VAR=hello\nAPP_ENV=testing");
 
     $loader = new EnvLoader();
@@ -62,7 +62,7 @@ it('loads simple key-value pairs from .env file', function () {
         ->and(getenv('APP_ENV'))->toBe('testing');
 });
 
-it('handles double-quoted values', function () {
+it('handles double-quoted values', function (): void {
     file_put_contents($this->tempDir . '/.env', 'QUOTED_VAR="hello world"');
 
     $loader = new EnvLoader();
@@ -71,7 +71,7 @@ it('handles double-quoted values', function () {
     expect($_ENV['QUOTED_VAR'])->toBe('hello world');
 });
 
-it('handles single-quoted values', function () {
+it('handles single-quoted values', function (): void {
     file_put_contents($this->tempDir . '/.env', "SINGLE_QUOTED='hello world'");
 
     $loader = new EnvLoader();
@@ -80,7 +80,7 @@ it('handles single-quoted values', function () {
     expect($_ENV['SINGLE_QUOTED'])->toBe('hello world');
 });
 
-it('trims whitespace from names and values', function () {
+it('trims whitespace from names and values', function (): void {
     file_put_contents($this->tempDir . '/.env', '  SPACED_VAR  =  value  ');
 
     $loader = new EnvLoader();
@@ -89,7 +89,7 @@ it('trims whitespace from names and values', function () {
     expect($_ENV['SPACED_VAR'])->toBe('value');
 });
 
-it('skips comment lines', function () {
+it('skips comment lines', function (): void {
     file_put_contents($this->tempDir . '/.env', "# This is a comment\nTEST_VAR=value\n  # Another comment");
 
     $loader = new EnvLoader();
@@ -99,7 +99,7 @@ it('skips comment lines', function () {
         ->and(isset($_ENV['#']))->toBeFalse();
 });
 
-it('skips lines without equals sign', function () {
+it('skips lines without equals sign', function (): void {
     file_put_contents($this->tempDir . '/.env', "invalid line\nTEST_VAR=value");
 
     $loader = new EnvLoader();
@@ -108,7 +108,7 @@ it('skips lines without equals sign', function () {
     expect($_ENV['TEST_VAR'])->toBe('value');
 });
 
-it('handles empty values', function () {
+it('handles empty values', function (): void {
     file_put_contents($this->tempDir . '/.env', 'EMPTY_VAR=');
 
     $loader = new EnvLoader();
@@ -117,7 +117,7 @@ it('handles empty values', function () {
     expect($_ENV['EMPTY_VAR'])->toBe('');
 });
 
-it('handles values with equals signs', function () {
+it('handles values with equals signs', function (): void {
     file_put_contents($this->tempDir . '/.env', 'DB_URL=mysql://user:pass@host/db?charset=utf8');
 
     $loader = new EnvLoader();
@@ -126,7 +126,7 @@ it('handles values with equals signs', function () {
     expect($_ENV['DB_URL'])->toBe('mysql://user:pass@host/db?charset=utf8');
 });
 
-it('does not overwrite existing $_ENV variables', function () {
+it('does not overwrite existing $_ENV variables', function (): void {
     $_ENV['EXISTING_VAR'] = 'original';
 
     file_put_contents($this->tempDir . '/.env', 'EXISTING_VAR=overwritten');
@@ -137,7 +137,7 @@ it('does not overwrite existing $_ENV variables', function () {
     expect($_ENV['EXISTING_VAR'])->toBe('original');
 });
 
-it('does not overwrite existing getenv variables', function () {
+it('does not overwrite existing getenv variables', function (): void {
     putenv('EXISTING_VAR=original');
 
     file_put_contents($this->tempDir . '/.env', 'EXISTING_VAR=overwritten');
@@ -148,7 +148,7 @@ it('does not overwrite existing getenv variables', function () {
     expect(getenv('EXISTING_VAR'))->toBe('original');
 });
 
-it('mirrors real environment variables into $_ENV when no .env file exists', function () {
+it('mirrors real environment variables into $_ENV when no .env file exists', function (): void {
     // Simulate variables_order without E: $_ENV is empty, the value only exists in the real environment
     $_ENV = [];
     putenv('REAL_ENV_VAR=from-environment');
@@ -160,7 +160,7 @@ it('mirrors real environment variables into $_ENV when no .env file exists', fun
         ->and($_ENV['REAL_ENV_VAR'])->toBe('from-environment');
 });
 
-it('does not overwrite values already present in $_ENV when mirroring', function () {
+it('does not overwrite values already present in $_ENV when mirroring', function (): void {
     $_ENV['REAL_ENV_VAR'] = 'explicit';
     putenv('REAL_ENV_VAR=from-environment');
 
@@ -170,7 +170,7 @@ it('does not overwrite values already present in $_ENV when mirroring', function
     expect($_ENV['REAL_ENV_VAR'])->toBe('explicit');
 });
 
-it('keeps a real environment variable over the same key in .env', function () {
+it('keeps a real environment variable over the same key in .env', function (): void {
     $_ENV = [];
     putenv('REAL_ENV_VAR=from-environment');
     file_put_contents($this->tempDir . '/.env', 'REAL_ENV_VAR=from-dotenv');
@@ -182,7 +182,7 @@ it('keeps a real environment variable over the same key in .env', function () {
         ->and(getenv('REAL_ENV_VAR'))->toBe('from-environment');
 });
 
-it('handles multiple variables', function () {
+it('handles multiple variables', function (): void {
     $content = <<<'ENV'
 APP_ENV=production
 DB_HOST=localhost
@@ -199,7 +199,7 @@ ENV;
         ->and($_ENV['DB_PORT'])->toBe('3306');
 });
 
-it('skips empty lines', function () {
+it('skips empty lines', function (): void {
     $content = <<<'ENV'
 TEST_VAR=value1
 
@@ -216,7 +216,7 @@ ENV;
         ->and($_ENV['APP_ENV'])->toBe('testing');
 });
 
-it('does not mirror HTTP_ prefixed variables from the real environment into $_ENV', function () {
+it('does not mirror HTTP_ prefixed variables from the real environment into $_ENV', function (): void {
     putenv('HTTP_MARKO_ENV_LOADER_TEST=1');
     unset($_ENV['HTTP_MARKO_ENV_LOADER_TEST']);
 
@@ -226,7 +226,7 @@ it('does not mirror HTTP_ prefixed variables from the real environment into $_EN
     expect($_ENV)->not->toHaveKey('HTTP_MARKO_ENV_LOADER_TEST');
 });
 
-it('throws when a .env line defines an HTTP_ variable', function () {
+it('throws when a .env line defines an HTTP_ variable', function (): void {
     file_put_contents($this->tempDir . '/.env', "HTTP_MARKO_ENV_LOADER_TEST=1\nMARKO_ENV_LOADER_TEST_SAFE=ok");
 
     $loader = new EnvLoader();
@@ -234,7 +234,7 @@ it('throws when a .env line defines an HTTP_ variable', function () {
     expect(fn () => $loader->load($this->tempDir))->toThrow(EnvException::class);
 });
 
-it('names the variable and suggests a rename in the HTTP_ variable error', function () {
+it('names the variable and suggests a rename in the HTTP_ variable error', function (): void {
     file_put_contents($this->tempDir . '/.env', "TEST_VAR=hello\nHTTP_MARKO_ENV_LOADER_TEST=1");
 
     $loader = new EnvLoader();
@@ -253,7 +253,7 @@ it('names the variable and suggests a rename in the HTTP_ variable error', funct
         ->toContain('HTTP_');
 });
 
-it('still loads other variables from a .env file without HTTP_ names', function () {
+it('still loads other variables from a .env file without HTTP_ names', function (): void {
     file_put_contents($this->tempDir . '/.env', "MARKO_ENV_LOADER_TEST_SAFE=ok\nTEST_VAR=hello");
 
     $loader = new EnvLoader();

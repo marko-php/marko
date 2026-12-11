@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
 
-it('ViewInterface has render method returning Response', function () {
+it('ViewInterface has render method returning Response', function (): void {
     expect(interface_exists(ViewInterface::class))->toBeTrue()
         ->and(method_exists(ViewInterface::class, 'render'))->toBeTrue();
 
@@ -27,7 +27,7 @@ it('ViewInterface has render method returning Response', function () {
         ->and($returnType->getName())->toBe(Response::class);
 });
 
-it('ViewInterface has renderToString method returning string', function () {
+it('ViewInterface has renderToString method returning string', function (): void {
     expect(method_exists(ViewInterface::class, 'renderToString'))->toBeTrue();
 
     $reflection = new ReflectionMethod(ViewInterface::class, 'renderToString');

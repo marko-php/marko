@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Authentication\AuthenticatableInterface;
 
-it('creates AuthenticatableInterface with getAuthIdentifier method', function () {
+it('creates AuthenticatableInterface with getAuthIdentifier method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->isInterface())->toBeTrue()
@@ -17,7 +17,7 @@ it('creates AuthenticatableInterface with getAuthIdentifier method', function ()
         ->and((string) $method->getReturnType())->toBeIn(['int|string', 'string|int']);
 });
 
-it('creates AuthenticatableInterface with getAuthIdentifierName method', function () {
+it('creates AuthenticatableInterface with getAuthIdentifierName method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->hasMethod('getAuthIdentifierName'))->toBeTrue();
@@ -29,7 +29,7 @@ it('creates AuthenticatableInterface with getAuthIdentifierName method', functio
         ->and((string) $method->getReturnType())->toBe('string');
 });
 
-it('creates AuthenticatableInterface with getAuthPassword method', function () {
+it('creates AuthenticatableInterface with getAuthPassword method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->hasMethod('getAuthPassword'))->toBeTrue();
@@ -41,7 +41,7 @@ it('creates AuthenticatableInterface with getAuthPassword method', function () {
         ->and((string) $method->getReturnType())->toBe('string');
 });
 
-it('creates AuthenticatableInterface with getRememberToken method', function () {
+it('creates AuthenticatableInterface with getRememberToken method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->hasMethod('getRememberToken'))->toBeTrue();
@@ -53,7 +53,7 @@ it('creates AuthenticatableInterface with getRememberToken method', function () 
         ->and((string) $method->getReturnType())->toBe('?string');
 });
 
-it('creates AuthenticatableInterface with setRememberToken method', function () {
+it('creates AuthenticatableInterface with setRememberToken method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->hasMethod('setRememberToken'))->toBeTrue();
@@ -70,7 +70,7 @@ it('creates AuthenticatableInterface with setRememberToken method', function () 
         ->and((string) $param->getType())->toBe('?string');
 });
 
-it('creates AuthenticatableInterface with getRememberTokenName method', function () {
+it('creates AuthenticatableInterface with getRememberTokenName method', function (): void {
     $interface = new ReflectionClass(AuthenticatableInterface::class);
 
     expect($interface->hasMethod('getRememberTokenName'))->toBeTrue();

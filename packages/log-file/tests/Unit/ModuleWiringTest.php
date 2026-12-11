@@ -62,19 +62,19 @@ function logFileContainer(
     return $container;
 }
 
-it('contributes the file handler to log.handler_map', function () {
+it('contributes the file handler to log.handler_map', function (): void {
     $config = require dirname(__DIR__, 2) . '/config/log.php';
 
     expect($config)->toBe(['handler_map' => ['file' => FileLogHandler::class]]);
 });
 
-it('does not bind LoggerInterface, so other handler packages can be installed alongside', function () {
+it('does not bind LoggerInterface, so other handler packages can be installed alongside', function (): void {
     $module = require dirname(__DIR__, 2) . '/module.php';
 
     expect($module['bindings'])->not->toHaveKey(LoggerInterface::class);
 });
 
-it('resolves a logger that stamps and rotates on the bound clock', function () {
+it('resolves a logger that stamps and rotates on the bound clock', function (): void {
     $dir = sys_get_temp_dir() . '/marko-log-module-' . bin2hex(random_bytes(8));
 
     logFileContainer($dir)->get(LoggerInterface::class)->info('Wired');
@@ -87,7 +87,7 @@ it('resolves a logger that stamps and rotates on the bound clock', function () {
     expect($content)->toContain('[2026-01-21 09:30:15] app.INFO: Wired');
 });
 
-it('passes the configured file and directory modes to the handler', function () {
+it('passes the configured file and directory modes to the handler', function (): void {
     $parent = sys_get_temp_dir() . '/marko-log-module-' . bin2hex(random_bytes(8));
     $dir = $parent . '/logs';
     $container = logFileContainer($dir);
@@ -115,7 +115,7 @@ it('passes the configured file and directory modes to the handler', function () 
         ->and($dirMode)->toBe(0750);
 });
 
-it('declares the path, fileMode and dirMode arguments for FileLogHandler', function () {
+it('declares the path, fileMode and dirMode arguments for FileLogHandler', function (): void {
     $module = require dirname(__DIR__, 2) . '/module.php';
 
     expect($module['bindings'])->not->toHaveKey(FileLogHandler::class)
@@ -123,7 +123,7 @@ it('declares the path, fileMode and dirMode arguments for FileLogHandler', funct
         ->and($module['arguments'][FileLogHandler::class])->not->toHaveKeys(['formatter', 'rotation']);
 });
 
-it('builds FileLogHandler with the configured path and modes', function () {
+it('builds FileLogHandler with the configured path and modes', function (): void {
     $parent = sys_get_temp_dir() . '/marko-log-module-' . bin2hex(random_bytes(8));
     $dir = $parent . '/logs';
     $container = logFileContainer($dir);
@@ -147,7 +147,7 @@ it('builds FileLogHandler with the configured path and modes', function () {
         ->and($values['dirMode'])->toBe(0750);
 });
 
-it('applies a Preference that replaces DailyRotation', function () {
+it('applies a Preference that replaces DailyRotation', function (): void {
     $dir = sys_get_temp_dir() . '/marko-log-module-' . bin2hex(random_bytes(8));
     $preferences = new PreferenceRegistry();
     $preferences->register(DailyRotation::class, SizeRotation::class);
@@ -161,7 +161,7 @@ it('applies a Preference that replaces DailyRotation', function () {
     expect($exists)->toBeTrue();
 });
 
-it('writes the log file under the project root when the working directory is the public directory', function () {
+it('writes the log file under the project root when the working directory is the public directory', function (): void {
     $project = sys_get_temp_dir() . '/marko-log-project-' . bin2hex(random_bytes(8));
     mkdir($project . '/public', 0755, true);
     $previous = getcwd();
@@ -187,7 +187,7 @@ it('writes the log file under the project root when the working directory is the
         ->and($leaked)->toBeFalse();
 });
 
-it('refuses to build the file handler when log.path is inside the public directory', function () {
+it('refuses to build the file handler when log.path is inside the public directory', function (): void {
     $project = sys_get_temp_dir() . '/marko-log-project-' . bin2hex(random_bytes(8));
     mkdir($project . '/public', 0755, true);
     $container = logFileContainer('public/logs', projectRoot: $project);

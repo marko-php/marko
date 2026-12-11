@@ -6,7 +6,7 @@ use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
 
-it('defines HealthCheckInterface with name and check methods returning HealthResult', function () {
+it('defines HealthCheckInterface with name and check methods returning HealthResult', function (): void {
     $check = new class () implements HealthCheckInterface
     {
         public function getName(): string

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Marko\ErrorsAdvanced\SyntaxHighlighter;
 
-describe('SyntaxHighlighter', function () {
-    it('highlights PHP code with spans', function () {
+describe('SyntaxHighlighter', function (): void {
+    it('highlights PHP code with spans', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php echo "Hello";';
@@ -15,7 +15,7 @@ describe('SyntaxHighlighter', function () {
             ->and($result)->toContain('</span>');
     });
 
-    it('highlights PHP keywords', function () {
+    it('highlights PHP keywords', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php function myFunc() { return true; }';
@@ -25,7 +25,7 @@ describe('SyntaxHighlighter', function () {
             ->and($result)->toContain('<span class="keyword">return</span>');
     });
 
-    it('highlights strings', function () {
+    it('highlights strings', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php $x = "hello world";';
@@ -35,7 +35,7 @@ describe('SyntaxHighlighter', function () {
             ->and($result)->toContain('hello world');
     });
 
-    it('highlights comments', function () {
+    it('highlights comments', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php // This is a comment';
@@ -45,7 +45,7 @@ describe('SyntaxHighlighter', function () {
             ->and($result)->toContain('This is a comment');
     });
 
-    it('highlights variables', function () {
+    it('highlights variables', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php $myVariable = 1;';
@@ -54,7 +54,7 @@ describe('SyntaxHighlighter', function () {
         expect($result)->toContain('<span class="variable">$myVariable</span>');
     });
 
-    it('handles multi-line code', function () {
+    it('handles multi-line code', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = <<<'PHP'
@@ -71,7 +71,7 @@ PHP;
             ->and($result)->toContain("\n");
     });
 
-    it('handles invalid syntax gracefully', function () {
+    it('handles invalid syntax gracefully', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $invalidCode = '<?php function( { broken syntax';
@@ -82,7 +82,7 @@ PHP;
             ->and($result)->toContain('broken');
     });
 
-    it('escapes special HTML characters', function () {
+    it('escapes special HTML characters', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php $x = "<script>alert(1)</script>";';
@@ -93,7 +93,7 @@ PHP;
             ->and($result)->not->toContain('<script>');
     });
 
-    it('handles empty input', function () {
+    it('handles empty input', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $result = $highlighter->highlight('');
@@ -101,7 +101,7 @@ PHP;
         expect($result)->toBe('');
     });
 
-    it('identifies token types correctly', function () {
+    it('identifies token types correctly', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php function test() { return "string"; }';
@@ -111,7 +111,7 @@ PHP;
             ->and($result)->toContain('class="string"');
     });
 
-    it('produces valid HTML output', function () {
+    it('produces valid HTML output', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         $code = '<?php $var = 123;';
@@ -125,7 +125,7 @@ PHP;
             ->and($result)->not->toContain('>>');
     });
 
-    it('supports context lines around error', function () {
+    it('supports context lines around error', function (): void {
         $highlighter = new SyntaxHighlighter();
 
         // Line 1: <?php

@@ -14,7 +14,7 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 
-beforeEach(function () {
+beforeEach(function (): void {
     // Set up fixture paths
     $this->fixturesPath = __DIR__ . '/fixtures';
     $this->moduleAPath = $this->fixturesPath . '/module-a';
@@ -23,7 +23,7 @@ beforeEach(function () {
 });
 
 describe('Config Integration', function (): void {
-    it('loads config from module config/ directory', function () {
+    it('loads config from module config/ directory', function (): void {
         $container = createContainerWithBindings();
 
         $provider = $container->get(ConfigServiceProvider::class);
@@ -37,7 +37,7 @@ describe('Config Integration', function (): void {
             ->and($repository->get('database.port'))->toBe(3306);
     });
 
-    it('loads config from app config/ directory', function () {
+    it('loads config from app config/ directory', function (): void {
         $container = createContainerWithBindings();
 
         $provider = $container->get(ConfigServiceProvider::class);
@@ -51,7 +51,7 @@ describe('Config Integration', function (): void {
             ->and($repository->get('cache.ttl'))->toBe(7200);
     });
 
-    it('app config overrides module config', function () {
+    it('app config overrides module config', function (): void {
         $container = createContainerWithBindings();
 
         $provider = $container->get(ConfigServiceProvider::class);
@@ -68,7 +68,7 @@ describe('Config Integration', function (): void {
             ->and($repository->get('database.name'))->toBe('module_b_db');
     });
 
-    it('keeps a key the app config sets to null over a module default of null', function () {
+    it('keeps a key the app config sets to null over a module default of null', function (): void {
         $provider = createContainerWithBindings()->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
             modulePaths: [$this->fixturesPath . '/null-module'],
@@ -82,7 +82,7 @@ describe('Config Integration', function (): void {
             ->and($repository->get('standalone.secret'))->toBeNull();
     });
 
-    it('removes a module key the app config marks with RemoveKey and never stores the marker', function () {
+    it('removes a module key the app config marks with RemoveKey and never stores the marker', function (): void {
         $provider = createContainerWithBindings()->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
             modulePaths: [$this->fixturesPath . '/null-module'],
@@ -93,7 +93,7 @@ describe('Config Integration', function (): void {
             ->and($repository->getArray('standalone'))->toBe(['secret' => null, 'nested' => ['keep' => true]]);
     });
 
-    it('ConfigRepository injectable via constructor', function () {
+    it('ConfigRepository injectable via constructor', function (): void {
         $container = createContainerWithBindings();
 
         // Create and register the repository
@@ -111,7 +111,7 @@ describe('Config Integration', function (): void {
             ->and($service->getDatabaseHost())->toBe('localhost');
     });
 
-    it('config file uses environment variable when set', function () {
+    it('config file uses environment variable when set', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-env-test-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);
@@ -149,7 +149,7 @@ PHP);
         }
     });
 
-    it('config file uses default when environment variable is not set', function () {
+    it('config file uses default when environment variable is not set', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-env-default-test-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);
@@ -185,7 +185,7 @@ PHP);
         }
     });
 
-    it('throws ConfigNotFoundException with helpful message when required config is missing', function () {
+    it('throws ConfigNotFoundException with helpful message when required config is missing', function (): void {
         $container = createContainerWithBindings();
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
@@ -204,7 +204,7 @@ PHP);
         }
     });
 
-    it('throws ConfigLoadException when config file has PHP syntax error', function () {
+    it('throws ConfigLoadException when config file has PHP syntax error', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-syntax-error-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);
@@ -240,7 +240,7 @@ PHP);
         }
     });
 
-    it('throws ConfigLoadException when config file returns non-array', function () {
+    it('throws ConfigLoadException when config file returns non-array', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-non-array-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);
@@ -272,7 +272,7 @@ PHP);
         }
     });
 
-    it('full config lifecycle with temporary module structure', function () {
+    it('full config lifecycle with temporary module structure', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-test-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/module-x/config', 0755, true);
@@ -348,7 +348,7 @@ PHP);
         }
     });
 
-    it('multi-tenant scenario with default and scoped values', function () {
+    it('multi-tenant scenario with default and scoped values', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-multitenant-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);
@@ -420,7 +420,7 @@ PHP);
         }
     });
 
-    it('withScope creates properly scoped instance for multi-tenant access', function () {
+    it('withScope creates properly scoped instance for multi-tenant access', function (): void {
         // Create temporary directory structure
         $tempDir = sys_get_temp_dir() . '/marko-config-withscope-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/app-config', 0755, true);

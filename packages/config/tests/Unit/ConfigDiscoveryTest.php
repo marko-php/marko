@@ -6,7 +6,7 @@ use Marko\Config\ConfigDiscovery;
 use Marko\Config\ConfigLoader;
 use Marko\Config\ConfigMerger;
 
-it('can be instantiated with ConfigLoader and ConfigMerger', function () {
+it('can be instantiated with ConfigLoader and ConfigMerger', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
 
@@ -18,7 +18,7 @@ it('can be instantiated with ConfigLoader and ConfigMerger', function () {
     expect($discovery)->toBeInstanceOf(ConfigDiscovery::class);
 });
 
-it('discovers config from a single module', function () {
+it('discovers config from a single module', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
@@ -41,7 +41,7 @@ it('discovers config from a single module', function () {
     ]);
 });
 
-it('merges overlapping config from multiple modules', function () {
+it('merges overlapping config from multiple modules', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
@@ -68,7 +68,7 @@ it('merges overlapping config from multiple modules', function () {
     ]);
 });
 
-it('skips modules without config directory', function () {
+it('skips modules without config directory', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
@@ -94,7 +94,7 @@ it('skips modules without config directory', function () {
     ]);
 });
 
-it('root config overrides module config', function () {
+it('root config overrides module config', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
@@ -117,7 +117,7 @@ it('root config overrides module config', function () {
     ]);
 });
 
-it('loads multiple config files per module', function () {
+it('loads multiple config files per module', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
@@ -144,7 +144,7 @@ it('loads multiple config files per module', function () {
     ]);
 });
 
-it('respects priority order: later modules override earlier, root overrides all', function () {
+it('respects priority order: later modules override earlier, root overrides all', function (): void {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(

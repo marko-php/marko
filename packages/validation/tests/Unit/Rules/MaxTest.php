@@ -22,96 +22,96 @@ it('still counts items for an array of uploaded files', function (): void {
         ->and($rule->passes('photos', [TestUploads::png(), TestUploads::gif(), TestUploads::jpeg()], []))->toBeFalse();
 });
 
-it('implements RuleInterface', function () {
+it('implements RuleInterface', function (): void {
     expect(new Max(5))->toBeInstanceOf(RuleInterface::class);
 });
 
-it('passes for string at maximum length', function () {
+it('passes for string at maximum length', function (): void {
     $rule = new Max(5);
 
     expect($rule->passes('name', 'abcde', []))->toBeTrue();
 });
 
-it('passes for string below maximum length', function () {
+it('passes for string below maximum length', function (): void {
     $rule = new Max(5);
 
     expect($rule->passes('name', 'abc', []))->toBeTrue();
 });
 
-it('fails for string exceeding maximum length', function () {
+it('fails for string exceeding maximum length', function (): void {
     $rule = new Max(5);
 
     expect($rule->passes('name', 'abcdefg', []))->toBeFalse();
 });
 
-it('passes for number at maximum', function () {
+it('passes for number at maximum', function (): void {
     $rule = new Max(100);
 
     expect($rule->passes('age', 100, []))->toBeTrue();
 });
 
-it('passes for number below maximum', function () {
+it('passes for number below maximum', function (): void {
     $rule = new Max(100);
 
     expect($rule->passes('age', 50, []))->toBeTrue();
 });
 
-it('fails for number exceeding maximum', function () {
+it('fails for number exceeding maximum', function (): void {
     $rule = new Max(100);
 
     expect($rule->passes('age', 150, []))->toBeFalse();
 });
 
-it('passes for array with maximum items', function () {
+it('passes for array with maximum items', function (): void {
     $rule = new Max(3);
 
     expect($rule->passes('items', ['a', 'b', 'c'], []))->toBeTrue();
 });
 
-it('fails for array exceeding maximum items', function () {
+it('fails for array exceeding maximum items', function (): void {
     $rule = new Max(3);
 
     expect($rule->passes('items', ['a', 'b', 'c', 'd'], []))->toBeFalse();
 });
 
-it('passes for null value', function () {
+it('passes for null value', function (): void {
     $rule = new Max(5);
 
     expect($rule->passes('name', null, []))->toBeTrue();
 });
 
-it('passes for empty string', function () {
+it('passes for empty string', function (): void {
     $rule = new Max(5);
 
     expect($rule->passes('name', '', []))->toBeTrue();
 });
 
-it('handles multibyte strings correctly', function () {
+it('handles multibyte strings correctly', function (): void {
     $rule = new Max(3);
 
     expect($rule->passes('name', '日本語', []))->toBeTrue()
         ->and($rule->passes('name', '日本語テスト', []))->toBeFalse();
 });
 
-it('returns correct message for string', function () {
+it('returns correct message for string', function (): void {
     $rule = new Max(5);
 
     expect($rule->message('name', 'abcdefg'))->toBe('The name field must not exceed 5 characters.');
 });
 
-it('returns correct message for array', function () {
+it('returns correct message for array', function (): void {
     $rule = new Max(3);
 
     expect($rule->message('items', ['a', 'b', 'c', 'd']))->toBe('The items field must not have more than 3 items.');
 });
 
-it('returns correct message for number', function () {
+it('returns correct message for number', function (): void {
     $rule = new Max(100);
 
     expect($rule->message('age', 150))->toBe('The age field must not exceed 100.');
 });
 
-it('compares numerically for the max rule on a numeric string in numeric mode', function () {
+it('compares numerically for the max rule on a numeric string in numeric mode', function (): void {
     $rule = new Max(100, numeric: true);
 
     expect($rule->passes('age', '50', []))->toBeTrue()

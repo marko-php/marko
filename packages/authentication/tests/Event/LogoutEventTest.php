@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-it('creates LogoutEvent with user and guard name', function () {
+it('creates LogoutEvent with user and guard name', function (): void {
     $user = new FakeAuthenticatable(id: 1);
 
     $event = new LogoutEvent(

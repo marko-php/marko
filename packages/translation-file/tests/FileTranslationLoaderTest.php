@@ -51,7 +51,7 @@ function translationCleanupTempDir(
     rmdir($dir);
 }
 
-it('implements TranslationLoaderInterface', function () {
+it('implements TranslationLoaderInterface', function (): void {
     $tmpDir = translationCreateTempLangDir();
 
     try {
@@ -62,7 +62,7 @@ it('implements TranslationLoaderInterface', function () {
     }
 });
 
-it('loads translation array from PHP file at lang/{locale}/{group}.php', function () {
+it('loads translation array from PHP file at lang/{locale}/{group}.php', function (): void {
     $tmpDir = translationCreateTempLangDir();
     translationWriteLangFile(
         $tmpDir,
@@ -84,7 +84,7 @@ it('loads translation array from PHP file at lang/{locale}/{group}.php', functio
     }
 });
 
-it('returns empty array when translation file does not exist', function () {
+it('returns empty array when translation file does not exist', function (): void {
     $tmpDir = translationCreateTempLangDir();
 
     try {
@@ -97,7 +97,7 @@ it('returns empty array when translation file does not exist', function () {
     }
 });
 
-it('caches loaded translations in memory for same locale and group', function () {
+it('caches loaded translations in memory for same locale and group', function (): void {
     $tmpDir = translationCreateTempLangDir();
     translationWriteLangFile($tmpDir, 'en', 'messages', '<?php return ["welcome" => "Welcome!"];');
 
@@ -116,7 +116,7 @@ it('caches loaded translations in memory for same locale and group', function ()
     }
 });
 
-it('loads different groups independently', function () {
+it('loads different groups independently', function (): void {
     $tmpDir = translationCreateTempLangDir();
     translationWriteLangFile($tmpDir, 'en', 'messages', '<?php return ["welcome" => "Welcome!"];');
     translationWriteLangFile($tmpDir, 'en', 'validation', '<?php return ["required" => "This field is required."];');
@@ -133,7 +133,7 @@ it('loads different groups independently', function () {
     }
 });
 
-it('loads different locales independently', function () {
+it('loads different locales independently', function (): void {
     $tmpDir = translationCreateTempLangDir();
     translationWriteLangFile($tmpDir, 'en', 'messages', '<?php return ["welcome" => "Welcome!"];');
     translationWriteLangFile($tmpDir, 'fr', 'messages', '<?php return ["welcome" => "Bienvenue!"];');

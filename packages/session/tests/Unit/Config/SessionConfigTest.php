@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Config\ConfigRepository;
 use Marko\Session\Config\SessionConfig;
 
-it('reads driver from config without fallback', function () {
+it('reads driver from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'driver' => 'array',
@@ -17,7 +17,7 @@ it('reads driver from config without fallback', function () {
     expect($sessionConfig->driver())->toBe('array');
 });
 
-it('reads lifetime from config without fallback', function () {
+it('reads lifetime from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'lifetime' => 60,
@@ -29,7 +29,7 @@ it('reads lifetime from config without fallback', function () {
     expect($sessionConfig->lifetime())->toBe(60);
 });
 
-it('reads expire_on_close from config without fallback', function () {
+it('reads expire_on_close from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'expire_on_close' => true,
@@ -41,7 +41,7 @@ it('reads expire_on_close from config without fallback', function () {
     expect($sessionConfig->expireOnClose())->toBeTrue();
 });
 
-it('reads path from config without fallback', function () {
+it('reads path from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'path' => '/tmp/sessions',
@@ -53,7 +53,7 @@ it('reads path from config without fallback', function () {
     expect($sessionConfig->path())->toBe('/tmp/sessions');
 });
 
-it('reads all cookie settings from config without fallback', function () {
+it('reads all cookie settings from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'cookie' => [
@@ -77,7 +77,7 @@ it('reads all cookie settings from config without fallback', function () {
         ->and($sessionConfig->cookieSameSite())->toBe('strict');
 });
 
-it('reads gc_probability from config without fallback', function () {
+it('reads gc_probability from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'gc_probability' => 5,
@@ -89,7 +89,7 @@ it('reads gc_probability from config without fallback', function () {
     expect($sessionConfig->gcProbability())->toBe(5);
 });
 
-it('reads gc_divisor from config without fallback', function () {
+it('reads gc_divisor from config without fallback', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'gc_divisor' => 200,
@@ -101,7 +101,7 @@ it('reads gc_divisor from config without fallback', function () {
     expect($sessionConfig->gcDivisor())->toBe(200);
 });
 
-it('returns null for empty cookie domain', function () {
+it('returns null for empty cookie domain', function (): void {
     $config = new ConfigRepository([
         'session' => [
             'cookie' => [
@@ -115,7 +115,7 @@ it('returns null for empty cookie domain', function () {
     expect($sessionConfig->cookieDomain())->toBeNull();
 });
 
-it('config file contains all required keys with defaults', function () {
+it('config file contains all required keys with defaults', function (): void {
     $configPath = dirname(__DIR__, 3) . '/config/session.php';
     $configValues = require $configPath;
 

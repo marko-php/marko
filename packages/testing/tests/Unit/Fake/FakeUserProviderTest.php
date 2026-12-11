@@ -6,26 +6,26 @@ use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeUserProvider;
 
-it('FakeUserProvider implements UserProviderInterface', function () {
+it('FakeUserProvider implements UserProviderInterface', function (): void {
     $provider = new FakeUserProvider();
 
     expect($provider)->toBeInstanceOf(UserProviderInterface::class);
 });
 
-it('FakeUserProvider returns configured user by ID', function () {
+it('FakeUserProvider returns configured user by ID', function (): void {
     $user = new FakeAuthenticatable(id: 42);
     $provider = new FakeUserProvider(users: [42 => $user]);
 
     expect($provider->retrieveById(42))->toBe($user);
 });
 
-it('FakeUserProvider returns null when user not found by ID', function () {
+it('FakeUserProvider returns null when user not found by ID', function (): void {
     $provider = new FakeUserProvider(users: []);
 
     expect($provider->retrieveById(99))->toBeNull();
 });
 
-it('FakeUserProvider validates credentials using configurable callback', function () {
+it('FakeUserProvider validates credentials using configurable callback', function (): void {
     $user = new FakeAuthenticatable(id: 1);
 
     $providerWithValidator = new FakeUserProvider(
@@ -41,7 +41,7 @@ it('FakeUserProvider validates credentials using configurable callback', functio
     expect($providerDefault->validateCredentials($user, ['password' => 'anything']))->toBeTrue();
 });
 
-it('FakeUserProvider retrieves user by remember token', function () {
+it('FakeUserProvider retrieves user by remember token', function (): void {
     $user = new FakeAuthenticatable(id: 1, rememberToken: 'valid-token');
     $provider = new FakeUserProvider(users: [1 => $user]);
 
@@ -50,7 +50,7 @@ it('FakeUserProvider retrieves user by remember token', function () {
         ->and($provider->retrieveByRememberToken(99, 'valid-token'))->toBeNull();
 });
 
-it('FakeUserProvider tracks remember token updates', function () {
+it('FakeUserProvider tracks remember token updates', function (): void {
     $user = new FakeAuthenticatable(id: 1);
     $provider = new FakeUserProvider(users: [1 => $user]);
 
@@ -72,7 +72,7 @@ it('FakeUserProvider tracks remember token updates', function () {
         ->and($user->getRememberTokenExpiresAt())->toBeNull();
 });
 
-it('records each password rehash check', function () {
+it('records each password rehash check', function (): void {
     $user = new FakeAuthenticatable(id: 1);
     $provider = new FakeUserProvider(users: [1 => $user]);
 

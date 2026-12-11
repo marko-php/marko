@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Filesystem\Values\FileInfo;
 
-it('stores path correctly', function () {
+it('stores path correctly', function (): void {
     $info = new FileInfo(
         path: 'uploads/file.txt',
         size: 1024,
@@ -17,7 +17,7 @@ it('stores path correctly', function () {
     expect($info->path)->toBe('uploads/file.txt');
 });
 
-it('stores size correctly', function () {
+it('stores size correctly', function (): void {
     $info = new FileInfo(
         path: 'file.txt',
         size: 2048,
@@ -30,7 +30,7 @@ it('stores size correctly', function () {
     expect($info->size)->toBe(2048);
 });
 
-it('stores lastModified correctly', function () {
+it('stores lastModified correctly', function (): void {
     $info = new FileInfo(
         path: 'file.txt',
         size: 1024,
@@ -43,7 +43,7 @@ it('stores lastModified correctly', function () {
     expect($info->lastModified)->toBe(1234567890);
 });
 
-it('stores mimeType correctly', function () {
+it('stores mimeType correctly', function (): void {
     $info = new FileInfo(
         path: 'image.png',
         size: 1024,
@@ -56,7 +56,7 @@ it('stores mimeType correctly', function () {
     expect($info->mimeType)->toBe('image/png');
 });
 
-it('identifies files correctly', function () {
+it('identifies files correctly', function (): void {
     $info = new FileInfo(
         path: 'file.txt',
         size: 1024,
@@ -70,7 +70,7 @@ it('identifies files correctly', function () {
         ->and($info->isDirectory)->toBeFalse();
 });
 
-it('identifies directories correctly', function () {
+it('identifies directories correctly', function (): void {
     $info = new FileInfo(
         path: 'uploads',
         size: 0,
@@ -84,7 +84,7 @@ it('identifies directories correctly', function () {
         ->and($info->isFile())->toBeFalse();
 });
 
-it('identifies public visibility', function () {
+it('identifies public visibility', function (): void {
     $info = new FileInfo(
         path: 'file.txt',
         size: 1024,
@@ -98,7 +98,7 @@ it('identifies public visibility', function () {
         ->and($info->isPrivate())->toBeFalse();
 });
 
-it('identifies private visibility', function () {
+it('identifies private visibility', function (): void {
     $info = new FileInfo(
         path: 'file.txt',
         size: 1024,
@@ -112,7 +112,7 @@ it('identifies private visibility', function () {
         ->and($info->isPublic())->toBeFalse();
 });
 
-it('returns basename correctly', function () {
+it('returns basename correctly', function (): void {
     $info = new FileInfo(
         path: 'uploads/documents/report.pdf',
         size: 1024,
@@ -125,7 +125,7 @@ it('returns basename correctly', function () {
     expect($info->basename())->toBe('report.pdf');
 });
 
-it('returns extension correctly', function () {
+it('returns extension correctly', function (): void {
     $info = new FileInfo(
         path: 'uploads/image.jpeg',
         size: 1024,
@@ -138,7 +138,7 @@ it('returns extension correctly', function () {
     expect($info->extension())->toBe('jpeg');
 });
 
-it('returns directory correctly', function () {
+it('returns directory correctly', function (): void {
     $info = new FileInfo(
         path: 'uploads/documents/report.pdf',
         size: 1024,

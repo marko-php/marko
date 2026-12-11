@@ -8,7 +8,7 @@ use Marko\Filesystem\S3\Config\S3Config;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
 
-it('generates public URL using default S3 endpoint pattern', function () {
+it('generates public URL using default S3 endpoint pattern', function (): void {
     $client = MockS3Client::create();
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -17,7 +17,7 @@ it('generates public URL using default S3 endpoint pattern', function () {
     expect($url)->toBe('https://test-bucket.s3.us-east-1.amazonaws.com/images/photo.jpg');
 });
 
-it('generates public URL using custom base URL from config', function () {
+it('generates public URL using custom base URL from config', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -34,7 +34,7 @@ it('generates public URL using custom base URL from config', function () {
     expect($url)->toBe('https://cdn.example.com/images/photo.jpg');
 });
 
-it('includes prefix in generated URLs', function () {
+it('includes prefix in generated URLs', function (): void {
     $client = MockS3Client::create();
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('uploads'));
@@ -43,7 +43,7 @@ it('includes prefix in generated URLs', function () {
     expect($url)->toBe('https://test-bucket.s3.us-east-1.amazonaws.com/uploads/images/photo.jpg');
 });
 
-it('generates pre-signed temporary URL with default expiration', function () {
+it('generates pre-signed temporary URL with default expiration', function (): void {
     $mockRequest = new Request(
         'GET',
         'https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?X-Amz-Expires=3600&X-Amz-Signature=abc123',
@@ -77,7 +77,7 @@ it('generates pre-signed temporary URL with default expiration', function () {
         ->and($getCommandCall['args']['Key'])->toBe('file.txt');
 });
 
-it('generates pre-signed temporary URL with custom expiration', function () {
+it('generates pre-signed temporary URL with custom expiration', function (): void {
     $mockRequest = new Request('GET', 'https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true');
 
     $client = MockS3Client::create([
@@ -95,7 +95,7 @@ it('generates pre-signed temporary URL with custom expiration', function () {
     expect($url)->toBe('https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true');
 });
 
-it('uses custom endpoint for URL generation on S3-compatible services', function () {
+it('uses custom endpoint for URL generation on S3-compatible services', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',
@@ -113,7 +113,7 @@ it('uses custom endpoint for URL generation on S3-compatible services', function
     expect($url)->toBe('http://minio:9000/my-bucket/images/photo.jpg');
 });
 
-it('includes prefix in temporary URL generation', function () {
+it('includes prefix in temporary URL generation', function (): void {
     $mockRequest = new Request('GET', 'https://test-bucket.s3.us-east-1.amazonaws.com/uploads/file.txt?signed=true');
 
     $client = MockS3Client::create([
@@ -136,7 +136,7 @@ it('includes prefix in temporary URL generation', function () {
         ->and($getCommandCall['args']['Key'])->toBe('uploads/file.txt');
 });
 
-it('generates URL with custom base URL and prefix', function () {
+it('generates URL with custom base URL and prefix', function (): void {
     $config = new S3Config(
         bucket: 'my-bucket',
         region: 'us-east-1',

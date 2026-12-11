@@ -11,25 +11,25 @@ use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\Put;
 use Marko\Routing\Attributes\Route;
 
-it('Get attribute accepts path parameter', function () {
+it('Get attribute accepts path parameter', function (): void {
     $get = new Get('/posts');
 
     expect($get->path)->toBe('/posts');
 });
 
-it('Get attribute accepts optional middleware array parameter', function () {
+it('Get attribute accepts optional middleware array parameter', function (): void {
     $get = new Get('/posts', ['AuthMiddleware', 'LoggingMiddleware']);
 
     expect($get->middleware)->toBe(['AuthMiddleware', 'LoggingMiddleware']);
 });
 
-it('Get attribute defaults middleware to empty array', function () {
+it('Get attribute defaults middleware to empty array', function (): void {
     $get = new Get('/posts');
 
     expect($get->middleware)->toBe([]);
 });
 
-it('Post attribute accepts path and optional middleware', function () {
+it('Post attribute accepts path and optional middleware', function (): void {
     $post = new Post('/posts');
     $postWithMiddleware = new Post('/posts', ['AuthMiddleware']);
 
@@ -38,7 +38,7 @@ it('Post attribute accepts path and optional middleware', function () {
         ->and($postWithMiddleware->middleware)->toBe(['AuthMiddleware']);
 });
 
-it('Put attribute accepts path and optional middleware', function () {
+it('Put attribute accepts path and optional middleware', function (): void {
     $put = new Put('/posts/{id}');
     $putWithMiddleware = new Put('/posts/{id}', ['AuthMiddleware']);
 
@@ -47,7 +47,7 @@ it('Put attribute accepts path and optional middleware', function () {
         ->and($putWithMiddleware->middleware)->toBe(['AuthMiddleware']);
 });
 
-it('Patch attribute accepts path and optional middleware', function () {
+it('Patch attribute accepts path and optional middleware', function (): void {
     $patch = new Patch('/posts/{id}');
     $patchWithMiddleware = new Patch('/posts/{id}', ['AuthMiddleware']);
 
@@ -56,7 +56,7 @@ it('Patch attribute accepts path and optional middleware', function () {
         ->and($patchWithMiddleware->middleware)->toBe(['AuthMiddleware']);
 });
 
-it('Delete attribute accepts path and optional middleware', function () {
+it('Delete attribute accepts path and optional middleware', function (): void {
     $delete = new Delete('/posts/{id}');
     $deleteWithMiddleware = new Delete('/posts/{id}', ['AuthMiddleware']);
 
@@ -65,7 +65,7 @@ it('Delete attribute accepts path and optional middleware', function () {
         ->and($deleteWithMiddleware->middleware)->toBe(['AuthMiddleware']);
 });
 
-it('all route attributes target methods only', function () {
+it('all route attributes target methods only', function (): void {
     $routeAttributes = [Get::class, Post::class, Put::class, Patch::class, Delete::class];
 
     foreach ($routeAttributes as $attributeClass) {
@@ -77,7 +77,7 @@ it('all route attributes target methods only', function () {
     }
 });
 
-it('route attributes are readonly', function () {
+it('route attributes are readonly', function (): void {
     $routeAttributes = [Get::class, Post::class, Put::class, Patch::class, Delete::class];
 
     foreach ($routeAttributes as $attributeClass) {
@@ -87,7 +87,7 @@ it('route attributes are readonly', function () {
     }
 });
 
-it('route attributes expose method property matching HTTP method', function () {
+it('route attributes expose method property matching HTTP method', function (): void {
     expect((new Get('/posts'))->getMethod())->toBe('GET')
         ->and((new Post('/posts'))->getMethod())->toBe('POST')
         ->and((new Put('/posts/{id}'))->getMethod())->toBe('PUT')
@@ -95,15 +95,15 @@ it('route attributes expose method property matching HTTP method', function () {
         ->and((new Delete('/posts/{id}'))->getMethod())->toBe('DELETE');
 });
 
-it('returns HEAD from the Head attribute', function () {
+it('returns HEAD from the Head attribute', function (): void {
     expect((new Head('/posts'))->getMethod())->toBe('HEAD');
 });
 
-it('returns OPTIONS from the Options attribute', function () {
+it('returns OPTIONS from the Options attribute', function (): void {
     expect((new Options('/posts'))->getMethod())->toBe('OPTIONS');
 });
 
-it('declares Head and Options as readonly method-only route attributes', function () {
+it('declares Head and Options as readonly method-only route attributes', function (): void {
     foreach ([Head::class, Options::class] as $attributeClass) {
         $reflection = new ReflectionClass($attributeClass);
 

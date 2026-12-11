@@ -5,19 +5,19 @@ declare(strict_types=1);
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigLoadException;
 
-it('extends ConfigException', function () {
+it('extends ConfigException', function (): void {
     $exception = new ConfigLoadException('/path/to/config.php');
 
     expect($exception)->toBeInstanceOf(ConfigException::class);
 });
 
-it('includes file path in the message', function () {
+it('includes file path in the message', function (): void {
     $exception = new ConfigLoadException('/path/to/database.php');
 
     expect($exception->getMessage())->toContain('/path/to/database.php');
 });
 
-it('includes parse error details in context when provided', function () {
+it('includes parse error details in context when provided', function (): void {
     $exception = new ConfigLoadException(
         filePath: '/path/to/config.php',
         parseError: 'Unexpected token "}" on line 15',
@@ -26,7 +26,7 @@ it('includes parse error details in context when provided', function () {
     expect($exception->getContext())->toContain('Unexpected token "}" on line 15');
 });
 
-it('accepts a custom message while still referencing the file path', function () {
+it('accepts a custom message while still referencing the file path', function (): void {
     $exception = new ConfigLoadException(
         filePath: '/app/config/app.php',
         parseError: '',
@@ -37,13 +37,13 @@ it('accepts a custom message while still referencing the file path', function ()
         ->and($exception->getMessage())->toContain('File does not exist');
 });
 
-it('stores the file path and provides accessor', function () {
+it('stores the file path and provides accessor', function (): void {
     $exception = new ConfigLoadException('/config/database.php');
 
     expect($exception->getFilePath())->toBe('/config/database.php');
 });
 
-it('provides helpful suggestion for syntax errors', function () {
+it('provides helpful suggestion for syntax errors', function (): void {
     $exception = new ConfigLoadException(
         filePath: '/config/app.php',
         parseError: 'syntax error',

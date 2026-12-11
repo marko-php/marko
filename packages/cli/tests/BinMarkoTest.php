@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 $binMarkoPath = dirname(__DIR__) . '/bin/marko';
 
-it('has PHP shebang line for direct execution', function () use ($binMarkoPath) {
+it('has PHP shebang line for direct execution', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toStartWith('#!/usr/bin/env php');
 });
 
-it('requires own autoloader for Marko\\Cli classes', function () use ($binMarkoPath) {
+it('requires own autoloader for Marko\\Cli classes', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     // Should check multiple autoloader locations
@@ -20,7 +20,7 @@ it('requires own autoloader for Marko\\Cli classes', function () use ($binMarkoP
         ->and($content)->toContain('file_exists');
 });
 
-it('instantiates CliKernel', function () use ($binMarkoPath) {
+it('instantiates CliKernel', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toContain('use Marko\Cli\CliKernel')
@@ -28,20 +28,20 @@ it('instantiates CliKernel', function () use ($binMarkoPath) {
         ->and($content)->toContain('projectFinder: $projectFinder');
 });
 
-it('passes argv to kernel run method', function () use ($binMarkoPath) {
+it('passes argv to kernel run method', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toContain('->run($argv)');
 });
 
-it('exits with code returned from kernel', function () use ($binMarkoPath) {
+it('exits with code returned from kernel', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toContain('exit((new CliKernel(')
         ->and($content)->toContain('))->run($argv));');
 });
 
-it('loads the project autoloader when a project root is found', function () use ($binMarkoPath) {
+it('loads the project autoloader when a project root is found', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toContain('use Marko\Cli\ProjectFinder')
@@ -50,7 +50,7 @@ it('loads the project autoloader when a project root is found', function () use 
         ->and($content)->toContain('require_once "{$projectRoot}/vendor/autoload.php"');
 });
 
-it('handles uncaught exceptions gracefully', function () use ($binMarkoPath) {
+it('handles uncaught exceptions gracefully', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     // Should have try-catch around main logic
@@ -59,7 +59,7 @@ it('handles uncaught exceptions gracefully', function () use ($binMarkoPath) {
         ->and($content)->toContain('Throwable');
 });
 
-it('displays error message on failure', function () use ($binMarkoPath) {
+it('displays error message on failure', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     // Should write error to STDERR
@@ -67,7 +67,7 @@ it('displays error message on failure', function () use ($binMarkoPath) {
         ->and($content)->toContain('$e->getMessage()');
 });
 
-it('prints the suggestion when the binary fails with a CLI exception', function () use ($binMarkoPath) {
+it('prints the suggestion when the binary fails with a CLI exception', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     expect($content)->toContain('use Marko\Cli\Exceptions\CliException')
@@ -76,7 +76,7 @@ it('prints the suggestion when the binary fails with a CLI exception', function 
         ->and($content)->toContain('$e->getSuggestion()');
 });
 
-it('returns exit code 1 on unhandled error', function () use ($binMarkoPath) {
+it('returns exit code 1 on unhandled error', function () use ($binMarkoPath): void {
     $content = file_get_contents($binMarkoPath);
 
     // Should exit(1) in catch block

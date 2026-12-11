@@ -6,14 +6,14 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 
-it('defines handle method signature', function () {
+it('defines handle method signature', function (): void {
     $reflection = new ReflectionClass(MiddlewareInterface::class);
 
     expect($reflection->isInterface())->toBeTrue()
         ->and($reflection->hasMethod('handle'))->toBeTrue();
 });
 
-it('handle receives Request and next callable', function () {
+it('handle receives Request and next callable', function (): void {
     $reflection = new ReflectionMethod(MiddlewareInterface::class, 'handle');
     $parameters = $reflection->getParameters();
 
@@ -24,7 +24,7 @@ it('handle receives Request and next callable', function () {
         ->and($parameters[1]->getType()->getName())->toBe('callable');
 });
 
-it('handle returns Response', function () {
+it('handle returns Response', function (): void {
     $reflection = new ReflectionMethod(MiddlewareInterface::class, 'handle');
     $returnType = $reflection->getReturnType();
 
@@ -32,7 +32,7 @@ it('handle returns Response', function () {
         ->and($returnType->getName())->toBe(Response::class);
 });
 
-it('middleware can call next to continue pipeline', function () {
+it('middleware can call next to continue pipeline', function (): void {
     $middleware = new class () implements MiddlewareInterface
     {
         public function handle(
@@ -52,7 +52,7 @@ it('middleware can call next to continue pipeline', function () {
     expect($response)->toBe($expectedResponse);
 });
 
-it('middleware can return early to short-circuit', function () {
+it('middleware can return early to short-circuit', function (): void {
     $nextCalled = false;
 
     $middleware = new class () implements MiddlewareInterface

@@ -15,7 +15,7 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Validation\Contracts\FlashedFormStateInterface;
 use Marko\Vite\Vite;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->basePath = dirname(__DIR__);
     $this->paths = new ProjectPaths($this->basePath);
 });
@@ -48,7 +48,7 @@ function createInertia(
     return new Inertia($mergedConfig, $vite, $ssrClient, new FakeSession(), $formState);
 }
 
-test('inertia returns json for inertia requests', function () {
+test('inertia returns json for inertia requests', function (): void {
     $inertia = createInertia();
     $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
 
@@ -64,7 +64,7 @@ test('inertia returns json for inertia requests', function () {
         ->and($data['props']['user']['name'])->toBe('Test');
 });
 
-test('inertia returns html for non-inertia requests', function () {
+test('inertia returns html for non-inertia requests', function (): void {
     $inertia = createInertia();
     $request = new Request();
 
@@ -78,7 +78,7 @@ test('inertia returns html for non-inertia requests', function () {
         ->toContain('data-page=');
 });
 
-test('inertia html can target a custom vite asset entry', function () {
+test('inertia html can target a custom vite asset entry', function (): void {
     $inertia = createInertia(viteConfig: [
         'devServerUrl' => 'http://localhost:5173',
         'devServerStylesheets' => [],
@@ -96,7 +96,7 @@ test('inertia html can target a custom vite asset entry', function () {
         ->not->toContain('app/web/resources/js/app.js');
 });
 
-test('inertia html defaults to the configured vite entry', function () {
+test('inertia html defaults to the configured vite entry', function (): void {
     $inertia = createInertia(viteConfig: [
         'entry' => 'app/admin/resources/js/admin.js',
         'devServerUrl' => 'http://localhost:5173',
@@ -111,7 +111,7 @@ test('inertia html defaults to the configured vite entry', function () {
         ->not->toContain('app/web/resources/js/app.js');
 });
 
-test('inertia html defaults to the configured inertia asset entry when present', function () {
+test('inertia html defaults to the configured inertia asset entry when present', function (): void {
     $inertia = createInertia([
         'inertia.assetEntry' => 'app/react-web/resources/js/app.jsx',
     ], [
@@ -128,7 +128,7 @@ test('inertia html defaults to the configured inertia asset entry when present',
         ->not->toContain('app/web/resources/js/app.js');
 });
 
-test('inertia merges shared data with page props', function () {
+test('inertia merges shared data with page props', function (): void {
     $inertia = createInertia();
     $inertia->share('flash', ['message' => 'Hello']);
 
@@ -140,13 +140,13 @@ test('inertia merges shared data with page props', function () {
         ->and($data['props']['user']['name'])->toBe('Test');
 });
 
-test('it implements the resettable contract', function () {
+test('it implements the resettable contract', function (): void {
     $inertia = createInertia();
 
     expect($inertia)->toBeInstanceOf(ResettableInterface::class);
 });
 
-test('it clears shared props when reset', function () {
+test('it clears shared props when reset', function (): void {
     $inertia = createInertia();
     $inertia->share('user', ['name' => 'Alice']);
 
@@ -159,7 +159,7 @@ test('it clears shared props when reset', function () {
     expect($data['props'])->not->toHaveKey('user');
 });
 
-test('it does not carry shared props into a later render after reset', function () {
+test('it does not carry shared props into a later render after reset', function (): void {
     $inertia = createInertia();
     $inertia->share('user', ['name' => 'Alice']);
 
@@ -176,7 +176,7 @@ test('it does not carry shared props into a later render after reset', function 
         ->and($secondData['props'])->not->toHaveKey('user');
 });
 
-test('it leaves shared props intact when not reset', function () {
+test('it leaves shared props intact when not reset', function (): void {
     $inertia = createInertia();
     $inertia->share('user', ['name' => 'Alice']);
 
@@ -187,7 +187,7 @@ test('it leaves shared props intact when not reset', function () {
     expect($data['props']['user']['name'])->toBe('Alice');
 });
 
-test('inertia location redirect returns x-inertia-location header', function () {
+test('inertia location redirect returns x-inertia-location header', function (): void {
     $inertia = createInertia();
     $response = $inertia->location('https://example.com');
 
@@ -196,7 +196,7 @@ test('inertia location redirect returns x-inertia-location header', function () 
         ->and($response->headers()['X-Inertia-Location'])->toBe('https://example.com');
 });
 
-test('inertia resolves lazy props on full load', function () {
+test('inertia resolves lazy props on full load', function (): void {
     $inertia = createInertia();
     $called = false;
 
@@ -216,7 +216,7 @@ test('inertia resolves lazy props on full load', function () {
     expect($data['props']['expensive']['data'])->toBe('loaded');
 });
 
-test('inertia skips lazy props on partial reload when not requested', function () {
+test('inertia skips lazy props on partial reload when not requested', function (): void {
     $inertia = createInertia();
     $called = false;
 
@@ -242,7 +242,7 @@ test('inertia skips lazy props on partial reload when not requested', function (
         ->and($data['props'])->not->toHaveKey('expensive');
 });
 
-test('inertia applies partial except headers with precedence over partial data', function () {
+test('inertia applies partial except headers with precedence over partial data', function (): void {
     $inertia = createInertia();
     $called = false;
 
@@ -271,7 +271,7 @@ test('inertia applies partial except headers with precedence over partial data',
         ->not->toHaveKey('stats');
 });
 
-test('inertia fills the errors prop from flashed validation errors', function () {
+test('inertia fills the errors prop from flashed validation errors', function (): void {
     $inertia = createInertia(formState: new FlashedErrors([
         'email' => ['The email field is required.'],
         'name' => ['Too short.', 'Not a name.'],
@@ -285,7 +285,7 @@ test('inertia fills the errors prop from flashed validation errors', function ()
     ]);
 });
 
-test('inertia keeps flashed errors during partial reloads', function () {
+test('inertia keeps flashed errors during partial reloads', function (): void {
     $inertia = createInertia(formState: new FlashedErrors(['email' => ['Required.']]));
     $request = new Request(server: [
         'HTTP_X_INERTIA' => 'true',
@@ -298,20 +298,20 @@ test('inertia keeps flashed errors during partial reloads', function () {
     expect(json_decode($response->body(), true)['props']['errors'])->toBe(['email' => ['Required.']]);
 });
 
-test('inertia shares an empty errors object when nothing was flashed', function () {
+test('inertia shares an empty errors object when nothing was flashed', function (): void {
     $response = createInertia(formState: new FlashedErrors())
         ->render(new Request(server: ['HTTP_X_INERTIA' => 'true']), 'Register');
 
     expect($response->body())->toContain('"errors":{}');
 });
 
-test('inertia shares an empty errors object without a flashed form state reader', function () {
+test('inertia shares an empty errors object without a flashed form state reader', function (): void {
     $response = createInertia()->render(new Request(server: ['HTTP_X_INERTIA' => 'true']), 'Register');
 
     expect($response->body())->toContain('"errors":{}');
 });
 
-test('inertia keeps errors available during partial reloads', function () {
+test('inertia keeps errors available during partial reloads', function (): void {
     $inertia = createInertia();
 
     $request = new Request(server: [
@@ -332,7 +332,7 @@ test('inertia keeps errors available during partial reloads', function () {
         ->and($data['props'])->not->toHaveKey('expensive');
 });
 
-test('inertia includes flash in partial reloads', function () {
+test('inertia includes flash in partial reloads', function (): void {
     $inertia = createInertia();
     $inertia->flash('success', 'Saved!');
 
@@ -351,7 +351,7 @@ test('inertia includes flash in partial reloads', function () {
         ->and($data['props']['user']['name'])->toBe('Test');
 });
 
-test('inertia clears flash after it is rendered once', function () {
+test('inertia clears flash after it is rendered once', function (): void {
     $inertia = createInertia();
     $inertia->flash('success', 'Saved!');
 
@@ -364,7 +364,7 @@ test('inertia clears flash after it is rendered once', function () {
         ->and($second['props']['flash'])->toBeEmpty();
 });
 
-test('inertia html response escapes embedded page json safely', function () {
+test('inertia html response escapes embedded page json safely', function (): void {
     $inertia = createInertia();
     $request = new Request();
 
@@ -376,7 +376,7 @@ test('inertia html response escapes embedded page json safely', function () {
         ->toContain('\\u003C\\/script\\u003E');
 });
 
-test('inertia throws a loud exception for invalid version config', function () {
+test('inertia throws a loud exception for invalid version config', function (): void {
     $inertia = createInertia(['inertia.version' => ['invalid']]);
 
     expect(fn () => $inertia->version())

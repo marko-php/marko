@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Testing\Fake\FakeClock;
 
-it('generates cryptographically secure tokens', function () {
+it('generates cryptographically secure tokens', function (): void {
     $manager = new RememberTokenManager(new FakeClock());
 
     $token = $manager->generate();
@@ -16,7 +16,7 @@ it('generates cryptographically secure tokens', function () {
         ->and(ctype_xdigit($token))->toBeTrue();
 });
 
-it('generates unique tokens each time', function () {
+it('generates unique tokens each time', function (): void {
     $manager = new RememberTokenManager(new FakeClock());
 
     $tokens = [];
@@ -28,7 +28,7 @@ it('generates unique tokens each time', function () {
     expect(count(array_unique($tokens)))->toBe(100);
 });
 
-it('generates unique hex selectors with no cookie separator in them', function () {
+it('generates unique hex selectors with no cookie separator in them', function (): void {
     $manager = new RememberTokenManager(new FakeClock());
 
     $selectors = array_map(fn (): string => $manager->generateSelector(), range(1, 100));
@@ -39,7 +39,7 @@ it('generates unique hex selectors with no cookie separator in them', function (
         ->and(array_all($selectors, $isHex))->toBeTrue();
 });
 
-it('hashes token for storage', function () {
+it('hashes token for storage', function (): void {
     $manager = new RememberTokenManager(new FakeClock());
 
     $token = $manager->generate();
@@ -52,7 +52,7 @@ it('hashes token for storage', function () {
         ->and($hash)->not->toBe($token);
 });
 
-it('validates token with timing-safe comparison', function () {
+it('validates token with timing-safe comparison', function (): void {
     $manager = new RememberTokenManager(new FakeClock());
 
     $token = $manager->generate();
@@ -66,7 +66,7 @@ it('validates token with timing-safe comparison', function () {
     expect($manager->validate($wrongToken, $storedHash))->toBeFalse();
 });
 
-it('treats a token as valid until the clock passes its lifetime', function () {
+it('treats a token as valid until the clock passes its lifetime', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $manager = new RememberTokenManager($clock, lifetimeMinutes: 60);
     $createdAt = $clock->now();
@@ -80,7 +80,7 @@ it('treats a token as valid until the clock passes its lifetime', function () {
     expect($manager->isExpired($createdAt))->toBeFalse();
 });
 
-it('treats a token as expired one second after its lifetime on the clock', function () {
+it('treats a token as expired one second after its lifetime on the clock', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $manager = new RememberTokenManager($clock, lifetimeMinutes: 60);
     $createdAt = $clock->now();
@@ -90,7 +90,7 @@ it('treats a token as expired one second after its lifetime on the clock', funct
     expect($manager->isExpired($createdAt))->toBeTrue();
 });
 
-it('supports configurable token lifetime', function () {
+it('supports configurable token lifetime', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
     // Short lifetime
@@ -107,7 +107,7 @@ it('supports configurable token lifetime', function () {
         ->and($defaultManager->isExpired($clock->now()->modify('-31 days')))->toBeTrue();
 });
 
-it('filters expired tokens against the injected clock', function () {
+it('filters expired tokens against the injected clock', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $manager = new RememberTokenManager($clock, lifetimeMinutes: 60);
     $now = $clock->now();
@@ -130,13 +130,13 @@ it('filters expired tokens against the injected clock', function () {
     expect($manager->filterExpired($tokens))->toHaveCount(1);
 });
 
-it('computes the expiry of a token issued now from the lifetime', function () {
+it('computes the expiry of a token issued now from the lifetime', function (): void {
     $manager = new RememberTokenManager(new FakeClock('2026-01-01 12:00:00'), lifetimeMinutes: 90);
 
     expect($manager->expiresAt())->toEqual(new DateTimeImmutable('2026-01-01 13:30:00'));
 });
 
-it('reports a token expired from its expiry instant onwards', function () {
+it('reports a token expired from its expiry instant onwards', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00');
     $manager = new RememberTokenManager($clock);
     $expiresAt = new DateTimeImmutable('2026-01-01 12:10:00');
@@ -148,7 +148,7 @@ it('reports a token expired from its expiry instant onwards', function () {
     expect($manager->hasExpired($expiresAt))->toBeTrue();
 });
 
-it('rounds the minutes until an expiry up, never below one', function () {
+it('rounds the minutes until an expiry up, never below one', function (): void {
     $manager = new RememberTokenManager(new FakeClock('2026-01-01 12:00:00'));
 
     expect($manager->minutesUntil(new DateTimeImmutable('2026-01-01 12:30:00')))->toBe(30)

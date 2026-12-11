@@ -17,14 +17,14 @@ use Test\PreferenceRoutes\MiddleController;
 use Test\PreferenceRoutes\ParentController;
 use Test\PreferenceRoutes\StandaloneController;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->registry = new PreferenceRegistry();
     $this->discovery = new RouteDiscovery();
     $this->resolver = new PreferenceRouteResolver($this->registry, $this->discovery);
     $this->fixturesPath = __DIR__ . '/Fixtures/PreferenceRoutes';
 });
 
-it('inherits parent route when method not overridden', function () {
+it('inherits parent route when method not overridden', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildNotOverridingController.php';
 
@@ -41,7 +41,7 @@ it('inherits parent route when method not overridden', function () {
         ->and($routes[0]->action)->toBe('index');
 });
 
-it('uses child route when method overridden with route attribute', function () {
+it('uses child route when method overridden with route attribute', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildWithOwnRouteController.php';
 
@@ -65,7 +65,7 @@ it('uses child route when method overridden with route attribute', function () {
         ->and($indexRoute->controller)->toBe(ChildWithOwnRouteController::class);
 });
 
-it('removes route when method overridden with DisableRoute', function () {
+it('removes route when method overridden with DisableRoute', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildWithDisabledRouteController.php';
 
@@ -83,7 +83,7 @@ it('removes route when method overridden with DisableRoute', function () {
         ->and($actions)->toContain('show');
 });
 
-it('throws RouteException when method overridden without route attribute', function () {
+it('throws RouteException when method overridden without route attribute', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildWithAmbiguousOverrideController.php';
 
@@ -94,7 +94,7 @@ it('throws RouteException when method overridden without route attribute', funct
     $this->resolver->resolveRoutes(ChildWithAmbiguousOverrideController::class);
 })->throws(RouteException::class);
 
-it('RouteException for ambiguous override includes class and method names', function () {
+it('RouteException for ambiguous override includes class and method names', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildWithAmbiguousOverrideController.php';
 
@@ -111,7 +111,7 @@ it('RouteException for ambiguous override includes class and method names', func
     }
 });
 
-it('RouteException suggests adding route attribute or DisableRoute', function () {
+it('RouteException suggests adding route attribute or DisableRoute', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildWithAmbiguousOverrideController.php';
 
@@ -126,7 +126,7 @@ it('RouteException suggests adding route attribute or DisableRoute', function ()
     }
 });
 
-it('handles multi-level inheritance (grandparent routes)', function () {
+it('handles multi-level inheritance (grandparent routes)', function (): void {
     require_once $this->fixturesPath . '/GrandparentController.php';
     require_once $this->fixturesPath . '/MiddleController.php';
     require_once $this->fixturesPath . '/GrandchildController.php';
@@ -161,7 +161,7 @@ it('handles multi-level inheritance (grandparent routes)', function () {
         ->and($viewRoute->controller)->toBe(GrandchildController::class);
 });
 
-it('correctly identifies Preference relationships via registry', function () {
+it('correctly identifies Preference relationships via registry', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildNotOverridingController.php';
 
@@ -177,7 +177,7 @@ it('correctly identifies Preference relationships via registry', function () {
     expect($isPreference)->toBeTrue();
 });
 
-it('returns false for non-preference relationship', function () {
+it('returns false for non-preference relationship', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildNotOverridingController.php';
 
@@ -192,7 +192,7 @@ it('returns false for non-preference relationship', function () {
     expect($isPreference)->toBeFalse();
 });
 
-it('inherited routes use child controller class for dispatch', function () {
+it('inherited routes use child controller class for dispatch', function (): void {
     require_once $this->fixturesPath . '/ParentController.php';
     require_once $this->fixturesPath . '/ChildNotOverridingController.php';
 
@@ -209,7 +209,7 @@ it('inherited routes use child controller class for dispatch', function () {
     }
 });
 
-it('handles controller with no parent (no inheritance logic)', function () {
+it('handles controller with no parent (no inheritance logic)', function (): void {
     require_once $this->fixturesPath . '/StandaloneController.php';
 
     // Resolve routes for standalone controller (no parent)

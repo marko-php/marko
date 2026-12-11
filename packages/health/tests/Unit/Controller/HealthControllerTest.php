@@ -59,7 +59,7 @@ function healthController(
     );
 }
 
-it('aggregates all check results in HealthController', function () {
+it('aggregates all check results in HealthController', function (): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
     $registry->register(healthCheck('cache', HealthStatus::Healthy, 'Cache OK'));
@@ -75,7 +75,7 @@ it('aggregates all check results in HealthController', function () {
         ->and($data['checks'][1]['name'])->toBe('cache');
 });
 
-it('returns 200 with healthy status when all checks pass', function () {
+it('returns 200 with healthy status when all checks pass', function (): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
@@ -88,7 +88,7 @@ it('returns 200 with healthy status when all checks pass', function () {
     expect($data['status'])->toBe('healthy');
 });
 
-it('returns 503 with unhealthy status when any critical check fails', function () {
+it('returns 503 with unhealthy status when any critical check fails', function (): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Unhealthy, 'Database connection failed'));
 
@@ -101,7 +101,7 @@ it('returns 503 with unhealthy status when any critical check fails', function (
     expect($data['status'])->toBe('unhealthy');
 });
 
-it('never serializes the exception behind a failed check into the response', function () {
+it('never serializes the exception behind a failed check into the response', function (): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck(
         'database',
@@ -122,7 +122,7 @@ it('never serializes the exception behind a failed check into the response', fun
         ]);
 });
 
-it('exposes GET /health route via HealthController', function () {
+it('exposes GET /health route via HealthController', function (): void {
     $reflection = new ReflectionMethod(HealthController::class, 'index');
     $attributes = $reflection->getAttributes(Get::class);
 
@@ -133,7 +133,7 @@ it('exposes GET /health route via HealthController', function () {
     expect($route->path)->toBe('/health');
 });
 
-it('serves the report without a secret when health.secret is not set', function (mixed $secret) {
+it('serves the report without a secret when health.secret is not set', function (mixed $secret): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
@@ -145,7 +145,7 @@ it('serves the report without a secret when health.secret is not set', function 
     'empty string' => [''],
 ]);
 
-it('responds 404 without running checks when the secret is missing', function () {
+it('responds 404 without running checks when the secret is missing', function (): void {
     $registry = new HealthCheckRegistry();
     $check = $this->createMock(HealthCheckInterface::class);
     $check->expects($this->never())->method('check');
@@ -155,7 +155,7 @@ it('responds 404 without running checks when the secret is missing', function ()
         ->toThrow(fn (HttpException $e) => expect($e->getStatusCode())->toBe(404));
 });
 
-it('responds 404 when the secret does not match', function (Request $request) {
+it('responds 404 when the secret does not match', function (Request $request): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
@@ -168,7 +168,7 @@ it('responds 404 when the secret does not match', function (Request $request) {
     'empty header' => [new Request(server: ['HTTP_X_HEALTH_SECRET' => ''])],
 ]);
 
-it('serves the report when the secret matches', function (Request $request) {
+it('serves the report when the secret matches', function (Request $request): void {
     $registry = new HealthCheckRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
@@ -181,7 +181,7 @@ it('serves the report when the secret matches', function (Request $request) {
     'secret query parameter' => [new Request(query: ['secret' => 's3cret'])],
 ]);
 
-it('throws a loud error when health.secret is not a string', function () {
+it('throws a loud error when health.secret is not a string', function (): void {
     $registry = new HealthCheckRegistry();
 
     expect(fn () => healthController($registry, 12345)->index(new Request()))

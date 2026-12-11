@@ -53,7 +53,7 @@ function makeStandardIndex(): IndexCache
     ]);
 }
 
-it('offers completion for translation keys inside get', function () {
+it('offers completion for translation keys inside get', function (): void {
     $feature = new TranslationFeature(makeStandardIndex());
 
     $items = $feature->complete('');
@@ -68,7 +68,7 @@ it('offers completion for translation keys inside get', function () {
     expect(count(array_filter($labels, fn ($l): bool => $l === 'messages.welcome')))->toBe(1);
 });
 
-it('handles namespaced translation keys with double-colon syntax', function () {
+it('handles namespaced translation keys with double-colon syntax', function (): void {
     $feature = new TranslationFeature(makeStandardIndex());
 
     $items = $feature->complete('auth::');
@@ -78,7 +78,7 @@ it('handles namespaced translation keys with double-colon syntax', function () {
         ->and($items[0]['insertText'])->toBe('auth::login.title');
 });
 
-it('resolves goto-definition to the translation file and line', function () {
+it('resolves goto-definition to the translation file and line', function (): void {
     $feature = new TranslationFeature(makeStandardIndex());
 
     $result = $feature->gotoDefinition('messages.welcome');
@@ -89,7 +89,7 @@ it('resolves goto-definition to the translation file and line', function () {
         ->and($result['range']['end']['line'])->toBe(4);
 });
 
-it('publishes a diagnostic when a translation key is missing from the default locale', function () {
+it('publishes a diagnostic when a translation key is missing from the default locale', function (): void {
     $feature = new TranslationFeature(makeStandardIndex());
 
     $doc = "<?php \$translator->get('auth.unknown_key');";
@@ -101,7 +101,7 @@ it('publishes a diagnostic when a translation key is missing from the default lo
         ->and($diagnostics[0]['code'])->toBe('marko.translation.unknown_key');
 });
 
-it('suggests closest-match keys in the diagnostic code action', function () {
+it('suggests closest-match keys in the diagnostic code action', function (): void {
     $feature = new TranslationFeature(makeStandardIndex());
 
     $suggestions = $feature->suggestSimilar('messages.welcom');

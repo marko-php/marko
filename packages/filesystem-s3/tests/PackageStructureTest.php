@@ -8,7 +8,7 @@ use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\S3\Factory\S3FilesystemFactory;
 
-it('has valid composer.json with correct package name marko/filesystem-s3', function () {
+it('has valid composer.json with correct package name marko/filesystem-s3', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
@@ -16,28 +16,28 @@ it('has valid composer.json with correct package name marko/filesystem-s3', func
         ->and(json_decode(file_get_contents($composerPath), true)['name'])->toBe('marko/filesystem-s3');
 });
 
-it('has correct description in composer.json', function () {
+it('has correct description in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('S3 filesystem driver for Marko Framework');
 });
 
-it('has type marko-module in composer.json', function () {
+it('has type marko-module in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
-it('has MIT license in composer.json', function () {
+it('has MIT license in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
-it('requires aws/aws-sdk-php ^3.371.4', function () {
+it('requires aws/aws-sdk-php ^3.371.4', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -46,7 +46,7 @@ it('requires aws/aws-sdk-php ^3.371.4', function () {
         ->and($composer['require']['aws/aws-sdk-php'])->toBe('^3.371.4');
 });
 
-it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', function () {
+it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -56,26 +56,26 @@ it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', funct
         ->and($composer['autoload']['psr-4']['Marko\\Filesystem\\S3\\'])->toBe('src/');
 });
 
-it('has extra.marko.module set to true', function () {
+it('has extra.marko.module set to true', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['extra']['marko']['module'])->toBeTrue();
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     $srcPath = dirname(__DIR__) . '/src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
-it('has tests directory for tests', function () {
+it('has tests directory for tests', function (): void {
     $testsPath = dirname(__DIR__) . '/tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });
 
-it('has S3FilesystemFactory with FilesystemDriver attribute named s3', function () {
+it('has S3FilesystemFactory with FilesystemDriver attribute named s3', function (): void {
     $reflection = new ReflectionClass(S3FilesystemFactory::class);
     $attributes = $reflection->getAttributes(FilesystemDriver::class);
 
@@ -86,13 +86,13 @@ it('has S3FilesystemFactory with FilesystemDriver attribute named s3', function 
     expect($attribute->name)->toBe('s3');
 });
 
-it('has S3FilesystemFactory implementing FilesystemDriverFactoryInterface', function () {
+it('has S3FilesystemFactory implementing FilesystemDriverFactoryInterface', function (): void {
     $reflection = new ReflectionClass(S3FilesystemFactory::class);
 
     expect($reflection->implementsInterface(FilesystemDriverFactoryInterface::class))->toBeTrue();
 });
 
-it('creates S3Filesystem from config array with all required parameters', function () {
+it('creates S3Filesystem from config array with all required parameters', function (): void {
     // We cannot test with a real S3Client without credentials, but we can
     // verify the factory validates and processes the config correctly
     // by testing it throws for missing keys and passes for complete configs.
@@ -109,7 +109,7 @@ it('creates S3Filesystem from config array with all required parameters', functi
     expect($filesystem)->toBeInstanceOf(FilesystemInterface::class);
 });
 
-it('throws FilesystemException when required config keys are missing', function () {
+it('throws FilesystemException when required config keys are missing', function (): void {
     $factory = new S3FilesystemFactory();
     $factory->create([
         'region' => 'us-east-1',
@@ -119,7 +119,7 @@ it('throws FilesystemException when required config keys are missing', function 
     ]);
 })->throws(FilesystemException::class, "Missing required S3 config key: 'bucket'");
 
-it('redacts secret in error context when config validation fails', function () {
+it('redacts secret in error context when config validation fails', function (): void {
     $factory = new S3FilesystemFactory();
 
     try {
@@ -139,7 +139,7 @@ it('redacts secret in error context when config validation fails', function () {
     $this->fail('Expected FilesystemException was not thrown');
 });
 
-it('passes optional config values to S3Config', function () {
+it('passes optional config values to S3Config', function (): void {
     $factory = new S3FilesystemFactory();
 
     $filesystem = $factory->create([
@@ -156,7 +156,7 @@ it('passes optional config values to S3Config', function () {
     expect($filesystem)->toBeInstanceOf(FilesystemInterface::class);
 });
 
-it('conflicts with symfony/filesystem releases that have known advisories', function () {
+it('conflicts with symfony/filesystem releases that have known advisories', function (): void {
     $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
 
     expect($composer['conflict']['symfony/filesystem'])

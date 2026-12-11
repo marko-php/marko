@@ -7,7 +7,7 @@ use Marko\Health\Registry\HealthCheckRegistry;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
 
-it('registers health checks in HealthCheckRegistry and retrieves them', function () {
+it('registers health checks in HealthCheckRegistry and retrieves them', function (): void {
     $registry = new HealthCheckRegistry();
 
     $check = new class () implements HealthCheckInterface
@@ -35,7 +35,7 @@ it('registers health checks in HealthCheckRegistry and retrieves them', function
         ->and($registry->all()[0])->toBeInstanceOf(HealthCheckInterface::class);
 });
 
-it('runs all registered checks and returns HealthResult array', function () {
+it('runs all registered checks and returns HealthResult array', function (): void {
     $registry = new HealthCheckRegistry();
 
     $check = new class () implements HealthCheckInterface

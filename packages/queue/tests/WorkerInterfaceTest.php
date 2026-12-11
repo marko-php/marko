@@ -6,8 +6,8 @@ use Marko\Queue\WorkerInterface;
 use Marko\Queue\WorkerOptions;
 use Marko\Queue\WorkerStopReason;
 
-describe('WorkerInterface', function () {
-    test('defines work method', function () {
+describe('WorkerInterface', function (): void {
+    test('defines work method', function (): void {
         $reflection = new ReflectionClass(WorkerInterface::class);
 
         expect($reflection->hasMethod('work'))->toBeTrue();
@@ -35,7 +35,7 @@ describe('WorkerInterface', function () {
         expect($returnType?->getName())->toBe(WorkerStopReason::class);
     });
 
-    test('defines stop method', function () {
+    test('defines stop method', function (): void {
         $reflection = new ReflectionClass(WorkerInterface::class);
 
         expect($reflection->hasMethod('stop'))->toBeTrue();

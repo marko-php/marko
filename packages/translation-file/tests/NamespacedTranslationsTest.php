@@ -51,7 +51,7 @@ function translationNsCleanupTempDir(
     rmdir($dir);
 }
 
-it('registers a namespace with addNamespace and loads from that path', function () {
+it('registers a namespace with addNamespace and loads from that path', function (): void {
     $appDir = translationNsCreateTempDir();
     $blogDir = sys_get_temp_dir() . '/marko_blog_lang_' . bin2hex(random_bytes(8));
     mkdir($blogDir . '/en', 0777, true);
@@ -70,7 +70,7 @@ it('registers a namespace with addNamespace and loads from that path', function 
     }
 });
 
-it('loads namespaced translations from {namespacePath}/{locale}/{group}.php', function () {
+it('loads namespaced translations from {namespacePath}/{locale}/{group}.php', function (): void {
     $appDir = translationNsCreateTempDir();
     $blogDir = sys_get_temp_dir() . '/marko_blog_lang2_' . bin2hex(random_bytes(8));
     mkdir($blogDir . '/fr', 0777, true);
@@ -89,7 +89,7 @@ it('loads namespaced translations from {namespacePath}/{locale}/{group}.php', fu
     }
 });
 
-it('returns empty array when namespaced translation file does not exist', function () {
+it('returns empty array when namespaced translation file does not exist', function (): void {
     $appDir = translationNsCreateTempDir();
     $blogDir = sys_get_temp_dir() . '/marko_blog_lang3_' . bin2hex(random_bytes(8));
     mkdir($blogDir, 0777, true);
@@ -107,7 +107,7 @@ it('returns empty array when namespaced translation file does not exist', functi
     }
 });
 
-it('caches namespaced translations independently from default translations', function () {
+it('caches namespaced translations independently from default translations', function (): void {
     $appDir = translationNsCreateTempDir();
     file_put_contents($appDir . '/lang/en/messages.php', '<?php return ["welcome" => "App Welcome!"];');
     $blogDir = sys_get_temp_dir() . '/marko_blog_lang4_' . bin2hex(random_bytes(8));
@@ -129,7 +129,7 @@ it('caches namespaced translations independently from default translations', fun
     }
 });
 
-it('supports multiple namespaces simultaneously', function () {
+it('supports multiple namespaces simultaneously', function (): void {
     $appDir = translationNsCreateTempDir();
     $blogDir = sys_get_temp_dir() . '/marko_blog_lang5_' . bin2hex(random_bytes(8));
     $shopDir = sys_get_temp_dir() . '/marko_shop_lang5_' . bin2hex(random_bytes(8));
@@ -155,7 +155,7 @@ it('supports multiple namespaces simultaneously', function () {
     }
 });
 
-it('throws TranslationException when loading from unregistered namespace', function () {
+it('throws TranslationException when loading from unregistered namespace', function (): void {
     $appDir = translationNsCreateTempDir();
 
     try {

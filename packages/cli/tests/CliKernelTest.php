@@ -97,7 +97,7 @@ function createMockApplicationFactory(
     };
 }
 
-it('finds project root using ProjectFinder', function () {
+it('finds project root using ProjectFinder', function (): void {
     $projectRoot = createTempProjectDir();
     // Create a minimal autoload.php
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
@@ -119,7 +119,7 @@ it('finds project root using ProjectFinder', function () {
     }
 });
 
-it('throws ProjectNotFoundException when not in project', function () {
+it('throws ProjectNotFoundException when not in project', function (): void {
     $projectFinder = new TestProjectFinder();
     $projectFinder->findResult = null; // Project not found
 
@@ -145,7 +145,7 @@ it('throws ProjectNotFoundException when not in project', function () {
     fclose($outputStream);
 });
 
-it('loads project autoloader from vendor/autoload.php', function () {
+it('loads project autoloader from vendor/autoload.php', function (): void {
     $projectRoot = createTempProjectDir();
     // Create an autoload.php that sets a global flag
     file_put_contents(
@@ -174,7 +174,7 @@ it('loads project autoloader from vendor/autoload.php', function () {
     }
 });
 
-it('boots project Application', function () {
+it('boots project Application', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -184,7 +184,7 @@ it('boots project Application', function () {
 
         // Track boot calls
         $bootCalled = false;
-        $onBoot = function () use (&$bootCalled) {
+        $onBoot = function () use (&$bootCalled): void {
             $bootCalled = true;
         };
 
@@ -201,7 +201,7 @@ it('boots project Application', function () {
     }
 });
 
-it('runs discovery:cache and discovery:clear with the cache bypassed in the CLI', function () {
+it('runs discovery:cache and discovery:clear with the cache bypassed in the CLI', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -230,7 +230,7 @@ it('runs discovery:cache and discovery:clear with the cache bypassed in the CLI'
     }
 });
 
-it('delegates command execution to Application commandRunner', function () {
+it('delegates command execution to Application commandRunner', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -284,7 +284,7 @@ it('delegates command execution to Application commandRunner', function () {
     }
 });
 
-it('returns exit code from command execution', function () {
+it('returns exit code from command execution', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -317,7 +317,7 @@ it('returns exit code from command execution', function () {
     }
 });
 
-it('shows list command output when no command specified', function () {
+it('shows list command output when no command specified', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -360,7 +360,7 @@ it('shows list command output when no command specified', function () {
     }
 });
 
-it('catches and displays exceptions with helpful messages', function () {
+it('catches and displays exceptions with helpful messages', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 
@@ -406,7 +406,7 @@ it('catches and displays exceptions with helpful messages', function () {
     }
 });
 
-it('shows the context and suggestion of a MarkoException thrown by a command', function () {
+it('shows the context and suggestion of a MarkoException thrown by a command', function (): void {
     $projectRoot = createTempProjectDir();
     file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
 

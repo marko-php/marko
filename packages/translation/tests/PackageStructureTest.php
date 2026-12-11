@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use Marko\Translation\Contracts\TranslatorInterface;
 
-it('has valid composer.json with marko module flag and correct dependencies', function () {
+it('has valid composer.json with marko module flag and correct dependencies', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
@@ -20,7 +20,7 @@ it('has valid composer.json with marko module flag and correct dependencies', fu
         ->and($composer)->not->toHaveKey('version');
 });
 
-it('has PSR-4 autoloading configured for Marko\Translation namespace', function () {
+it('has PSR-4 autoloading configured for Marko\Translation namespace', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -28,7 +28,7 @@ it('has PSR-4 autoloading configured for Marko\Translation namespace', function 
         ->and($composer['autoload']['psr-4']['Marko\\Translation\\'])->toBe('src/');
 });
 
-it('has module.php that binds TranslatorInterface to Translator', function () {
+it('has module.php that binds TranslatorInterface to Translator', function (): void {
     $modulePath = dirname(__DIR__) . '/module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
@@ -41,7 +41,7 @@ it('has module.php that binds TranslatorInterface to Translator', function () {
         ->and($config['bindings'])->toHaveKey(TranslatorInterface::class);
 });
 
-it('provides default config file with locale and fallback_locale keys', function () {
+it('provides default config file with locale and fallback_locale keys', function (): void {
     $configPath = dirname(__DIR__) . '/config/translation.php';
 
     expect(file_exists($configPath))->toBeTrue();
@@ -53,15 +53,15 @@ it('provides default config file with locale and fallback_locale keys', function
         ->and($config)->toHaveKey('fallback_locale');
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     expect(is_dir(dirname(__DIR__) . '/src'))->toBeTrue();
 });
 
-it('has tests directory for tests', function () {
+it('has tests directory for tests', function (): void {
     expect(is_dir(dirname(__DIR__) . '/tests'))->toBeTrue();
 });
 
-it('has config directory for default configuration', function () {
+it('has config directory for default configuration', function (): void {
     expect(is_dir(dirname(__DIR__) . '/config'))->toBeTrue();
 });
 

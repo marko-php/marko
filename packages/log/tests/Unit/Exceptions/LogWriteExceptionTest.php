@@ -5,32 +5,32 @@ declare(strict_types=1);
 use Marko\Log\Exceptions\LogException;
 use Marko\Log\Exceptions\LogWriteException;
 
-it('extends LogException', function () {
+it('extends LogException', function (): void {
     $exception = LogWriteException::forPath('/var/log/app.log');
 
     expect($exception)->toBeInstanceOf(LogException::class);
 });
 
-it('creates exception for path', function () {
+it('creates exception for path', function (): void {
     $exception = LogWriteException::forPath('/var/log/app.log');
 
     expect($exception->getMessage())->toBe('Failed to write to log file')
         ->and($exception->getContext())->toContain('/var/log/app.log');
 });
 
-it('includes reason when provided', function () {
+it('includes reason when provided', function (): void {
     $exception = LogWriteException::forPath('/var/log/app.log', 'Permission denied');
 
     expect($exception->getContext())->toContain('Permission denied');
 });
 
-it('provides suggestion to check directory', function () {
+it('provides suggestion to check directory', function (): void {
     $exception = LogWriteException::forPath('/var/log/app.log');
 
     expect($exception->getSuggestion())->toContain('writable');
 });
 
-it('creates exception for non-writable directory', function () {
+it('creates exception for non-writable directory', function (): void {
     $exception = LogWriteException::directoryNotWritable('/var/log');
 
     expect($exception->getMessage())->toBe('Log directory is not writable')
@@ -38,7 +38,7 @@ it('creates exception for non-writable directory', function () {
         ->and($exception->getSuggestion())->toContain('chmod');
 });
 
-it('creates exception for a stream, naming it and the reason', function () {
+it('creates exception for a stream, naming it and the reason', function (): void {
     $exception = LogWriteException::forStream('php://stderr', 'Broken pipe');
 
     expect($exception->getMessage())->toBe('Failed to write to log stream')

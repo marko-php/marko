@@ -8,7 +8,7 @@ use Marko\Core\Command\Output;
 use Marko\Lsp\Commands\ServeCommand;
 use Marko\Lsp\Server\LspServer;
 
-it('is registered via Command attribute with name lsp:serve', function () {
+it('is registered via Command attribute with name lsp:serve', function (): void {
     $reflection = new ReflectionClass(ServeCommand::class);
     $attributes = $reflection->getAttributes(Command::class);
 
@@ -18,7 +18,7 @@ it('is registered via Command attribute with name lsp:serve', function () {
     expect($command->name)->toBe('lsp:serve');
 });
 
-it('boots the LSP server and attaches LspProtocol to stdio', function () {
+it('boots the LSP server and attaches LspProtocol to stdio', function (): void {
     $served = false;
     $server = new class ($served) extends LspServer
     {
@@ -43,7 +43,7 @@ it('boots the LSP server and attaches LspProtocol to stdio', function () {
     expect($served)->toBeTrue();
 });
 
-it('exits 0 on graceful shutdown after exit notification', function () {
+it('exits 0 on graceful shutdown after exit notification', function (): void {
     $server = new class () extends LspServer
     {
         public function __construct()
@@ -63,7 +63,7 @@ it('exits 0 on graceful shutdown after exit notification', function () {
     expect($result)->toBe(0);
 });
 
-it('produces no stdout output other than valid LSP messages', function () {
+it('produces no stdout output other than valid LSP messages', function (): void {
     $server = new class () extends LspServer
     {
         public function __construct()
@@ -86,7 +86,7 @@ it('produces no stdout output other than valid LSP messages', function () {
     expect($stdout)->toBe('');
 });
 
-it('logs startup diagnostics to stderr only', function () {
+it('logs startup diagnostics to stderr only', function (): void {
     $server = new class () extends LspServer
     {
         public function __construct()

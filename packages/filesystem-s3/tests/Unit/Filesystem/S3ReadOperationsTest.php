@@ -8,7 +8,7 @@ use Marko\Filesystem\Exceptions\FileNotFoundException;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
 
-it('reads file contents from S3 using GetObject', function () {
+it('reads file contents from S3 using GetObject', function (): void {
     $bodyStream = fopen('php://memory', 'r+');
     fwrite($bodyStream, 'Hello, S3!');
     rewind($bodyStream);
@@ -27,7 +27,7 @@ it('reads file contents from S3 using GetObject', function () {
         ->and($client->calls[0]['args']['Key'])->toBe('path/to/file.txt');
 });
 
-it('reads file contents with prefix applied', function () {
+it('reads file contents with prefix applied', function (): void {
     $bodyStream = fopen('php://memory', 'r+');
     fwrite($bodyStream, 'prefixed content');
     rewind($bodyStream);
@@ -44,7 +44,7 @@ it('reads file contents with prefix applied', function () {
         ->and($client->calls[0]['args']['Key'])->toBe('uploads/file.txt');
 });
 
-it('returns a stream resource from readStream', function () {
+it('returns a stream resource from readStream', function (): void {
     $bodyStream = fopen('php://memory', 'r+');
     fwrite($bodyStream, 'stream content');
     rewind($bodyStream);
@@ -61,7 +61,7 @@ it('returns a stream resource from readStream', function () {
         ->and(stream_get_contents($stream))->toBe('stream content');
 });
 
-it('returns true for exists when object exists', function () {
+it('returns true for exists when object exists', function (): void {
     $client = MockS3Client::create([
         'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 100,
@@ -74,7 +74,7 @@ it('returns true for exists when object exists', function () {
     expect($filesystem->exists('existing-file.txt'))->toBeTrue();
 });
 
-it('returns false for exists when object does not exist', function () {
+it('returns false for exists when object does not exist', function (): void {
     $client = MockS3Client::create([
         'headObject' => MockS3Client::createException('NotFound', 404),
     ]);
@@ -84,7 +84,7 @@ it('returns false for exists when object does not exist', function () {
     expect($filesystem->exists('missing-file.txt'))->toBeFalse();
 });
 
-it('throws FileNotFoundException when reading non-existent file', function () {
+it('throws FileNotFoundException when reading non-existent file', function (): void {
     $client = MockS3Client::create([
         'getObject' => MockS3Client::createException('NoSuchKey', 404),
     ]);
@@ -93,7 +93,7 @@ it('throws FileNotFoundException when reading non-existent file', function () {
     $filesystem->read('non-existent.txt');
 })->throws(FileNotFoundException::class);
 
-it('returns file info with size, lastModified, and mimeType from HeadObject', function () {
+it('returns file info with size, lastModified, and mimeType from HeadObject', function (): void {
     $lastModified = new DateTimeImmutable('2024-01-15 10:30:00');
 
     $client = MockS3Client::create([
@@ -114,7 +114,7 @@ it('returns file info with size, lastModified, and mimeType from HeadObject', fu
         ->and($info->isDirectory)->toBeFalse();
 });
 
-it('returns size from HeadObject', function () {
+it('returns size from HeadObject', function (): void {
     $client = MockS3Client::create([
         'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 1048576,
@@ -128,7 +128,7 @@ it('returns size from HeadObject', function () {
     expect($filesystem->size('large-file.zip'))->toBe(1048576);
 });
 
-it('returns lastModified from HeadObject', function () {
+it('returns lastModified from HeadObject', function (): void {
     $lastModified = new DateTimeImmutable('2024-06-20 14:00:00');
 
     $client = MockS3Client::create([
@@ -144,7 +144,7 @@ it('returns lastModified from HeadObject', function () {
     expect($filesystem->lastModified('file.txt'))->toBe($lastModified->getTimestamp());
 });
 
-it('returns mimeType from HeadObject', function () {
+it('returns mimeType from HeadObject', function (): void {
     $client = MockS3Client::create([
         'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 5000,
@@ -158,7 +158,7 @@ it('returns mimeType from HeadObject', function () {
     expect($filesystem->mimeType('image.png'))->toBe('image/png');
 });
 
-it('returns true for isFile when object exists and is not a directory marker', function () {
+it('returns true for isFile when object exists and is not a directory marker', function (): void {
     $client = MockS3Client::create([
         'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 100,
@@ -171,7 +171,7 @@ it('returns true for isFile when object exists and is not a directory marker', f
     expect($filesystem->isFile('file.txt'))->toBeTrue();
 });
 
-it('returns false for isFile when object does not exist', function () {
+it('returns false for isFile when object does not exist', function (): void {
     $client = MockS3Client::create([
         'headObject' => MockS3Client::createException('NotFound', 404),
     ]);
@@ -181,7 +181,7 @@ it('returns false for isFile when object does not exist', function () {
     expect($filesystem->isFile('missing.txt'))->toBeFalse();
 });
 
-it('returns true for isDirectory when prefix has objects', function () {
+it('returns true for isDirectory when prefix has objects', function (): void {
     $client = MockS3Client::create([
         'listObjectsV2' => fn (array $args): Result => new Result([
             'KeyCount' => 1,
@@ -194,7 +194,7 @@ it('returns true for isDirectory when prefix has objects', function () {
     expect($filesystem->isDirectory('images'))->toBeTrue();
 });
 
-it('returns false for isDirectory when prefix has no objects', function () {
+it('returns false for isDirectory when prefix has no objects', function (): void {
     $client = MockS3Client::create([
         'listObjectsV2' => fn (array $args): Result => new Result([
             'KeyCount' => 0,
@@ -207,7 +207,7 @@ it('returns false for isDirectory when prefix has no objects', function () {
     expect($filesystem->isDirectory('empty-dir'))->toBeFalse();
 });
 
-it('lists directory contents using ListObjectsV2 with delimiter', function () {
+it('lists directory contents using ListObjectsV2 with delimiter', function (): void {
     $client = MockS3Client::create([
         'listObjectsV2' => fn (array $args): Result => new Result([
             'Contents' => [
@@ -248,7 +248,7 @@ it('lists directory contents using ListObjectsV2 with delimiter', function () {
         ->and($directories[0]->isDirectory)->toBeTrue();
 });
 
-it('lists directory contents with prefix stripping', function () {
+it('lists directory contents with prefix stripping', function (): void {
     $client = MockS3Client::create([
         'listObjectsV2' => fn (array $args): Result => new Result([
             'Contents' => [

@@ -105,7 +105,7 @@ function createHashManager(
     return new HashManager($hashConfig, $factory);
 }
 
-it('hashes a password using default hasher', function () {
+it('hashes a password using default hasher', function (): void {
     $manager = createHashManager();
 
     $hash = $manager->hash('password');
@@ -113,7 +113,7 @@ it('hashes a password using default hasher', function () {
     expect($hash)->toStartWith('$2y$');
 });
 
-it('verifies a password using default hasher', function () {
+it('verifies a password using default hasher', function (): void {
     $manager = createHashManager();
 
     $hash = $manager->hash('password');
@@ -122,7 +122,7 @@ it('verifies a password using default hasher', function () {
         ->and($manager->verify('wrong', $hash))->toBeFalse();
 });
 
-it('checks if rehash is needed using default hasher', function () {
+it('checks if rehash is needed using default hasher', function (): void {
     $manager = createHashManager();
     $hash = $manager->hash('password');
 
@@ -131,7 +131,7 @@ it('checks if rehash is needed using default hasher', function () {
     expect($newManager->needsRehash($hash))->toBeTrue();
 });
 
-it('returns default hasher when no name provided', function () {
+it('returns default hasher when no name provided', function (): void {
     $manager = createHashManager();
 
     $hasher = $manager->hasher();
@@ -139,7 +139,7 @@ it('returns default hasher when no name provided', function () {
     expect($hasher)->toBeInstanceOf(BcryptHasher::class);
 });
 
-it('returns specific hasher by name', function () {
+it('returns specific hasher by name', function (): void {
     $manager = createHashManager();
 
     $bcrypt = $manager->hasher('bcrypt');
@@ -149,7 +149,7 @@ it('returns specific hasher by name', function () {
         ->and($argon2)->toBeInstanceOf(Argon2Hasher::class);
 });
 
-it('caches hasher instances', function () {
+it('caches hasher instances', function (): void {
     $manager = createHashManager();
 
     $hasher1 = $manager->hasher('bcrypt');
@@ -158,28 +158,28 @@ it('caches hasher instances', function () {
     expect($hasher1)->toBe($hasher2);
 });
 
-it('returns true when hasher exists', function () {
+it('returns true when hasher exists', function (): void {
     $manager = createHashManager();
 
     expect($manager->has('bcrypt'))->toBeTrue()
         ->and($manager->has('argon2id'))->toBeTrue();
 });
 
-it('returns false when hasher does not exist', function () {
+it('returns false when hasher does not exist', function (): void {
     $manager = createHashManager();
 
     expect($manager->has('md5'))->toBeFalse()
         ->and($manager->has('sha256'))->toBeFalse();
 });
 
-it('throws HasherNotFoundException for unknown hasher', function () {
+it('throws HasherNotFoundException for unknown hasher', function (): void {
     $manager = createHashManager();
 
     expect(fn () => $manager->hasher('unknown'))
         ->toThrow(HasherNotFoundException::class, "Hasher 'unknown' not found");
 });
 
-it('uses argon2id as default when configured', function () {
+it('uses argon2id as default when configured', function (): void {
     $manager = createHashManager(defaultHasher: 'argon2id');
 
     $hasher = $manager->hasher();
@@ -188,7 +188,7 @@ it('uses argon2id as default when configured', function () {
         ->and($hasher)->toBeInstanceOf(HasherInterface::class);
 });
 
-it('hashes with argon2id when configured as default', function () {
+it('hashes with argon2id when configured as default', function (): void {
     $manager = createHashManager(defaultHasher: 'argon2id');
 
     $hash = $manager->hash('password');
@@ -196,7 +196,7 @@ it('hashes with argon2id when configured as default', function () {
     expect($hash)->toContain('argon2id');
 });
 
-it('can switch between hashers', function () {
+it('can switch between hashers', function (): void {
     $manager = createHashManager();
 
     $bcryptHash = $manager->hasher('bcrypt')->hash('password');
@@ -206,7 +206,7 @@ it('can switch between hashers', function () {
         ->and($argon2Hash)->toContain('argon2id');
 });
 
-it('can verify hashes created by specific hashers', function () {
+it('can verify hashes created by specific hashers', function (): void {
     $manager = createHashManager();
 
     $bcryptHash = $manager->hasher('bcrypt')->hash('password');
@@ -216,7 +216,7 @@ it('can verify hashes created by specific hashers', function () {
         ->and($manager->hasher('argon2id')->verify('password', $argon2Hash))->toBeTrue();
 });
 
-it('runs the bcrypt dummy verification when verifying a value bcrypt refuses', function () {
+it('runs the bcrypt dummy verification when verifying a value bcrypt refuses', function (): void {
     $dummyChecks = new ArrayObject();
     $hashConfig = $this->createStub(HashConfig::class);
     $hashConfig->method('defaultHasher')->willReturn('bcrypt');

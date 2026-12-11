@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-it('has valid composer.json with correct name', function () {
+it('has valid composer.json with correct name', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
@@ -10,7 +10,7 @@ it('has valid composer.json with correct name', function () {
         ->and(json_decode(file_get_contents($composerPath), true)['name'])->toBe('marko/framework');
 });
 
-it('composer.json validates', function () {
+it('composer.json validates', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
@@ -25,7 +25,7 @@ it('composer.json validates', function () {
         ->and($decoded)->toHaveKey('require');
 });
 
-it('all required packages exist', function () {
+it('all required packages exist', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -38,7 +38,7 @@ it('all required packages exist', function () {
     }
 });
 
-it('is type metapackage', function () {
+it('is type metapackage', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -46,7 +46,7 @@ it('is type metapackage', function () {
         ->and($composer['type'])->toBe('metapackage');
 });
 
-it('requires core packages', function () {
+it('requires core packages', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -68,7 +68,7 @@ it('requires core packages', function () {
     }
 });
 
-it('suggests optional packages', function () {
+it('suggests optional packages', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 

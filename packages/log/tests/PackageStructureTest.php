@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-it('has a valid composer.json with correct package name marko/log', function () {
+it('has a valid composer.json with correct package name marko/log', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
@@ -10,28 +10,28 @@ it('has a valid composer.json with correct package name marko/log', function () 
         ->and(json_decode(file_get_contents($composerPath), true)['name'])->toBe('marko/log');
 });
 
-it('has correct description in composer.json', function () {
+it('has correct description in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('PSR-3 compatible logging interfaces and formatters for Marko Framework');
 });
 
-it('has type marko-module in composer.json', function () {
+it('has type marko-module in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
-it('has MIT license in composer.json', function () {
+it('has MIT license in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
-it('has PSR-4 autoloading configured for Marko\Log namespace', function () {
+it('has PSR-4 autoloading configured for Marko\Log namespace', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -41,7 +41,7 @@ it('has PSR-4 autoloading configured for Marko\Log namespace', function () {
         ->and($composer['autoload']['psr-4']['Marko\\Log\\'])->toBe('src/');
 });
 
-it('has module.php with enabled set to true', function () {
+it('has module.php with enabled set to true', function (): void {
     $modulePath = dirname(__DIR__) . '/module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
@@ -51,7 +51,7 @@ it('has module.php with enabled set to true', function () {
     expect($config)->toBeArray();
 });
 
-it('has module.php with bindings array', function () {
+it('has module.php with bindings array', function (): void {
     $modulePath = dirname(__DIR__) . '/module.php';
     $config = require $modulePath;
 
@@ -59,25 +59,25 @@ it('has module.php with bindings array', function () {
         ->and($config['bindings'])->toBeArray();
 });
 
-it('has src directory for source code', function () {
+it('has src directory for source code', function (): void {
     $srcPath = dirname(__DIR__) . '/src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
-it('has tests directory for tests', function () {
+it('has tests directory for tests', function (): void {
     $testsPath = dirname(__DIR__) . '/tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });
 
-it('has config directory for default configuration', function () {
+it('has config directory for default configuration', function (): void {
     $configPath = dirname(__DIR__) . '/config';
 
     expect(is_dir($configPath))->toBeTrue();
 });
 
-it('ships a known-drivers.php file listing marko/log-file', function () {
+it('ships a known-drivers.php file listing marko/log-file', function (): void {
     $knownDriversPath = dirname(__DIR__) . '/known-drivers.php';
 
     expect(file_exists($knownDriversPath))->toBeTrue();
@@ -89,7 +89,7 @@ it('ships a known-drivers.php file listing marko/log-file', function () {
         ->and($drivers['marko/log-file'])->toBe('File-based log driver (with log rotation)');
 });
 
-it('has default log.php config file', function () {
+it('has default log.php config file', function (): void {
     $configPath = dirname(__DIR__) . '/config/log.php';
 
     expect(file_exists($configPath))->toBeTrue();

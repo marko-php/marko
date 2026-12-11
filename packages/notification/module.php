@@ -20,7 +20,7 @@ return [
         NotificationSender::class => NotificationSender::class,
         NotificationSenderInterface::class => NotificationSender::class,
     ],
-    'boot' => function (ContainerInterface $container) {
+    'boot' => function (ContainerInterface $container): void {
         $manager = $container->get(NotificationManager::class);
 
         // Register mail channel if mailer is available

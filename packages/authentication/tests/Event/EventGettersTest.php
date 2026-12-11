@@ -8,7 +8,7 @@ use Marko\Authentication\Event\LogoutEvent;
 use Marko\Authentication\Event\PasswordResetEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-it('all events have getter methods', function () {
+it('all events have getter methods', function (): void {
     $user = new FakeAuthenticatable(id: 1);
 
     // LoginEvent getter methods

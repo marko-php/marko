@@ -20,7 +20,7 @@ use Marko\Testing\Tests\Unit\Fake\NotificationFixtures\FixtureNotifiable;
 use Marko\Testing\Tests\Unit\Fake\NotificationFixtures\FixtureOrderShipped;
 use PHPUnit\Framework\ExpectationFailedException;
 
-it('registers toHaveDispatched expectation for FakeEventDispatcher', function () {
+it('registers toHaveDispatched expectation for FakeEventDispatcher', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $event = new class () extends Event {};
     $eventClass = $event::class;
@@ -30,7 +30,7 @@ it('registers toHaveDispatched expectation for FakeEventDispatcher', function ()
     expect($dispatcher)->toHaveDispatched($eventClass);
 });
 
-it('registers toHaveSent expectation for FakeMailer', function () {
+it('registers toHaveSent expectation for FakeMailer', function (): void {
     $mailer = new FakeMailer();
     $message = Message::create()->to('test@example.com')->subject('Hello');
 
@@ -39,7 +39,7 @@ it('registers toHaveSent expectation for FakeMailer', function () {
     expect($mailer)->toHaveSent();
 });
 
-it('registers toHaveLogged expectation for FakeLogger', function () {
+it('registers toHaveLogged expectation for FakeLogger', function (): void {
     $logger = new FakeLogger();
 
     $logger->info('Something happened');
@@ -47,7 +47,7 @@ it('registers toHaveLogged expectation for FakeLogger', function () {
     expect($logger)->toHaveLogged('Something happened');
 });
 
-it('registers toHavePushed expectation for FakeQueue', function () {
+it('registers toHavePushed expectation for FakeQueue', function (): void {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -59,7 +59,7 @@ it('registers toHavePushed expectation for FakeQueue', function () {
     expect($queue)->toHavePushed($job::class);
 });
 
-it('provides negated expectations (not->toHaveDispatched, etc.)', function () {
+it('provides negated expectations (not->toHaveDispatched, etc.)', function (): void {
     $dispatcher = new FakeEventDispatcher();
     $mailer = new FakeMailer();
     $queue = new FakeQueue();
@@ -75,7 +75,7 @@ it('provides negated expectations (not->toHaveDispatched, etc.)', function () {
         ->and($queue)->not->toHavePushed($job::class);
 });
 
-it('registers toHaveSentRequest expectation for FakeHttpClient', function () {
+it('registers toHaveSentRequest expectation for FakeHttpClient', function (): void {
     $http = new FakeHttpClient();
     $http->preventStrayRequests(false);
 
@@ -86,7 +86,7 @@ it('registers toHaveSentRequest expectation for FakeHttpClient', function () {
     expect($http)->toHaveSentRequest();
 });
 
-it('matches toHaveSentRequest against a callback', function () {
+it('matches toHaveSentRequest against a callback', function (): void {
     $http = new FakeHttpClient();
     $http->preventStrayRequests(false);
 
@@ -97,19 +97,19 @@ it('matches toHaveSentRequest against a callback', function () {
         ->not->toHaveSentRequest(fn (RecordedRequest $r): bool => $r->method === 'DELETE');
 });
 
-it('fails toHaveSentRequest when no request matches', function () {
+it('fails toHaveSentRequest when no request matches', function (): void {
     $http = new FakeHttpClient();
 
     expect(fn () => expect($http)->toHaveSentRequest())
         ->toThrow(ExpectationFailedException::class, 'Expected at least one HTTP request to be sent');
 });
 
-it('throws clear error when toHaveSentRequest is used on wrong type', function () {
+it('throws clear error when toHaveSentRequest is used on wrong type', function (): void {
     expect(fn () => expect(new stdClass())->toHaveSentRequest())
         ->toThrow(InvalidArgumentException::class, 'Expected FakeHttpClient');
 });
 
-it('registers toHaveStored expectation for FakeFilesystem', function () {
+it('registers toHaveStored expectation for FakeFilesystem', function (): void {
     $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
 
     $filesystem->write('avatars/1.png', 'png-bytes');
@@ -121,14 +121,14 @@ it('registers toHaveStored expectation for FakeFilesystem', function () {
         ->not->toHaveStored('avatars');
 });
 
-it('fails toHaveStored when nothing is stored at the path', function () {
+it('fails toHaveStored when nothing is stored at the path', function (): void {
     $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
 
     expect(fn () => expect($filesystem)->toHaveStored('avatars/1.png'))
         ->toThrow(ExpectationFailedException::class, "Expected a file to be stored at 'avatars/1.png' but none was.");
 });
 
-it('fails toHaveStored when the stored contents differ', function () {
+it('fails toHaveStored when the stored contents differ', function (): void {
     $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
     $filesystem->write('a.txt', 'actual');
 
@@ -139,19 +139,19 @@ it('fails toHaveStored when the stored contents differ', function () {
         );
 });
 
-it('throws clear error when toHaveStored is used on wrong type', function () {
+it('throws clear error when toHaveStored is used on wrong type', function (): void {
     expect(fn () => expect(new stdClass())->toHaveStored('a.txt'))
         ->toThrow(InvalidArgumentException::class, 'Expected FakeFilesystem');
 });
 
-it('throws clear error when expectation used on wrong type', function () {
+it('throws clear error when expectation used on wrong type', function (): void {
     $notADispatcher = new stdClass();
 
     expect(fn () => expect($notADispatcher)->toHaveDispatched('SomeEvent'))
         ->toThrow(InvalidArgumentException::class, 'Expected FakeEventDispatcher');
 });
 
-it('registers toHaveNotified expectation for FakeNotificationSender', function () {
+it('registers toHaveNotified expectation for FakeNotificationSender', function (): void {
     $sender = new FakeNotificationSender();
     $sender->send(new FixtureNotifiable(1), new FixtureOrderShipped('TRK-9'));
 
@@ -165,7 +165,7 @@ it('registers toHaveNotified expectation for FakeNotificationSender', function (
         ->not->toHaveNotified(new FixtureNotifiable(2), FixtureOrderShipped::class);
 });
 
-it('fails toHaveNotified when the notification was only queued', function () {
+it('fails toHaveNotified when the notification was only queued', function (): void {
     $sender = new FakeNotificationSender();
     $sender->queue(new FixtureNotifiable(1), new FixtureOrderShipped());
 
@@ -173,12 +173,12 @@ it('fails toHaveNotified when the notification was only queued', function () {
         ->toThrow(ExpectationFailedException::class, 'to be sent to App\\User#1');
 });
 
-it('throws clear error when toHaveNotified is used on wrong type', function () {
+it('throws clear error when toHaveNotified is used on wrong type', function (): void {
     expect(fn () => expect(new stdClass())->toHaveNotified(new FixtureNotifiable(1), FixtureOrderShipped::class))
         ->toThrow(InvalidArgumentException::class, 'Expected FakeNotificationSender');
 });
 
-it('registers toHavePersisted expectation for FakeUserPersister', function () {
+it('registers toHavePersisted expectation for FakeUserPersister', function (): void {
     $persister = new FakeUserPersister();
 
     expect($persister)->not->toHavePersisted();
@@ -190,14 +190,14 @@ it('registers toHavePersisted expectation for FakeUserPersister', function () {
         ->not->toHavePersisted(new FakeAuthenticatable(id: 2));
 });
 
-it('fails toHavePersisted with the missing user in the message', function () {
+it('fails toHavePersisted with the missing user in the message', function (): void {
     $persister = new FakeUserPersister();
 
     expect(fn () => expect($persister)->toHavePersisted(new FakeAuthenticatable(id: 3)))
         ->toThrow(ExpectationFailedException::class, FakeAuthenticatable::class . '#3] to be persisted');
 });
 
-it('throws clear error when toHavePersisted is used on wrong type', function () {
+it('throws clear error when toHavePersisted is used on wrong type', function (): void {
     expect(fn () => expect(new stdClass())->toHavePersisted())
         ->toThrow(InvalidArgumentException::class, 'Expected FakeUserPersister');
 });

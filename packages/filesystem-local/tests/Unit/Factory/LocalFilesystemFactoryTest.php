@@ -28,7 +28,7 @@ function removeLocalFactoryTestDirectory(
     rmdir($directory);
 }
 
-it('resolves a relative disk root against the project root, not the working directory', function () {
+it('resolves a relative disk root against the project root, not the working directory', function (): void {
     $projectRoot = sys_get_temp_dir() . '/marko-fs-factory-' . bin2hex(random_bytes(8));
     $workingDirectory = $projectRoot . '/public';
     mkdir($workingDirectory, 0755, true);
@@ -49,7 +49,7 @@ it('resolves a relative disk root against the project root, not the working dire
     }
 });
 
-it('uses an absolute disk root as given', function (string $root) {
+it('uses an absolute disk root as given', function (string $root): void {
     $factory = new LocalFilesystemFactory(new ProjectPaths('/project'));
 
     expect(localDiskBasePath($factory->create(['path' => $root])))->toBe($root);
@@ -60,7 +60,7 @@ it('uses an absolute disk root as given', function (string $root) {
     'unc share' => '\\\\server\\share\\app',
 ]);
 
-it('throws when the disk configuration has no path', function () {
+it('throws when the disk configuration has no path', function (): void {
     $factory = new LocalFilesystemFactory(new ProjectPaths('/project'));
 
     $factory->create([]);

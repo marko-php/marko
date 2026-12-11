@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Session\Flash\FlashBag;
 
-it('adds flash message', function () {
+it('adds flash message', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -13,7 +13,7 @@ it('adds flash message', function () {
     expect($flash->peek('success'))->toBe(['Hello']);
 });
 
-it('adds multiple messages to same type', function () {
+it('adds multiple messages to same type', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -23,7 +23,7 @@ it('adds multiple messages to same type', function () {
     expect($flash->peek('error'))->toBe(['Error 1', 'Error 2']);
 });
 
-it('sets messages replacing existing', function () {
+it('sets messages replacing existing', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -33,7 +33,7 @@ it('sets messages replacing existing', function () {
     expect($flash->peek('info'))->toBe(['New 1', 'New 2']);
 });
 
-it('gets and clears messages', function () {
+it('gets and clears messages', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -45,14 +45,14 @@ it('gets and clears messages', function () {
         ->and($flash->peek('success'))->toBe([]);
 });
 
-it('gets default when type missing', function () {
+it('gets default when type missing', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
     expect($flash->get('missing', ['default']))->toBe(['default']);
 });
 
-it('peeks without clearing', function () {
+it('peeks without clearing', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -65,14 +65,14 @@ it('peeks without clearing', function () {
         ->and($peek2)->toBe(['Message']);
 });
 
-it('peeks with default when missing', function () {
+it('peeks with default when missing', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
     expect($flash->peek('missing', ['fallback']))->toBe(['fallback']);
 });
 
-it('gets all and clears', function () {
+it('gets all and clears', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -88,7 +88,7 @@ it('gets all and clears', function () {
         ->and($flash->all())->toBe([]);
 });
 
-it('checks if type has messages', function () {
+it('checks if type has messages', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -98,7 +98,7 @@ it('checks if type has messages', function () {
         ->and($flash->has('missing'))->toBeFalse();
 });
 
-it('clears and returns messages', function () {
+it('clears and returns messages', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -110,7 +110,7 @@ it('clears and returns messages', function () {
         ->and($flash->has('success'))->toBeFalse();
 });
 
-it('syncs to session data', function () {
+it('syncs to session data', function (): void {
     $data = [];
     $flash = new FlashBag($data);
 
@@ -120,14 +120,14 @@ it('syncs to session data', function () {
         ->and($data['_flash'])->toBe(['success' => ['Message']]);
 });
 
-it('loads existing flash data', function () {
+it('loads existing flash data', function (): void {
     $data = ['_flash' => ['info' => ['Existing']]];
     $flash = new FlashBag($data);
 
     expect($flash->peek('info'))->toBe(['Existing']);
 });
 
-it('removes flash key when empty', function () {
+it('removes flash key when empty', function (): void {
     $data = ['_flash' => ['success' => ['Message']]];
     $flash = new FlashBag($data);
 

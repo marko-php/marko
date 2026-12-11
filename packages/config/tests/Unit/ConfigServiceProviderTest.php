@@ -10,7 +10,7 @@ use Marko\Config\ConfigServiceProvider;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 
-it('can be instantiated with ConfigDiscovery', function () {
+it('can be instantiated with ConfigDiscovery', function (): void {
     $discovery = new ConfigDiscovery(
         loader: new ConfigLoader(),
         merger: new ConfigMerger(),
@@ -23,7 +23,7 @@ it('can be instantiated with ConfigDiscovery', function () {
     expect($provider)->toBeInstanceOf(ConfigServiceProvider::class);
 });
 
-it('creates ConfigRepository from module paths', function () {
+it('creates ConfigRepository from module paths', function (): void {
     $discovery = new ConfigDiscovery(
         loader: new ConfigLoader(),
         merger: new ConfigMerger(),
@@ -49,7 +49,7 @@ it('creates ConfigRepository from module paths', function () {
         ->and($repository->get('database.name'))->toBe('app_db');
 });
 
-it('returns empty repository when no config found', function () {
+it('returns empty repository when no config found', function (): void {
     $discovery = new ConfigDiscovery(
         loader: new ConfigLoader(),
         merger: new ConfigMerger(),

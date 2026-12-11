@@ -8,7 +8,7 @@ use Marko\Filesystem\Values\FileInfo;
 use Marko\Health\Checks\FilesystemHealthCheck;
 use Marko\Health\Value\HealthStatus;
 
-it('checks filesystem writability via FilesystemHealthCheck', function () {
+it('checks filesystem writability via FilesystemHealthCheck', function (): void {
     $written = [];
     $filesystem = new class ($written) implements FilesystemInterface
     {
@@ -157,7 +157,7 @@ it('checks filesystem writability via FilesystemHealthCheck', function () {
         ->and($result->name)->toBe('filesystem');
 });
 
-it('returns unhealthy status when filesystem write fails', function () {
+it('returns unhealthy status when filesystem write fails', function (): void {
     $filesystem = new class () implements FilesystemInterface
     {
         public function exists(
