@@ -98,10 +98,6 @@ readonly class Table
             return false;
         }
 
-        if (array_any($this->foreignKeys, fn ($foreignKey, $i) => !$foreignKey->equals($other->foreignKeys[$i]))) {
-            return false;
-        }
-
-        return true;
+        return !array_any($this->foreignKeys, fn ($foreignKey, $i) => !$foreignKey->equals($other->foreignKeys[$i]));
     }
 }
