@@ -18,10 +18,10 @@ use Marko\Core\Module\ModuleRepositoryInterface;
 function createModuleRepository(
     array $modules,
 ): ModuleRepositoryInterface {
-    return new class ($modules) implements ModuleRepositoryInterface
+    return new readonly class ($modules) implements ModuleRepositoryInterface
     {
         public function __construct(
-            private readonly array $modules,
+            private array $modules,
         ) {}
 
         public function all(): array

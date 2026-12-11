@@ -346,10 +346,10 @@ describe('Integration Tests', function (): void {
         $capture = (object) ['called' => false, 'event' => null];
 
         // Create mock observer
-        $observer = new class ($capture)
+        $observer = new readonly class ($capture)
         {
             public function __construct(
-                private readonly object $capture,
+                private object $capture,
             ) {}
 
             public function handle(
@@ -442,10 +442,10 @@ describe('Integration Tests', function (): void {
         function (): void {
             $capture = (object) ['callCount' => 0, 'event' => null];
 
-            $observer = new class ($capture)
+            $observer = new readonly class ($capture)
             {
                 public function __construct(
-                    private readonly object $capture,
+                    private object $capture,
                 ) {}
 
                 public function handle(
@@ -542,10 +542,10 @@ describe('Integration Tests', function (): void {
         function (): void {
             $capture = (object) ['event' => null];
 
-            $observer = new class ($capture)
+            $observer = new readonly class ($capture)
             {
                 public function __construct(
-                    private readonly object $capture,
+                    private object $capture,
                 ) {}
 
                 public function handle(

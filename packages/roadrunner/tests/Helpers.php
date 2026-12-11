@@ -30,11 +30,11 @@ function createModuleRepository(
     array $modules,
     ?Closure $onAll = null,
 ): ModuleRepositoryInterface {
-    return new class ($modules, $onAll) implements ModuleRepositoryInterface
+    return new readonly class ($modules, $onAll) implements ModuleRepositoryInterface
     {
         public function __construct(
-            private readonly array $modules,
-            private readonly ?Closure $onAll,
+            private array $modules,
+            private ?Closure $onAll,
         ) {}
 
         public function all(): array

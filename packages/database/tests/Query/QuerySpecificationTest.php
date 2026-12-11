@@ -343,9 +343,9 @@ describe('QuerySpecification', function (): void {
     });
 
     it('can be implemented with constructor parameters for configuration', function (): void {
-        $statusSpec = new class ('published') implements QuerySpecification
+        $statusSpec = new readonly class ('published') implements QuerySpecification
         {
-            public function __construct(private readonly string $status) {}
+            public function __construct(private string $status) {}
 
             public function apply(
                 QueryBuilderInterface $builder,

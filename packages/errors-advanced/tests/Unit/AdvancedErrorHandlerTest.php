@@ -519,10 +519,10 @@ describe('AdvancedErrorHandler registration', function (): void {
                 environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
             );
 
-            $container = new class ($handler) implements ContainerInterface
+            $container = new readonly class ($handler) implements ContainerInterface
             {
                 public function __construct(
-                    private readonly TestableAdvancedHandler $handler,
+                    private TestableAdvancedHandler $handler,
                 ) {}
 
                 public function get(

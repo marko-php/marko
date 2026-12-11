@@ -427,9 +427,9 @@ function makeRqbLoader(
 ): RelationshipLoader {
     $stubBuilder = makeRqbStubBuilder($relatedRows);
 
-    $factory = new class ($stubBuilder) implements QueryBuilderFactoryInterface
+    $factory = new readonly class ($stubBuilder) implements QueryBuilderFactoryInterface
     {
-        public function __construct(private readonly QueryBuilderInterface $builder) {}
+        public function __construct(private QueryBuilderInterface $builder) {}
 
         public function create(): QueryBuilderInterface
         {

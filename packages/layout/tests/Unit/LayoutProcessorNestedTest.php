@@ -136,9 +136,9 @@ class LpnFixtureCycleFillerComponent {}
 function lpnStubCollector(
     ComponentCollection $collection,
 ): ComponentCollectorInterface {
-    return new class ($collection) implements ComponentCollectorInterface
+    return new readonly class ($collection) implements ComponentCollectorInterface
     {
-        public function __construct(private readonly ComponentCollection $stub) {}
+        public function __construct(private ComponentCollection $stub) {}
 
         public function collect(
             array $classNames,
@@ -158,9 +158,9 @@ function lpnStubCollector(
 function lpnStubView(
     callable $renderFn,
 ): ViewInterface {
-    return new class ($renderFn) implements ViewInterface
+    return new readonly class ($renderFn) implements ViewInterface
     {
-        public function __construct(private readonly mixed $renderFn) {}
+        public function __construct(private mixed $renderFn) {}
 
         public function render(
             string $template,

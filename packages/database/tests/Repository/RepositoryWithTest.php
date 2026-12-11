@@ -102,9 +102,9 @@ class WithUserRepository extends Repository
 function makeWithStubBuilder(
     array $rows = [],
 ): QueryBuilderInterface {
-    return new class ($rows) implements QueryBuilderInterface
+    return new readonly class ($rows) implements QueryBuilderInterface
     {
-        public function __construct(private readonly array $rows) {}
+        public function __construct(private array $rows) {}
 
         public function table(
             string $table,
@@ -406,9 +406,9 @@ function makeWithStubBuilder(
 function makeWithConnection(
     array $rows = [],
 ): ConnectionInterface {
-    return new class ($rows) implements ConnectionInterface
+    return new readonly class ($rows) implements ConnectionInterface
     {
-        public function __construct(private readonly array $rows) {}
+        public function __construct(private array $rows) {}
 
         public function connect(): void {}
 
@@ -467,9 +467,9 @@ function makeWithQbFactory(
 ): QueryBuilderFactoryInterface {
     $stub = makeWithStubBuilder($relatedRows);
 
-    return new class ($stub) implements QueryBuilderFactoryInterface
+    return new readonly class ($stub) implements QueryBuilderFactoryInterface
     {
-        public function __construct(private readonly QueryBuilderInterface $builder) {}
+        public function __construct(private QueryBuilderInterface $builder) {}
 
         public function create(): QueryBuilderInterface
         {
@@ -970,9 +970,9 @@ describe('Eager Loading Integration', function (): void {
             }
         };
 
-        $trackingFactory = new class ($trackingBuilder) implements QueryBuilderFactoryInterface
+        $trackingFactory = new readonly class ($trackingBuilder) implements QueryBuilderFactoryInterface
         {
-            public function __construct(private readonly QueryBuilderInterface $builder) {}
+            public function __construct(private QueryBuilderInterface $builder) {}
 
             public function create(): QueryBuilderInterface
             {
@@ -1313,9 +1313,9 @@ describe('Eager Loading Integration', function (): void {
             }
         };
 
-        $trackingFactory = new class ($trackingBuilder) implements QueryBuilderFactoryInterface
+        $trackingFactory = new readonly class ($trackingBuilder) implements QueryBuilderFactoryInterface
         {
-            public function __construct(private readonly QueryBuilderInterface $builder) {}
+            public function __construct(private QueryBuilderInterface $builder) {}
 
             public function create(): QueryBuilderInterface
             {
@@ -1649,9 +1649,9 @@ describe('Eager Loading Integration', function (): void {
             }
         };
 
-        $countingFactory = new class ($countingBuilder) implements QueryBuilderFactoryInterface
+        $countingFactory = new readonly class ($countingBuilder) implements QueryBuilderFactoryInterface
         {
-            public function __construct(private readonly QueryBuilderInterface $builder) {}
+            public function __construct(private QueryBuilderInterface $builder) {}
 
             public function create(): QueryBuilderInterface
             {

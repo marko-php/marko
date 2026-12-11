@@ -15,11 +15,11 @@ function makeFakeSearch(
     array $results = [],
     ?DocsException $throwException = null,
 ): DocsSearchInterface {
-    return new class ($results, $throwException) implements DocsSearchInterface
+    return new readonly class ($results, $throwException) implements DocsSearchInterface
     {
         public function __construct(
-            private readonly array $r,
-            private readonly ?DocsException $e,
+            private array $r,
+            private ?DocsException $e,
         ) {}
 
         public function search(

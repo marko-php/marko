@@ -55,11 +55,11 @@ function redisLockIntegrationCleanUp(
 
 LockStoreContract::register(
     'RedisLockStore',
-    fn (): LockStoreHarness => new class () implements LockStoreHarness
+    fn (): LockStoreHarness => new readonly class () implements LockStoreHarness
     {
-        private readonly string $prefix;
+        private string $prefix;
 
-        private readonly RedisLockStore $store;
+        private RedisLockStore $store;
 
         public function __construct()
         {

@@ -68,7 +68,7 @@ class LmFixtureRootComponent {}
 function stubMatcher(
     ?MatchedRoute $matched,
 ): RouteMatcherInterface {
-    return new class ($matched) implements RouteMatcherInterface
+    return new readonly class ($matched) implements RouteMatcherInterface
     {
         public function allowedMethods(
             string $path,
@@ -76,7 +76,7 @@ function stubMatcher(
             return [];
         }
 
-        public function __construct(private readonly ?MatchedRoute $stub) {}
+        public function __construct(private ?MatchedRoute $stub) {}
 
         public function match(
             string $method,

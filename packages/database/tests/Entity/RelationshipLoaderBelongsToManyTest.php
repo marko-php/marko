@@ -198,10 +198,10 @@ function makeBtmPostTagExtraMetadata(): EntityMetadata
 function makeBtmFakeQueryBuilder(
     array $rows,
 ): QueryBuilderInterface {
-    return new class ($rows) implements QueryBuilderInterface
+    return new readonly class ($rows) implements QueryBuilderInterface
     {
         public function __construct(
-            private readonly array $rows,
+            private array $rows,
         ) {}
 
         public function table(

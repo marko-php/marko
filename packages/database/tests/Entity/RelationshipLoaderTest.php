@@ -557,10 +557,10 @@ function makeFakeQueryBuilder(
 function makeFakeQueryBuilderFactory(
     array $rows,
 ): QueryBuilderFactoryInterface {
-    return new class ($rows) implements QueryBuilderFactoryInterface
+    return new readonly class ($rows) implements QueryBuilderFactoryInterface
     {
         public function __construct(
-            private readonly array $rows,
+            private array $rows,
         ) {}
 
         public function create(): QueryBuilderInterface

@@ -329,10 +329,10 @@ it('shows list command output when no command specified', function () {
         $tracker = new stdClass();
         $tracker->executedCommand = null;
 
-        $mockCommandRunner = new class ($tracker)
+        $mockCommandRunner = new readonly class ($tracker)
         {
             public function __construct(
-                private readonly stdClass $tracker,
+                private stdClass $tracker,
             ) {}
 
             public function run(

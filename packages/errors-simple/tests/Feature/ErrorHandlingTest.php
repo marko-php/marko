@@ -250,10 +250,10 @@ describe('Error Handling Integration', function (): void {
         $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
         $handler = new SimpleErrorHandler($env, new FakeClock());
 
-        $container = new class ($handler)
+        $container = new readonly class ($handler)
         {
             public function __construct(
-                private readonly ErrorHandlerInterface $handler,
+                private ErrorHandlerInterface $handler,
             ) {}
 
             public function get(

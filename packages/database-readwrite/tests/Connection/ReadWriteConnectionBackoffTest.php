@@ -56,10 +56,10 @@ function makeBackoffReadWriteConnection(
     return new ReadWriteConnection(
         $makeConnection(),
         [$replica],
-        new class ($replica) implements ReplicaSelectorInterface
+        new readonly class ($replica) implements ReplicaSelectorInterface
         {
             public function __construct(
-                private readonly MySqlConnection $replica,
+                private MySqlConnection $replica,
             ) {}
 
             public function select(

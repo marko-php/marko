@@ -14,10 +14,10 @@ use Marko\Testing\Fake\FakeSession;
 function createStubTokenManager(
     string $storedToken = 'valid-csrf-token',
 ): CsrfTokenManagerInterface {
-    return new class ($storedToken) implements CsrfTokenManagerInterface
+    return new readonly class ($storedToken) implements CsrfTokenManagerInterface
     {
         public function __construct(
-            private readonly string $storedToken,
+            private string $storedToken,
         ) {}
 
         public function get(): string

@@ -8,9 +8,9 @@ use Marko\Mcp\Tools\Runtime\ReadLogEntriesTool;
 function makeLogReader(
     array $entries,
 ): LogReaderInterface {
-    return new class ($entries) implements LogReaderInterface
+    return new readonly class ($entries) implements LogReaderInterface
     {
-        public function __construct(private readonly array $entries) {}
+        public function __construct(private array $entries) {}
 
         public function readLast(
             int $count,
