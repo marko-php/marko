@@ -270,7 +270,7 @@ it('ships a core skill set from packages/claude-plugins/plugins/marko-skills/ski
 it(
     'CodexAgent installer reads skill source from packages/claude-plugins/plugins/marko-skills/skills/ (not the legacy path)',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
@@ -290,7 +290,7 @@ it(
 it(
     'CursorAgent installer reads skill source from packages/claude-plugins/plugins/marko-skills/skills/',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
@@ -309,7 +309,7 @@ it(
 it(
     'CopilotAgent installer reads skill source from packages/claude-plugins/plugins/marko-skills/skills/',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
@@ -328,7 +328,7 @@ it(
 it(
     'GeminiCliAgent installer reads skill source from packages/claude-plugins/plugins/marko-skills/skills/',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
@@ -347,7 +347,7 @@ it(
 it(
     'JunieAgent installer reads skill source from packages/claude-plugins/plugins/marko-skills/skills/',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
@@ -366,7 +366,7 @@ it(
 it(
     'each agent copies the entire skill directory (SKILL.md plus assets/ and references/) so template references resolve',
     function (): void {
-        $projectRoot = dirname(dirname(__DIR__, 3), 2);
+        $projectRoot = dirname(__DIR__, 5);
 
         $walker = makeWalker([]);
         $distributor = new SkillsDistributor($walker, $projectRoot);
