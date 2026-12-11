@@ -110,7 +110,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function get(
         string $url,
@@ -122,7 +122,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function post(
         string $url,
@@ -134,7 +134,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function put(
         string $url,
@@ -146,7 +146,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function patch(
         string $url,
@@ -158,7 +158,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function delete(
         string $url,
