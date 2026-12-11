@@ -9,6 +9,15 @@ use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php80\Rector\Identical\StrEndsWithRector;
 use Rector\Php80\Rector\Identical\StrStartsWithRector;
+use Rector\CodeQuality\Rector\BooleanNot\NegatedAndsToPositiveOrsRector;
+use Rector\CodeQuality\Rector\BooleanNot\SimplifyDeMorganBinaryRector;
+use Rector\CodeQuality\Rector\Expression\InlineIfToExplicitIfRector;
+use Rector\CodeQuality\Rector\FuncCall\InlineIsAInstanceOfRector;
+use Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector;
+use Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector;
+use Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector;
+use Rector\Instanceof_\Rector\Ternary\FlipNegatedTernaryInstanceofRector;
+use Rector\Php74\Rector\If_\IfToNullCoalescingAssignRector;
 use Rector\Php80\Rector\NotIdentical\StrContainsRector;
 
 return RectorConfig::configure()
@@ -31,4 +40,13 @@ return RectorConfig::configure()
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
         RemoveUselessVarTagRector::class,
+        ExplicitNullableObjectInstanceRector::class,
+        IfToNullCoalescingAssignRector::class,
+        FlipNegatedTernaryInstanceofRector::class,
+        InlineIfToExplicitIfRector::class,
+        SimplifyIfReturnBoolRector::class,
+        SimplifyDeMorganBinaryRector::class,
+        NegatedAndsToPositiveOrsRector::class,
+        InlineIsAInstanceOfRector::class,
+        StrlenZeroToIdenticalEmptyStringRector::class,
     ]);
