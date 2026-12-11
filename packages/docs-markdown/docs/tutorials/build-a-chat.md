@@ -15,7 +15,7 @@ Build a real-time chat application where messages are delivered instantly to all
 
 ## Prerequisites
 
-- PHP 8.5.13+
+- PHP 8.6.0+
 - Composer 2.x
 - Redis server running locally
 - PostgreSQL (or MySQL)

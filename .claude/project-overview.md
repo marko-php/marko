@@ -9,7 +9,7 @@
 
 ## Tech Stack
 
-- **Language**: PHP 8.5.13+
+- **Language**: PHP 8.6.0+
 - **Testing**: Pest 5 (parallel, min 80% coverage)
 - **Linting**: PHP-CS-Fixer + PHP_CodeSniffer (Slevomat)
 - **Refactoring**: Rector

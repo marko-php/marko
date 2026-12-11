@@ -7,14 +7,14 @@ Get Marko installed and running in under a minute. This guide covers requirement
 
 ## Requirements
 
-- **PHP 8.5.13+** with the following extensions:
+- **PHP 8.6.0+** with the following extensions:
   - `mbstring`
   - `openssl`
   - `pdo`
   - `json`
 - **Composer 2.x**
 
-PHP 8.5.13 (2026-11-19) fixes a session deserialization RCE (CVE-2026-115560), a backtrace use-after-free and PHP-FPM request smuggling, so Marko requires it as the minimum. The `^8.5.13` constraint also allows newer releases such as PHP 8.6.
+Marko requires PHP 8.6.0 or later. The `^8.6.0` constraint also allows newer 8.x releases.
 
 ## Create a New Project
 

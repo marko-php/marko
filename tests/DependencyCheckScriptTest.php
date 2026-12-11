@@ -21,7 +21,7 @@ function runDepsCheck(
 
     file_put_contents($project . '/composer.json', json_encode([
         'name' => 'marko/fake-root',
-        'require' => ['php' => '^8.5', 'ext-json' => '*', 'marko/core' => '*', 'vendor/declared' => '^1.0'],
+        'require' => ['php' => '^8.6', 'ext-json' => '*', 'marko/core' => '*', 'vendor/declared' => '^1.0'],
         'require-dev' => ['vendor/dev-tool' => '^2.0'],
     ]));
     file_put_contents($project . '/packages/demo/composer.json', json_encode([

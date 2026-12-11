@@ -434,7 +434,7 @@
         }
     ],
     "require": {
-        "php": "^8.5.13",
+        "php": "^8.6.0",
         "ext-fileinfo": "*",
         "ext-gd": "*",
         "ext-imagick": "*",

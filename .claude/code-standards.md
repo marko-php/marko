@@ -24,8 +24,8 @@ The following are handled automatically by the pre-commit toolchain (Rector, php
 
 ## PHP Version Requirements
 
-- Minimum: PHP 8.5.13
-- Use PHP 8.5 features: pipe operator (`|>`), `clone()` with properties, `array_first()`/`array_last()`, closures in constant expressions
+- Minimum: PHP 8.6.0
+- Use PHP 8.5 features (still valid on 8.6): pipe operator (`|>`), `clone()` with properties, `array_first()`/`array_last()`, closures in constant expressions
 
 ### Prefer `array_find()` / `array_any()` / `array_all()` Over Foreach Loops
 

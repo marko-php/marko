@@ -38,11 +38,18 @@ function benchOptions(): array
     ];
 }
 
+/**
+ * @throws RuntimeException
+ */
 function benchWrite(
     string $path,
     string $content,
 ): void {
-    if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0755, true) && !is_dir(dirname($path))) {
+    if (
+        !is_dir(dirname($path))
+        && !mkdir(dirname($path), 0755, true)
+        && !is_dir(dirname($path))
+    ) {
         throw new RuntimeException('Could not create ' . dirname($path));
     }
 
@@ -53,6 +60,7 @@ function benchWrite(
 
 /**
  * @param array{modules: int, classes: int, vendorPackages: int, runs: int, minRatio: float, keep: bool} $options
+ * @throws RuntimeException
  */
 function benchBuildProject(
     string $root,
@@ -71,12 +79,15 @@ function benchBuildProject(
 
     // A real installed.json, so the stale check hashes a realistically sized file.
     $installed = "$root/vendor/composer/installed.json";
-    benchWrite("$project/vendor/composer/installed.json", is_file($installed) ? (string) file_get_contents($installed) : '{}');
+    benchWrite(
+        "$project/vendor/composer/installed.json",
+        is_file($installed) ? (string) file_get_contents($installed) : '{}',
+    );
 
     for ($i = 1; $i <= $options['vendorPackages']; $i++) {
         benchWrite("$project/vendor/thirdparty$i/package/composer.json", json_encode([
             'name' => "thirdparty$i/package",
-            'require' => ['php' => '^8.5'],
+            'require' => ['php' => '^8.6'],
             'autoload' => ['psr-4' => ["ThirdParty$i\\" => 'src/']],
         ], JSON_PRETTY_PRINT));
     }
@@ -172,6 +183,7 @@ function benchBuildProject(
 /**
  * @param array<string, string> $env
  * @return array{ms: float, memory: int}
+ * @throws RuntimeException
  */
 function benchRequest(
     string $project,
@@ -193,11 +205,16 @@ function benchRequest(
         $env,
     ));
 
-    $command = "$prefix " . escapeshellarg(PHP_BINARY) . " $ini " . escapeshellarg("$project/bench-request.php") . ' 2>&1';
+    $command = "$prefix " . escapeshellarg(PHP_BINARY) . " $ini " . escapeshellarg(
+        "$project/bench-request.php",
+    ) . ' 2>&1';
     exec($command, $output, $exitCode);
     $result = json_decode(implode("\n", $output), true);
 
-    if ($exitCode !== 0 || !is_array($result)) {
+    if (
+        $exitCode !== 0
+        || !is_array($result)
+    ) {
         throw new RuntimeException("Benchmark request failed:\n" . implode("\n", $output));
     }
 
@@ -220,6 +237,7 @@ function benchMedian(
 /**
  * @param array<string, string> $env
  * @return array{median: float, min: float, memory: int}
+ * @throws RuntimeException
  */
 function benchMeasure(
     string $project,
@@ -246,7 +264,10 @@ function benchMeasure(
 function benchRemove(
     string $path,
 ): void {
-    if (is_link($path) || is_file($path)) {
+    if (
+        is_link($path)
+        || is_file($path)
+    ) {
         unlink($path);
 
         return;
@@ -257,7 +278,10 @@ function benchRemove(
     }
 
     foreach (scandir($path) ?: [] as $item) {
-        if ($item !== '.' && $item !== '..') {
+        if (
+            $item !== '.'
+            && $item !== '..'
+        ) {
             benchRemove("$path/$item");
         }
     }
@@ -281,7 +305,11 @@ try {
     $env = ['APP_ENV' => 'production', 'DISCOVERY_CACHE_PATH' => "$project/storage/cache/discovery.php"];
     $uncached = benchMeasure($project, $opcacheDir, $env + ['DISCOVERY_CACHE_ENABLED' => '0'], $options['runs']);
 
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$project/bench-compile.php") . ' 2>&1', $compileOutput, $exitCode);
+    exec(
+        escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$project/bench-compile.php") . ' 2>&1',
+        $compileOutput,
+        $exitCode,
+    );
 
     if ($exitCode !== 0) {
         throw new RuntimeException("discovery:cache failed:\n" . implode("\n", $compileOutput));
@@ -299,12 +327,21 @@ try {
         function_exists('opcache_get_status') ? 'file cache (warm)' : 'unavailable',
     );
     printf("%-10s %12s %12s %12s\n", 'Boot', 'median ms', 'min ms', 'peak MB');
-    printf("%-10s %12.2f %12.2f %12.1f\n", 'uncached', $uncached['median'], $uncached['min'], $uncached['memory'] / 1048576);
+    printf(
+        "%-10s %12.2f %12.2f %12.1f\n",
+        'uncached',
+        $uncached['median'],
+        $uncached['min'],
+        $uncached['memory'] / 1048576,
+    );
     printf("%-10s %12.2f %12.2f %12.1f\n", 'cached', $cached['median'], $cached['min'], $cached['memory'] / 1048576);
     printf("\nSpeed-up: %.1fx (minimum %.1fx)\n", $ratio, $options['minRatio']);
 
     if ($ratio < $options['minRatio']) {
-        fwrite(STDERR, sprintf("FAIL: cached boot is only %.1fx faster; expected at least %.1fx\n", $ratio, $options['minRatio']));
+        fwrite(
+            STDERR,
+            sprintf("FAIL: cached boot is only %.1fx faster; expected at least %.1fx\n", $ratio, $options['minRatio']),
+        );
         exit(1);
     }
 } finally {

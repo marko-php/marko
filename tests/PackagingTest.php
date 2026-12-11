@@ -124,23 +124,23 @@ it('updates the root LICENSE file with copyright Devtomic LLC', function (): voi
         ->toContain('Permission is hereby granted');
 });
 
-it('requires php ^8.5.13 in every package composer.json', function () use ($packagesRoot, $packages): void {
+it('requires php ^8.6.0 in every package composer.json', function () use ($packagesRoot, $packages): void {
     foreach ($packages as $package) {
         $composer = json_decode(file_get_contents($packagesRoot . '/' . $package . '/composer.json'), true);
         $actual = $composer['require']['php'] ?? 'nothing';
 
-        expect($actual)->toBe('^8.5.13', "packages/$package/composer.json requires php $actual, expected ^8.5.13");
+        expect($actual)->toBe('^8.6.0', "packages/$package/composer.json requires php $actual, expected ^8.6.0");
     }
 });
 
-it('requires php ^8.5.13 in the root composer.json', function (): void {
+it('requires php ^8.6.0 in the root composer.json', function (): void {
     $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
     $actual = $composer['require']['php'] ?? 'nothing';
 
-    expect($actual)->toBe('^8.5.13', "composer.json requires php $actual, expected ^8.5.13");
+    expect($actual)->toBe('^8.6.0', "composer.json requires php $actual, expected ^8.6.0");
 });
 
-it('emits php ^8.5.13 from both create-module composer.json templates', function (): void {
+it('emits php ^8.6.0 from both create-module composer.json templates', function (): void {
     $assets = dirname(__DIR__) . '/packages/claude-plugins/plugins/marko-skills/skills/create-module/assets';
 
     foreach (['composer.json.tmpl', 'composer.json.monorepo.tmpl'] as $template) {
@@ -148,7 +148,7 @@ it('emits php ^8.5.13 from both create-module composer.json templates', function
         $actual = $composer['require']['php'] ?? 'nothing';
 
         expect($composer)->not->toBeNull("$template is not valid JSON")
-            ->and($actual)->toBe('^8.5.13', "$template requires php $actual, expected ^8.5.13");
+            ->and($actual)->toBe('^8.6.0', "$template requires php $actual, expected ^8.6.0");
     }
 });
 

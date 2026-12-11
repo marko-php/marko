@@ -15,7 +15,7 @@ Build a secure admin panel for managing your application's data, complete with a
 
 ## Prerequisites
 
-- PHP 8.5.13+
+- PHP 8.6.0+
 - Composer 2.x
 - PostgreSQL (or MySQL)
 - A Marko project (see [Installation](/docs/getting-started/installation/))

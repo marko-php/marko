@@ -8,7 +8,7 @@ ImageMagick image processing for marko/media — resize, crop, and convert image
 composer require marko/media-imagick
 ```
 
-> **Requirement:** The Imagick PHP extension must be installed (`pecl install imagick`).
+> **Requirement:** The Imagick PHP extension must be installed (`pecl install imagick`). On PHP 8.6 no tagged release compiles yet, so build it from the upstream `master` branch (see the docs page).
 
 ## Quick Example
 

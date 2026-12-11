@@ -6,7 +6,12 @@ $ciPath = dirname(__DIR__) . '/.github/workflows/ci.yml';
 $nightlyPath = dirname(__DIR__) . '/.github/workflows/nightly.yml';
 $ci = file_exists($ciPath) ? file_get_contents($ciPath) : '';
 $nightly = file_exists($nightlyPath) ? file_get_contents($nightlyPath) : '';
-$php86Job = preg_match('/^  test-php86:\n(.*?)(?=^  \w[\w-]*:\n)/ms', $ci, $php86Match) === 1 ? $php86Match[1] : '';
+$imagickCommit = '6e058f221ce6e51173608b99da6e47e45b621934';
+$workflowJob = static function (string $workflow, string $job): string {
+    $found = preg_match('/^  ' . preg_quote($job, '/') . ':\n(.*?)(?=^  \w[\w-]*:\n|\z)/ms', $workflow, $match);
+
+    return $found === 1 ? $match[1] : '';
+};
 
 it('creates a CI workflow at .github/workflows/ci.yml', function () use ($ciPath): void {
     expect(file_exists($ciPath))->toBeTrue('.github/workflows/ci.yml must exist');
@@ -208,49 +213,60 @@ it('exposes a composer test:integration script scoped to the integration-service
         ->and($composer['scripts']['test'])->not->toContain('integration-services');
 });
 
-it('pins PHP 8.5 in every job except the PHP 8.6 test job', function () use ($ci, $php86Job): void {
-    $others = str_replace($php86Job, '', $ci);
-    $requiredTests = substr(
-        $ci,
-        (int) strpos($ci, "name: Tests\n"),
-        (int) strpos($ci, '  test-php86:') - (int) strpos($ci, "name: Tests\n"),
-    );
-
-    expect(substr_count($others, "php-version: '8.5'"))->toBe(substr_count($others, 'runs-on: ubuntu-latest'))
-        ->and(substr_count($ci, "php-version: '8.6'"))->toBe(1)
-        ->and($php86Job)->toContain("php-version: '8.6'")
+it('pins PHP 8.6 in every job', function () use ($ci): void {
+    expect(substr_count($ci, "php-version: '8.6'"))->toBe(substr_count($ci, 'runs-on: ubuntu-latest'))
+        ->and($ci)->not->toContain("php-version: '8.5'")
         ->and($ci)->toContain("name: Tests\n")
-        ->and($requiredTests)->toContain("php-version: '8.5'")
         ->and($ci)->not->toContain('strategy:')
         ->and($ci)->not->toContain('matrix:');
 });
 
-it('runs the test suite on PHP 8.6 in its own job', function () use ($ci, $php86Job): void {
-    expect($php86Job)
-        ->toContain("    name: Tests (PHP 8.6)\n")
-        ->toContain('run: composer test')
-        ->not->toContain('continue-on-error')
-        ->and(strpos($ci, '  test-php86:'))->toBeGreaterThan((int) strpos($ci, "name: Tests\n"));
+it('pins PHP 8.6 in every nightly job', function () use ($nightly): void {
+    expect(substr_count($nightly, "php-version: '8.6'"))->toBe(substr_count($nightly, 'runs-on: ubuntu-latest'))
+        ->and($nightly)->not->toContain("php-version: '8.5'")
+        ->and($nightly)->not->toContain('strategy:')
+        ->and($nightly)->not->toContain('matrix:');
+});
+
+it('has no separate PHP 8.6 test job', function () use ($ci): void {
+    expect($ci)
+        ->not->toContain('Tests (PHP 8.6)')
+        ->not->toContain('test-php86');
 });
 
 it(
-    'runs the php 8.6 job without ignoring the php platform requirement',
-    function () use ($php86Job): void {
-        preg_match_all('/--ignore-platform-req=(\S+)/', $php86Job, $matches);
-
-        expect($php86Job)
-            ->toContain('composer-options:')
-            ->and($matches[1])->toBe(['ext-imagick'])
-            ->and($php86Job)->toContain('extensions: sockets, :imagick');
+    'builds imagick from the pinned upstream commit in the jobs that run the unit suite',
+    function () use ($ci, $nightly, $workflowJob, $imagickCommit): void {
+        expect($workflowJob($ci, 'test'))
+            ->toContain($imagickCommit)
+            ->not->toContain(':imagick')
+            ->and($workflowJob($nightly, 'destructive'))
+            ->toContain($imagickCommit)
+            ->not->toContain(':imagick');
     },
 );
 
-it('gives the PHP 8.6 test job the redis service', function () use ($php86Job): void {
-    expect($php86Job)
-        ->toContain('image: mirror.gcr.io/library/redis:7-alpine')
-        ->toContain('--health-cmd "redis-cli ping"')
-        ->toContain('- 6379:6379');
-});
+it(
+    'ignores only the imagick platform requirement, and only in jobs that run no unit tests',
+    function () use ($ci, $nightly, $workflowJob): void {
+        preg_match_all('/--ignore-platform-req=(\S+)/', $ci . $nightly, $matches);
+
+        expect($matches[1])->not->toBeEmpty()
+            ->and($matches[1])->each->toBe('ext-imagick')
+            ->and($workflowJob($ci, 'test'))->not->toContain('--ignore-platform-req')
+            ->and($workflowJob($nightly, 'destructive'))->not->toContain('--ignore-platform-req');
+    },
+);
+
+it(
+    'gives every job that installs dependencies either the imagick build or the imagick ignore',
+    function () use ($ci, $nightly, $imagickCommit): void {
+        $both = $ci . $nightly;
+
+        expect(substr_count($both, $imagickCommit) + substr_count($both, '--ignore-platform-req=ext-imagick'))
+            ->toBe(substr_count($both, 'ramsey/composer-install'));
+    },
+);
 
 it('pins actions to a major version rather than a floating ref', function () use ($ci, $nightly): void {
     preg_match_all('/uses: (\S+)/', $ci . $nightly, $matches);
