@@ -192,9 +192,9 @@ class FileResponse extends AbstractStreamedResponse
         $outputStreamer = $this->outputStreamer();
         $outputStreamer->prepare();
 
-        $chunks = !$this->byteRange instanceof ByteRange
-            ? $this->fileSource->stream()
-            : $this->fileSource->stream($this->byteRange->start(), $this->byteRange->length());
+        $chunks = $this->byteRange instanceof ByteRange
+            ? $this->fileSource->stream($this->byteRange->start(), $this->byteRange->length())
+            : $this->fileSource->stream();
 
         foreach ($chunks as $chunk) {
             if (!$outputStreamer->write($chunk)) {

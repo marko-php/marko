@@ -77,12 +77,12 @@ readonly class PasskeyAuthentication
     public function requestOptions(
         ?AuthenticatableInterface $user = null,
     ): array {
-        $allowCredentials = !$user instanceof AuthenticatableInterface
-            ? []
-            : $this->passkeyCredentialRepository->forUser(
+        $allowCredentials = $user instanceof AuthenticatableInterface
+            ? $this->passkeyCredentialRepository->forUser(
                 $this->passkeyGuard->providerName(),
                 $user->getAuthIdentifier(),
-            );
+            )
+            : [];
 
         return $this->passkeyVerifier->requestOptions(
             $this->passkeyChallengeStore->issue(PasskeyChallengeStore::AUTHENTICATION),

@@ -879,9 +879,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             $this->rememberTokenStorage->deleteAllForUser(
                 $this->name,
                 $user->getAuthIdentifier(),
-                !$this->cookieJar instanceof CookieJarInterface
-                    ? null
-                    : $this->ownDeviceSelector($user, $this->cookieJar, $this->rememberTokenStorage),
+                $this->cookieJar instanceof CookieJarInterface
+                    ? $this->ownDeviceSelector($user, $this->cookieJar, $this->rememberTokenStorage)
+                    : null,
             );
         } else {
             $this->replaceUserToken($user);

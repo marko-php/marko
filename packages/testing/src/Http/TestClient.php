@@ -300,10 +300,10 @@ class TestClient
         string $name,
     ): ?string {
         $request = $this->lastRequest;
-        $server = !$request instanceof Request ? ['HTTP_HOST' => 'localhost', 'HTTPS' => 'on'] : [
+        $server = $request instanceof Request ? [
             'HTTP_HOST' => $request->server('HTTP_HOST') ?? 'localhost',
             'HTTPS' => $request->server('HTTPS') ?? '',
-        ];
+        ] : ['HTTP_HOST' => 'localhost', 'HTTPS' => 'on'];
 
         $this->evictExpiredCookies();
         $cookie = array_find(
