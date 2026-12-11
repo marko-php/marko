@@ -37,7 +37,7 @@ it('boots an application that has marko/session installed but no session driver 
     expect($app)->toBeInstanceOf(Application::class);
 
     // Clean up
-    array_map('unlink', glob($sessionPath . '/*'));
+    array_map(unlink(...), glob($sessionPath . '/*'));
     rmdir($sessionPath);
     rmdir($vendorDir . '/marko');
     rmdir($vendorDir);

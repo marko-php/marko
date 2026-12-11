@@ -74,7 +74,7 @@ readonly class PackageAllowlist
         if (
             !is_array($value)
             || !array_is_list($value)
-            || array_filter($value, 'is_string') !== $value
+            || array_filter($value, is_string(...)) !== $value
         ) {
             throw DevAiInstallException::invalidConfig(
                 self::ALLOW_PACKAGES_KEY,

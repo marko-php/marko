@@ -94,7 +94,7 @@ describe('LatteEngineFactory', function (): void {
             ->and($engine2->hasFeature(Feature::StrictTypes))->toBeFalse();
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         @rmdir($cacheDir);
     });
 
@@ -129,7 +129,7 @@ describe('LatteEngineFactory', function (): void {
         expect(count($cacheFiles))->toBeGreaterThan(1); // template + cache file(s)
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -164,7 +164,7 @@ describe('LatteEngineFactory', function (): void {
         expect(count($cacheFiles))->toBeGreaterThan(1); // template + cache file(s)
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         rmdir($cacheDir);
     });
 
@@ -216,7 +216,7 @@ describe('LatteEngineFactory', function (): void {
             ->and($cache2->autoRefresh)->toBeFalse();
 
         // Cleanup
-        array_map('unlink', glob($cacheDir . '/*'));
+        array_map(unlink(...), glob($cacheDir . '/*'));
         @rmdir($cacheDir);
     });
 });

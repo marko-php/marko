@@ -28,7 +28,7 @@ function t002ModuleDir(
 function t002Cleanup(
     string $dir,
 ): void {
-    array_map('unlink', glob($dir . '/*') ?: []);
+    array_map(unlink(...), glob($dir . '/*') ?: []);
     rmdir($dir);
 }
 

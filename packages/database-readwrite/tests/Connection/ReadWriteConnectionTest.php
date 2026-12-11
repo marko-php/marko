@@ -977,7 +977,7 @@ describe('ReadWriteConnection', function (): void {
         $conn = new ReadWriteConnection($write, [$replica], makeSelector($replica));
         $conn->reset();
 
-        expect(array_count_values(array_filter($write->calls, 'is_string'))['rollback'])->toBe(3);
+        expect(array_count_values(array_filter($write->calls, is_string(...)))['rollback'])->toBe(3);
     });
 
     it('delegates reset to a resettable write connection', function (): void {

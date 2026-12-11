@@ -84,7 +84,7 @@ class ValidationErrors implements Countable, IteratorAggregate
 
     public function count(): int
     {
-        return array_sum(array_map('count', $this->errors));
+        return array_sum(array_map(count(...), $this->errors));
     }
 
     /**

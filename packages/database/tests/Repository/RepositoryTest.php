@@ -1637,7 +1637,7 @@ function createStorageConnection(
 
                 // Parse SET clause: "col1 = ?, col2 = ?"
                 preg_match('/SET (.+) WHERE/', $sql, $setMatch);
-                $setPairs = array_map('trim', explode(',', $setMatch[1] ?? ''));
+                $setPairs = array_map(trim(...), explode(',', $setMatch[1] ?? ''));
                 $updateBindings = array_slice($bindings, 0, count($setPairs));
 
                 foreach ($setPairs as $i => $pair) {

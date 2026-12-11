@@ -42,7 +42,7 @@ class InertiaCollector
             'url' => $this->redactor->uri($this->stringValue($page['url'] ?? null, '')),
             'version' => $this->stringValue($page['version'] ?? null, ''),
             'props_count' => count($props),
-            'prop_keys' => array_values(array_filter(array_keys($props), 'is_string')),
+            'prop_keys' => array_values(array_filter(array_keys($props), is_string(...))),
             'partial_component' => $this->serverHeader('X-Inertia-Partial-Component'),
             'partial_data' => $this->serverHeader('X-Inertia-Partial-Data'),
             'partial_except' => $this->serverHeader('X-Inertia-Partial-Except'),

@@ -107,7 +107,7 @@ class ViewPlugin
         $this->debugbar->recordViewRender(
             method: $method,
             template: $template,
-            dataKeys: array_values(array_filter(array_keys($data), 'is_string')),
+            dataKeys: array_values(array_filter(array_keys($data), is_string(...))),
             start: $start,
             durationMs: round((microtime(true) - $start) * 1000, 2),
             outputSize: $outputSize,

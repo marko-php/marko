@@ -84,7 +84,7 @@ describe('View Integration', function (): void {
             ->and($response->headers()['Content-Type'])->toBe('text/html; charset=utf-8');
 
         // Cleanup
-        array_map('unlink', glob($tempDir . '/cache/*'));
+        array_map(unlink(...), glob($tempDir . '/cache/*'));
         rmdir($tempDir . '/cache');
         unlink($tempDir . '/resources/views/post/show.latte');
         rmdir($tempDir . '/resources/views/post');
@@ -163,7 +163,7 @@ describe('View Integration', function (): void {
         expect($response->body())->toBe('<h1>Welcome</h1>');
 
         // Cleanup
-        array_map('unlink', glob($tempDir . '/cache/*'));
+        array_map(unlink(...), glob($tempDir . '/cache/*'));
         rmdir($tempDir . '/cache');
         unlink($tempDir . '/resources/views/home.latte');
         rmdir($tempDir . '/resources/views');
