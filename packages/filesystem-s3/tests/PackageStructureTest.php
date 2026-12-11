@@ -155,3 +155,10 @@ it('passes optional config values to S3Config', function () {
 
     expect($filesystem)->toBeInstanceOf(FilesystemInterface::class);
 });
+
+it('conflicts with symfony/filesystem releases that have known advisories', function () {
+    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['conflict']['symfony/filesystem'])
+        ->toBe('<5.4.56 || >=6.0 <6.4.50 || >=7.0 <7.4.23 || >=8.0 <8.1.11');
+});

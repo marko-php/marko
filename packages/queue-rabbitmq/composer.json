@@ -15,6 +15,9 @@
         "marko/cache-array": "self.version",
         "marko/testing": "self.version"
     },
+    "conflict": {
+        "phpseclib/phpseclib": "<3.0.59 || >=4.0 <4.0.4"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Queue\\Rabbitmq\\": "src/"
