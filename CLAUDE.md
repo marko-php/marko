@@ -37,6 +37,9 @@ composer docs:lint
 # Everything the CI gate runs (tests + lint + static analysis + docs lint)
 composer ci
 
+# Dependency advisories + major-version drift — NOT part of composer ci; runs nightly
+composer deps:check
+
 # Real-service suite: fixture app + pgsql/mysql drivers + live Redis (needs the
 # services from tests/Integration/compose.yml; see .claude/testing.md)
 composer test:integration

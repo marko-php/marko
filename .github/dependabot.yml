@@ -1,0 +1,16 @@
+# Composer is not listed here: composer.lock is not committed, so Dependabot has
+# nothing to update. `composer deps:check` in the nightly workflow covers
+# Composer advisories and major versions instead.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: develop
+
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    target-branch: develop
