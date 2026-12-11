@@ -114,7 +114,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         $currentHandler = set_exception_handler(fn () => null);
         restore_exception_handler();
 
-        expect($currentHandler)->toBe([$handler, 'handleException']);
+        expect($currentHandler)->toBe($handler->handleException(...));
 
         $handler->unregister();
     });
@@ -129,7 +129,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         $currentHandler = set_error_handler(fn () => true);
         restore_error_handler();
 
-        expect($currentHandler)->toBe([$handler, 'handleError']);
+        expect($currentHandler)->toBe($handler->handleError(...));
 
         $handler->unregister();
     });
@@ -351,7 +351,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         // Verify the handler is actually registered
         $currentHandler = set_exception_handler(fn () => null);
         restore_exception_handler();
-        expect($currentHandler)->toBe([$handler, 'handleException']);
+        expect($currentHandler)->toBe($handler->handleException(...));
 
         $handler->unregister();
     });

@@ -201,8 +201,8 @@ class SimpleErrorHandler implements ErrorHandlerInterface
             return;
         }
 
-        $this->previousExceptionHandler = set_exception_handler([$this, 'handleException']);
-        $this->previousErrorHandler = set_error_handler([$this, 'handleError']);
+        $this->previousExceptionHandler = set_exception_handler($this->handleException(...));
+        $this->previousErrorHandler = set_error_handler($this->handleError(...));
         register_shutdown_function([$this, 'handleShutdown']);
         $this->registered = true;
     }

@@ -225,8 +225,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
         $handler->unregister();
 
-        expect($currentExceptionHandler)->toBe([$handler, 'handleException'])
-            ->and($currentErrorHandler)->toBe([$handler, 'handleError']);
+        expect($currentExceptionHandler)->toBe($handler->handleException(...))
+            ->and($currentErrorHandler)->toBe($handler->handleError(...));
     });
 
     it('does not leave a duplicate of the previous handlers on the stack after unregister()', function (): void {
