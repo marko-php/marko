@@ -18,7 +18,7 @@
         "marko/log": "self.version",
         "marko/pubsub": "self.version",
         "psr/log": "^3",
-        "revolt/event-loop": "^1"
+        "revolt/event-loop": "^1.1"
     },
     "require-dev": {
         "amphp/socket": "^2",

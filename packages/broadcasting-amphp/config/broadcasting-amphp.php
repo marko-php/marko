@@ -30,7 +30,8 @@ return [
     // Seconds an event stays replayable.
     'replay_ttl' => Env::int('BROADCASTING_AMPHP_REPLAY_TTL', 300, min: 0),
     // Open streams allowed per process (TCP connections: this plus a small headroom); further
-    // requests get 503 with Retry-After.
+    // requests get 503 with Retry-After. The process open-file limit (ulimit -n) must be higher than
+    // this value plus the headroom, or connections beyond it fail.
     'max_connections' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS', 10000, min: 0),
     // Open streams allowed per client IP (0 disables the per-IP limit). Unless trusted_proxies is
     // set, TCP connections per IP (localhost excluded) are limited to this plus a small headroom.
