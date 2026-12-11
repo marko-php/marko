@@ -536,8 +536,8 @@ test('DatabaseQueue uses transactions for pop', function (): void {
         ->toContain('commit');
 
     // Verify query and execute happened inside the transaction
-    $queryCall = array_filter($transactionCalls, fn ($c): bool => ($c['operation'] ?? '') === 'query');
-    $executeCall = array_filter($transactionCalls, fn ($c): bool => ($c['operation'] ?? '') === 'execute');
+    $queryCall = array_filter($transactionCalls, fn (array $c): bool => ($c['operation'] ?? '') === 'query');
+    $executeCall = array_filter($transactionCalls, fn (array $c): bool => ($c['operation'] ?? '') === 'execute');
 
     expect(array_values($queryCall)[0]['inTransaction'])->toBeTrue('Query should happen inside transaction')
         ->and(array_values($executeCall)[0]['inTransaction'])->toBeTrue('Execute should happen inside transaction');

@@ -51,7 +51,7 @@ function makeAttachmentRepository(): MediaAttachmentRepositoryInterface
         ): void {
             $this->attachments = array_values(array_filter(
                 $this->attachments,
-                fn ($a): bool => !($a['mediaId'] === $mediaId
+                fn (array $a): bool => !($a['mediaId'] === $mediaId
                     && $a['attachableType'] === $attachableType
                     && $a['attachableId'] === $attachableId),
             ));
@@ -62,10 +62,10 @@ function makeAttachmentRepository(): MediaAttachmentRepositoryInterface
             int|string $attachableId,
         ): array {
             return array_values(array_map(
-                fn ($a) => $a['mediaId'],
+                fn (array $a) => $a['mediaId'],
                 array_filter(
                     $this->attachments,
-                    fn ($a): bool => $a['attachableType'] === $attachableType
+                    fn (array $a): bool => $a['attachableType'] === $attachableType
                         && $a['attachableId'] === $attachableId,
                 ),
             ));

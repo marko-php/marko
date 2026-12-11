@@ -250,7 +250,7 @@ describe('monorepo fixture (with stub packages/claude-plugins)', function (): vo
 
         $mcpAddCalls = array_filter(
             $runner->calls,
-            fn ($call): bool => $call[0] === 'claude'
+            fn (array $call): bool => $call[0] === 'claude'
                 && ($call[1][0] ?? '') === 'mcp'
                 && ($call[1][1] ?? '') === 'add',
         );
@@ -319,7 +319,7 @@ describe('--skip-lsp-deps integration (monorepo)', function (): void {
 
             $npmInstallCalls = array_filter(
                 $runner->calls,
-                fn ($call): bool => $call[0] === 'npm'
+                fn (array $call): bool => $call[0] === 'npm'
                     && ($call[1][0] ?? '') === 'install'
                     && in_array(IntelephenseEnsurer::PACKAGE, $call[1], true),
             );
@@ -336,7 +336,7 @@ describe('--skip-lsp-deps integration (monorepo)', function (): void {
 
         $npmInstallCalls = array_filter(
             $runner->calls,
-            fn ($call): bool => $call[0] === 'npm'
+            fn (array $call): bool => $call[0] === 'npm'
                 && in_array(IntelephenseEnsurer::PACKAGE, $call[1], true),
         );
         expect(array_values($npmInstallCalls))->toBeEmpty();

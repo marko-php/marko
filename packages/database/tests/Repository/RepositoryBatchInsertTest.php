@@ -336,7 +336,7 @@ it('inserts multiple entities in a single multi-row INSERT statement', function 
 
     $repository->insertBatch([$user1, $user2, $user3]);
 
-    $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
+    $insertStatements = array_values(array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStatements)->toHaveCount(1)
         ->and($insertStatements[0]['sql'])->toContain('INSERT INTO "batch_users"')
         ->and(substr_count($insertStatements[0]['sql'], '(?, ?)') >= 3)->toBeTrue();
@@ -364,7 +364,9 @@ it('fires Creating event for each entity before insert', function (): void {
 
     $repository->insertBatch([$user1, $user2]);
 
-    $creatingEvents = array_values(array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreating));
+    $creatingEvents = array_values(
+        array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreating),
+    );
     expect($creatingEvents)->toHaveCount(2)
         ->and($creatingEvents[0]->entity)->toBe($user1)
         ->and($creatingEvents[1]->entity)->toBe($user2);
@@ -459,7 +461,7 @@ it(
         $repository->insertBatch($users);
 
         // Under contiguous-block assumption: IDs are 5, 6, 7, from a single INSERT statement
-        $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
+        $insertStmts = array_values(array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'], 'INSERT')));
         expect($users[0]->id)->toBe(5)
             ->and($users[1]->id)->toBe(6)
             ->and($users[2]->id)->toBe(7)
@@ -572,7 +574,7 @@ it('does NOT persist relationships of batch-inserted entities', function (): voi
     $repository->insertBatch([$entity1, $entity2]);
 
     // Only one INSERT statement should exist (for batch_with_tags), not for batch_users
-    $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
+    $insertStmts = array_values(array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStmts)->toHaveCount(1)
         ->and($insertStmts[0]['sql'])->toContain('batch_with_tags')
         ->and($insertStmts[0]['sql'])->not->toContain('batch_users');
@@ -593,7 +595,7 @@ it('handles string primary keys in the batch correctly', function (): void {
 
     $repository->insertBatch([$item1, $item2]);
 
-    $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
+    $insertStmts = array_values(array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStmts)->toHaveCount(1)
         ->and($insertStmts[0]['sql'])->toContain('INSERT INTO "batch_string_pk"')
         ->and($insertStmts[0]['bindings'])->toContain('uuid-aaa')
@@ -884,7 +886,9 @@ it(
 
         $repository->insertBatch([$user1, $user2]);
 
-        $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'] ?? '', 'INSERT')));
+        $insertStatements = array_values(
+            array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'] ?? '', 'INSERT')),
+        );
         expect($insertStatements)->not->toBeEmpty();
         $insertSql = $insertStatements[0]['sql'];
         expect($insertSql)
@@ -910,7 +914,9 @@ it(
 
         $repository->insertBatch([$user1, $user2]);
 
-        $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'] ?? '', 'INSERT')));
+        $insertStatements = array_values(
+            array_filter($sqlLog, fn (array $e): bool => str_contains($e['sql'] ?? '', 'INSERT')),
+        );
         expect($insertStatements)->not->toBeEmpty();
         $insertSql = $insertStatements[0]['sql'];
         expect($insertSql)
@@ -998,7 +1004,7 @@ it(
         // Verify the INSERT used RETURNING (pgsql path) and was a query() call
         $insertCalls = array_values(array_filter(
             $sqlLog,
-            fn ($e): bool => isset($e['sql'])
+            fn (array $e): bool => isset($e['sql'])
                 && str_contains($e['sql'], 'INSERT')
                 && str_contains($e['sql'], 'RETURNING'),
         ));

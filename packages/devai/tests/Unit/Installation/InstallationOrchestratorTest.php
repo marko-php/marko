@@ -345,7 +345,7 @@ it('skips the docs index build when no driver is installed', function (): void {
 
     $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
 
-    $buildCommands = array_map(fn ($c) => $c[1][0] ?? null, $runner->calls);
+    $buildCommands = array_map(fn (array $c) => $c[1][0] ?? null, $runner->calls);
 
     // A bare install is valid — but it should tell the user how to enable search.
     expect($buildCommands)->not->toContain('docs-fts:build')
@@ -622,7 +622,7 @@ it('targets the project vendor/bin/marko for warm-up commands', function (): voi
 
     $warmUpCalls = array_filter(
         $runner->calls,
-        fn ($call): bool => in_array($call[1][0] ?? null, ['discovery:cache', 'indexer:rebuild'], true),
+        fn (array $call): bool => in_array($call[1][0] ?? null, ['discovery:cache', 'indexer:rebuild'], true),
     );
 
     expect($warmUpCalls)->not->toBeEmpty();
@@ -644,7 +644,7 @@ it('runs discovery:cache before indexer:rebuild', function (): void {
 
     $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
 
-    $commandSequence = array_map(fn ($call) => $call[1][0] ?? null, $runner->calls);
+    $commandSequence = array_map(fn (array $call) => $call[1][0] ?? null, $runner->calls);
     $discoveryPos = array_search('discovery:cache', $commandSequence, true);
     $indexerPos = array_search('indexer:rebuild', $commandSequence, true);
     $docsPos = array_search('docs-fts:build', $commandSequence, true);

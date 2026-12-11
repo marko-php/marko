@@ -88,7 +88,7 @@ it('publishes message to prefixed channel via RedisClient', function (): void {
 
     $publishCalls = array_values(array_filter(
         $stubLink->calls,
-        fn ($call): bool => $call['command'] === 'publish',
+        fn (array $call): bool => $call['command'] === 'publish',
     ));
 
     expect(count($publishCalls))->toBe(1)

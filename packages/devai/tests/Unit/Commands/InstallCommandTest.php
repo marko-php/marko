@@ -238,7 +238,7 @@ it('does not install anything when the user answers no', function (): void {
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn (array $c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 
@@ -258,7 +258,7 @@ it('does not prompt or install when the session is not interactive', function ()
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn (array $c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 
@@ -279,7 +279,7 @@ it('does not prompt when a docs driver is already installed', function (): void 
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn (array $c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 

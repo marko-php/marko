@@ -318,7 +318,7 @@ describe('external-project fixture (no sibling packages/claude-plugins)', functi
 
             $mcpAddCalls = array_filter(
                 $runner->calls,
-                fn ($call): bool => $call[0] === 'claude'
+                fn (array $call): bool => $call[0] === 'claude'
                     && ($call[1][0] ?? '') === 'mcp'
                     && ($call[1][1] ?? '') === 'add',
             );
@@ -388,7 +388,7 @@ describe('re-running devai:install on an external project', function (): void {
             // marko-mcp remove call must have been made (legacy cleanup)
             $removeCalls = array_filter(
                 $runner->calls,
-                fn ($call): bool => $call[0] === 'claude'
+                fn (array $call): bool => $call[0] === 'claude'
                         && ($call[1][0] ?? '') === 'mcp'
                         && ($call[1][1] ?? '') === 'remove',
             );
@@ -407,7 +407,7 @@ describe('re-running devai:install on an external project', function (): void {
 
             $removeCalls2 = array_filter(
                 $runner2->calls,
-                fn ($call): bool => $call[0] === 'claude'
+                fn (array $call): bool => $call[0] === 'claude'
                     && ($call[1][0] ?? '') === 'mcp'
                     && ($call[1][1] ?? '') === 'remove',
             );
@@ -618,7 +618,7 @@ describe('override behavior', function (): void {
         integExternalRunInstall($this->root, force: true, runner: $runner);
         $mcpAddCalls = array_filter(
             $runner->calls,
-            fn ($call): bool => $call[0] === 'claude'
+            fn (array $call): bool => $call[0] === 'claude'
                 && ($call[1][0] ?? '') === 'mcp'
                 && ($call[1][1] ?? '') === 'add',
         );
@@ -650,7 +650,7 @@ describe('--skip-lsp-deps integration (external project)', function (): void {
 
             $npmInstallCalls = array_filter(
                 $runner->calls,
-                fn ($call): bool => $call[0] === 'npm'
+                fn (array $call): bool => $call[0] === 'npm'
                     && ($call[1][0] ?? '') === 'install'
                     && in_array(IntelephenseEnsurer::PACKAGE, $call[1], true),
             );
@@ -667,7 +667,7 @@ describe('--skip-lsp-deps integration (external project)', function (): void {
 
         $npmInstallCalls = array_filter(
             $runner->calls,
-            fn ($call): bool => $call[0] === 'npm'
+            fn (array $call): bool => $call[0] === 'npm'
                 && in_array(IntelephenseEnsurer::PACKAGE, $call[1], true),
         );
         expect(array_values($npmInstallCalls))->toBeEmpty();
@@ -713,8 +713,8 @@ describe('claude code plugin install (external project)', function (): void {
         $result = integExternalRunInstall($this->root, runner: $runner);
 
         $pluginCalls = array_values(array_map(
-            fn ($call) => $call[1],
-            array_filter($runner->calls, fn ($call): bool => $call[0] === 'claude'
+            fn (array $call) => $call[1],
+            array_filter($runner->calls, fn (array $call): bool => $call[0] === 'claude'
                 && ($call[1][0] ?? '') === 'plugin'),
         ));
         expect($result['status'])->toBe('installed')

@@ -70,9 +70,12 @@ readonly class CheckConfigKeyTool implements ToolHandlerInterface
         array $candidates,
         int $max,
     ): array {
-        $scored = array_map(fn (string $c): array => ['key' => $c, 'distance' => levenshtein($needle, $c)], $candidates);
-        usort($scored, fn ($a, $b): int => $a['distance'] <=> $b['distance']);
+        $scored = array_map(
+            fn (string $c): array => ['key' => $c, 'distance' => levenshtein($needle, $c)],
+            $candidates,
+        );
+        usort($scored, fn (array $a, array $b): int => $a['distance'] <=> $b['distance']);
 
-        return array_map(fn ($s) => $s['key'], array_slice($scored, 0, $max));
+        return array_map(fn (array $s) => $s['key'], array_slice($scored, 0, $max));
     }
 }

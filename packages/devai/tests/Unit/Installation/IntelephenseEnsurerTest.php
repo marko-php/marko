@@ -79,7 +79,7 @@ it('npm installs the pinned intelephense globally when it is missing', function 
 
     $ensurer->ensure(skip: false);
 
-    $npmCalls = array_filter($runner->calls, fn ($call): bool => $call[0] === 'npm');
+    $npmCalls = array_filter($runner->calls, fn (array $call): bool => $call[0] === 'npm');
     expect(array_values($npmCalls))->not->toBeEmpty()
         ->and($npmCalls[array_key_first($npmCalls)][1])->toBe(['install', '-g', IntelephenseEnsurer::PACKAGE])
         ->and(IntelephenseEnsurer::PACKAGE)->toBe('intelephense@' . IntelephenseEnsurer::VERSION);
@@ -135,7 +135,7 @@ it('does not invoke npm install when skip flag is true', function (): void {
 
     $ensurer->ensure(skip: true);
 
-    $npmCalls = array_filter($runner->calls, fn ($call): bool => $call[0] === 'npm');
+    $npmCalls = array_filter($runner->calls, fn (array $call): bool => $call[0] === 'npm');
     expect(array_values($npmCalls))->toBeEmpty();
 });
 

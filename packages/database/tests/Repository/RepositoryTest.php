@@ -1804,7 +1804,9 @@ it('it no longer falls back to the literal \'id\' column name in Repository::sav
     $entity->status = 'shipped';
     $repository->save($entity);
 
-    $updateSql = array_values(array_filter($sqlLog, fn ($entry): bool => str_starts_with($entry['sql'], 'UPDATE')));
+    $updateSql = array_values(
+        array_filter($sqlLog, fn (array $entry): bool => str_starts_with($entry['sql'], 'UPDATE')),
+    );
     expect($updateSql[0]['sql'])->toContain('WHERE "order_uuid" = ?')
         ->and($updateSql[0]['sql'])->not->toContain('WHERE "id" = ?');
 });
@@ -1819,7 +1821,9 @@ it('it no longer falls back to the literal \'id\' column name in Repository::del
     $entity = $repository->find(7);
     $repository->delete($entity);
 
-    $deleteSql = array_values(array_filter($sqlLog, fn ($entry): bool => str_starts_with($entry['sql'], 'DELETE')));
+    $deleteSql = array_values(
+        array_filter($sqlLog, fn (array $entry): bool => str_starts_with($entry['sql'], 'DELETE')),
+    );
     expect($deleteSql[0]['sql'])->toContain('WHERE "order_uuid" = ?')
         ->and($deleteSql[0]['sql'])->not->toContain('WHERE "order_id" = ?');
 });

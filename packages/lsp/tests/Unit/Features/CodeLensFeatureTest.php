@@ -42,7 +42,9 @@ function firstLensWithCommand(
     array $lenses,
     string $command,
 ): ?array {
-    return array_values(array_filter($lenses, fn ($l): bool => $l['command']['command'] === $command))[0] ?? null;
+    return array_values(
+        array_filter($lenses, fn (array $l): bool => $l['command']['command'] === $command),
+    )[0] ?? null;
 }
 
 it('publishes a code lens above every event class indicating observer count', function (): void {
