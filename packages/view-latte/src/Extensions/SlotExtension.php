@@ -28,7 +28,7 @@ class SlotExtension extends Extension
     public function getTags(): array
     {
         return [
-            'slot' => [SlotNode::class, 'create'],
+            'slot' => SlotNode::create(...),
         ];
     }
 }
