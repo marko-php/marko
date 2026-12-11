@@ -165,7 +165,7 @@ it('saves session even when handler throws', function (): void {
     ]);
 
     try {
-        $middleware->handle($request, function () use ($session) {
+        $middleware->handle($request, function () use ($session): never {
             $session->set('key', 'value');
 
             throw new RuntimeException('handler error');
@@ -406,7 +406,7 @@ it('still saves the session when the handler throws and attaches no cookie', fun
     $thrown = null;
 
     try {
-        $middleware->handle($request, function () use ($session) {
+        $middleware->handle($request, function () use ($session): never {
             $session->set('key', 'value');
 
             throw new RuntimeException('handler error');
