@@ -182,7 +182,7 @@ describe('SendNotificationJob serialization', function (): void {
                     NotifiableInterface $notifiable,
                     NotificationInterface $notification,
                 ): void {
-                    $this->sentNotifications[] = compact('notifiable', 'notification');
+                    $this->sentNotifications[] = ['notifiable' => $notifiable, 'notification' => $notification];
                 }
             };
 
@@ -274,7 +274,7 @@ describe('SendNotificationJob serialization', function (): void {
                     NotifiableInterface $notifiable,
                     NotificationInterface $notification,
                 ): void {
-                    $this->sentNotifications[] = compact('notifiable', 'notification');
+                    $this->sentNotifications[] = ['notifiable' => $notifiable, 'notification' => $notification];
                 }
             };
 

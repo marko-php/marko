@@ -91,19 +91,19 @@ class IndexCache implements IndexCacheInterface
         $trackedPaths = $this->collectTrackedPaths();
         $composerState = $this->composerStateFingerprint();
 
-        $this->data = compact(
-            'modules',
-            'observers',
-            'plugins',
-            'preferences',
-            'commands',
-            'routes',
-            'configKeys',
-            'templates',
-            'translationKeys',
-            'trackedPaths',
-            'composerState',
-        );
+        $this->data = [
+            'modules' => $modules,
+            'observers' => $observers,
+            'plugins' => $plugins,
+            'preferences' => $preferences,
+            'commands' => $commands,
+            'routes' => $routes,
+            'configKeys' => $configKeys,
+            'templates' => $templates,
+            'translationKeys' => $translationKeys,
+            'trackedPaths' => $trackedPaths,
+            'composerState' => $composerState,
+        ];
 
         $this->save();
     }
