@@ -6,7 +6,7 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Redis\Driver\RedisCacheDriver;
 
 test('it binds CacheInterface to RedisCacheDriver', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -17,7 +17,7 @@ test('it binds CacheInterface to RedisCacheDriver', function (): void {
 });
 
 test('it returns valid module configuration array', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -29,7 +29,7 @@ test('it returns valid module configuration array', function (): void {
 });
 
 test('it has marko module flag in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -42,7 +42,7 @@ test('it has marko module flag in composer.json', function (): void {
 });
 
 test('it has correct PSR-4 autoloading namespace', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -55,7 +55,7 @@ test('it has correct PSR-4 autoloading namespace', function (): void {
 });
 
 test('it requires marko/clock in composer.json', function (): void {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require'])->toHaveKey('marko/clock');
 });

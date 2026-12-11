@@ -7,7 +7,7 @@ use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
 use Marko\Filesystem\Local\Factory\LocalFilesystemFactory;
 
 it('has a valid composer.json with correct package name marko/filesystem-local', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -15,35 +15,35 @@ it('has a valid composer.json with correct package name marko/filesystem-local',
 });
 
 it('has correct description in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('Local filesystem driver for Marko Framework');
 });
 
 it('has type marko-module in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
 it('has MIT license in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
 it('requires marko/filesystem package', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem');
 });
 
 it('has PSR-4 autoloading configured for Marko\\Filesystem\\Local namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -53,13 +53,13 @@ it('has PSR-4 autoloading configured for Marko\\Filesystem\\Local namespace', fu
 });
 
 it('has src directory for source code', function () {
-    $srcPath = dirname(__DIR__) . '/src';
+    $srcPath = __DIR__ . '/../src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
 it('has tests directory for tests', function () {
-    $testsPath = dirname(__DIR__) . '/tests';
+    $testsPath = __DIR__ . '/../tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });

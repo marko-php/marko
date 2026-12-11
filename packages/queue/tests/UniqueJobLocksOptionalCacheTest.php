@@ -10,7 +10,7 @@ use Marko\Queue\UniqueJobLocks;
 describe('marko/cache is optional for marko/queue', function (): void {
     it('lists marko/cache as a suggestion, not a requirement', function (): void {
         $composer = json_decode(
-            (string) file_get_contents(dirname(__DIR__) . '/composer.json'),
+            (string) file_get_contents(__DIR__ . '/../composer.json'),
             true,
             flags: JSON_THROW_ON_ERROR,
         );

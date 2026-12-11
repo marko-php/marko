@@ -82,7 +82,7 @@ function fileLockTestStartWorker(
     string $startAt = '0',
 ): array {
     $autoload = dirname(new ReflectionClass(ClassLoader::class)->getFileName(), 2) . '/autoload.php';
-    $worker = dirname(__DIR__) . '/Fixtures/lock-worker.php';
+    $worker = __DIR__ . '/../Fixtures/lock-worker.php';
 
     $process = proc_open(
         [PHP_BINARY, $worker, $autoload, $path, FILE_LOCK_TEST_SIGNING_KEY, $action, $name, $owner, $startAt],

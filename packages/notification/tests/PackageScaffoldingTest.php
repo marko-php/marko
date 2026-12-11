@@ -7,7 +7,7 @@ use Marko\Notification\NotificationSender;
 
 describe('Package Scaffolding', function (): void {
     it('has marko module flag in composer.json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['extra']['marko']['module'])->toBeTrue()
@@ -15,7 +15,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('has correct PSR-4 autoloading namespace', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Notification\\')
@@ -25,7 +25,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('requires marko/core and marko/config', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/core')
@@ -33,14 +33,14 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('has no hardcoded version in composer.json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer)->not->toHaveKey('version');
     });
 
     it('ships a known-drivers.php file listing marko/notification-database', function (): void {
-        $knownDriversPath = dirname(__DIR__) . '/known-drivers.php';
+        $knownDriversPath = __DIR__ . '/../known-drivers.php';
 
         expect(file_exists($knownDriversPath))->toBeTrue();
 
@@ -52,7 +52,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('binds NotificationSenderInterface to NotificationSender and keeps the concrete binding', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(NotificationSenderInterface::class)
             ->and($module['bindings'][NotificationSenderInterface::class])->toBe(NotificationSender::class)
@@ -61,7 +61,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('returns valid module configuration array with bindings', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module)->toBeArray()
             ->and($module)->toHaveKey('enabled')

@@ -4,7 +4,7 @@ declare(strict_types=1);
 use Marko\Translation\Contracts\TranslatorInterface;
 
 it('has valid composer.json with marko module flag and correct dependencies', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -21,7 +21,7 @@ it('has valid composer.json with marko module flag and correct dependencies', fu
 });
 
 it('has PSR-4 autoloading configured for Marko\Translation namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Translation\\')
@@ -29,7 +29,7 @@ it('has PSR-4 autoloading configured for Marko\Translation namespace', function 
 });
 
 it('has module.php that binds TranslatorInterface to Translator', function () {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -42,7 +42,7 @@ it('has module.php that binds TranslatorInterface to Translator', function () {
 });
 
 it('provides default config file with locale and fallback_locale keys', function () {
-    $configPath = dirname(__DIR__) . '/config/translation.php';
+    $configPath = __DIR__ . '/../config/translation.php';
 
     expect(file_exists($configPath))->toBeTrue();
 
@@ -54,19 +54,19 @@ it('provides default config file with locale and fallback_locale keys', function
 });
 
 it('has src directory for source code', function () {
-    expect(is_dir(dirname(__DIR__) . '/src'))->toBeTrue();
+    expect(is_dir(__DIR__ . '/../src'))->toBeTrue();
 });
 
 it('has tests directory for tests', function () {
-    expect(is_dir(dirname(__DIR__) . '/tests'))->toBeTrue();
+    expect(is_dir(__DIR__ . '/../tests'))->toBeTrue();
 });
 
 it('has config directory for default configuration', function () {
-    expect(is_dir(dirname(__DIR__) . '/config'))->toBeTrue();
+    expect(is_dir(__DIR__ . '/../config'))->toBeTrue();
 });
 
 it('ships a known-drivers.php file listing marko/translation-file', function (): void {
-    $knownDriversPath = dirname(__DIR__) . '/known-drivers.php';
+    $knownDriversPath = __DIR__ . '/../known-drivers.php';
 
     expect(file_exists($knownDriversPath))->toBeTrue();
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 it(
     'has valid module.php for marko/pubsub-redis binding PublisherInterface and SubscriberInterface',
     function (): void {
-        $modulePath = dirname(__DIR__) . '/module.php';
+        $modulePath = __DIR__ . '/../module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
 
@@ -26,7 +26,7 @@ it(
 );
 
 it('has valid composer.json with name marko/pubsub-redis and required dependencies', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -47,7 +47,7 @@ it('has valid composer.json with name marko/pubsub-redis and required dependenci
 });
 
 it('provides default config file with redis connection settings', function (): void {
-    $configPath = dirname(__DIR__) . '/config/pubsub-redis.php';
+    $configPath = __DIR__ . '/../config/pubsub-redis.php';
 
     expect(file_exists($configPath))->toBeTrue();
 

@@ -43,13 +43,13 @@ class CorsTestController
 
 describe('module registration', function (): void {
     it('registers CorsMiddleware as global middleware', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['globalMiddleware'])->toBe([CorsMiddleware::class]);
     });
 
     it('runs before every other module that declares global middleware', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
         $declaring = [];
 
         foreach (glob(dirname(__DIR__, 2) . '/*/module.php') as $manifest) {

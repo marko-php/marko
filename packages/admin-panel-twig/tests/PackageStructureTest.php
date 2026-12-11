@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 describe('marko/admin-panel-twig package', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     test('it ships a composer.json with name marko/admin-panel-twig', function () use ($composerPath): void {
         expect(file_exists($composerPath))->toBeTrue();
@@ -46,13 +46,13 @@ describe('marko/admin-panel-twig package', function (): void {
     });
 
     test('it has a tests directory ready for the Twig LayoutTemplateTest', function (): void {
-        $testsDir = dirname(__DIR__) . '/tests';
+        $testsDir = __DIR__ . '/../tests';
 
         expect(is_dir($testsDir))->toBeTrue();
     });
 
     test('it has a resources/views/ directory ready for template files', function (): void {
-        $viewsDir = dirname(__DIR__) . '/resources/views';
+        $viewsDir = __DIR__ . '/../resources/views';
 
         expect(is_dir($viewsDir))->toBeTrue();
     });

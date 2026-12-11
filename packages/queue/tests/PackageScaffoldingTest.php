@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('Package Scaffolding', function (): void {
     it('queue composer.json exists with correct name', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 
@@ -15,7 +15,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('queue composer.json has proper autoload configuration', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Queue\\')

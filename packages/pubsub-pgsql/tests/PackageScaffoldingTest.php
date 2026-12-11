@@ -5,7 +5,7 @@ declare(strict_types=1);
 it(
     'has valid module.php for marko/pubsub-pgsql binding PublisherInterface and SubscriberInterface',
     function (): void {
-        $modulePath = dirname(__DIR__) . '/module.php';
+        $modulePath = __DIR__ . '/../module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
 
@@ -26,7 +26,7 @@ it(
 );
 
 it('provides default config file with pgsql connection settings', function (): void {
-    $configPath = dirname(__DIR__) . '/config/pubsub-pgsql.php';
+    $configPath = __DIR__ . '/../config/pubsub-pgsql.php';
 
     expect(file_exists($configPath))->toBeTrue();
 
@@ -43,7 +43,7 @@ it('provides default config file with pgsql connection settings', function (): v
 });
 
 it('has valid composer.json with name marko/pubsub-pgsql and required dependencies', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 

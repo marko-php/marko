@@ -35,7 +35,7 @@ function createPubSubRedisContainer(
     $container = new Container();
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($config));
 
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     foreach ($module['bindings'] as $id => $implementation) {
         $container->bind($id, $implementation);
@@ -61,7 +61,7 @@ describe('pubsub-redis module bindings', function (): void {
     });
 
     it('ships tcp as the default pubsub-redis.scheme', function (): void {
-        $config = require dirname(__DIR__) . '/config/pubsub-redis.php';
+        $config = require __DIR__ . '/../config/pubsub-redis.php';
 
         expect($config['scheme'])->toBe('tcp');
     });

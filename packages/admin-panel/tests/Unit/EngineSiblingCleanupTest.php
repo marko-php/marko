@@ -44,7 +44,7 @@ it('the suggest block does not place either engine sibling in require', function
 });
 
 it('PackageStructureTest does not assert on resources/views/ presence', function (): void {
-    $testPath = dirname(__DIR__) . '/Unit/PackageStructureTest.php';
+    $testPath = __DIR__ . '/../Unit/PackageStructureTest.php';
     $content = file_get_contents($testPath);
 
     expect($content)->not->toContain('resources/views');

@@ -37,7 +37,7 @@ describe('PubSubConfig', function (): void {
     });
 
     it('provides default config file with driver and prefix values', function (): void {
-        $configFile = dirname(__DIR__) . '/config/pubsub.php';
+        $configFile = __DIR__ . '/../config/pubsub.php';
 
         expect(file_exists($configFile))->toBeTrue();
 

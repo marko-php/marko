@@ -23,7 +23,7 @@ it('boots an application that has marko/session installed but no session driver 
     ], JSON_PRETTY_PRINT));
 
     // Copy the real (now passive) module.php
-    copy(dirname(__DIR__) . '/module.php', $sessionPath . '/module.php');
+    copy(__DIR__ . '/../module.php', $sessionPath . '/module.php');
 
     $app = new Application(
         vendorPath: $vendorDir,
@@ -45,7 +45,7 @@ it('boots an application that has marko/session installed but no session driver 
 });
 
 it('serves a stateless request with marko/session installed and no driver without a 500', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     // A passive module has no globalMiddleware — so SessionMiddleware never runs on any request
     $globalMiddleware = $module['globalMiddleware'] ?? [];

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+$composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
 it('has a composer.json named marko/log-stream of type marko-module', function () use ($composer): void {
     expect($composer['name'])->toBe('marko/log-stream')

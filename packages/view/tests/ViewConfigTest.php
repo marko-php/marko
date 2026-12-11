@@ -86,31 +86,31 @@ it('ViewConfig throws exception when config key is missing', function (): void {
 })->throws(ConfigNotFoundException::class);
 
 it('does not include an extension default in the shipped view config', function (): void {
-    $config = require dirname(__DIR__) . '/config/view.php';
+    $config = require __DIR__ . '/../config/view.php';
 
     expect(array_key_exists('extension', $config))->toBeFalse();
 });
 
 it('does not include a strict_types default in the shipped view config', function (): void {
-    $config = require dirname(__DIR__) . '/config/view.php';
+    $config = require __DIR__ . '/../config/view.php';
 
     expect(array_key_exists('strict_types', $config))->toBeFalse();
 });
 
 it('keeps cache_directory as a shipped default', function (): void {
-    $config = require dirname(__DIR__) . '/config/view.php';
+    $config = require __DIR__ . '/../config/view.php';
 
     expect(array_key_exists('cache_directory', $config))->toBeTrue();
 });
 
 it('ships a project-relative cache_directory default instead of the world-shared /tmp/views', function (): void {
-    $config = require dirname(__DIR__) . '/config/view.php';
+    $config = require __DIR__ . '/../config/view.php';
 
     expect($config['cache_directory'])->toBe('storage/views');
 });
 
 it('keeps auto_refresh as a shipped default', function (): void {
-    $config = require dirname(__DIR__) . '/config/view.php';
+    $config = require __DIR__ . '/../config/view.php';
 
     expect(array_key_exists('auto_refresh', $config))->toBeTrue();
 });

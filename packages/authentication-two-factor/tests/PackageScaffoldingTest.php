@@ -27,13 +27,13 @@ use Marko\Testing\Fake\FakeUserPersister;
 use Psr\Clock\ClockInterface;
 
 it('requires spomky-labs/otphp at a release without known advisories', function (): void {
-    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require']['spomky-labs/otphp'])->toBe('^11.5.2');
 });
 
 it('has a composer.json for marko/authentication-two-factor as a marko module', function (): void {
-    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['name'])->toBe('marko/authentication-two-factor')
         ->and($composer['type'])->toBe('marko-module')
@@ -49,7 +49,7 @@ it('has a composer.json for marko/authentication-two-factor as a marko module', 
 });
 
 it('ships config with every key TwoFactorConfig reads', function (): void {
-    $defaults = require dirname(__DIR__) . '/config/authentication-two-factor.php';
+    $defaults = require __DIR__ . '/../config/authentication-two-factor.php';
 
     expect($defaults)->toHaveKeys(['issuer', 'setup_route', 'recovery_code_count', 'throttle', 'lockout'])
         ->and($defaults['throttle'])->toHaveKeys(['max_attempts', 'decay_seconds'])
@@ -57,7 +57,7 @@ it('ships config with every key TwoFactorConfig reads', function (): void {
 });
 
 it('binds TotpInterface and TwoFactorManagerInterface to working implementations', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'])->toBe([
         TotpInterface::class => OtphpTotp::class,

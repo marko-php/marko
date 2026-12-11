@@ -12,7 +12,7 @@ use function Marko\Search\Tests\Integration\reservedWordSearchCases;
 
 use Marko\Search\Tests\Integration\ReservedWordSearchTable;
 
-require_once dirname(__DIR__) . '/ReservedWordSearchCases.php';
+require_once __DIR__ . '/../ReservedWordSearchCases.php';
 
 /*
  * DatabaseSearchDriver against a real PostgreSQL server, over a table with reserved-word (key, group, order) and

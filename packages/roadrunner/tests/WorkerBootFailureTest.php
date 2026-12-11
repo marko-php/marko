@@ -63,7 +63,7 @@ function workerBootRunUncached(
             PHP_BINARY,
             '-d', 'zend.exception_ignore_args=' . $ignoreArgs,
             '-d', 'zend.exception_string_param_max_len=15',
-            dirname(__DIR__) . '/worker.php',
+            __DIR__ . '/../worker.php',
         ],
         [
             0 => ['pipe', 'r'],
@@ -126,7 +126,7 @@ describe('worker.php', function (): void {
                 . var_export($failureMessage, true) . '); }];' . "\n",
         );
 
-        $workerScript = dirname(__DIR__) . '/worker.php';
+        $workerScript = __DIR__ . '/../worker.php';
 
         $process = proc_open(
             [PHP_BINARY, $workerScript],

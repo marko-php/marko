@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('Package Scaffolding', function (): void {
     it('has valid module.php for marko/amphp with empty bindings', function (): void {
-        $modulePath = dirname(__DIR__) . '/module.php';
+        $modulePath = __DIR__ . '/../module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
 
@@ -17,7 +17,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('has valid composer.json with name marko/amphp and amphp/amp dependency', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('has a valid composer.json with correct name and namespace', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -20,7 +20,7 @@ it('has a valid composer.json with correct name and namespace', function (): voi
 });
 
 it('declares marko/core and marko/database as required dependencies', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/core')
@@ -33,14 +33,14 @@ it('declares marko/core and marko/database as required dependencies', function (
 });
 
 it('does not hardcode a version key in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->not->toHaveKey('version');
 });
 
 it('does not require any specific database driver package', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     $require = $composer['require'] ?? [];
@@ -50,7 +50,7 @@ it('does not require any specific database driver package', function (): void {
 });
 
 it('has a module.php that loads without error', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -79,7 +79,7 @@ it('appears in the root composer.json require section with self.version', functi
 it(
     'is auto-discovered by PackagingTest via scandir (no list update needed — just a smoke check that the new directory satisfies the .gitattributes assertion)',
     function (): void {
-        $gitattributesPath = dirname(__DIR__) . '/.gitattributes';
+        $gitattributesPath = __DIR__ . '/../.gitattributes';
 
         expect(file_exists($gitattributesPath))->toBeTrue();
 

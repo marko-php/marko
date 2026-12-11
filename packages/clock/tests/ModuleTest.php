@@ -6,7 +6,7 @@ use Marko\Clock\SystemClock;
 use Marko\Core\Container\Container;
 use Psr\Clock\ClockInterface;
 
-$module = require dirname(__DIR__) . '/module.php';
+$module = require __DIR__ . '/../module.php';
 
 it('binds ClockInterface to SystemClock', function () use ($module): void {
     expect($module['bindings'][ClockInterface::class])->toBe(SystemClock::class);

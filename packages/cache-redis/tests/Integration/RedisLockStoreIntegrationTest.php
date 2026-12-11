@@ -137,7 +137,7 @@ describe('RedisLockStore against a real Redis server', function (): void {
 
     it('lets exactly one of several concurrent processes acquire the same lock', function (): void {
         $autoload = dirname(new ReflectionClass(ClassLoader::class)->getFileName(), 2) . '/autoload.php';
-        $worker = dirname(__DIR__) . '/Fixtures/redis-lock-worker.php';
+        $worker = __DIR__ . '/../Fixtures/redis-lock-worker.php';
         $startAt = (string) (microtime(true) + 0.5);
         $processes = [];
 

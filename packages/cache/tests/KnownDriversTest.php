@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('ships a known-drivers.php file listing all three cache drivers', function (): void {
-    $knownDriversPath = dirname(__DIR__) . '/known-drivers.php';
+    $knownDriversPath = __DIR__ . '/../known-drivers.php';
 
     expect(file_exists($knownDriversPath))->toBeTrue();
 
@@ -16,7 +16,7 @@ it('ships a known-drivers.php file listing all three cache drivers', function ()
 });
 
 it('lists marko/cache-file first as the recommended driver', function (): void {
-    $knownDriversPath = dirname(__DIR__) . '/known-drivers.php';
+    $knownDriversPath = __DIR__ . '/../known-drivers.php';
     $drivers = require $knownDriversPath;
 
     $keys = array_keys($drivers);

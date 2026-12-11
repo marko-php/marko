@@ -33,7 +33,7 @@ function createCacheRedisContainer(
 
     $container->bind(RedisConnectionFactoryInterface::class, RedisConnectionFactory::class);
 
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     foreach ($module['bindings'] as $id => $implementation) {
         $container->bind($id, $implementation);
@@ -76,7 +76,7 @@ function cacheRedisConfig(
 
 describe('cache-redis module bindings', function (): void {
     it('ships a cache-redis config file naming a redis connection and a key prefix', function (): void {
-        $config = require dirname(__DIR__) . '/config/cache-redis.php';
+        $config = require __DIR__ . '/../config/cache-redis.php';
 
         expect($config)->toBe([
             'connection' => 'default',

@@ -317,7 +317,7 @@ describe('route discovery cache', function (): void {
     });
 
     it('declares the route and responder contributors in module.php', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['discovery'])->toBe(
             [RouteCacheContributor::class, HttpExceptionResponderCacheContributor::class],

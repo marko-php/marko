@@ -18,7 +18,7 @@ use Marko\Validation\Contracts\FlashedFormStateInterface;
 use Marko\Vite\Vite;
 
 test('module binds ssr transport and registers inertia singletons', function () {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module)->toHaveKey('bindings')
         ->and($module['bindings'])->toHaveKey(SsrTransportInterface::class)
@@ -29,7 +29,7 @@ test('module binds ssr transport and registers inertia singletons', function () 
 });
 
 test('it declares only the formState argument for Inertia', function () {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['singletons'])->toContain(Inertia::class)
         ->and(array_keys($module['arguments'][Inertia::class]))->toBe(['formState']);
@@ -51,7 +51,7 @@ function inertiaModuleContainer(): Container
     $container->instance(Vite::class, new Vite($config, new ProjectPaths(dirname(__DIR__))));
     $container->instance(SsrClient::class, new SsrClient($config, new CurlSsrTransport()));
 
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     foreach ($module['singletons'] as $abstract) {
         $container->singleton($abstract);
@@ -87,14 +87,14 @@ test('module gives Inertia the bound flashed form state reader', function () {
 });
 
 test('module stays minimal and avoids framework defaults', function () {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module)->not->toHaveKey('enabled')
         ->and($module)->not->toHaveKey('sequence');
 });
 
 test('inertia config declares frontend overlay slots', function () {
-    $config = require dirname(__DIR__) . '/config/inertia.php';
+    $config = require __DIR__ . '/../config/inertia.php';
 
     expect($config['version'])->toBeNull()
         ->and($config['assetEntry'])->toBeNull()

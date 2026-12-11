@@ -15,14 +15,14 @@ use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 it('binds SessionInterface to Session when the file session driver is installed', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['singletons'])->toHaveKey(SessionInterface::class)
         ->and($module['singletons'][SessionInterface::class])->toBe(Session::class);
 });
 
 it('registers the session global middleware when the file session driver is installed', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['globalMiddleware'])->toContain(SessionMiddleware::class);
 });
@@ -83,7 +83,7 @@ it('starts a session and sets a session cookie end-to-end with the file driver i
 it(
     'orders the session middleware after page-cache when the file driver and page-cache are both installed',
     function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['sequence'])->toHaveKey('after')
             ->and($module['sequence']['after'])->toContain('marko/page-cache');

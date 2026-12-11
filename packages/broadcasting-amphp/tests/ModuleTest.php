@@ -12,15 +12,15 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('broadcasting-amphp module', function (): void {
     it('binds BroadcasterInterface to AmphpBroadcaster', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][BroadcasterInterface::class])->toBe(AmphpBroadcaster::class)
             ->and($module['singletons'])->toContain(AmphpBroadcastingConfig::class);
     });
 
     it('builds AmphpBroadcastingConfig from the broadcasting-amphp config', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-amphp.php';
 
         $values = [];
         foreach ([...$defaults, 'port' => 9000, 'app_key' => 'secret', 'allowed_origins' => ['https://app.test']] as $key => $value) {
@@ -52,8 +52,8 @@ describe('broadcasting-amphp module', function (): void {
     });
 
     it('binds the idle timeout from broadcasting-amphp.idle_timeout', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-amphp.php';
 
         $values = [];
         foreach ([...$defaults, 'idle_timeout' => 3] as $key => $value) {
@@ -72,9 +72,9 @@ describe('broadcasting-amphp module', function (): void {
         $_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT'] = '7';
 
         try {
-            $withEnv = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+            $withEnv = require __DIR__ . '/../config/broadcasting-amphp.php';
             unset($_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT']);
-            $withoutEnv = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+            $withoutEnv = require __DIR__ . '/../config/broadcasting-amphp.php';
         } finally {
             unset($_ENV['BROADCASTING_AMPHP_IDLE_TIMEOUT']);
         }
@@ -84,8 +84,8 @@ describe('broadcasting-amphp module', function (): void {
     });
 
     it('builds a config with health detail enabled when a health secret is set', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-amphp.php';
 
         $values = [];
         foreach ([...$defaults, 'health_detail' => true, 'health_secret' => 'health-secret'] as $key => $value) {
@@ -102,8 +102,8 @@ describe('broadcasting-amphp module', function (): void {
     });
 
     it('refuses to build a config with health detail enabled and no health secret', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-amphp.php';
 
         $values = [];
         foreach ([...$defaults, 'health_detail' => true] as $key => $value) {
@@ -118,7 +118,7 @@ describe('broadcasting-amphp module', function (): void {
     });
 
     it('ships defaults for every config key', function (): void {
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-amphp.php';
 
         expect(array_keys($defaults))->toBe([
             'host',
@@ -146,13 +146,13 @@ describe('broadcasting-amphp module', function (): void {
     });
 
     it('requires amphp/http-server ^3.4.4', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['require']['amphp/http-server'])->toBe('^3.4.4');
     });
 
     it('has a valid composer.json requiring broadcasting, amphp, pubsub and http-server', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['name'])->toBe('marko/broadcasting-amphp')
             ->and($composer['type'])->toBe('marko-module')

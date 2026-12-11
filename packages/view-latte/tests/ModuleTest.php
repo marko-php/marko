@@ -12,7 +12,7 @@ use Marko\View\ViewInterface;
 
 describe('view-latte module.php', function (): void {
     test('it has a bindings array', function (): void {
-        $modulePath = dirname(__DIR__) . '/module.php';
+        $modulePath = __DIR__ . '/../module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
 
@@ -24,21 +24,21 @@ describe('view-latte module.php', function (): void {
     });
 
     test('it binds ViewInterface to LatteView as a simple class mapping', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(ViewInterface::class)
             ->and($module['bindings'][ViewInterface::class])->toBe(LatteView::class);
     });
 
     test('it binds Latte Engine via a closure that calls LatteEngineFactory', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(Engine::class)
             ->and($module['bindings'][Engine::class])->toBeInstanceOf(Closure::class);
     });
 
     test('the Engine closure resolves the engine via LatteEngineFactory::create()', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         $engine = $this->createStub(Engine::class);
 
@@ -61,7 +61,7 @@ describe('view-latte module.php', function (): void {
     });
 
     test('it binds TemplatePrecompilerInterface to LatteTemplatePrecompiler for view:cache', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(TemplatePrecompilerInterface::class)
             ->and($module['bindings'][TemplatePrecompilerInterface::class])->toBe(LatteTemplatePrecompiler::class);

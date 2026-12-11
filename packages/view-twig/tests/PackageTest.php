@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('marko/view-twig package', function (): void {
     test('it ships a composer.json with name marko/view-twig', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 
@@ -14,7 +14,7 @@ describe('marko/view-twig package', function (): void {
     });
 
     test('it requires marko/view at self.version', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/view')
@@ -22,7 +22,7 @@ describe('marko/view-twig package', function (): void {
     });
 
     test('it requires twig/twig ^3.31.1', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('twig/twig')
@@ -30,7 +30,7 @@ describe('marko/view-twig package', function (): void {
     });
 
     test('it autoloads Marko\\View\\Twig namespace from src/', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\View\\Twig\\')
@@ -38,7 +38,7 @@ describe('marko/view-twig package', function (): void {
     });
 
     test('it autoloads Marko\\View\\Twig\\Tests namespace from tests/', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload-dev']['psr-4'])->toHaveKey('Marko\\View\\Twig\\Tests\\')
@@ -46,7 +46,7 @@ describe('marko/view-twig package', function (): void {
     });
 
     test('it marks the package as a Marko module via extra.marko.module', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['extra']['marko']['module'])->toBeTrue();

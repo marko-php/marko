@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$binMarkoPath = dirname(__DIR__) . '/bin/marko';
+$binMarkoPath = __DIR__ . '/../bin/marko';
 
 it('has PHP shebang line for direct execution', function () use ($binMarkoPath) {
     $content = file_get_contents($binMarkoPath);

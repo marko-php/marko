@@ -55,7 +55,7 @@ describe('QueueConfig', function (): void {
     });
 
     it('ships a default timeout below the default retry_after', function (): void {
-        $defaults = require dirname(__DIR__) . '/config/queue.php';
+        $defaults = require __DIR__ . '/../config/queue.php';
 
         expect($defaults['timeout'])->toBe(60)
             ->and($defaults['timeout'])->toBeLessThan($defaults['retry_after']);
@@ -68,7 +68,7 @@ describe('QueueConfig', function (): void {
     });
 
     it('ships a restart_signal path relative to the project root', function (): void {
-        $defaults = require dirname(__DIR__) . '/config/queue.php';
+        $defaults = require __DIR__ . '/../config/queue.php';
 
         expect($defaults['restart_signal'])->toBe('storage/queue/restart');
     });
@@ -80,7 +80,7 @@ describe('QueueConfig', function (): void {
     });
 
     it('ships the file restart signal driver as the default', function (): void {
-        $defaults = require dirname(__DIR__) . '/config/queue.php';
+        $defaults = require __DIR__ . '/../config/queue.php';
 
         expect($defaults['restart_signal_driver'])->toBe('file');
     });
@@ -251,14 +251,14 @@ describe('QueueConfig', function (): void {
     ]);
 
     it('ships an empty queues map in config/queue.php', function (): void {
-        $config = require dirname(__DIR__) . '/config/queue.php';
+        $config = require __DIR__ . '/../config/queue.php';
 
         expect($config)->toHaveKey('queues')
             ->and($config['queues'])->toBe([]);
     });
 
     it('ships a null backoff in config/queue.php', function (): void {
-        $config = require dirname(__DIR__) . '/config/queue.php';
+        $config = require __DIR__ . '/../config/queue.php';
 
         expect($config)->toHaveKey('backoff')
             ->and($config['backoff'])->toBeNull();

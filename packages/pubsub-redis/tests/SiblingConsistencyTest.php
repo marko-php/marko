@@ -150,7 +150,7 @@ it('uses consistent class modifiers across siblings', function (): void {
 it('uses consistent exception message format across drivers', function (): void {
     // Both drivers should throw PubSubException with consistent format when publish fails
     // Format: "Failed to publish to {Driver} channel '{name}'"
-    $redisSource = file_get_contents(dirname(__DIR__) . '/src/Driver/RedisPublisher.php');
+    $redisSource = file_get_contents(__DIR__ . '/../src/Driver/RedisPublisher.php');
     $pgSource = file_get_contents(
         dirname(__DIR__, 2) . '/pubsub-pgsql/src/Driver/PgSqlPublisher.php',
     );
@@ -169,6 +169,6 @@ it('uses consistent exception message format across drivers', function (): void 
     expect($pgSubscriberSource)->toContain('PubSubException');
 
     // RedisSubscriber should not use RuntimeException either
-    $redisSubscriberSource = file_get_contents(dirname(__DIR__) . '/src/Driver/RedisSubscriber.php');
+    $redisSubscriberSource = file_get_contents(__DIR__ . '/../src/Driver/RedisSubscriber.php');
     expect($redisSubscriberSource)->not->toContain('RuntimeException');
 });

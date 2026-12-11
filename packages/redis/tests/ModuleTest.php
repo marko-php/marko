@@ -12,7 +12,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('redis module', function (): void {
     it('binds RedisConnectionFactoryInterface to RedisConnectionFactory as a singleton', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
         $container = new Container();
         $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository());
 
@@ -31,7 +31,7 @@ describe('redis module', function (): void {
     });
 
     it('ships a default connection read from the REDIS_* environment variables', function (): void {
-        $config = require dirname(__DIR__) . '/config/redis.php';
+        $config = require __DIR__ . '/../config/redis.php';
 
         expect($config['connections'])->toHaveKey('default')
             ->and($config['connections']['default'])->toHaveKeys(['host', 'port', 'password', 'database', 'scheme'])
@@ -41,7 +41,7 @@ describe('redis module', function (): void {
     });
 
     it('declares itself a marko module autoloading Marko\\Redis from src/', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['name'])->toBe('marko/redis')
             ->and($composer['extra']['marko']['module'])->toBeTrue()

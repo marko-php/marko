@@ -11,14 +11,14 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('broadcasting-pusher module', function (): void {
     it('binds BroadcasterInterface to PusherBroadcaster', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][BroadcasterInterface::class])->toBe(PusherBroadcaster::class);
     });
 
     it('builds PusherConfig from config/broadcasting-pusher.php values', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-pusher.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-pusher.php';
 
         $values = [];
         foreach ([...$defaults, 'app_id' => '42', 'key' => 'app-key', 'secret' => 'app-secret', 'host' => 'reverb.test', 'port' => 8080, 'scheme' => 'http'] as $key => $value) {
@@ -46,7 +46,7 @@ describe('broadcasting-pusher module', function (): void {
     });
 
     it('has a valid composer.json requiring the broadcasting, http and config packages', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['name'])->toBe('marko/broadcasting-pusher')
             ->and($composer['type'])->toBe('marko-module')

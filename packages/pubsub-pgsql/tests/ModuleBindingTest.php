@@ -36,7 +36,7 @@ function createPubSubPgSqlContainer(
     $container = new Container();
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($config));
 
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     foreach ($module['bindings'] as $id => $implementation) {
         $container->bind($id, $implementation);

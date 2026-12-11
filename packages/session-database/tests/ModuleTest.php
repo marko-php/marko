@@ -9,7 +9,7 @@ use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 
 test('it binds SessionHandlerInterface to DatabaseSessionHandler', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -20,7 +20,7 @@ test('it binds SessionHandlerInterface to DatabaseSessionHandler', function (): 
 });
 
 test('it returns valid module configuration array', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -32,7 +32,7 @@ test('it returns valid module configuration array', function (): void {
 });
 
 test('it has marko module flag in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -45,7 +45,7 @@ test('it has marko module flag in composer.json', function (): void {
 });
 
 test('it has correct PSR-4 autoloading namespace', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -55,14 +55,14 @@ test('it has correct PSR-4 autoloading namespace', function (): void {
 });
 
 it('binds SessionInterface to Session when the database session driver is installed', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['singletons'])->toHaveKey(SessionInterface::class)
         ->and($module['singletons'][SessionInterface::class])->toBe(Session::class);
 });
 
 it('registers the session global middleware when the database session driver is installed', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['globalMiddleware'])->toContain(SessionMiddleware::class);
 });

@@ -51,7 +51,7 @@ function createRabbitmqContainer(
 
     $modules = [
         require dirname(__DIR__, 2) . '/queue/module.php',
-        require dirname(__DIR__) . '/module.php',
+        require __DIR__ . '/../module.php',
     ];
 
     $registry = new BindingRegistry($container);
@@ -72,7 +72,7 @@ function createRabbitmqContainer(
 
 describe('queue-rabbitmq module bindings', function (): void {
     it('ships a queue-rabbitmq config file with connection and exchange defaults', function (): void {
-        $config = require dirname(__DIR__) . '/config/queue-rabbitmq.php';
+        $config = require __DIR__ . '/../config/queue-rabbitmq.php';
 
         expect($config)->toHaveKeys(['host', 'port', 'user', 'password', 'vhost', 'tls', 'exchange'])
             ->and($config['port'])->toBeInt()

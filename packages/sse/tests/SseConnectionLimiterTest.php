@@ -116,7 +116,7 @@ describe('SseConnectionLimiter', function (): void {
     });
 
     it('declares the maxConnections and retryAfter arguments for SseConnectionLimiter', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->not->toHaveKey(SseConnectionLimiter::class)
             ->and($module['arguments'][SseConnectionLimiter::class])->toHaveKeys(['maxConnections', 'retryAfter'])
@@ -124,7 +124,7 @@ describe('SseConnectionLimiter', function (): void {
     });
 
     it('builds SseConnectionLimiter with no connection cap when none is configured', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         $container = new Container();
         $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
@@ -141,8 +141,8 @@ describe('SseConnectionLimiter', function (): void {
     });
 
     it('is built from config/sse.php by the module binding', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/sse.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/sse.php';
 
         $container = new Container();
         $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([

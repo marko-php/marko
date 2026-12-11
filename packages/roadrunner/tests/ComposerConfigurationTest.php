@@ -6,7 +6,7 @@ namespace Marko\Roadrunner\Tests;
 
 describe('Roadrunner Package Composer Configuration', function (): void {
     it('exposes a composer package named marko slash roadrunner', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 
@@ -17,14 +17,14 @@ describe('Roadrunner Package Composer Configuration', function (): void {
     });
 
     it('declares no version key in composer json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer)->not->toHaveKey('version');
     });
 
     it('declares marko interdependencies using self dot version', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/core')
@@ -36,14 +36,14 @@ describe('Roadrunner Package Composer Configuration', function (): void {
     });
 
     it('registers the package as a marko module in composer extra', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['extra']['marko']['module'])->toBeTrue();
     });
 
     it('autoloads the package namespace from the src directory', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Roadrunner\\')

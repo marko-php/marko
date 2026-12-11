@@ -19,7 +19,7 @@ function cacheModuleContainer(): Container
     $container->instance(ClockInterface::class, new FakeClock());
     // marko/core's default binding
     $container->bind(SleeperInterface::class, UsleepSleeper::class);
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     foreach ($module['bindings'] as $id => $implementation) {
         $container->bind($id, $implementation);
@@ -37,7 +37,7 @@ describe('cache module bindings', function (): void {
     });
 
     it('leaves the block() sleeper binding to marko/core', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->not->toHaveKey(SleeperInterface::class);
     });

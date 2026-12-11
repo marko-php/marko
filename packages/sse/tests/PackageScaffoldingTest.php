@@ -6,7 +6,7 @@ use Marko\Core\Exceptions\MarkoException;
 use Marko\Sse\Exceptions\SseException;
 
 it('has a valid composer.json with name marko/sse', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -17,7 +17,7 @@ it('has a valid composer.json with name marko/sse', function (): void {
 });
 
 it('has composer.json with type marko-module and extra.marko.module true', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module')
@@ -25,7 +25,7 @@ it('has composer.json with type marko-module and extra.marko.module true', funct
 });
 
 it('has PSR-4 autoloading configured for Marko\Sse namespace', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Sse\\')
@@ -33,7 +33,7 @@ it('has PSR-4 autoloading configured for Marko\Sse namespace', function (): void
 });
 
 it('requires marko/core and marko/routing as dependencies', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/core')
@@ -41,7 +41,7 @@ it('requires marko/core and marko/routing as dependencies', function (): void {
 });
 
 it('has a module.php that returns array with bindings key', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -52,7 +52,7 @@ it('has a module.php that returns array with bindings key', function (): void {
 });
 
 it('has SseException extending MarkoException', function (): void {
-    $exceptionPath = dirname(__DIR__) . '/src/Exceptions/SseException.php';
+    $exceptionPath = __DIR__ . '/../src/Exceptions/SseException.php';
 
     expect(file_exists($exceptionPath))->toBeTrue();
 

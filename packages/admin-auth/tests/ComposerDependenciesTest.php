@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('AdminAuth Package Composer Dependencies', function (): void {
     it('has valid composer.json with admin, auth, and database dependencies', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 
@@ -25,21 +25,21 @@ describe('AdminAuth Package Composer Dependencies', function (): void {
     });
 
     it('requires marko/routing in composer.json', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['require'])->toHaveKey('marko/routing')
             ->and($composer['require']['marko/routing'])->toBe('self.version');
     });
 
     it('has no path repositories (uses self.version for Packagist publishing)', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer)->not->toHaveKey('repositories');
     });
 
     it('does not depend on any specific database driver', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -48,7 +48,7 @@ describe('AdminAuth Package Composer Dependencies', function (): void {
     });
 
     it('has correct autoload namespace', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         $composer = json_decode(file_get_contents($composerPath), true);
 
@@ -57,7 +57,7 @@ describe('AdminAuth Package Composer Dependencies', function (): void {
     });
 
     it('has marko module type', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         $composer = json_decode(file_get_contents($composerPath), true);
 

@@ -11,14 +11,14 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('broadcasting-mercure module', function (): void {
     it('binds BroadcasterInterface to MercureBroadcaster', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][BroadcasterInterface::class])->toBe(MercureBroadcaster::class);
     });
 
     it('builds MercureConfig from config/broadcasting-mercure.php values', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
-        $defaults = require dirname(__DIR__) . '/config/broadcasting-mercure.php';
+        $module = require __DIR__ . '/../module.php';
+        $defaults = require __DIR__ . '/../config/broadcasting-mercure.php';
 
         $values = [];
         foreach ([...$defaults, 'hub_url' => 'http://caddy/.well-known/mercure', 'topic_prefix' => 'https://example.com/'] as $key => $value) {
@@ -39,7 +39,7 @@ describe('broadcasting-mercure module', function (): void {
     });
 
     it('has a valid composer.json requiring the broadcasting, http and config packages', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['name'])->toBe('marko/broadcasting-mercure')
             ->and($composer['type'])->toBe('marko-module')

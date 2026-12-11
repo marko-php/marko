@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 it('ships a known-engines.php file in marko/view', function () {
-    $path = dirname(__DIR__) . '/known-engines.php';
+    $path = __DIR__ . '/../known-engines.php';
 
     expect(file_exists($path))->toBeTrue();
 });
 
 it('registers twig with extension .twig and driver marko/view-twig', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect($engines)->toHaveKey('twig')
         ->and($engines['twig']['extension'])->toBe('.twig')
@@ -17,7 +17,7 @@ it('registers twig with extension .twig and driver marko/view-twig', function ()
 });
 
 it('registers latte with extension .latte and driver marko/view-latte', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect($engines)->toHaveKey('latte')
         ->and($engines['latte']['extension'])->toBe('.latte')
@@ -25,13 +25,13 @@ it('registers latte with extension .latte and driver marko/view-latte', function
 });
 
 it('lists twig first as the recommended engine', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect(array_key_first($engines))->toBe('twig');
 });
 
 it('returns an array keyed by short engine name with extension, driver, and description fields', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect($engines)->toBeArray();
 
@@ -46,19 +46,19 @@ it('returns an array keyed by short engine name with extension, driver, and desc
 });
 
 it('includes a human-readable description for twig', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect($engines['twig']['description'])->toContain('Twig');
 });
 
 it('includes a human-readable description for latte', function () {
-    $engines = require dirname(__DIR__) . '/known-engines.php';
+    $engines = require __DIR__ . '/../known-engines.php';
 
     expect($engines['latte']['description'])->toContain('Latte');
 });
 
 it('uses declare strict_types', function () {
-    $contents = file_get_contents(dirname(__DIR__) . '/known-engines.php');
+    $contents = file_get_contents(__DIR__ . '/../known-engines.php');
 
     expect($contents)->toContain('declare(strict_types=1)');
 });

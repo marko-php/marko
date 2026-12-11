@@ -12,7 +12,7 @@ use Marko\Translation\Contracts\TranslatorInterface;
 use Marko\Translation\Translator;
 
 it('binds TranslatorInterface to Translator as a class binding', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'][TranslatorInterface::class])->toBe(Translator::class);
 });

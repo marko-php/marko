@@ -12,7 +12,7 @@ use Twig\Environment;
 
 describe('view-twig module.php', function (): void {
     test('it has a bindings array', function (): void {
-        $modulePath = dirname(__DIR__) . '/module.php';
+        $modulePath = __DIR__ . '/../module.php';
 
         expect(file_exists($modulePath))->toBeTrue();
 
@@ -24,21 +24,21 @@ describe('view-twig module.php', function (): void {
     });
 
     test('it binds ViewInterface to TwigView as a simple class mapping', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(ViewInterface::class)
             ->and($module['bindings'][ViewInterface::class])->toBe(TwigView::class);
     });
 
     test('it binds Twig Environment via a closure that calls TwigEngineFactory', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(Environment::class)
             ->and($module['bindings'][Environment::class])->toBeInstanceOf(Closure::class);
     });
 
     test('the Environment closure resolves the engine via TwigEngineFactory::create()', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         $engine = $this->createStub(Environment::class);
 
@@ -61,7 +61,7 @@ describe('view-twig module.php', function (): void {
     });
 
     test('it binds TemplatePrecompilerInterface to TwigTemplatePrecompiler for view:cache', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(TemplatePrecompilerInterface::class)
             ->and($module['bindings'][TemplatePrecompilerInterface::class])->toBe(TwigTemplatePrecompiler::class);

@@ -52,7 +52,7 @@ function queueDatabaseModuleContainer(
     ]));
 
     $queueModule = require dirname(__DIR__, 2) . '/queue/module.php';
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     $registry = new BindingRegistry($container);
 
@@ -70,7 +70,7 @@ function queueDatabaseModuleContainer(
 }
 
 test('module.php exists with correct structure', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue('module.php should exist');
 
@@ -82,13 +82,13 @@ test('module.php exists with correct structure', function (): void {
 });
 
 test('it binds QueueInterface to DatabaseQueue as a class binding', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'][QueueInterface::class])->toBe(DatabaseQueue::class);
 });
 
 test('it declares the defaultQueue, retryAfter and queueRetryAfters arguments for DatabaseQueue', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['arguments'])->toHaveKey(DatabaseQueue::class)
         ->and(array_keys($module['arguments'][DatabaseQueue::class]))
@@ -146,7 +146,7 @@ test('module.php writes queue timestamps in the container database timezone', fu
 });
 
 test('module.php binds FailedJobRepositoryInterface', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $module = require $modulePath;
 
     expect($module['bindings'])->toHaveKey(FailedJobRepositoryInterface::class)

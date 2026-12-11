@@ -104,7 +104,7 @@ describe('RestartSignalFactory', function (): void {
     });
 
     it('is what module.php resolves RestartSignalInterface through', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
         $container = createRestartSignalContainer('cache');
 
         expect($module['bindings'][RestartSignalInterface::class]($container))

@@ -21,7 +21,7 @@ it('has Pest.php config file in each package test directory', function (): void 
 });
 
 it('has valid module.php for marko/pubsub with empty bindings', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -34,7 +34,7 @@ it('has valid module.php for marko/pubsub with empty bindings', function (): voi
 });
 
 it('has valid composer.json with name marko/pubsub and required fields', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 

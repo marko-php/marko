@@ -51,7 +51,7 @@ describe('queue-redis module', function (): void {
     });
 
     it('ships connection, prefix and block_for config defaults', function (): void {
-        $config = require dirname(__DIR__) . '/config/queue-redis.php';
+        $config = require __DIR__ . '/../config/queue-redis.php';
 
         expect($config)->toBe([
             'connection' => 'default',
@@ -61,7 +61,7 @@ describe('queue-redis module', function (): void {
     });
 
     it('declares itself a marko module autoloading Marko\\Queue\\Redis from src/', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['name'])->toBe('marko/queue-redis')
             ->and($composer['type'])->toBe('marko-module')

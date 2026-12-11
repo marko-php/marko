@@ -9,7 +9,7 @@ use Marko\Layout\LayoutProcessorInterface;
 use Marko\Layout\LayoutResolver;
 
 it('has a valid composer.json with correct name, dependencies, and autoload', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toBeArray()
@@ -21,7 +21,7 @@ it('has a valid composer.json with correct name, dependencies, and autoload', fu
 });
 
 it('has a module.php that returns a valid module configuration array', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -31,44 +31,44 @@ it('has a module.php that returns a valid module configuration array', function 
 });
 
 it('binds HandleResolver as a singleton in module.php', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['singletons'])->toHaveKey(HandleResolver::class);
 });
 
 it('binds LayoutResolver as a singleton in module.php', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['singletons'])->toHaveKey(LayoutResolver::class);
 });
 
 it('binds LayoutProcessorInterface to LayoutProcessor in module.php', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'])->toHaveKey(LayoutProcessorInterface::class)
         ->and($module['bindings'][LayoutProcessorInterface::class])->toBe(LayoutProcessor::class);
 });
 
 it('binds ComponentCollectorInterface to DiscoveringComponentCollector in module.php', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'])->toHaveKey(ComponentCollectorInterface::class)
         ->and($module['bindings'][ComponentCollectorInterface::class])->toBe(DiscoveringComponentCollector::class);
 });
 
 it('ships no config file, since layouts and components are discovered from attributes', function (): void {
-    expect(is_dir(dirname(__DIR__) . '/config'))->toBeFalse();
+    expect(is_dir(__DIR__ . '/../config'))->toBeFalse();
 });
 
 it('module.php declares LayoutMiddleware as globalMiddleware', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['globalMiddleware'] ?? [])
         ->toContain('Marko\\Layout\\Middleware\\LayoutMiddleware');
 });
 
 it('module.php declares marko/session as a soft after dependency', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['sequence']['after'] ?? [])->toContain('marko/session');
 });

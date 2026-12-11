@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('marko/view-latte package', function (): void {
     test('composer.json exists with correct namespace', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 
@@ -15,14 +15,14 @@ describe('marko/view-latte package', function (): void {
     });
 
     test('composer.json requires marko/view', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/view');
     });
 
     test('composer.json requires latte/latte', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('latte/latte')

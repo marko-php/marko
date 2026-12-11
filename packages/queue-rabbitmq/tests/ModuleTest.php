@@ -8,7 +8,7 @@ use Marko\Queue\Rabbitmq\RabbitmqFailedJobRepository;
 use Marko\Queue\Rabbitmq\RabbitmqQueue;
 
 test('it binds QueueInterface to RabbitmqQueue as a class binding', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -19,7 +19,7 @@ test('it binds QueueInterface to RabbitmqQueue as a class binding', function ():
 });
 
 test('it declares only the defaultQueue argument for RabbitmqQueue', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['arguments'])->toHaveKey(RabbitmqQueue::class)
         ->and(array_keys($module['arguments'][RabbitmqQueue::class]))->toBe(['defaultQueue'])
@@ -27,7 +27,7 @@ test('it declares only the defaultQueue argument for RabbitmqQueue', function ()
 });
 
 test('it binds FailedJobRepositoryInterface to RabbitmqFailedJobRepository', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $module = require $modulePath;
 
     expect($module['bindings'])->toHaveKey(FailedJobRepositoryInterface::class)
@@ -37,7 +37,7 @@ test('it binds FailedJobRepositoryInterface to RabbitmqFailedJobRepository', fun
 });
 
 test('it returns valid module configuration array', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -49,7 +49,7 @@ test('it returns valid module configuration array', function (): void {
 });
 
 test('it has marko module flag in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -62,13 +62,13 @@ test('it has marko module flag in composer.json', function (): void {
 });
 
 test('it requires php-amqplib 3.7 or later', function (): void {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require']['php-amqplib/php-amqplib'])->toBe('^3.7');
 });
 
 test('it conflicts with phpseclib/phpseclib releases that have known advisories', function (): void {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['conflict']['phpseclib/phpseclib'])->toBe('<3.0.59 || >=4.0 <4.0.4');
 });

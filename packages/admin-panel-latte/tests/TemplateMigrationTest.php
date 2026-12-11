@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('all 5 .latte template files exist in packages/admin-panel-latte/resources/views/', function (): void {
-    $viewsPath = dirname(__DIR__) . '/resources/views';
+    $viewsPath = __DIR__ . '/../resources/views';
 
     expect(file_exists($viewsPath . '/auth/login.latte'))->toBeTrue('auth/login.latte should exist')
         ->and(file_exists($viewsPath . '/layout/base.latte'))->toBeTrue('layout/base.latte should exist')
@@ -22,7 +22,7 @@ it('no .latte files remain in packages/admin-panel/resources/views/', function (
 });
 
 it('LayoutTemplateTest.php exists in packages/admin-panel-latte/tests/', function (): void {
-    $testPath = dirname(__DIR__) . '/tests/LayoutTemplateTest.php';
+    $testPath = __DIR__ . '/../tests/LayoutTemplateTest.php';
 
     expect(file_exists($testPath))->toBeTrue('LayoutTemplateTest.php should exist in admin-panel-latte/tests/');
 });
@@ -36,7 +36,7 @@ it('LayoutTemplateTest.php has been removed from packages/admin-panel/tests/Unit
 });
 
 it('the moved Pest file uses dirname(__DIR__) for $viewsPath (one level up)', function (): void {
-    $testPath = dirname(__DIR__) . '/tests/LayoutTemplateTest.php';
+    $testPath = __DIR__ . '/../tests/LayoutTemplateTest.php';
 
     expect(file_exists($testPath))->toBeTrue();
 
@@ -47,7 +47,7 @@ it('the moved Pest file uses dirname(__DIR__) for $viewsPath (one level up)', fu
 });
 
 it('the .gitkeep file in resources/views/ is removed once real templates land', function (): void {
-    $gitkeepPath = dirname(__DIR__) . '/resources/views/.gitkeep';
+    $gitkeepPath = __DIR__ . '/../resources/views/.gitkeep';
 
     expect(file_exists($gitkeepPath))->toBeFalse('.gitkeep should be removed once real templates are present');
 });

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('has a valid composer.json with correct package name marko/session-file', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -11,35 +11,35 @@ it('has a valid composer.json with correct package name marko/session-file', fun
 });
 
 it('has correct description in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('File-based session driver for Marko Framework');
 });
 
 it('has type marko-module in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
 it('has MIT license in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
 it('requires marko/session package', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/session');
 });
 
 it('has PSR-4 autoloading configured for Marko\\Session\\File namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -49,7 +49,7 @@ it('has PSR-4 autoloading configured for Marko\\Session\\File namespace', functi
 });
 
 it('has module.php with enabled set to true', function () {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -59,7 +59,7 @@ it('has module.php with enabled set to true', function () {
 });
 
 it('has module.php with bindings array', function () {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $config = require $modulePath;
 
     expect($config)->toHaveKey('bindings')
@@ -67,13 +67,13 @@ it('has module.php with bindings array', function () {
 });
 
 it('has src directory for source code', function () {
-    $srcPath = dirname(__DIR__) . '/src';
+    $srcPath = __DIR__ . '/../src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
 it('has tests directory for tests', function () {
-    $testsPath = dirname(__DIR__) . '/tests';
+    $testsPath = __DIR__ . '/../tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });

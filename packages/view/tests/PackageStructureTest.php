@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('composer.json exists with correct namespace', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -12,7 +12,7 @@ it('composer.json exists with correct namespace', function (): void {
 });
 
 it('composer.json has marko/core dependency', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('require')

@@ -6,7 +6,7 @@ use Marko\PageCache\Contracts\PageCacheInterface;
 use Marko\PageCache\File\Driver\FilePageCacheDriver;
 
 it('has marko module flag in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('extra')
@@ -16,7 +16,7 @@ it('has marko module flag in composer.json', function (): void {
 });
 
 it('declares correct PSR-4 autoloading namespace Marko\PageCache\File\\', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -26,7 +26,7 @@ it('declares correct PSR-4 autoloading namespace Marko\PageCache\File\\', functi
 });
 
 it('depends on marko/page-cache', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('require')
@@ -35,7 +35,7 @@ it('depends on marko/page-cache', function (): void {
 });
 
 it('depends on marko/clock', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/clock')
@@ -43,7 +43,7 @@ it('depends on marko/clock', function (): void {
 });
 
 it('binds PageCacheInterface to FilePageCacheDriver in module.php', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('creates packages/page-cache-entity with a valid composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -14,7 +14,7 @@ it('creates packages/page-cache-entity with a valid composer.json', function ():
 });
 
 it('declares marko/page-cache-entity as the package name', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('name')
@@ -22,7 +22,7 @@ it('declares marko/page-cache-entity as the package name', function (): void {
 });
 
 it('declares the marko-module type and the extra.marko.module flag', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('type')
@@ -34,7 +34,7 @@ it('declares the marko-module type and the extra.marko.module flag', function ()
 });
 
 it('requires marko/page-cache and marko/database with self.version constraints', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('require')
@@ -45,7 +45,7 @@ it('requires marko/page-cache and marko/database with self.version constraints',
 });
 
 it('registers PSR-4 autoload for Marko PageCache Entity namespace pointing at src', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -55,7 +55,7 @@ it('registers PSR-4 autoload for Marko PageCache Entity namespace pointing at sr
 });
 
 it('ships a module.php returning an array', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 

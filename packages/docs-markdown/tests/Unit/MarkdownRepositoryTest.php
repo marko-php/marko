@@ -11,14 +11,14 @@ it('has MarkdownRepository with listAllPages and getRawMarkdown id methods', fun
 });
 
 it('exposes absolute path to docs root via a dedicated accessor', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     expect($repo->getDocsPath())->toBe($docsPath);
 });
 
 it('reads markdown for a legitimate page id', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     $content = $repo->getRawMarkdown('getting-started/installation');
@@ -27,7 +27,7 @@ it('reads markdown for a legitimate page id', function (): void {
 });
 
 it('throws DocsMarkdownException for an id containing path-traversal segments', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root so traversal resolves to a real path
@@ -46,7 +46,7 @@ it('throws DocsMarkdownException for an id containing path-traversal segments', 
 });
 
 it('does not read a .md file outside the docs directory via a traversal id', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root to confirm traversal is blocked
@@ -71,7 +71,7 @@ it('does not read a .md file outside the docs directory via a traversal id', fun
 });
 
 it('still throws pageNotFound for a clean id that does not exist', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     expect(fn () => $repo->getRawMarkdown('nonexistent-page'))
@@ -79,7 +79,7 @@ it('still throws pageNotFound for a clean id that does not exist', function (): 
 });
 
 it('populates message, context, and suggestion on the traversal exception', function (): void {
-    $docsPath = dirname(__DIR__) . '/Fixtures/docs';
+    $docsPath = __DIR__ . '/../Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root so traversal resolves to a real path

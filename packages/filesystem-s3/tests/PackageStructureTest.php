@@ -9,7 +9,7 @@ use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\S3\Factory\S3FilesystemFactory;
 
 it('has valid composer.json with correct package name marko/filesystem-s3', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -17,28 +17,28 @@ it('has valid composer.json with correct package name marko/filesystem-s3', func
 });
 
 it('has correct description in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('S3 filesystem driver for Marko Framework');
 });
 
 it('has type marko-module in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
 it('has MIT license in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
 it('requires aws/aws-sdk-php ^3.371.4', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem')
@@ -47,7 +47,7 @@ it('requires aws/aws-sdk-php ^3.371.4', function () {
 });
 
 it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -57,20 +57,20 @@ it('has PSR-4 autoloading configured for Marko\\Filesystem\\S3 namespace', funct
 });
 
 it('has extra.marko.module set to true', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['extra']['marko']['module'])->toBeTrue();
 });
 
 it('has src directory for source code', function () {
-    $srcPath = dirname(__DIR__) . '/src';
+    $srcPath = __DIR__ . '/../src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
 it('has tests directory for tests', function () {
-    $testsPath = dirname(__DIR__) . '/tests';
+    $testsPath = __DIR__ . '/../tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });
@@ -157,7 +157,7 @@ it('passes optional config values to S3Config', function () {
 });
 
 it('conflicts with symfony/filesystem releases that have known advisories', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['conflict']['symfony/filesystem'])
         ->toBe('<5.4.56 || >=6.0 <6.4.50 || >=7.0 <7.4.23 || >=8.0 <8.1.11');

@@ -6,7 +6,7 @@ use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
 
 describe('Package Scaffolding', function (): void {
     it('has marko module flag in composer.json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['extra']['marko']['module'])->toBeTrue()
@@ -14,7 +14,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('has correct PSR-4 autoloading namespace', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Notification\\Database\\')
@@ -24,7 +24,7 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('requires marko/notification and marko/database', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/notification')
@@ -32,14 +32,14 @@ describe('Package Scaffolding', function (): void {
     });
 
     it('has no hardcoded version in composer.json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer)->not->toHaveKey('version');
     });
 
     it('binds NotificationRepositoryInterface to DatabaseNotificationRepository', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module)->toBeArray()
             ->and($module['enabled'])->toBeTrue()

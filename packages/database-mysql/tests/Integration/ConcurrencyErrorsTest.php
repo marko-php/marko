@@ -36,7 +36,7 @@ function mysqlStartContender(
     string $second,
 ): array {
     $process = proc_open(
-        [PHP_BINARY, dirname(__DIR__) . '/Fixtures/Concurrency/deadlock-contender.php', $first, $second],
+        [PHP_BINARY, __DIR__ . '/../Fixtures/Concurrency/deadlock-contender.php', $first, $second],
         [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
     );

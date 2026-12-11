@@ -57,7 +57,7 @@ function pgsqlRunDeadlock(
     $process = proc_open(
         [
             PHP_BINARY,
-            dirname(__DIR__) . '/Fixtures/Concurrency/deadlock-contender.php',
+            __DIR__ . '/../Fixtures/Concurrency/deadlock-contender.php',
             'UPDATE concurrency_items SET n = n + 1 WHERE id = 2',
             'UPDATE concurrency_items SET n = n + 1 WHERE id = 1',
         ],

@@ -6,7 +6,7 @@ use Marko\Validation\Contracts\RecordLookupInterface;
 use Marko\Validation\Database\EntityRecordLookup;
 
 it('binds RecordLookupInterface to EntityRecordLookup', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module)->toBe([
         'bindings' => [
@@ -16,7 +16,7 @@ it('binds RecordLookupInterface to EntityRecordLookup', function (): void {
 });
 
 it('is a marko module named marko/validation-database that requires validation and database', function (): void {
-    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['name'])->toBe('marko/validation-database')
         ->and($composer['type'])->toBe('marko-module')

@@ -9,7 +9,7 @@ use Marko\Queue\Sync\NullFailedJobRepository;
 use Marko\Queue\Sync\SyncQueue;
 
 test('module.php exists with correct structure', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue('module.php should exist');
 
@@ -21,7 +21,7 @@ test('module.php exists with correct structure', function (): void {
 });
 
 test('module.php binds QueueInterface directly to SyncQueue without a factory', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $module = require $modulePath;
 
     expect($module['bindings'])->toHaveKey(QueueInterface::class);
@@ -29,7 +29,7 @@ test('module.php binds QueueInterface directly to SyncQueue without a factory', 
 });
 
 test('module.php binds FailedJobRepositoryInterface', function (): void {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $module = require $modulePath;
 
     expect($module['bindings'])->toHaveKey(FailedJobRepositoryInterface::class);

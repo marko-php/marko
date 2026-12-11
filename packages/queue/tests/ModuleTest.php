@@ -23,7 +23,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('queue module.php', function (): void {
     it('binds RestartSignalInterface to FileRestartSignal by default', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);
         $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
@@ -37,39 +37,39 @@ describe('queue module.php', function (): void {
     });
 
     it('binds WorkerInterface to Worker in module.php', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'])->toHaveKey(WorkerInterface::class)
             ->and($module['bindings'][WorkerInterface::class])->toBe(Worker::class);
     });
 
     it('binds JobEnvelope to itself', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][JobEnvelope::class])->toBe(JobEnvelope::class);
     });
 
     it('binds FailedJobHandlerInterface to FailedJobHandler', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][FailedJobHandlerInterface::class])->toBe(FailedJobHandler::class);
     });
 
     it('binds JobRunnerInterface to JobRunner', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][JobRunnerInterface::class])->toBe(JobRunner::class);
     });
 
     it('binds AsyncObserverDispatcherInterface to QueueAsyncObserverDispatcher in module.php', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][AsyncObserverDispatcherInterface::class])
             ->toBe(QueueAsyncObserverDispatcher::class);
     });
 
     it('binds ProcessControlInterface to PcntlProcessControl', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['bindings'][ProcessControlInterface::class])->toBe(PcntlProcessControl::class);
     });

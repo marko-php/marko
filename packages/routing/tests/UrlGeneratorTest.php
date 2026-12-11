@@ -169,10 +169,10 @@ describe('RoutingConfig', function (): void {
     });
 
     it('ships a routing config file that reads APP_URL', function (): void {
-        $config = require dirname(__DIR__) . '/config/routing.php';
+        $config = require __DIR__ . '/../config/routing.php';
 
         expect($config)->toHaveKey('url')
-            ->and(file_get_contents(dirname(__DIR__) . '/config/routing.php'))->toContain(
+            ->and(file_get_contents(__DIR__ . '/../config/routing.php'))->toContain(
                 "Env::string('APP_URL', '')",
             );
     });
@@ -180,13 +180,13 @@ describe('RoutingConfig', function (): void {
 
 describe('module.php', function (): void {
     it('binds UrlGeneratorInterface as a singleton in module.php', function (): void {
-        $module = require dirname(__DIR__) . '/module.php';
+        $module = require __DIR__ . '/../module.php';
 
         expect($module['singletons'])->toMatchArray([UrlGeneratorInterface::class => UrlGenerator::class]);
     });
 
     it('requires marko/config', function (): void {
-        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
         expect($composer['require'])->toHaveKey('marko/config');
     });

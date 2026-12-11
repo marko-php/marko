@@ -11,7 +11,7 @@ use Marko\Core\Upload\UploadedPathRegistry;
 
 describe('roadrunner module.php', function (): void {
     it('shares one uploaded path registry across resolutions when the roadrunner module is loaded', function (): void {
-        $moduleConfig = require dirname(__DIR__) . '/module.php';
+        $moduleConfig = require __DIR__ . '/../module.php';
         $container = new Container();
 
         (new BindingRegistry($container))->registerModule(new ModuleManifest(

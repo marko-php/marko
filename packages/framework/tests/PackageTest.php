@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('has valid composer.json with correct name', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -11,7 +11,7 @@ it('has valid composer.json with correct name', function () {
 });
 
 it('composer.json validates', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue();
 
@@ -26,7 +26,7 @@ it('composer.json validates', function () {
 });
 
 it('all required packages exist', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('require');
@@ -39,7 +39,7 @@ it('all required packages exist', function () {
 });
 
 it('is type metapackage', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('type')
@@ -47,7 +47,7 @@ it('is type metapackage', function () {
 });
 
 it('requires core packages', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     $requiredPackages = [
@@ -69,7 +69,7 @@ it('requires core packages', function () {
 });
 
 it('suggests optional packages', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     $suggestedPackages = [

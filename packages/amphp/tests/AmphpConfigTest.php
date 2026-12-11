@@ -27,7 +27,7 @@ describe('AmphpConfig', function (): void {
     });
 
     it('provides default config file with shutdown_timeout value', function (): void {
-        $configPath = dirname(__DIR__) . '/config/amphp.php';
+        $configPath = __DIR__ . '/../config/amphp.php';
 
         expect(file_exists($configPath))->toBeTrue();
 
@@ -49,7 +49,7 @@ describe('AmphpConfig', function (): void {
     });
 
     it('provides default config file with channels key', function (): void {
-        $configPath = dirname(__DIR__) . '/config/amphp.php';
+        $configPath = __DIR__ . '/../config/amphp.php';
         $configData = require $configPath;
 
         expect($configData)->toHaveKey('channels')

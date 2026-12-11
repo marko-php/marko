@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('has a valid composer.json with correct name, namespace, and dependencies', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
 
     expect(file_exists($composerPath))->toBeTrue()
         ->and(json_decode(file_get_contents($composerPath), true))->toBeArray()
@@ -11,7 +11,7 @@ it('has a valid composer.json with correct name, namespace, and dependencies', f
 });
 
 it('has PSR-4 autoloading configured for Marko\Testing namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -23,7 +23,7 @@ it('has PSR-4 autoloading configured for Marko\Testing namespace', function () {
 it(
     'requires interface packages as dependencies (core, config, mail, queue, session, log, authentication)',
     function () {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/core')
@@ -37,19 +37,19 @@ it(
 );
 
 it('requires marko/notification for FakeNotificationSender', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require'])->toHaveKey('marko/notification');
 });
 
 it('requires marko/http as a dependency', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require'])->toHaveKey('marko/http');
 });
 
 it('requires marko/filesystem for FakeFilesystem and keeps marko/filesystem-local dev-only', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem')
         ->and($composer['require'])->toHaveKey('ext-fileinfo')
@@ -58,13 +58,13 @@ it('requires marko/filesystem for FakeFilesystem and keeps marko/filesystem-loca
 });
 
 it('requires marko/routing for the HTTP test client', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['require'])->toHaveKey('marko/routing');
 });
 
 it('has a module.php with correct module configuration', function () {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
 
     expect(file_exists($modulePath))->toBeTrue();
 
@@ -76,19 +76,19 @@ it('has a module.php with correct module configuration', function () {
 });
 
 it('has src directory for source code', function () {
-    $srcPath = dirname(__DIR__) . '/src';
+    $srcPath = __DIR__ . '/../src';
 
     expect(is_dir($srcPath))->toBeTrue();
 });
 
 it('has tests directory for tests', function () {
-    $testsPath = dirname(__DIR__) . '/tests';
+    $testsPath = __DIR__ . '/../tests';
 
     expect(is_dir($testsPath))->toBeTrue();
 });
 
 it('suggests marko/database without requiring it', function () {
-    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['suggest'])->toHaveKey('marko/database')
         ->and($composer['require'])->not->toHaveKey('marko/database')

@@ -15,7 +15,7 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Validation\Contracts\FlashedFormStateInterface;
 
 it('has a composer.json for marko/forms as a marko module', function (): void {
-    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+    $composer = json_decode((string) file_get_contents(__DIR__ . '/../composer.json'), true);
 
     expect($composer['name'])->toBe('marko/forms')
         ->and($composer['type'])->toBe('marko-module')
@@ -35,7 +35,7 @@ it('has a composer.json for marko/forms as a marko module', function (): void {
 });
 
 it('ships config with every key FormsConfig reads', function (): void {
-    $defaults = require dirname(__DIR__) . '/config/forms.php';
+    $defaults = require __DIR__ . '/../config/forms.php';
 
     expect($defaults['never_flash'])->toBe(['password', 'password_confirmation', 'current_password'])
         ->and($defaults['fallback_redirect'])->toBe('/');
@@ -50,7 +50,7 @@ it('ships config with every key FormsConfig reads', function (): void {
 });
 
 it('binds FlashedFormStateInterface to the session-backed reader', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['bindings'])->toBe([
         FlashedFormStateInterface::class => SessionFlashedFormState::class,

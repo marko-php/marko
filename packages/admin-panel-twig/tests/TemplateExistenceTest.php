@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 describe('admin-panel-twig templates', function (): void {
-    $viewsDir = dirname(__DIR__) . '/resources/views';
+    $viewsDir = __DIR__ . '/../resources/views';
 
     test(
         'auth/login.twig exists and renders a form with email and password fields',

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+$composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
 
 it('has a valid composer.json named marko/clock', function () use ($composer): void {
     expect($composer)->toBeArray()

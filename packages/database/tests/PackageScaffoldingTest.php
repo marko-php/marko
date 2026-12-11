@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 describe('Package Scaffolding', function (): void {
     it('creates marko/database package with valid composer.json', function (): void {
-        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composerPath = __DIR__ . '/../composer.json';
 
         expect(file_exists($composerPath))->toBeTrue();
 

@@ -11,35 +11,35 @@ it('creates valid package scaffolding with composer.json, module.php, and config
 });
 
 it('has a valid composer.json with correct package name marko/api', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['name'])->toBe('marko/api');
 });
 
 it('has correct description in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['description'])->toBe('API resource interfaces and value objects for Marko Framework');
 });
 
 it('has type marko-module in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['type'])->toBe('marko-module');
 });
 
 it('has MIT license in composer.json', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['license'])->toBe('MIT');
 });
 
 it('requires marko/core, marko/routing, and marko/pagination', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/core')
@@ -48,7 +48,7 @@ it('requires marko/core, marko/routing, and marko/pagination', function () {
 });
 
 it('has PSR-4 autoloading configured for Marko\\Api namespace', function () {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['autoload']['psr-4'])->toHaveKey('Marko\\Api\\')
@@ -56,7 +56,7 @@ it('has PSR-4 autoloading configured for Marko\\Api namespace', function () {
 });
 
 it('has an api.php config file', function () {
-    $configPath = dirname(__DIR__) . '/config/api.php';
+    $configPath = __DIR__ . '/../config/api.php';
     $config = require $configPath;
 
     expect(file_exists($configPath))->toBeTrue()
@@ -64,7 +64,7 @@ it('has an api.php config file', function () {
 });
 
 it('has module.php with bindings array', function () {
-    $modulePath = dirname(__DIR__) . '/module.php';
+    $modulePath = __DIR__ . '/../module.php';
     $module = require $modulePath;
 
     expect($module)->toBeArray()

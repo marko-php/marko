@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 it('has marko module flag in composer.json', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('extra')
@@ -13,7 +13,7 @@ it('has marko module flag in composer.json', function (): void {
 });
 
 it('declares correct PSR-4 autoloading namespace Marko\PageCache\\', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer)->toHaveKey('autoload')
@@ -23,7 +23,7 @@ it('declares correct PSR-4 autoloading namespace Marko\PageCache\\', function ()
 });
 
 it('depends on marko/core, marko/config, and marko/routing', function (): void {
-    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composerPath = __DIR__ . '/../composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/core')
@@ -57,7 +57,7 @@ it('declares marko/page-cache as a self.version requirement in the root composer
 });
 
 it('module.php declares PageCacheMiddleware as globalMiddleware', function (): void {
-    $module = require dirname(__DIR__) . '/module.php';
+    $module = require __DIR__ . '/../module.php';
 
     expect($module['globalMiddleware'] ?? [])
         ->toContain('Marko\\PageCache\\Middleware\\PageCacheMiddleware');

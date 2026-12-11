@@ -76,7 +76,7 @@ it('rejects requests from origins not in allowed list', function (): void {
 });
 
 it('reads CORS configuration from config/cors.php via CorsConfig', function (): void {
-    $configFile = require dirname(__DIR__) . '/config/cors.php';
+    $configFile = require __DIR__ . '/../config/cors.php';
 
     expect($configFile)->toHaveKey('allowed_origins')
         ->and($configFile)->toHaveKey('allowed_methods')
