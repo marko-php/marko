@@ -74,7 +74,7 @@ class EntityMetadataFactory
         $tableAttr = $reflection->getAttributes(Table::class)[0]->newInstance();
         $isExtender = $tableAttr->extends !== null;
 
-        $tableName = $this->extractTableName($reflection, $entityClass);
+        $tableName = $this->extractTableName($reflection);
         $columns = [];
         $indexes = [];
         $properties = [];
@@ -650,13 +650,11 @@ class EntityMetadataFactory
      * Extract the table name from the #[Table] attribute.
      *
      * @param ReflectionClass<object> $reflection
-     * @param class-string $entityClass
      *
      * @throws EntityException|MissingPrimaryKeyException
      */
     private function extractTableName(
         ReflectionClass $reflection,
-        string $entityClass,
     ): string {
         $tableAttr = $reflection->getAttributes(Table::class)[0]->newInstance();
 
