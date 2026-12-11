@@ -64,7 +64,7 @@ it('runs composer dump-autoload without errors', function (): void {
     $rootComposer = json_decode(file_get_contents($monorepoRoot . '/composer.json'), true);
     $devPsr4 = $rootComposer['autoload-dev']['psr-4'] ?? [];
 
-    foreach ($devPsr4 as $namespace => $path) {
+    foreach ($devPsr4 as $path) {
         expect($path)->not->toContain('packages/dev-server');
     }
 
