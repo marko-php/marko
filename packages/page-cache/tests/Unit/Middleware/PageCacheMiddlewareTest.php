@@ -744,7 +744,7 @@ it('bypasses the cache for a raw query pair PHP drops', function (string $uri): 
         makeMiddlewareChecker(makeMatcherForController('indexWithQuery')),
         makeMiddlewareContainer(),
     );
-    parse_str((string) substr((string) strstr($uri, '?'), 1), $query);
+    parse_str(substr((string) strstr($uri, '?'), 1), $query);
     $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri], query: $query);
 
     $middleware->handle($request, fn () => makeMiddlewareResponse());
