@@ -86,12 +86,24 @@ use Marko\Http\Exceptions\HttpException;
 try {
     $response = $this->httpClient->get('https://api.example.com/resource');
 } catch (ConnectionException $e) {
-    // Network failure (DNS, timeout, etc.)
+    // No response: DNS, refused connection, timeout, etc.
 } catch (HttpException $e) {
     // HTTP error (4xx, 5xx) --- response may be available
     $errorResponse = $e->getResponse();
 }
 ```
+
+The driver maps Guzzle failures as follows:
+
+| Failure | Thrown |
+|---|---|
+| Network failure with no response, including a timeout | `ConnectionException` |
+| A timeout that fires after the response headers arrived | `ConnectionException`, with no response attached |
+| A 4xx/5xx response (unless `http_errors` is `false`) | `HttpException`, with the response attached |
+| Any other Guzzle transfer failure | `HttpException`, without a response |
+| An option value Guzzle rejects, such as a non-string header value | `InvalidRequestOptionException` |
+
+The request method is upper-cased before it is sent, so `request('patch', ...)` goes out as `PATCH`.
 
 Pass `'http_errors' => false` to receive 4xx/5xx responses as a normal `HttpResponse` instead of an exception. See [Error Responses](/docs/packages/http/#error-responses).
 
@@ -112,7 +124,7 @@ Portable options map to Guzzle as follows:
 | `allow_redirects` `int` | Guzzle `allow_redirects` with `['max' => $int]` |
 | `http_errors` | Guzzle `http_errors` (default `true`) |
 | `resolve_to` | Guzzle `curl` options `CURLOPT_RESOLVE` (`host:port:address`) and `CURLOPT_FRESH_CONNECT` |
-| `max_response_bytes` | A size-limited sink plus a `Content-Length` check: the transfer is aborted with `ResponseTooLargeException` once the body exceeds the limit, and a declared `Content-Length` above it is rejected before the body is read |
+| `max_response_bytes` | A size-limited sink plus a `Content-Length` check: the transfer is aborted with `ResponseTooLargeException` once the body exceeds the limit, and a declared `Content-Length` above it is rejected before the body is read. The buffer is closed after every request |
 | `decode_content` | Guzzle `decode_content` |
 
 With `max_response_bytes` set, the `guzzle` escape hatch may not set `sink`, `on_headers`, `stream` or `decode_content` (use the portable `decode_content` option), or the cURL write and header functions (`CURLOPT_WRITEFUNCTION`, `CURLOPT_HEADERFUNCTION`). Each would bypass the limit, so the request throws `InvalidRequestOptionException` before anything is sent.
@@ -199,4 +211,4 @@ Implements `HttpClientInterface`. See [`marko/http`](/docs/packages/http/) for t
 | `delete(string $url, array $options = []): HttpResponse` | Send a DELETE request |
 | `createClient(): GuzzleClientInterface` | Protected --- override via Preference to customize the Guzzle client |
 
-All methods throw `InvalidRequestOptionException` for invalid options, `ConnectionException` on network failures, and `HttpException` on HTTP error responses (4xx, 5xx) unless `http_errors` is `false`. The `HttpException` carries the `HttpResponse` when available. Exception messages have URL query strings and userinfo redacted.
+All methods throw `InvalidRequestOptionException` for invalid options, `ConnectionException` on network failures and timeouts, and `HttpException` on HTTP error responses (4xx, 5xx) unless `http_errors` is `false`. The `HttpException` carries the `HttpResponse` when Guzzle has one; see [Handling Errors](#handling-errors). Exception messages have URL query strings and userinfo redacted.

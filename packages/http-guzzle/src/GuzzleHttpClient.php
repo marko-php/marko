@@ -6,8 +6,12 @@ namespace Marko\Http\Guzzle;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface as GuzzleClientInterface;
-use GuzzleHttp\Exception\ConnectException as GuzzleConnectException;
+use GuzzleHttp\Exception\InvalidArgumentException as GuzzleInvalidArgumentException;
+use GuzzleHttp\Exception\NetworkException as GuzzleNetworkException;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
+use GuzzleHttp\Exception\ResponseException as GuzzleResponseException;
+use GuzzleHttp\Exception\ResponseTimeoutException as GuzzleResponseTimeoutException;
+use GuzzleHttp\Exception\TransferException as GuzzleTransferException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Http\Contracts\HttpClientInterface;
@@ -43,7 +47,7 @@ class GuzzleHttpClient implements HttpClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException
+     * @throws HttpException|ConnectionException|InvalidRequestOptionException|ResponseTooLargeException|RuntimeException|ConfigException
      */
     public function request(
         string $method,
@@ -53,10 +57,10 @@ class GuzzleHttpClient implements HttpClientInterface
         $sink = isset($options[RequestOptions::MAX_RESPONSE_BYTES])
             ? new SizeLimitedSink((int) $options[RequestOptions::MAX_RESPONSE_BYTES])
             : null;
-        $guzzleOptions = $this->buildOptions($url, $options, $sink);
 
         try {
-            $response = $this->client()->request($method, $url, $guzzleOptions);
+            $guzzleOptions = $this->buildOptions($url, $options, $sink);
+            $response = $this->client()->request(strtoupper($method), $url, $guzzleOptions);
             $sink?->throwIfExceeded($response->getStatusCode());
 
             return $this->toHttpResponse(
@@ -64,14 +68,20 @@ class GuzzleHttpClient implements HttpClientInterface
                 (string) $response->getBody(),
                 $response->getHeaders(),
             );
-        } catch (GuzzleConnectException $e) {
+        } catch (GuzzleNetworkException $e) {
+            throw new ConnectionException($this->redactUrls($e->getMessage()), previous: $e);
+        } catch (GuzzleResponseTimeoutException $e) {
+            $sink?->throwIfExceeded($e->getResponse()->getStatusCode());
+
             throw new ConnectionException($this->redactUrls($e->getMessage()), previous: $e);
         } catch (GuzzleRequestException $e) {
             if ($e->getPrevious() instanceof ResponseTooLargeException) {
                 throw $e->getPrevious();
             }
 
-            $response = $e->getResponse();
+            $response = $e instanceof GuzzleResponseException
+                ? $e->getResponse()
+                : null;
             $sink?->throwIfExceeded($response?->getStatusCode());
 
             $httpResponse = $response !== null
@@ -83,6 +93,17 @@ class GuzzleHttpClient implements HttpClientInterface
                 : null;
 
             throw new HttpException($this->redactUrls($e->getMessage()), $httpResponse, previous: $e);
+        } catch (GuzzleTransferException $e) {
+            throw new HttpException($this->redactUrls($e->getMessage()), previous: $e);
+        } catch (GuzzleInvalidArgumentException $e) {
+            throw new InvalidRequestOptionException(
+                message: $this->redactUrls($e->getMessage()),
+                context: 'Guzzle rejected a request option value before sending the request',
+                suggestion: 'Check the option types documented on RequestOptions',
+                previous: $e,
+            );
+        } finally {
+            $sink?->close();
         }
     }
 
