@@ -288,7 +288,7 @@ class LspServer
         string $uri,
         string $text,
     ): void {
-        if ($this->notifier === null) {
+        if (!$this->notifier instanceof DiagnosticsNotifier) {
             return;
         }
 

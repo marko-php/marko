@@ -89,7 +89,7 @@ function createMockApplicationFactory(
             public function initialize(
                 bool $useDiscoveryCache = true,
             ): void {
-                if ($this->onBoot !== null) {
+                if ($this->onBoot instanceof Closure) {
                     ($this->onBoot)($useDiscoveryCache);
                 }
             }

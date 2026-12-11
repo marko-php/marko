@@ -300,7 +300,7 @@ class TestClient
         string $name,
     ): ?string {
         $request = $this->lastRequest;
-        $server = $request === null ? ['HTTP_HOST' => 'localhost', 'HTTPS' => 'on'] : [
+        $server = !$request instanceof Request ? ['HTTP_HOST' => 'localhost', 'HTTPS' => 'on'] : [
             'HTTP_HOST' => $request->server('HTTP_HOST') ?? 'localhost',
             'HTTPS' => $request->server('HTTPS') ?? '',
         ];
@@ -332,7 +332,7 @@ class TestClient
     ): static {
         $name = $this->guardName($guard);
 
-        if ($this->sessionProbe->user($guard) === null) {
+        if (!$this->sessionProbe->user($guard) instanceof AuthenticatableInterface) {
             throw AssertionFailedException::guardAssertion(
                 "Expected a user to be authenticated on guard [$name] but there is none.",
                 $name,
@@ -355,7 +355,7 @@ class TestClient
         $name = $this->guardName($guard);
         $user = $this->sessionProbe->user($guard);
 
-        if ($user !== null) {
+        if ($user instanceof AuthenticatableInterface) {
             throw AssertionFailedException::guardAssertion(
                 "Expected a guest on guard [$name] but user [{$user->getAuthIdentifier()}] is authenticated.",
                 $name,
@@ -381,7 +381,7 @@ class TestClient
         $expected = $user->getAuthIdentifier();
         $actual = $this->sessionProbe->user($guard);
 
-        if ($actual === null) {
+        if (!$actual instanceof AuthenticatableInterface) {
             throw AssertionFailedException::guardAssertion(
                 "Expected user [$expected] to be authenticated on guard [$name] but there is none.",
                 $name,

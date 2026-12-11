@@ -15,6 +15,7 @@ use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -444,7 +445,7 @@ class AttributeParser
         int $positionalIndex,
     ): ?string {
         $value = $this->getArgValue($args, $namedKey, $positionalIndex);
-        if ($value === null) {
+        if (!$value instanceof Expr) {
             return null;
         }
 
@@ -471,7 +472,7 @@ class AttributeParser
         int $positionalIndex,
     ): ?int {
         $value = $this->getArgValue($args, $namedKey, $positionalIndex);
-        if ($value === null) {
+        if (!$value instanceof Expr) {
             return null;
         }
 

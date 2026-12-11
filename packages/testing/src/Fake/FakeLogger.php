@@ -102,7 +102,7 @@ class FakeLogger implements LoggerInterface
             $this->entries,
             fn (array $entry) => $entry['message'] === $message
                 && (
-                    $level === null
+                    !$level instanceof LogLevel
                     || $entry['level'] === $level
                 ),
         );

@@ -40,12 +40,12 @@ class RetryPolicy
     ): RetryDecision {
         $failure = $this->limitReached($job);
 
-        if ($failure !== null) {
+        if ($failure instanceof QueueException) {
             return RetryDecision::fail($failure);
         }
 
         if (
-            $e === null
+            !$e instanceof \Throwable
             && $job->releaseDelay !== null
         ) {
             return RetryDecision::release($job->releaseDelay);

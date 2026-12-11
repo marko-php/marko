@@ -37,13 +37,13 @@ function fakeUrlSigner(
         public function hasValidSignature(
             Request $request,
         ): bool {
-            return $this->failure === null;
+            return !$this->failure instanceof InvalidSignatureException;
         }
 
         public function assertValidSignature(
             Request $request,
         ): void {
-            if ($this->failure !== null) {
+            if ($this->failure instanceof InvalidSignatureException) {
                 throw $this->failure;
             }
         }

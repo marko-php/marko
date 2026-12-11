@@ -629,7 +629,7 @@ class Debugbar implements ResettableInterface
         array $dataset,
     ): void {
         if (
-            $this->storage === null
+            !$this->storage instanceof DebugbarStorage
             || ! $this->configBool('debugbar.storage.enabled', true)
         ) {
             return;

@@ -82,7 +82,7 @@ class ResourceCollection implements ResourceCollectionInterface
     {
         $meta = [];
 
-        if ($this->paginator !== null) {
+        if ($this->paginator instanceof PaginatorInterface) {
             $meta = [
                 'page' => $this->paginator->currentPage(),
                 'per_page' => $this->paginator->perPage(),

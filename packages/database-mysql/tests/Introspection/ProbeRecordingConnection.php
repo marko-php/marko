@@ -53,7 +53,7 @@ class ProbeRecordingConnection implements ConnectionInterface
     ): int {
         $this->log[] = $sql;
 
-        if ($this->onExecute !== null) {
+        if ($this->onExecute instanceof Closure) {
             ($this->onExecute)($sql);
         }
 

@@ -28,6 +28,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
+use Marko\Routing\Http\Request;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 
@@ -76,7 +77,7 @@ readonly class PasskeyAuthentication
     public function requestOptions(
         ?AuthenticatableInterface $user = null,
     ): array {
-        $allowCredentials = $user === null
+        $allowCredentials = !$user instanceof AuthenticatableInterface
             ? []
             : $this->passkeyCredentialRepository->forUser(
                 $this->passkeyGuard->providerName(),
@@ -197,7 +198,7 @@ readonly class PasskeyAuthentication
             }
 
             if (
-                $expectedUser !== null
+                $expectedUser instanceof AuthenticatableInterface
                 && !$this->passkeyGuard->owns($expectedUser, $passkey)
             ) {
                 throw PasskeyVerificationException::because(
@@ -272,7 +273,7 @@ readonly class PasskeyAuthentication
         $request = $this->currentRequest->get();
 
         if (
-            $request === null
+            !$request instanceof Request
             || $request->ip() === null
             || $request->ip() === ''
         ) {

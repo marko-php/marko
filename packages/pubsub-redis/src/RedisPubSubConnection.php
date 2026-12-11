@@ -52,7 +52,7 @@ class RedisPubSubConnection
      */
     public function client(): RedisClient
     {
-        if ($this->client === null) {
+        if (!$this->client instanceof RedisClient) {
             $this->client = $this->createClient();
         }
 
@@ -64,7 +64,7 @@ class RedisPubSubConnection
      */
     public function connector(): RedisConnector
     {
-        if ($this->connector === null) {
+        if (!$this->connector instanceof RedisConnector) {
             $this->connector = $this->createConnector();
         }
 
@@ -79,7 +79,7 @@ class RedisPubSubConnection
 
     public function isConnected(): bool
     {
-        return $this->client !== null;
+        return $this->client instanceof RedisClient;
     }
 
     /**

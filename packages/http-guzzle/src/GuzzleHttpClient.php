@@ -199,7 +199,7 @@ class GuzzleHttpClient implements HttpClientInterface
 
         unset($options[self::GUZZLE_OPTIONS]);
 
-        if ($sink !== null) {
+        if ($sink instanceof SizeLimitedSink) {
             $this->assertEscapeHatchKeepsLimit($escapeHatch);
         }
 
@@ -217,7 +217,7 @@ class GuzzleHttpClient implements HttpClientInterface
             $guzzleOptions[RequestOptions::PROXY] = '';
         }
 
-        if ($sink !== null) {
+        if ($sink instanceof SizeLimitedSink) {
             $guzzleOptions['sink'] = $sink->stream();
             // Guzzle hands this callback its PSR-7 response; it is used duck-typed to keep PSR-7 out of this package.
             $guzzleOptions['on_headers'] = static function (object $response) use ($sink): void {

@@ -89,7 +89,7 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
         $record = $this->find($userId);
 
         if (
-            $record === null
+            !$record instanceof PasswordResetTokenRecord
             || !hash_equals($record->tokenHash, $tokenHash)
         ) {
             return null;

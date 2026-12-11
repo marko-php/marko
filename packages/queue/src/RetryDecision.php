@@ -38,6 +38,6 @@ readonly class RetryDecision
 
     public function shouldRelease(): bool
     {
-        return $this->failure === null;
+        return !$this->failure instanceof QueueException;
     }
 }

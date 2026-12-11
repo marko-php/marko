@@ -58,7 +58,7 @@ class EventDispatcher implements EventDispatcherInterface
         string $observerClass,
         string $eventClass,
     ): AsyncObserverDispatcherInterface {
-        if ($this->asyncObserverDispatcher !== null) {
+        if ($this->asyncObserverDispatcher instanceof AsyncObserverDispatcherInterface) {
             return $this->asyncObserverDispatcher;
         }
 

@@ -90,7 +90,7 @@ class ScheduleWorkCommand implements CommandInterface
     private function sleep(
         int $seconds,
     ): void {
-        if ($this->sleeper !== null) {
+        if ($this->sleeper instanceof \Closure) {
             ($this->sleeper)($seconds);
 
             return;

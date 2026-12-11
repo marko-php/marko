@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Authorization\Routing;
 
+use Marko\Authorization\Attributes\Can;
 use Marko\Authorization\Middleware\AuthorizationMiddleware;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
@@ -52,6 +53,6 @@ readonly class CanRouteFinder
             return false;
         }
 
-        return $this->canAttributeReader->read($route->controller, $route->action) !== null;
+        return $this->canAttributeReader->read($route->controller, $route->action) instanceof Can;
     }
 }

@@ -252,7 +252,7 @@ readonly class Router
 
         $source = $this->inputSource($param, $controller, $action);
 
-        if ($source !== null) {
+        if ($source instanceof InputSource) {
             $value = $source->read($request, $source->name ?? $name);
 
             if ($value !== null) {

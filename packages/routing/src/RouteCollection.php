@@ -120,7 +120,7 @@ class RouteCollection
     ): ?RouteDefinition {
         $route = $this->get($method, $path);
 
-        return ($route !== null && $route->isStatic)
+        return ($route instanceof RouteDefinition && $route->isStatic)
             ? $route
             : null;
     }

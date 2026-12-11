@@ -126,7 +126,7 @@ class AuthManager implements ResettableInterface
         $provider = $this->providerResolver->forGuard($name, $guardConfig);
         $guard = $this->guardDriverRegistry->create($driver, $name, $guardConfig, $provider);
 
-        if ($guard !== null) {
+        if ($guard instanceof GuardInterface) {
             if ($guard->getName() !== $name) {
                 throw AuthException::guardNameMismatch($name, $driver, $guard->getName());
             }
@@ -174,7 +174,7 @@ class AuthManager implements ResettableInterface
             return [];
         }
 
-        if ($this->loginChallengeResolver === null) {
+        if (!$this->loginChallengeResolver instanceof LoginChallengeResolver) {
             throw AuthException::challengeResolverMissing($name);
         }
 

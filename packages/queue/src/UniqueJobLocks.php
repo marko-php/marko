@@ -86,7 +86,7 @@ class UniqueJobLocks
     private function lockFactory(
         UniqueJobInterface $job,
     ): LockFactoryInterface {
-        if ($this->lockFactory !== null) {
+        if ($this->lockFactory instanceof LockFactoryInterface) {
             return $this->lockFactory;
         }
 

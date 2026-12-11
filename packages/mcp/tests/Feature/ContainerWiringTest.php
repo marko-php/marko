@@ -130,7 +130,7 @@ function bootContainerWithDedicatedConnection(
     $container = bootMcpContainer();
     $container->instance(ConnectionInterface::class, $appConnection);
 
-    if ($connectionFactory !== null) {
+    if ($connectionFactory instanceof RecordingConnectionFactory) {
         $container->instance(ConnectionFactoryInterface::class, $connectionFactory);
     }
 

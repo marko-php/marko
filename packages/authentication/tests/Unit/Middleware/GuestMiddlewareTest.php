@@ -34,7 +34,7 @@ function createGuestAuthManagerWithUser(
     $authConfig = new AuthConfig($configRepo);
     $session = new FakeSession();
     $session->start();
-    $provider = $user !== null
+    $provider = $user instanceof FakeAuthenticatable
         ? new FakeUserProvider([$user->getAuthIdentifier() => $user])
         : new FakeUserProvider();
 
@@ -49,7 +49,7 @@ function createGuestAuthManagerWithUser(
     );
 
     // If user provided, authenticate them
-    if ($user !== null) {
+    if ($user instanceof FakeAuthenticatable) {
         $manager->attempt(['email' => 'test@example.com', 'password' => 'password']);
     }
 

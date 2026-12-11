@@ -86,8 +86,8 @@ class JobRunnerContainerAwareJob extends Job implements ContainerAwareJobInterfa
 
     public function handle(): void
     {
-        $this->hadBothWhenHandled = $this->container !== null
-            && $this->jobEnvelope !== null;
+        $this->hadBothWhenHandled = $this->container instanceof ContainerInterface
+            && $this->jobEnvelope instanceof JobEnvelope;
 
         if ($this->fails) {
             throw new RuntimeException('container-aware job failed');

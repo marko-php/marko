@@ -16,7 +16,7 @@ class ShowChannelAuthorizer implements ChannelAuthorizerInterface
         ?AuthenticatableInterface $user,
         array $params,
     ): bool {
-        return $user !== null
+        return $user instanceof AuthenticatableInterface
             && $params === ['showId' => '42', 'seatId' => 'A1'];
     }
 }

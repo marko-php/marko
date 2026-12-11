@@ -20,7 +20,7 @@ class RestartingJob extends Job
     {
         self::$handled++;
 
-        if (self::$onHandle !== null) {
+        if (self::$onHandle instanceof Closure) {
             (self::$onHandle)();
         }
     }

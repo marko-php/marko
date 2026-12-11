@@ -69,7 +69,7 @@ class AuthorizationMiddleware implements MiddlewareInterface
     ): Response {
         $canAttribute = $this->resolveCanAttribute($request);
 
-        if ($canAttribute === null) {
+        if (!$canAttribute instanceof Can) {
             return $next($request);
         }
 

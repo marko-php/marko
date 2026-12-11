@@ -32,7 +32,7 @@ class DiscoveredViewProviders
      */
     public function classes(): ViewProviderClasses
     {
-        if ($this->classes === null) {
+        if (!$this->classes instanceof ViewProviderClasses) {
             $section = $this->cachedDiscovery->section(ViewProviderCacheContributor::KEY);
 
             $this->classes = $section !== null

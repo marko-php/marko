@@ -100,7 +100,7 @@ class EntityHydrator
         $this->originalDatabaseValues[$entity] = $originalDatabaseValues;
 
         if ($metadata->extenders !== []) {
-            if ($this->metadataFactory === null) {
+            if (!$this->metadataFactory instanceof EntityMetadataFactory) {
                 throw EntityException::hydratorRequiresMetadataFactory($entityClass);
             }
 
@@ -216,7 +216,7 @@ class EntityHydrator
         $row = $this->extract($parent, $parentMetadata);
 
         foreach ($parent->companions() as $companion) {
-            if ($this->metadataFactory === null) {
+            if (!$this->metadataFactory instanceof EntityMetadataFactory) {
                 throw EntityException::hydratorRequiresMetadataFactory($parentMetadata->entityClass);
             }
 
@@ -236,7 +236,7 @@ class EntityHydrator
     ): bool {
         $pkProperty = $metadata->getPrimaryKeyProperty();
 
-        if ($pkProperty === null) {
+        if (!$pkProperty instanceof PropertyMetadata) {
             return true;
         }
 
@@ -400,7 +400,7 @@ class EntityHydrator
 
         $cast = $this->castFor($meta);
 
-        return $cast !== null ? $cast->toPhp($value, $meta) : $value;
+        return $cast instanceof CastInterface ? $cast->toPhp($value, $meta) : $value;
     }
 
     /**
@@ -419,7 +419,7 @@ class EntityHydrator
         }
 
         $cast = $this->castFor($meta);
-        $dbValue = $cast !== null ? $cast->toDatabase($value, $meta) : $value;
+        $dbValue = $cast instanceof CastInterface ? $cast->toDatabase($value, $meta) : $value;
 
         if (
             $meta->encrypted
@@ -456,7 +456,7 @@ class EntityHydrator
 
         $cast = $this->castFor($meta);
 
-        return $cast !== null ? $cast->toDatabase($value, $meta) : $value;
+        return $cast instanceof CastInterface ? $cast->toDatabase($value, $meta) : $value;
     }
 
     /**
@@ -566,7 +566,7 @@ class EntityHydrator
         }
 
         if (
-            $cast !== null
+            $cast instanceof CastInterface
             && (
                 is_object($a)
                 || is_object($b)

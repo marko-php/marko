@@ -25,7 +25,7 @@ readonly class ViewMailer implements MailerInterface
         Message $message,
     ): bool {
         if (
-            $this->view !== null
+            $this->view instanceof ViewInterface
             && $message->view !== null
         ) {
             $html = $this->view->render(

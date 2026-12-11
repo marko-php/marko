@@ -8,6 +8,7 @@ use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
 use Marko\AdminAuth\Events\AdminUserCreated;
 use Marko\AdminAuth\Events\AdminUserUpdated;
+use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
@@ -133,7 +134,7 @@ class AdminUserRepository extends Repository implements AdminUserRepositoryInter
         AdminUser $user,
         bool $isNew,
     ): void {
-        if ($this->eventDispatcher === null) {
+        if (!$this->eventDispatcher instanceof EventDispatcherInterface) {
             return;
         }
 

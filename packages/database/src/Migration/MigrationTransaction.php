@@ -41,7 +41,7 @@ readonly class MigrationTransaction
         try {
             $transaction = $this->transactionFor($migration, $connection);
 
-            if ($transaction !== null) {
+            if ($transaction instanceof TransactionInterface) {
                 $outcome = MigrationFailureOutcome::RolledBack;
                 $transaction->transaction(function () use ($work, &$workReturned): void {
                     $work();

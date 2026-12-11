@@ -43,7 +43,7 @@ class RecordingConnection implements ConnectionInterface
     ): array {
         $this->statements[] = "query: $sql";
 
-        if ($this->queryFailure !== null) {
+        if ($this->queryFailure instanceof Throwable) {
             throw $this->queryFailure;
         }
 

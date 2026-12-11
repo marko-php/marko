@@ -60,7 +60,7 @@ class Gate implements GateInterface
 
         // A scoped credential (an API token) can only narrow the user's authority
         if (
-            $user !== null
+            $user instanceof AuthorizableInterface
             && $this->guard instanceof AbilityScopedGuardInterface
             && !$this->guard->hasAbility($ability)
         ) {

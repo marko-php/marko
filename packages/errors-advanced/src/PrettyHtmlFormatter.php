@@ -343,7 +343,7 @@ HTML;
     private function formatPreviousException(
         ?Throwable $previous,
     ): string {
-        if ($previous === null) {
+        if (!$previous instanceof \Throwable) {
             return '';
         }
 

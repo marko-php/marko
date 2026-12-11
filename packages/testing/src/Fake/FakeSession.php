@@ -163,7 +163,7 @@ class FakeSession implements SessionInterface
     {
         $this->startIfArmed();
 
-        if ($this->flashBag === null) {
+        if (!$this->flashBag instanceof FlashBag) {
             $this->flashBag = new FlashBag($this->data);
         }
 

@@ -68,7 +68,7 @@ class RabbitmqConnection
      */
     public function channel(): AMQPChannel
     {
-        if ($this->channel === null) {
+        if (!$this->channel instanceof AMQPChannel) {
             try {
                 $this->connection = $this->createConnection();
             } catch (AMQPExceptionInterface $e) {
@@ -89,7 +89,7 @@ class RabbitmqConnection
 
     public function isConnected(): bool
     {
-        return $this->connection !== null;
+        return $this->connection instanceof AbstractConnection;
     }
 
     /**

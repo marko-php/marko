@@ -77,7 +77,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
     public function check(): bool
     {
-        return $this->user() !== null;
+        return $this->user() instanceof AuthenticatableInterface;
     }
 
     public function guest(): bool
@@ -103,7 +103,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     {
         $tokenEntity = $this->resolveTokenEntity();
 
-        if ($tokenEntity === null) {
+        if (!$tokenEntity instanceof PersonalAccessToken) {
             return null;
         }
 
@@ -193,7 +193,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     ): bool {
         $tokenEntity = $this->resolveTokenEntity();
 
-        if ($tokenEntity === null) {
+        if (!$tokenEntity instanceof PersonalAccessToken) {
             return false;
         }
 
@@ -244,7 +244,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         $rawToken = $this->extractToken();
 
         if (
-            $request === null
+            !$request instanceof Request
             || $rawToken === null
         ) {
             return null;

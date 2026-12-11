@@ -6,6 +6,7 @@ namespace Marko\PageCache\Middleware;
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
+use Marko\PageCache\Attributes\Cacheable;
 use Marko\PageCache\CacheabilityChecker;
 use Marko\PageCache\CachePolicy;
 use Marko\PageCache\Contracts\CacheTagProviderInterface;
@@ -42,7 +43,7 @@ readonly class PageCacheMiddleware implements MiddlewareInterface
 
         $cacheable = $this->cacheabilityChecker->getRouteAttribute($request);
 
-        if ($cacheable === null) {
+        if (!$cacheable instanceof Cacheable) {
             return $next($request);
         }
 

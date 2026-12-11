@@ -9,6 +9,7 @@ use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\RelationshipLoader;
+use Marko\Database\Entity\RelationshipMetadata;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\EntityQueryBuilderInterface;
@@ -459,7 +460,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         foreach ($relationships as $name) {
             $topLevel = explode('.', $name, 2)[0];
 
-            if ($this->metadata->getRelationship($topLevel) === null) {
+            if (!$this->metadata->getRelationship($topLevel) instanceof RelationshipMetadata) {
                 throw RepositoryException::unknownRelationship(
                     $this->entityClass,
                     $topLevel,
@@ -616,7 +617,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     ): void {
         if (
             $this->relationships === []
-            || $this->relationshipLoader === null
+            || !$this->relationshipLoader instanceof RelationshipLoader
             || $entities === []
         ) {
             return;

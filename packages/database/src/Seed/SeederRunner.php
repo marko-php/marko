@@ -123,7 +123,7 @@ readonly class SeederRunner
     private function executeSeeder(
         SeederInterface $seeder,
     ): void {
-        if ($this->transaction !== null) {
+        if ($this->transaction instanceof TransactionInterface) {
             $this->transaction->transaction(fn () => $seeder->run());
         } else {
             $seeder->run();

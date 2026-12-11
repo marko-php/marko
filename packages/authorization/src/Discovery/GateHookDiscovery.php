@@ -84,7 +84,7 @@ readonly class GateHookDiscovery
             foreach ($this->classFileParser->extractClassNames($filePath) as $className) {
                 $definition = $this->definitionFor($filePath, $className);
 
-                if ($definition !== null) {
+                if ($definition instanceof GateHookDefinition) {
                     $definitions[] = $definition;
                 }
             }

@@ -33,7 +33,7 @@ readonly class PgSqlStatement implements StatementInterface
 
             if (
                 $translated instanceof LostConnectionException
-                && $this->connectionLost !== null
+                && $this->connectionLost instanceof Closure
             ) {
                 ($this->connectionLost)();
             }

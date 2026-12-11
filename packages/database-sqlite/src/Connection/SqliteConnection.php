@@ -95,7 +95,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      */
     public function connect(): void
     {
-        if ($this->pdo !== null) {
+        if ($this->pdo instanceof PDO) {
             return;
         }
 
@@ -146,7 +146,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
 
     public function isConnected(): bool
     {
-        return $this->pdo !== null;
+        return $this->pdo instanceof PDO;
     }
 
     /**
@@ -154,7 +154,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      */
     private function ensureConnected(): void
     {
-        if ($this->pdo === null) {
+        if (!$this->pdo instanceof PDO) {
             $this->connect();
         }
     }
@@ -514,7 +514,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
 
         if (
             $abandoned
-            && $this->pdo !== null
+            && $this->pdo instanceof PDO
         ) {
             $this->rollbackOutermostQuietly();
         }

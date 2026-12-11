@@ -184,7 +184,7 @@ class AmphpSseServer
         $httpServer = $this->httpServer;
         $this->httpServer = null;
 
-        if ($httpServer === null) {
+        if (!$httpServer instanceof SocketHttpServer) {
             return;
         }
 
@@ -201,7 +201,7 @@ class AmphpSseServer
 
     public function isRunning(): bool
     {
-        return $this->httpServer !== null;
+        return $this->httpServer instanceof SocketHttpServer;
     }
 
     /**
@@ -300,7 +300,7 @@ class AmphpSseServer
     {
         $hub = $this->channelHub;
 
-        if ($hub === null) {
+        if (!$hub instanceof ChannelHub) {
             return;
         }
 

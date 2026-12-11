@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Mcp\Tools\Runtime;
 
+use Marko\Core\Command\CommandDefinition;
 use Marko\Mcp\Tools\Runtime\Adapters\MarkoConsoleDispatcher;
 use Marko\Mcp\Tools\ToolDefinition;
 use Marko\Mcp\Tools\ToolHandlerInterface;
@@ -102,7 +103,7 @@ readonly class RunConsoleCommandTool implements ToolHandlerInterface
         }
 
         if (
-            $definition !== null
+            $definition instanceof CommandDefinition
             && $definition->destructive
             && ! $this->allowDestructive
         ) {

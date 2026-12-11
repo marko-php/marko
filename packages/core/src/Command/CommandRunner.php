@@ -32,7 +32,7 @@ class CommandRunner
     ): int {
         $definition = $this->registry->get($commandName);
 
-        if ($definition === null) {
+        if (!$definition instanceof CommandDefinition) {
             throw CommandException::commandNotFound($commandName);
         }
 

@@ -11,6 +11,7 @@ use Marko\AdminAuth\Events\RoleDeleted;
 use Marko\AdminAuth\Events\RoleUpdated;
 use Marko\AdminAuth\Exceptions\AdminAuthException;
 use Marko\AdminAuth\IdentifierFormat;
+use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
@@ -103,7 +104,7 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         Role $role,
         bool $isNew,
     ): void {
-        if ($this->eventDispatcher === null) {
+        if (!$this->eventDispatcher instanceof EventDispatcherInterface) {
             return;
         }
 

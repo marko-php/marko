@@ -17,7 +17,7 @@ class RoomPresenceAuthorizer implements PresenceChannelAuthorizerInterface
         ?AuthenticatableInterface $user,
         array $params,
     ): ?PresenceMember {
-        if ($user === null) {
+        if (!$user instanceof AuthenticatableInterface) {
             return null;
         }
 

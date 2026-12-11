@@ -29,7 +29,7 @@ class ClockAdvancingSleeper implements SleeperInterface
         $this->sleeps[] = $milliseconds;
         $this->clock->travel("+$milliseconds milliseconds");
 
-        if ($this->afterSleep !== null) {
+        if ($this->afterSleep instanceof Closure) {
             ($this->afterSleep)(count($this->sleeps));
         }
     }

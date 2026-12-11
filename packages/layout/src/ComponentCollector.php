@@ -33,7 +33,7 @@ readonly class ComponentCollector implements ComponentCollectorInterface
         foreach ($classNames as $className) {
             $definition = $this->discoverFromClass($className);
 
-            if ($definition === null) {
+            if (!$definition instanceof ComponentDefinition) {
                 continue;
             }
 

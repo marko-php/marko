@@ -34,7 +34,7 @@ class FakeGuard implements GuardInterface
 
     public function check(): bool
     {
-        return $this->currentUser !== null;
+        return $this->currentUser instanceof AuthenticatableInterface;
     }
 
     public function guest(): bool

@@ -83,7 +83,7 @@ class EntityMetadataFactory
 
         foreach ($reflection->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
             $relationship = $this->extractRelationship($property, $entityClass);
-            if ($relationship !== null) {
+            if ($relationship instanceof RelationshipMetadata) {
                 $relationships[$property->getName()] = $relationship;
                 continue;
             }
@@ -522,7 +522,7 @@ class EntityMetadataFactory
      */
     private function hasEncryptor(): bool
     {
-        return $this->container !== null
+        return $this->container instanceof ContainerInterface
             && ($this->container->has(EncryptorInterface::class)
                 || $this->container->resolvedInstances(EncryptorInterface::class) !== []);
     }

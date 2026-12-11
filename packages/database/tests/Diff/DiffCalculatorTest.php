@@ -26,7 +26,7 @@ function uniqueDiffUsers(
         name: 'users',
         columns: [
             new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            ...($column !== null ? [$column] : []),
+            ...($column instanceof Column ? [$column] : []),
         ],
         indexes: $indexes,
     );

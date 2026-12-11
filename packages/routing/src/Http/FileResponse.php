@@ -75,7 +75,7 @@ class FileResponse extends AbstractStreamedResponse
         }
 
         if (
-            $fileOffload !== null
+            $fileOffload instanceof FileOffload
             && $fileSource instanceof LocalFileSource
         ) {
             return new self(
@@ -192,7 +192,7 @@ class FileResponse extends AbstractStreamedResponse
         $outputStreamer = $this->outputStreamer();
         $outputStreamer->prepare();
 
-        $chunks = $this->byteRange === null
+        $chunks = !$this->byteRange instanceof ByteRange
             ? $this->fileSource->stream()
             : $this->fileSource->stream($this->byteRange->start(), $this->byteRange->length());
 
