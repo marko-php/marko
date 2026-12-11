@@ -56,6 +56,17 @@ class SizeLimitedSink
     }
 
     /**
+     * Guzzle does not close a sink resource it was handed, so the owner must.
+     * Safe to call more than once.
+     */
+    public function close(): void
+    {
+        if (is_resource($this->stream)) {
+            fclose($this->stream);
+        }
+    }
+
+    /**
      * Forgets everything written so far, for the next response in a redirect chain.
      */
     public function reset(): void

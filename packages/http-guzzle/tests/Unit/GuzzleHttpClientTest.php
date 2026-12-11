@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface as GuzzleClientInterface;
+use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\HandlerClosedException;
+use GuzzleHttp\Exception\InvalidArgumentException as GuzzleInvalidArgumentException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
+use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -171,12 +177,16 @@ describe('GuzzleHttpClient', function (): void {
             ->and($response->headers()['X-Rate-Limit'])->toBe('100');
     });
 
-    it('throws HttpException for error status codes', function (): void {
+    it('throws HttpException with the response when Guzzle reports a client or server error', function (
+        string $exceptionClass,
+        int $status,
+        string $body,
+    ): void {
         $mock = new MockHandler([
-            new RequestException(
-                'Client error',
+            new $exceptionClass(
+                'Bad response',
                 new Request('GET', 'https://example.com/api'),
-                new Response(404, [], 'Not Found'),
+                new Response($status, [], $body),
             ),
         ]);
         $client = createTestableClient($mock);
@@ -185,11 +195,40 @@ describe('GuzzleHttpClient', function (): void {
             $client->get('https://example.com/api');
             test()->fail('Expected HttpException to be thrown');
         } catch (HttpException $e) {
-            expect($e->getMessage())->toBe('Client error')
+            expect($e->getMessage())->toBe('Bad response')
                 ->and($e->getResponse())->not->toBeNull()
-                ->and($e->getResponse()->statusCode())->toBe(404)
-                ->and($e->getResponse()->body())->toBe('Not Found');
+                ->and($e->getResponse()->statusCode())->toBe($status)
+                ->and($e->getResponse()->body())->toBe($body);
         }
+    })->with([
+        'client error' => [ClientException::class, 404, 'Not Found'],
+        'server error' => [ServerException::class, 503, 'Unavailable'],
+    ]);
+
+    it("throws HttpException without a response when Guzzle's request exception has none", function (): void {
+        $mock = new MockHandler([
+            new RequestException('Request failed', new Request('GET', 'https://example.com/api')),
+        ]);
+        $client = createTestableClient($mock);
+
+        try {
+            $client->get('https://example.com/api');
+            test()->fail('Expected HttpException to be thrown');
+        } catch (HttpException $e) {
+            expect($e->getMessage())->toBe('Request failed')
+                ->and($e->getResponse())->toBeNull()
+                ->and($e->getPrevious())->toBeInstanceOf(RequestException::class);
+        }
+    });
+
+    it('sends the request method in upper case', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->request('patch', 'https://example.com/api');
+
+        expect($history[0]['request']->getMethod())->toBe('PATCH');
     });
 
     it('throws ConnectionException for network failures', function (): void {
@@ -487,7 +526,7 @@ describe('GuzzleHttpClient safe defaults', function (): void {
             ->and($history[0]['options']['connect_timeout'])->toBe(0);
     });
 
-    it('redacts the query string from HttpException messages', function (): void {
+    it('keeps query-string secrets out of the HttpException message', function (): void {
         $mock = new MockHandler([new Response(401, [], 'denied')]);
         $client = createTestableClient($mock);
 
@@ -497,8 +536,85 @@ describe('GuzzleHttpClient safe defaults', function (): void {
         } catch (HttpException $e) {
             expect($e->getMessage())->not->toContain('sk_live_SECRET123')
                 ->and($e->getMessage())->not->toContain('api_key')
-                ->and($e->getMessage())->toContain('https://api.example.com/v1/data?…')
+                ->and($e->getMessage())->toContain('https://api.example.com/v1/data')
                 ->and($e->getResponse()?->statusCode())->toBe(401);
+        }
+    });
+
+    it('throws ConnectionException when Guzzle reports a network timeout', function (): void {
+        $mock = new MockHandler([
+            new NetworkTimeoutException(
+                'Operation timed out',
+                new Request('GET', 'https://example.com/api'),
+            ),
+        ]);
+        $client = createTestableClient($mock);
+
+        try {
+            $client->get('https://example.com/api');
+            test()->fail('Expected ConnectionException to be thrown');
+        } catch (ConnectionException $e) {
+            expect($e->getMessage())->toBe('Operation timed out')
+                ->and($e->getPrevious())->toBeInstanceOf(NetworkTimeoutException::class);
+        }
+    });
+
+    it(
+        'throws ConnectionException without a response when Guzzle reports a timeout after the response headers',
+        function (): void {
+            $url = 'https://api.example.com/v1/data?token=SECRET123';
+            $mock = new MockHandler([
+                new ResponseTimeoutException(
+                    "Operation timed out for $url",
+                    new Request('GET', $url),
+                    new Response(200, [], 'partial'),
+                ),
+            ]);
+            $client = createTestableClient($mock);
+
+            try {
+                $client->get($url);
+                test()->fail('Expected ConnectionException to be thrown');
+            } catch (ConnectionException $e) {
+                expect($e->getMessage())->not->toContain('SECRET123')
+                    ->and($e->getMessage())->toContain('https://api.example.com/v1/data')
+                    ->and($e->getResponse())->toBeNull()
+                    ->and($e->getPrevious())->toBeInstanceOf(ResponseTimeoutException::class);
+            }
+        },
+    );
+
+    it(
+        'throws HttpException when Guzzle reports a failure that is neither a network nor a request exception',
+        function (): void {
+            $mock = new MockHandler([
+                new HandlerClosedException('Handler closed', new Request('GET', 'https://example.com/api')),
+            ]);
+            $client = createTestableClient($mock);
+
+            try {
+                $client->get('https://example.com/api');
+                test()->fail('Expected HttpException to be thrown');
+            } catch (HttpException $e) {
+                expect($e)->not->toBeInstanceOf(ConnectionException::class)
+                    ->and($e->getMessage())->toBe('Handler closed')
+                    ->and($e->getResponse())->toBeNull()
+                    ->and($e->getPrevious())->toBeInstanceOf(HandlerClosedException::class);
+            }
+        },
+    );
+
+    it('throws InvalidRequestOptionException when Guzzle rejects an option value', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        try {
+            $client->get('https://example.com/api', ['headers' => ['X-Count' => 5]]);
+            test()->fail('Expected InvalidRequestOptionException to be thrown');
+        } catch (InvalidRequestOptionException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(GuzzleInvalidArgumentException::class)
+                ->and($history)->toBeEmpty();
         }
     });
 
@@ -750,6 +866,23 @@ describe('GuzzleHttpClient max_response_bytes', function (): void {
         expect(fn () => $client->get('https://example.com/a', ['max_response_bytes' => 1000]))
             ->toThrow(ResponseTooLargeException::class);
     });
+
+    it('releases the max_response_bytes buffer after the request', function (string $body): void {
+        $mock = new MockHandler([new Response(200, [], $body)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        try {
+            $client->get('https://example.com/a', ['max_response_bytes' => 1000]);
+        } catch (ResponseTooLargeException) {
+            // The buffer must be released on this path too.
+        }
+
+        expect(is_resource($history[0]['options']['sink']))->toBeFalse();
+    })->with([
+        'within the limit' => ['ok'],
+        'over the limit' => [str_repeat('a', 1001)],
+    ]);
 
     it('returns a body whose size equals the maximum unchanged', function (): void {
         $body = str_repeat('a', 1000);
