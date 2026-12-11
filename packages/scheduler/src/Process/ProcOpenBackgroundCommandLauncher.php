@@ -46,13 +46,10 @@ readonly class ProcOpenBackgroundCommandLauncher implements BackgroundCommandLau
         $argv = [$this->phpBinary, $this->markoBinary];
 
         if ($mutexName !== null) {
-            array_push(
-                $argv,
-                RunBackgroundCommand::NAME,
-                '--' . RunBackgroundCommand::MUTEX_OPTION . '=' . $mutexName,
-                '--' . RunBackgroundCommand::EXPIRY_OPTION . '=' . $mutexExpiresAfterSeconds,
-                '--',
-            );
+            $argv[] = RunBackgroundCommand::NAME;
+            $argv[] = '--' . RunBackgroundCommand::MUTEX_OPTION . '=' . $mutexName;
+            $argv[] = '--' . RunBackgroundCommand::EXPIRY_OPTION . '=' . $mutexExpiresAfterSeconds;
+            $argv[] = '--';
         }
 
         array_push($argv, $command, ...$arguments);
