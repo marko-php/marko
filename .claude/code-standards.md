@@ -254,7 +254,7 @@ $imagick->destroy();
 ```
 
 ### 11. SQL Identifier Validation
-Dynamic values used as SQL identifiers (table names, column names, sort directions) cannot use parameter binding. Validate them against a safe pattern before interpolation.
+Dynamic values used as SQL identifiers (table names, column names) cannot use parameter binding. Validate them against a safe pattern before interpolation.
 
 ```php
 private const string IDENTIFIER_PATTERN = '/^[a-zA-Z_][a-zA-Z0-9_]*$/';
@@ -269,7 +269,7 @@ private function assertValidIdentifier(
 }
 ```
 
-Sort directions must be validated against an allowlist (`['asc', 'desc']`).
+Sort directions are typed as `SortDirection` and written into SQL with `SortDirectionConverter::toSql()`, never interpolated from a string.
 
 ### 12. Don't Pass Default Values as Arguments
 ```php

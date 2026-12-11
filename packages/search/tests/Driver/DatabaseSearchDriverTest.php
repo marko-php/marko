@@ -182,14 +182,14 @@ it('applies sorting from SearchCriteria to query results', function (): void {
 
     $driver = new DatabaseSearchDriver($connection, 'posts', new PostSearchable(), databaseSearchConfig());
     $criteria = SearchCriteria::create('php')
-        ->withSort('created_at', 'desc');
+        ->withSort('created_at', SortDirection::Descending);
 
     $driver->search('php', $criteria);
 
     $dataQuery = $connection->queries[1] ?? $connection->queries[0];
 
     expect($dataQuery['sql'])
-        ->toContain('ORDER BY "created_at" desc');
+        ->toContain('ORDER BY "created_at" DESC');
 });
 
 it('paginates results based on SearchCriteria page and per_page', function (): void {
@@ -215,7 +215,7 @@ it('rejects SQL injection in sort column names', function (): void {
 
     $driver = new DatabaseSearchDriver($connection, 'posts', new PostSearchable(), databaseSearchConfig());
     $criteria = SearchCriteria::create('test')
-        ->withSort('id; DROP TABLE users --', 'asc');
+        ->withSort('id; DROP TABLE users --');
 
     expect(fn () => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, "Field 'id; DROP TABLE users --' is not sortable")
@@ -239,7 +239,7 @@ it('rejects SQL injection in a declared sort column name', function (): void {
 
     $driver = new DatabaseSearchDriver($connection, 'posts', $searchable, databaseSearchConfig());
     $criteria = SearchCriteria::create('test')
-        ->withSort('id; DROP TABLE users --', 'asc');
+        ->withSort('id; DROP TABLE users --');
 
     expect(fn () => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid sort column identifier');
@@ -295,7 +295,7 @@ describe('column allowlists', function (): void {
 
     it('rejects a sort on a column that is not sortable', function (): void {
         $connection = new FakeSearchConnection();
-        $criteria = SearchCriteria::create('a')->withSort('reset_token', 'asc');
+        $criteria = SearchCriteria::create('a')->withSort('reset_token');
 
         $driver = new DatabaseSearchDriver($connection, 'users', new PostSearchable(), databaseSearchConfig());
 
@@ -312,13 +312,13 @@ describe('column allowlists', function (): void {
             'php',
             SearchCriteria::create('php')
                 ->withFilter(new SearchFilter('body', FilterOperator::NotEquals, ''))
-                ->withSort('title', 'asc'),
+                ->withSort('title'),
         );
 
         expect($connection->queries[1]['sql'])->toBe(
             "SELECT `title`, `body` FROM `posts` WHERE (`title` LIKE ? ESCAPE '!' OR `body` LIKE ? ESCAPE '!')"
-            . ' AND `body` != ? ORDER BY `title` asc LIMIT 15 OFFSET 0',
-        )->and(fn () => $driver->search('php', SearchCriteria::create('php')->withSort('created_at', 'asc')))
+            . ' AND `body` != ? ORDER BY `title` ASC LIMIT 15 OFFSET 0',
+        )->and(fn () => $driver->search('php', SearchCriteria::create('php')->withSort('created_at')))
             ->toThrow(SearchException::class, "Field 'created_at' is not sortable")
             ->and(fn () => $driver->search(
                 'php',
@@ -477,17 +477,6 @@ describe('In filter', function (): void {
     });
 });
 
-it('rejects SQL injection in sort direction', function (): void {
-    $connection = new FakeSearchConnection();
-
-    $driver = new DatabaseSearchDriver($connection, 'posts', new PostSearchable(), databaseSearchConfig());
-    $criteria = SearchCriteria::create('test')
-        ->withSort('created_at', 'asc; DROP TABLE posts');
-
-    expect(fn () => $driver->search('test', $criteria))
-        ->toThrow(SearchException::class, 'Invalid sort direction');
-});
-
 it('rejects SQL injection in table names', function (): void {
     $connection = new FakeSearchConnection();
 
@@ -526,7 +515,7 @@ it('allows valid identifiers with underscores', function (): void {
 
     $driver = new DatabaseSearchDriver($connection, 'blog_posts', new PostSearchable(), databaseSearchConfig());
     $criteria = SearchCriteria::create('test')
-        ->withSort('created_at', 'desc')
+        ->withSort('created_at', SortDirection::Descending)
         ->withFilter(new SearchFilter('author_id', FilterOperator::Equals, 5));
 
     $driver->search('test', $criteria);
@@ -638,16 +627,16 @@ describe('identifier quoting', function (): void {
         $connection = new BacktickSearchConnection();
 
         new DatabaseSearchDriver($connection, 'posts', new PostSearchable(), databaseSearchConfig())
-            ->search('php', SearchCriteria::create('php')->withSort('created_at', 'desc'));
+            ->search('php', SearchCriteria::create('php')->withSort('created_at', SortDirection::Descending));
 
-        expect($connection->queries[1]['sql'])->toContain(' ORDER BY `created_at` desc LIMIT');
+        expect($connection->queries[1]['sql'])->toContain(' ORDER BY `created_at` DESC LIMIT');
     });
 
     it('quotes reserved-word identifiers instead of interpolating them bare', function (): void {
         $connection = new BacktickSearchConnection();
         $criteria = SearchCriteria::create('x')
             ->withFilter(new SearchFilter('group', FilterOperator::Equals, 'general'))
-            ->withSort('order', 'asc');
+            ->withSort('order');
 
         new DatabaseSearchDriver($connection, 'order', new ReservedWordSearchable(), databaseSearchConfig())
             ->search('x', $criteria);
@@ -655,7 +644,7 @@ describe('identifier quoting', function (): void {
         expect($connection->queries[1]['sql'])->toBe(
             "SELECT `key`, `group` FROM `order` WHERE (`key` LIKE ? ESCAPE '!' OR `group` LIKE ? ESCAPE '!')"
             . ' AND `group` = ?'
-            . ' ORDER BY `order` asc LIMIT 15 OFFSET 0',
+            . ' ORDER BY `order` ASC LIMIT 15 OFFSET 0',
         );
     });
 });

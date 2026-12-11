@@ -21,6 +21,7 @@ use Marko\Database\Repository\Repository;
 use Marko\Database\Repository\RepositoryInterface;
 use ReflectionClass;
 use RuntimeException;
+use SortDirection;
 
 #[Table('users')]
 class RepositoryTestUser extends Entity
@@ -1358,14 +1359,14 @@ function createMockQueryBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }

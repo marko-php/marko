@@ -6,6 +6,7 @@ namespace Marko\Search\Driver;
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Query\SortDirectionConverter;
 use Marko\Search\Config\SearchConfig;
 use Marko\Search\Contracts\FilterableInterface;
 use Marko\Search\Contracts\SearchableInterface;
@@ -27,16 +28,15 @@ use Marko\Search\Value\SearchResult;
  *
  * Every name is then checked against a plain-identifier pattern (letters, digits and underscores, so a dotted or
  * injected name fails with a SearchException) and quoted through ConnectionInterface::quoteIdentifier(), so reserved
- * words (`key`, `group`, `order`) and mixed-case PostgreSQL columns work. The sort direction is checked against an
- * asc/desc allowlist; values are always bound. The search term is matched literally: its `%` and `_` are escaped.
+ * words (`key`, `group`, `order`) and mixed-case PostgreSQL columns work. The sort direction is a SortDirection,
+ * written through SortDirectionConverter; values are always bound. The search term is matched literally: its `%` and
+ * `_` are escaped.
  * The page must be 1 or greater and its row offset at most search.max_offset, and the per-page count is clamped to
  * search.max_per_page.
  */
 readonly class DatabaseSearchDriver implements SearchInterface
 {
     private const string IDENTIFIER_PATTERN = '/^[a-zA-Z_][a-zA-Z0-9_]*$/';
-
-    private const array VALID_SORT_DIRECTIONS = ['asc', 'desc'];
 
     /**
      * The LIKE escape character. `!` rather than `\`, because a backslash literal is spelled differently on MySQL
@@ -123,8 +123,8 @@ readonly class DatabaseSearchDriver implements SearchInterface
             }
 
             $sortColumn = $this->quote($criteria->sortBy, 'sort column');
-            $this->assertValidSortDirection($criteria->sortDirection);
-            $orderBy = " ORDER BY $sortColumn $criteria->sortDirection";
+            $sortKeyword = SortDirectionConverter::toSql($criteria->sortDirection);
+            $orderBy = " ORDER BY $sortColumn $sortKeyword";
         }
 
         // Count query
@@ -238,19 +238,6 @@ readonly class DatabaseSearchDriver implements SearchInterface
     ): void {
         if (!preg_match(self::IDENTIFIER_PATTERN, $identifier)) {
             throw SearchException::invalidIdentifier($identifier, $type);
-        }
-    }
-
-    /**
-     * Validate that a sort direction is either 'asc' or 'desc'.
-     *
-     * @throws SearchException
-     */
-    private function assertValidSortDirection(
-        string $direction,
-    ): void {
-        if (!in_array(strtolower($direction), self::VALID_SORT_DIRECTIONS, true)) {
-            throw SearchException::invalidSortDirection($direction);
         }
     }
 }

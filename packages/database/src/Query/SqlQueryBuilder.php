@@ -10,6 +10,7 @@ use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
 use Marko\Database\Exceptions\UpsertException;
+use SortDirection;
 
 abstract class SqlQueryBuilder implements QueryBuilderInterface
 {
@@ -78,7 +79,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     private ?array $havingClause = null;
 
     /**
-     * @var array<array{column: string, direction: string, raw: bool}>
+     * @var array<array{column: string, direction: SortDirection, raw: bool}>
      */
     private array $orders = [];
 
@@ -553,15 +554,10 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      */
     public function orderBy(
         string $column,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static {
         if (!JsonPathParser::isJsonPath($column)) {
             IdentifierValidator::assertValidIdentifier($column);
-        }
-
-        $direction = strtoupper($direction);
-        if (!in_array($direction, ['ASC', 'DESC'], true)) {
-            $direction = 'ASC';
         }
 
         $this->orders[] = [
@@ -578,14 +574,9 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      */
     public function orderByRaw(
         string $expression,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static {
         IdentifierValidator::assertNoDangerousPatterns($expression, $this->hashStartsComment());
-
-        $direction = strtoupper($direction);
-        if (!in_array($direction, ['ASC', 'DESC'], true)) {
-            $direction = 'ASC';
-        }
 
         $this->orders[] = [
             'column' => $expression,
@@ -1391,7 +1382,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
             fn (array $order): string => sprintf(
                 '%s %s',
                 $order['raw'] ?? false ? $order['column'] : $this->quoteIdentifier($order['column']),
-                $order['direction'],
+                SortDirectionConverter::toSql($order['direction']),
             ),
             $this->orders,
         );

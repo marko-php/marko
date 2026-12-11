@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\PgSql\Tests\Query;
 
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
+use SortDirection;
 
 describe('PgSqlQueryBuilder JSON operators', function (): void {
     it('emits correct PostgreSQL SQL for every JSON operator (-> / ->> / @> / jsonb_path_exists)', function (): void {
@@ -172,7 +173,7 @@ describe('PgSqlQueryBuilder JSON operators', function (): void {
             ->select('data->name as user_name')
             ->where('data->age', '>', 18)
             ->whereJsonExists('data->email')
-            ->orderBy('id', 'DESC')
+            ->orderBy('id', SortDirection::Descending)
             ->limit(10)
             ->get();
 

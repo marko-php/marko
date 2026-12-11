@@ -140,7 +140,7 @@ describe('QueryBuilderInterface', function (): void {
         expect($rightJoin->getReturnType()?->getName())->toBe('static');
     });
 
-    it('defines orderBy() method with direction', function (): void {
+    it('defines orderBy() with a SortDirection direction that defaults to ascending', function (): void {
         $reflection = new ReflectionClass(QueryBuilderInterface::class);
 
         expect($reflection->hasMethod('orderBy'))->toBeTrue();
@@ -152,9 +152,9 @@ describe('QueryBuilderInterface', function (): void {
             ->and($params[0]->getName())->toBe('column')
             ->and($params[0]->getType()?->getName())->toBe('string')
             ->and($params[1]->getName())->toBe('direction')
-            ->and($params[1]->getType()?->getName())->toBe('string')
+            ->and($params[1]->getType()?->getName())->toBe('SortDirection')
             ->and($params[1]->isDefaultValueAvailable())->toBeTrue()
-            ->and($params[1]->getDefaultValue())->toBe('ASC');
+            ->and($params[1]->getDefaultValue())->toBe(SortDirection::Ascending);
 
         $returnType = $method->getReturnType();
         expect($returnType?->getName())->toBe('static');
@@ -384,16 +384,16 @@ describe('QueryBuilderInterface', function (): void {
     );
 
     it(
-        'QueryBuilderInterface::orderByRaw takes a string direction as the second parameter named "direction" with default "ASC"',
+        'QueryBuilderInterface::orderByRaw takes a SortDirection as the second parameter named "direction" with default SortDirection::Ascending',
         function (): void {
             $reflection = new ReflectionClass(QueryBuilderInterface::class);
             $method = $reflection->getMethod('orderByRaw');
             $params = $method->getParameters();
 
             expect($params[1]->getName())->toBe('direction')
-                ->and($params[1]->getType()?->getName())->toBe('string')
+                ->and($params[1]->getType()?->getName())->toBe('SortDirection')
                 ->and($params[1]->isDefaultValueAvailable())->toBeTrue()
-                ->and($params[1]->getDefaultValue())->toBe('ASC');
+                ->and($params[1]->getDefaultValue())->toBe(SortDirection::Ascending);
         },
     );
 

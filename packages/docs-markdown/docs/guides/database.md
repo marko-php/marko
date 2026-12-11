@@ -115,6 +115,7 @@ namespace App\Blog\Repository;
 
 use Marko\Database\Query\QueryBuilderInterface;
 use DateTimeImmutable;
+use SortDirection;
 
 readonly class PostRepository
 {
@@ -133,7 +134,7 @@ readonly class PostRepository
     {
         return $this->queryBuilder->table('posts')
             ->where('published', '=', true)
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', SortDirection::Descending)
             ->get();
     }
 
@@ -165,6 +166,7 @@ namespace App\Blog\Repository;
 use App\Blog\Entity\Post;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Repository\Repository;
+use SortDirection;
 
 class PostRepository extends Repository
 {
@@ -179,7 +181,7 @@ class PostRepository extends Repository
     {
         return $this->query()
             ->where('status', '=', 'published')
-            ->orderBy('created_at', 'desc')
+            ->orderBy('created_at', SortDirection::Descending)
             ->getEntities();
     }
 }

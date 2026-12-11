@@ -38,7 +38,7 @@ describe('SqlQueryBuilder', function (): void {
             ->where('status', '=', 'active')
             ->groupBy('users.name')
             ->having('total > ?', [1])
-            ->orderBy('users.name', 'desc')
+            ->orderBy('users.name', SortDirection::Descending)
             ->limit(10)
             ->offset(5)
             ->get();
@@ -49,6 +49,23 @@ describe('SqlQueryBuilder', function (): void {
             . ' WHERE [status] = ? GROUP BY [users.name] HAVING total > ?'
             . ' ORDER BY [users.name] DESC LIMIT 10 OFFSET 5',
         )->and($connection->lastQueryBindings)->toBe(['active', 1]);
+    });
+
+    it(
+        'rejects a string sort direction in orderBy with a TypeError instead of falling back to ASC',
+        function (): void {
+            $connection = new RecordingQueryConnection();
+
+            expect(fn () => bracketBuilder($connection)->table('users')->orderBy('name', 'descending'))
+                ->toThrow(TypeError::class);
+        },
+    );
+
+    it('rejects a string sort direction in orderByRaw with a TypeError', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        expect(fn () => bracketBuilder($connection)->table('users')->orderByRaw('LENGTH(name)', 'DESC'))
+            ->toThrow(TypeError::class);
     });
 
     it('delegates identifier quoting to the dialect hook', function (): void {

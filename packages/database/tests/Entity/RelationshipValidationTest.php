@@ -21,6 +21,7 @@ use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
+use SortDirection;
 use Throwable;
 
 // ── Fixture Entities ───────────────────────────────────────────────────────────
@@ -171,14 +172,14 @@ function makeValidationQueryBuilder(): QueryBuilderInterface
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }

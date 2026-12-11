@@ -102,6 +102,7 @@ namespace App\Blog\Repository;
 
 use App\Blog\Entity\Post;
 use Marko\Database\Repository\Repository;
+use SortDirection;
 
 class PostRepository extends Repository
 {
@@ -121,7 +122,7 @@ class PostRepository extends Repository
         return $this->query()
             ->whereNotNull('published_at')
             ->where('published', '=', true)
-            ->orderBy('published_at', 'DESC')
+            ->orderBy('published_at', SortDirection::Descending)
             ->getEntities();
     }
 }

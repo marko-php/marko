@@ -7,6 +7,7 @@ namespace Marko\Database\Entity;
 use ArrayIterator;
 use Countable;
 use IteratorAggregate;
+use SortDirection;
 use Traversable;
 
 /**
@@ -122,13 +123,13 @@ class EntityCollection implements Countable, IteratorAggregate
      */
     public function sortBy(
         string $property,
-        bool $descending = false,
+        SortDirection $direction = SortDirection::Ascending,
     ): self {
         $sorted = $this->entities;
-        usort($sorted, function (Entity $a, Entity $b) use ($property, $descending): int {
+        usort($sorted, function (Entity $a, Entity $b) use ($property, $direction): int {
             $result = $a->$property <=> $b->$property;
 
-            return $descending ? -$result : $result;
+            return $direction === SortDirection::Descending ? -$result : $result;
         });
 
         return new self($sorted);

@@ -103,6 +103,7 @@ namespace App\Chat\Repository;
 
 use App\Chat\Entity\Message;
 use Marko\Database\Repository\Repository;
+use SortDirection;
 
 class MessageRepository extends Repository
 {
@@ -132,7 +133,7 @@ class MessageRepository extends Repository
     ): array {
         return $this->query()
             ->where('room', '=', $room)
-            ->orderBy('id', 'DESC')
+            ->orderBy('id', SortDirection::Descending)
             ->limit($limit)
             ->getEntities();
     }
@@ -147,7 +148,7 @@ class MessageRepository extends Repository
         return $this->query()
             ->where('room', '=', $room)
             ->where('id', '>', $lastId)
-            ->orderBy('id', 'ASC')
+            ->orderBy('id', SortDirection::Ascending)
             ->getEntities();
     }
 }

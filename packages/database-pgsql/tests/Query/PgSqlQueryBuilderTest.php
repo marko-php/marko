@@ -9,6 +9,7 @@ use Marko\Database\PgSql\Exceptions\InsertReturningException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
 use Marko\Database\Query\QueryBuilderInterface;
 use ReflectionClass;
+use SortDirection;
 
 describe('PgSqlQueryBuilder', function (): void {
     it('implements QueryBuilderInterface', function (): void {
@@ -105,7 +106,7 @@ describe('PgSqlQueryBuilder', function (): void {
         $builder = new PgSqlQueryBuilder($connection);
         $builder
             ->table('users')
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', SortDirection::Descending)
             ->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" ORDER BY "created_at" DESC');
@@ -300,7 +301,7 @@ describe('PgSqlQueryBuilder', function (): void {
         $right = new PgSqlQueryBuilder(new MockConnection());
         $right->table('admins')->select('name');
 
-        $left->union($right)->orderBy('name', 'ASC')->get();
+        $left->union($right)->orderBy('name', SortDirection::Ascending)->get();
 
         expect($connection->lastQuerySql)->toBe(
             '(SELECT "name" FROM "users") UNION (SELECT "name" FROM "admins") ORDER BY "name" ASC',

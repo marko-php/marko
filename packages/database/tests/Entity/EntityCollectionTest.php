@@ -8,6 +8,8 @@ use Countable;
 use IteratorAggregate;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
+use SortDirection;
+use TypeError;
 
 // Fixture entity for tests
 function makeEntity(
@@ -197,14 +199,31 @@ describe('Sorting', function (): void {
         expect($sorted->pluck('id'))->toBe([1, 2]);
     });
 
-    it('sorts entities by a property in descending order', function (): void {
+    it('sorts entities in descending order when given SortDirection::Descending', function (): void {
         $alice = makeEntity(1, 'Alice');
         $bob = makeEntity(2, 'Bob');
         $collection = new EntityCollection([$alice, $bob]);
 
-        $sorted = $collection->sortBy('id', descending: true);
+        $sorted = $collection->sortBy('id', SortDirection::Descending);
 
         expect($sorted->pluck('id'))->toBe([2, 1]);
+    });
+
+    it('sorts entities in ascending order when given SortDirection::Ascending', function (): void {
+        $alice = makeEntity(2, 'Alice');
+        $bob = makeEntity(1, 'Bob');
+        $collection = new EntityCollection([$alice, $bob]);
+
+        $sorted = $collection->sortBy('id', SortDirection::Ascending);
+
+        expect($sorted->pluck('id'))->toBe([1, 2]);
+    });
+
+    it('rejects a boolean sort direction with a TypeError', function (): void {
+        $collection = new EntityCollection([makeEntity(1, 'Alice')]);
+
+        /** @noinspection PhpParamsInspection */
+        expect(fn () => $collection->sortBy('id', true))->toThrow(TypeError::class);
     });
 
     it('returns a new collection when sorting without modifying original', function (): void {

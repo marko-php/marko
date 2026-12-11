@@ -8,6 +8,7 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
 use RuntimeException;
+use SortDirection;
 
 /**
  * Mock connection that records SQL/bindings for JSON operator assertion.
@@ -246,7 +247,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
             ->select('data->name as user_name')
             ->where('data->age', '>', 18)
             ->whereJsonExists('data->email')
-            ->orderBy('id', 'DESC')
+            ->orderBy('id', SortDirection::Descending)
             ->limit(10)
             ->get();
 

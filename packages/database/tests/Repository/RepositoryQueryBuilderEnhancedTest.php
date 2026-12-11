@@ -19,7 +19,9 @@ use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
+use Marko\Database\Query\SortDirectionConverter;
 use Marko\Database\Repository\RepositoryQueryBuilder;
+use SortDirection;
 
 // ── Entity Fixtures ────────────────────────────────────────────────────────────
 
@@ -228,22 +230,22 @@ function makeRqbStubBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
-            $this->orderByCalled[] = "$column $direction";
+            $this->orderByCalled[] = $column . ' ' . SortDirectionConverter::toSql($direction);
 
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             if ($this->orderByRawShouldThrow) {
                 throw InvalidColumnException::invalidColumn($expression);
             }
 
-            $this->orderByRawCalled[] = "$expression $direction";
+            $this->orderByRawCalled[] = $expression . ' ' . SortDirectionConverter::toSql($direction);
 
             return $this;
         }
@@ -589,7 +591,7 @@ it('chains matching with where and orderBy', function (): void {
         }
     };
 
-    $rqb->where('id', '>', 0)->orderBy('name', 'ASC')->matching($spec);
+    $rqb->where('id', '>', 0)->orderBy('name', SortDirection::Ascending)->matching($spec);
 
     expect($stub->wheresCalled)->toBe(['id > 0', 'name = Alice'])
         ->and($stub->orderByCalled)->toBe(['name ASC']);
@@ -706,7 +708,7 @@ it('orderByRaw delegates to the inner query builder with the same expression and
     $stub = makeRqbStubBuilder();
     $rqb = makeRqb($stub);
 
-    $rqb->orderByRaw('LENGTH(name)', 'DESC');
+    $rqb->orderByRaw('LENGTH(name)', SortDirection::Descending);
 
     expect($stub->orderByRawCalled)->toBe(['LENGTH(name) DESC']);
 });
@@ -739,7 +741,7 @@ it(
             ->selectRaw('COALESCE(a, b) AS resolved', [1])
             ->where('status', '=', 'active')
             ->whereRaw('score > ?', [50])
-            ->orderBy('name', 'ASC');
+            ->orderBy('name', SortDirection::Ascending);
 
         expect($result)->toBeInstanceOf(RepositoryQueryBuilder::class)
             ->and($stub->selectRawCalled)->toBe([
