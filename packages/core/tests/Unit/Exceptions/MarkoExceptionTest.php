@@ -2,13 +2,21 @@
 
 declare(strict_types=1);
 
+use Marko\Admin\Contracts\AdminSectionInterface;
+use Marko\AdminAuth\Attributes\RequiresPermission;
+use Marko\Cache\Contracts\CacheInterface;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Hashing\HashManager;
+use Marko\Routing\Attributes\Route;
+use Marko\Routing\Router;
+use Marko\Session\Contracts\SessionInterface;
 
 describe('inferBasePackageName', function (): void {
     it('maps any Marko class to the base package that owns its top-level namespace', function (): void {
-        expect(MarkoException::inferBasePackageName('Marko\Database\Connection\ConnectionInterface'))
+        expect(MarkoException::inferBasePackageName(ConnectionInterface::class))
             ->toBe('marko/database')
-            ->and(MarkoException::inferBasePackageName('Marko\Cache\Contracts\CacheInterface'))
+            ->and(MarkoException::inferBasePackageName(CacheInterface::class))
             ->toBe('marko/cache')
             ->and(MarkoException::inferBasePackageName('Marko\Cache\Redis\RedisCacheDriver'))
             ->toBe('marko/cache')
@@ -24,16 +32,16 @@ describe('inferBasePackageName', function (): void {
 
 describe('inferPackageName', function (): void {
     it('maps simple Marko namespaces to package names', function (): void {
-        expect(MarkoException::inferPackageName('Marko\Core\Exceptions\MarkoException'))
+        expect(MarkoException::inferPackageName(MarkoException::class))
             ->toBe('marko/core')
-            ->and(MarkoException::inferPackageName('Marko\Routing\Router'))
+            ->and(MarkoException::inferPackageName(Router::class))
             ->toBe('marko/routing')
-            ->and(MarkoException::inferPackageName('Marko\Hashing\HashManager'))
+            ->and(MarkoException::inferPackageName(HashManager::class))
             ->toBe('marko/hashing');
     });
 
     it('converts CamelCase namespaces to kebab-case package names', function (): void {
-        expect(MarkoException::inferPackageName('Marko\AdminAuth\Attributes\RequiresPermission'))
+        expect(MarkoException::inferPackageName(RequiresPermission::class))
             ->toBe('marko/admin-auth')
             ->and(MarkoException::inferPackageName('Marko\AdminPanel\Dashboard'))
             ->toBe('marko/admin-panel')
@@ -51,11 +59,11 @@ describe('inferPackageName', function (): void {
     });
 
     it('skips structural directories when inferring package name', function (): void {
-        expect(MarkoException::inferPackageName('Marko\Admin\Contracts\AdminSectionInterface'))
+        expect(MarkoException::inferPackageName(AdminSectionInterface::class))
             ->toBe('marko/admin')
-            ->and(MarkoException::inferPackageName('Marko\Routing\Attributes\Route'))
+            ->and(MarkoException::inferPackageName(Route::class))
             ->toBe('marko/routing')
-            ->and(MarkoException::inferPackageName('Marko\Core\Exceptions\MarkoException'))
+            ->and(MarkoException::inferPackageName(MarkoException::class))
             ->toBe('marko/core')
             ->and(MarkoException::inferPackageName('Marko\Core\Events\SomeEvent'))
             ->toBe('marko/core')
@@ -85,13 +93,13 @@ describe('extractMissingClass', function (): void {
     it('extracts class name from class not found error', function (): void {
         $error = new Error('Class "Marko\Admin\Contracts\AdminSectionInterface" not found');
         expect(MarkoException::extractMissingClass($error))
-            ->toBe('Marko\Admin\Contracts\AdminSectionInterface');
+            ->toBe(AdminSectionInterface::class);
     });
 
     it('extracts class name from interface not found error', function (): void {
         $error = new Error('Interface "Marko\Session\Contracts\SessionInterface" not found');
         expect(MarkoException::extractMissingClass($error))
-            ->toBe('Marko\Session\Contracts\SessionInterface');
+            ->toBe(SessionInterface::class);
     });
 
     it('extracts class name from trait not found error', function (): void {
@@ -109,7 +117,7 @@ describe('extractMissingClass', function (): void {
     it('extracts class name from attribute class not found error', function (): void {
         $error = new Error('Attribute class "Marko\AdminAuth\Attributes\RequiresPermission" not found');
         expect(MarkoException::extractMissingClass($error))
-            ->toBe('Marko\AdminAuth\Attributes\RequiresPermission');
+            ->toBe(RequiresPermission::class);
     });
 
     it('returns null for non-matching error messages', function (): void {

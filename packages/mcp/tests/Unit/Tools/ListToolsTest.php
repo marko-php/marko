@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Cache\Command\ClearCommand;
 use Marko\CodeIndexer\Cache\IndexCache;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
@@ -73,7 +74,7 @@ it('registers list_commands tool returning all CommandEntry records with name, c
     $cache = makeMcpStubCache(commands: [
         new CommandEntry(
             name: 'cache:clear',
-            class: 'Marko\\Cache\\Command\\ClearCommand',
+            class: ClearCommand::class,
             description: 'Clears cache',
         ),
         new CommandEntry(
@@ -91,7 +92,7 @@ it('registers list_commands tool returning all CommandEntry records with name, c
     $text = $result['content'][0]['text'];
 
     expect($text)->toContain('cache:clear')
-        ->and($text)->toContain('Marko\\Cache\\Command\\ClearCommand')
+        ->and($text)->toContain(ClearCommand::class)
         ->and($text)->toContain('module:list')
         ->and($text)->toContain('Marko\\Core\\Command\\ModuleListCommand');
 });
@@ -144,7 +145,7 @@ it('supports optional substring filter on each tool', function (): void {
         commands: [
             new CommandEntry(
                 name: 'cache:clear',
-                class: 'Marko\\Cache\\Command\\ClearCommand',
+                class: ClearCommand::class,
                 description: 'Clears cache',
             ),
             new CommandEntry(
@@ -198,7 +199,7 @@ it('returns empty arrays when filter matches nothing', function (): void {
             new ModuleInfo(name: 'Marko_Core', path: '/path/to/core', namespace: 'Marko\\Core'),
         ],
         commands: [
-            new CommandEntry(name: 'cache:clear', class: 'Marko\\Cache\\Command\\ClearCommand', description: 'Clears'),
+            new CommandEntry(name: 'cache:clear', class: ClearCommand::class, description: 'Clears'),
         ],
         routes: [
             new RouteEntry(
@@ -235,7 +236,7 @@ it('includes source file paths so the agent can open them', function (): void {
             new ModuleInfo(name: 'Marko_Core', path: '/var/www/packages/core', namespace: 'Marko\\Core'),
         ],
         commands: [
-            new CommandEntry(name: 'cache:clear', class: 'Marko\\Cache\\Command\\ClearCommand', description: 'Clears'),
+            new CommandEntry(name: 'cache:clear', class: ClearCommand::class, description: 'Clears'),
         ],
         routes: [
             new RouteEntry(
@@ -253,7 +254,7 @@ it('includes source file paths so the agent can open them', function (): void {
 
     // Commands include the class name (enables IDE/agent navigation)
     $cmdText = ListCommandsTool::definition($cache)->handler->handle([])['content'][0]['text'];
-    expect($cmdText)->toContain('Marko\\Cache\\Command\\ClearCommand');
+    expect($cmdText)->toContain(ClearCommand::class);
 
     // Routes include the class name
     $routeText = ListRoutesTool::definition($cache)->handler->handle([])['content'][0]['text'];

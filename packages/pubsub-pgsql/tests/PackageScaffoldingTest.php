@@ -1,6 +1,10 @@
 <?php
 
 declare(strict_types=1);
+use Marko\PubSub\PgSql\Driver\PgSqlPublisher;
+use Marko\PubSub\PgSql\Driver\PgSqlSubscriber;
+use Marko\PubSub\PublisherInterface;
+use Marko\PubSub\SubscriberInterface;
 
 it(
     'has valid module.php for marko/pubsub-pgsql binding PublisherInterface and SubscriberInterface',
@@ -14,13 +18,13 @@ it(
         expect($module)->toBeArray()
             ->and($module)->toHaveKey('bindings')
             ->and($module['bindings'])->toBeArray()
-            ->and($module['bindings'])->toHaveKey('Marko\\PubSub\\PublisherInterface')
-            ->and($module['bindings']['Marko\\PubSub\\PublisherInterface'])->toBe(
-                'Marko\\PubSub\\PgSql\\Driver\\PgSqlPublisher',
+            ->and($module['bindings'])->toHaveKey(PublisherInterface::class)
+            ->and($module['bindings'][PublisherInterface::class])->toBe(
+                PgSqlPublisher::class,
             )
-            ->and($module['bindings'])->toHaveKey('Marko\\PubSub\\SubscriberInterface')
-            ->and($module['bindings']['Marko\\PubSub\\SubscriberInterface'])->toBe(
-                'Marko\\PubSub\\PgSql\\Driver\\PgSqlSubscriber',
+            ->and($module['bindings'])->toHaveKey(SubscriberInterface::class)
+            ->and($module['bindings'][SubscriberInterface::class])->toBe(
+                PgSqlSubscriber::class,
             );
     },
 );

@@ -11,6 +11,20 @@ use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
 use Marko\CodeIndexer\ValueObject\PreferenceEntry;
 use Marko\CodeIndexer\ValueObject\RouteEntry;
+use Marko\Core\Attributes\After;
+use Marko\Core\Attributes\Before;
+use Marko\Core\Attributes\Command;
+use Marko\Core\Attributes\Observer;
+use Marko\Core\Attributes\Plugin;
+use Marko\Core\Attributes\Preference;
+use Marko\Routing\Attributes\Delete;
+use Marko\Routing\Attributes\DisableRoute;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Head;
+use Marko\Routing\Attributes\Options;
+use Marko\Routing\Attributes\Patch;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Attributes\Put;
 use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -55,7 +69,7 @@ class AttributeParser
                 }
                 $className = $this->resolveClassName($class);
                 foreach ($this->classAttributes($class) as $attr) {
-                    if (!$this->attrNameMatches($attr, 'Marko\Core\Attributes\Observer')) {
+                    if (!$this->attrNameMatches($attr, Observer::class)) {
                         continue;
                     }
                     $event = $this->getArgValueAsString($attr->args, 'event', 0) ?? '';
@@ -93,7 +107,7 @@ class AttributeParser
                 $pluginTarget = null;
 
                 foreach ($this->classAttributes($class) as $attr) {
-                    if ($this->attrNameMatches($attr, 'Marko\Core\Attributes\Plugin')) {
+                    if ($this->attrNameMatches($attr, Plugin::class)) {
                         $pluginTarget = $this->getArgValueAsString($attr->args, 'target', 0) ?? '';
                     }
                 }
@@ -108,11 +122,11 @@ class AttributeParser
                         $sortOrder = 0;
                         $targetMethod = null;
 
-                        if ($this->attrNameMatches($attr, 'Marko\Core\Attributes\Before')) {
+                        if ($this->attrNameMatches($attr, Before::class)) {
                             $type = 'before';
                             $sortOrder = $this->getArgValueAsInt($attr->args, 'sortOrder', 0) ?? 0;
                             $targetMethod = $this->getArgValueAsString($attr->args, 'method', 1);
-                        } elseif ($this->attrNameMatches($attr, 'Marko\Core\Attributes\After')) {
+                        } elseif ($this->attrNameMatches($attr, After::class)) {
                             $type = 'after';
                             $sortOrder = $this->getArgValueAsInt($attr->args, 'sortOrder', 0) ?? 0;
                             $targetMethod = $this->getArgValueAsString($attr->args, 'method', 1);
@@ -153,7 +167,7 @@ class AttributeParser
                 }
                 $className = $this->resolveClassName($class);
                 foreach ($this->classAttributes($class) as $attr) {
-                    if (!$this->attrNameMatches($attr, 'Marko\Core\Attributes\Preference')) {
+                    if (!$this->attrNameMatches($attr, Preference::class)) {
                         continue;
                     }
                     $replaces = $this->getArgValueAsString($attr->args, 'replaces', 0) ?? '';
@@ -187,7 +201,7 @@ class AttributeParser
                 }
                 $className = $this->resolveClassName($class);
                 foreach ($this->classAttributes($class) as $attr) {
-                    if (!$this->attrNameMatches($attr, 'Marko\Core\Attributes\Command')) {
+                    if (!$this->attrNameMatches($attr, Command::class)) {
                         continue;
                     }
                     $name = $this->getArgValueAsString($attr->args, 'name', 0) ?? '';
@@ -211,13 +225,13 @@ class AttributeParser
         $entries = [];
 
         $httpMethods = [
-            'Marko\Routing\Attributes\Get' => 'GET',
-            'Marko\Routing\Attributes\Post' => 'POST',
-            'Marko\Routing\Attributes\Put' => 'PUT',
-            'Marko\Routing\Attributes\Patch' => 'PATCH',
-            'Marko\Routing\Attributes\Delete' => 'DELETE',
-            'Marko\Routing\Attributes\Head' => 'HEAD',
-            'Marko\Routing\Attributes\Options' => 'OPTIONS',
+            Get::class => 'GET',
+            Post::class => 'POST',
+            Put::class => 'PUT',
+            Patch::class => 'PATCH',
+            Delete::class => 'DELETE',
+            Head::class => 'HEAD',
+            Options::class => 'OPTIONS',
         ];
 
         foreach ($this->phpFiles($module) as $file) {
@@ -237,7 +251,7 @@ class AttributeParser
                     $isDisabled = false;
 
                     foreach ($this->methodAttributes($method) as $attr) {
-                        if ($this->attrNameMatches($attr, 'Marko\Routing\Attributes\DisableRoute')) {
+                        if ($this->attrNameMatches($attr, DisableRoute::class)) {
                             $isDisabled = true;
                             break;
                         }
@@ -453,7 +467,7 @@ class AttributeParser
             return $value->value;
         }
 
-        if ($value instanceof Node\Expr\ClassConstFetch) {
+        if ($value instanceof Expr\ClassConstFetch) {
             $class = $value->class;
             if ($class instanceof Node\Name) {
                 return $class->toString();
@@ -490,7 +504,7 @@ class AttributeParser
         array $args,
         string $namedKey,
         int $positionalIndex,
-    ): ?Node\Expr {
+    ): ?Expr {
         // Try named arg first
         foreach ($args as $arg) {
             if (

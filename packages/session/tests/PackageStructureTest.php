@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Marko\Session\Contracts\FlashDataInterface;
+use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Flash\SessionFlashData;
 
 it('has a valid composer.json with correct package name marko/session', function (): void {
@@ -93,7 +94,7 @@ it('does not register any global middleware from the session interface package',
 it('does not bind SessionInterface from the session interface package', function (): void {
     $module = require dirname(__DIR__) . '/module.php';
 
-    expect(array_keys($module['singletons'] ?? []))->not->toContain('Marko\\Session\\Contracts\\SessionInterface');
+    expect(array_keys($module['singletons'] ?? []))->not->toContain(SessionInterface::class);
 });
 
 it('binds FlashDataInterface to the session-backed implementation', function (): void {

@@ -240,7 +240,7 @@ it(
             $container->get(ClassNeedingUninstalledMarkoPackage::class);
             $this->fail('Expected BindingException');
         } catch (BindingException $e) {
-            expect($e->getMessage())->toContain('Marko\\NotInstalledPackage\\Contracts\\WidgetInterface')
+            expect($e->getMessage())->toContain(WidgetInterface::class)
                 ->and($e->getContext())->toContain(ClassNeedingUninstalledMarkoPackage::class)
                 ->and($e->getSuggestion())->toContain('composer require marko/not-installed-package');
         }
@@ -256,7 +256,7 @@ it(
             $container->get(ClassNeedingMissingVendorClass::class);
             $this->fail('Expected BindingException');
         } catch (BindingException $e) {
-            expect($e->getMessage())->toContain('Acme\\Missing\\Widget')
+            expect($e->getMessage())->toContain(Widget::class)
                 ->and($e->getSuggestion())->not->toContain('composer require marko/');
         }
     },

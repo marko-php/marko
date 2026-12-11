@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Marko\Testing\TestCase;
 
 it('has a valid composer.json with type project', function (): void {
     $composerPath = __DIR__ . '/../composer.json';
@@ -232,7 +233,7 @@ it('ships a root tests/Pest.php that references Marko\Testing\TestCase', functio
 
     $content = file_get_contents($pestPath);
 
-    expect($content)->toContain('Marko\Testing\TestCase');
+    expect($content)->toContain(TestCase::class);
 });
 
 it(

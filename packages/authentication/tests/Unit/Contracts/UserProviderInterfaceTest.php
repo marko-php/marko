@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Tests\Unit\Contracts;
 
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use ReflectionMethod;
 
@@ -35,7 +36,7 @@ describe('UserProviderInterface', function (): void {
 
         expect($returnType)->not->toBeNull()
             ->and($returnType->allowsNull())->toBeTrue()
-            ->and($returnType->getName())->toBe('Marko\Authentication\AuthenticatableInterface');
+            ->and($returnType->getName())->toBe(AuthenticatableInterface::class);
     });
 
     it('retrieveByCredentials accepts array of credentials', function (): void {
@@ -53,7 +54,7 @@ describe('UserProviderInterface', function (): void {
 
         expect($parameters)->toHaveCount(2)
             ->and($parameters[0]->getName())->toBe('user')
-            ->and($parameters[0]->getType()->getName())->toBe('Marko\Authentication\AuthenticatableInterface')
+            ->and($parameters[0]->getType()->getName())->toBe(AuthenticatableInterface::class)
             ->and($parameters[1]->getName())->toBe('credentials')
             ->and($parameters[1]->getType()->getName())->toBe('array')
             ->and($reflection->getReturnType()->getName())->toBe('bool');

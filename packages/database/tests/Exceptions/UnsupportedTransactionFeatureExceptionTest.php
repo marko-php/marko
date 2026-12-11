@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\UnsupportedFeatureExceptionInterface;
+use Marko\Database\Connection\PendingAfterCommitInterface;
 use Marko\Database\Exceptions\TransactionException;
 
 describe('UnsupportedTransactionFeatureException', function (): void {
@@ -42,6 +43,6 @@ describe('UnsupportedTransactionFeatureException', function (): void {
             ->and($second->getContext())->toBe(
                 'Running after-commit callbacks queued inside a transaction that is never committed (a RefreshDatabase test)',
             )
-            ->and($second->getSuggestion())->toContain('Marko\Database\Connection\PendingAfterCommitInterface');
+            ->and($second->getSuggestion())->toContain(PendingAfterCommitInterface::class);
     });
 });

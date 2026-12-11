@@ -9,6 +9,7 @@ use Marko\Core\Command\Output;
 use Marko\Routing\Commands\RouteListCommand;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
+use Marko\Session\Middleware\SessionMiddleware;
 
 function makeCollection(
     array $routes,
@@ -312,7 +313,7 @@ it('shows excluded middleware with a minus sign', function (): void {
             'App\\Controllers\\WebhookController',
             'receive',
             middleware: ['App\\Middleware\\VerifySignature'],
-            withoutMiddleware: ['Marko\\Session\\Middleware\\SessionMiddleware'],
+            withoutMiddleware: [SessionMiddleware::class],
         ),
     ]));
 

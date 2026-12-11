@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Tests\Query\Helpers;
 
 describe('ConnectionInterface', function (): void {
@@ -46,7 +47,7 @@ describe('ConnectionInterface', function (): void {
 
         $prepare = $reflection->getMethod('prepare');
         $prepareParams = $prepare->getParameters();
-        expect($prepare->getReturnType()?->getName())->toBe('Marko\\Database\\Connection\\StatementInterface')
+        expect($prepare->getReturnType()?->getName())->toBe(StatementInterface::class)
             ->and($prepareParams)->toHaveCount(1)
             ->and($prepareParams[0]->getName())->toBe('sql')
             ->and($prepareParams[0]->getType()?->getName())->toBe('string');

@@ -22,6 +22,7 @@ use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Contracts\VerificationNotifierInterface;
+use Marko\Authentication\Database\Repository\DatabasePasswordResetTokenRepository;
 use Marko\Authentication\EmailVerification\EmailVerifier;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
@@ -308,7 +309,7 @@ it('uses the database token repository when marko/authentication-database is loa
     $container->method('get')->willReturnCallback(
         fn (string $id): object => match ($id) {
             ModuleRepositoryInterface::class => $modules,
-            'Marko\\Authentication\\Database\\Repository\\DatabasePasswordResetTokenRepository' => $databaseRepository,
+            DatabasePasswordResetTokenRepository::class => $databaseRepository,
         },
     );
 

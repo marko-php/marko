@@ -143,7 +143,7 @@ class PCSDI_BeforePlugin
     /** @noinspection PhpUnused - invoked via reflection */
     public function work(): ?string
     {
-        self::$callLog[] = 'PCSDI_BeforePlugin::work';
+        self::$callLog[] = self::class . '::work';
 
         return null;
     }
@@ -157,7 +157,7 @@ class PCSDI_AfterPlugin
     public function work(
         mixed $result,
     ): string {
-        self::$callLog[] = 'PCSDI_AfterPlugin::work';
+        self::$callLog[] = self::class . '::work';
 
         return $result . ' [after]';
     }
