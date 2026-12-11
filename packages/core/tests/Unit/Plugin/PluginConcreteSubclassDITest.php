@@ -46,10 +46,10 @@ readonly class PCSDI_BaseDep
 // Target classes with mandatory promoted DI deps
 // ---------------------------------------------------------------------------
 
-readonly class PCSDI_ConcreteService
+class PCSDI_ConcreteService
 {
     public function __construct(
-        private PCSDI_Dep $dep,
+        private readonly PCSDI_Dep $dep,
     ) {}
 
     public function work(): string
@@ -63,10 +63,10 @@ readonly class PCSDI_ConcreteService
     }
 }
 
-readonly class PCSDI_ServiceWithPrivateDep
+class PCSDI_ServiceWithPrivateDep
 {
     public function __construct(
-        private PCSDI_PrivateDep $privateDep,
+        private readonly PCSDI_PrivateDep $privateDep,
     ) {}
 
     /** @noinspection PhpUnused - accessed via non-plugged method */

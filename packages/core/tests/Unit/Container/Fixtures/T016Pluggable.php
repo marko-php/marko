@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Core\Tests\Unit\Container\Fixtures;
 
-readonly class T016Pluggable
+class T016Pluggable
 {
     public function __construct(
-        private string $label = 'default',
+        private readonly string $label = 'default',
     ) {}
 
     public function getLabel(): string
