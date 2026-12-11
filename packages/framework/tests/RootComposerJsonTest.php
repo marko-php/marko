@@ -183,3 +183,8 @@ it('keeps prefer-stable as true', function () use ($rootComposer): void {
     expect($rootComposer)->toHaveKey('prefer-stable')
         ->and($rootComposer['prefer-stable'])->toBeTrue();
 });
+
+it('defines the deps:check composer script', function () use ($rootComposer): void {
+    expect($rootComposer['scripts']['deps:check'])->toBe('bash bin/deps-check.sh')
+        ->and($rootComposer['scripts']['ci'])->not->toContain('@deps:check');
+});

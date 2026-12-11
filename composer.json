@@ -580,6 +580,7 @@
             "php bin/docs-lint.php",
             "php bin/docs-sidebar-lint.php"
         ],
+        "deps:check": "bash bin/deps-check.sh",
         "ci": [
             "@test",
             "@cs:check",

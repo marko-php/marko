@@ -386,3 +386,28 @@ it(
             ->and($workflowsContaining('MARKO_DOCS_TOKEN'))->toBe(['deploy-docs.yml']);
     },
 );
+
+it('runs the dependency check every night', function () use ($nightly): void {
+    $job = preg_match('/^  dependencies:\n(.*)\z/ms', $nightly, $match) === 1 ? $match[1] : '';
+
+    expect($job)
+        ->toContain('name: Dependency advisories and major versions')
+        ->toContain('runs-on: ubuntu-latest')
+        ->toContain('uses: ramsey/composer-install@v4')
+        ->toContain('run: composer deps:check')
+        ->and(strpos($job, 'ramsey/composer-install'))->toBeLessThan(strpos($job, 'run: composer deps:check'));
+});
+
+it('keeps GitHub Actions and the docs npm packages updated with Dependabot', function (): void {
+    $dependabotPath = dirname(__DIR__) . '/.github/dependabot.yml';
+    $dependabot = file_exists($dependabotPath) ? (string) file_get_contents($dependabotPath) : '';
+
+    expect($dependabot)
+        ->toContain('version: 2')
+        ->toMatch(
+            '/package-ecosystem: github-actions\n\s+directory: \/\n\s+schedule:\n\s+interval: weekly\n\s+target-branch: develop/',
+        )
+        ->toMatch(
+            '/package-ecosystem: npm\n\s+directory: \/docs\n\s+schedule:\n\s+interval: weekly\n\s+target-branch: develop/',
+        );
+});
