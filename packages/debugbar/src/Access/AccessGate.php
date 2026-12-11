@@ -55,8 +55,9 @@ class AccessGate
         if (! $this->configBool('debugbar.enabled', false)) {
             return false;
         }
-        return !($this->environment->isProduction()
-            && ! $this->configBool('debugbar.allow_production', false));
+
+        return !$this->environment->isProduction()
+            || $this->configBool('debugbar.allow_production', false);
     }
 
     /**
