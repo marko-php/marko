@@ -164,11 +164,7 @@ class PreferenceRouteResolver
         $method = $reflection->getMethod($methodName);
 
         // Only check if method is declared in this class (overridden)
-        if ($method->getDeclaringClass()->getName() !== $reflection->getName()) {
-            return false;
-        }
-
         // Method is overridden - it has no route (we already checked) and no DisableRoute
-        return true;
+        return $method->getDeclaringClass()->getName() === $reflection->getName();
     }
 }
