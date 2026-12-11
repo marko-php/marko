@@ -23,7 +23,7 @@ class MockCommand implements CommandInterface
         private readonly string $commandName = 'MockCommand',
     ) {}
 
-    public function toArray()
+    public function toArray(): array
     {
         return [];
     }
