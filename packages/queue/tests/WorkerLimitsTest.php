@@ -122,6 +122,7 @@ class LimitsCallbackJob extends Job implements FailableJobInterface
     /** @var list<Throwable> */
     public array $failedWith = [];
 
+    #[Override]
     public protected(set) array|int|null $backoff = 15;
 
     public function __construct(
@@ -151,6 +152,7 @@ class LimitsCallbackJob extends Job implements FailableJobInterface
  */
 class LimitsSecretArgumentJob extends Job
 {
+    #[Override]
     public protected(set) ?int $maxAttempts = 1;
 
     public function handle(): void

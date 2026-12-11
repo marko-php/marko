@@ -188,6 +188,7 @@ function createTestFailedJobRepository(): FailedJobRepositoryInterface
 
 class FailingTestJob extends Job
 {
+    #[Override]
     public protected(set) ?int $maxAttempts = 2;
 
     public function handle(): void

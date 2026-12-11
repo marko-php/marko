@@ -19,6 +19,7 @@ class TestJob extends Job
 
 class CustomMaxAttemptsJob extends Job
 {
+    #[Override]
     public protected(set) ?int $maxAttempts = 10;
 
     public function handle(): void
@@ -29,6 +30,7 @@ class CustomMaxAttemptsJob extends Job
 
 class FixedBackoffJob extends Job
 {
+    #[Override]
     public protected(set) array|int|null $backoff = 5;
 
     public function handle(): void {}
@@ -36,6 +38,7 @@ class FixedBackoffJob extends Job
 
 class ListBackoffJob extends Job
 {
+    #[Override]
     public protected(set) array|int|null $backoff = [5, 30, 120];
 
     public function handle(): void {}
