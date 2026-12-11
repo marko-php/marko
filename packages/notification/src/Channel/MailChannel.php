@@ -11,10 +11,10 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Exceptions\ChannelException;
 
-class MailChannel implements ChannelInterface
+readonly class MailChannel implements ChannelInterface
 {
     public function __construct(
-        private readonly MailerInterface $mailer,
+        private MailerInterface $mailer,
     ) {}
 
     /**

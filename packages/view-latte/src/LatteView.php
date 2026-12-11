@@ -13,11 +13,11 @@ use Marko\View\ViewInterface;
  * Renders templates with an engine built by LatteEngineFactory, which already
  * loads templates through the ModuleLoader.
  */
-class LatteView implements ViewInterface
+readonly class LatteView implements ViewInterface
 {
     public function __construct(
-        private readonly Engine $engine,
-        private readonly ViewDataMerger $viewDataMerger,
+        private Engine $engine,
+        private ViewDataMerger $viewDataMerger,
     ) {}
 
     public function render(

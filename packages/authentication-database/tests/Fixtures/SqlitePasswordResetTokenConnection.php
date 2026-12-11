@@ -14,9 +14,9 @@ use RuntimeException;
  * SQL against real rows. The table mirrors the PasswordResetToken entity, including the unique index the upsert
  * conflicts on.
  */
-class SqlitePasswordResetTokenConnection implements ConnectionInterface
+readonly class SqlitePasswordResetTokenConnection implements ConnectionInterface
 {
-    private readonly PDO $pdo;
+    private PDO $pdo;
 
     public function __construct()
     {

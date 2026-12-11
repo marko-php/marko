@@ -16,10 +16,10 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeGuard;
 
 // Stub AuthorizableInterface user
-class StubUser implements AuthorizableInterface
+readonly class StubUser implements AuthorizableInterface
 {
     public function __construct(
-        private readonly int $id = 1,
+        private int $id = 1,
     ) {}
 
     public function getAuthIdentifier(): int|string

@@ -17,12 +17,12 @@ use Marko\Scheduler\ScheduledTask;
  * same minute after the first one has finished the task. The next due minute has a new name
  * and can be claimed at once.
  */
-class LockTaskServerClaim implements TaskServerClaimInterface
+readonly class LockTaskServerClaim implements TaskServerClaimInterface
 {
     public const int CLAIM_EXPIRES_AFTER_SECONDS = 3600;
 
     public function __construct(
-        private readonly DistributedLockResolver $lockResolver,
+        private DistributedLockResolver $lockResolver,
     ) {}
 
     /**

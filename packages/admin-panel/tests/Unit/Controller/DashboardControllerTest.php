@@ -86,17 +86,17 @@ class StubSectionRegistry implements AdminSectionRegistryInterface
 }
 
 // Stub for AdminSectionInterface
-class StubAdminSection implements AdminSectionInterface
+readonly class StubAdminSection implements AdminSectionInterface
 {
     /**
      * @param array<MenuItemInterface> $menuItems
      */
     public function __construct(
-        private readonly string $id,
-        private readonly string $label,
-        private readonly string $icon = 'default',
-        private readonly int $sortOrder = 0,
-        private readonly array $menuItems = [],
+        private string $id,
+        private string $label,
+        private string $icon = 'default',
+        private int $sortOrder = 0,
+        private array $menuItems = [],
     ) {}
 
     public function getId(): string

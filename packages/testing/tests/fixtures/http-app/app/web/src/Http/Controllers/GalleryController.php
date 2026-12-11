@@ -15,10 +15,10 @@ use Marko\Validation\Exceptions\ValidationException;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class GalleryController
+readonly class GalleryController
 {
     public function __construct(
-        private readonly ValidatorInterface $validator,
+        private ValidatorInterface $validator,
     ) {}
 
     /**

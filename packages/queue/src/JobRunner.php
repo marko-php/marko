@@ -10,12 +10,12 @@ use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
 use Throwable;
 
-class JobRunner implements JobRunnerInterface
+readonly class JobRunner implements JobRunnerInterface
 {
     public function __construct(
-        private readonly ContainerInterface $container,
-        private readonly JobEnvelope $jobEnvelope,
-        private readonly EventDispatcherInterface $eventDispatcher,
+        private ContainerInterface $container,
+        private JobEnvelope $jobEnvelope,
+        private EventDispatcherInterface $eventDispatcher,
     ) {}
 
     /**

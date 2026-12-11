@@ -18,10 +18,10 @@ use Marko\Validation\Exceptions\ValidationException;
 use Marko\Validation\Tests\Support\TestUploads;
 use Marko\Validation\Validation\Validator;
 
-class AvatarController
+readonly class AvatarController
 {
     public function __construct(
-        private readonly ValidatorInterface $validator,
+        private ValidatorInterface $validator,
     ) {}
 
     /**

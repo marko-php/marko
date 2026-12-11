@@ -14,9 +14,9 @@ use RuntimeException;
  * repository runs its real SQL. The credential id is unique, as on MySQL and
  * PostgreSQL.
  */
-class SqlitePasskeyConnection implements ConnectionInterface
+readonly class SqlitePasskeyConnection implements ConnectionInterface
 {
-    private readonly PDO $pdo;
+    private PDO $pdo;
 
     public function __construct()
     {

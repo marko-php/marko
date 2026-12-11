@@ -13,10 +13,10 @@ use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 
 #[FilesystemDriver('local')]
-class LocalFilesystemFactory implements FilesystemDriverFactoryInterface
+readonly class LocalFilesystemFactory implements FilesystemDriverFactoryInterface
 {
     public function __construct(
-        private readonly ProjectPaths $paths,
+        private ProjectPaths $paths,
     ) {}
 
     /**

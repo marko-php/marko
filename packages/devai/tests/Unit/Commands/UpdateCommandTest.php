@@ -53,13 +53,13 @@ class UpdateCommandTestNullWalker extends ModuleWalker
     }
 }
 
-class UpdateCommandTestNullRunner implements CommandRunnerInterface
+readonly class UpdateCommandTestNullRunner implements CommandRunnerInterface
 {
     /**
      * @param list<string> $onPath binaries that report as installed
      */
     public function __construct(
-        private readonly array $onPath = [],
+        private array $onPath = [],
     ) {}
 
     public function run(

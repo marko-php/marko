@@ -19,11 +19,11 @@ use Marko\Validation\Exceptions\ValidationException;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class ContactController
+readonly class ContactController
 {
     public function __construct(
-        private readonly ValidatorInterface $validator,
-        private readonly FlashedFormStateInterface $formState,
+        private ValidatorInterface $validator,
+        private FlashedFormStateInterface $formState,
     ) {}
 
     /**

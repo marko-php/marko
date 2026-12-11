@@ -23,15 +23,15 @@ use Marko\Queue\WorkerOptions;
     flags: ['once'],
     options: ['queue', 'sleep', 'timeout', 'memory', 'max-jobs', 'max-time'],
 )]
-class WorkCommand implements CommandInterface
+readonly class WorkCommand implements CommandInterface
 {
     private const int DEFAULT_SLEEP = 3;
 
     public function __construct(
-        private readonly WorkerInterface $worker,
-        private readonly QueueConfig $config,
-        private readonly ProcessControlInterface $processControl,
-        private readonly RestartSignalInterface $restartSignal,
+        private WorkerInterface $worker,
+        private QueueConfig $config,
+        private ProcessControlInterface $processControl,
+        private RestartSignalInterface $restartSignal,
     ) {}
 
     public function execute(

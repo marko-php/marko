@@ -13,14 +13,14 @@ use Marko\Validation\Contracts\RuleInterface;
  * Schemes compare case-insensitively. This is not an SSRF guard: `http://127.0.0.1/` and
  * `http://169.254.169.254/` pass, so check the resolved address before the server fetches a URL.
  */
-class Url implements RuleInterface
+readonly class Url implements RuleInterface
 {
     private const array DEFAULT_SCHEMES = ['http', 'https'];
 
     /**
      * @var array<string>
      */
-    private readonly array $schemes;
+    private array $schemes;
 
     /**
      * @throws InvalidArgumentException when schemes are given but all are blank

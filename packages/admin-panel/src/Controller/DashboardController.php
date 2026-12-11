@@ -15,13 +15,13 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
 
-class DashboardController
+readonly class DashboardController
 {
     public function __construct(
-        private readonly ViewInterface $view,
-        private readonly AdminMenuBuilderInterface $menuBuilder,
-        private readonly AdminGuardResolver $adminGuard,
-        private readonly AdminPanelConfigInterface $config,
+        private ViewInterface $view,
+        private AdminMenuBuilderInterface $menuBuilder,
+        private AdminGuardResolver $adminGuard,
+        private AdminPanelConfigInterface $config,
     ) {}
 
     /**

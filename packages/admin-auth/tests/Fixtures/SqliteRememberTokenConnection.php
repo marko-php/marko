@@ -13,9 +13,9 @@ use RuntimeException;
  * An in-memory SQLite connection with the remember_tokens table, so the RememberTokenRepository unit tests run
  * their real SQL. The selector is unique, as on MySQL and PostgreSQL.
  */
-class SqliteRememberTokenConnection implements ConnectionInterface
+readonly class SqliteRememberTokenConnection implements ConnectionInterface
 {
-    private readonly PDO $pdo;
+    private PDO $pdo;
 
     public function __construct()
     {

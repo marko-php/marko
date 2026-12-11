@@ -8,17 +8,17 @@ use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Contracts\CursorPaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 
-class CursorPaginator implements CursorPaginatorInterface
+readonly class CursorPaginator implements CursorPaginatorInterface
 {
     /**
      * @param array<mixed> $items
      */
     public function __construct(
-        private readonly array $items,
-        private readonly int $perPage,
-        private readonly ?CursorInterface $cursor = null,
-        private readonly ?CursorInterface $nextCursor = null,
-        private readonly ?CursorInterface $previousCursor = null,
+        private array $items,
+        private int $perPage,
+        private ?CursorInterface $cursor = null,
+        private ?CursorInterface $nextCursor = null,
+        private ?CursorInterface $previousCursor = null,
     ) {
         if ($perPage < 1) {
             throw PaginationException::invalidPerPage($perPage);

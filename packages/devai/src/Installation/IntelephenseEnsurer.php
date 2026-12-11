@@ -7,7 +7,7 @@ namespace Marko\DevAi\Installation;
 use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Process\CommandRunnerInterface;
 
-class IntelephenseEnsurer implements IntelephenseEnsurerInterface
+readonly class IntelephenseEnsurer implements IntelephenseEnsurerInterface
 {
     /**
      * The exact intelephense release installed globally. Pinned so a compromised or
@@ -17,7 +17,7 @@ class IntelephenseEnsurer implements IntelephenseEnsurerInterface
 
     public const string PACKAGE = 'intelephense@' . self::VERSION;
 
-    public function __construct(private readonly CommandRunnerInterface $runner) {}
+    public function __construct(private CommandRunnerInterface $runner) {}
 
     /**
      * Ensure intelephense is available globally via npm.

@@ -12,10 +12,10 @@ use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 
-class RegistryClock
+readonly class RegistryClock
 {
     public function __construct(
-        public readonly string $now = '2026-10-31',
+        public string $now = '2026-10-31',
     ) {}
 }
 

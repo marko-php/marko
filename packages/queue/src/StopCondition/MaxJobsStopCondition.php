@@ -11,10 +11,10 @@ use Marko\Queue\WorkerStopReason;
 /**
  * Stops the worker once it has processed --max-jobs jobs.
  */
-class MaxJobsStopCondition implements WorkerStopConditionInterface
+readonly class MaxJobsStopCondition implements WorkerStopConditionInterface
 {
     public function __construct(
-        private readonly int $maxJobs,
+        private int $maxJobs,
     ) {}
 
     public function check(

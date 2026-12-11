@@ -13,13 +13,13 @@ use Traversable;
  * @template T of Entity
  * @implements IteratorAggregate<int, T>
  */
-class EntityCollection implements Countable, IteratorAggregate
+readonly class EntityCollection implements Countable, IteratorAggregate
 {
     /**
      * @param array<int, T> $entities
      */
     public function __construct(
-        private readonly array $entities = [],
+        private array $entities = [],
     ) {}
 
     public function count(): int

@@ -15,7 +15,7 @@ use Marko\Queue\Exceptions\QueueException;
  * marko/cache-redis this works for workers on hosts that share no filesystem. Chosen with
  * queue.restart_signal_driver = cache; RestartSignalFactory checks marko/cache is installed first.
  */
-class CacheRestartSignal implements RestartSignalInterface
+readonly class CacheRestartSignal implements RestartSignalInterface
 {
     /**
      * The cache key that holds the restart token.
@@ -23,7 +23,7 @@ class CacheRestartSignal implements RestartSignalInterface
     public const string KEY = 'queue.restart_signal';
 
     public function __construct(
-        private readonly CacheInterface $cache,
+        private CacheInterface $cache,
     ) {}
 
     /**

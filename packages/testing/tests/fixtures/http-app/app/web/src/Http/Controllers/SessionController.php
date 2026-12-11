@@ -20,12 +20,12 @@ use Marko\Validation\Exceptions\ValidationException;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class SessionController
+readonly class SessionController
 {
     public function __construct(
-        private readonly SessionInterface $session,
-        private readonly GuardInterface $guard,
-        private readonly ValidatorInterface $validator,
+        private SessionInterface $session,
+        private GuardInterface $guard,
+        private ValidatorInterface $validator,
     ) {}
 
     /**

@@ -8,7 +8,7 @@ use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Exceptions\InvalidPasswordException;
 use SensitiveParameter;
 
-class BcryptPasswordHasher implements PasswordHasherInterface
+readonly class BcryptPasswordHasher implements PasswordHasherInterface
 {
     public const int DEFAULT_COST = 12;
 
@@ -23,7 +23,7 @@ class BcryptPasswordHasher implements PasswordHasherInterface
      */
     private const string DUMMY_HASH_BODY = 'ZxSPF.27pFWWE6Ew0jDzE.HiJNsq8davb61hvjFFesMqHyLDmjNbe';
 
-    private readonly int $cost;
+    private int $cost;
 
     public function __construct(
         ?int $cost = null,

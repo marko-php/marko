@@ -24,10 +24,10 @@ use RuntimeException;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class EchoController
+readonly class EchoController
 {
     public function __construct(
-        private readonly RequestCounter $counter,
+        private RequestCounter $counter,
     ) {}
 
     /**

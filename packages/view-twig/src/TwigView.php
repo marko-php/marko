@@ -16,11 +16,11 @@ use Twig\Error\SyntaxError;
  * Renders templates with an environment built by TwigEngineFactory, which
  * already loads templates through the ModuleLoader.
  */
-class TwigView implements ViewInterface
+readonly class TwigView implements ViewInterface
 {
     public function __construct(
-        private readonly Environment $engine,
-        private readonly ViewDataMerger $viewDataMerger,
+        private Environment $engine,
+        private ViewDataMerger $viewDataMerger,
     ) {}
 
     /**

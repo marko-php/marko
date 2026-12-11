@@ -83,10 +83,10 @@ class PassingHook extends RecordingHook
     }
 }
 
-class HookedSound
+readonly class HookedSound
 {
     public function __construct(
-        public readonly int $ownerId = 1,
+        public int $ownerId = 1,
     ) {}
 }
 
@@ -101,10 +101,10 @@ class HookedSoundPolicy
     }
 }
 
-class HookedTrack
+readonly class HookedTrack
 {
     public function __construct(
-        public readonly bool $locked = false,
+        public bool $locked = false,
     ) {}
 }
 

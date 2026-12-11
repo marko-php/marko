@@ -13,15 +13,15 @@ use Marko\Queue\Exceptions\SerializationException;
 use Psr\Clock\ClockInterface;
 use Throwable;
 
-class FailedJobHandler implements FailedJobHandlerInterface
+readonly class FailedJobHandler implements FailedJobHandlerInterface
 {
     public function __construct(
-        private readonly FailedJobRepositoryInterface $failedJobRepository,
-        private readonly JobEnvelope $jobEnvelope,
-        private readonly JobRunnerInterface $jobRunner,
-        private readonly EventDispatcherInterface $eventDispatcher,
-        private readonly ClockInterface $clock,
-        private readonly LoggerInterface $logger,
+        private FailedJobRepositoryInterface $failedJobRepository,
+        private JobEnvelope $jobEnvelope,
+        private JobRunnerInterface $jobRunner,
+        private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
+        private LoggerInterface $logger,
     ) {}
 
     /**

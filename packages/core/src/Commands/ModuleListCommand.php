@@ -12,10 +12,10 @@ use Marko\Core\Module\ModuleRepositoryInterface;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'module:list', description: 'Show all modules and their status')]
-class ModuleListCommand implements CommandInterface
+readonly class ModuleListCommand implements CommandInterface
 {
     public function __construct(
-        private readonly ModuleRepositoryInterface $moduleRepository,
+        private ModuleRepositoryInterface $moduleRepository,
     ) {}
 
     public function execute(

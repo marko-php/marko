@@ -21,12 +21,12 @@ use Throwable;
  *
  * @internal
  */
-class PivotSync
+readonly class PivotSync
 {
     public const int ROWS_PER_CHUNK = 500;
 
     public function __construct(
-        private readonly ConnectionInterface $connection,
+        private ConnectionInterface $connection,
     ) {}
 
     /**

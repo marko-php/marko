@@ -12,10 +12,10 @@ use Marko\Queue\RestartSignalInterface;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'queue:restart', description: 'Tell every queue worker to exit after its current job')]
-class RestartCommand implements CommandInterface
+readonly class RestartCommand implements CommandInterface
 {
     public function __construct(
-        private readonly RestartSignalInterface $signal,
+        private RestartSignalInterface $signal,
     ) {}
 
     public function execute(

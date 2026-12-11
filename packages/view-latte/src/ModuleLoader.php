@@ -14,10 +14,10 @@ use Marko\View\TemplateResolverInterface;
  * Templates use the format: module::path/to/template
  * Example: blog::post/list/item
  */
-class ModuleLoader implements Loader
+readonly class ModuleLoader implements Loader
 {
     public function __construct(
-        private readonly TemplateResolverInterface $resolver,
+        private TemplateResolverInterface $resolver,
     ) {}
 
     public function getContent(

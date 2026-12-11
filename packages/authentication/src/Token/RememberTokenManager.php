@@ -9,12 +9,12 @@ use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 
-class RememberTokenManager
+readonly class RememberTokenManager
 {
-    private readonly int $lifetimeMinutes;
+    private int $lifetimeMinutes;
 
     public function __construct(
-        private readonly ClockInterface $clock,
+        private ClockInterface $clock,
         ?int $lifetimeMinutes = null,
     ) {
         $this->lifetimeMinutes = $lifetimeMinutes ?? 43200; // 30 days default

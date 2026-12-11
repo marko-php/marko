@@ -11,11 +11,11 @@ use Marko\Routing\Exceptions\RouteException;
 use ReflectionClass;
 use ReflectionException;
 
-class PreferenceRouteResolver
+readonly class PreferenceRouteResolver
 {
     public function __construct(
-        private readonly PreferenceRegistry $preferenceRegistry,
-        private readonly RouteDiscovery $routeDiscovery,
+        private PreferenceRegistry $preferenceRegistry,
+        private RouteDiscovery $routeDiscovery,
     ) {}
 
     /**

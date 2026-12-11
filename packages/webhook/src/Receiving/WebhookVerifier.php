@@ -9,10 +9,10 @@ use Marko\Webhook\WebhookSecret;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
 
-class WebhookVerifier
+readonly class WebhookVerifier
 {
     public function __construct(
-        private readonly ClockInterface $clock,
+        private ClockInterface $clock,
     ) {}
 
     /**

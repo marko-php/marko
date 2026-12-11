@@ -6,11 +6,11 @@ namespace Marko\Lsp\Server;
 
 use Marko\Lsp\Protocol\LspProtocol;
 
-class DiagnosticsNotifier
+readonly class DiagnosticsNotifier
 {
     private const string SOURCE = 'marko-lsp';
 
-    public function __construct(private readonly LspProtocol $protocol) {}
+    public function __construct(private LspProtocol $protocol) {}
 
     /**
      * Send a textDocument/publishDiagnostics notification, stamping every diagnostic

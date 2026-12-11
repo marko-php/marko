@@ -15,9 +15,9 @@ use Marko\Queue\Exceptions\QueueException;
  * same file, so this suits workers on one host or on hosts that share the filesystem; bind another
  * RestartSignalInterface implementation for hosts that share nothing.
  */
-class FileRestartSignal implements RestartSignalInterface
+readonly class FileRestartSignal implements RestartSignalInterface
 {
-    private readonly string $path;
+    private string $path;
 
     public function __construct(
         QueueConfig $config,

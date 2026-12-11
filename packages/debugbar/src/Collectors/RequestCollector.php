@@ -7,10 +7,10 @@ namespace Marko\Debugbar\Collectors;
 use Marko\Debugbar\Debugbar;
 use Marko\Debugbar\Support\Redactor;
 
-class RequestCollector implements CollectorInterface
+readonly class RequestCollector implements CollectorInterface
 {
     public function __construct(
-        private readonly Redactor $redactor = new Redactor(),
+        private Redactor $redactor = new Redactor(),
     ) {}
 
     public function name(): string

@@ -16,10 +16,10 @@ use Twig\Source;
  * Templates use the format: module::path/to/template
  * Example: blog::post/list/item
  */
-class ModuleLoader implements LoaderInterface
+readonly class ModuleLoader implements LoaderInterface
 {
     public function __construct(
-        private readonly TemplateResolverInterface $resolver,
+        private TemplateResolverInterface $resolver,
     ) {}
 
     /**

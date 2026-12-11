@@ -67,10 +67,10 @@ function csrfRotatingGuard(
  * Logs the visitor in on the way to the controller, the way a remember-me
  * cookie does when a route's auth middleware checks the guard.
  */
-class LoginOnTheWayMiddleware implements MiddlewareInterface
+readonly class LoginOnTheWayMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private readonly SessionGuard $guard,
+        private SessionGuard $guard,
     ) {}
 
     public function handle(

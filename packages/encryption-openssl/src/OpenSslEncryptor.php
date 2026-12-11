@@ -12,7 +12,7 @@ use Marko\Encryption\Exceptions\EncryptionException;
 use Random\RandomException;
 use SensitiveParameter;
 
-class OpenSslEncryptor implements EncryptorInterface
+readonly class OpenSslEncryptor implements EncryptorInterface
 {
     /**
      * Full-length AEAD authentication tag. Decryption rejects anything shorter,
@@ -20,26 +20,26 @@ class OpenSslEncryptor implements EncryptorInterface
      */
     private const int TAG_LENGTH = 16;
 
-    private readonly string $key;
+    private string $key;
 
     /**
      * Retired keys, tried for decryption only, in configured order.
      *
      * @var list<string>
      */
-    private readonly array $previousKeys;
+    private array $previousKeys;
 
-    private readonly bool $aadFallback;
+    private bool $aadFallback;
 
-    private readonly string $cipher;
+    private string $cipher;
 
-    private readonly int $ivLength;
+    private int $ivLength;
 
     /**
      * @throws EncryptionException
      */
     public function __construct(
-        private readonly EncryptionConfig $config,
+        private EncryptionConfig $config,
     ) {
         $cipher = strtolower($this->config->cipher());
 

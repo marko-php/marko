@@ -45,17 +45,17 @@ use Random\RandomException;
  *
  * Times come from the clock in whole seconds, so every process that shares the queue needs a synchronised clock.
  */
-class RedisQueue implements QueueInterface
+readonly class RedisQueue implements QueueInterface
 {
     public function __construct(
-        private readonly RedisConnectionFactoryInterface $connectionFactory,
-        private readonly RedisQueueConfig $redisQueueConfig,
-        private readonly QueueConfig $queueConfig,
-        private readonly JobEnvelope $jobEnvelope,
-        private readonly FailedJobHandlerInterface $failedJobHandler,
-        private readonly RetryPolicy $retryPolicy,
-        private readonly ClockInterface $clock,
-        private readonly JobIdGenerator $jobIdGenerator,
+        private RedisConnectionFactoryInterface $connectionFactory,
+        private RedisQueueConfig $redisQueueConfig,
+        private QueueConfig $queueConfig,
+        private JobEnvelope $jobEnvelope,
+        private FailedJobHandlerInterface $failedJobHandler,
+        private RetryPolicy $retryPolicy,
+        private ClockInterface $clock,
+        private JobIdGenerator $jobIdGenerator,
     ) {}
 
     /**

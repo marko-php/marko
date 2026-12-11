@@ -21,12 +21,12 @@ use Throwable;
  *    (or the queue.max_attempts default) fail it;
  * 4. otherwise the job is released after the delay it asked for with release(), or its backoff.
  */
-class RetryPolicy
+readonly class RetryPolicy
 {
     public function __construct(
-        private readonly QueueConfig $config,
-        private readonly ClockInterface $clock,
-        private readonly BackoffValidator $backoffValidator = new BackoffValidator(),
+        private QueueConfig $config,
+        private ClockInterface $clock,
+        private BackoffValidator $backoffValidator = new BackoffValidator(),
     ) {}
 
     /**

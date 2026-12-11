@@ -18,13 +18,13 @@ use Marko\Webhook\WebhookSecret;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
 
-class WebhookReceiver implements WebhookReceiverInterface
+readonly class WebhookReceiver implements WebhookReceiverInterface
 {
     public function __construct(
-        private readonly WebhookVerifier $verifier,
-        private readonly WebhookConfig $webhookConfig,
-        private readonly ClockInterface $clock,
-        private readonly ?WebhookReplayGuardInterface $replayGuard = null,
+        private WebhookVerifier $verifier,
+        private WebhookConfig $webhookConfig,
+        private ClockInterface $clock,
+        private ?WebhookReplayGuardInterface $replayGuard = null,
     ) {}
 
     /**

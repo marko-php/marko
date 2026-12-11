@@ -17,14 +17,14 @@ use Marko\ErrorsSimple\Environment;
  * client-safe response data). Development: the message, exception class,
  * location and a trimmed trace.
  */
-class JsonFormatter implements FormatterInterface
+readonly class JsonFormatter implements FormatterInterface
 {
     public const string CONTENT_TYPE = 'application/json';
 
     public const int MAX_TRACE_FRAMES = 20;
 
     public function __construct(
-        private readonly Environment $environment,
+        private Environment $environment,
     ) {}
 
     /**

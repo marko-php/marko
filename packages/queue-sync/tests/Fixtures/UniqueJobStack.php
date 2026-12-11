@@ -40,17 +40,17 @@ use Marko\Testing\Fake\FakeLogger;
  * The pieces an app wires for unique jobs, the way module discovery wires them: the push
  * plugin on QueueInterface, the three lifecycle observers, and an array lock store.
  */
-class UniqueJobStack
+readonly class UniqueJobStack
 {
-    public readonly FakeClock $clock;
+    public FakeClock $clock;
 
-    public readonly Container $container;
+    public Container $container;
 
-    public readonly EventDispatcher $eventDispatcher;
+    public EventDispatcher $eventDispatcher;
 
-    public readonly JobEnvelope $jobEnvelope;
+    public JobEnvelope $jobEnvelope;
 
-    private readonly PluginInterceptor $interceptor;
+    private PluginInterceptor $interceptor;
 
     public function __construct(
         bool $withLockDriver = true,

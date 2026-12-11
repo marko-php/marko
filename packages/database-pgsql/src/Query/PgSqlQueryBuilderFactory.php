@@ -8,10 +8,10 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 
-class PgSqlQueryBuilderFactory implements QueryBuilderFactoryInterface
+readonly class PgSqlQueryBuilderFactory implements QueryBuilderFactoryInterface
 {
     public function __construct(
-        private readonly ConnectionInterface $connection,
+        private ConnectionInterface $connection,
     ) {}
 
     public function create(): QueryBuilderInterface

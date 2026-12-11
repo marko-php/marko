@@ -20,11 +20,11 @@ use Marko\Routing\Http\Response;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class AccountController
+readonly class AccountController
 {
     public function __construct(
-        private readonly GuardInterface $guard,
-        private readonly AuthManager $auth,
+        private GuardInterface $guard,
+        private AuthManager $auth,
     ) {}
 
     #[Post('/login')]

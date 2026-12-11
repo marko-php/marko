@@ -13,14 +13,14 @@ use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
-class ProfilerController
+readonly class ProfilerController
 {
-    private readonly AccessGate $access;
+    private AccessGate $access;
 
     public function __construct(
         ConfigRepositoryInterface $config,
-        private readonly DebugbarStorage $storage,
-        private readonly ProfilerPageRenderer $renderer = new ProfilerPageRenderer(),
+        private DebugbarStorage $storage,
+        private ProfilerPageRenderer $renderer = new ProfilerPageRenderer(),
         ?AccessGate $access = null,
     ) {
         $this->access = $access ?? new AccessGate($config);

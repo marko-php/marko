@@ -8,10 +8,10 @@ use Marko\Docs\Exceptions\DocsException;
 use Marko\DocsMarkdown\MarkdownRepository;
 use PDO;
 
-class FtsIndexBuilder
+readonly class FtsIndexBuilder
 {
     public function __construct(
-        private readonly MarkdownRepository $repository,
+        private MarkdownRepository $repository,
     ) {}
 
     /** @throws DocsException */

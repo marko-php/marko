@@ -12,11 +12,11 @@ use Psr\Clock\ClockInterface;
 /**
  * Stops the worker once it has run for --max-time seconds, so a supervisor recycles it.
  */
-class MaxTimeStopCondition implements WorkerStopConditionInterface
+readonly class MaxTimeStopCondition implements WorkerStopConditionInterface
 {
     public function __construct(
-        private readonly int $seconds,
-        private readonly ClockInterface $clock,
+        private int $seconds,
+        private ClockInterface $clock,
     ) {}
 
     public function check(

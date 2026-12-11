@@ -24,12 +24,12 @@ use Marko\Validation\Database\Exceptions\RecordLookupException;
  * holds for a string column: a number is bound as its string form and a bool matches nothing, because MySQL
  * compares `varchar = 0` numerically, which is true for every non-numeric string.
  */
-class EntityRecordLookup implements RecordLookupInterface
+readonly class EntityRecordLookup implements RecordLookupInterface
 {
     public function __construct(
-        private readonly ConnectionInterface $connection,
-        private readonly EntityMetadataFactory $entityMetadataFactory,
-        private readonly EntityHydrator $entityHydrator,
+        private ConnectionInterface $connection,
+        private EntityMetadataFactory $entityMetadataFactory,
+        private EntityHydrator $entityHydrator,
     ) {}
 
     /**

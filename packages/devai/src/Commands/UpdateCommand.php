@@ -20,12 +20,12 @@ use Marko\DevAi\Installation\InstallationOrchestrator;
     description: 'Re-run Marko devai install using prior agent selection',
     flags: ['skip-lsp-deps', 'yes'],
 )]
-class UpdateCommand implements CommandInterface
+readonly class UpdateCommand implements CommandInterface
 {
     public function __construct(
-        private readonly InstallationOrchestrator $orchestrator,
-        private readonly GuidelinesAggregator $aggregator,
-        private readonly GlobalLspInstallConsent $globalLspInstallConsent,
+        private InstallationOrchestrator $orchestrator,
+        private GuidelinesAggregator $aggregator,
+        private GlobalLspInstallConsent $globalLspInstallConsent,
     ) {}
 
     /**

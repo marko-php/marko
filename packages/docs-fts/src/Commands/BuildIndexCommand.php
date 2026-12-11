@@ -11,10 +11,10 @@ use Marko\Core\Command\Output;
 use Marko\DocsFts\Indexing\FtsIndexBuilder;
 
 #[Command(name: 'docs-fts:build', description: 'Build the FTS5 search index for Marko docs')]
-class BuildIndexCommand implements CommandInterface
+readonly class BuildIndexCommand implements CommandInterface
 {
     public function __construct(
-        private readonly FtsIndexBuilder $builder,
+        private FtsIndexBuilder $builder,
     ) {}
 
     public function execute(

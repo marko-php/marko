@@ -104,17 +104,17 @@ readonly class ClassWithClosureParameter
 }
 
 // Circular dependency fixtures
-class CircularA
+readonly class CircularA
 {
     public function __construct(CircularB $b) {}
 }
 
-class CircularB
+readonly class CircularB
 {
     public function __construct(CircularA $a) {}
 }
 
-class SelfReferencing
+readonly class SelfReferencing
 {
     public function __construct(SelfReferencing $self) {}
 }

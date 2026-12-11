@@ -48,10 +48,10 @@ class PostController
 }
 
 // Stub AuthorizableInterface user for middleware tests
-class MiddlewareStubUser implements AuthorizableInterface
+readonly class MiddlewareStubUser implements AuthorizableInterface
 {
     public function __construct(
-        private readonly int $id = 1,
+        private int $id = 1,
     ) {}
 
     public function getAuthIdentifier(): int|string

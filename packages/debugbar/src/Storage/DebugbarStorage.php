@@ -9,11 +9,11 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Debugbar\Exceptions\DebugbarStorageException;
 
-class DebugbarStorage
+readonly class DebugbarStorage
 {
     public function __construct(
-        private readonly ConfigRepositoryInterface $config,
-        private readonly ProjectPaths $paths,
+        private ConfigRepositoryInterface $config,
+        private ProjectPaths $paths,
     ) {}
 
     /**

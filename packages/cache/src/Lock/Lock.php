@@ -15,7 +15,7 @@ use Psr\Clock\ClockInterface;
  * The lock behaviour every store shares: owner token, expiry validation and
  * the block() wait loop. The store only claims and frees the record.
  */
-class Lock implements LockInterface
+readonly class Lock implements LockInterface
 {
     /**
      * How long block() waits between acquire() attempts.
@@ -28,12 +28,12 @@ class Lock implements LockInterface
      * @throws LockException when the name or owner is empty, or the expiry is below 1 second
      */
     public function __construct(
-        private readonly LockStoreInterface $store,
-        private readonly ClockInterface $clock,
-        private readonly SleeperInterface $sleeper,
-        private readonly string $name,
-        private readonly string $owner,
-        private readonly ?int $seconds,
+        private LockStoreInterface $store,
+        private ClockInterface $clock,
+        private SleeperInterface $sleeper,
+        private string $name,
+        private string $owner,
+        private ?int $seconds,
     ) {
         if ($name === '') {
             throw LockException::emptyName();

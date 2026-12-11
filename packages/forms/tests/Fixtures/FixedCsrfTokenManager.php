@@ -10,10 +10,10 @@ use Marko\Security\Contracts\CsrfTokenManagerInterface;
  * Hands out one fixed token, which contains HTML special characters so tests
  * can prove the token is escaped inside the hidden input.
  */
-class FixedCsrfTokenManager implements CsrfTokenManagerInterface
+readonly class FixedCsrfTokenManager implements CsrfTokenManagerInterface
 {
     public function __construct(
-        private readonly string $token = 'tok"<&>en',
+        private string $token = 'tok"<&>en',
     ) {}
 
     public function get(): string

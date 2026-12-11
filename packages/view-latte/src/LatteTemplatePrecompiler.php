@@ -22,16 +22,16 @@ use Marko\View\TemplateResolverInterface;
  * always on here: a compiled file left over from an earlier deploy is
  * recompiled when its template changed, even when view.auto_refresh is off.
  */
-class LatteTemplatePrecompiler implements TemplatePrecompilerInterface
+readonly class LatteTemplatePrecompiler implements TemplatePrecompilerInterface
 {
-    private readonly Engine $engine;
+    private Engine $engine;
 
     /**
      * @throws InsecureCacheDirectoryException
      */
     public function __construct(
         LatteEngineFactory $engineFactory,
-        private readonly TemplateResolverInterface $resolver,
+        private TemplateResolverInterface $resolver,
     ) {
         $this->engine = $engineFactory->createWithAutoRefresh();
     }

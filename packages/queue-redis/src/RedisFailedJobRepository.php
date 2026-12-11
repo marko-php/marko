@@ -18,13 +18,13 @@ use Predis\ClientInterface;
  * at {prefix}failed_jobs:index scores each id by when it failed, so all() lists them newest first. Both are
  * written and removed in one MULTI/EXEC transaction.
  */
-class RedisFailedJobRepository implements FailedJobRepositoryInterface
+readonly class RedisFailedJobRepository implements FailedJobRepositoryInterface
 {
     private const string FAILED_AT_FORMAT = 'Y-m-d\TH:i:s.uP';
 
     public function __construct(
-        private readonly RedisConnectionFactoryInterface $connectionFactory,
-        private readonly RedisQueueConfig $config,
+        private RedisConnectionFactoryInterface $connectionFactory,
+        private RedisQueueConfig $config,
     ) {}
 
     /**

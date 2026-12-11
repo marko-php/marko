@@ -9,10 +9,10 @@ use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 
-class AdminMenuBuilder implements AdminMenuBuilderInterface
+readonly class AdminMenuBuilder implements AdminMenuBuilderInterface
 {
     public function __construct(
-        private readonly AdminSectionRegistryInterface $sectionRegistry,
+        private AdminSectionRegistryInterface $sectionRegistry,
     ) {}
 
     /**

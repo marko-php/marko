@@ -21,14 +21,14 @@ use RuntimeException;
  *
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
-class DemoController
+readonly class DemoController
 {
     private const int FIXTURE_USER_ID = 1;
 
     public function __construct(
-        private readonly SessionInterface $session,
-        private readonly GuardInterface $guard,
-        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private SessionInterface $session,
+        private GuardInterface $guard,
+        private CsrfTokenManagerInterface $csrfTokenManager,
     ) {}
 
     /**

@@ -12,7 +12,7 @@ namespace Marko\Core\Environment;
  * so a misconfigured deployment fails safe rather than exposing development
  * behaviour.
  */
-class AppEnvironment
+readonly class AppEnvironment
 {
     public const string DEFAULT_NAME = 'production';
 
@@ -31,7 +31,7 @@ class AppEnvironment
      * @param array<string, string>|null $variables Explicit variables to read instead of the real environment
      */
     public function __construct(
-        private readonly ?array $variables = null,
+        private ?array $variables = null,
     ) {}
 
     /**

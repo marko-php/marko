@@ -25,15 +25,15 @@ use Random\Randomizer;
  *
  * $attempt is the number of the attempt that just failed, starting at 1.
  */
-class TransactionBackoff
+readonly class TransactionBackoff
 {
     public const int BASE_DELAY_MILLISECONDS = 10;
 
     public const int MAX_DELAY_MILLISECONDS = 500;
 
     public function __construct(
-        private readonly SleeperInterface $sleeper = new UsleepSleeper(),
-        private readonly Randomizer $randomizer = new Randomizer(),
+        private SleeperInterface $sleeper = new UsleepSleeper(),
+        private Randomizer $randomizer = new Randomizer(),
     ) {}
 
     /**

@@ -23,10 +23,10 @@ use Psr\Clock\ClockInterface;
  * @noinspection PhpUnused Route actions are invoked via reflection by the Router.
  */
 #[WithoutMiddleware(SessionMiddleware::class)]
-class CookieScopeController
+readonly class CookieScopeController
 {
     public function __construct(
-        private readonly ClockInterface $clock,
+        private ClockInterface $clock,
     ) {}
 
     /**

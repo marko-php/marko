@@ -25,10 +25,10 @@ class InnermostOrderLog
 /**
  * @noinspection PhpUnused - Action is invoked by the router
  */
-class InnermostTestController
+readonly class InnermostTestController
 {
     public function __construct(
-        private readonly InnermostOrderLog $log,
+        private InnermostOrderLog $log,
     ) {}
 
     public function index(): Response
@@ -39,10 +39,10 @@ class InnermostTestController
     }
 }
 
-class InnermostOuterGlobalMiddleware implements MiddlewareInterface
+readonly class InnermostOuterGlobalMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private readonly InnermostOrderLog $log,
+        private InnermostOrderLog $log,
     ) {}
 
     public function handle(
@@ -56,10 +56,10 @@ class InnermostOuterGlobalMiddleware implements MiddlewareInterface
 }
 
 #[RunsInnermost]
-class InnermostWrappingMiddleware implements MiddlewareInterface
+readonly class InnermostWrappingMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private readonly InnermostOrderLog $log,
+        private InnermostOrderLog $log,
     ) {}
 
     public function handle(
@@ -74,10 +74,10 @@ class InnermostWrappingMiddleware implements MiddlewareInterface
 }
 
 #[RunsInnermost]
-class InnermostSecondWrappingMiddleware implements MiddlewareInterface
+readonly class InnermostSecondWrappingMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private readonly InnermostOrderLog $log,
+        private InnermostOrderLog $log,
     ) {}
 
     public function handle(
@@ -90,10 +90,10 @@ class InnermostSecondWrappingMiddleware implements MiddlewareInterface
     }
 }
 
-class InnermostRouteMiddleware implements MiddlewareInterface
+readonly class InnermostRouteMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private readonly InnermostOrderLog $log,
+        private InnermostOrderLog $log,
     ) {}
 
     public function handle(

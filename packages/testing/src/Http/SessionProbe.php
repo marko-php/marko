@@ -32,10 +32,10 @@ use Psr\Container\ContainerExceptionInterface;
  *
  * The remember-me cookie is not consulted, because there is no current request.
  */
-class SessionProbe
+readonly class SessionProbe
 {
     public function __construct(
-        private readonly TestClient $client,
+        private TestClient $client,
     ) {}
 
     /**

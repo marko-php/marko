@@ -13,9 +13,9 @@ use RuntimeException;
  * An in-memory SQLite connection with the notifications table, so the repository tests run their real SQL
  * against real rows and can prove which rows a statement touched.
  */
-class SqliteNotificationConnection implements ConnectionInterface
+readonly class SqliteNotificationConnection implements ConnectionInterface
 {
-    private readonly PDO $pdo;
+    private PDO $pdo;
 
     public function __construct()
     {

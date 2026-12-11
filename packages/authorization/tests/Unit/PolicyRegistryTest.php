@@ -10,11 +10,11 @@ use Marko\Authorization\Exceptions\PolicyException;
 use Marko\Authorization\PolicyRegistry;
 
 // Test entity class
-class TestPost
+readonly class TestPost
 {
     public function __construct(
-        public readonly int $id = 1,
-        public readonly int $authorId = 1,
+        public int $id = 1,
+        public int $authorId = 1,
     ) {}
 }
 
@@ -45,10 +45,10 @@ class TestPostPolicy
 }
 
 // Test entity without policy
-class TestComment
+readonly class TestComment
 {
     public function __construct(
-        public readonly int $id = 1,
+        public int $id = 1,
     ) {}
 }
 

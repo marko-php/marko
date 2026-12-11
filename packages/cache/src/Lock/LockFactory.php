@@ -17,12 +17,12 @@ use Random\RandomException;
  * package (cache-redis, cache-file, cache-array) binds the store; without one,
  * resolving this factory throws NoDriverException.
  */
-class LockFactory implements LockFactoryInterface
+readonly class LockFactory implements LockFactoryInterface
 {
     public function __construct(
-        private readonly LockStoreInterface $store,
-        private readonly ClockInterface $clock,
-        private readonly SleeperInterface $sleeper,
+        private LockStoreInterface $store,
+        private ClockInterface $clock,
+        private SleeperInterface $sleeper,
     ) {}
 
     /**

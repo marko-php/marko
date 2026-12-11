@@ -24,15 +24,15 @@ use Psr\Clock\ClockInterface;
  * the live integration Redis connection, a fake clock and a key prefix unique to this harness, so parallel
  * test processes never see each other's keys.
  */
-class QueueHarness
+readonly class QueueHarness
 {
     public const string ENCRYPTION_KEY = 'queue-redis-integration-key';
 
-    public readonly Container $container;
+    public Container $container;
 
-    public readonly FakeClock $clock;
+    public FakeClock $clock;
 
-    public readonly string $prefix;
+    public string $prefix;
 
     /**
      * @param array<string, mixed> $config Overrides for the queue.* and queue-redis.* config

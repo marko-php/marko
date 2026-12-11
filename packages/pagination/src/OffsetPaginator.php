@@ -7,18 +7,18 @@ namespace Marko\Pagination;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 
-class OffsetPaginator implements PaginatorInterface
+readonly class OffsetPaginator implements PaginatorInterface
 {
-    private readonly int $lastPage;
+    private int $lastPage;
 
     /**
      * @param array<mixed> $items
      */
     public function __construct(
-        private readonly array $items,
-        private readonly int $total,
-        private readonly int $perPage,
-        private readonly int $currentPage,
+        private array $items,
+        private int $total,
+        private int $perPage,
+        private int $currentPage,
     ) {
         if ($currentPage < 1) {
             throw PaginationException::invalidPage($currentPage);

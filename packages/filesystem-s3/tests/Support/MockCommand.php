@@ -17,10 +17,10 @@ use Traversable;
  * @phpcs:disable SlevomatCodingStandard.TypeHints.ParameterTypeHint
  * @phpcs:disable SlevomatCodingStandard.TypeHints.ReturnTypeHint
  */
-class MockCommand implements CommandInterface
+readonly class MockCommand implements CommandInterface
 {
     public function __construct(
-        private readonly string $commandName = 'MockCommand',
+        private string $commandName = 'MockCommand',
     ) {}
 
     public function toArray()

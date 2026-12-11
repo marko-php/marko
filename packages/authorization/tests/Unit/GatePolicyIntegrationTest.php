@@ -15,11 +15,11 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeGuard;
 
 // Entity classes for policy integration tests
-class Article
+readonly class Article
 {
     public function __construct(
-        public readonly int $id = 1,
-        public readonly int $authorId = 1,
+        public int $id = 1,
+        public int $authorId = 1,
     ) {}
 }
 
@@ -49,10 +49,10 @@ class ArticlePolicy
 }
 
 // User stub for integration tests
-class IntegrationStubUser implements AuthorizableInterface
+readonly class IntegrationStubUser implements AuthorizableInterface
 {
     public function __construct(
-        private readonly int $id = 1,
+        private int $id = 1,
     ) {}
 
     public function getAuthIdentifier(): int|string

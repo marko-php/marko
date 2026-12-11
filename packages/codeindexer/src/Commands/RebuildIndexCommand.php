@@ -12,13 +12,13 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 
 #[Command(name: 'indexer:rebuild', description: 'Rebuild the Marko code index cache', destructive: true)]
-class RebuildIndexCommand implements CommandInterface
+readonly class RebuildIndexCommand implements CommandInterface
 {
     private const string CACHE_FILE = '.marko/index.cache';
 
     public function __construct(
-        private readonly IndexCache $cache,
-        private readonly ?Output $errorOutput = null,
+        private IndexCache $cache,
+        private ?Output $errorOutput = null,
     ) {}
 
     public function execute(

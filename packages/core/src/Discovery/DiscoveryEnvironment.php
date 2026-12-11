@@ -16,7 +16,7 @@ use Marko\Core\Exceptions\DiscoveryCacheException;
  * variables_order setting, and a recording of environment reads (the config
  * section of the discovery cache) sees every variable it read.
  */
-class DiscoveryEnvironment
+readonly class DiscoveryEnvironment
 {
     private const array TRUE_VALUES = ['1', 'true', 'yes', 'on'];
 
@@ -24,7 +24,7 @@ class DiscoveryEnvironment
     private const array FALSE_VALUES = ['0', 'false', 'no', 'off', ''];
 
     public function __construct(
-        private readonly AppEnvironment $appEnvironment = new AppEnvironment(),
+        private AppEnvironment $appEnvironment = new AppEnvironment(),
     ) {}
 
     /**

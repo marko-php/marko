@@ -11,10 +11,10 @@ use Marko\Queue\WorkerStopReason;
 /**
  * Stops the worker once its memory reaches --memory megabytes.
  */
-class MemoryStopCondition implements WorkerStopConditionInterface
+readonly class MemoryStopCondition implements WorkerStopConditionInterface
 {
     public function __construct(
-        private readonly int $megabytes,
+        private int $megabytes,
     ) {}
 
     public function check(

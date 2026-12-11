@@ -15,12 +15,12 @@ use Marko\Queue\WorkerStopReason;
  * The token is read when the condition is created, just before the worker starts, and compared on
  * every check: a restart requested earlier is ignored, and no clocks are compared across hosts.
  */
-class RestartSignalStopCondition implements WorkerStopConditionInterface
+readonly class RestartSignalStopCondition implements WorkerStopConditionInterface
 {
-    private readonly ?string $startToken;
+    private ?string $startToken;
 
     public function __construct(
-        private readonly RestartSignalInterface $signal,
+        private RestartSignalInterface $signal,
     ) {
         $this->startToken = $signal->current();
     }

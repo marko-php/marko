@@ -11,10 +11,10 @@ use Marko\Log\Contracts\LoggerInterface;
 use Marko\Log\LogLevel;
 
 #[Plugin(target: LoggerInterface::class)]
-class LoggerPlugin
+readonly class LoggerPlugin
 {
     public function __construct(
-        private readonly Debugbar $debugbar,
+        private Debugbar $debugbar,
     ) {}
 
     /**

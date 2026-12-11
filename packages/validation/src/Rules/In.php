@@ -6,12 +6,12 @@ namespace Marko\Validation\Rules;
 
 use Marko\Validation\Contracts\RuleInterface;
 
-class In implements RuleInterface
+readonly class In implements RuleInterface
 {
     /**
      * @var array<mixed>
      */
-    private readonly array $values;
+    private array $values;
 
     public function __construct(
         mixed ...$values,
