@@ -33,7 +33,7 @@ class TestableAdvancedHandler extends OutputSafeAdvancedErrorHandler
 }
 
 function createTestErrorReportForHandler(
-    ?Exception $exception = null,
+    ?Throwable $exception = null,
 ): ErrorReport {
     $exception ??= new Exception('Test error message');
 
