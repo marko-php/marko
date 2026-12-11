@@ -16,7 +16,7 @@ function createMockLoader(
          * @param array<string, array<string, array<string, mixed>>> $translations
          */
         public function __construct(
-            private readonly array $translations,
+            private array $translations,
         ) {}
 
         public function load(
