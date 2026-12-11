@@ -83,8 +83,8 @@ class ProcessManager
 
         $addressInUse = defined('SOCKET_EADDRINUSE') ? SOCKET_EADDRINUSE : null;
 
-        return !($errno === $addressInUse
-            || stripos($errstr, 'address already in use') !== false);
+        return $errno !== $addressInUse
+            && stripos($errstr, 'address already in use') === false;
     }
 
     /**

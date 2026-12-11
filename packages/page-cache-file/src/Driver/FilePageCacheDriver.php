@@ -72,10 +72,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             || !is_int($data['status_code'])
             || !is_string($data['body'])
             || !is_array($data['headers'])
-            || !(
-                $data['expires_at'] === null
-                || is_int($data['expires_at'])
-            )
+            || $data['expires_at'] !== null
+                && !is_int($data['expires_at'])
         ) {
             return null;
         }
@@ -279,10 +277,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         if (
             !is_array($data)
             || !array_key_exists('expires_at', $data)
-            || !(
-                $data['expires_at'] === null
-                || is_int($data['expires_at'])
-            )
+            || $data['expires_at'] !== null
+                && !is_int($data['expires_at'])
         ) {
             return false;
         }
