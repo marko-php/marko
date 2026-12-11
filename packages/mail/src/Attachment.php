@@ -27,15 +27,15 @@ readonly class Attachment
         public string $mimeType,
         public ?string $contentId = null,
     ) {
-        self::assertNoHeaderBreak('attachment name', $name);
-        self::assertNoHeaderBreak('attachment mime type', $mimeType);
+        $this->assertNoHeaderBreak('attachment name', $name);
+        $this->assertNoHeaderBreak('attachment mime type', $mimeType);
 
         if (!preg_match(self::MIME_TYPE_PATTERN, $mimeType)) {
             throw MessageException::invalidAttachmentMimeType($mimeType);
         }
 
         if ($contentId !== null) {
-            self::assertNoHeaderBreak('attachment content ID', $contentId);
+            $this->assertNoHeaderBreak('attachment content ID', $contentId);
 
             if (!preg_match(self::CONTENT_ID_PATTERN, $contentId)) {
                 throw MessageException::invalidAttachmentContentId($contentId);
@@ -101,7 +101,7 @@ readonly class Attachment
     /**
      * @throws MessageException
      */
-    private static function assertNoHeaderBreak(
+    private function assertNoHeaderBreak(
         string $field,
         string $value,
     ): void {

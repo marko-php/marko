@@ -56,17 +56,17 @@ readonly class MarkoConsoleDispatcher
         } catch (Throwable $e) {
             fwrite($stderr, $e->getMessage() . "\n");
 
-            return ['exitCode' => 1, 'stdout' => self::readStream($stdout), 'stderr' => $e->getMessage()];
+            return ['exitCode' => 1, 'stdout' => $this->readStream($stdout), 'stderr' => $e->getMessage()];
         }
 
         return [
             'exitCode' => $exitCode,
-            'stdout' => self::readStream($stdout),
-            'stderr' => self::readStream($stderr),
+            'stdout' => $this->readStream($stdout),
+            'stderr' => $this->readStream($stderr),
         ];
     }
 
-    private static function readStream(
+    private function readStream(
         mixed $stream,
     ): string {
         rewind($stream);
