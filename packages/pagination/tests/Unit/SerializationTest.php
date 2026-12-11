@@ -151,7 +151,6 @@ it('includes has_more false in cursor meta when no next cursor', function () {
     $paginator = new CursorPaginator(
         items: ['a', 'b'],
         perPage: 15,
-        nextCursor: null,
     );
 
     $result = $paginator->toArray();

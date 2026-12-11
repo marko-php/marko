@@ -207,7 +207,7 @@ it('grants every ability to a token issued with an empty abilities list', functi
 
 it('grants every ability to a token whose abilities column is null', function (): void {
     $guard = makeGuard(
-        makeRepository(makeToken(abilities: null)),
+        makeRepository(makeToken()),
         makeCurrentRequest('Bearer valid-token'),
         new FakeAuthenticatable(id: 1),
     );
@@ -306,7 +306,7 @@ it('authenticates user by hashing token and looking up in repository', function 
 
 it('resolves the user for a token whose expiresAt is null', function (): void {
     $user = new FakeAuthenticatable(id: 1);
-    $guard = makeGuard(makeRepository(makeToken(expiresAt: null)), makeCurrentRequest('Bearer valid-token'), $user);
+    $guard = makeGuard(makeRepository(makeToken()), makeCurrentRequest('Bearer valid-token'), $user);
 
     expect($guard->user())->toBe($user);
 });

@@ -601,7 +601,6 @@ describe('findOneBy LIMIT 1', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 

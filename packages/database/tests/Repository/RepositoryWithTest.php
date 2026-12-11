@@ -500,7 +500,6 @@ function makeWithRepository(
         metadataFactory: new EntityMetadataFactory(),
         hydrator: new EntityHydrator(),
         queryBuilderFactory: $qbFactory,
-        eventDispatcher: null,
         relationshipLoader: $loader,
     );
 }
@@ -532,7 +531,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -557,7 +555,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -578,7 +575,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -605,7 +601,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -630,7 +625,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -653,7 +647,6 @@ describe('with() Method', function (): void {
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
             queryBuilderFactory: $factory,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -990,8 +983,6 @@ describe('Eager Loading Integration', function (): void {
             connection: makeWithConnection($userRows),
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
-            queryBuilderFactory: null,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -1333,8 +1324,6 @@ describe('Eager Loading Integration', function (): void {
             connection: makeWithConnection([]),
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
-            queryBuilderFactory: null,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
@@ -1669,8 +1658,6 @@ describe('Eager Loading Integration', function (): void {
             connection: makeWithConnection($userRows),
             metadataFactory: new EntityMetadataFactory(),
             hydrator: new EntityHydrator(),
-            queryBuilderFactory: null,
-            eventDispatcher: null,
             relationshipLoader: $loader,
         );
 
