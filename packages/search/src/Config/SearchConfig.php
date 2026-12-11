@@ -6,6 +6,7 @@ namespace Marko\Search\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Search\Exceptions\SearchException;
 
 readonly class SearchConfig
 {
@@ -14,11 +15,17 @@ readonly class SearchConfig
     ) {}
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws SearchException|ConfigNotFoundException
      */
     public function maxPerPage(): int
     {
-        return $this->config->getInt('search.max_per_page');
+        $maxPerPage = $this->config->getInt('search.max_per_page');
+
+        if ($maxPerPage < 1) {
+            throw SearchException::invalidMaxPerPage($maxPerPage);
+        }
+
+        return $maxPerPage;
     }
 
     /**
@@ -32,11 +39,11 @@ readonly class SearchConfig
     /**
      * Clamp a requested per-page value to between 1 and the configured max_per_page.
      *
-     * @throws ConfigNotFoundException
+     * @throws SearchException|ConfigNotFoundException
      */
     public function clampPerPage(
         int $requested,
     ): int {
-        return max(1, min($requested, $this->maxPerPage()));
+        return clamp($requested, 1, $this->maxPerPage());
     }
 }

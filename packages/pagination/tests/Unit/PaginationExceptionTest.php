@@ -67,3 +67,12 @@ it('creates invalidCursor exception with helpful message', function () {
         ->and($exception->getContext())->not->toBeEmpty()
         ->and($exception->getSuggestion())->not->toBeEmpty();
 });
+
+it('creates invalidMaxPerPage exception naming pagination.max_per_page and the bad value', function () {
+    $exception = PaginationException::invalidMaxPerPage(-5);
+
+    expect($exception)->toBeInstanceOf(PaginationException::class)
+        ->and($exception->getMessage())->toBe('pagination.max_per_page must be a positive integer, got -5')
+        ->and($exception->getContext())->toBe('While reading pagination.max_per_page from the pagination config')
+        ->and($exception->getSuggestion())->toBe('Set max_per_page to 1 or more in config/pagination.php');
+});
