@@ -133,8 +133,9 @@ class ExpectationsPlugin implements Bootable
             }
 
             if ($callback === null) {
-                Assert::assertTrue(
-                    $fake->requests !== [],
+                Assert::assertNotSame(
+                    [],
+                    $fake->requests,
                     'Expected at least one HTTP request to be sent but none were.',
                 );
             } else {
