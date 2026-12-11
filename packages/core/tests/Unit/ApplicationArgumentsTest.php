@@ -33,8 +33,9 @@ function argumentsTestProject(
     }
 
     foreach (['vendor', 'modules', 'app'] as $source) {
-        is_dir("$base/$source")
-            || mkdir("$base/$source", 0755, true);
+        if (!is_dir("$base/$source")) {
+            mkdir("$base/$source", 0755, true);
+        }
     }
 
     return $base;
