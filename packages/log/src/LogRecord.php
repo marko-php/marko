@@ -22,7 +22,7 @@ readonly class LogRecord
      */
     public function interpolatedMessage(): string
     {
-        if (empty($this->context)) {
+        if ($this->context === []) {
             return $this->message;
         }
 
@@ -52,7 +52,7 @@ readonly class LogRecord
      */
     public function contextAsJson(): string
     {
-        if (empty($this->context)) {
+        if ($this->context === []) {
             return '';
         }
 

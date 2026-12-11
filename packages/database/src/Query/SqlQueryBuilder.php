@@ -617,7 +617,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      */
     public function get(): array
     {
-        if (!empty($this->unions)) {
+        if ($this->unions !== []) {
             $this->assertNotLocked('union()');
 
             return $this->executeUnion();
@@ -1139,7 +1139,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
     private function buildGroupByClause(): string
     {
-        if (empty($this->groups)) {
+        if ($this->groups === []) {
             return '';
         }
 
@@ -1164,7 +1164,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
     private function buildJoinClause(): string
     {
-        if (empty($this->joins)) {
+        if ($this->joins === []) {
             return '';
         }
 
@@ -1227,7 +1227,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
             if (
                 $index === 0
-                && empty($conditions)
+                && $conditions === []
             ) {
                 $conditions[] = $condition;
             } else {
@@ -1264,7 +1264,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
                 );
             }
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $condition;
             } else {
                 $conditions[] = 'AND ' . $condition;
@@ -1275,7 +1275,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         foreach ($this->whereNulls as $column) {
             $condition = sprintf('%s IS NULL', $this->quoteIdentifier($column));
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $condition;
             } else {
                 $conditions[] = 'AND ' . $condition;
@@ -1286,7 +1286,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         foreach ($this->whereNotNulls as $column) {
             $condition = sprintf('%s IS NOT NULL', $this->quoteIdentifier($column));
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $condition;
             } else {
                 $conditions[] = 'AND ' . $condition;
@@ -1302,7 +1302,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
                 $this->quoteIdentifier($whereColumn['second']),
             );
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $condition;
             } else {
                 $conditions[] = 'AND ' . $condition;
@@ -1318,7 +1318,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
             $this->bindings[] = $jsonValue;
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $columnSql;
             } else {
                 $conditions[] = 'AND ' . $columnSql;
@@ -1334,7 +1334,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
                 $expr = 'NOT ' . $expr;
             }
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $expr;
             } else {
                 $conditions[] = 'AND ' . $expr;
@@ -1354,7 +1354,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
                 $this->bindings[] = $binding;
             }
 
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $condition;
             } else {
                 $conditions[] = 'AND ' . $condition;
@@ -1363,7 +1363,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
         // Raw WHERE conditions
         foreach ($this->rawWheres as $rawWhere) {
-            if (empty($conditions)) {
+            if ($conditions === []) {
                 $conditions[] = $rawWhere['expression'];
             } else {
                 $conditions[] = 'AND ' . $rawWhere['expression'];
@@ -1374,7 +1374,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
             }
         }
 
-        if (empty($conditions)) {
+        if ($conditions === []) {
             return '';
         }
 
@@ -1383,7 +1383,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
     private function buildOrderByClause(): string
     {
-        if (empty($this->orders)) {
+        if ($this->orders === []) {
             return '';
         }
 

@@ -77,7 +77,7 @@ function appTestCreateModule(
         'name' => $name,
         'version' => $version,
     ];
-    if (!empty($require)) {
+    if ($require !== []) {
         $composerData['require'] = $require;
     }
     // Add extra.marko.module: true to mark as Marko module

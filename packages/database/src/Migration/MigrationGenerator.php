@@ -118,7 +118,7 @@ class MigrationGenerator
     private function sortTablesByDependencies(
         array $tables,
     ): array {
-        if (empty($tables)) {
+        if ($tables === []) {
             return [];
         }
 
@@ -254,7 +254,7 @@ PHP;
     private function generateMethodBody(
         array $statements,
     ): string {
-        if (empty($statements)) {
+        if ($statements === []) {
             return '        // No SQL statements';
         }
 

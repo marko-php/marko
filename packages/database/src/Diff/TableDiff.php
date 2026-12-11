@@ -100,20 +100,20 @@ readonly class TableDiff
 
     public function isEmpty(): bool
     {
-        return empty($this->columnsToAdd)
-            && empty($this->columnsToDrop)
-            && empty($this->columnsToModify)
-            && empty($this->indexesToAdd)
-            && empty($this->indexesToDrop)
-            && empty($this->foreignKeysToAdd)
-            && empty($this->foreignKeysToDrop);
+        return $this->columnsToAdd === []
+            && $this->columnsToDrop === []
+            && $this->columnsToModify === []
+            && $this->indexesToAdd === []
+            && $this->indexesToDrop === []
+            && $this->foreignKeysToAdd === []
+            && $this->foreignKeysToDrop === [];
     }
 
     public function hasDestructiveChanges(): bool
     {
-        return !empty($this->columnsToDrop)
-            || !empty($this->indexesToDrop)
-            || !empty($this->foreignKeysToDrop);
+        return $this->columnsToDrop !== []
+            || $this->indexesToDrop !== []
+            || $this->foreignKeysToDrop !== [];
     }
 
     /**

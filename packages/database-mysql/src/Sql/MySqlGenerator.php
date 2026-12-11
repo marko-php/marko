@@ -178,7 +178,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         }
 
         // Add primary key constraint if any
-        if (!empty($primaryKeyColumns)) {
+        if ($primaryKeyColumns !== []) {
             $columnDefinitions[] = 'PRIMARY KEY (' . implode(', ', $primaryKeyColumns) . ')';
         }
 

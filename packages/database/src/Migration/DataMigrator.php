@@ -38,7 +38,7 @@ class DataMigrator
 
         $pending = $this->getPendingInternal();
 
-        if (empty($pending)) {
+        if ($pending === []) {
             return [];
         }
 

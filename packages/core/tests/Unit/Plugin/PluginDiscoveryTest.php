@@ -52,10 +52,10 @@ function createPluginClass(
     }
 
     $useStatements = "use Marko\\Core\\Attributes\\Plugin;\n";
-    if (!empty($beforeMethods)) {
+    if ($beforeMethods !== []) {
         $useStatements .= "use Marko\\Core\\Attributes\\Before;\n";
     }
-    if (!empty($afterMethods)) {
+    if ($afterMethods !== []) {
         $useStatements .= "use Marko\\Core\\Attributes\\After;\n";
     }
 

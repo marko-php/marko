@@ -137,14 +137,14 @@ abstract class DataMigration extends Migration
     private function isMultipleRows(
         array $data,
     ): bool {
-        if (empty($data)) {
+        if ($data === []) {
             return false;
         }
 
         $firstValue = reset($data);
 
         return is_array($firstValue)
-            && !empty($firstValue)
+            && $firstValue !== []
             && array_is_list($data);
     }
 }

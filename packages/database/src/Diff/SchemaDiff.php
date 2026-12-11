@@ -21,14 +21,14 @@ readonly class SchemaDiff
 
     public function isEmpty(): bool
     {
-        return empty($this->tablesToCreate)
-            && empty($this->tablesToDrop)
-            && empty($this->tablesToAlter);
+        return $this->tablesToCreate === []
+            && $this->tablesToDrop === []
+            && $this->tablesToAlter === [];
     }
 
     public function hasDestructiveChanges(): bool
     {
-        if (!empty($this->tablesToDrop)) {
+        if ($this->tablesToDrop !== []) {
             return true;
         }
 

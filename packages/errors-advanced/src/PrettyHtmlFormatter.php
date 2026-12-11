@@ -295,7 +295,7 @@ HTML;
         array $data,
         string $title,
     ): string {
-        if (empty($data)) {
+        if ($data === []) {
             return '';
         }
 

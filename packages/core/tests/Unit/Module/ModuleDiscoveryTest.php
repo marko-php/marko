@@ -49,7 +49,7 @@ function createTestModule(
         'name' => $name,
         'version' => $version,
     ];
-    if (!empty($require)) {
+    if ($require !== []) {
         $composerData['require'] = $require;
     }
     // Add extra.marko.module: true by default to mark as Marko module

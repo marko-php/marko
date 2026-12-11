@@ -50,7 +50,7 @@ function routingTestCreateModule(
         'name' => $name,
         'version' => $version,
     ];
-    if (!empty($require)) {
+    if ($require !== []) {
         $composerData['require'] = $require;
     }
     if ($autoload !== null) {
