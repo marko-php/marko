@@ -16,7 +16,7 @@ afterEach(function (): void {
 });
 
 it('reports name as copilot', function (): void {
-    expect((new CopilotAgent($this->tempRoot))->name())->toBe('copilot');
+    expect(new CopilotAgent($this->tempRoot)->name())->toBe('copilot');
 });
 
 it('detects a .github directory in the project', function (): void {
@@ -33,7 +33,7 @@ it('implements AgentInterface', function (): void {
 });
 
 it('creates copilot-instructions.md via the writer when it does not exist', function (): void {
-    (new CopilotAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     $path = $this->tempRoot . '/.github/copilot-instructions.md';
     expect(file_exists($path))->toBeTrue()
@@ -52,7 +52,7 @@ it('preserves user content outside the markers in an existing copilot-instructio
         . "\n# My Footer\n";
     file_put_contents($path, $existing);
 
-    (new CopilotAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     $content = (string) file_get_contents($path);
     expect($content)->toContain('# My Custom Header')
@@ -66,7 +66,7 @@ it('creates AGENTS.md via the writer when it does not exist', function (): void 
     $agentsPath = $this->tempRoot . '/AGENTS.md';
     expect(file_exists($agentsPath))->toBeFalse();
 
-    (new CopilotAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     expect(file_exists($agentsPath))->toBeTrue()
         ->and(file_get_contents($agentsPath))->toContain('# Marko Guidelines')
@@ -80,7 +80,7 @@ it('leaves a marker-stripped copilot-instructions.md untouched', function (): vo
     $markerlessContent = "# User-written guidelines, no markers here\n";
     file_put_contents($path, $markerlessContent);
 
-    (new CopilotAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     expect(file_get_contents($path))->toBe($markerlessContent);
 });
@@ -93,7 +93,7 @@ it('does not modify Copilot MCP registration behavior', function (): void {
         env: ['APP_ENV' => 'local'],
     );
 
-    (new CopilotAgent($this->tempRoot))->install(devaiContext(mcp: $reg), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext(mcp: $reg), $this->tempRoot);
 
     $config = json_decode((string) file_get_contents($this->tempRoot . '/.vscode/mcp.json'), true);
     expect($config['servers']['marko-mcp'])->toBe([
@@ -114,7 +114,7 @@ it('merges into existing .vscode/mcp.json without removing other entries', funct
     ]));
 
     $reg = new McpRegistration('marko-mcp', 'php', ['artisan', 'mcp:serve']);
-    (new CopilotAgent($this->tempRoot))->install(devaiContext(mcp: $reg), $this->tempRoot);
+    new CopilotAgent($this->tempRoot)->install(devaiContext(mcp: $reg), $this->tempRoot);
 
     $config = json_decode((string) file_get_contents($vscodeDir . '/mcp.json'), true);
     expect($config['servers'])->toHaveKey('other-mcp')

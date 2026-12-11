@@ -26,7 +26,7 @@ function pgsqlDriverError(
 ): PDOException {
     $exception = new PDOException("SQLSTATE[$sqlState]: Integrity constraint violation: 7 $serverMessage");
     $exception->errorInfo = [$sqlState, 7, $serverMessage];
-    (new ReflectionProperty(Exception::class, 'code'))->setValue($exception, $sqlState);
+    new ReflectionProperty(Exception::class, 'code')->setValue($exception, $sqlState);
 
     return $exception;
 }
@@ -146,7 +146,7 @@ describe('PgSqlExceptionTranslator', function (): void {
         $pdoException = new PDOException(
             'SQLSTATE[23505]: Unique violation: 7 ERROR:  duplicate key value violates unique constraint "t_key"',
         );
-        (new ReflectionProperty(Exception::class, 'code'))->setValue($pdoException, '23505');
+        new ReflectionProperty(Exception::class, 'code')->setValue($pdoException, '23505');
 
         $exception = new PgSqlExceptionTranslator()->translate($pdoException, 'INSERT INTO t (a) VALUES ($1)', [1]);
 
@@ -307,7 +307,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     );
 
     it('translates HY000 terminating connection due to a timeout to a LostConnectionException', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError('HY000', 'FATAL:  terminating connection due to idle-session timeout'),
             'SELECT 1',
             [],
@@ -319,7 +319,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     it(
         'translates HY000 SSL connection has been closed unexpectedly to a LostConnectionException',
         function (): void {
-            $lost = (new PgSqlExceptionTranslator())->translate(
+            $lost = new PgSqlExceptionTranslator()->translate(
                 pgsqlDriverError('HY000', 'SSL connection has been closed unexpectedly'),
                 'SELECT 1',
                 [],
@@ -330,7 +330,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     );
 
     it('translates HY000 SSL SYSCALL error to a LostConnectionException', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError('HY000', 'SSL SYSCALL error: EOF detected'),
             'SELECT 1',
             [],
@@ -340,7 +340,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     });
 
     it('translates HY000 could not receive data from server to a LostConnectionException', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError('HY000', 'could not receive data from server: Connection reset by peer'),
             'SELECT 1',
             [],
@@ -350,7 +350,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     });
 
     it('translates HY000 could not send data to server to a LostConnectionException', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError('HY000', 'could not send data to server: Broken pipe'),
             'SELECT 1',
             [],
@@ -360,7 +360,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     });
 
     it('translates HY000 connection to server failed to a LostConnectionException', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError(
                 'HY000',
                 'connection to server at "db" (10.0.0.5), port 5432 failed: Connection refused',
@@ -373,7 +373,7 @@ describe('PgSqlExceptionTranslator', function (): void {
     });
 
     it('matches a lost-connection message regardless of case', function (): void {
-        $lost = (new PgSqlExceptionTranslator())->translate(
+        $lost = new PgSqlExceptionTranslator()->translate(
             pgsqlDriverError('HY000', 'SSL SYSCALL ERROR: EOF DETECTED'),
             'SELECT 1',
             [],

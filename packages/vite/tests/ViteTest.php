@@ -186,7 +186,7 @@ test('vite returns css and js tags from a production manifest', function () {
         ],
     ]);
 
-    $tags = (new Vite($config, $paths))->headTags();
+    $tags = new Vite($config, $paths)->headTags();
 
     expect($tags)->toContain('<link rel="stylesheet" href="/build/assets/app.456.css">');
     expect($tags)->toContain('<script type="module" src="/build/assets/app.123.js"></script>');
@@ -219,7 +219,7 @@ test('vite includes imported chunk css and modulepreload tags from a production 
         ],
     ]);
 
-    $tags = (new Vite($config, $paths))->headTags();
+    $tags = new Vite($config, $paths)->headTags();
 
     expect($tags)->toContain('<link rel="stylesheet" href="/build/assets/app.456.css">');
     expect($tags)->toContain('<link rel="stylesheet" href="/build/assets/shared.789.css">');

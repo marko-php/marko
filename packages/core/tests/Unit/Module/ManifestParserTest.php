@@ -34,7 +34,7 @@ function parseModuleRequire(
     array $require,
 ): ModuleManifest {
     $tmpDir = createTempModuleDir($require);
-    $manifest = (new ManifestParser())->parse($tmpDir);
+    $manifest = new ManifestParser()->parse($tmpDir);
     removeTempModuleDir($tmpDir);
 
     return $manifest;

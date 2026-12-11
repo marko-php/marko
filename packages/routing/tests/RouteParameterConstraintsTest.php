@@ -32,7 +32,7 @@ describe('constrained and catch-all parameters', function (): void {
         $collection = new RouteCollection();
         $collection->add(constraintRoute('/docs/{path*}'));
 
-        $matched = (new RouteMatcher($collection))->match('GET', '/docs/a/b/c');
+        $matched = new RouteMatcher($collection)->match('GET', '/docs/a/b/c');
 
         expect($matched)->not->toBeNull()
             ->and($matched->parameters)->toBe(['path' => 'a/b/c'])
@@ -43,7 +43,7 @@ describe('constrained and catch-all parameters', function (): void {
         $collection = new RouteCollection();
         $collection->add(constraintRoute('/shows/{id:\d+}'));
 
-        expect((new RouteMatcher($collection))->match('GET', '/shows/abc'))->toBeNull();
+        expect(new RouteMatcher($collection)->match('GET', '/shows/abc'))->toBeNull();
     });
 
     it('supports braces inside a constraint regex', function (): void {

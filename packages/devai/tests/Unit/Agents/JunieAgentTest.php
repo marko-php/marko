@@ -16,7 +16,7 @@ afterEach(function (): void {
 });
 
 it('reports name as junie', function (): void {
-    expect((new JunieAgent($this->tempRoot))->name())->toBe('junie');
+    expect(new JunieAgent($this->tempRoot)->name())->toBe('junie');
 });
 
 it('detects JetBrains IDE or existing junie/ directory', function (): void {
@@ -38,7 +38,7 @@ it('implements AgentInterface', function (): void {
 });
 
 it('creates junie guidelines.md via the writer when it does not exist', function (): void {
-    (new JunieAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new JunieAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     $written = (string) file_get_contents($this->tempRoot . '/junie/guidelines.md');
     expect(is_dir($this->tempRoot . '/junie'))->toBeTrue()
@@ -54,7 +54,7 @@ it('preserves user content outside the markers in an existing junie guidelines.m
     mkdir($this->tempRoot . '/junie', 0755, true);
     file_put_contents($this->tempRoot . '/junie/guidelines.md', $existing);
 
-    (new JunieAgent($this->tempRoot))->install(devaiContext('# New Guidelines'), $this->tempRoot);
+    new JunieAgent($this->tempRoot)->install(devaiContext('# New Guidelines'), $this->tempRoot);
 
     $written = (string) file_get_contents($this->tempRoot . '/junie/guidelines.md');
     expect($written)->toContain('# My Header')
@@ -63,7 +63,7 @@ it('preserves user content outside the markers in an existing junie guidelines.m
 });
 
 it('creates AGENTS.md via the writer when it does not exist', function (): void {
-    (new JunieAgent($this->tempRoot))->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
+    new JunieAgent($this->tempRoot)->install(devaiContext('# Marko Guidelines'), $this->tempRoot);
 
     $written = (string) file_get_contents($this->tempRoot . '/AGENTS.md');
     expect($written)->toContain('# Marko Guidelines')
@@ -76,7 +76,7 @@ it('leaves a marker-stripped junie guidelines.md untouched', function (): void {
     mkdir($this->tempRoot . '/junie', 0755, true);
     file_put_contents($this->tempRoot . '/junie/guidelines.md', $noMarkerContent);
 
-    (new JunieAgent($this->tempRoot))->install(devaiContext('# New Guidelines'), $this->tempRoot);
+    new JunieAgent($this->tempRoot)->install(devaiContext('# New Guidelines'), $this->tempRoot);
 
     expect((string) file_get_contents($this->tempRoot . '/junie/guidelines.md'))->toBe($noMarkerContent);
 });
@@ -88,7 +88,7 @@ it('does not modify Junie skill distribution behavior', function (): void {
             'plan-orchestrate.md' => '# Plan Orchestrate skill',
         ]),
     ];
-    (new JunieAgent($this->tempRoot))->install(devaiContext(skills: $bundles), $this->tempRoot);
+    new JunieAgent($this->tempRoot)->install(devaiContext(skills: $bundles), $this->tempRoot);
 
     expect(file_get_contents($this->tempRoot . '/junie/skills/plan-create.md'))->toBe('# Plan Create skill')
         ->and(file_get_contents($this->tempRoot . '/junie/skills/plan-orchestrate.md'))->toBe(

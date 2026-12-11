@@ -20,7 +20,7 @@ test('inertia-react binds the inertia frontend marker', function () {
 });
 
 test('react inertia frontend identifies itself', function () {
-    expect((new ReactInertiaFrontend())->name())->toBe('react');
+    expect(new ReactInertiaFrontend()->name())->toBe('react');
 });
 
 test('inertia-react is a marko module', function () {

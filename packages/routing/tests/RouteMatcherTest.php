@@ -232,7 +232,7 @@ it('memoizes match() results per (method, path)', function () {
 function matcherMemoSize(
     RouteMatcher $matcher,
 ): int {
-    return count((new ReflectionProperty(RouteMatcher::class, 'memo'))->getValue($matcher));
+    return count(new ReflectionProperty(RouteMatcher::class, 'memo')->getValue($matcher));
 }
 
 it('does not memoize misses', function () {
@@ -325,7 +325,7 @@ describe('precedence', function (): void {
             new RouteDefinition(method: 'GET', path: '/shows/{id}', controller: 'ShowController', action: 'show'),
         );
 
-        expect((new RouteMatcher($collection))->match('GET', '/shows/live')?->route)->toBe($static);
+        expect(new RouteMatcher($collection)->match('GET', '/shows/live')?->route)->toBe($static);
     });
 
     it('matches a more specific dynamic route regardless of registration order', function (): void {
@@ -356,7 +356,7 @@ describe('HEAD', function (): void {
         $get = new RouteDefinition(method: 'GET', path: '/posts/{id}', controller: 'PostController', action: 'show');
         $collection->add($get);
 
-        $matched = (new RouteMatcher($collection))->match('HEAD', '/posts/7');
+        $matched = new RouteMatcher($collection)->match('HEAD', '/posts/7');
 
         expect($matched?->route)->toBe($get)
             ->and($matched?->parameters)->toBe(['id' => '7']);
@@ -370,7 +370,7 @@ describe('HEAD', function (): void {
         $head = new RouteDefinition(method: 'HEAD', path: '/posts', controller: 'PostController', action: 'head');
         $collection->add($head);
 
-        expect((new RouteMatcher($collection))->match('HEAD', '/posts')?->route)->toBe($head);
+        expect(new RouteMatcher($collection)->match('HEAD', '/posts')?->route)->toBe($head);
     });
 });
 
@@ -395,14 +395,14 @@ describe('allowedMethods', function (): void {
         $collection->add(new RouteDefinition(method: 'PURGE', path: '/cache', controller: 'C', action: 'purge'));
         $collection->add(new RouteDefinition(method: 'GET', path: '/cache', controller: 'C', action: 'show'));
 
-        expect((new RouteMatcher($collection))->allowedMethods('/cache'))->toBe(['GET', 'HEAD', 'OPTIONS', 'PURGE']);
+        expect(new RouteMatcher($collection)->allowedMethods('/cache'))->toBe(['GET', 'HEAD', 'OPTIONS', 'PURGE']);
     });
 
     it('returns no allowed methods for an unknown path', function (): void {
         $collection = new RouteCollection();
         $collection->add(new RouteDefinition(method: 'GET', path: '/posts', controller: 'C', action: 'index'));
 
-        expect((new RouteMatcher($collection))->allowedMethods('/missing'))->toBeEmpty();
+        expect(new RouteMatcher($collection)->allowedMethods('/missing'))->toBeEmpty();
     });
 });
 

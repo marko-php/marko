@@ -57,7 +57,7 @@ function jsonTraceWrite(
     ini_set('zend.exception_string_param_max_len', '15');
 
     try {
-        $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
+        $line = new JsonFormatter()->format(jsonRecord(['exception' => $exception]));
 
         return [
             'written' => decodeJsonLine($line)['context']['exception'],
@@ -98,7 +98,7 @@ it('implements LogFormatterInterface', function (): void {
 });
 
 it('writes one JSON object per line with datetime, level, channel, message and context', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['order' => 42]));
+    $line = new JsonFormatter()->format(jsonRecord(['order' => 42]));
 
     expect(decodeJsonLine($line))->toBe([
         'datetime' => '2026-01-21T10:30:45.123+00:00',
@@ -110,25 +110,25 @@ it('writes one JSON object per line with datetime, level, channel, message and c
 });
 
 it('writes an empty context as a JSON object', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord());
+    $line = new JsonFormatter()->format(jsonRecord());
 
     expect($line)->toContain('"context":{}');
 });
 
 it('keeps a multi-line message on a single output line', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(message: "first\nsecond\r\nthird"));
+    $line = new JsonFormatter()->format(jsonRecord(message: "first\nsecond\r\nthird"));
 
     expect(decodeJsonLine($line)['message'])->toBe("first\nsecond\r\nthird");
 });
 
 it('interpolates placeholders in the message', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['id' => 7], 'Order {id} failed'));
+    $line = new JsonFormatter()->format(jsonRecord(['id' => 7], 'Order {id} failed'));
 
     expect(decodeJsonLine($line)['message'])->toBe('Order 7 failed');
 });
 
 it('redacts the default sensitive keys at any depth, including a placeholder', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(
+    $line = new JsonFormatter()->format(jsonRecord(
         ['password' => 'hunter2', 'user' => ['API_KEY' => 'k', 'name' => 'Ann']],
         'Login with {password}',
     ));
@@ -143,7 +143,7 @@ it('redacts the default sensitive keys at any depth, including a placeholder', f
 });
 
 it('uses a custom redact key list', function (): void {
-    $line = (new JsonFormatter(redactKeys: ['ssn']))->format(jsonRecord(['ssn' => '1', 'password' => 'p']));
+    $line = new JsonFormatter(redactKeys: ['ssn'])->format(jsonRecord(['ssn' => '1', 'password' => 'p']));
 
     expect(decodeJsonLine($line)['context'])->toBe(['ssn' => '[redacted]', 'password' => 'p']);
 });
@@ -156,7 +156,7 @@ it('writes an object as its class name, or its string form when it defines __toS
             return 'stringable value';
         }
     };
-    $line = (new JsonFormatter())->format(jsonRecord([
+    $line = new JsonFormatter()->format(jsonRecord([
         'plain' => new DateTimeZone('UTC'),
         'stringable' => $stringable,
     ]));
@@ -214,7 +214,7 @@ it('writes no call arguments in a JSON formatted trace when zend.exception_ignor
 
 it('includes the previous exception chain', function (): void {
     $exception = new RuntimeException('Outer', 0, new LogicException('Inner'));
-    $line = (new JsonFormatter())->format(jsonRecord(['exception' => $exception]));
+    $line = new JsonFormatter()->format(jsonRecord(['exception' => $exception]));
     $written = decodeJsonLine($line)['context']['exception'];
 
     expect($written['previous']['class'])->toBe(LogicException::class)
@@ -224,7 +224,7 @@ it('includes the previous exception chain', function (): void {
 it('cuts off recursive context at the depth limit instead of failing', function (): void {
     $recursive = ['name' => 'loop'];
     $recursive['self'] = &$recursive;
-    $line = (new JsonFormatter(maxDepth: 3))->format(jsonRecord(['data' => $recursive]));
+    $line = new JsonFormatter(maxDepth: 3)->format(jsonRecord(['data' => $recursive]));
     $context = decodeJsonLine($line)['context'];
 
     expect($context['data']['name'])->toBe('loop')
@@ -232,7 +232,7 @@ it('cuts off recursive context at the depth limit instead of failing', function 
 });
 
 it('substitutes invalid UTF-8 instead of failing', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['bad' => "caf\xE9"], "bad \xFF message"));
+    $line = new JsonFormatter()->format(jsonRecord(['bad' => "caf\xE9"], "bad \xFF message"));
     $decoded = decodeJsonLine($line);
 
     expect($decoded['context']['bad'])->toBe("caf\u{FFFD}")
@@ -241,7 +241,7 @@ it('substitutes invalid UTF-8 instead of failing', function (): void {
 
 it('writes resources and non-finite floats without failing', function (): void {
     $stream = fopen('php://memory', 'r');
-    $line = (new JsonFormatter())->format(jsonRecord(['handle' => $stream, 'ratio' => INF, 'nan' => NAN]));
+    $line = new JsonFormatter()->format(jsonRecord(['handle' => $stream, 'ratio' => INF, 'nan' => NAN]));
     fclose($stream);
     $context = decodeJsonLine($line)['context'];
 
@@ -251,7 +251,7 @@ it('writes resources and non-finite floats without failing', function (): void {
 });
 
 it('redacts sensitive properties of nested objects in the JSON format', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['data' => ['owner' => new UserWithCredentials()]]));
+    $line = new JsonFormatter()->format(jsonRecord(['data' => ['owner' => new UserWithCredentials()]]));
 
     expect($line)->not->toContain('hash-of-hunter2')
         ->and(decodeJsonLine($line)['context']['data']['owner'])->toMatchArray([
@@ -263,7 +263,7 @@ it('redacts sensitive properties of nested objects in the JSON format', function
 it('cuts an object cycle at the repeated object and keeps the rest of the context', function (): void {
     $node = new LinkedNode('loop');
     $node->next = $node;
-    $line = (new JsonFormatter())->format(jsonRecord(['node' => $node, 'user_id' => 7]));
+    $line = new JsonFormatter()->format(jsonRecord(['node' => $node, 'user_id' => 7]));
     $context = decodeJsonLine($line)['context'];
 
     expect($context['node'])->toBe(['name' => 'loop', 'next' => ContextNormalizer::CIRCULAR_REFERENCE])
@@ -271,7 +271,7 @@ it('cuts an object cycle at the repeated object and keeps the rest of the contex
 });
 
 it('writes a DateTimeInterface value as an ISO-8601 string in the JSON format', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord([
+    $line = new JsonFormatter()->format(jsonRecord([
         'at' => new DateTimeImmutable('2026-01-01 10:00:00', new DateTimeZone('UTC')),
     ]));
 
@@ -279,7 +279,7 @@ it('writes a DateTimeInterface value as an ISO-8601 string in the JSON format', 
 });
 
 it('writes a backed enum as its value and a unit enum as its case name in the JSON format', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord([
+    $line = new JsonFormatter()->format(jsonRecord([
         'status' => OrderStatus::Shipped,
         'visibility' => Visibility::Hidden,
     ]));
@@ -290,7 +290,7 @@ it('writes a backed enum as its value and a unit enum as its case name in the JS
 it(
     'normalises a JsonSerializable object through jsonSerialize and still redacts its sensitive keys in the JSON format',
     function (): void {
-        $line = (new JsonFormatter())->format(jsonRecord(['account' => new SerializableAccount()]));
+        $line = new JsonFormatter()->format(jsonRecord(['account' => new SerializableAccount()]));
 
         expect($line)->not->toContain('hash-of-hunter2')
             ->and(decodeJsonLine($line)['context']['account'])->toBe([
@@ -302,13 +302,13 @@ it(
 );
 
 it('writes the class name when jsonSerialize throws and keeps the rest of the JSON context', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['broken' => new BrokenSerializable(), 'user_id' => 7]));
+    $line = new JsonFormatter()->format(jsonRecord(['broken' => new BrokenSerializable(), 'user_id' => 7]));
 
     expect(decodeJsonLine($line)['context'])->toBe(['broken' => BrokenSerializable::class, 'user_id' => 7]);
 });
 
 it('keeps line terminators and controls escaped so a record cannot forge another line', function (): void {
-    $line = (new JsonFormatter())->format(jsonRecord(['v' => "a\u{2028}b\x1b[31m"], "x\u{2029}y"));
+    $line = new JsonFormatter()->format(jsonRecord(['v' => "a\u{2028}b\x1b[31m"], "x\u{2029}y"));
 
     expect($line)->not->toContain("\u{2028}")
         ->and($line)->not->toContain("\u{2029}")

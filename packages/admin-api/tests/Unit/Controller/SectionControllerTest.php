@@ -542,8 +542,8 @@ it('applies AdminAuthMiddleware to all routes', function (): void {
     $middlewareAttributes = $reflection->getAttributes(Middleware::class);
 
     // Verify route attributes exist on methods
-    $indexRouteAttributes = (new ReflectionMethod(SectionController::class, 'index'))->getAttributes(Get::class);
-    $showRouteAttributes = (new ReflectionMethod(SectionController::class, 'show'))->getAttributes(Get::class);
+    $indexRouteAttributes = new ReflectionMethod(SectionController::class, 'index')->getAttributes(Get::class);
+    $showRouteAttributes = new ReflectionMethod(SectionController::class, 'show')->getAttributes(Get::class);
 
     expect($middlewareAttributes)->toHaveCount(1)
         ->and($middlewareAttributes[0]->newInstance()->middleware)->toContain(AdminAuthMiddleware::class)

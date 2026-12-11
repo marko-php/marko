@@ -11,7 +11,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('adds a single GROUP BY column to the compiled SQL', function (): void {
         $conn = new MockConnection();
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -23,7 +23,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('adds multiple GROUP BY columns via variadic arguments', function (): void {
         $conn = new MockConnection();
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status', 'country')
             ->groupBy('status', 'country')
@@ -35,7 +35,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('applies HAVING with a parameterized expression', function (): void {
         $conn = new MockConnection();
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -50,7 +50,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
         $conn = new MockConnection();
         $userInput = '5; DROP TABLE orders; --';
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -64,7 +64,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('composes GROUP BY with WHERE in the correct SQL order (WHERE ... GROUP BY ... HAVING)', function (): void {
         $conn = new MockConnection();
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->where('active', '=', 1)
@@ -81,7 +81,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('composes GROUP BY with ORDER BY and LIMIT correctly', function (): void {
         $conn = new MockConnection();
 
-        (new PgSqlQueryBuilder($conn))
+        new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -100,7 +100,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
             $conn = new MockConnection();
 
             expect(
-                fn () => (new PgSqlQueryBuilder($conn))
+                fn () => new PgSqlQueryBuilder($conn)
                 ->table('orders')
                 ->select('status')
                 ->groupBy('status; DROP TABLE orders--')
@@ -113,7 +113,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
         $conn = new MockConnection();
 
         expect(
-            fn () => (new PgSqlQueryBuilder($conn))
+            fn () => new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -122,7 +122,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
         )->toThrow(InvalidColumnException::class);
 
         expect(
-            fn () => (new PgSqlQueryBuilder($conn))
+            fn () => new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -131,7 +131,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
         )->toThrow(InvalidColumnException::class);
 
         expect(
-            fn () => (new PgSqlQueryBuilder($conn))
+            fn () => new PgSqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -145,7 +145,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
         function (): void {
             $conn = new MockConnection();
 
-            (new PgSqlQueryBuilder($conn))
+            new PgSqlQueryBuilder($conn)
                 ->table('orders')
                 ->select('status', 'country')
                 ->where('active', '=', 1)

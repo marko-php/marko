@@ -182,7 +182,7 @@ function createDashboardController(
 }
 
 it('requires authentication via AdminAuthMiddleware for dashboard', function (): void {
-    $middlewareAttributes = (new ReflectionMethod(DashboardController::class, 'index'))->getAttributes(
+    $middlewareAttributes = new ReflectionMethod(DashboardController::class, 'index')->getAttributes(
         Middleware::class,
     );
 

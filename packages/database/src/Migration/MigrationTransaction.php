@@ -104,7 +104,7 @@ readonly class MigrationTransaction
             return null;
         }
 
-        if ((new ReflectionObject($migration))->getAttributes(WithoutTransaction::class) !== []) {
+        if (new ReflectionObject($migration)->getAttributes(WithoutTransaction::class) !== []) {
             return null;
         }
 

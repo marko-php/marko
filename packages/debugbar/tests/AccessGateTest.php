@@ -35,7 +35,7 @@ describe('production hard-stop', function (): void {
     it('treats an unset environment as production', function (): void {
         $config = new ConfigRepository(['debugbar' => ['enabled' => true]]);
 
-        expect((new AccessGate($config, new AppEnvironment([])))->enabled())->toBeFalse();
+        expect(new AccessGate($config, new AppEnvironment([]))->enabled())->toBeFalse();
     });
 
     it('enables in production only when allow_production is explicitly true', function (): void {

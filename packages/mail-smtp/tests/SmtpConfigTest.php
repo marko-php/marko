@@ -191,7 +191,7 @@ it('accepts login and plain auth modes in any case', function (string $authMode)
         'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => 'tls', 'timeout' => 30, 'auth_mode' => $authMode],
     ]);
 
-    expect((new SmtpConfig(new MailConfig($configRepo)))->authMode())->toBe($authMode);
+    expect(new SmtpConfig(new MailConfig($configRepo))->authMode())->toBe($authMode);
 })->with(['login', 'plain', 'LOGIN', 'Plain']);
 
 it('accepts an encryption setting in upper case', function (string $encryption, string $expected): void {
@@ -199,7 +199,7 @@ it('accepts an encryption setting in upper case', function (string $encryption, 
         'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => $encryption, 'timeout' => 30, 'auth_mode' => 'login'],
     ]);
 
-    expect((new SmtpConfig(new MailConfig($configRepo)))->encryption())->toBe($expected);
+    expect(new SmtpConfig(new MailConfig($configRepo))->encryption())->toBe($expected);
 })->with([
     'TLS' => ['TLS', 'tls'],
     'Tls' => ['Tls', 'tls'],

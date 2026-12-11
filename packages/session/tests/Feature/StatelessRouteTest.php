@@ -83,7 +83,7 @@ class RecordingSessionHandler implements SessionHandlerInterface
 
     public function create_sid(): string
     {
-        return (new SessionIdGenerator())->generate();
+        return new SessionIdGenerator()->generate();
     }
 
     public function validateId(
@@ -164,7 +164,7 @@ function statelessRouteHarness(): array
 
     $routes = new RouteCollection();
 
-    foreach ((new RouteDiscovery())->discoverFromClass(StatelessApiController::class) as $route) {
+    foreach (new RouteDiscovery()->discoverFromClass(StatelessApiController::class) as $route) {
         $routes->add($route);
     }
 

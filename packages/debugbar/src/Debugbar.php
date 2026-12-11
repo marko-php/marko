@@ -416,7 +416,7 @@ class Debugbar implements ResettableInterface
             $responseBody !== null
             && $this->configBool('debugbar.collectors.response', true)
         ) {
-            $collected['response'] = (new ResponseCollector())->collect(
+            $collected['response'] = new ResponseCollector()->collect(
                 $responseBody,
                 withPreview: $this->configBool('debugbar.options.response.preview', false),
             );
@@ -426,7 +426,7 @@ class Debugbar implements ResettableInterface
             $responseBody !== null
             && $this->configBool('debugbar.collectors.inertia', true)
         ) {
-            $inertia = (new InertiaCollector())->collect($responseBody);
+            $inertia = new InertiaCollector()->collect($responseBody);
 
             if ($inertia !== null) {
                 $collected['inertia'] = $inertia;
@@ -445,7 +445,7 @@ class Debugbar implements ResettableInterface
                 'logs' => count($this->logs),
                 'views' => count($this->viewRenders),
                 'method' => $this->serverString('REQUEST_METHOD', 'CLI'),
-                'uri' => (new Redactor())->uri($this->serverString('REQUEST_URI', '/')),
+                'uri' => new Redactor()->uri($this->serverString('REQUEST_URI', '/')),
             ],
             'collectors' => $collected,
         ];

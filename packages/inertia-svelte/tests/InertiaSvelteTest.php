@@ -20,7 +20,7 @@ test('inertia-svelte binds the inertia frontend marker', function () {
 });
 
 test('svelte inertia frontend identifies itself', function () {
-    expect((new SvelteInertiaFrontend())->name())->toBe('svelte');
+    expect(new SvelteInertiaFrontend()->name())->toBe('svelte');
 });
 
 test('inertia-svelte is a marko module', function () {

@@ -201,7 +201,7 @@ it('accepts the new password right after a reset when the replica lags', functio
 it('looks up the credentials user inside the primary read scope', function (): void {
     $lagging = laggingPasswordUsers();
     $provider = new ConnectionUserProvider($lagging);
-    $user = (new DatabasePrimaryReadScope($lagging))->onPrimary(
+    $user = new DatabasePrimaryReadScope($lagging)->onPrimary(
         fn () => $provider->retrieveByCredentials(['email' => 'ada@example.com']),
     );
 

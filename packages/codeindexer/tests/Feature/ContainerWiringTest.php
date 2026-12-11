@@ -18,9 +18,9 @@ function bootIndexerContainer(): Container
     $container->instance(ContainerInterface::class, $container);
     $container->instance(ProjectPaths::class, new ProjectPaths(sys_get_temp_dir()));
 
-    $manifest = (new ManifestParser())->parse(dirname(__DIR__, 2));
+    $manifest = new ManifestParser()->parse(dirname(__DIR__, 2));
 
-    (new BindingRegistry($container))->registerModule($manifest);
+    new BindingRegistry($container)->registerModule($manifest);
 
     return $container;
 }

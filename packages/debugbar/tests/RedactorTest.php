@@ -13,12 +13,12 @@ it('treats cookie headers as sensitive', function (): void {
 });
 
 it('masks every cookie value but keeps the cookie names', function (): void {
-    expect((new Redactor())->header('Cookie', 'marko_session=abc123; remember_me=xyz; theme=dark'))
+    expect(new Redactor()->header('Cookie', 'marko_session=abc123; remember_me=xyz; theme=dark'))
         ->toBe('marko_session=[masked]; remember_me=[masked]; theme=[masked]');
 });
 
 it('masks the Set-Cookie value but keeps its attributes', function (): void {
-    expect((new Redactor())->headerLine('Set-Cookie: marko_session=abc123; Path=/; HttpOnly'))
+    expect(new Redactor()->headerLine('Set-Cookie: marko_session=abc123; Path=/; HttpOnly'))
         ->toBe('Set-Cookie: marko_session=[masked]; Path=/; HttpOnly');
 });
 
@@ -30,7 +30,7 @@ it('masks other sensitive header lines entirely and leaves the rest alone', func
 });
 
 it('recursively masks nested sensitive keys', function (): void {
-    expect((new Redactor())->redact(['user' => ['id' => 1, 'password' => 'hunter2'], 'api_token' => 'abc']))
+    expect(new Redactor()->redact(['user' => ['id' => 1, 'password' => 'hunter2'], 'api_token' => 'abc']))
         ->toBe(['user' => ['id' => 1, 'password' => '[masked]'], 'api_token' => '[masked]']);
 });
 
@@ -51,7 +51,7 @@ it('masks secret-looking binding values and keeps ordinary values readable', fun
     $jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln';
     $sentence = 'The quick brown fox jumps over the lazy dog and keeps running far away';
 
-    $masked = (new Redactor())->bindings([
+    $masked = new Redactor()->bindings([
         $hex32,
         $sessionId,
         $hex64,
@@ -87,5 +87,5 @@ it('masks secret-looking binding values and keeps ordinary values readable', fun
         'password' => '[masked]',
         'nested' => ['id' => 7, 'remember' => '[masked string(32)]'],
     ])
-        ->and((new Redactor())->bindings($readable))->toBe($readable);
+        ->and(new Redactor()->bindings($readable))->toBe($readable);
 });

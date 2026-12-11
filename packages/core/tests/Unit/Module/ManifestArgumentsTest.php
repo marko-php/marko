@@ -36,7 +36,7 @@ describe('ModuleManifest arguments', function (): void {
     it('defaults arguments to an empty array when module.php is missing', function (): void {
         $dir = t002ModuleDir();
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         t002Cleanup($dir);
 
         expect($manifest->arguments)->toBeArray()->toBeEmpty();
@@ -45,7 +45,7 @@ describe('ModuleManifest arguments', function (): void {
     it('defaults arguments to an empty array when module.php has no arguments key', function (): void {
         $dir = t002ModuleDir("<?php return ['enabled' => true];");
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         t002Cleanup($dir);
 
         expect($manifest->arguments)->toBeArray()->toBeEmpty();
@@ -56,7 +56,7 @@ describe('ModuleManifest arguments', function (): void {
             "<?php return ['arguments' => ['Acme\\\\Blog\\\\Mailer' => ['host' => 'smtp.local', 'port' => 25]]];",
         );
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         t002Cleanup($dir);
 
         expect($manifest->arguments)->toBe(['Acme\\Blog\\Mailer' => ['host' => 'smtp.local', 'port' => 25]]);
@@ -67,7 +67,7 @@ describe('ModuleManifest arguments', function (): void {
             "<?php return ['arguments' => ['Acme\\\\Blog\\\\Mailer' => ['host' => fn () => 'built']]];",
         );
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         t002Cleanup($dir);
 
         expect($manifest->arguments['Acme\\Blog\\Mailer']['host'])->toBeInstanceOf(Closure::class)
@@ -77,7 +77,7 @@ describe('ModuleManifest arguments', function (): void {
     it('reads arguments when rebuilding a manifest from the discovery cache', function (): void {
         $dir = t002ModuleDir("<?php return ['arguments' => ['Acme\\\\Blog\\\\Mailer' => ['host' => 'smtp.local']]];");
 
-        $manifest = (new ManifestParser())->parseCached(new CachedModule(
+        $manifest = new ManifestParser()->parseCached(new CachedModule(
             name: 'acme/blog',
             version: '1.0.0',
             path: $dir,
@@ -94,7 +94,7 @@ describe('ModuleManifest arguments', function (): void {
         $dir = t002ModuleDir("<?php return ['arguments' => ['Acme\\\\Blog\\\\Mailer' => ['host' => 'smtp.local']]];");
         rename($dir, $app . '/blog');
 
-        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInApp($app);
+        $modules = new ModuleDiscovery(new ManifestParser())->discoverInApp($app);
         t002Cleanup($app . '/blog');
         rmdir($app);
 
@@ -106,7 +106,7 @@ describe('ModuleManifest arguments', function (): void {
         $dir = t002ModuleDir("<?php return ['arguments' => 'nope'];");
 
         try {
-            (new ManifestParser())->parse($dir);
+            new ManifestParser()->parse($dir);
             $thrown = null;
         } catch (ArgumentException $e) {
             $thrown = $e;
@@ -124,7 +124,7 @@ describe('ModuleManifest arguments', function (): void {
         $dir = t002ModuleDir("<?php return ['arguments' => $arguments];");
 
         try {
-            (new ManifestParser())->parse($dir);
+            new ManifestParser()->parse($dir);
             $thrown = null;
         } catch (ArgumentException $e) {
             $thrown = $e;

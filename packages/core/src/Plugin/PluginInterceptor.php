@@ -103,7 +103,7 @@ readonly class PluginInterceptor
         );
 
         /** @var PluginInterceptedInterface&object $instance */
-        $instance = (new ReflectionClass($className))->newInstanceWithoutConstructor();
+        $instance = new ReflectionClass($className)->newInstanceWithoutConstructor();
         $this->copyProperties($target, $instance);
         $instance->initInterception($target, $resolvedId, $this->container, $this->registry);
 

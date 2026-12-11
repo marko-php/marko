@@ -156,7 +156,7 @@ class Application
 
         // Load environment variables if marko/env is installed
         if (class_exists(EnvLoader::class)) {
-            (new EnvLoader())->load($basePath);
+            new EnvLoader()->load($basePath);
         }
 
         // .env may have set the environment, which decides whether display_errors stays off
@@ -567,6 +567,6 @@ class Application
      */
     private function discoverGlobalMiddleware(): array
     {
-        return (new GlobalMiddlewareResolver())->resolve($this->modules);
+        return new GlobalMiddlewareResolver()->resolve($this->modules);
     }
 }

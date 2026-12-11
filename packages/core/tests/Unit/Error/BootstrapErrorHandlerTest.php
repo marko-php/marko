@@ -63,7 +63,7 @@ function bootstrapTraceLog(
     ob_start();
 
     try {
-        (new BootstrapErrorHandler(new AppEnvironment([])))->handle($throwable);
+        new BootstrapErrorHandler(new AppEnvironment([]))->handle($throwable);
     } finally {
         ob_end_clean();
         ini_set('error_log', (string) $originalLog);

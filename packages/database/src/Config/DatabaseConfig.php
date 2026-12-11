@@ -111,7 +111,7 @@ readonly class DatabaseConfig
     ): self {
         $props = self::properties($config, $basePath);
 
-        $instance = (new ReflectionClass(self::class))->newInstanceWithoutConstructor();
+        $instance = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
 
         $reflection = new ReflectionClass($instance);
 

@@ -10,7 +10,7 @@ use Marko\Filesystem\Local\Factory\LocalFilesystemFactory;
 function localDiskBasePath(
     FilesystemInterface $filesystem,
 ): string {
-    return (new ReflectionProperty($filesystem, 'basePath'))->getValue($filesystem);
+    return new ReflectionProperty($filesystem, 'basePath')->getValue($filesystem);
 }
 
 function removeLocalFactoryTestDirectory(

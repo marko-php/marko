@@ -77,7 +77,7 @@ function fileEntryStorageTestStart(
     string $fixture,
     array $arguments,
 ): array {
-    $autoload = dirname((new ReflectionClass(ClassLoader::class))->getFileName(), 2) . '/autoload.php';
+    $autoload = dirname(new ReflectionClass(ClassLoader::class)->getFileName(), 2) . '/autoload.php';
 
     $process = proc_open(
         [PHP_BINARY, dirname(__DIR__) . '/Fixtures/' . $fixture, $autoload, ...$arguments],

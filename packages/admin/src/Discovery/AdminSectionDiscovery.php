@@ -98,7 +98,7 @@ readonly class AdminSectionDiscovery
         }
 
         /** @var class-string $className */
-        return (new ReflectionClass($className))->getAttributes(AdminSection::class) !== [];
+        return new ReflectionClass($className)->getAttributes(AdminSection::class) !== [];
     }
 
     /**

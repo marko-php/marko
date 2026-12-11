@@ -8,12 +8,12 @@ use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\ValueObject\SkillBundle;
 
 it('reports name as codex', function (): void {
-    expect((new CodexAgent(devaiRunner()))->name())->toBe('codex');
+    expect(new CodexAgent(devaiRunner())->name())->toBe('codex');
 });
 
 it('detects installation when codex binary is on PATH', function (): void {
-    expect((new CodexAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new CodexAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect(new CodexAgent(devaiRunner(onPath: true))->isInstalled())->toBeTrue()
+        ->and(new CodexAgent(devaiRunner(onPath: false))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {
@@ -24,7 +24,7 @@ it('writes canonical AGENTS.md with Marko guidelines on install', function (): v
     $root = devaiTempDir();
 
     try {
-        (new CodexAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $root);
+        new CodexAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $root);
 
         expect(file_get_contents($root . '/AGENTS.md'))->toContain('# Marko Guidelines')
             ->and(file_get_contents($root . '/AGENTS.md'))->toContain('<!-- BEGIN marko:devai -->');
@@ -37,7 +37,7 @@ it('creates AGENTS.md via the writer when it does not exist', function (): void 
     $root = devaiTempDir();
 
     try {
-        (new CodexAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $root);
+        new CodexAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $root);
 
         expect(file_exists($root . '/AGENTS.md'))->toBeTrue()
             ->and(file_get_contents($root . '/AGENTS.md'))->toContain('# Marko Guidelines')
@@ -57,7 +57,7 @@ it('preserves user content outside the markers in an existing AGENTS.md', functi
             "# My custom header\n\n<!-- BEGIN marko:devai -->\nold body\n<!-- END marko:devai -->\n\n## My custom footer\n",
         );
 
-        (new CodexAgent(devaiRunner()))->install(devaiContext('# New Guidelines'), $root);
+        new CodexAgent(devaiRunner())->install(devaiContext('# New Guidelines'), $root);
 
         $content = (string) file_get_contents($agentsPath);
         expect($content)->toContain('# My custom header')
@@ -78,7 +78,7 @@ it('marker-merges the guideline body into AGENTS.md on update', function (): voi
             "<!-- BEGIN marko:devai -->\nold body\n<!-- END marko:devai -->\n",
         );
 
-        (new CodexAgent(devaiRunner()))->install(devaiContext('# Updated Guidelines'), $root);
+        new CodexAgent(devaiRunner())->install(devaiContext('# Updated Guidelines'), $root);
 
         $content = (string) file_get_contents($agentsPath);
         expect($content)->toContain('# Updated Guidelines')
@@ -97,7 +97,7 @@ it('does not modify MCP registration or skill distribution behavior', function (
         $runner = devaiRunner();
         $mcp = new McpRegistration('marko-mcp', 'php', ['marko', 'mcp:serve']);
         $bundle = new SkillBundle('marko', ['skill.md' => '# Skill']);
-        (new CodexAgent($runner))->install(devaiContext(mcp: $mcp, skills: [$bundle]), $root);
+        new CodexAgent($runner)->install(devaiContext(mcp: $mcp, skills: [$bundle]), $root);
 
         $addCall = null;
         foreach ($runner->calls as $call) {
@@ -125,7 +125,7 @@ it('registers marko-mcp via codex mcp add with the correct argument separator', 
     try {
         $runner = devaiRunner();
         $mcp = new McpRegistration('marko-mcp', 'php', ['marko', 'mcp:serve']);
-        (new CodexAgent($runner))->install(devaiContext(mcp: $mcp), $root);
+        new CodexAgent($runner)->install(devaiContext(mcp: $mcp), $root);
 
         $addCall = null;
         foreach ($runner->calls as $call) {
@@ -160,7 +160,7 @@ it('distributes skills to the .agents/skills directory on install', function ():
             'marko',
             ['plan-create.md' => '# Plan Create', 'plan-orchestrate.md' => '# Plan Orchestrate'],
         );
-        (new CodexAgent(devaiRunner()))->install(devaiContext(skills: [$bundle]), $root);
+        new CodexAgent(devaiRunner())->install(devaiContext(skills: [$bundle]), $root);
 
         $skillsDir = $root . '/.agents/skills';
         expect(is_dir($skillsDir))->toBeTrue()

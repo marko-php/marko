@@ -44,7 +44,7 @@ function makeResettableDebugbar(): array
         $storage,
         access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local'])),
     );
-    (new ReflectionProperty(Debugbar::class, 'capturing'))->setValue($debugbar, true);
+    new ReflectionProperty(Debugbar::class, 'capturing')->setValue($debugbar, true);
 
     return ['debugbar' => $debugbar, 'storage' => $storage];
 }

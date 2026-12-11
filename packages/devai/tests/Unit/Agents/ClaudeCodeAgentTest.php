@@ -14,12 +14,12 @@ use Marko\DevAi\Process\CommandRunnerInterface;
 // ---------------------------------------------------------------------------
 
 it('reports name as claude-code', function (): void {
-    expect((new ClaudeCodeAgent(devaiRunner()))->name())->toBe('claude-code');
+    expect(new ClaudeCodeAgent(devaiRunner())->name())->toBe('claude-code');
 });
 
 it('detects installation when claude binary is on PATH', function (): void {
-    expect((new ClaudeCodeAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new ClaudeCodeAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect(new ClaudeCodeAgent(devaiRunner(onPath: true))->isInstalled())->toBeTrue()
+        ->and(new ClaudeCodeAgent(devaiRunner(onPath: false))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {
@@ -299,7 +299,7 @@ describe('monorepo detection', function (): void {
         mkdir($root . '/packages/claude-plugins', 0755, true);
 
         try {
-            (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(), $root);
+            new ClaudeCodeAgent(devaiRunner())->install(devaiContext(), $root);
 
             $data = json_decode((string) file_get_contents($root . '/.claude/settings.json'), true);
             expect($data['extraKnownMarketplaces']['marko']['source']['source'])->toBe('local');
@@ -312,7 +312,7 @@ describe('monorepo detection', function (): void {
         $root = devaiTempDir();
 
         try {
-            (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(), $root);
+            new ClaudeCodeAgent(devaiRunner())->install(devaiContext(), $root);
 
             $source = json_decode(
                 (string) file_get_contents($root . '/.claude/settings.json'),
@@ -329,13 +329,13 @@ describe('monorepo detection', function (): void {
         $root = devaiTempDir();
 
         try {
-            (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(), $root);
+            new ClaudeCodeAgent(devaiRunner())->install(devaiContext(), $root);
             $defaultRef = json_decode(
                 (string) file_get_contents($root . '/.claude/settings.json'),
                 true,
             )['extraKnownMarketplaces']['marko']['source']['ref'];
 
-            (new ClaudeCodeAgent(devaiRunner(), null, 'deadbeef'))->install(devaiContext(force: true), $root);
+            new ClaudeCodeAgent(devaiRunner(), null, 'deadbeef')->install(devaiContext(force: true), $root);
             $customRef = json_decode(
                 (string) file_get_contents($root . '/.claude/settings.json'),
                 true,
@@ -362,7 +362,7 @@ describe('legacy artifact cleanup', function (): void {
             mkdir($legacyDir, 0755, true);
             file_put_contents($legacyDir . '/.lsp.json', '{"old":"stuff"}');
 
-            (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(), $root);
+            new ClaudeCodeAgent(devaiRunner())->install(devaiContext(), $root);
 
             expect(file_exists($legacyDir . '/.lsp.json'))->toBeFalse();
         } finally {
@@ -375,7 +375,7 @@ describe('legacy artifact cleanup', function (): void {
 
         try {
             $runner = devaiRunner(listOutput: "marko-mcp: stdio - php marko mcp:serve\n");
-            (new ClaudeCodeAgent($runner))->install(devaiContext(), $root);
+            new ClaudeCodeAgent($runner)->install(devaiContext(), $root);
 
             $listCall = null;
             $removeCall = null;
@@ -408,7 +408,7 @@ describe('legacy artifact cleanup', function (): void {
 
         try {
             $runner = devaiRunner(listOutput: '');
-            (new ClaudeCodeAgent($runner))->install(devaiContext(), $root);
+            new ClaudeCodeAgent($runner)->install(devaiContext(), $root);
 
             $removeCall = null;
             foreach ($runner->calls as $call) {
@@ -458,7 +458,7 @@ describe('lsp deps', function (): void {
             }
         };
 
-        (new ClaudeCodeAgent(devaiRunner(), $ensurer))->install(devaiContext(skipLspDeps: false), $this->root);
+        new ClaudeCodeAgent(devaiRunner(), $ensurer)->install(devaiContext(skipLspDeps: false), $this->root);
 
         expect($log)->toBe([false]);
     });
@@ -481,13 +481,13 @@ describe('lsp deps', function (): void {
             }
         };
 
-        (new ClaudeCodeAgent(devaiRunner(), $ensurer))->install(devaiContext(skipLspDeps: true), $this->root);
+        new ClaudeCodeAgent(devaiRunner(), $ensurer)->install(devaiContext(skipLspDeps: true), $this->root);
 
         expect($log)->toBe([true]);
     });
 
     it('completes install when no IntelephenseEnsurer is wired', function (): void {
-        (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent(devaiRunner())->install(devaiContext(), $this->root);
 
         expect(file_exists($this->root . '/.claude/settings.json'))->toBeTrue();
     });
@@ -622,7 +622,7 @@ describe('plugin installation', function (): void {
     it('installs all three marko plugins at project scope for an external project', function (): void {
         $runner = claudePluginRunner($this->root);
 
-        (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
 
         expect($runner->pluginCalls('install'))->toBe([
             ['plugin', 'install', 'marko-skills@marko', '--scope', 'project'],
@@ -636,7 +636,7 @@ describe('plugin installation', function (): void {
         function (): void {
             $runner = claudePluginRunner($this->root);
 
-            (new ClaudeCodeAgent($runner, marketplaceRef: '1.2.3'))->install(devaiContext(), $this->root);
+            new ClaudeCodeAgent($runner, marketplaceRef: '1.2.3')->install(devaiContext(), $this->root);
 
             $pluginCalls = array_values(array_map(
                 fn (array $call): array => $call['args'],
@@ -656,7 +656,7 @@ describe('plugin installation', function (): void {
     it('still installs and verifies when adding the marketplace fails', function (): void {
         $runner = claudePluginRunner($this->root, marketplaceAddExitCode: 1);
 
-        (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
 
         expect($runner->pluginCalls('install'))->toHaveCount(3)
             ->and($runner->pluginCalls('list'))->toHaveCount(1);
@@ -666,7 +666,7 @@ describe('plugin installation', function (): void {
         $runner = claudePluginRunner($this->root, [], marketplaceAddExitCode: 1);
 
         try {
-            (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+            new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
             $this->fail('Expected DevAiInstallException');
         } catch (DevAiInstallException $e) {
             expect($e->getContext())->toContain('claude plugin marketplace add')
@@ -677,7 +677,7 @@ describe('plugin installation', function (): void {
     it('writes the marketplace into settings before installing so the CLI can resolve it', function (): void {
         $runner = claudePluginRunner($this->root);
 
-        (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
 
         $first = json_decode($runner->settingsAtInstall[0], true);
         expect($first['extraKnownMarketplaces']['marko']['source']['source'])->toBe('github');
@@ -686,7 +686,7 @@ describe('plugin installation', function (): void {
     it('rewrites settings.json after the CLI install so the output stays stable', function (): void {
         $runner = claudePluginRunner($this->root);
 
-        (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
 
         $content = (string) file_get_contents($this->root . '/.claude/settings.json');
         $data = json_decode($content, true);
@@ -702,7 +702,7 @@ describe('plugin installation', function (): void {
     it('verifies the install with claude plugin list --json after installing', function (): void {
         $runner = claudePluginRunner($this->root);
 
-        (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+        new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
 
         $pluginCalls = array_values(array_filter(
             $runner->calls,
@@ -716,7 +716,7 @@ describe('plugin installation', function (): void {
         $runner = claudePluginRunner($this->root, ['marko-skills@marko' => true, 'marko-lsp@marko' => true]);
 
         try {
-            (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+            new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
             $this->fail('Expected DevAiInstallException');
         } catch (DevAiInstallException $e) {
             expect($e->getMessage())->toContain('marko-mcp@marko')
@@ -736,7 +736,7 @@ describe('plugin installation', function (): void {
             'marko-mcp@marko' => true,
         ]);
 
-        expect(fn () => (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root))
+        expect(fn () => new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root))
             ->toThrow(DevAiInstallException::class, 'marko-skills@marko');
     });
 
@@ -744,7 +744,7 @@ describe('plugin installation', function (): void {
         $runner = claudePluginRunner($this->root, listExitCode: 1);
 
         try {
-            (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root);
+            new ClaudeCodeAgent($runner)->install(devaiContext(), $this->root);
             $this->fail('Expected DevAiInstallException');
         } catch (DevAiInstallException $e) {
             expect($e->getContext())->toContain('plugin list exploded');

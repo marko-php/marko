@@ -261,7 +261,7 @@ it('exposes a CSRF token value to the login view so the form can submit it', fun
 });
 
 it('does not require a CSRF token for the GET login form route', function (): void {
-    $middlewareAttributes = (new ReflectionMethod(LoginController::class, 'showLoginForm'))->getAttributes(
+    $middlewareAttributes = new ReflectionMethod(LoginController::class, 'showLoginForm')->getAttributes(
         Middleware::class,
     );
 

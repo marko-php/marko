@@ -17,12 +17,12 @@ afterEach(function (): void {
 });
 
 it('reports name as gemini-cli', function (): void {
-    expect((new GeminiCliAgent(devaiRunner()))->name())->toBe('gemini-cli');
+    expect(new GeminiCliAgent(devaiRunner())->name())->toBe('gemini-cli');
 });
 
 it('detects installation when gemini binary is on PATH', function (): void {
-    expect((new GeminiCliAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new GeminiCliAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect(new GeminiCliAgent(devaiRunner(onPath: true))->isInstalled())->toBeTrue()
+        ->and(new GeminiCliAgent(devaiRunner(onPath: false))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {
@@ -30,7 +30,7 @@ it('implements AgentInterface', function (): void {
 });
 
 it('creates GEMINI.md via the writer when it does not exist', function (): void {
-    (new GeminiCliAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new GeminiCliAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     $contents = (string) file_get_contents($this->root . '/GEMINI.md');
     expect($contents)->toContain('# Marko Guidelines')
@@ -48,7 +48,7 @@ it('preserves user content outside the markers in an existing GEMINI.md', functi
         . GuidelinesWriter::MARKER_END . "\n",
     );
 
-    (new GeminiCliAgent(devaiRunner()))->install(devaiContext('# New Guidelines'), $this->root);
+    new GeminiCliAgent(devaiRunner())->install(devaiContext('# New Guidelines'), $this->root);
 
     $contents = (string) file_get_contents($geminiPath);
     expect($contents)->toContain('# New Guidelines')
@@ -57,7 +57,7 @@ it('preserves user content outside the markers in an existing GEMINI.md', functi
 });
 
 it('creates AGENTS.md via the writer when it does not exist', function (): void {
-    (new GeminiCliAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new GeminiCliAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     $contents = (string) file_get_contents($this->root . '/AGENTS.md');
     expect($contents)->toContain('# Marko Guidelines')
@@ -70,7 +70,7 @@ it('leaves a marker-stripped GEMINI.md untouched', function (): void {
     $original = "# User content only — no markers here\n";
     file_put_contents($geminiPath, $original);
 
-    (new GeminiCliAgent(devaiRunner()))->install(devaiContext('# New'), $this->root);
+    new GeminiCliAgent(devaiRunner())->install(devaiContext('# New'), $this->root);
 
     expect((string) file_get_contents($geminiPath))->toBe($original);
 });
@@ -78,7 +78,7 @@ it('leaves a marker-stripped GEMINI.md untouched', function (): void {
 it('does not modify Gemini MCP registration or skill distribution behavior', function (): void {
     $runner = devaiRunner();
     $reg = new McpRegistration('marko-mcp', 'npx', ['-y', '@marko/mcp']);
-    (new GeminiCliAgent($runner))->install(devaiContext(mcp: $reg), $this->root);
+    new GeminiCliAgent($runner)->install(devaiContext(mcp: $reg), $this->root);
 
     $addCall = null;
     foreach ($runner->calls as $call) {
@@ -98,7 +98,7 @@ it('does not modify Gemini MCP registration or skill distribution behavior', fun
 
 it('distributes skills to the .gemini/skills directory on install', function (): void {
     $bundle = new SkillBundle('marko', ['plan-create.md' => '# Plan Create']);
-    (new GeminiCliAgent(devaiRunner()))->install(devaiContext(skills: [$bundle]), $this->root);
+    new GeminiCliAgent(devaiRunner())->install(devaiContext(skills: [$bundle]), $this->root);
 
     expect(file_get_contents($this->root . '/.gemini/skills/plan-create.md'))->toBe('# Plan Create');
 });

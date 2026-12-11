@@ -16,12 +16,12 @@ afterEach(function (): void {
 });
 
 it('reports name as cursor', function (): void {
-    expect((new CursorAgent(devaiRunner()))->name())->toBe('cursor');
+    expect(new CursorAgent(devaiRunner())->name())->toBe('cursor');
 });
 
 it('detects Cursor installation', function (): void {
-    expect((new CursorAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new CursorAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect(new CursorAgent(devaiRunner(onPath: true))->isInstalled())->toBeTrue()
+        ->and(new CursorAgent(devaiRunner(onPath: false))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {
@@ -29,7 +29,7 @@ it('implements AgentInterface', function (): void {
 });
 
 it('creates the cursor mdc rule file with frontmatter and the body inside the marker region', function (): void {
-    (new CursorAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     $written = (string) file_get_contents($this->root . '/.cursor/rules/marko.mdc');
     expect($written)->toStartWith('---')
@@ -51,7 +51,7 @@ it('preserves the frontmatter and any user content outside the markers in an exi
         . $userNote,
     );
 
-    (new CursorAgent(devaiRunner()))->install(devaiContext('# New Guidelines'), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext('# New Guidelines'), $this->root);
 
     $written = (string) file_get_contents($mdcPath);
     expect($written)->toStartWith('---')
@@ -64,7 +64,7 @@ it('preserves the frontmatter and any user content outside the markers in an exi
 it('creates AGENTS.md via the writer when it does not exist', function (): void {
     $agentsPath = $this->root . '/AGENTS.md';
 
-    (new CursorAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     $written = (string) file_get_contents($agentsPath);
     expect($written)->toContain('# Marko Guidelines')
@@ -78,7 +78,7 @@ it('leaves a marker-stripped mdc file untouched', function (): void {
     $original = "---\ndescription: Marko Framework guidelines\nalwaysApply: true\n---\n\nNo markers here.\n";
     file_put_contents($mdcPath, $original);
 
-    (new CursorAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     expect((string) file_get_contents($mdcPath))->toBe($original);
 });
@@ -87,7 +87,7 @@ it('leaves a pre-existing marker-less AGENTS.md untouched', function (): void {
     $agentsPath = $this->root . '/AGENTS.md';
     file_put_contents($agentsPath, '# Custom content');
 
-    (new CursorAgent(devaiRunner()))->install(devaiContext('# Marko Guidelines'), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext('# Marko Guidelines'), $this->root);
 
     expect((string) file_get_contents($agentsPath))->toBe('# Custom content');
 });
@@ -103,7 +103,7 @@ it('does not modify cursor MCP registration behavior', function (): void {
     );
 
     $reg = new McpRegistration('marko-mcp', 'php', ['artisan', 'mcp:serve'], ['APP_ENV' => 'test']);
-    (new CursorAgent(devaiRunner()))->install(devaiContext(mcp: $reg), $this->root);
+    new CursorAgent(devaiRunner())->install(devaiContext(mcp: $reg), $this->root);
 
     $decoded = json_decode((string) file_get_contents($this->root . '/.cursor/mcp.json'), true);
     expect($decoded['mcpServers'])->toHaveKey('other-server')

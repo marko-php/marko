@@ -40,7 +40,7 @@ describe('ManifestParser cached modules', function (): void {
     it('parses the discovery contributor list from module.php', function (): void {
         $dir = cachedManifestModule("<?php return ['discovery' => ['Acme\\\\Blog\\\\BlogContributor']];");
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         cachedManifestCleanup($dir);
 
         expect($manifest->discovery)->toBe(['Acme\\Blog\\BlogContributor']);
@@ -49,7 +49,7 @@ describe('ManifestParser cached modules', function (): void {
     it('defaults the discovery contributor list to empty', function (): void {
         $dir = cachedManifestModule();
 
-        $manifest = (new ManifestParser())->parse($dir);
+        $manifest = new ManifestParser()->parse($dir);
         cachedManifestCleanup($dir);
 
         expect($manifest->discovery)->toBe([]);
@@ -59,7 +59,7 @@ describe('ManifestParser cached modules', function (): void {
         $dir = cachedManifestModule("<?php return ['sequence' => ['after' => ['acme/core']]];");
         unlink($dir . '/composer.json');
 
-        $manifest = (new ManifestParser())->parseCached(new CachedModule(
+        $manifest = new ManifestParser()->parseCached(new CachedModule(
             name: 'acme/blog',
             version: '2.1.0',
             path: $dir,
@@ -85,7 +85,7 @@ describe('ManifestParser cached modules', function (): void {
             "<?php return ['boot' => fn (): string => 'booted', 'shutdown' => fn (): string => 'shut down', 'bindings' => ['A' => fn (): string => 'b']];",
         );
 
-        $manifest = (new ManifestParser())->parseCached(new CachedModule(
+        $manifest = new ManifestParser()->parseCached(new CachedModule(
             name: 'acme/blog',
             version: '2.1.0',
             path: $dir,

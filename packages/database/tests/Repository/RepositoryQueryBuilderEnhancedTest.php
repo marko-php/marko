@@ -446,7 +446,7 @@ function makeRqbLoader(
 
 function makeRqbMetadata(): EntityMetadata
 {
-    return (new EntityMetadataFactory())->parse(RqbUser::class);
+    return new EntityMetadataFactory()->parse(RqbUser::class);
 }
 
 function makeRqb(

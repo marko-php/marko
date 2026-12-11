@@ -205,7 +205,7 @@ describe('PgSqlIntrospector', function (): void {
         $introspector = new PgSqlIntrospector($connection);
         $databaseSchema = ['products' => $introspector->getTable('products')];
 
-        $diff = (new DiffCalculator())->calculate($entitySchema, $databaseSchema);
+        $diff = new DiffCalculator()->calculate($entitySchema, $databaseSchema);
 
         expect($diff->isEmpty())->toBeTrue();
     });

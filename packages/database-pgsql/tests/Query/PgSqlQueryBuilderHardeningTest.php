@@ -99,7 +99,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
         $connection = new MockConnection(
             queryReturn: [['id' => 1]],
         );
-        $builder = (new PgSqlQueryBuilder($connection))->table('users');
+        $builder = new PgSqlQueryBuilder($connection)->table('users');
 
         expect(fn () => $builder->insert(['col"injection' => 'value']))
             ->toThrow(InvalidColumnException::class);
@@ -107,7 +107,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
 
     it('rejects an update column key that is not a valid identifier', function (): void {
         $connection = new MockConnection();
-        $builder = (new PgSqlQueryBuilder($connection))->table('users');
+        $builder = new PgSqlQueryBuilder($connection)->table('users');
 
         expect(fn () => $builder->update(['col"injection' => 'value']))
             ->toThrow(InvalidColumnException::class);

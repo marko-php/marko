@@ -361,12 +361,12 @@ describe('MySqlQueryBuilder', function (): void {
             }
         };
 
-        $left = (new MySqlQueryBuilder($recordingConnection))
+        $left = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name')
             ->where('status', '=', 'active');
 
-        $right = (new MySqlQueryBuilder($recordingConnection))
+        $right = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name')
             ->where('status', '=', 'inactive');
@@ -382,11 +382,11 @@ describe('MySqlQueryBuilder', function (): void {
     it(
         'throws UnionShapeMismatchException when the two queries select different numbers of columns',
         function (): void {
-            $left = (new MySqlQueryBuilder($this->connection))
+            $left = new MySqlQueryBuilder($this->connection)
                 ->table('users')
                 ->select('name', 'email');
 
-            $right = (new MySqlQueryBuilder($this->connection))
+            $right = new MySqlQueryBuilder($this->connection)
                 ->table('users')
                 ->select('name');
 
@@ -426,12 +426,12 @@ describe('MySqlQueryBuilder', function (): void {
             }
         };
 
-        $left = (new MySqlQueryBuilder($recordingConnection))
+        $left = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name')
             ->where('status', '=', 'active');
 
-        $right = (new MySqlQueryBuilder($recordingConnection))
+        $right = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name')
             ->where('status', '=', 'inactive');
@@ -469,11 +469,11 @@ describe('MySqlQueryBuilder', function (): void {
             }
         };
 
-        $left = (new MySqlQueryBuilder($recordingConnection))
+        $left = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name');
 
-        $right = (new MySqlQueryBuilder($recordingConnection))
+        $right = new MySqlQueryBuilder($recordingConnection)
             ->table('admins')
             ->select('name');
 
@@ -509,11 +509,11 @@ describe('MySqlQueryBuilder', function (): void {
             }
         };
 
-        $left = (new MySqlQueryBuilder($recordingConnection))
+        $left = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name');
 
-        $right = (new MySqlQueryBuilder($recordingConnection))
+        $right = new MySqlQueryBuilder($recordingConnection)
             ->table('admins')
             ->select('name');
 
@@ -555,12 +555,12 @@ describe('MySqlQueryBuilder', function (): void {
             }
         };
 
-        $left = (new MySqlQueryBuilder($recordingConnection))
+        $left = new MySqlQueryBuilder($recordingConnection)
             ->table('users')
             ->select('name')
             ->where('status', '=', 'active');
 
-        $right = (new MySqlQueryBuilder($recordingConnection))
+        $right = new MySqlQueryBuilder($recordingConnection)
             ->table('admins')
             ->select('name')
             ->where('role', '=', 'superadmin');
@@ -575,7 +575,7 @@ describe('MySqlQueryBuilder', function (): void {
 
     it('returns distinct rows for a query that would otherwise duplicate due to joins', function (): void {
         // Alice has 2 posts; joining users to posts without DISTINCT yields duplicate user rows
-        $withoutDistinct = (new MySqlQueryBuilder($this->connection))
+        $withoutDistinct = new MySqlQueryBuilder($this->connection)
             ->table('users')
             ->select('users.name')
             ->join('posts', 'users.id', '=', 'posts.user_id')
@@ -584,7 +584,7 @@ describe('MySqlQueryBuilder', function (): void {
 
         expect($withoutDistinct)->toHaveCount(2); // duplicated
 
-        $withDistinct = (new MySqlQueryBuilder($this->connection))
+        $withDistinct = new MySqlQueryBuilder($this->connection)
             ->table('users')
             ->select('users.name')
             ->join('posts', 'users.id', '=', 'posts.user_id')
@@ -663,7 +663,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->selectRaw('1 AS one')
                     ->get();
@@ -699,7 +699,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->select('name')
                     ->selectRaw('1 AS first')
@@ -737,7 +737,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->select('name', 'email')
                     ->selectRaw('1 AS computed')
@@ -774,7 +774,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->selectRaw('? AS val', [42])
                     ->where('status', '=', 'active')
@@ -809,7 +809,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->selectRaw('? AS first', [1])
                 ->selectRaw('? AS second', [2])
@@ -850,7 +850,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                $builder = (new MySqlQueryBuilder($recordingConnection))
+                $builder = new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->selectRaw('? AS val', [99])
                     ->where('status', '=', 'active');
@@ -938,7 +938,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->whereRaw('status = ?', ['active'])
                 ->get();
@@ -971,7 +971,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->whereRaw('status = ?', ['active'])
                 ->whereRaw('name != ?', ['Bob'])
@@ -1007,7 +1007,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->where('status', '=', 'active')
                     ->whereRaw('name != ?', ['Bob'])
@@ -1044,7 +1044,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->selectRaw('? AS sel', ['sel_val'])
                     ->where('status', '=', 'active')
@@ -1080,7 +1080,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->whereRaw('a = ?', [1])
                 ->whereRaw('b = ?', [2])
@@ -1099,12 +1099,12 @@ describe('MySqlQueryBuilder', function (): void {
         });
 
         it('min() / max() / sum() / avg() honor whereRaw conditions', function (): void {
-            $min = (new MySqlQueryBuilder($this->connection))
+            $min = new MySqlQueryBuilder($this->connection)
                 ->table('users')
                 ->whereRaw("status = 'active'")
                 ->min('id');
 
-            $max = (new MySqlQueryBuilder($this->connection))
+            $max = new MySqlQueryBuilder($this->connection)
                 ->table('users')
                 ->whereRaw("status = 'active'")
                 ->max('id');
@@ -1173,7 +1173,7 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                (new MySqlQueryBuilder($recordingConnection))
+                new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->selectRaw('? AS sel', ['sel_val'])
                     ->whereRaw('status = ?', ['active'])
@@ -1215,11 +1215,11 @@ describe('MySqlQueryBuilder', function (): void {
                     }
                 };
 
-                $left = (new MySqlQueryBuilder($recordingConnection))
+                $left = new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->select('name');
 
-                $right = (new MySqlQueryBuilder($recordingConnection))
+                $right = new MySqlQueryBuilder($recordingConnection)
                     ->table('users')
                     ->select('name')
                     ->selectRaw('? AS sel', ['sel_val'])
@@ -1260,7 +1260,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->select('name')
                 ->orderByRaw('LENGTH(name)', 'DESC')
@@ -1294,7 +1294,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->select('name')
                 ->orderByRaw('LENGTH(name)')
@@ -1328,7 +1328,7 @@ describe('MySqlQueryBuilder', function (): void {
                 }
             };
 
-            (new MySqlQueryBuilder($recordingConnection))
+            new MySqlQueryBuilder($recordingConnection)
                 ->table('users')
                 ->select('name')
                 ->orderBy('status', 'ASC')

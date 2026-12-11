@@ -215,7 +215,7 @@ it('throws a 401 HttpException for an unauthenticated request that wants JSON', 
     $guard = new FakeGuard(name: 'admin', attemptResult: false); // No user set
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request(server: ['HTTP_ACCEPT' => 'application/json']))
+    $request = new Request(server: ['HTTP_ACCEPT' => 'application/json'])
         ->withRoute(TestControllerWithPermission::class, 'create');
 
     $exception = captureHttpException($middleware, $request);
@@ -225,7 +225,7 @@ it('throws a 401 HttpException for an unauthenticated request that wants JSON', 
 });
 
 it('throws an UnauthenticatedException for an unauthenticated JSON request', function (): void {
-    $request = (new Request(server: ['HTTP_ACCEPT' => 'application/json']))
+    $request = new Request(server: ['HTTP_ACCEPT' => 'application/json'])
         ->withRoute(TestControllerWithoutPermission::class, 'index');
 
     $exception = captureHttpException(createMiddleware(), $request);
@@ -237,7 +237,7 @@ it('throws an UnauthenticatedException for an unauthenticated JSON request', fun
 it("adds the guard's WWW-Authenticate challenge to the JSON 401 when the admin guard is stateless", function (): void {
     $middleware = createMiddleware(guard: new StatelessAdminGuard(name: 'admin-api', attemptResult: false));
 
-    $request = (new Request(server: ['HTTP_ACCEPT' => 'application/json']))
+    $request = new Request(server: ['HTTP_ACCEPT' => 'application/json'])
         ->withRoute(TestControllerWithoutPermission::class, 'index');
 
     $exception = captureHttpException($middleware, $request);
@@ -253,7 +253,7 @@ it('passes through when user is authenticated and no RequiresPermission attribut
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithoutPermission::class, 'index');
+    $request = new Request()->withRoute(TestControllerWithoutPermission::class, 'index');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -276,7 +276,7 @@ it('passes through when user has the required permission', function (): void {
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -300,7 +300,7 @@ it('throws a 403 HttpException when the user lacks the required permission', fun
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     $exception = captureHttpException($middleware, $request);
 
@@ -324,7 +324,7 @@ it('passes through for super admin users regardless of permission', function ():
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -342,10 +342,10 @@ it('redirects an unauthenticated browser request to the admin login', function (
     );
 
     // Web request: no Accept: application/json header
-    $request = (new Request(server: [
+    $request = new Request(server: [
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin/posts/create',
-    ]))->withRoute(TestControllerWithPermission::class, 'create');
+    ])->withRoute(TestControllerWithPermission::class, 'create');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -359,11 +359,11 @@ it(
     function (): void {
         $middleware = createMiddleware(guard: new StatelessAdminGuard(name: 'admin-api', attemptResult: false));
 
-        $request = (new Request(server: [
+        $request = new Request(server: [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/admin/api/v1/me',
             'HTTP_ACCEPT' => 'text/html,application/xhtml+xml',
-        ]))->withRoute(TestControllerWithoutPermission::class, 'index');
+        ])->withRoute(TestControllerWithoutPermission::class, 'index');
 
         $exception = captureHttpException($middleware, $request);
 
@@ -377,11 +377,11 @@ it(
     function (): void {
         $middleware = createMiddleware(guard: new StatelessAdminGuard(name: 'admin-api', attemptResult: false));
 
-        $request = (new Request(server: [
+        $request = new Request(server: [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/admin/api/v1/me',
             'HTTP_ACCEPT' => 'text/html,application/xhtml+xml',
-        ]))->withRoute(TestControllerWithoutPermission::class, 'index');
+        ])->withRoute(TestControllerWithoutPermission::class, 'index');
 
         $exception = captureHttpException($middleware, $request);
 
@@ -395,10 +395,10 @@ it(
         $middleware = createMiddleware(guard: new StatelessAdminGuard(name: 'admin-api', attemptResult: false));
 
         // A bare curl/fetch call: no Accept header at all
-        $request = (new Request(server: [
+        $request = new Request(server: [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/admin/api/v1/sections',
-        ]))->withRoute(TestControllerWithPermission::class, 'create');
+        ])->withRoute(TestControllerWithPermission::class, 'create');
 
         $exception = captureHttpException($middleware, $request);
 
@@ -413,11 +413,11 @@ it('throws a 401 HttpException for an unauthenticated request asking for a +json
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request(server: [
+    $request = new Request(server: [
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => '/admin/api/posts',
         'HTTP_ACCEPT' => 'application/vnd.api+json',
-    ]))->withRoute(TestControllerWithPermission::class, 'create');
+    ])->withRoute(TestControllerWithPermission::class, 'create');
 
     $exception = captureHttpException($middleware, $request);
 
@@ -441,11 +441,11 @@ it('keeps the required permission key out of the 403 message and puts it in the 
     $middleware = createMiddleware(guard: $guard);
 
     // API request
-    $request = (new Request(server: [
+    $request = new Request(server: [
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => '/admin/api/posts',
         'HTTP_ACCEPT' => 'application/json',
-    ]))->withRoute(TestControllerWithPermission::class, 'create');
+    ])->withRoute(TestControllerWithPermission::class, 'create');
 
     $exception = captureHttpException($middleware, $request);
 
@@ -471,7 +471,7 @@ it('supports wildcard permission matching via user roles', function (): void {
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithWildcardPermission::class, 'delete');
+    $request = new Request()->withRoute(TestControllerWithWildcardPermission::class, 'delete');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -486,7 +486,7 @@ it('allows an authenticated admin through a route with no RequiresPermission att
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithoutPermission::class, 'index');
+    $request = new Request()->withRoute(TestControllerWithoutPermission::class, 'index');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -506,7 +506,7 @@ it('denies a low-privilege admin with a 403 on a RequiresPermission route they l
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     expect(captureHttpException($middleware, $request)->getStatusCode())->toBe(403);
 });
@@ -523,7 +523,7 @@ it('allows a properly-permissioned admin on a RequiresPermission route', functio
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     $response = $middleware->handle($request, createSuccessNext());
 
@@ -545,7 +545,7 @@ it('reads the required permission from the route controller and action on the re
     $middleware = createMiddleware(guard: $guard);
 
     // Route context attached via withRoute — NOT via constructor params
-    $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+    $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
     // Permission must have been read from the request's route context
     expect(captureHttpException($middleware, $request)->getStatusCode())->toBe(403);
@@ -572,7 +572,7 @@ it('throws the 401 for a JSON request on a route without a permission requiremen
 
     $middleware = createMiddleware(guard: $guard);
 
-    $request = (new Request(server: ['HTTP_ACCEPT' => 'application/json']))
+    $request = new Request(server: ['HTTP_ACCEPT' => 'application/json'])
         ->withRoute(TestControllerWithoutPermission::class, 'index');
 
     expect(captureHttpException($middleware, $request)->getStatusCode())->toBe(401);
@@ -626,7 +626,7 @@ it(
 
         $middleware = createMiddleware(guard: $guard);
 
-        $request = (new Request())->withRoute(TestControllerWithPermission::class, 'create');
+        $request = new Request()->withRoute(TestControllerWithPermission::class, 'create');
 
         $exception = captureHttpException($middleware, $request);
 
@@ -642,7 +642,7 @@ it(
         $guard = new FakeGuard(name: 'admin', attemptResult: false);
         $guard->setUser(new FakeAuthenticatable(id: 99));
 
-        $request = (new Request())->withRoute(TestControllerWithoutPermission::class, 'index');
+        $request = new Request()->withRoute(TestControllerWithoutPermission::class, 'index');
 
         $exception = captureHttpException(createMiddleware(guard: $guard), $request);
 
@@ -657,7 +657,7 @@ describe('class-level RequiresPermission', function (): void {
         $guard = new FakeGuard(name: 'admin', attemptResult: false);
         $guard->setUser(createAdminUser(roles: [], permissionKeys: ['settings.view']));
 
-        $request = (new Request())->withRoute(TestControllerWithClassPermission::class, 'index');
+        $request = new Request()->withRoute(TestControllerWithClassPermission::class, 'index');
 
         $exception = captureHttpException(createMiddleware(guard: $guard), $request);
 
@@ -669,7 +669,7 @@ describe('class-level RequiresPermission', function (): void {
         $guard = new FakeGuard(name: 'admin', attemptResult: false);
         $guard->setUser(createAdminUser(roles: [], permissionKeys: ['settings.manage']));
 
-        $request = (new Request())->withRoute(TestControllerWithClassPermission::class, 'index');
+        $request = new Request()->withRoute(TestControllerWithClassPermission::class, 'index');
 
         $response = createMiddleware(guard: $guard)->handle($request, createSuccessNext());
 
@@ -680,7 +680,7 @@ describe('class-level RequiresPermission', function (): void {
         $guard = new FakeGuard(name: 'admin', attemptResult: false);
         $guard->setUser(createAdminUser(roles: [], permissionKeys: ['settings.view']));
 
-        $request = (new Request())->withRoute(TestControllerWithClassPermission::class, 'show');
+        $request = new Request()->withRoute(TestControllerWithClassPermission::class, 'show');
 
         $response = createMiddleware(guard: $guard)->handle($request, createSuccessNext());
 
@@ -691,7 +691,7 @@ describe('class-level RequiresPermission', function (): void {
         $guard = new FakeGuard(name: 'admin', attemptResult: false);
         $guard->setUser(createAdminUser(roles: [], permissionKeys: ['settings.manage']));
 
-        $request = (new Request())->withRoute(TestControllerWithClassPermission::class, 'show');
+        $request = new Request()->withRoute(TestControllerWithClassPermission::class, 'show');
 
         $exception = captureHttpException(createMiddleware(guard: $guard), $request);
 
@@ -751,7 +751,7 @@ describe('admin guard resolution through AuthManager', function (): void {
         $this->authManager->guard()->loginById(1);
 
         $response = $this->middleware->handle(
-            (new Request())->withRoute(TestControllerWithoutPermission::class, 'index'),
+            new Request()->withRoute(TestControllerWithoutPermission::class, 'index'),
             createSuccessNext(),
         );
 
@@ -764,7 +764,7 @@ describe('admin guard resolution through AuthManager', function (): void {
         $this->authManager->guard('admin')->loginById(1);
 
         $response = $this->middleware->handle(
-            (new Request())->withRoute(TestControllerWithoutPermission::class, 'index'),
+            new Request()->withRoute(TestControllerWithoutPermission::class, 'index'),
             createSuccessNext(),
         );
 
@@ -787,7 +787,7 @@ function inheritanceRequiredPermissionDenied(
 
     try {
         createMiddleware(guard: $guard)->handle(
-            (new Request())->withRoute($controller, $action),
+            new Request()->withRoute($controller, $action),
             createSuccessNext(),
         );
     } catch (HttpException $exception) {

@@ -220,10 +220,10 @@ describe('WorkerRequestHandler', function (): void {
         });
         $router = new Router($matcher, new NullContainer());
         $psr7Worker = new FakePsr7Worker([
-            (new ServerRequest('POST', 'https://example.test/upload'))->withUploadedFiles([
+            new ServerRequest('POST', 'https://example.test/upload')->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(Stream::create('one'), 3, UPLOAD_ERR_OK, 'one.png', 'image/png'),
             ]),
-            (new ServerRequest('POST', 'https://example.test/upload'))->withUploadedFiles([
+            new ServerRequest('POST', 'https://example.test/upload')->withUploadedFiles([
                 'avatar' => new Psr7UploadedFile(Stream::create('two'), 3, UPLOAD_ERR_OK, 'two.png', 'image/png'),
             ]),
         ]);

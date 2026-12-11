@@ -69,13 +69,13 @@ describe('Expression', function (): void {
     });
 
     it('compares expressions ignoring case, whitespace and redundant outer parentheses', function (): void {
-        expect((new Expression('NOW()'))->equals(new Expression('now()')))->toBeTrue()
-            ->and((new Expression('(UUID())'))->equals(new Expression('uuid()')))->toBeTrue()
-            ->and((new Expression('((json_array()))'))->equals(new Expression('JSON_ARRAY()')))->toBeTrue()
-            ->and((new Expression("now()  +  interval '1 day'"))->equals(new Expression("now() + interval '1 day'")))
+        expect(new Expression('NOW()')->equals(new Expression('now()')))->toBeTrue()
+            ->and(new Expression('(UUID())')->equals(new Expression('uuid()')))->toBeTrue()
+            ->and(new Expression('((json_array()))')->equals(new Expression('JSON_ARRAY()')))->toBeTrue()
+            ->and(new Expression("now()  +  interval '1 day'")->equals(new Expression("now() + interval '1 day'")))
             ->toBeTrue()
-            ->and((new Expression('(a) + (b)'))->equals(new Expression('a) + (b')))->toBeFalse()
-            ->and((new Expression('now()'))->equals(new Expression('gen_random_uuid()')))->toBeFalse();
+            ->and(new Expression('(a) + (b)')->equals(new Expression('a) + (b')))->toBeFalse()
+            ->and(new Expression('now()')->equals(new Expression('gen_random_uuid()')))->toBeFalse();
     });
 
     it('strips parentheses that wrap the whole expression without changing its case', function (): void {
@@ -104,6 +104,6 @@ describe('Expression', function (): void {
 
 describe('Literal', function (): void {
     it('holds the value of a literal default', function (): void {
-        expect((new Literal('gen_random_uuid()'))->value)->toBe('gen_random_uuid()');
+        expect(new Literal('gen_random_uuid()')->value)->toBe('gen_random_uuid()');
     });
 });

@@ -67,7 +67,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $bindings = [];
         $conn = makeRecordingConnection($sql, $bindings);
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -81,7 +81,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $bindings = [];
         $conn = makeRecordingConnection($sql, $bindings);
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status', 'country')
             ->groupBy('status', 'country')
@@ -95,7 +95,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $bindings = [];
         $conn = makeRecordingConnection($sql, $bindings);
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -113,7 +113,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
 
         $userInput = '5; DROP TABLE orders; --';
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -131,7 +131,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $bindings = [];
         $conn = makeRecordingConnection($sql, $bindings);
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->where('active', '=', 1)
@@ -150,7 +150,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $bindings = [];
         $conn = makeRecordingConnection($sql, $bindings);
 
-        (new MySqlQueryBuilder($conn))
+        new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -171,7 +171,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
             $conn = makeRecordingConnection($sql, $bindings);
 
             expect(
-                fn () => (new MySqlQueryBuilder($conn))
+                fn () => new MySqlQueryBuilder($conn)
                 ->table('orders')
                 ->select('status')
                 ->groupBy('status; DROP TABLE orders--')
@@ -186,7 +186,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         $conn = makeRecordingConnection($sql, $bindings);
 
         expect(
-            fn () => (new MySqlQueryBuilder($conn))
+            fn () => new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -195,7 +195,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         )->toThrow(InvalidColumnException::class);
 
         expect(
-            fn () => (new MySqlQueryBuilder($conn))
+            fn () => new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -204,7 +204,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
         )->toThrow(InvalidColumnException::class);
 
         expect(
-            fn () => (new MySqlQueryBuilder($conn))
+            fn () => new MySqlQueryBuilder($conn)
             ->table('orders')
             ->select('status')
             ->groupBy('status')
@@ -220,7 +220,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
             $bindings = [];
             $conn = makeRecordingConnection($sql, $bindings);
 
-            (new MySqlQueryBuilder($conn))
+            new MySqlQueryBuilder($conn)
                 ->table('orders')
                 ->select('status', 'country')
                 ->where('active', '=', 1)

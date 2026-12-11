@@ -360,7 +360,7 @@ it('re-pushes the retried job to its original queue', function (): void {
     $failedJob = new FailedJob(
         id: 'queue-test-job',
         queue: 'notifications',
-        payload: $envelope->wrap((new TestRetryJob('data'))->serialize()),
+        payload: $envelope->wrap(new TestRetryJob('data')->serialize()),
         exception: 'Test exception',
         failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
     );
@@ -384,7 +384,7 @@ it('deletes the failed-job record after retrying', function (): void {
     $failedJob = new FailedJob(
         id: 'delete-test-job',
         queue: 'default',
-        payload: $envelope->wrap((new TestRetryJob('data'))->serialize()),
+        payload: $envelope->wrap(new TestRetryJob('data')->serialize()),
         exception: 'Test exception',
         failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
     );

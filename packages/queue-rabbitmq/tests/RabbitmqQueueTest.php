@@ -1058,7 +1058,7 @@ describe('poison messages', function (): void {
         $oldKeyEnvelope = createRabbitmqTestEnvelope('the-key-before-rotation');
         $channel = createMockChannel();
         $channel->basicGetMessages = [
-            rabbitmqMessage($oldKeyEnvelope->wrap((new TestJob('old'))->serialize()), ['job_id' => 'old'], 3),
+            rabbitmqMessage($oldKeyEnvelope->wrap(new TestJob('old')->serialize()), ['job_id' => 'old'], 3),
         ];
         $queue = createPoisonTestQueue($channel);
 

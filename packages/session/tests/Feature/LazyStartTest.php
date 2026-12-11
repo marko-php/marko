@@ -86,7 +86,7 @@ class LazyStartSpyHandler implements SessionHandlerInterface
 
     public function create_sid(): string
     {
-        return (new SessionIdGenerator())->generate();
+        return new SessionIdGenerator()->generate();
     }
 
     public function validateId(
@@ -181,7 +181,7 @@ function lazyStartHarness(): array
 
     $routes = new RouteCollection();
 
-    foreach ((new RouteDiscovery())->discoverFromClass(LazyStartController::class) as $route) {
+    foreach (new RouteDiscovery()->discoverFromClass(LazyStartController::class) as $route) {
         $routes->add($route);
     }
 

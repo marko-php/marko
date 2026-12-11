@@ -50,7 +50,7 @@ it('maps regular headers to the psr7 response', function (): void {
 
 it('emits a distinct set cookie header for each cookie on the response', function (): void {
     $cookie = new Cookie(name: 'session', value: 'abc123');
-    $response = (new Response(body: '', statusCode: 200))->withCookie($cookie);
+    $response = new Response(body: '', statusCode: 200)->withCookie($cookie);
     $bridge = new Psr7ResponseBridge();
 
     $psr7Response = $bridge->bridge($response);
@@ -61,7 +61,7 @@ it('emits a distinct set cookie header for each cookie on the response', functio
 it('preserves multiple cookies rather than collapsing them', function (): void {
     $sessionCookie = new Cookie(name: 'session', value: 'abc123');
     $preferencesCookie = new Cookie(name: 'preferences', value: 'dark-mode');
-    $response = (new Response(body: '', statusCode: 200))
+    $response = new Response(body: '', statusCode: 200)
         ->withCookie($sessionCookie)
         ->withCookie($preferencesCookie);
     $bridge = new Psr7ResponseBridge();

@@ -78,7 +78,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
                     continue;
                 }
 
-                if ((new ReflectionClass($className))->getAttributes(Component::class) !== []) {
+                if (new ReflectionClass($className)->getAttributes(Component::class) !== []) {
                     $classes[] = $className;
                 }
             }

@@ -43,12 +43,12 @@ class ListBackoffJob extends Job
 
 describe('Job', function (): void {
     it('defaults backoff to null so the queue.backoff config applies', function (): void {
-        expect((new TestJob())->backoff)->toBeNull();
+        expect(new TestJob()->backoff)->toBeNull();
     });
 
     it('lets a job subclass declare an int or list backoff', function (): void {
-        expect((new FixedBackoffJob())->backoff)->toBe(5)
-            ->and((new ListBackoffJob())->backoff)->toBe([5, 30, 120]);
+        expect(new FixedBackoffJob()->backoff)->toBe(5)
+            ->and(new ListBackoffJob()->backoff)->toBe([5, 30, 120]);
     });
 
     it('implements JobInterface', function (): void {

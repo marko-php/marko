@@ -71,7 +71,7 @@ class FlashDataRequestRunner
 
             public function create_sid(): string
             {
-                return (new SessionIdGenerator())->generate();
+                return new SessionIdGenerator()->generate();
             }
 
             public function validateId(

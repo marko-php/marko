@@ -157,13 +157,13 @@ describe('queue-rabbitmq module bindings', function (): void {
         $queue = $container->get(QueueInterface::class);
 
         expect($queue)->toBeInstanceOf(RabbitmqQueue::class)
-            ->and((new ReflectionProperty(RabbitmqQueue::class, 'connection'))->getValue($queue))
+            ->and(new ReflectionProperty(RabbitmqQueue::class, 'connection')->getValue($queue))
             ->toBe($container->get(RabbitmqConnection::class));
     });
 
     it('builds RabbitmqQueue with the configured default queue', function (): void {
         $queue = createRabbitmqContainer()->get(QueueInterface::class);
 
-        expect((new ReflectionProperty(RabbitmqQueue::class, 'defaultQueue'))->getValue($queue))->toBe('emails');
+        expect(new ReflectionProperty(RabbitmqQueue::class, 'defaultQueue')->getValue($queue))->toBe('emails');
     });
 });

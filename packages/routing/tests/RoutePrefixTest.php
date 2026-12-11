@@ -40,32 +40,32 @@ describe('#[RoutePrefix]', function (): void {
 
         expect($attribute->prefix)->toBe('/api')
             ->and($attribute->namePrefix)->toBe('')
-            ->and((new ReflectionClass(RoutePrefix::class))->getAttributes(Attribute::class)[0]->newInstance()->flags)
+            ->and(new ReflectionClass(RoutePrefix::class)->getAttributes(Attribute::class)[0]->newInstance()->flags)
             ->toBe(Attribute::TARGET_CLASS);
     });
 
     it('prepends the class prefix to every route path', function (): void {
-        $routes = routesByAction((new RouteDiscovery())->discoverFromClass(ApiShowController::class));
+        $routes = routesByAction(new RouteDiscovery()->discoverFromClass(ApiShowController::class));
 
         expect($routes['show']['path'])->toBe('/api/v1/shows/{id}');
     });
 
     it('normalizes slashes when joining prefix and path', function (): void {
-        $routes = routesByAction((new RouteDiscovery())->discoverFromClass(ApiShowController::class));
+        $routes = routesByAction(new RouteDiscovery()->discoverFromClass(ApiShowController::class));
 
         expect($routes['index']['path'])->toBe('/api/v1/shows')
             ->and($routes['root']['path'])->toBe('/api/v1');
     });
 
     it('prepends the name prefix to named routes', function (): void {
-        $routes = routesByAction((new RouteDiscovery())->discoverFromClass(ApiShowController::class));
+        $routes = routesByAction(new RouteDiscovery()->discoverFromClass(ApiShowController::class));
 
         expect($routes['show']['name'])->toBe('api.v1.shows.show')
             ->and($routes['root']['name'])->toBe('api.v1.root');
     });
 
     it('leaves unnamed routes unnamed when a name prefix is set', function (): void {
-        $routes = routesByAction((new RouteDiscovery())->discoverFromClass(ApiShowController::class));
+        $routes = routesByAction(new RouteDiscovery()->discoverFromClass(ApiShowController::class));
 
         expect($routes['index']['name'])->toBeNull();
     });
@@ -111,6 +111,6 @@ describe('#[RoutePrefix]', function (): void {
     });
 
     it('throws when a prefix does not start with a slash', function (): void {
-        (new RouteDiscovery())->discoverFromClass(InvalidPrefixController::class);
+        new RouteDiscovery()->discoverFromClass(InvalidPrefixController::class);
     })->throws(RouteException::class, "Route prefix 'admin' must start with '/'");
 });

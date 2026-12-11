@@ -15,7 +15,7 @@ function exceptionRendererJsonRequest(
 
 describe('ExceptionRenderer', function (): void {
     it('renders JSON when Accept contains application/json', function (): void {
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             HttpException::notFound('Post not found.'),
             exceptionRendererJsonRequest('text/html;q=0.9, application/json'),
         );
@@ -26,7 +26,7 @@ describe('ExceptionRenderer', function (): void {
     });
 
     it('renders JSON when Accept contains a +json media type', function (): void {
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             HttpException::forbidden(),
             exceptionRendererJsonRequest('application/problem+json'),
         );
@@ -36,7 +36,7 @@ describe('ExceptionRenderer', function (): void {
     });
 
     it('renders JSON when Content-Type is JSON and Accept is absent', function (): void {
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             HttpException::badRequest(),
             new Request(server: ['CONTENT_TYPE' => 'application/json; charset=utf-8']),
         );
@@ -45,7 +45,7 @@ describe('ExceptionRenderer', function (): void {
     });
 
     it('renders a minimal escaped HTML page otherwise', function (): void {
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             HttpException::notFound('<script>alert(1)</script>'),
             new Request(server: ['HTTP_ACCEPT' => 'text/html', 'CONTENT_TYPE' => 'application/json']),
         );
@@ -59,7 +59,7 @@ describe('ExceptionRenderer', function (): void {
     });
 
     it('applies the exception status and headers', function (): void {
-        $response = (new ExceptionRenderer())->render(
+        $response = new ExceptionRenderer()->render(
             HttpException::methodNotAllowed(['GET', 'HEAD']),
             exceptionRendererJsonRequest(),
         );
@@ -90,7 +90,7 @@ describe('ExceptionRenderer', function (): void {
             }
         };
 
-        $response = (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest());
+        $response = new ExceptionRenderer()->render($exception, exceptionRendererJsonRequest());
 
         expect(json_decode($response->body(), true))->toBe(['message' => 'Gone', 'code' => 'gone']);
     });

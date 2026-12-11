@@ -73,7 +73,7 @@ describe('DiscoveryEnvironment', function (): void {
         function (string $value): void {
             $_ENV['DISCOVERY_CACHE_ENABLED'] = $value;
 
-            expect(fn (): bool => (new DiscoveryEnvironment())->enabled())
+            expect(fn (): bool => new DiscoveryEnvironment()->enabled())
                 ->toThrow(
                     DiscoveryCacheException::class,
                     'Environment variable "DISCOVERY_CACHE_ENABLED" must be a boolean',
@@ -150,7 +150,7 @@ describe('DiscoveryEnvironment', function (): void {
         putenv('APP_ENV=local');
 
         try {
-            expect((new DiscoveryEnvironment())->environment())->toBe('local');
+            expect(new DiscoveryEnvironment()->environment())->toBe('local');
         } finally {
             putenv('APP_ENV');
         }

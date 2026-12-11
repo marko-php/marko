@@ -13,7 +13,7 @@ describe('MySqlQueryBuilder whereNotIn', function (): void {
     it('compiles whereNotIn to a NOT IN clause with one binding per value', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))->table('studios')->whereNotIn('status', ['closed', 'paused'])->get();
+        new MySqlQueryBuilder($connection)->table('studios')->whereNotIn('status', ['closed', 'paused'])->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM `studios` WHERE `status` NOT IN (?, ?)')
             ->and($connection->lastQueryBindings)->toBe(['closed', 'paused']);
@@ -22,7 +22,7 @@ describe('MySqlQueryBuilder whereNotIn', function (): void {
     it('compiles whereNotIn with an empty list to a condition that matches every row', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))->table('studios')->whereNotIn('status', [])->get();
+        new MySqlQueryBuilder($connection)->table('studios')->whereNotIn('status', [])->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM `studios` WHERE 1 = 1')
             ->and($connection->lastQueryBindings)->toBe([]);
@@ -30,7 +30,7 @@ describe('MySqlQueryBuilder whereNotIn', function (): void {
 
     it('rejects an invalid whereNotIn column', function (): void {
         expect(
-            fn () => (new MySqlQueryBuilder(new RecordingTransactionalConnection()))->whereNotIn('status; DROP', [1]),
+            fn () => new MySqlQueryBuilder(new RecordingTransactionalConnection())->whereNotIn('status; DROP', [1]),
         )
             ->toThrow(InvalidColumnException::class);
     });
@@ -40,7 +40,7 @@ describe('MySqlQueryBuilder whereColumn', function (): void {
     it('compiles a column-to-column comparison with both sides quoted and nothing bound', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))
+        new MySqlQueryBuilder($connection)
             ->table('posts')
             ->whereColumn('posts.updated_at', '>', 'posts.created_at')
             ->get();
@@ -69,7 +69,7 @@ describe('MySqlQueryBuilder aliased table', function (): void {
     it('compiles an aliased table in SELECT and accepts alias-qualified columns', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))->table('users', 'u')->where('u.id', '=', 5)->get();
+        new MySqlQueryBuilder($connection)->table('users', 'u')->where('u.id', '=', 5)->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM `users` AS `u` WHERE `u`.`id` = ?')
             ->and($connection->lastQueryBindings)->toBe([5]);
@@ -78,13 +78,13 @@ describe('MySqlQueryBuilder aliased table', function (): void {
     it('compiles an aliased table in aggregates, UPDATE and DELETE', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))->table('users', 'u')->where('u.id', '>', 1)->count();
+        new MySqlQueryBuilder($connection)->table('users', 'u')->where('u.id', '>', 1)->count();
         expect($connection->lastQuerySql)->toBe('SELECT COUNT(*) as aggregate FROM `users` AS `u` WHERE `u`.`id` > ?');
 
-        (new MySqlQueryBuilder($connection))->table('users', 'u')->where('u.id', '=', 1)->update(['name' => 'x']);
+        new MySqlQueryBuilder($connection)->table('users', 'u')->where('u.id', '=', 1)->update(['name' => 'x']);
         expect($connection->lastExecuteSql)->toBe('UPDATE `users` AS `u` SET `name` = ? WHERE `u`.`id` = ?');
 
-        (new MySqlQueryBuilder($connection))->table('users', 'u')->where('u.id', '=', 1)->delete();
+        new MySqlQueryBuilder($connection)->table('users', 'u')->where('u.id', '=', 1)->delete();
         expect($connection->lastExecuteSql)->toBe('DELETE FROM `users` AS `u` WHERE `u`.`id` = ?');
     });
 
@@ -99,11 +99,11 @@ describe('MySqlQueryBuilder aliased table', function (): void {
 describe('MySqlQueryBuilder whereExists', function (): void {
     it('compiles whereExists with a builder', function (): void {
         $connection = new RecordingTransactionalConnection();
-        $subquery = (new MySqlQueryBuilder($connection))
+        $subquery = new MySqlQueryBuilder($connection)
             ->table('posts', 'p')
             ->whereColumn('p.user_id', '=', 'users.id');
 
-        (new MySqlQueryBuilder($connection))->table('users')->whereExists($subquery)->get();
+        new MySqlQueryBuilder($connection)->table('users')->whereExists($subquery)->get();
 
         expect($connection->lastQuerySql)->toBe(
             'SELECT * FROM `users` WHERE EXISTS (SELECT * FROM `posts` AS `p` WHERE `p`.`user_id` = `users`.`id`)',
@@ -114,7 +114,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
         $connection = new RecordingTransactionalConnection();
         $received = null;
 
-        (new MySqlQueryBuilder($connection, queryBuilderFactory: new MySqlQueryBuilderFactory($connection)))
+        new MySqlQueryBuilder($connection, queryBuilderFactory: new MySqlQueryBuilderFactory($connection))
             ->table('users')
             ->whereNotExists(function (QueryBuilderInterface $subquery) use (&$received): void {
                 $received = $subquery;
@@ -131,7 +131,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
     it('ignores the return value of an arrow-function callable', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))
+        new MySqlQueryBuilder($connection)
             ->table('users')
             ->whereExists(fn (QueryBuilderInterface $q) => $q->table('posts')->where('published', '=', true))
             ->get();
@@ -144,7 +144,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
     it('places subquery bindings after regular where bindings and before whereRaw bindings', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))
+        new MySqlQueryBuilder($connection)
             ->table('users')
             ->whereRaw('LOWER(email) = ?', ['raw'])
             ->whereExists(fn (QueryBuilderInterface $q) => $q->table('posts', 'p')
@@ -163,7 +163,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
     it('nests EXISTS subqueries with their bindings in order', function (): void {
         $connection = new RecordingTransactionalConnection();
 
-        (new MySqlQueryBuilder($connection))
+        new MySqlQueryBuilder($connection)
             ->table('users')
             ->whereExists(fn (QueryBuilderInterface $posts) => $posts->table('posts', 'p')
                 ->where('p.title', '=', 'one')
@@ -184,13 +184,13 @@ describe('MySqlQueryBuilder whereExists', function (): void {
             ->whereColumn('p.user_id', '=', 'users.id')
             ->where('p.flagged', '=', true);
 
-        (new MySqlQueryBuilder($connection))->table('users')->whereExists($exists)->count();
+        new MySqlQueryBuilder($connection)->table('users')->whereExists($exists)->count();
         expect($connection->lastQuerySql)->toBe(
             'SELECT COUNT(*) as aggregate FROM `users` WHERE EXISTS (SELECT * FROM `posts` AS `p` '
             . 'WHERE `p`.`flagged` = ? AND `p`.`user_id` = `users`.`id`)',
         )->and($connection->lastQueryBindings)->toBe([true]);
 
-        (new MySqlQueryBuilder($connection))->table('users')->whereNotExists($exists)->delete();
+        new MySqlQueryBuilder($connection)->table('users')->whereNotExists($exists)->delete();
         expect($connection->lastExecuteSql)->toStartWith('DELETE FROM `users` WHERE NOT EXISTS (')
             ->and($connection->lastExecuteBindings)->toBe([true]);
     });
