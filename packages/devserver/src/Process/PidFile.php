@@ -8,7 +8,7 @@ use ValueError;
 
 class PidFile
 {
-    private string $filePath;
+    private readonly string $filePath;
 
     public function __construct(
         string $projectRoot,

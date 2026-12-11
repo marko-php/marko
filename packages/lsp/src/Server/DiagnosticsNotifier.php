@@ -10,7 +10,7 @@ class DiagnosticsNotifier
 {
     private const string SOURCE = 'marko-lsp';
 
-    public function __construct(private LspProtocol $protocol) {}
+    public function __construct(private readonly LspProtocol $protocol) {}
 
     /**
      * Send a textDocument/publishDiagnostics notification, stamping every diagnostic

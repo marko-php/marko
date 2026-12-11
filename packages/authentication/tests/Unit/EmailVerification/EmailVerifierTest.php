@@ -52,7 +52,7 @@ class EmailVerifierHarness
 
     public VerifiableUser $user;
 
-    private EmailVerifier $verifier;
+    private readonly EmailVerifier $verifier;
 
     public function __construct()
     {

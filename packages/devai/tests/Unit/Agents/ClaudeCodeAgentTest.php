@@ -524,11 +524,11 @@ function claudePluginRunner(
          * @param array<string, bool> $listed
          */
         public function __construct(
-            private string $projectRoot,
-            private array $listed,
-            private bool $claudeOnPath,
-            private int $listExitCode,
-            private int $marketplaceAddExitCode,
+            private readonly string $projectRoot,
+            private readonly array $listed,
+            private readonly bool $claudeOnPath,
+            private readonly int $listExitCode,
+            private readonly int $marketplaceAddExitCode,
         ) {}
 
         public function run(

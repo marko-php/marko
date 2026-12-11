@@ -17,7 +17,7 @@ class IntelephenseEnsurer implements IntelephenseEnsurerInterface
 
     public const string PACKAGE = 'intelephense@' . self::VERSION;
 
-    public function __construct(private CommandRunnerInterface $runner) {}
+    public function __construct(private readonly CommandRunnerInterface $runner) {}
 
     /**
      * Ensure intelephense is available globally via npm.

@@ -39,7 +39,7 @@ class McpServer
     private array $tools = [];
 
     public function __construct(
-        private JsonRpcProtocol $protocol,
+        private readonly JsonRpcProtocol $protocol,
     ) {
         $this->registerHandlers();
     }

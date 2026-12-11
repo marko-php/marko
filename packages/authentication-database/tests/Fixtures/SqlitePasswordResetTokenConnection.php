@@ -16,7 +16,7 @@ use RuntimeException;
  */
 class SqlitePasswordResetTokenConnection implements ConnectionInterface
 {
-    private PDO $pdo;
+    private readonly PDO $pdo;
 
     public function __construct()
     {

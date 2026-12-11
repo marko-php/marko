@@ -43,7 +43,7 @@ class SkillsDistributor
     private readonly PackageAllowlist $allowlist;
 
     public function __construct(
-        private ModuleWalker $walker,
+        private readonly ModuleWalker $walker,
         ?string $projectRoot = null,
         ?ConfigRepositoryInterface $config = null,
     ) {

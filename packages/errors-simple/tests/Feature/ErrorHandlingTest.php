@@ -253,7 +253,7 @@ describe('Error Handling Integration', function (): void {
         $container = new class ($handler)
         {
             public function __construct(
-                private ErrorHandlerInterface $handler,
+                private readonly ErrorHandlerInterface $handler,
             ) {}
 
             public function get(

@@ -211,7 +211,7 @@ function makeMySqlSpyFactory(
         /** @var array<ConnectionInterface> */
         public array $createdConnections = [];
 
-        public function __construct(private bool $failFirstReplica) {}
+        public function __construct(private readonly bool $failFirstReplica) {}
 
         public function make(
             DatabaseConfig $config,
@@ -244,8 +244,8 @@ function makeMySqlContainer(
         public array $registered = [];
 
         public function __construct(
-            private ConfigRepositoryInterface $config,
-            private ConnectionFactoryInterface $factory,
+            private readonly ConfigRepositoryInterface $config,
+            private readonly ConnectionFactoryInterface $factory,
         ) {}
 
         public function get(

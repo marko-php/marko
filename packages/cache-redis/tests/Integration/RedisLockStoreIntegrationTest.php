@@ -57,9 +57,9 @@ LockStoreContract::register(
     'RedisLockStore',
     fn (): LockStoreHarness => new class () implements LockStoreHarness
     {
-        private string $prefix;
+        private readonly string $prefix;
 
-        private RedisLockStore $store;
+        private readonly RedisLockStore $store;
 
         public function __construct()
         {

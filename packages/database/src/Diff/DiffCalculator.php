@@ -17,7 +17,7 @@ class DiffCalculator
      * @param list<string> $ignoredIndexes Project-wide index names or fnmatch patterns the diff never drops
      */
     public function __construct(
-        private array $ignoredIndexes = [],
+        private readonly array $ignoredIndexes = [],
     ) {}
 
     /**

@@ -282,7 +282,7 @@ describe('Integration Tests', function (): void {
         {
             public function __construct(
                 private string $message,
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void
@@ -349,7 +349,7 @@ describe('Integration Tests', function (): void {
         $observer = new class ($capture)
         {
             public function __construct(
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(
@@ -445,7 +445,7 @@ describe('Integration Tests', function (): void {
             $observer = new class ($capture)
             {
                 public function __construct(
-                    private object $capture,
+                    private readonly object $capture,
                 ) {}
 
                 public function handle(
@@ -545,7 +545,7 @@ describe('Integration Tests', function (): void {
             $observer = new class ($capture)
             {
                 public function __construct(
-                    private object $capture,
+                    private readonly object $capture,
                 ) {}
 
                 public function handle(
@@ -642,7 +642,7 @@ describe('Integration Tests', function (): void {
         $job = new class ($capture) extends Job
         {
             public function __construct(
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void
@@ -785,7 +785,7 @@ describe('Integration Tests', function (): void {
         $job = new class ($capture) extends Job
         {
             public function __construct(
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void

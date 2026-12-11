@@ -33,9 +33,9 @@ function integExternalRunnerWithLsp(
 
         public function __construct(
             public string $listOutput,
-            private bool $intelephenseOnPath,
-            private bool $npmOnPath,
-            private int $npmExitCode,
+            private readonly bool $intelephenseOnPath,
+            private readonly bool $npmOnPath,
+            private readonly int $npmExitCode,
         ) {}
 
         public function run(
@@ -136,8 +136,8 @@ function integExternalRunner(
 
         public function __construct(
             public string $listOutput,
-            private string $pluginListJson,
-            private bool $claudeOnPath,
+            private readonly string $pluginListJson,
+            private readonly bool $claudeOnPath,
         ) {}
 
         public function run(

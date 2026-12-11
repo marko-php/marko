@@ -18,7 +18,7 @@ class McpException extends MarkoException
 
     private const int INTERNAL_ERROR = -32603;
 
-    private int $jsonRpcCode;
+    private readonly int $jsonRpcCode;
 
     public function __construct(
         string $message,

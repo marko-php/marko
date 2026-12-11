@@ -14,7 +14,7 @@ function makeFakeIndexCacheForPlugins(
     return new class ($plugins) extends IndexCache
     {
         public function __construct(
-            private array $plugs,
+            private readonly array $plugs,
         ) {
             // Skip parent constructor
         }

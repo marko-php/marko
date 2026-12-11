@@ -518,7 +518,7 @@ function createRoleSavepointConnection(
 
     $connection = new class ($txLog, $failOnPermissionId) implements ConnectionInterface, TransactionInterface
     {
-        private PDO $pdo;
+        private readonly PDO $pdo;
 
         private int $level = 0;
 

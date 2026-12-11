@@ -39,7 +39,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface
 
     public string $identifierDelimiter = '"';
 
-    private PDO $pdo;
+    private readonly PDO $pdo;
 
     public function __construct()
     {

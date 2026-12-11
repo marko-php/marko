@@ -29,7 +29,7 @@ class SoftwareAuthenticator
 
     public int $signCount = 0;
 
-    private OpenSSLAsymmetricKey $privateKey;
+    private readonly OpenSSLAsymmetricKey $privateKey;
 
     public function __construct(
         public string $rpId = 'example.com',

@@ -25,7 +25,7 @@ class LockTaskMutex implements TaskMutexInterface
 {
     private const string REQUESTER = 'LockTaskMutex is bound to TaskMutexInterface';
 
-    private LockFactoryInterface $lockFactory;
+    private readonly LockFactoryInterface $lockFactory;
 
     /** @var array<string, LockInterface> */
     private array $held = [];

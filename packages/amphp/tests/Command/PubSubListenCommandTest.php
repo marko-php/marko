@@ -53,7 +53,7 @@ class FakeSubscription implements Subscription
      * @param array<int, Message> $messages
      */
     public function __construct(
-        private array $messages,
+        private readonly array $messages,
     ) {}
 
     public function getIterator(): Generator

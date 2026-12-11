@@ -28,9 +28,9 @@ function integMonorepoRunnerWithLsp(
 
         public function __construct(
             public string $listOutput,
-            private bool $intelephenseOnPath,
-            private bool $npmOnPath,
-            private int $npmExitCode,
+            private readonly bool $intelephenseOnPath,
+            private readonly bool $npmOnPath,
+            private readonly int $npmExitCode,
         ) {}
 
         public function run(

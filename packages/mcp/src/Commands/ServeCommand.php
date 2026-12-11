@@ -20,7 +20,7 @@ class ServeCommand implements CommandInterface
     public function __construct(
         private McpServer $server,
         private AppEnvironment $environment,
-        private ConfigRepositoryInterface $config,
+        private readonly ConfigRepositoryInterface $config,
     ) {}
 
     /**

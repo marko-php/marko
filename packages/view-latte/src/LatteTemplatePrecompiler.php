@@ -24,14 +24,14 @@ use Marko\View\TemplateResolverInterface;
  */
 class LatteTemplatePrecompiler implements TemplatePrecompilerInterface
 {
-    private Engine $engine;
+    private readonly Engine $engine;
 
     /**
      * @throws InsecureCacheDirectoryException
      */
     public function __construct(
         LatteEngineFactory $engineFactory,
-        private TemplateResolverInterface $resolver,
+        private readonly TemplateResolverInterface $resolver,
     ) {
         $this->engine = $engineFactory->createWithAutoRefresh();
     }

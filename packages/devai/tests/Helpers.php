@@ -129,7 +129,7 @@ if (!function_exists('devaiTempDir')) {
         return new class ($modules) extends ModuleWalker
         {
             /** @param list<ModuleInfo> $modules */
-            public function __construct(private array $modules) {}
+            public function __construct(private readonly array $modules) {}
 
             public function walk(): array
             {

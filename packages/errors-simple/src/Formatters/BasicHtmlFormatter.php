@@ -15,7 +15,7 @@ class BasicHtmlFormatter
 
     public function __construct(
         private Environment $environment,
-        private CodeSnippetExtractor $extractor,
+        private readonly CodeSnippetExtractor $extractor,
     ) {}
 
     public function format(

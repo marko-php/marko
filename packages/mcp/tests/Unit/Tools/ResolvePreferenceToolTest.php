@@ -14,7 +14,7 @@ function makeFakeIndexCacheForPreference(
     return new class ($preferences) extends IndexCache
     {
         public function __construct(
-            private array $prefs,
+            private readonly array $prefs,
         ) {
             // Skip parent constructor
         }

@@ -18,8 +18,8 @@ class GdImageProcessor implements ImageProcessorInterface
      * @throws GdProcessingException
      */
     public function __construct(
-        private int $maxPixels = self::DEFAULT_MAX_PIXELS,
-        private int $maxDimension = self::DEFAULT_MAX_DIMENSION,
+        private readonly int $maxPixels = self::DEFAULT_MAX_PIXELS,
+        private readonly int $maxDimension = self::DEFAULT_MAX_DIMENSION,
     ) {
         if (!$this->isGdAvailable()) {
             throw GdProcessingException::extensionUnavailable();

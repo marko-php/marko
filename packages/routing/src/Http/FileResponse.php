@@ -46,9 +46,9 @@ class FileResponse extends AbstractStreamedResponse
      * @param array<string, string> $headers
      */
     private function __construct(
-        private FileSourceInterface $fileSource,
-        private ?ByteRange $byteRange,
-        private bool $hasBody,
+        private readonly FileSourceInterface $fileSource,
+        private readonly ?ByteRange $byteRange,
+        private readonly bool $hasBody,
         int $statusCode,
         array $headers,
     ) {

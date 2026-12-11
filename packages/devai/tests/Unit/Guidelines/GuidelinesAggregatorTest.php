@@ -49,7 +49,7 @@ function makeGuidelinesWalker(
 ): ModuleWalker {
     return new class ($modules) extends ModuleWalker
     {
-        public function __construct(private array $m) {}
+        public function __construct(private readonly array $m) {}
 
         public function walk(): array
         {

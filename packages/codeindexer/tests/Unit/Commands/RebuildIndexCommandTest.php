@@ -36,15 +36,15 @@ function makeStubCache(
     ) extends IndexCache
     {
         public function __construct(
-            private array $stubModules,
-            private array $stubObservers,
-            private array $stubPlugins,
-            private array $stubPreferences,
-            private array $stubCommands,
-            private array $stubRoutes,
-            private array $stubConfigKeys,
-            private array $stubTemplates,
-            private array $stubTranslationKeys,
+            private readonly array $stubModules,
+            private readonly array $stubObservers,
+            private readonly array $stubPlugins,
+            private readonly array $stubPreferences,
+            private readonly array $stubCommands,
+            private readonly array $stubRoutes,
+            private readonly array $stubConfigKeys,
+            private readonly array $stubTemplates,
+            private readonly array $stubTranslationKeys,
         ) {
             // skip parent constructor — no real dependencies needed
         }

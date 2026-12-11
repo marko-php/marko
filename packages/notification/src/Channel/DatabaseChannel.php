@@ -32,7 +32,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
     public function __construct(
         private ConnectionInterface $connection,
         private ClockInterface $clock,
-        private DatabaseTimezoneConfig $databaseTimezoneConfig,
+        private readonly DatabaseTimezoneConfig $databaseTimezoneConfig,
     ) {}
 
     /**

@@ -15,7 +15,7 @@ class PrivateStateJob extends Job
     public function __construct(
         private string $secret,
         protected string $shared,
-        private bool $fail = false,
+        private readonly bool $fail = false,
     ) {}
 
     public function secret(): string

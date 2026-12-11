@@ -22,11 +22,11 @@ class InstallationOrchestrator
 
     public function __construct(
         private AgentRegistry $registry,
-        private AgentsMdRenderer $agentsRenderer,
-        private GuidelinesAggregator $guidelinesAggregator,
-        private SkillsDistributor $skillsDistributor,
-        private CommandRunnerInterface $runner,
-        private DocsDriverResolver $docsDriverResolver = new DocsDriverResolver(),
+        private readonly AgentsMdRenderer $agentsRenderer,
+        private readonly GuidelinesAggregator $guidelinesAggregator,
+        private readonly SkillsDistributor $skillsDistributor,
+        private readonly CommandRunnerInterface $runner,
+        private readonly DocsDriverResolver $docsDriverResolver = new DocsDriverResolver(),
     ) {}
 
     /**

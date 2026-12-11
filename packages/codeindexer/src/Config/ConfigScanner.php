@@ -19,7 +19,7 @@ use PhpParser\ParserFactory;
 
 class ConfigScanner
 {
-    private Parser $parser;
+    private readonly Parser $parser;
 
     /** @var list<array{file: string, error: string}> */
     private array $diagnostics = [];

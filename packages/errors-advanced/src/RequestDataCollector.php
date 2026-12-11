@@ -34,13 +34,13 @@ class RequestDataCollector
     private array $server;
 
     /** @var array<string, mixed> */
-    private array $get;
+    private readonly array $get;
 
     /** @var array<string, mixed> */
-    private array $post;
+    private readonly array $post;
 
     /** @var array<string, mixed> */
-    private array $cookie;
+    private readonly array $cookie;
 
     /**
      * @param array<string, mixed>|null $server

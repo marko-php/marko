@@ -39,7 +39,7 @@ class EntityHydrator
      */
     private WeakMap $originalDatabaseValues;
 
-    private CastResolver $castResolver;
+    private readonly CastResolver $castResolver;
 
     public function __construct(
         private readonly ?EntityMetadataFactory $metadataFactory = null,

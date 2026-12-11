@@ -21,7 +21,7 @@ function createModuleRepository(
     return new class ($modules) implements ModuleRepositoryInterface
     {
         public function __construct(
-            private array $modules,
+            private readonly array $modules,
         ) {}
 
         public function all(): array

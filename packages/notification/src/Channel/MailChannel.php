@@ -14,7 +14,7 @@ use Marko\Notification\Exceptions\ChannelException;
 class MailChannel implements ChannelInterface
 {
     public function __construct(
-        private MailerInterface $mailer,
+        private readonly MailerInterface $mailer,
     ) {}
 
     /**

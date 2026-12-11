@@ -15,7 +15,7 @@ use Marko\Core\Module\ModuleRepositoryInterface;
 class ModuleListCommand implements CommandInterface
 {
     public function __construct(
-        private ModuleRepositoryInterface $moduleRepository,
+        private readonly ModuleRepositoryInterface $moduleRepository,
     ) {}
 
     public function execute(

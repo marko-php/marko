@@ -24,11 +24,11 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
 
     private FormatterInterface $prettyHtmlFormatter;
 
-    private TextFormatter $textFormatter;
+    private readonly TextFormatter $textFormatter;
 
-    private BasicHtmlFormatter $fallbackFormatter;
+    private readonly BasicHtmlFormatter $fallbackFormatter;
 
-    private JsonFormatter $jsonFormatter;
+    private readonly JsonFormatter $jsonFormatter;
 
     protected bool $registered = false;
 

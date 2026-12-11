@@ -14,7 +14,7 @@ function makeFakeIndexCacheForObservers(
     return new class ($observers) extends IndexCache
     {
         public function __construct(
-            private array $obs,
+            private readonly array $obs,
         ) {
             // Skip parent constructor
         }

@@ -16,9 +16,9 @@ function makeAttributeIndex(
     return new class ($observers, $plugins, $routes) extends IndexCache
     {
         public function __construct(
-            private array $observers,
-            private array $plugins,
-            private array $routes,
+            private readonly array $observers,
+            private readonly array $plugins,
+            private readonly array $routes,
         ) {
             // Skip parent constructor
         }

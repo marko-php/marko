@@ -22,14 +22,14 @@ class LspServer
     private bool $shuttingDown = false;
 
     public function __construct(
-        private LspProtocol $protocol,
-        private DocumentStore $documents,
-        private AttributeFeature $attributes,
-        private CodeLensFeature $codeLens,
-        private ConfigKeyFeature $configKeys,
-        private TemplateFeature $templates,
-        private TranslationFeature $translations,
-        private ?DiagnosticsNotifier $notifier = null,
+        private readonly LspProtocol $protocol,
+        private readonly DocumentStore $documents,
+        private readonly AttributeFeature $attributes,
+        private readonly CodeLensFeature $codeLens,
+        private readonly ConfigKeyFeature $configKeys,
+        private readonly TemplateFeature $templates,
+        private readonly TranslationFeature $translations,
+        private readonly ?DiagnosticsNotifier $notifier = null,
     ) {
         $this->registerHandlers();
     }

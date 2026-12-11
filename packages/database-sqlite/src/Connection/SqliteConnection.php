@@ -75,7 +75,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
 
     private ?PDO $pdo = null;
 
-    private TransactionState $transactionState;
+    private readonly TransactionState $transactionState;
 
     public function __construct(
         private readonly DatabaseConfig $config,

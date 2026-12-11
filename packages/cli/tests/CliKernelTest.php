@@ -82,7 +82,7 @@ function createMockApplicationFactory(
         return new class ($onBoot, $runner)
         {
             public function __construct(
-                private ?Closure $onBoot,
+                private readonly ?Closure $onBoot,
                 public object $commandRunner,
             ) {}
 
@@ -332,7 +332,7 @@ it('shows list command output when no command specified', function () {
         $mockCommandRunner = new class ($tracker)
         {
             public function __construct(
-                private stdClass $tracker,
+                private readonly stdClass $tracker,
             ) {}
 
             public function run(

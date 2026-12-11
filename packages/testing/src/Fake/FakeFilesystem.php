@@ -53,7 +53,7 @@ class FakeFilesystem implements FilesystemInterface
      */
     private array $directories = [];
 
-    private PathNormalizer $pathNormalizer;
+    private readonly PathNormalizer $pathNormalizer;
 
     /**
      * @param bool $public Visibility of new files when a write passes no visibility option

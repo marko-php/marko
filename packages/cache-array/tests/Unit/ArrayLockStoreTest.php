@@ -20,7 +20,7 @@ LockStoreContract::register('ArrayLockStore', fn (): LockStoreHarness => new cla
 {
     private FakeClock $clock;
 
-    private ArrayLockStore $store;
+    private readonly ArrayLockStore $store;
 
     public function __construct()
     {

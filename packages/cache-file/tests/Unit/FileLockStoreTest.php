@@ -124,7 +124,7 @@ LockStoreContract::register('FileLockStore', fn (): LockStoreHarness => new clas
 
     private FakeClock $clock;
 
-    private FileLockStore $store;
+    private readonly FileLockStore $store;
 
     public function __construct()
     {

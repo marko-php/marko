@@ -15,7 +15,7 @@ use RuntimeException;
  */
 class SqliteNotificationConnection implements ConnectionInterface
 {
-    private PDO $pdo;
+    private readonly PDO $pdo;
 
     public function __construct()
     {

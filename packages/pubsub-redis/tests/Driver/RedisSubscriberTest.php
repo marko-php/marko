@@ -27,8 +27,8 @@ class SpyAmphpRedisSubscriber implements AmphpRedisSubscriberInterface
      * @param array<string, AmphpRedisSubscription> $patternSubscriptions
      */
     public function __construct(
-        private array $channelSubscriptions = [],
-        private array $patternSubscriptions = [],
+        private readonly array $channelSubscriptions = [],
+        private readonly array $patternSubscriptions = [],
     ) {}
 
     public function subscribe(

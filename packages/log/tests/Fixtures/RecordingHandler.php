@@ -21,7 +21,7 @@ class RecordingHandler implements LogHandlerInterface
      */
     public function __construct(
         private string $name = 'recording',
-        private ?ArrayObject $sequence = null,
+        private readonly ?ArrayObject $sequence = null,
     ) {}
 
     public function handle(

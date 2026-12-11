@@ -41,7 +41,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
 
     private ?MySqlServer $server = null;
 
-    private TransactionState $transactionState;
+    private readonly TransactionState $transactionState;
 
     public function __construct(
         private readonly DatabaseConfig $config,

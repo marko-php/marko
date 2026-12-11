@@ -16,7 +16,7 @@ use RuntimeException;
  */
 class SqlitePasskeyConnection implements ConnectionInterface
 {
-    private PDO $pdo;
+    private readonly PDO $pdo;
 
     public function __construct()
     {

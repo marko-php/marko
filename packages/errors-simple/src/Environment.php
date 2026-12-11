@@ -14,10 +14,10 @@ class Environment
      * @param AppEnvironment|null $appEnvironment The application environment; defaults to one built from $envVars
      */
     public function __construct(
-        private ?string $sapi = null,
-        private ?array $envVars = null,
+        private readonly ?string $sapi = null,
+        private readonly ?array $envVars = null,
         private ?array $server = null,
-        private ?AppEnvironment $appEnvironment = null,
+        private readonly ?AppEnvironment $appEnvironment = null,
     ) {}
 
     public function isCli(): bool

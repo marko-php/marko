@@ -225,8 +225,8 @@ function makePgSqlContainer(
         public array $registered = [];
 
         public function __construct(
-            private ConfigRepositoryInterface $config,
-            private ConnectionFactoryInterface $factory,
+            private readonly ConfigRepositoryInterface $config,
+            private readonly ConnectionFactoryInterface $factory,
         ) {}
 
         public function get(
@@ -299,7 +299,7 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $replicaConnection,
+                private readonly ConnectionInterface&TransactionInterface $replicaConnection,
             ) {}
 
             public function make(
@@ -331,7 +331,7 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $writeConnection,
+                private readonly ConnectionInterface&TransactionInterface $writeConnection,
             ) {}
 
             public function make(
@@ -365,8 +365,8 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $writeConnection,
-                private ConnectionInterface&TransactionInterface $replicaConnection,
+                private readonly ConnectionInterface&TransactionInterface $writeConnection,
+                private readonly ConnectionInterface&TransactionInterface $replicaConnection,
             ) {}
 
             public function make(

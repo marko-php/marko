@@ -16,7 +16,7 @@ use PhpParser\ParserFactory;
 
 class TranslationScanner
 {
-    private Parser $parser;
+    private readonly Parser $parser;
 
     public function __construct()
     {

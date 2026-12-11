@@ -28,9 +28,9 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
 
     public function __construct(
         private ConnectionInterface $connection,
-        private QueryBuilderFactoryInterface $queryBuilderFactory,
-        private AuthConfig $authConfig,
-        private DatabaseTimezoneConfig $databaseTimezoneConfig,
+        private readonly QueryBuilderFactoryInterface $queryBuilderFactory,
+        private readonly AuthConfig $authConfig,
+        private readonly DatabaseTimezoneConfig $databaseTimezoneConfig,
     ) {}
 
     /**

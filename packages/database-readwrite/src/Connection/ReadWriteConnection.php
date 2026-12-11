@@ -49,8 +49,8 @@ class ReadWriteConnection implements
      * @param ConnectionInterface[] $replicas
      */
     public function __construct(
-        private ConnectionInterface&TransactionInterface $write,
-        private array $replicas,
+        private readonly ConnectionInterface&TransactionInterface $write,
+        private readonly array $replicas,
         private ReplicaSelectorInterface $replicaSelector,
     ) {}
 

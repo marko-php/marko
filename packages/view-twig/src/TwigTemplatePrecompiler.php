@@ -33,7 +33,7 @@ class TwigTemplatePrecompiler implements TemplatePrecompilerInterface
      */
     public function __construct(
         TwigEngineFactory $engineFactory,
-        private TemplateResolverInterface $resolver,
+        private readonly TemplateResolverInterface $resolver,
     ) {
         $this->environment = $engineFactory->createWithAutoRefresh();
     }

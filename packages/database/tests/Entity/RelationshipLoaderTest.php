@@ -251,7 +251,7 @@ function makeFakeQueryBuilder(
         private array $capturedValues = [];
 
         public function __construct(
-            private array $rows,
+            private readonly array $rows,
         ) {}
 
         public function table(
@@ -560,7 +560,7 @@ function makeFakeQueryBuilderFactory(
     return new class ($rows) implements QueryBuilderFactoryInterface
     {
         public function __construct(
-            private array $rows,
+            private readonly array $rows,
         ) {}
 
         public function create(): QueryBuilderInterface
@@ -900,7 +900,7 @@ function makeMultiResponseQueryBuilderFactory(
         private int $callCount = 0;
 
         public function __construct(
-            private array $responsesQueue,
+            private readonly array $responsesQueue,
         ) {}
 
         public function create(): QueryBuilderInterface
@@ -932,7 +932,7 @@ function makeParentMetadataFactory(
     return new class ($metadataMap) extends EntityMetadataFactory
     {
         public function __construct(
-            private array $metadataMap,
+            private readonly array $metadataMap,
         ) {}
 
         public function parse(

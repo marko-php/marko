@@ -19,8 +19,8 @@ use Twig\Error\SyntaxError;
 class TwigView implements ViewInterface
 {
     public function __construct(
-        private Environment $engine,
-        private ViewDataMerger $viewDataMerger,
+        private readonly Environment $engine,
+        private readonly ViewDataMerger $viewDataMerger,
     ) {}
 
     /**

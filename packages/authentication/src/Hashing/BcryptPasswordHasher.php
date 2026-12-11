@@ -23,7 +23,7 @@ class BcryptPasswordHasher implements PasswordHasherInterface
      */
     private const string DUMMY_HASH_BODY = 'ZxSPF.27pFWWE6Ew0jDzE.HiJNsq8davb61hvjFFesMqHyLDmjNbe';
 
-    private int $cost;
+    private readonly int $cost;
 
     public function __construct(
         ?int $cost = null,

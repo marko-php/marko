@@ -90,9 +90,9 @@ class PasskeyHarness
 
     public PasskeyVerifierInterface $verifier;
 
-    private RateLimiter $rateLimiter;
+    private readonly RateLimiter $rateLimiter;
 
-    private PasswordConfirmation $passwordConfirmation;
+    private readonly PasswordConfirmation $passwordConfirmation;
 
     /**
      * @param array<string, mixed> $config Overrides for PASSKEY_CONFIG and the authentication config; null removes a key

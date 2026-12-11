@@ -33,7 +33,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
 {
     private ?PDO $pdo = null;
 
-    private TransactionState $transactionState;
+    private readonly TransactionState $transactionState;
 
     public function __construct(
         private readonly DatabaseConfig $config,

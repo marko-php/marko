@@ -40,7 +40,7 @@ class PasswordConfirmationMiddlewareHarness
 
     public FakeAuthenticatable $user;
 
-    private AuthConfig $authConfig;
+    private readonly AuthConfig $authConfig;
 
     public function __construct()
     {

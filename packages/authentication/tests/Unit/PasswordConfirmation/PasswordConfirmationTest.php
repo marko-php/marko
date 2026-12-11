@@ -31,7 +31,7 @@ class PasswordConfirmationHarness
 
     public FakeAuthenticatable $user;
 
-    private BcryptPasswordHasher $hasher;
+    private readonly BcryptPasswordHasher $hasher;
 
     /**
      * @param array<string, mixed> $config

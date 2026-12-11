@@ -18,7 +18,7 @@ use Marko\Core\Exceptions\CommandException;
 class CommandRunner
 {
     public function __construct(
-        private ContainerInterface $container,
+        private readonly ContainerInterface $container,
         private CommandRegistry $registry,
     ) {}
 

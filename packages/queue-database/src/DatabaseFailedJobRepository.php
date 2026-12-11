@@ -22,7 +22,7 @@ class DatabaseFailedJobRepository implements FailedJobRepositoryInterface
 
     public function __construct(
         private ConnectionInterface $connection,
-        private DatabaseTimezoneConfig $databaseTimezoneConfig,
+        private readonly DatabaseTimezoneConfig $databaseTimezoneConfig,
     ) {}
 
     /**

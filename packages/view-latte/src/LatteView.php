@@ -16,8 +16,8 @@ use Marko\View\ViewInterface;
 class LatteView implements ViewInterface
 {
     public function __construct(
-        private Engine $engine,
-        private ViewDataMerger $viewDataMerger,
+        private readonly Engine $engine,
+        private readonly ViewDataMerger $viewDataMerger,
     ) {}
 
     public function render(

@@ -14,7 +14,7 @@ use Marko\DocsFts\Indexing\FtsIndexBuilder;
 class BuildIndexCommand implements CommandInterface
 {
     public function __construct(
-        private FtsIndexBuilder $builder,
+        private readonly FtsIndexBuilder $builder,
     ) {}
 
     public function execute(

@@ -11,7 +11,7 @@ use Random\RandomException;
 
 class RememberTokenManager
 {
-    private int $lifetimeMinutes;
+    private readonly int $lifetimeMinutes;
 
     public function __construct(
         private readonly ClockInterface $clock,

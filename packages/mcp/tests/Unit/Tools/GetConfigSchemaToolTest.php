@@ -12,7 +12,7 @@ function makeFakeIndexCache(
     return new class ($configKeys) extends IndexCache
     {
         public function __construct(
-            private array $keys,
+            private readonly array $keys,
         ) {
             // Skip parent constructor
         }

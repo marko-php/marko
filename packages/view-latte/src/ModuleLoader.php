@@ -17,7 +17,7 @@ use Marko\View\TemplateResolverInterface;
 class ModuleLoader implements Loader
 {
     public function __construct(
-        private TemplateResolverInterface $resolver,
+        private readonly TemplateResolverInterface $resolver,
     ) {}
 
     public function getContent(

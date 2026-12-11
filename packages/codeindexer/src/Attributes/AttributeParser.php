@@ -25,7 +25,7 @@ use RecursiveIteratorIterator;
 
 class AttributeParser
 {
-    private Parser $parser;
+    private readonly Parser $parser;
 
     /** @var list<array{file: string, error: string}> */
     private array $diagnostics = [];

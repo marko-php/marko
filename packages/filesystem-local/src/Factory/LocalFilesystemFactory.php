@@ -16,7 +16,7 @@ use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 class LocalFilesystemFactory implements FilesystemDriverFactoryInterface
 {
     public function __construct(
-        private ProjectPaths $paths,
+        private readonly ProjectPaths $paths,
     ) {}
 
     /**

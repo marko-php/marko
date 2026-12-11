@@ -14,8 +14,8 @@ use ReflectionException;
 class PreferenceRouteResolver
 {
     public function __construct(
-        private PreferenceRegistry $preferenceRegistry,
-        private RouteDiscovery $routeDiscovery,
+        private readonly PreferenceRegistry $preferenceRegistry,
+        private readonly RouteDiscovery $routeDiscovery,
     ) {}
 
     /**

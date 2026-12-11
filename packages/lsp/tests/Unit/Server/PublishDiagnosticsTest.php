@@ -109,7 +109,7 @@ function makeIndexCacheWithConfigKey(
     $stubModule = new ModuleInfo(name: 'test', path: '/test', namespace: 'Test');
     $walker = new class ($stubModule) extends ModuleWalker
     {
-        public function __construct(private ModuleInfo $module) {}
+        public function __construct(private readonly ModuleInfo $module) {}
 
         public function walk(): array
         {
@@ -150,7 +150,7 @@ function makeIndexCacheWithConfigKey(
     };
     $configScanner = new class ($key) extends ConfigScanner
     {
-        public function __construct(private string $configKey) {}
+        public function __construct(private readonly string $configKey) {}
 
         public function scan(
             ModuleInfo $m,

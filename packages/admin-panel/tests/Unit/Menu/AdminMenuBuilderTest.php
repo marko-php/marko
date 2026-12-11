@@ -62,7 +62,7 @@ class StubMenuSection implements AdminSectionInterface
         private readonly string $label,
         private readonly string $icon = 'default',
         private readonly int $sortOrder = 0,
-        private array $menuItems = [],
+        private readonly array $menuItems = [],
     ) {}
 
     public function getId(): string
@@ -99,7 +99,7 @@ class StubMenuAdminUser implements AdminUserInterface
      */
     public function __construct(
         private readonly int $id = 1,
-        private array $permissionKeys = [],
+        private readonly array $permissionKeys = [],
         private bool $isSuperAdmin = false,
     ) {}
 

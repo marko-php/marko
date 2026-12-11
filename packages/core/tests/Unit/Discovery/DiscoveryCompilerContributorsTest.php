@@ -18,7 +18,7 @@ class CompilerTestGreeting
 class CompilerTestRoutesContributor implements DiscoveryCacheContributorInterface
 {
     public function __construct(
-        private CompilerTestGreeting $greeting,
+        private readonly CompilerTestGreeting $greeting,
     ) {}
 
     public function key(): string

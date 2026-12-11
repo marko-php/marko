@@ -12,7 +12,7 @@ function makeTemplateIndex(
     return new class ($entries) extends IndexCache
     {
         public function __construct(
-            private array $entries,
+            private readonly array $entries,
         ) {
             // Skip parent constructor
         }

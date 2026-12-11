@@ -22,9 +22,9 @@ function makeValidateIndexCache(
     return new class ($modules, $plugins, $preferences) extends IndexCache
     {
         public function __construct(
-            private array $stubbedModules,
-            private array $stubbedPlugins,
-            private array $stubbedPreferences,
+            private readonly array $stubbedModules,
+            private readonly array $stubbedPlugins,
+            private readonly array $stubbedPreferences,
         ) {
             // Skip parent constructor
         }

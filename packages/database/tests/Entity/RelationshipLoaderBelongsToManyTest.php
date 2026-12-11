@@ -201,7 +201,7 @@ function makeBtmFakeQueryBuilder(
     return new class ($rows) implements QueryBuilderInterface
     {
         public function __construct(
-            private array $rows,
+            private readonly array $rows,
         ) {}
 
         public function table(
@@ -512,7 +512,7 @@ function makeBtmMultiResponseFactory(
         private int $callCount = 0;
 
         public function __construct(
-            private array $responsesQueue,
+            private readonly array $responsesQueue,
         ) {}
 
         public function create(): QueryBuilderInterface
@@ -540,7 +540,7 @@ function makeBtmDataAndTrackingFactory(
         private int $callCount = 0;
 
         public function __construct(
-            private array $responsesQueue,
+            private readonly array $responsesQueue,
             private array &$queries,
         ) {}
 
@@ -555,7 +555,7 @@ function makeBtmDataAndTrackingFactory(
                 private string $currentTable = '';
 
                 public function __construct(
-                    private array $rows,
+                    private readonly array $rows,
                     private array &$queries,
                 ) {}
 
@@ -868,7 +868,7 @@ function makeBtmMetadataFactory(
     return new class ($metadataMap) extends EntityMetadataFactory
     {
         public function __construct(
-            private array $metadataMap,
+            private readonly array $metadataMap,
         ) {}
 
         public function parse(

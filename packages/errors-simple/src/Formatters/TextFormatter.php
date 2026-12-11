@@ -10,11 +10,11 @@ use Marko\ErrorsSimple\Environment;
 
 class TextFormatter
 {
-    private bool $colorsEnabled;
+    private readonly bool $colorsEnabled;
 
     public function __construct(
         private Environment $environment,
-        private CodeSnippetExtractor $codeSnippetExtractor,
+        private readonly CodeSnippetExtractor $codeSnippetExtractor,
         ?bool $colorsEnabled = null,
     ) {
         $this->colorsEnabled = $colorsEnabled ?? $this->detectAnsiSupport();

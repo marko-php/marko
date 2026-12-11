@@ -346,7 +346,7 @@ function makeNestedFakeQueryBuilder(
     return new class ($rows) implements QueryBuilderInterface
     {
         public function __construct(
-            private array $rows,
+            private readonly array $rows,
         ) {}
 
         public function table(
@@ -653,7 +653,7 @@ function makeNestedLoader(
     $metadataFactory = new class ($metadataMap) extends EntityMetadataFactory
     {
         public function __construct(
-            private array $metadataMap,
+            private readonly array $metadataMap,
         ) {}
 
         public function parse(
@@ -668,7 +668,7 @@ function makeNestedLoader(
         private int $callCount = 0;
 
         public function __construct(
-            private array $responseQueue,
+            private readonly array $responseQueue,
         ) {}
 
         public function create(): QueryBuilderInterface

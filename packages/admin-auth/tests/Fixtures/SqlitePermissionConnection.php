@@ -29,7 +29,7 @@ class SqlitePermissionConnection implements ConnectionInterface, TransactionInte
 
     public ?string $failOn = null;
 
-    private PDO $pdo;
+    private readonly PDO $pdo;
 
     private int $level = 0;
 

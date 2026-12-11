@@ -23,9 +23,9 @@ class RecordingConnection implements ConnectionInterface
      * @param Throwable|null $queryFailure Thrown by query() after it is recorded
      */
     public function __construct(
-        private string $driver = 'pgsql',
-        private array $rows = [],
-        private ?Throwable $queryFailure = null,
+        private readonly string $driver = 'pgsql',
+        private readonly array $rows = [],
+        private readonly ?Throwable $queryFailure = null,
     ) {}
 
     public function connect(): void {}

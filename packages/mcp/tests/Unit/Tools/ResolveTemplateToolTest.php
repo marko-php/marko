@@ -14,7 +14,7 @@ function makeFakeIndexCacheForTemplate(
     return new class ($templates) extends IndexCache
     {
         public function __construct(
-            private array $tpls,
+            private readonly array $tpls,
         ) {
             // Skip parent constructor
         }

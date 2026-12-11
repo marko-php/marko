@@ -18,9 +18,9 @@ function makeMcpStubCache(
     return new class ($modules, $commands, $routes) extends IndexCache
     {
         public function __construct(
-            private array $stubbedModules,
-            private array $stubbedCommands,
-            private array $stubbedRoutes,
+            private readonly array $stubbedModules,
+            private readonly array $stubbedCommands,
+            private readonly array $stubbedRoutes,
         ) {
             // Skip parent constructor — no dependencies needed
         }

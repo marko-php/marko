@@ -28,7 +28,7 @@ class MockPostgresListener implements PostgresListener, IteratorAggregate
     /** @param PostgresNotification[] $notifications */
     public function __construct(
         private string $channel,
-        private array $notifications = [],
+        private readonly array $notifications = [],
     ) {}
 
     public function getChannel(): string
@@ -62,7 +62,7 @@ class SubscriberStubPostgresConnection implements PostgresConnection
 
     /** @param PostgresNotification[] $notificationsToReturn */
     public function __construct(
-        private array $notificationsToReturn = [],
+        private readonly array $notificationsToReturn = [],
     ) {}
 
     public function listen(

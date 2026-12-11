@@ -23,7 +23,7 @@ class StreamingResponse extends AbstractStreamedResponse
     public function __construct(
         private SseStream $stream,
         int $statusCode = 200,
-        private ?SseConnectionLimiter $connectionLimiter = null,
+        private readonly ?SseConnectionLimiter $connectionLimiter = null,
     ) {
         parent::__construct(
             statusCode: $statusCode,

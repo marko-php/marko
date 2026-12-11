@@ -18,8 +18,8 @@ function makeFakeSearch(
     return new class ($results, $throwException) implements DocsSearchInterface
     {
         public function __construct(
-            private array $r,
-            private ?DocsException $e,
+            private readonly array $r,
+            private readonly ?DocsException $e,
         ) {}
 
         public function search(

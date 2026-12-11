@@ -15,7 +15,7 @@ use Closure;
  */
 class StreamedResponse extends AbstractStreamedResponse
 {
-    private Closure $callback;
+    private readonly Closure $callback;
 
     /**
      * @param callable(OutputStreamer): void $callback

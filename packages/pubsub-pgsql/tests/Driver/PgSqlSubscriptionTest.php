@@ -15,7 +15,7 @@ class SubscriptionMockPostgresListener implements PostgresListener, IteratorAggr
     /** @param PostgresNotification[] $notifications */
     public function __construct(
         private string $channel,
-        private array $notifications = [],
+        private readonly array $notifications = [],
     ) {}
 
     public function getChannel(): string

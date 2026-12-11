@@ -11,7 +11,7 @@ use PDO;
 class FtsIndexBuilder
 {
     public function __construct(
-        private MarkdownRepository $repository,
+        private readonly MarkdownRepository $repository,
     ) {}
 
     /** @throws DocsException */

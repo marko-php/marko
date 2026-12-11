@@ -14,7 +14,7 @@ use ReflectionClass;
 class EntityDiscovery
 {
     public function __construct(
-        private ClassFileParser $classFileParser,
+        private readonly ClassFileParser $classFileParser,
     ) {}
 
     /**

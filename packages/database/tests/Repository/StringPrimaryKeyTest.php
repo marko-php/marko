@@ -107,7 +107,7 @@ function makeStringPkConnection(
         private int $queryIndex = 0;
 
         public function __construct(
-            private array $queryResults,
+            private readonly array $queryResults,
             private array &$executedSql,
             private array &$executedBindings,
         ) {}
@@ -177,7 +177,7 @@ function makeStringPkQueryBuilder(
     return new class ($rows, $capturedWhereIn) implements QueryBuilderInterface
     {
         public function __construct(
-            private array $rows,
+            private readonly array $rows,
             private array &$capturedWhereIn,
         ) {}
 
@@ -489,7 +489,7 @@ function makeStringPkQueryBuilderFactory(
         private int $index = 0;
 
         public function __construct(
-            private array $rowSets,
+            private readonly array $rowSets,
             private array &$capturedWhereIn,
         ) {}
 

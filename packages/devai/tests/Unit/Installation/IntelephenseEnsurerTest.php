@@ -22,10 +22,10 @@ function makeIntelephenseRunner(
         public array $calls = [];
 
         public function __construct(
-            private bool $intelephenseOnPath,
-            private bool $npmOnPath,
-            private int $npmInstallExitCode,
-            private string $npmInstallStderr,
+            private readonly bool $intelephenseOnPath,
+            private readonly bool $npmOnPath,
+            private readonly int $npmInstallExitCode,
+            private readonly string $npmInstallStderr,
         ) {}
 
         public function run(

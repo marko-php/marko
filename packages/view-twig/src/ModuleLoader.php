@@ -19,7 +19,7 @@ use Twig\Source;
 class ModuleLoader implements LoaderInterface
 {
     public function __construct(
-        private TemplateResolverInterface $resolver,
+        private readonly TemplateResolverInterface $resolver,
     ) {}
 
     /**
