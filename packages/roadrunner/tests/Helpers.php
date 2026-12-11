@@ -39,7 +39,7 @@ function createModuleRepository(
 
         public function all(): array
         {
-            if ($this->onAll instanceof \Closure) {
+            if ($this->onAll instanceof Closure) {
                 ($this->onAll)();
             }
 

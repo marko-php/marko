@@ -453,7 +453,7 @@ class AttributeParser
             return $value->value;
         }
 
-        if ($value instanceof Node\Expr\ClassConstFetch) {
+        if ($value instanceof Expr\ClassConstFetch) {
             $class = $value->class;
             if ($class instanceof Node\Name) {
                 return $class->toString();
@@ -490,7 +490,7 @@ class AttributeParser
         array $args,
         string $namedKey,
         int $positionalIndex,
-    ): ?Node\Expr {
+    ): ?Expr {
         // Try named arg first
         foreach ($args as $arg) {
             if (

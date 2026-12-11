@@ -2459,7 +2459,7 @@ class RecordingResettable implements ResettableInterface
         $this->calls++;
 
         if (
-            $this->failure instanceof \Throwable
+            $this->failure instanceof Throwable
             && $this->calls >= $this->failFromCall
         ) {
             throw $this->failure;

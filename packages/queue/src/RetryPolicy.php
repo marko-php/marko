@@ -45,7 +45,7 @@ class RetryPolicy
         }
 
         if (
-            !$e instanceof \Throwable
+            !$e instanceof Throwable
             && $job->releaseDelay !== null
         ) {
             return RetryDecision::release($job->releaseDelay);
