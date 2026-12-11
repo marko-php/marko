@@ -651,14 +651,14 @@ class InterceptorClassGenerator
 
         if ($type instanceof ReflectionUnionType) {
             return implode('|', array_map(
-                fn ($t) => $this->renderType($t),
+                $this->renderType(...),
                 $type->getTypes(),
             ));
         }
 
         if ($type instanceof ReflectionIntersectionType) {
             return implode('&', array_map(
-                fn ($t) => $this->renderType($t),
+                $this->renderType(...),
                 $type->getTypes(),
             ));
         }
