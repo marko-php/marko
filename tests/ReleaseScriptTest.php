@@ -91,22 +91,24 @@ it('reads the version ID through the PHP_BIN override', function () use ($script
         ->and($contents)->toContain('"$PHP_BIN" -r \'echo PHP_VERSION;\'');
 });
 
-it('rejects PHP patch releases below 8.5.13 in the release script', function () use ($script): void {
+it('has no patch-level minimum now that the floor is 8.6.0', function () use ($script): void {
     $contents = file_get_contents($script);
-    $message = 'Error: PHP 8.5.13+ required (found ${PHP_VERSION}). Set PHP_BIN or install PHP 8.5.13 or later.';
 
-    expect($contents)->toContain('PHP_VERSION_ID')
-        ->and($contents)->toContain('80513')
+    expect($contents)->not->toContain('80513')
+        ->and($contents)->not->toContain('required (found ${PHP_VERSION}). Set PHP_BIN or install');
+});
+
+it('rejects interpreters outside the PHP 8.6 line with their own message', function () use ($script): void {
+    $contents = file_get_contents($script);
+    $message = 'Error: Releases are cut on PHP 8.6 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.6 binary.';
+
+    expect($contents)->toContain('PHP_VERSION_ID < 80600')
+        ->and($contents)->toContain('PHP_VERSION_ID >= 80700')
         ->and($contents)->toContain($message);
 });
 
-it('rejects interpreters outside the PHP 8.5 line with their own message', function () use ($script): void {
-    $contents = file_get_contents($script);
-    $message = 'Error: Releases are cut on PHP 8.5 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.5.13+ binary.';
-
-    expect($contents)->toContain('PHP_VERSION_ID < 80500')
-        ->and($contents)->toContain('PHP_VERSION_ID >= 80600')
-        ->and($contents)->toContain($message);
+it('no longer names PHP 8.5 anywhere in the release script', function () use ($script): void {
+    expect(file_get_contents($script))->not->toContain('8.5');
 });
 
 it('checks the PHP version before switching branches', function () use ($script): void {
@@ -127,7 +129,7 @@ it('derives repo from git remote for gh release create', function () use ($scrip
         ->and($contents)->toContain('--repo "$GH_REPO"');
 });
 
-it('creates bin/release.sh with version argument validation', function () use ($root, $script): void {
+it('creates bin/release.sh with version argument validation', function () use ($script): void {
     expect(file_exists($script))->toBeTrue('bin/release.sh does not exist')
         ->and(is_executable($script))->toBeTrue('bin/release.sh is not executable');
 

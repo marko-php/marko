@@ -58,7 +58,7 @@ return (new Config())
     ->setRules($rules)
     ->setFinder($finder)
     ->setRiskyAllowed(true)
-    // No php-cs-fixer release supports PHP 8.6 syntax yet. Marko code must parse on PHP 8.5, so no 8.6-only syntax can reach the fixer.
+    // Lets the fixer run on a PHP version newer than the newest one it declares support for.
     ->setUnsupportedPhpVersionAllowed(true)
     ->setCacheFile(__DIR__ . '/.php-cs-fixer.cache')
     ->registerCustomFixers([

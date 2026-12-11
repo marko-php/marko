@@ -4,7 +4,7 @@
 **Pest PHP 5** - Modern, expressive testing framework built on PHPUnit 13.
 
 ### Requirements
-- PHP 8.3+ (Marko requires PHP 8.5.13+)
+- PHP 8.3+ (Marko requires PHP 8.6.0+)
 - PHPUnit 13 (bundled with Pest 5)
 
 ### Installation
@@ -164,7 +164,7 @@ The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisorie
 
 The required checks on `develop` are `Tests`, `Lint` and `Static analysis`. Whether `Integration` becomes a required check is a maintainer decision, tracked in #226.
 
-The `Tests (PHP 8.6)` job runs `composer test` on PHP 8.6. It is not a required status check, but like `Integration` a red run blocks the merge. It installs with only the imagick platform requirement ignored (`--ignore-platform-req=ext-imagick`), because imagick segfaults on 8.6 and is disabled there. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
+The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit (`imagick-Imagick/imagick@<sha>` in the setup-php `extensions` list, with `IMAGICK_LINUX_LIBS: libmagickwand-dev`), because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Switch to the tagged release once it ships. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
 
 ### Adding a case
 
@@ -1044,7 +1044,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           coverage: xdebug
 
       - name: Install Dependencies

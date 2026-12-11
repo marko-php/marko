@@ -1,6 +1,6 @@
 # Marko Framework
 
-Marko is a modular PHP 8.5+ framework combining Magento's extensibility with Laravel's developer experience.
+Marko is a modular PHP 8.6+ framework combining Magento's extensibility with Laravel's developer experience.
 
 ## Core Principles
 

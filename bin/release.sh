@@ -20,17 +20,13 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
     exit 1
 fi
 
-# Find a PHP 8.5.13+ binary (8.5.13 fixes CVE-2026-115560, the Composer constraint is ^8.5.13)
+# Find a PHP 8.6 binary (the Composer constraint is ^8.6.0)
 PHP_BIN="${PHP_BIN:-php}"
 
 PHP_VERSION_ID=$("$PHP_BIN" -r 'echo PHP_VERSION_ID;')
 PHP_VERSION=$("$PHP_BIN" -r 'echo PHP_VERSION;')
-if (( PHP_VERSION_ID < 80500 || PHP_VERSION_ID >= 80600 )); then
-    echo "Error: Releases are cut on PHP 8.5 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.5.13+ binary."
-    exit 1
-fi
-if (( PHP_VERSION_ID < 80513 )); then
-    echo "Error: PHP 8.5.13+ required (found ${PHP_VERSION}). Set PHP_BIN or install PHP 8.5.13 or later."
+if (( PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700 )); then
+    echo "Error: Releases are cut on PHP 8.6 (found ${PHP_VERSION}). Set PHP_BIN to a PHP 8.6 binary."
     exit 1
 fi
 

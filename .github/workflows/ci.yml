@@ -34,10 +34,31 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets
+          tools: phpize, php-config
           coverage: none
           ini-values: memory_limit=2G
+
+      # No tagged imagick release compiles on PHP 8.6 (Imagick/imagick#804), so it is
+      # built from an upstream commit that does. Replace this step with `imagick` in the
+      # extensions list above once #804 ships.
+      - name: Build imagick
+        env:
+          IMAGICK_COMMIT: 6e058f221ce6e51173608b99da6e47e45b621934
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmagickwand-dev
+          git init --quiet "$RUNNER_TEMP/imagick"
+          cd "$RUNNER_TEMP/imagick"
+          git fetch --quiet --depth 1 https://github.com/Imagick/imagick.git "$IMAGICK_COMMIT"
+          git checkout --quiet FETCH_HEAD
+          phpize
+          ./configure
+          make -j"$(nproc)"
+          sudo make install
+          echo "extension=imagick.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/20-imagick.ini"
+          php --ri imagick
 
       - name: Install dependencies
         uses: ramsey/composer-install@v4
@@ -46,44 +67,6 @@ jobs:
       # runs `composer update`, and re-runs the whole suite in a subprocess. It verifies
       # install integrity rather than application behaviour, so it runs on the nightly
       # schedule below and is enforced again by bin/release.sh before any tag is cut.
-      - name: Run test suite
-        run: composer test
-
-  # Not a required status check, like Integration, but a red run blocks merging.
-  # It runs the suite on PHP 8.6; the required Tests job above stays on 8.5 and keeps its name.
-  test-php86:
-    name: Tests (PHP 8.6)
-    runs-on: ubuntu-latest
-    services:
-      # Redis integration suites (packages/cache-redis, packages/ratelimiter)
-      # skip without a server; this keeps them running on every build.
-      redis:
-        image: mirror.gcr.io/library/redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.6'
-          extensions: sockets, :imagick
-          coverage: none
-          ini-values: memory_limit=2G
-
-      # ext-imagick: imagick segfaults on PHP 8.6 and is disabled above; its tests skip.
-      - name: Install dependencies
-        uses: ramsey/composer-install@v4
-        with:
-          composer-options: --ignore-platform-req=ext-imagick
-
       - name: Run test suite
         run: composer test
 
@@ -97,12 +80,15 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets
           coverage: none
 
+      # This job runs no imagick test, so ext-imagick is not built here.
       - name: Install dependencies
         uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
 
       - name: PHP_CodeSniffer
         run: vendor/bin/phpcs --standard=phpcs.xml
@@ -128,13 +114,16 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets
           coverage: none
           ini-values: memory_limit=2G
 
+      # This job runs no imagick test, so ext-imagick is not built here.
       - name: Install dependencies
         uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
 
       - name: PHPStan
         run: composer phpstan
@@ -245,13 +234,16 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets, pdo_pgsql, pdo_mysql
           coverage: none
           ini-values: memory_limit=2G
 
+      # This job runs no imagick test, so ext-imagick is not built here.
       - name: Install dependencies
         uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
 
       # packages/roadrunner's end-to-end suite serves the fixture app through a
       # real `rr serve`. GITHUB_TOKEN keeps the release lookup out of the

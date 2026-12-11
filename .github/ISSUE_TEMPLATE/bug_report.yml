@@ -160,7 +160,7 @@ body:
     id: php_version
     attributes:
       label: PHP Version
-      placeholder: "e.g. 8.5.13"
+      placeholder: "e.g. 8.6.0"
     validations:
       required: true
 

@@ -4,7 +4,7 @@
     "type": "marko-module",
     "license": "MIT",
     "require": {
-        "php": "^8.5.13",
+        "php": "^8.6.0",
         "guzzlehttp/guzzle": "^8.6.4",
         "marko/config": "self.version",
         "marko/core": "self.version",

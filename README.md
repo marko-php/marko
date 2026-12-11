@@ -12,7 +12,7 @@ Override anything. Intercept any method. Extend any module — all without touch
 
 Documentation, guides, and tutorials at [marko.build/docs](https://marko.build/docs/).
 
-[![PHP 8.5.13+](https://img.shields.io/badge/PHP-8.5.13%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.5/en.php)
+[![PHP 8.6.0+](https://img.shields.io/badge/PHP-8.6.0%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.6/en.php)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8B931?style=flat-square)](LICENSE)
 [![Active Development](https://img.shields.io/badge/Status-Active%20Development-00C853?style=flat-square)](#status)
 [![Latest Version](https://img.shields.io/packagist/v/marko/core?style=flat-square)](https://packagist.org/packages/marko/core)
@@ -28,7 +28,7 @@ Marko bridges the gap.
 
 **Magento's deep extensibility + Laravel's developer experience + loud, helpful errors.**
 
-Marko is a modular PHP 8.5+ framework where everything is a module: your app code, third-party packages, …even the framework. All integration areas follow the same structure and rules. Later modules always win, so your app layer cleanly overrides vendor without patches, forks, or hacks.
+Marko is a modular PHP 8.6+ framework where everything is a module: your app code, third-party packages, …even the framework. All integration areas follow the same structure and rules. Later modules always win, so your app layer cleanly overrides vendor without patches, forks, or hacks.
 
 ### What makes Marko different
 
@@ -391,7 +391,7 @@ Marko ships as composable packages — require only what you need. Every package
 
 ## Requirements
 
-- PHP 8.5.13+
+- PHP 8.6.0+
 - Composer 2.x
 
 ## Status

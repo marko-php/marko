@@ -161,4 +161,4 @@ composer require marko/framework \
 
 ## Requirements
 
-- PHP 8.5.13 or higher
+- PHP 8.6.0 or higher

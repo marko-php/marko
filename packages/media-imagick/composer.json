@@ -6,7 +6,7 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require": {
-        "php": "^8.5.13",
+        "php": "^8.6.0",
         "marko/core": "self.version",
         "marko/media": "self.version",
         "ext-imagick": "*"

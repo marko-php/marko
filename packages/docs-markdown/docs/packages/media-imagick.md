@@ -19,6 +19,8 @@ composer require marko/media-imagick
 >
 > If the extension is absent, `ImagickImageProcessor` throws `ImagickProcessingException` on construction.
 
+> **PHP 8.6:** No tagged imagick release supports PHP 8.6 yet, so `pecl install imagick` fails there. Build the extension from the upstream `master` branch of [Imagick/imagick](https://github.com/Imagick/imagick) until a release is published (see [issue #804](https://github.com/Imagick/imagick/issues/804)).
+
 ## Configuration
 
 The package ships with a `config/media-imagick.php` file that controls which raster formats the processor accepts and the ImageMagick resource limits applied to every read:

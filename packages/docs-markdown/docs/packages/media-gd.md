@@ -121,7 +121,7 @@ Raise `memory_limit` alongside these if you need to process larger images. Both 
 
 ## Requirements
 
-- PHP 8.5.13+
+- PHP 8.6.0+
 - `ext-gd` (bundled with most PHP installations; enable via `php-gd` or `--with-gd`)
 
 If GD is unavailable, instantiating `GdImageProcessor` throws `GdProcessingException` with a message explaining how to enable the extension.

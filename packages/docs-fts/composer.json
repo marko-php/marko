@@ -4,7 +4,7 @@
     "license": "MIT",
     "type": "marko-module",
     "require": {
-        "php": "^8.5.13",
+        "php": "^8.6.0",
         "ext-pdo_sqlite": "*",
         "marko/cli": "self.version",
         "marko/core": "self.version",

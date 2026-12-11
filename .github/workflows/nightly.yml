@@ -37,10 +37,31 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets
+          tools: phpize, php-config
           coverage: none
           ini-values: memory_limit=2G
+
+      # No tagged imagick release compiles on PHP 8.6 (Imagick/imagick#804), so it is
+      # built from an upstream commit that does. Replace this step with `imagick` in the
+      # extensions list above once #804 ships.
+      - name: Build imagick
+        env:
+          IMAGICK_COMMIT: 6e058f221ce6e51173608b99da6e47e45b621934
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmagickwand-dev
+          git init --quiet "$RUNNER_TEMP/imagick"
+          cd "$RUNNER_TEMP/imagick"
+          git fetch --quiet --depth 1 https://github.com/Imagick/imagick.git "$IMAGICK_COMMIT"
+          git checkout --quiet FETCH_HEAD
+          phpize
+          ./configure
+          make -j"$(nproc)"
+          sudo make install
+          echo "extension=imagick.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/20-imagick.ini"
+          php --ri imagick
 
       - name: Install dependencies
         uses: ramsey/composer-install@v4
@@ -68,12 +89,15 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: sockets
           coverage: none
 
+      # This job runs no imagick test, so ext-imagick is not built here.
       - name: Install dependencies
         uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
 
       - name: Check advisories and major versions
         run: composer deps:check
