@@ -24,7 +24,7 @@ class Combined
                 $name,
                 array_filter(
                     $items,
-                    fn ($item) => $item->active
+                    fn ($item): bool => $item->active
                     && $item->visible,
                 ),
             )
@@ -32,7 +32,7 @@ class Combined
             $isNew = false;
         }
 
-        $visible = array_filter($items, fn ($item) => $item !== null
+        $visible = array_filter($items, fn ($item): bool => $item !== null
             && $item->visible, ARRAY_FILTER_USE_BOTH);
 
         $label = match (true) {
