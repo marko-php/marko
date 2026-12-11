@@ -171,7 +171,7 @@ CSS;
             } else {
                 $trailing = '';
                 while (
-                    strlen($part) > 0
+                    (string) $part !== ''
                     && in_array($part[-1], ['.', ',', ';', ':', '!', '?', ')', ']'], true)
                 ) {
                     $trailing = $part[-1] . $trailing;
@@ -343,7 +343,7 @@ HTML;
     private function formatPreviousException(
         ?Throwable $previous,
     ): string {
-        if (!$previous instanceof \Throwable) {
+        if (!$previous instanceof Throwable) {
             return '';
         }
 
