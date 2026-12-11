@@ -16,6 +16,8 @@ return RectorConfig::configure()
         __DIR__ . '/packages',
     ])
     ->withSkip([
+        // Dependencies installed inside a package (a local `composer install` there), never project code
+        __DIR__ . '/packages/*/vendor/*',
         // Deliberate syntax errors, also excluded in .php-cs-fixer.php
         __DIR__ . '/packages/config/tests/Unit/fixtures/syntax-error.php',
         __DIR__ . '/packages/codeindexer/tests/Fixtures/AttributeFixtures/src/Broken/SyntaxError.php',
