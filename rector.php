@@ -5,6 +5,10 @@ declare(strict_types=1);
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
+use Rector\CodeQuality\Rector\Class_\RemoveReadonlyPropertyVisibilityOnReadonlyClassRector;
+use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
+use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
+use Rector\Php83\Rector\Class_\ReadOnlyAnonymousClassRector;
 use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php80\Rector\Identical\StrEndsWithRector;
@@ -27,6 +31,10 @@ return RectorConfig::configure()
         ClassPropertyAssignToConstructorPromotionRector::class,
         StrStartsWithRector::class,
         StrEndsWithRector::class,
+        ReadOnlyPropertyRector::class,
+        ReadOnlyClassRector::class,
+        ReadOnlyAnonymousClassRector::class,
+        RemoveReadonlyPropertyVisibilityOnReadonlyClassRector::class,
         StrContainsRector::class,
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
