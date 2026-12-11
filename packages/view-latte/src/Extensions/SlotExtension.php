@@ -66,7 +66,8 @@ class SlotNode extends StatementNode
 
     public function &getIterator(): Generator
     {
-        false
-            && yield;
+        if (false) {
+            yield;
+        }
     }
 }
