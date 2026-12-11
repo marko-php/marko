@@ -188,6 +188,7 @@ function createTestFailedJobRepository(): FailedJobRepositoryInterface
 
 class FailingTestJob extends Job
 {
+    #[Override]
     public protected(set) ?int $maxAttempts = 2;
 
     public function handle(): void
@@ -2459,7 +2460,7 @@ class RecordingResettable implements ResettableInterface
         $this->calls++;
 
         if (
-            $this->failure instanceof \Throwable
+            $this->failure instanceof Throwable
             && $this->calls >= $this->failFromCall
         ) {
             throw $this->failure;

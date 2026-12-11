@@ -13,8 +13,10 @@ class JobStateTestJob extends Job
 
 class JobStateCustomLimitsJob extends Job
 {
+    #[Override]
     public protected(set) ?int $timeout = 120;
 
+    #[Override]
     public protected(set) ?int $maxExceptions = 1;
 
     public function handle(): void {}
