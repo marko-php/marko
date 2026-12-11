@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Pagination\Config\PaginationConfig;
+use Marko\Pagination\Exceptions\PaginationException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 it('uses FakeConfigRepository in PaginationConfigTest', function (): void {
@@ -76,3 +77,20 @@ it('provides default config file with per_page and max_per_page', function (): v
         ->and($configFile['per_page'])->toBe(15)
         ->and($configFile['max_per_page'])->toBe(100);
 });
+
+it('throws PaginationException for a max_per_page below one', function (int $maxPerPage, string $method): void {
+    $config = new PaginationConfig(new FakeConfigRepository([
+        'pagination.per_page' => 15,
+        'pagination.max_per_page' => $maxPerPage,
+    ]));
+
+    match ($method) {
+        'maxPerPage' => $config->maxPerPage(),
+        'clampPerPage' => $config->clampPerPage(10),
+    };
+})->with([
+    'maxPerPage with 0' => [0, 'maxPerPage'],
+    'maxPerPage with -5' => [-5, 'maxPerPage'],
+    'clampPerPage with 0' => [0, 'clampPerPage'],
+    'clampPerPage with -5' => [-5, 'clampPerPage'],
+])->throws(PaginationException::class);

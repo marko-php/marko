@@ -105,7 +105,7 @@ class ProcessManager
                 return false;
             }
 
-            if ($this->accepts($host, $port, min(0.1, max(0.01, $deadline - microtime(true))))) {
+            if ($this->accepts($host, $port, clamp($deadline - microtime(true), 0.01, 0.1))) {
                 return true;
             }
 

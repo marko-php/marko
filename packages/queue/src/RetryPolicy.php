@@ -150,6 +150,6 @@ class RetryPolicy
             return $backoff;
         }
 
-        return $backoff[min(max($job->attempts, 1), count($backoff)) - 1];
+        return $backoff[clamp($job->attempts, 1, count($backoff)) - 1];
     }
 }

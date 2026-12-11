@@ -91,4 +91,14 @@ class SearchException extends MarkoException
             suggestion: "Use 'asc' or 'desc' for sort direction",
         );
     }
+
+    public static function invalidMaxPerPage(
+        int $value,
+    ): self {
+        return new self(
+            message: "search.max_per_page must be a positive integer, got $value",
+            context: 'While reading search.max_per_page from the search config',
+            suggestion: 'Set max_per_page to 1 or more in config/search.php',
+        );
+    }
 }
