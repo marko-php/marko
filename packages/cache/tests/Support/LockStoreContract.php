@@ -37,7 +37,10 @@ class LockStoreContract
             });
 
             afterEach(function (): void {
-                if (isset($this->lockHarness)) {
+                if (
+                    property_exists($this, 'lockHarness')
+                    && $this->lockHarness !== null
+                ) {
                     $this->lockHarness->cleanUp();
                 }
             });
