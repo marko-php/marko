@@ -791,9 +791,7 @@ readonly class S3Filesystem implements FilesystemInterface
     ): bool {
         $code = $e->getAwsErrorCode();
 
-        return $code === 'NoSuchKey'
-            || $code === 'NotFound'
-            || $code === '404'
+        return in_array($code, ['NoSuchKey', 'NotFound', '404'], true)
             || $e->getStatusCode() === 404;
     }
 

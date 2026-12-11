@@ -185,9 +185,7 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         }
 
         if (
-            $severity === Severity::Deprecated
-            || $severity === Severity::Notice
-            || $severity === Severity::Warning
+            in_array($severity, [Severity::Deprecated, Severity::Notice, Severity::Warning], true)
         ) {
             $report = ErrorReport::fromThrowable($exception, $severity, $this->clock->now());
             $this->handleNonFatal($report);

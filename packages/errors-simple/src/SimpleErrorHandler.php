@@ -180,9 +180,7 @@ class SimpleErrorHandler implements ErrorHandlerInterface
         // Non-fatal errors (deprecations, notices, warnings) are reported loudly
         // but don't clear output buffers or replace the in-progress response.
         if (
-            $severity === Severity::Deprecated
-            || $severity === Severity::Notice
-            || $severity === Severity::Warning
+            in_array($severity, [Severity::Deprecated, Severity::Notice, Severity::Warning], true)
         ) {
             $report = ErrorReport::fromThrowable($exception, $severity, $this->clock->now());
             $this->handleNonFatal($report);
