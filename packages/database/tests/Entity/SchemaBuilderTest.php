@@ -202,13 +202,13 @@ it('builds ForeignKey objects from column references', function (): void {
 it('canonicalizes the int, bool and string type synonyms', function (): void {
     $entity = new #[Table('synonyms')] class () extends Entity
     {
-        #[Column(type: 'int', primaryKey: true, autoIncrement: true)]
+        #[Column(primaryKey: true, autoIncrement: true, type: 'int')]
         public int $id;
 
         #[Column(type: 'BOOL')]
         public bool $active;
 
-        #[Column(type: 'string', length: 100)]
+        #[Column(length: 100, type: 'string')]
         public string $name;
     };
 

@@ -99,7 +99,7 @@ class CastThing extends Entity
     #[Cast(MutableBoxCast::class)]
     public ?MutableBox $box = null;
 
-    #[Column(type: 'varchar', name: 'loose_box')]
+    #[Column(name: 'loose_box', type: 'varchar')]
     #[Cast(CaseInsensitiveBoxCast::class)]
     public ?MutableBox $looseBox = null;
 
@@ -141,7 +141,7 @@ class BadCastEntity extends Entity
 #[Table(extends: CastThing::class)]
 class CastThingExtension extends Entity
 {
-    #[Column(type: 'varchar', name: 'ext_price')]
+    #[Column(name: 'ext_price', type: 'varchar')]
     #[Cast(MoneyCast::class)]
     public ?Money $extPrice = null;
 }

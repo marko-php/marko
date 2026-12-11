@@ -315,7 +315,7 @@ describe('PostgreSQL primary key columns added to existing tables', function ():
             );
             $keyedTokens = pgsqlSettleSchema(new #[Table('settle_tokens')] class () extends Entity
             {
-                #[Column(type: 'uuid', primaryKey: true, default: 'gen_random_uuid()')]
+                #[Column(primaryKey: true, type: 'uuid', default: 'gen_random_uuid()')]
                 public string $id;
 
                 #[Column(type: 'uuid')]
@@ -337,7 +337,7 @@ describe('PostgreSQL primary key columns added to existing tables', function ():
             $this->connection->execute('CREATE TABLE settle_tokens (owner_id UUID NOT NULL)');
             $keyedTokens = pgsqlSettleSchema(new #[Table('settle_tokens')] class () extends Entity
             {
-                #[Column(type: 'uuid', primaryKey: true)]
+                #[Column(primaryKey: true, type: 'uuid')]
                 public string $id;
 
                 #[Column(type: 'uuid')]
@@ -358,7 +358,7 @@ describe('PostgreSQL primary key columns added to existing tables', function ():
             $originalTable = $this->introspector->getTable('settle_pivots');
             $codedPivots = pgsqlSettleSchema(new #[Table('settle_pivots')] class () extends Entity
             {
-                #[Column(length: 20, primaryKey: true)]
+                #[Column(primaryKey: true, length: 20)]
                 public string $code;
 
                 #[Column]
@@ -382,7 +382,7 @@ describe('PostgreSQL primary key columns added to existing tables', function ():
             #[Column(primaryKey: true, autoIncrement: true)]
             public int $id;
 
-            #[Column(length: 20, primaryKey: true)]
+            #[Column(primaryKey: true, length: 20)]
             public string $tenant;
 
             #[Column(length: 191)]

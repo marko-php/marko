@@ -11,12 +11,12 @@ use ReflectionClass;
 
 #[Table('order_items')]
 #[ForeignKey(
-    name: 'fk_order_product',
     columns: ['order_id', 'product_id'],
     references: 'order_products',
     referencedColumns: ['order_id', 'product_id'],
     onDelete: 'CASCADE',
     onUpdate: 'CASCADE',
+    name: 'fk_order_product',
 )]
 class CompositeForeignKeyTestEntity extends Entity
 {

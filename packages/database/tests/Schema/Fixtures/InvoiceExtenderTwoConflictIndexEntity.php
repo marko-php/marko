@@ -11,7 +11,7 @@ use Marko\Database\Entity\Entity;
 
 // Intentionally uses the same index name as InvoiceExtenderOneIndexEntity
 #[Table(extends: InvoiceEntity::class)]
-#[Index(name: 'idx_invoices_ref', columns: ['notes'])]
+#[Index(columns: ['notes'], name: 'idx_invoices_ref')]
 class InvoiceExtenderTwoConflictIndexEntity extends Entity
 {
     /** @noinspection PhpUnused - Entity property for structural definition */

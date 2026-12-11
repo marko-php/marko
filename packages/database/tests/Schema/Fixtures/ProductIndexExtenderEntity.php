@@ -10,7 +10,7 @@ use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 
 #[Table(extends: ProductEntity::class)]
-#[Index(name: 'idx_products_sku', columns: ['sku'])]
+#[Index(columns: ['sku'], name: 'idx_products_sku')]
 class ProductIndexExtenderEntity extends Entity
 {
     /** @noinspection PhpUnused - Entity property for structural definition */

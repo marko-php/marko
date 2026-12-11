@@ -182,7 +182,7 @@ describe('MySQL schema diffs that settle', function (): void {
     it('diffs a uuid primary key with and without a UUID() default as empty after creation', function (): void {
         $entityTable = mysqlSettleSchema(new #[Table('settle_tokens')] class () extends Entity
         {
-            #[Column(type: 'uuid', primaryKey: true, default: 'UUID()')]
+            #[Column(primaryKey: true, type: 'uuid', default: 'UUID()')]
             public string $id;
 
             #[Column(type: 'uuid')]
@@ -389,7 +389,7 @@ describe('MySQL primary key columns added to existing tables', function (): void
             $original = ($this->showCreate)('settle_tokens');
             $keyedTokens = mysqlSettleSchema(new #[Table('settle_tokens')] class () extends Entity
             {
-                #[Column(type: 'uuid', primaryKey: true, default: 'UUID()')]
+                #[Column(primaryKey: true, type: 'uuid', default: 'UUID()')]
                 public string $id;
 
                 #[Column(type: 'uuid')]
@@ -426,7 +426,7 @@ describe('MySQL primary key columns added to existing tables', function (): void
             $this->connection->execute('CREATE TABLE settle_tokens (owner_id CHAR(36) NOT NULL)');
             $keyedTokens = mysqlSettleSchema(new #[Table('settle_tokens')] class () extends Entity
             {
-                #[Column(type: 'uuid', primaryKey: true)]
+                #[Column(primaryKey: true, type: 'uuid')]
                 public string $id;
 
                 #[Column(type: 'uuid')]
@@ -451,7 +451,7 @@ describe('MySQL primary key columns added to existing tables', function (): void
             $original = ($this->showCreate)('settle_pivots');
             $codedPivots = mysqlSettleSchema(new #[Table('settle_pivots')] class () extends Entity
             {
-                #[Column(length: 20, primaryKey: true)]
+                #[Column(primaryKey: true, length: 20)]
                 public string $code;
 
                 #[Column]
@@ -475,7 +475,7 @@ describe('MySQL primary key columns added to existing tables', function (): void
             #[Column(primaryKey: true, autoIncrement: true)]
             public int $id;
 
-            #[Column(length: 20, primaryKey: true)]
+            #[Column(primaryKey: true, length: 20)]
             public string $tenant;
 
             #[Column(length: 191)]

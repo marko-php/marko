@@ -279,7 +279,7 @@ class InvoiceAuditPlugin
 class InvoiceNotifyPlugin
 {
     /** @noinspection PhpUnused */
-    #[After(method: 'create', sortOrder: 3)]
+    #[After(sortOrder: 3, method: 'create')]
     public function notifyCreate(): void {}
 }
 

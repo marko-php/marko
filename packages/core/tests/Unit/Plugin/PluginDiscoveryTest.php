@@ -329,7 +329,7 @@ class ExplicitMethodTargetService
 class ExplicitBeforePlugin
 {
     /** @noinspection PhpUnused */
-    #[Before(method: 'save', sortOrder: 3)]
+    #[Before(sortOrder: 3, method: 'save')]
     public function validateInput(): void {}
 }
 
@@ -337,7 +337,7 @@ class ExplicitBeforePlugin
 class ExplicitAfterPlugin
 {
     /** @noinspection PhpUnused */
-    #[After(method: 'delete', sortOrder: 7)]
+    #[After(sortOrder: 7, method: 'delete')]
     public function auditDelete(): void {}
 }
 
@@ -370,7 +370,7 @@ class MappingTargetService
 class MappingPlugin
 {
     /** @noinspection PhpUnused */
-    #[Before(method: 'process', sortOrder: 1)]
+    #[Before(sortOrder: 1, method: 'process')]
     public function validateProcess(): void {}
 }
 
@@ -400,7 +400,7 @@ class MixedPlugin
     public function run(): void {}
 
     /** @noinspection PhpUnused */
-    #[After(method: 'stop', sortOrder: 15)]
+    #[After(sortOrder: 15, method: 'stop')]
     public function logStop(): void {}
 }
 
