@@ -351,13 +351,7 @@ class AccessGate
     ): bool {
         $normalized = $this->normalize($ip);
 
-        foreach ($addresses as $address) {
-            if ($this->normalize($address) === $normalized) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($addresses, fn ($address) => $this->normalize($address) === $normalized);
     }
 
     private function normalize(
