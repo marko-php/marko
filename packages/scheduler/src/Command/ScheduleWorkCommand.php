@@ -118,8 +118,8 @@ class ScheduleWorkCommand implements CommandInterface
         }
 
         $previous = pcntl_async_signals(true);
-        pcntl_signal(SIGINT, fn () => $this->stop());
-        pcntl_signal(SIGTERM, fn () => $this->stop());
+        pcntl_signal(SIGINT, $this->stop(...));
+        pcntl_signal(SIGTERM, $this->stop(...));
 
         return $previous;
     }

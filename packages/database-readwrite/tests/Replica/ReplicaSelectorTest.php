@@ -40,7 +40,7 @@ describe('RandomReplicaSelector', function (): void {
     });
 
     it('always returns a replica from the provided list in RandomReplicaSelector', function (): void {
-        $replicas = array_map(fn () => createFakeConnection(), range(1, 5));
+        $replicas = array_map(createFakeConnection(...), range(1, 5));
         $selector = new RandomReplicaSelector();
 
         foreach (range(1, 100) as $_) {
