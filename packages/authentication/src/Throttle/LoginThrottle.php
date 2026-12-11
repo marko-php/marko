@@ -140,7 +140,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $keys = [];
 
         // The credential key that was used, and the user key when the credentials resolved to a user
-        $subjects = !$user instanceof AuthenticatableInterface ? [null] : [null, $user];
+        $subjects = $user instanceof AuthenticatableInterface ? [null, $user] : [null];
 
         foreach ($subjects as $subject) {
             foreach (['failures', 'lockouts', 'lockout'] as $suffix) {
@@ -184,9 +184,9 @@ readonly class LoginThrottle implements LoginThrottleInterface
         string $suffix,
         ?AuthenticatableInterface $user = null,
     ): string {
-        $subject = !$user instanceof AuthenticatableInterface
-            ? [$this->identifier($credentials)]
-            : ['user', (string) $user->getAuthIdentifier()];
+        $subject = $user instanceof AuthenticatableInterface
+            ? ['user', (string) $user->getAuthIdentifier()]
+            : [$this->identifier($credentials)];
         $identity = implode("\0", [$guard, ...$subject, $this->client()]);
 
         return self::KEY_PREFIX . hash('xxh128', $identity) . '.' . $suffix;

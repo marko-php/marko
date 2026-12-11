@@ -24,7 +24,7 @@ class RecordingLoginThrottle implements LoginThrottleInterface
         array $credentials,
         ?AuthenticatableInterface $user = null,
     ): void {
-        $this->calls[] = !$user instanceof AuthenticatableInterface ? "check:$guard" : "check-user:$guard";
+        $this->calls[] = $user instanceof AuthenticatableInterface ? "check-user:$guard" : "check:$guard";
 
         if ($this->lockedOut) {
             throw TooManyLoginAttemptsException::lockedOut($guard, 30);
