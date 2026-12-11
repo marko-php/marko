@@ -54,16 +54,16 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder1), name: 'third', order: 30),
-            new SeederDefinition(seederClass: get_class($seeder2), name: 'first', order: 10),
-            new SeederDefinition(seederClass: get_class($seeder3), name: 'second', order: 20),
+            new SeederDefinition(seederClass: $seeder1::class, name: 'third', order: 30),
+            new SeederDefinition(seederClass: $seeder2::class, name: 'first', order: 10),
+            new SeederDefinition(seederClass: $seeder3::class, name: 'second', order: 20),
         ];
 
         $runner = new SeederRunner(
             seeders: [
-                get_class($seeder1) => $seeder1,
-                get_class($seeder2) => $seeder2,
-                get_class($seeder3) => $seeder3,
+                $seeder1::class => $seeder1,
+                $seeder2::class => $seeder2,
+                $seeder3::class => $seeder3,
             ],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
         );
@@ -90,11 +90,11 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(seederClass: $seeder::class, name: 'test', order: 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
+            seeders: [$seeder::class => $seeder],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
         );
 
@@ -113,11 +113,11 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(seederClass: $seeder::class, name: 'test', order: 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
+            seeders: [$seeder::class => $seeder],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'production']),
         );
 
@@ -156,14 +156,14 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($userSeeder), name: 'users', order: 0),
-            new SeederDefinition(seederClass: get_class($postSeeder), name: 'posts', order: 10),
+            new SeederDefinition(seederClass: $userSeeder::class, name: 'users', order: 0),
+            new SeederDefinition(seederClass: $postSeeder::class, name: 'posts', order: 10),
         ];
 
         $runner = new SeederRunner(
             seeders: [
-                get_class($userSeeder) => $userSeeder,
-                get_class($postSeeder) => $postSeeder,
+                $userSeeder::class => $userSeeder,
+                $postSeeder::class => $postSeeder,
             ],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
         );
@@ -256,11 +256,11 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(seederClass: $seeder::class, name: 'test', order: 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
+            seeders: [$seeder::class => $seeder],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
             transaction: $transaction,
         );
@@ -331,11 +331,11 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(seederClass: $seeder::class, name: 'test', order: 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
+            seeders: [$seeder::class => $seeder],
             appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
             transaction: $transaction,
         );
@@ -371,10 +371,10 @@ function createPolicyRunner(
 
     return [
         'runner' => new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
+            seeders: [$seeder::class => $seeder],
             appEnvironment: new AppEnvironment(['APP_ENV' => $environment]),
         ),
-        'definitions' => [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 0)],
+        'definitions' => [new SeederDefinition(seederClass: $seeder::class, name: 'users', order: 0)],
         'ran' => $ran,
     ];
 }

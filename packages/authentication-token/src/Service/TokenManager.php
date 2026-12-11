@@ -78,7 +78,7 @@ readonly class TokenManager
         }
 
         $token = new PersonalAccessToken();
-        $token->tokenableType = get_class($user);
+        $token->tokenableType = $user::class;
         $token->tokenableId = $user->getAuthIdentifier();
         $token->name = $name;
         $token->tokenHash = hash('sha256', $rawToken);
@@ -142,7 +142,7 @@ readonly class TokenManager
         AuthenticatableInterface $user,
     ): void {
         $this->repository->revokeAllForUser(
-            get_class($user),
+            $user::class,
             $user->getAuthIdentifier(),
         );
 
