@@ -82,10 +82,7 @@ class ReadWriteConnection implements
 
             try {
                 return $replica->query($sql, $bindings);
-            } catch (PDOException $e) {
-                $failures[] = $e->getMessage();
-                $remaining = array_values(array_filter($remaining, fn ($r) => $r !== $replica));
-            } catch (MarkoException $e) {
+            } catch (PDOException|MarkoException $e) {
                 $failures[] = $e->getMessage();
                 $remaining = array_values(array_filter($remaining, fn ($r) => $r !== $replica));
             }
