@@ -48,7 +48,6 @@ HTML;
     ): string {
         $exceptionClass = $this->escape($report->throwable::class);
         $message = $this->formatInlineCode($this->escape($report->message));
-        $file = $this->escape($report->file);
         $line = $report->line;
         $stackTraceHtml = $this->formatStackTrace($report->trace);
         $codeSnippetHtml = $this->formatCodeSnippet($report->file, $line);
