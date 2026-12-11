@@ -32,7 +32,7 @@ class TestPostPolicy
         ?AuthorizableInterface $user,
         TestPost $post,
     ): bool {
-        return $user !== null
+        return $user instanceof AuthorizableInterface
             && $user->getAuthIdentifier() === $post->authorId;
     }
 

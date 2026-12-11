@@ -38,7 +38,7 @@ class SharedAmphpRedisSubscriber implements AmphpRedisSubscriberInterface
 
     private function subscriber(): AmphpRedisSubscriberInterface
     {
-        if ($this->subscriber === null) {
+        if (!$this->subscriber instanceof AmphpRedisSubscriberInterface) {
             $this->subscriber = ($this->factory)();
         }
 

@@ -74,7 +74,7 @@ class LimitsRecordingQueue implements QueueInterface
         ?string $queue = null,
         bool $block = false,
     ): ?JobInterface {
-        if ($this->popError !== null) {
+        if ($this->popError instanceof \Throwable) {
             throw $this->popError;
         }
 
@@ -134,7 +134,7 @@ class LimitsCallbackJob extends Job implements FailableJobInterface
 
     public function handle(): void
     {
-        if ($this->during !== null) {
+        if ($this->during instanceof \Closure) {
             ($this->during)();
         }
     }
@@ -179,7 +179,7 @@ class LimitsTestWorker extends Worker
     ): void {
         $this->pauses++;
 
-        if ($this->onPause === null) {
+        if (!$this->onPause instanceof \Closure) {
             $this->stop();
 
             return;

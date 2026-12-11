@@ -56,7 +56,7 @@ class RouteMatcher implements RouteMatcherInterface
 
         $allowed = array_values(array_filter(
             $this->routes->methods(),
-            fn (string $method): bool => $this->matchMethod($method, $normalizedPath) !== null,
+            fn (string $method): bool => $this->matchMethod($method, $normalizedPath) instanceof MatchedRoute,
         ));
 
         if ($allowed === []) {
@@ -78,7 +78,7 @@ class RouteMatcher implements RouteMatcherInterface
     ): ?MatchedRoute {
         $static = $this->routes->staticRoute($method, $normalizedPath);
 
-        if ($static !== null) {
+        if ($static instanceof RouteDefinition) {
             return new MatchedRoute(route: $static);
         }
 

@@ -68,7 +68,7 @@ class TransactionalConnectionFake implements ConnectionInterface, TransactionInt
             throw $e;
         }
 
-        if ($this->commitFailure !== null) {
+        if ($this->commitFailure instanceof Throwable) {
             $this->transactions[] = $this->open;
             $this->open = null;
 

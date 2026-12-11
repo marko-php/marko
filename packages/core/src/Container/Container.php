@@ -243,7 +243,7 @@ class Container implements ContainerInterface
     ): array {
         $arguments = $this->arguments[$class] ?? [];
 
-        if ($this->preferenceRegistry === null) {
+        if (!$this->preferenceRegistry instanceof PreferenceRegistry) {
             return $arguments;
         }
 
@@ -294,7 +294,7 @@ class Container implements ContainerInterface
         $originalId = $id;
 
         // Check if there's a preference for this class (class → class replacement)
-        if ($this->preferenceRegistry !== null) {
+        if ($this->preferenceRegistry instanceof PreferenceRegistry) {
             $preference = $this->preferenceRegistry->getPreference($id);
             if ($preference !== null) {
                 $id = $preference;
@@ -313,7 +313,7 @@ class Container implements ContainerInterface
 
                 $instance = $binding($this);
 
-                if ($this->pluginInterceptor !== null) {
+                if ($this->pluginInterceptor instanceof PluginInterceptor) {
                     $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
                 }
 
@@ -434,7 +434,7 @@ class Container implements ContainerInterface
             }
         }
 
-        if ($this->pluginInterceptor !== null) {
+        if ($this->pluginInterceptor instanceof PluginInterceptor) {
             $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
         }
 

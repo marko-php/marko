@@ -34,6 +34,6 @@ class FakeRouteMatcher implements RouteMatcherInterface
     ): ?MatchedRoute {
         $this->matchCount++;
 
-        return $this->onMatch !== null ? ($this->onMatch)($method, $path) : null;
+        return $this->onMatch instanceof Closure ? ($this->onMatch)($method, $path) : null;
     }
 }

@@ -75,7 +75,7 @@ readonly class NotificationSender implements NotificationSenderInterface
         NotifiableInterface|array $notifiables,
         NotificationInterface $notification,
     ): void {
-        if ($this->queue === null) {
+        if (!$this->queue instanceof QueueInterface) {
             throw NotificationException::noQueueAvailable();
         }
 

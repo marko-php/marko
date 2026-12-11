@@ -36,7 +36,7 @@ class ArticlePolicy
         ?AuthorizableInterface $user,
         Article $article,
     ): bool {
-        return $user !== null
+        return $user instanceof AuthorizableInterface
             && $user->getAuthIdentifier() === $article->authorId;
     }
 

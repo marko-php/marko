@@ -41,7 +41,7 @@ function pusherAuthController(
             }
 
             return $channelName === 'foobar'
-                && $user !== null;
+                && $user instanceof AuthenticatableInterface;
         }
 
         public function authorizePresence(
@@ -54,7 +54,7 @@ function pusherAuthController(
 
             return match (true) {
                 $channelName === 'foobar'
-                    && $user !== null => new PresenceMember(10, ['name' => 'Mr. Channels']),
+                    && $user instanceof AuthenticatableInterface => new PresenceMember(10, ['name' => 'Mr. Channels']),
                 $channelName === 'bare' => new PresenceMember('7'),
                 default => null,
             };

@@ -44,14 +44,14 @@ class AsyncObserverJob extends Job implements ContainerAwareJobInterface
      */
     public function handle(): void
     {
-        if ($this->container === null) {
+        if (!$this->container instanceof ContainerInterface) {
             throw new RuntimeException(
                 'AsyncObserverJob::handle() was called without a container. '
                 . 'Call setContainer() before handle() to provide the DI container for observer resolution.',
             );
         }
 
-        $rawEventData = $this->jobEnvelope !== null
+        $rawEventData = $this->jobEnvelope instanceof JobEnvelope
             ? $this->jobEnvelope->verifyAndUnwrap($this->eventData)
             : $this->eventData;
 

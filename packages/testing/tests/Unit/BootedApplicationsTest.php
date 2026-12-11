@@ -32,7 +32,7 @@ function recordingApplication(
         {
             $this->log[] = $this->name;
 
-            if ($this->throws !== null) {
+            if ($this->throws instanceof Throwable) {
                 throw $this->throws;
             }
         }

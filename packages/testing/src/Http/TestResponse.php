@@ -292,7 +292,7 @@ class TestResponse
     ): static {
         $cookie = $this->findCookie($name);
 
-        if ($cookie === null) {
+        if (!$cookie instanceof Cookie) {
             $this->fail("Expected the response to set cookie [$name] but it did not.");
         }
 
@@ -312,7 +312,7 @@ class TestResponse
     public function assertCookieMissing(
         string $name,
     ): static {
-        if ($this->findCookie($name) !== null) {
+        if ($this->findCookie($name) instanceof Cookie) {
             $this->fail("Expected the response not to set cookie [$name] but it did.");
         }
 
@@ -854,7 +854,7 @@ class TestResponse
      */
     private function latestSessionProbe(): SessionProbe
     {
-        if ($this->sessionProbe === null) {
+        if (!$this->sessionProbe instanceof SessionProbe) {
             throw TestClientException::responseWithoutClient();
         }
 

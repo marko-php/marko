@@ -86,7 +86,7 @@ readonly class HttpExceptionResponderDiscovery
             foreach ($this->classFileParser->extractClassNames($filePath) as $className) {
                 $definition = $this->definitionFor($filePath, $className);
 
-                if ($definition !== null) {
+                if ($definition instanceof HttpExceptionResponderDefinition) {
                     $definitions[] = $definition;
                 }
             }

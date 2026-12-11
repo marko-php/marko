@@ -30,7 +30,7 @@ class ScheduleWorkRecordingResettable implements ResettableInterface
     {
         $this->events[] = 'reset';
 
-        if ($this->failure !== null) {
+        if ($this->failure instanceof Throwable) {
             throw $this->failure;
         }
     }

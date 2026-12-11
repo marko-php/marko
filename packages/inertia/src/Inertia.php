@@ -166,7 +166,7 @@ class Inertia implements ResettableInterface
     private function errors(): array|stdClass
     {
         if (
-            $this->formState === null
+            !$this->formState instanceof FlashedFormStateInterface
             || !$this->formState->hasErrors()
         ) {
             return new stdClass();

@@ -44,7 +44,7 @@ class CastResolver
             throw EntityException::castClassInvalid($castClass, "Resolving cast '$castClass'");
         }
 
-        $cast = $this->container !== null
+        $cast = $this->container instanceof ContainerInterface
             ? $this->resolveFromContainer($castClass)
             : $this->instantiate($castClass);
 

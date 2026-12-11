@@ -129,7 +129,7 @@ class FtsSearch implements DocsSearchInterface
     /** @throws DocsException */
     private function pdo(): PDO
     {
-        if ($this->pdo !== null) {
+        if ($this->pdo instanceof PDO) {
             return $this->pdo;
         }
 

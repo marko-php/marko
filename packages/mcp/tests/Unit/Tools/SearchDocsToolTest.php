@@ -25,7 +25,7 @@ function makeFakeSearch(
         public function search(
             DocsQuery $q,
         ): array {
-            if ($this->e) {
+            if ($this->e instanceof DocsException) {
                 throw $this->e;
             }
 

@@ -23,7 +23,7 @@ function userProviderResolver(
 ): UserProviderResolver {
     $container = new Container();
 
-    if ($boundProvider !== null) {
+    if ($boundProvider instanceof UserProviderInterface) {
         $container->instance(UserProviderInterface::class, $boundProvider);
     }
 

@@ -101,7 +101,7 @@ class NotStoredRecordingQueue implements QueueInterface
         ?string $queue = null,
         bool $block = false,
     ): ?JobInterface {
-        if ($this->popError !== null) {
+        if ($this->popError instanceof Throwable) {
             $this->log[] = 'pop:error';
 
             throw $this->popError;
@@ -158,7 +158,7 @@ class NotStoredFailingJob extends Job implements FailableJobInterface
 
     public function handle(): void
     {
-        if ($this->during !== null) {
+        if ($this->during instanceof Closure) {
             ($this->during)();
         }
 

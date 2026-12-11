@@ -193,7 +193,7 @@ readonly class DatabaseQueue implements QueueInterface
 
             $failure = $this->retryPolicy->limitReachedOnReservation($job);
 
-            if ($failure === null) {
+            if (!$failure instanceof QueueException) {
                 return $job;
             }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Queue\Redis;
 
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
+use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailedJobHandlerInterface;
 use Marko\Queue\JobEnvelope;
@@ -111,7 +112,7 @@ class RedisQueue implements QueueInterface
 
             $failure = $this->retryPolicy->limitReachedOnReservation($job);
 
-            if ($failure === null) {
+            if (!$failure instanceof QueueException) {
                 return $job;
             }
 

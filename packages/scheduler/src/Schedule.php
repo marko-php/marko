@@ -6,6 +6,7 @@ namespace Marko\Scheduler;
 
 use Closure;
 use DateTimeInterface;
+use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Command\CommandRegistry;
 use Marko\Core\Command\Input;
 use Marko\Scheduler\Exceptions\SchedulerException;
@@ -41,7 +42,7 @@ class Schedule
     ): ScheduledTask {
         $definition = $this->commandRegistry->get($name);
 
-        if ($definition === null) {
+        if (!$definition instanceof CommandDefinition) {
             throw SchedulerException::unknownCommand($name);
         }
 

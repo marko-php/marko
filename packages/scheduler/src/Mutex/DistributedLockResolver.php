@@ -36,7 +36,7 @@ class DistributedLockResolver
     public function factory(
         string $requester,
     ): LockFactoryInterface {
-        if ($this->factory !== null) {
+        if ($this->factory instanceof LockFactoryInterface) {
             return $this->factory;
         }
 

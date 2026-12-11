@@ -20,7 +20,7 @@ class VerifiableUser implements MustVerifyEmailInterface
 
     public function hasVerifiedEmail(): bool
     {
-        return $this->emailVerifiedAt !== null;
+        return $this->emailVerifiedAt instanceof DateTimeImmutable;
     }
 
     public function markEmailAsVerified(

@@ -114,7 +114,7 @@ readonly class Enum implements RuleInterface
 
         $case = $this->resolve($value);
 
-        return $case !== null
+        return $case instanceof BackedEnum
             && in_array($case, $this->cases, true);
     }
 

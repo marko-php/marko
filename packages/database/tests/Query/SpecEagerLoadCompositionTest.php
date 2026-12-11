@@ -810,7 +810,7 @@ function makeSpecRepository(
     ?RelationshipLoader $loader = null,
     ?QueryBuilderInterface $primaryBuilder = null,
 ): SpecPostRepository {
-    $qbFactory = $primaryBuilder !== null ? makeSpecQbFactory($primaryBuilder) : null;
+    $qbFactory = $primaryBuilder instanceof QueryBuilderInterface ? makeSpecQbFactory($primaryBuilder) : null;
 
     return new SpecPostRepository(
         connection: makeSpecConnection($connectionRows),

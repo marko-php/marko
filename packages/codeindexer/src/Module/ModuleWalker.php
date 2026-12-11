@@ -56,7 +56,7 @@ class ModuleWalker
 
         foreach (glob($pattern) ?: [] as $composerFile) {
             $info = $this->buildModuleInfo($composerFile);
-            if ($info !== null) {
+            if ($info instanceof ModuleInfo) {
                 $results[] = $info;
             }
         }
@@ -96,7 +96,7 @@ class ModuleWalker
 
         foreach (glob($pattern) ?: [] as $composerFile) {
             $info = $this->buildModuleInfo($composerFile);
-            if ($info !== null) {
+            if ($info instanceof ModuleInfo) {
                 $results[] = $info;
             }
         }
@@ -110,7 +110,7 @@ class ModuleWalker
     ): array {
         $info = $this->buildModuleInfo($dir . '/composer.json');
 
-        if ($info !== null) {
+        if ($info instanceof ModuleInfo) {
             return [$info];
         }
 

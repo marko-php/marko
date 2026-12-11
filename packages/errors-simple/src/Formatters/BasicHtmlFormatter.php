@@ -365,7 +365,7 @@ HTML;
     private function formatPrevious(
         ?Throwable $previous,
     ): string {
-        if ($previous === null) {
+        if (!$previous instanceof Throwable) {
             return '';
         }
 

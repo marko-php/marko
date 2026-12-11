@@ -30,7 +30,7 @@ readonly class WorkerLogger
             $throwable->getLine(),
         );
 
-        if ($this->logger !== null) {
+        if ($this->logger instanceof LoggerInterface) {
             $this->logger->error($message, ['exception' => $throwable]);
 
             return;

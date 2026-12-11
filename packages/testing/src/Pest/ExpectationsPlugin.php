@@ -229,7 +229,7 @@ class ExpectationsPlugin implements Bootable
                 $fake->entries,
                 fn (array $entry) => $entry['message'] === $message
                     && (
-                        $level === null
+                        !$level instanceof LogLevel
                         || $entry['level'] === $level
                     ),
             );
@@ -309,7 +309,7 @@ class ExpectationsPlugin implements Bootable
                 );
             }
 
-            if ($user === null) {
+            if (!$user instanceof AuthenticatableInterface) {
                 Assert::assertNotEmpty(
                     $fake->persisted(),
                     'Expected at least one user to be persisted but none were.',

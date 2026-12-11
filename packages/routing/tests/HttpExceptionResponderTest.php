@@ -176,7 +176,7 @@ function responderRouter(
     $preferenceRegistry = new PreferenceRegistry();
     $container = new Container($preferenceRegistry);
 
-    if ($cachedDiscovery !== null) {
+    if ($cachedDiscovery instanceof CachedDiscovery) {
         $container->instance(CachedDiscovery::class, $cachedDiscovery);
     }
 

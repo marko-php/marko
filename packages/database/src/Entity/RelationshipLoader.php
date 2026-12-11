@@ -86,7 +86,7 @@ readonly class RelationshipLoader
         foreach ($relationshipTree as $name => $children) {
             $relationship = $parentMetadata->getRelationship($name);
 
-            if ($relationship === null) {
+            if (!$relationship instanceof RelationshipMetadata) {
                 continue;
             }
 
@@ -175,14 +175,14 @@ readonly class RelationshipLoader
     ): void {
         $fkProperty = $parentMetadata->getProperty($relationship->foreignKey);
 
-        if ($fkProperty === null) {
+        if (!$fkProperty instanceof PropertyMetadata) {
             return;
         }
 
         $relatedMetadata = $this->entityMetadataFactory->parse($relationship->relatedClass);
         $relatedPkProperty = $relatedMetadata->getPrimaryKeyProperty();
 
-        if ($relatedPkProperty === null) {
+        if (!$relatedPkProperty instanceof PropertyMetadata) {
             return;
         }
 
@@ -228,14 +228,14 @@ readonly class RelationshipLoader
     ): void {
         $parentPkProperty = $parentMetadata->getPrimaryKeyProperty();
 
-        if ($parentPkProperty === null) {
+        if (!$parentPkProperty instanceof PropertyMetadata) {
             return;
         }
 
         $relatedMetadata = $this->entityMetadataFactory->parse($relationship->relatedClass);
         $relatedFkProperty = $relatedMetadata->getProperty($relationship->foreignKey);
 
-        if ($relatedFkProperty === null) {
+        if (!$relatedFkProperty instanceof PropertyMetadata) {
             return;
         }
 
@@ -281,14 +281,14 @@ readonly class RelationshipLoader
     ): void {
         $parentPkProperty = $parentMetadata->getPrimaryKeyProperty();
 
-        if ($parentPkProperty === null) {
+        if (!$parentPkProperty instanceof PropertyMetadata) {
             return;
         }
 
         $relatedMetadata = $this->entityMetadataFactory->parse($relationship->relatedClass);
         $relatedFkProperty = $relatedMetadata->getProperty($relationship->foreignKey);
 
-        if ($relatedFkProperty === null) {
+        if (!$relatedFkProperty instanceof PropertyMetadata) {
             return;
         }
 
@@ -334,7 +334,7 @@ readonly class RelationshipLoader
     ): void {
         $parentPkProperty = $parentMetadata->getPrimaryKeyProperty();
 
-        if ($parentPkProperty === null) {
+        if (!$parentPkProperty instanceof PropertyMetadata) {
             return;
         }
 
@@ -343,8 +343,8 @@ readonly class RelationshipLoader
         $relatedKeyProperty = $pivotMetadata->getProperty($relationship->relatedKey);
 
         if (
-            $fkProperty === null
-            || $relatedKeyProperty === null
+            !$fkProperty instanceof PropertyMetadata
+            || !$relatedKeyProperty instanceof PropertyMetadata
         ) {
             return;
         }
@@ -379,7 +379,7 @@ readonly class RelationshipLoader
         $relatedMetadata = $this->entityMetadataFactory->parse($relationship->relatedClass);
         $relatedPkProperty = $relatedMetadata->getPrimaryKeyProperty();
 
-        if ($relatedPkProperty === null) {
+        if (!$relatedPkProperty instanceof PropertyMetadata) {
             return;
         }
 

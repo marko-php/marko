@@ -55,7 +55,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      */
     public function connect(): void
     {
-        if ($this->pdo !== null) {
+        if ($this->pdo instanceof PDO) {
             return;
         }
 
@@ -174,7 +174,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
 
     public function isConnected(): bool
     {
-        return $this->pdo !== null;
+        return $this->pdo instanceof PDO;
     }
 
     /**
@@ -182,7 +182,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      */
     private function ensureConnected(): void
     {
-        if ($this->pdo === null) {
+        if (!$this->pdo instanceof PDO) {
             $this->connect();
         }
     }
@@ -685,7 +685,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
         $this->transactionState->clear();
 
         if (
-            $this->pdo === null
+            !$this->pdo instanceof PDO
             || !$this->pdo->inTransaction()
         ) {
             return;

@@ -50,7 +50,7 @@ class MockConnection implements ConnectionInterface
         $this->lastQuerySql = $sql;
         $this->lastQueryBindings = $bindings;
 
-        if ($this->queryCallback !== null) {
+        if ($this->queryCallback instanceof Closure) {
             ($this->queryCallback)($sql, $bindings);
         }
 
@@ -64,7 +64,7 @@ class MockConnection implements ConnectionInterface
         $this->lastExecuteSql = $sql;
         $this->lastExecuteBindings = $bindings;
 
-        if ($this->executeCallback !== null) {
+        if ($this->executeCallback instanceof Closure) {
             ($this->executeCallback)($sql, $bindings);
         }
 

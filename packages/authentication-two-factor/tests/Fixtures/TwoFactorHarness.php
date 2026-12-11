@@ -120,7 +120,7 @@ class TwoFactorHarness
 
     public function manager(): TwoFactorManager
     {
-        if ($this->manager === null) {
+        if (!$this->manager instanceof TwoFactorManager) {
             $this->manager = new TwoFactorManager(
                 authManager: $this->authManager(),
                 authConfig: $this->authConfig,
@@ -138,7 +138,7 @@ class TwoFactorHarness
 
     public function authManager(): AuthManager
     {
-        if ($this->authManager === null) {
+        if (!$this->authManager instanceof AuthManager) {
             // Resolved lazily: TwoFactorLoginChallenge needs the manager, which needs this AuthManager
             $this->container->bind(TwoFactorManagerInterface::class, fn (): TwoFactorManager => $this->manager());
             $this->authManager = new AuthManager(

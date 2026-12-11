@@ -1769,8 +1769,8 @@ class RecordingContainerAwareJob extends Job implements ContainerAwareJobInterfa
 
     public function handle(): void
     {
-        $this->hadContainerWhenHandled = $this->container !== null
-            && $this->jobEnvelope !== null;
+        $this->hadContainerWhenHandled = $this->container instanceof ContainerInterface
+            && $this->jobEnvelope instanceof JobEnvelope;
 
         if ($this->fails) {
             throw new RuntimeException('Container-aware job always fails');
@@ -2459,7 +2459,7 @@ class RecordingResettable implements ResettableInterface
         $this->calls++;
 
         if (
-            $this->failure !== null
+            $this->failure instanceof \Throwable
             && $this->calls >= $this->failFromCall
         ) {
             throw $this->failure;

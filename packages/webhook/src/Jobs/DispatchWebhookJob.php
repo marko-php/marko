@@ -61,7 +61,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
      */
     public function handle(): void
     {
-        if ($this->container === null) {
+        if (!$this->container instanceof ContainerInterface) {
             throw new RuntimeException(
                 'DispatchWebhookJob::handle() was called without a container. '
                 . 'Call setContainer() before handle() to provide the DI container for service resolution.',

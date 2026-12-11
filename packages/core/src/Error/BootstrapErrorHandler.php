@@ -48,7 +48,7 @@ class BootstrapErrorHandler
      */
     public function register(): void
     {
-        if ($this->handler !== null) {
+        if ($this->handler instanceof Closure) {
             return;
         }
 
@@ -84,7 +84,7 @@ class BootstrapErrorHandler
      */
     public function isActive(): bool
     {
-        if ($this->handler === null) {
+        if (!$this->handler instanceof Closure) {
             return false;
         }
 

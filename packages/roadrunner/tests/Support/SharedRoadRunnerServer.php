@@ -30,7 +30,7 @@ class SharedRoadRunnerServer
         string $binary,
         string $basePath,
     ): RoadRunnerServerProcess {
-        if (self::$instance === null) {
+        if (!self::$instance instanceof RoadRunnerServerProcess) {
             self::$instance = new RoadRunnerServerProcess($binary, $basePath);
             self::$instance->start();
         }

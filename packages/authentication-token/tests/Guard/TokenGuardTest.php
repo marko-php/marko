@@ -87,7 +87,9 @@ function makeRepository(
 function makeUserProvider(
     ?AuthenticatableInterface $user = null,
 ): UserProviderInterface {
-    return new FakeUserProvider($user !== null ? [$user->getAuthIdentifier() => $user] : []);
+    return new FakeUserProvider(
+        $user instanceof AuthenticatableInterface ? [$user->getAuthIdentifier() => $user] : [],
+    );
 }
 
 /**

@@ -122,7 +122,7 @@ class WebhookReceiver implements WebhookReceiverInterface
             return;
         }
 
-        if ($this->replayGuard === null) {
+        if (!$this->replayGuard instanceof WebhookReplayGuardInterface) {
             throw new ConfigException(
                 message: 'Configuration key "webhook.replay_protection" is true, but WebhookReceiver has no replay guard',
                 context: 'While checking the X-Webhook-Id of an incoming webhook against recently received deliveries.',

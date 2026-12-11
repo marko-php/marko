@@ -137,8 +137,8 @@ class ContainerAwareCaptureJob extends Job implements ContainerAwareJobInterface
 
     public function handle(): void
     {
-        $this->hadBothWhenHandled = $this->receivedContainer !== null
-            && $this->receivedJobEnvelope !== null
+        $this->hadBothWhenHandled = $this->receivedContainer instanceof ContainerInterface
+            && $this->receivedJobEnvelope instanceof JobEnvelope
             && $this->releaseCount === 0;
 
         if ($this->throwOnHandle) {

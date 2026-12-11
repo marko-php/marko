@@ -68,7 +68,7 @@ class FakeQueue implements QueueInterface
     ): PushResult {
         $skipped = $this->uniqueJobPushPlugin->beforePush($job, $queue);
 
-        if ($skipped !== null) {
+        if ($skipped instanceof PushResult) {
             return $this->recordSkipped($job, $queue, 0, $skipped);
         }
 
@@ -94,7 +94,7 @@ class FakeQueue implements QueueInterface
     ): PushResult {
         $skipped = $this->uniqueJobPushPlugin->beforeLater($delay, $job, $queue);
 
-        if ($skipped !== null) {
+        if ($skipped instanceof PushResult) {
             return $this->recordSkipped($job, $queue, $delay, $skipped);
         }
 

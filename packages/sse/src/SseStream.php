@@ -28,15 +28,15 @@ readonly class SseStream implements IteratorAggregate
         private ClockInterface $clock = new SystemClock(),
     ) {
         if (
-            $this->dataProvider !== null
-            && $this->subscription !== null
+            $this->dataProvider instanceof Closure
+            && $this->subscription instanceof Subscription
         ) {
             throw SseException::ambiguousSource();
         }
 
         if (
-            $this->dataProvider === null
-            && $this->subscription === null
+            !$this->dataProvider instanceof Closure
+            && !$this->subscription instanceof Subscription
         ) {
             throw SseException::noSource();
         }
@@ -61,7 +61,7 @@ readonly class SseStream implements IteratorAggregate
      */
     public function getIterator(): Generator
     {
-        if ($this->subscription !== null) {
+        if ($this->subscription instanceof Subscription) {
             yield from $this->iterateSubscription();
 
             return;

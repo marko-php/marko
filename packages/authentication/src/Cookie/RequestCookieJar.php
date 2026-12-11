@@ -122,7 +122,7 @@ class RequestCookieJar implements CookieJarInterface, ResettableInterface
         string $value,
         ?int $expires,
     ): void {
-        if ($this->request === null) {
+        if (!$this->request instanceof Request) {
             throw AuthException::cookieOutsideRequest($name);
         }
 

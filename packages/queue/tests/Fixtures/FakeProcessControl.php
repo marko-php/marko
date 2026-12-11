@@ -77,7 +77,7 @@ class FakeProcessControl implements ProcessControlInterface
      */
     public function sendTerminationSignal(): void
     {
-        if ($this->onTerminate === null) {
+        if (!$this->onTerminate instanceof Closure) {
             throw new RuntimeException('The worker is not listening for termination signals.');
         }
 
@@ -89,7 +89,7 @@ class FakeProcessControl implements ProcessControlInterface
      */
     public function fireTimer(): void
     {
-        if ($this->onTimeout === null) {
+        if (!$this->onTimeout instanceof Closure) {
             throw new RuntimeException('No job timer is running.');
         }
 

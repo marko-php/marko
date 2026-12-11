@@ -40,7 +40,7 @@ function amphpSubscriberToken(
             ?AuthenticatableInterface $user,
         ): bool {
             return match ($channelName) {
-                'orders.7' => $user !== null,
+                'orders.7' => $user instanceof AuthenticatableInterface,
                 'orders.8' => false,
                 default => throw ChannelAuthorizationException::unknownChannel($channelName),
             };

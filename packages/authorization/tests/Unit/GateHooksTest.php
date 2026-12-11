@@ -96,7 +96,7 @@ class HookedSoundPolicy
         ?AuthorizableInterface $user,
         HookedSound $sound,
     ): bool {
-        return $user !== null
+        return $user instanceof AuthorizableInterface
             && $user->getAuthIdentifier() === $sound->ownerId;
     }
 }
@@ -135,7 +135,7 @@ class HookedTrackPolicy implements PolicyBeforeInterface
     ): bool {
         self::$updateCalls++;
 
-        return $user !== null;
+        return $user instanceof AuthorizableInterface;
     }
 }
 

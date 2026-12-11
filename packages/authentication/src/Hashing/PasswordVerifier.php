@@ -19,7 +19,7 @@ readonly class PasswordVerifier implements PasswordVerifierInterface
         ?AuthenticatableInterface $user,
         #[SensitiveParameter] string $password,
     ): bool {
-        if ($user === null) {
+        if (!$user instanceof AuthenticatableInterface) {
             $this->passwordHasher->verifyDummy($password);
 
             return false;

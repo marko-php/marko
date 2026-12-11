@@ -250,7 +250,7 @@ class TestDatabase
      */
     private function helper(): DatabaseTestHelper
     {
-        if ($this->helper !== null) {
+        if ($this->helper instanceof DatabaseTestHelper) {
             return $this->helper;
         }
 

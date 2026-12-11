@@ -24,7 +24,7 @@ function userPersisterResolver(
 ): UserPersisterResolver {
     $container = new Container();
 
-    if ($boundPersister !== null) {
+    if ($boundPersister instanceof UserPersisterInterface) {
         $container->instance(UserPersisterInterface::class, $boundPersister);
     }
 

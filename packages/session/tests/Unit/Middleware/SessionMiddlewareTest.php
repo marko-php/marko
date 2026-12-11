@@ -765,7 +765,7 @@ function createFakeSession(
 
         public function discard(): void
         {
-            if ($this->onDiscard !== null) {
+            if ($this->onDiscard instanceof Closure) {
                 ($this->onDiscard)();
             }
 
@@ -775,7 +775,7 @@ function createFakeSession(
 
         public function start(): void
         {
-            if ($this->onStart !== null) {
+            if ($this->onStart instanceof Closure) {
                 ($this->onStart)();
             }
 
@@ -793,7 +793,7 @@ function createFakeSession(
 
         public function save(): void
         {
-            if ($this->onSave !== null) {
+            if ($this->onSave instanceof Closure) {
                 ($this->onSave)();
             }
 
@@ -864,7 +864,7 @@ function createFakeSession(
         public function setId(
             string $id,
         ): void {
-            if ($this->onSetId !== null) {
+            if ($this->onSetId instanceof Closure) {
                 ($this->onSetId)($id);
             }
 

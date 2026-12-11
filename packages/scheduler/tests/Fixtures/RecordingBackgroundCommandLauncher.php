@@ -33,7 +33,7 @@ class RecordingBackgroundCommandLauncher implements BackgroundCommandLauncherInt
         ?int $mutexExpiresAfterSeconds,
     ): void {
         if (
-            $this->failWith !== null
+            $this->failWith instanceof Throwable
             && in_array($command, $this->failFor, true)
         ) {
             throw $this->failWith;

@@ -113,7 +113,7 @@ class Worker implements WorkerInterface
                     new WorkerRunState($startedAt, $jobsProcessed, $this->processControl->memoryUsage()),
                 );
 
-                if ($reason !== null) {
+                if ($reason instanceof WorkerStopReason) {
                     return $this->stopWith($reason);
                 }
             }

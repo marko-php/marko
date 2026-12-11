@@ -17,6 +17,7 @@ use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Entity\RelationshipLoader;
+use Marko\Database\Entity\RelationshipMetadata;
 use Marko\Database\Events\EntityCreated;
 use Marko\Database\Events\EntityCreating;
 use Marko\Database\Events\EntityDeleted;
@@ -98,14 +99,14 @@ abstract class Repository implements RepositoryInterface
     public function with(
         string ...$relationships,
     ): static {
-        if ($this->relationshipLoader === null) {
+        if (!$this->relationshipLoader instanceof RelationshipLoader) {
             throw RepositoryException::relationshipLoaderNotConfigured(static::class);
         }
 
         foreach ($relationships as $name) {
             $topLevel = explode('.', $name, 2)[0];
 
-            if ($this->metadata->getRelationship($topLevel) === null) {
+            if (!$this->metadata->getRelationship($topLevel) instanceof RelationshipMetadata) {
                 throw RepositoryException::unknownRelationship(
                     static::ENTITY_CLASS,
                     $topLevel,
@@ -165,7 +166,7 @@ abstract class Repository implements RepositoryInterface
     ): Entity {
         $entity = $this->find($id);
 
-        if ($entity === null) {
+        if (!$entity instanceof Entity) {
             throw RepositoryException::entityNotFound(static::ENTITY_CLASS, $id);
         }
 
@@ -372,7 +373,7 @@ abstract class Repository implements RepositoryInterface
             $isAutoIncrement = $pkProperty?->isAutoIncrement === true;
 
             if (
-                $pkProperty !== null
+                $pkProperty instanceof PropertyMetadata
                 && (
                     $isAutoIncrement
                     || $readsGeneratedKeys
@@ -479,7 +480,7 @@ abstract class Repository implements RepositoryInterface
         array $uniqueBy,
         ?array $update = null,
     ): int {
-        if ($this->queryBuilderFactory === null) {
+        if (!$this->queryBuilderFactory instanceof QueryBuilderFactoryInterface) {
             throw RepositoryException::queryBuilderNotConfigured(static::class);
         }
 
@@ -608,7 +609,7 @@ abstract class Repository implements RepositoryInterface
 
         foreach ($rows as $index => $row) {
             if (
-                $pkProperty !== null
+                $pkProperty instanceof PropertyMetadata
                 && $this->omitsGeneratedKey($row) !== $firstOmitsGeneratedKey
             ) {
                 throw BatchInsertException::mixedGeneratedKeys($entities[0]::class, $pkProperty->name, $index);
@@ -640,7 +641,7 @@ abstract class Repository implements RepositoryInterface
         $pkProperty = $this->metadata->getPrimaryKeyProperty();
 
         if (
-            $pkProperty === null
+            !$pkProperty instanceof PropertyMetadata
             || ($row[$pkProperty->columnName] ?? null) !== null
         ) {
             return $row;
@@ -778,7 +779,7 @@ abstract class Repository implements RepositoryInterface
      */
     public function query(): RepositoryQueryBuilder
     {
-        if ($this->queryBuilderFactory === null) {
+        if (!$this->queryBuilderFactory instanceof QueryBuilderFactoryInterface) {
             throw RepositoryException::queryBuilderNotConfigured(static::class);
         }
 
@@ -810,7 +811,7 @@ abstract class Repository implements RepositoryInterface
     public function matching(
         QuerySpecification ...$specifications,
     ): EntityCollection {
-        if ($this->queryBuilderFactory === null) {
+        if (!$this->queryBuilderFactory instanceof QueryBuilderFactoryInterface) {
             throw RepositoryException::queryBuilderNotConfigured(static::class);
         }
 
@@ -848,7 +849,7 @@ abstract class Repository implements RepositoryInterface
      */
     public function count(): int
     {
-        if ($this->queryBuilderFactory !== null) {
+        if ($this->queryBuilderFactory instanceof QueryBuilderFactoryInterface) {
             return $this->query()->count();
         }
 
@@ -1047,7 +1048,7 @@ abstract class Repository implements RepositoryInterface
 
         if (
             $readsGeneratedKey
-            && $pkProperty !== null
+            && $pkProperty instanceof PropertyMetadata
         ) {
             // The database generated the key: read it back in the same statement.
             $pkColumn = $pkProperty->columnName;
@@ -1207,7 +1208,7 @@ abstract class Repository implements RepositoryInterface
     ): void {
         if (
             $this->pendingRelationships === []
-            || $this->relationshipLoader === null
+            || !$this->relationshipLoader instanceof RelationshipLoader
             || $entities === []
         ) {
             return;

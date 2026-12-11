@@ -101,7 +101,7 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
     ): ?PasswordResetTokenRecord {
         $record = $this->find($userId);
 
-        if ($record === null) {
+        if (!$record instanceof PasswordResetTokenRecord) {
             return null;
         }
 

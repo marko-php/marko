@@ -24,7 +24,7 @@ class RecordingResettable implements ResettableInterface
     {
         $this->resetCount++;
 
-        if ($this->onReset !== null) {
+        if ($this->onReset instanceof Closure) {
             ($this->onReset)();
         }
     }

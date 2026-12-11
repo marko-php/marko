@@ -13,6 +13,7 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
+use Marko\Routing\Http\Request;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
 
@@ -139,7 +140,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $keys = [];
 
         // The credential key that was used, and the user key when the credentials resolved to a user
-        $subjects = $user === null ? [null] : [null, $user];
+        $subjects = !$user instanceof AuthenticatableInterface ? [null] : [null, $user];
 
         foreach ($subjects as $subject) {
             foreach (['failures', 'lockouts', 'lockout'] as $suffix) {
@@ -183,7 +184,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         string $suffix,
         ?AuthenticatableInterface $user = null,
     ): string {
-        $subject = $user === null
+        $subject = !$user instanceof AuthenticatableInterface
             ? [$this->identifier($credentials)]
             : ['user', (string) $user->getAuthIdentifier()];
         $identity = implode("\0", [$guard, ...$subject, $this->client()]);
@@ -224,7 +225,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $ip = $request?->ip();
 
         if (
-            $request === null
+            !$request instanceof Request
             || $ip === null
             || $ip === ''
         ) {

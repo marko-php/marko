@@ -40,7 +40,7 @@ class CursorPaginator implements CursorPaginatorInterface
 
     public function hasMorePages(): bool
     {
-        return $this->nextCursor !== null;
+        return $this->nextCursor instanceof CursorInterface;
     }
 
     public function cursor(): ?CursorInterface

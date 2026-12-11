@@ -34,7 +34,7 @@ function mercureSubscriberToken(
             ?AuthenticatableInterface $user,
         ): bool {
             return match ($channelName) {
-                'orders.7', 'customers.1{x}', 'customers.1,foo' => $user !== null,
+                'orders.7', 'customers.1{x}', 'customers.1,foo' => $user instanceof AuthenticatableInterface,
                 'orders.8' => false,
                 default => throw ChannelAuthorizationException::unknownChannel($channelName),
             };

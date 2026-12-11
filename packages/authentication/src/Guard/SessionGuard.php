@@ -71,7 +71,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     public function check(): bool
     {
-        return $this->user() !== null;
+        return $this->user() instanceof AuthenticatableInterface;
     }
 
     /**
@@ -87,7 +87,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     public function user(): ?AuthenticatableInterface
     {
-        if ($this->cachedUser !== null) {
+        if ($this->cachedUser instanceof AuthenticatableInterface) {
             return $this->cachedUser;
         }
 
@@ -125,7 +125,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     private function readFromPrimary(
         callable $read,
     ): mixed {
-        if ($this->primaryReadScope === null) {
+        if (!$this->primaryReadScope instanceof PrimaryReadScopeInterface) {
             return $read();
         }
 
@@ -177,8 +177,8 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     private function authenticateViaRememberCookie(): ?AuthenticatableInterface
     {
         if (
-            $this->cookieJar === null
-            || $this->tokenManager === null
+            !$this->cookieJar instanceof CookieJarInterface
+            || !$this->tokenManager instanceof RememberTokenManager
         ) {
             return null;
         }
@@ -193,7 +193,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return $this->authenticateViaUserToken($cookieValue, $this->cookieJar, $this->tokenManager);
         }
 
-        if ($this->rememberTokenStorage !== null) {
+        if ($this->rememberTokenStorage instanceof RememberTokenStorageInterface) {
             return $this->authenticateViaDeviceToken(
                 $cookieValue,
                 $this->cookieJar,
@@ -254,7 +254,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
         $this->startSession($user);
 
-        if ($this->rememberTokenStorage !== null) {
+        if ($this->rememberTokenStorage instanceof RememberTokenStorageInterface) {
             // Per-device storage is now installed: retire the column token, and the
             // rotation below moves this device onto its own token
             $this->provider->updateRememberToken($user, null, null);
@@ -408,7 +408,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
         $challenge = $this->nextRequiredChallenge($user);
 
-        if ($challenge !== null) {
+        if ($challenge instanceof LoginChallengeInterface) {
             $this->startChallenge($user, $challenge, $remember);
 
             return false;
@@ -429,7 +429,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     public function pendingChallengeUser(): ?AuthenticatableInterface
     {
-        if ($this->cachedChallengeUser !== null) {
+        if ($this->cachedChallengeUser instanceof AuthenticatableInterface) {
             return $this->cachedChallengeUser;
         }
 
@@ -466,7 +466,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
         if (
             $currentName === null
-            || $user === null
+            || !$user instanceof AuthenticatableInterface
         ) {
             $this->cancelChallenge();
 
@@ -475,7 +475,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
         $next = $this->nextRequiredChallenge($user, $currentName);
 
-        if ($next !== null) {
+        if ($next instanceof LoginChallengeInterface) {
             $this->session->set($this->getChallengeNameKey(), $next->getName());
 
             return;
@@ -613,15 +613,15 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         ?DateTimeImmutable $expiresAt = null,
     ): void {
         if (
-            $this->cookieJar === null
-            || $this->tokenManager === null
+            !$this->cookieJar instanceof CookieJarInterface
+            || !$this->tokenManager instanceof RememberTokenManager
         ) {
             throw AuthException::rememberMeUnavailable($this->name);
         }
 
         $expiresAt ??= $this->tokenManager->expiresAt();
 
-        $cookieValue = $this->rememberTokenStorage !== null
+        $cookieValue = $this->rememberTokenStorage instanceof RememberTokenStorageInterface
             ? $this->storeDeviceToken($user, $expiresAt, $this->tokenManager, $this->rememberTokenStorage)
             : $this->storeUserToken($user, $expiresAt, $this->tokenManager);
 
@@ -764,9 +764,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $user = $this->user();
 
         if (
-            $user !== null
-            && $this->cookieJar !== null
-            && $this->tokenManager !== null
+            $user instanceof AuthenticatableInterface
+            && $this->cookieJar instanceof CookieJarInterface
+            && $this->tokenManager instanceof RememberTokenManager
         ) {
             $this->forgetRememberToken($user, $this->cookieJar);
         }
@@ -776,7 +776,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $this->cachedUser = null;
         $this->cancelChallenge();
 
-        if ($user !== null) {
+        if ($user instanceof AuthenticatableInterface) {
             // A new session ID, with the old session deleted, so the logged-out ID
             // cannot be reused (shared machines, planted session cookies)
             $this->session->regenerate(true);
@@ -792,7 +792,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         AuthenticatableInterface $user,
         CookieJarInterface $cookieJar,
     ): void {
-        if ($this->rememberTokenStorage === null) {
+        if (!$this->rememberTokenStorage instanceof RememberTokenStorageInterface) {
             $this->provider->updateRememberToken($user, null, null);
         } else {
             $this->deleteDeviceToken($user, $cookieJar, $this->rememberTokenStorage);
@@ -868,18 +868,18 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         AuthenticatableInterface $user,
     ): void {
         $currentUser = $this->user();
-        $isCurrentUser = $currentUser !== null
+        $isCurrentUser = $currentUser instanceof AuthenticatableInterface
             && (string) $currentUser->getAuthIdentifier() === (string) $user->getAuthIdentifier();
 
         if ($user instanceof HasSessionVersionInterface) {
             $this->changeSessionVersion($user, $isCurrentUser);
         }
 
-        if ($this->rememberTokenStorage !== null) {
+        if ($this->rememberTokenStorage instanceof RememberTokenStorageInterface) {
             $this->rememberTokenStorage->deleteAllForUser(
                 $this->name,
                 $user->getAuthIdentifier(),
-                $this->cookieJar === null
+                !$this->cookieJar instanceof CookieJarInterface
                     ? null
                     : $this->ownDeviceSelector($user, $this->cookieJar, $this->rememberTokenStorage),
             );
@@ -900,7 +900,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         HasSessionVersionInterface $user,
         bool $isCurrentUser,
     ): void {
-        if ($this->userPersisterResolver === null) {
+        if (!$this->userPersisterResolver instanceof UserPersisterResolver) {
             throw AuthException::sessionVersionUnpersistable($this->name);
         }
 
@@ -945,8 +945,8 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         AuthenticatableInterface $user,
     ): bool {
         if (
-            $this->cookieJar === null
-            || $this->tokenManager === null
+            !$this->cookieJar instanceof CookieJarInterface
+            || !$this->tokenManager instanceof RememberTokenManager
         ) {
             return false;
         }

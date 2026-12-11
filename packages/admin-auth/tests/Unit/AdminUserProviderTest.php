@@ -206,7 +206,7 @@ class SpyPasswordVerifier implements PasswordVerifierInterface
     ): bool {
         $this->checks[] = ['user' => $user, 'password' => $password];
 
-        return $user !== null
+        return $user instanceof AuthenticatableInterface
             && $this->verifyReturn;
     }
 }
@@ -869,7 +869,7 @@ function createMockUserRepo(
         public function existsBy(
             array $criteria,
         ): bool {
-            return $this->findOneBy(criteria: $criteria) !== null;
+            return $this->findOneBy(criteria: $criteria) instanceof AdminUser;
         }
 
         public function findByEmail(
@@ -948,7 +948,7 @@ function createMockRoleRepo(
         public function existsBy(
             array $criteria,
         ): bool {
-            return $this->findOneBy(criteria: $criteria) !== null;
+            return $this->findOneBy(criteria: $criteria) instanceof Role;
         }
 
         public function findBySlug(

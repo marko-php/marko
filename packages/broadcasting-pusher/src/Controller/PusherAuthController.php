@@ -8,6 +8,7 @@ use JsonException;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Broadcasting\ChannelRegistry;
 use Marko\Broadcasting\Exceptions\BroadcastException;
+use Marko\Broadcasting\PresenceMember;
 use Marko\Broadcasting\Pusher\Auth\PusherSignature;
 use Marko\Broadcasting\Pusher\Exceptions\PusherException;
 use Marko\Routing\Attributes\Post;
@@ -99,7 +100,7 @@ readonly class PusherAuthController
             throw $this->forbidden($e);
         }
 
-        if ($member === null) {
+        if (!$member instanceof PresenceMember) {
             throw HttpException::forbidden('Forbidden.');
         }
 

@@ -40,7 +40,7 @@ class RedisConnection implements RedisConnectionInterface
      */
     public function client(): ClientInterface
     {
-        if ($this->client === null) {
+        if (!$this->client instanceof ClientInterface) {
             $this->client = $this->createClient();
         }
 
@@ -54,7 +54,7 @@ class RedisConnection implements RedisConnectionInterface
 
     public function isConnected(): bool
     {
-        return $this->client !== null;
+        return $this->client instanceof ClientInterface;
     }
 
     /**

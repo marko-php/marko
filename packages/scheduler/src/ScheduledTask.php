@@ -418,7 +418,7 @@ class ScheduledTask
     public function isDue(
         DateTimeInterface $now,
     ): bool {
-        if ($this->timezone !== null) {
+        if ($this->timezone instanceof DateTimeZone) {
             $now = DateTimeImmutable::createFromInterface($now)->setTimezone($this->timezone);
         }
 

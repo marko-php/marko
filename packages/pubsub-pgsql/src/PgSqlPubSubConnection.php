@@ -44,7 +44,7 @@ class PgSqlPubSubConnection
 
     public function connection(): PostgresConnection
     {
-        if ($this->connection === null) {
+        if (!$this->connection instanceof PostgresConnection) {
             $this->connection = $this->createConnection();
         }
 
@@ -58,7 +58,7 @@ class PgSqlPubSubConnection
 
     public function isConnected(): bool
     {
-        return $this->connection !== null;
+        return $this->connection instanceof PostgresConnection;
     }
 
     protected function createConfig(): PostgresConfig

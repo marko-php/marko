@@ -112,13 +112,13 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         $this->userPersisterResolver->forProvider($providerName);
         $user = $this->resettableUser($providerName, $credentials);
 
-        if ($user === null) {
+        if (!$user instanceof AuthenticatableInterface) {
             return false;
         }
 
         $record = $this->matchingRecord($user, $token);
 
-        return $record !== null
+        return $record instanceof PasswordResetTokenRecord
             && !$this->isExpired($record);
     }
 
@@ -134,7 +134,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         $userPersister = $this->userPersisterResolver->forProvider($providerName);
         $user = $this->resettableUser($providerName, $credentials);
 
-        if ($user === null) {
+        if (!$user instanceof AuthenticatableInterface) {
             return ResetStatus::InvalidToken;
         }
 

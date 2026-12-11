@@ -30,7 +30,7 @@ class UniqueTestJob extends Job implements UniqueJobInterface
 
     public function handle(): void
     {
-        if ($this->during !== null) {
+        if ($this->during instanceof Closure) {
             ($this->during)();
         }
 
