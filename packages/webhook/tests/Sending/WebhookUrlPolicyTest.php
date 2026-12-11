@@ -178,6 +178,16 @@ describe('WebhookUrlPolicy', function (): void {
         'https://exa mple.com/',
     ]);
 
+    it('rejects a webhook host with a label that starts with a hyphen', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'leading hyphen' => 'https://-hooks.example.com/',
+        'inner label leading hyphen' => 'https://hooks.-example.com/',
+    ]);
+
     it('rejects a host that does not resolve', function (): void {
         expect(fn () => FakeHostResolver::policy()->validate('https://nowhere.invalid/'))
             ->toThrow(UnsafeWebhookUrlException::class, '"nowhere.invalid", which does not resolve');
