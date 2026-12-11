@@ -66,3 +66,9 @@ test('it requires php-amqplib 3.7 or later', function (): void {
 
     expect($composer['require']['php-amqplib/php-amqplib'])->toBe('^3.7');
 });
+
+test('it conflicts with phpseclib/phpseclib releases that have known advisories', function (): void {
+    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['conflict']['phpseclib/phpseclib'])->toBe('<3.0.59 || >=4.0 <4.0.4');
+});

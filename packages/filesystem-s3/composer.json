@@ -8,6 +8,9 @@
         "marko/filesystem": "self.version",
         "aws/aws-sdk-php": "^3.371.4"
     },
+    "conflict": {
+        "symfony/filesystem": "<5.4.56 || >=6.0 <6.4.50 || >=7.0 <7.4.23 || >=8.0 <8.1.11"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Filesystem\\S3\\": "src/"
