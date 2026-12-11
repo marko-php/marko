@@ -7,6 +7,8 @@ use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
 use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
+use Rector\Php84\Rector\Foreach_\ForeachToArrayAnyRector;
+use Rector\Php85\Rector\ArrayDimFetch\ArrayFirstLastRector;
 use Rector\Php80\Rector\Identical\StrEndsWithRector;
 use Rector\Php80\Rector\Identical\StrStartsWithRector;
 use Rector\Php80\Rector\NotIdentical\StrContainsRector;
@@ -29,6 +31,8 @@ return RectorConfig::configure()
         StrEndsWithRector::class,
         StrContainsRector::class,
         RemoveUselessParamTagRector::class,
+        ArrayFirstLastRector::class,
+        ForeachToArrayAnyRector::class,
         RemoveUselessReturnTagRector::class,
         RemoveUselessVarTagRector::class,
     ]);
