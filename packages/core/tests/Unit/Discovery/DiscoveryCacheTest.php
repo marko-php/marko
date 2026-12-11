@@ -83,9 +83,7 @@ function samplePayload(): array
 describe('DiscoveryCache', function (): void {
     beforeEach(function (): void {
         $this->tmpDir = sys_get_temp_dir() . '/marko_discovery_cache_test_' . uniqid('', true);
-        $this->originalCachePath = array_key_exists('DISCOVERY_CACHE_PATH', $_ENV)
-            ? $_ENV['DISCOVERY_CACHE_PATH']
-            : null;
+        $this->originalCachePath = $_ENV['DISCOVERY_CACHE_PATH'] ?? null;
     });
 
     afterEach(function (): void {

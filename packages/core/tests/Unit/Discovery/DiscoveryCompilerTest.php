@@ -64,9 +64,7 @@ function compilerTestCleanup(
 
 describe('DiscoveryCompiler', function (): void {
     beforeEach(function (): void {
-        $this->originalCachePath = array_key_exists('DISCOVERY_CACHE_PATH', $_ENV)
-            ? $_ENV['DISCOVERY_CACHE_PATH']
-            : null;
+        $this->originalCachePath = $_ENV['DISCOVERY_CACHE_PATH'] ?? null;
     });
 
     afterEach(function (): void {

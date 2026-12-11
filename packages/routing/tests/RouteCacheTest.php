@@ -290,7 +290,7 @@ describe('route discovery cache', function (): void {
         $this->savedEnv = [];
 
         foreach (['APP_ENV', 'MARKO_ENV', 'DISCOVERY_CACHE_ENABLED', 'DISCOVERY_CACHE_PATH'] as $key) {
-            $this->savedEnv[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+            $this->savedEnv[$key] = [$_ENV[$key] ?? null, getenv($key)];
             unset($_ENV[$key]);
             putenv($key);
         }

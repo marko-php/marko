@@ -8,15 +8,9 @@ use Marko\Core\Exceptions\DiscoveryCacheException;
 
 describe('DiscoveryEnvironment', function (): void {
     beforeEach(function (): void {
-        $this->originalEnabled = array_key_exists(
-            'DISCOVERY_CACHE_ENABLED',
-            $_ENV,
-        ) ? $_ENV['DISCOVERY_CACHE_ENABLED'] : null;
-        $this->originalAppEnv = array_key_exists('APP_ENV', $_ENV) ? $_ENV['APP_ENV'] : null;
-        $this->originalCachePath = array_key_exists(
-            'DISCOVERY_CACHE_PATH',
-            $_ENV,
-        ) ? $_ENV['DISCOVERY_CACHE_PATH'] : null;
+        $this->originalEnabled = $_ENV['DISCOVERY_CACHE_ENABLED'] ?? null;
+        $this->originalAppEnv = $_ENV['APP_ENV'] ?? null;
+        $this->originalCachePath = $_ENV['DISCOVERY_CACHE_PATH'] ?? null;
     });
 
     afterEach(function (): void {

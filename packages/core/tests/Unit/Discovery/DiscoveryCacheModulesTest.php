@@ -55,7 +55,7 @@ function modulesCachePayload(
 
 describe('DiscoveryCache modules, middleware, sections and staleness', function (): void {
     beforeEach(function (): void {
-        $this->savedPath = array_key_exists('DISCOVERY_CACHE_PATH', $_ENV) ? $_ENV['DISCOVERY_CACHE_PATH'] : null;
+        $this->savedPath = $_ENV['DISCOVERY_CACHE_PATH'] ?? null;
         unset($_ENV['DISCOVERY_CACHE_PATH']);
         $this->base = modulesCacheBase();
         $this->cache = new DiscoveryCache(new ProjectPaths($this->base), new DiscoveryEnvironment());

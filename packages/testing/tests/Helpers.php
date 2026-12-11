@@ -111,7 +111,7 @@ function withAppEnv(
 
     foreach (['APP_ENV', 'MARKO_ENV'] as $variable) {
         $saved[$variable] = [
-            'env' => array_key_exists($variable, $_ENV) ? $_ENV[$variable] : null,
+            'env' => $_ENV[$variable] ?? null,
             'process' => getenv($variable),
         ];
         unset($_ENV[$variable]);

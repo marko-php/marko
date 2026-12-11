@@ -32,7 +32,7 @@ function cacheTestSnapshotEnv(): Closure
     $savedReal = [];
 
     foreach ($keys as $key) {
-        $saved[$key] = array_key_exists($key, $_ENV) ? $_ENV[$key] : null;
+        $saved[$key] = $_ENV[$key] ?? null;
         $savedReal[$key] = getenv($key);
         unset($_ENV[$key]);
         putenv($key);

@@ -15,9 +15,7 @@ use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
 
 beforeEach(function (): void {
-    $this->originalCachePath = array_key_exists('DISCOVERY_CACHE_PATH', $_ENV)
-        ? $_ENV['DISCOVERY_CACHE_PATH']
-        : null;
+    $this->originalCachePath = $_ENV['DISCOVERY_CACHE_PATH'] ?? null;
 });
 
 afterEach(function (): void {
