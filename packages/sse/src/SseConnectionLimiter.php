@@ -6,6 +6,7 @@ namespace Marko\Sse;
 
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Sse\Exceptions\SseException;
 use Random\RandomException;
 
@@ -27,7 +28,7 @@ readonly class SseConnectionLimiter
      * @var list<string>
      */
     private const array PROCESS_LOCAL_CACHE_DRIVERS = [
-        'Marko\Cache\Memory\Driver\ArrayCacheDriver',
+        ArrayCacheDriver::class,
     ];
 
     /**

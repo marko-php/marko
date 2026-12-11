@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Marko\PageCache\Middleware\PageCacheMiddleware;
 
 it('has marko module flag in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
@@ -60,5 +61,5 @@ it('module.php declares PageCacheMiddleware as globalMiddleware', function (): v
     $module = require dirname(__DIR__) . '/module.php';
 
     expect($module['globalMiddleware'] ?? [])
-        ->toContain('Marko\\PageCache\\Middleware\\PageCacheMiddleware');
+        ->toContain(PageCacheMiddleware::class);
 });

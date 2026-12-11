@@ -57,7 +57,7 @@ class PIT_GreeterAfterPlugin
         mixed $result,
         string $name,
     ): mixed {
-        self::$callLog[] = 'PIT_GreeterAfterPlugin::greet';
+        self::$callLog[] = self::class . '::greet';
 
         return strtoupper((string) $result);
     }
@@ -73,7 +73,7 @@ class PIT_SimpleService
 
     public function doAction(): string
     {
-        self::$callLog[] = 'PIT_SimpleService::doAction';
+        self::$callLog[] = self::class . '::doAction';
 
         return 'original result';
     }
@@ -85,7 +85,7 @@ class PIT_SimpleBeforePlugin
 
     public function doAction(): ?string
     {
-        self::$callLog[] = 'PIT_SimpleBeforePlugin::doAction';
+        self::$callLog[] = self::class . '::doAction';
 
         return null;
     }
@@ -97,7 +97,7 @@ class PIT_SimpleSecondBeforePlugin
 
     public function doAction(): ?string
     {
-        self::$callLog[] = 'PIT_SimpleSecondBeforePlugin::doAction';
+        self::$callLog[] = self::class . '::doAction';
 
         return null;
     }
@@ -110,7 +110,7 @@ class PIT_SimpleAfterPlugin
     public function doAction(
         mixed $result,
     ): mixed {
-        self::$callLog[] = 'PIT_SimpleAfterPlugin::doAction';
+        self::$callLog[] = self::class . '::doAction';
 
         return $result;
     }
@@ -123,7 +123,7 @@ class PIT_SimpleSecondAfterPlugin
     public function doAction(
         mixed $result,
     ): mixed {
-        self::$callLog[] = 'PIT_SimpleSecondAfterPlugin::doAction';
+        self::$callLog[] = self::class . '::doAction';
 
         return $result;
     }
@@ -368,7 +368,7 @@ class PIT_NoPluginsService
 
     public function doSomething(): string
     {
-        self::$callLog[] = 'PIT_NoPluginsService::doSomething';
+        self::$callLog[] = self::class . '::doSomething';
 
         return 'result';
     }
@@ -420,7 +420,7 @@ readonly class PIT_DIPlugin
         string $data,
     ): ?string {
         $this->logger->log("About to save: $data");
-        PIT_DISaveService::$callLog[] = 'PIT_DIPlugin::save';
+        PIT_DISaveService::$callLog[] = self::class . '::save';
 
         return null;
     }

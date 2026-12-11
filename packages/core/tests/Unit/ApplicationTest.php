@@ -9,9 +9,12 @@ use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Command\StdinConfirmationPrompter;
+use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Event\EventDispatcher;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\CircularDependencyException;
+use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
@@ -1356,7 +1359,7 @@ PHP;
     $app->initialize();
 
     // The boot callback should have received the container
-    expect($GLOBALS['__marko_boot_container_class'] ?? '')->toBe('Marko\Core\Container\Container');
+    expect($GLOBALS['__marko_boot_container_class'] ?? '')->toBe(Container::class);
 
     unset($GLOBALS['__marko_boot_container_class']);
     appTestCleanupDirectory($baseDir);
@@ -1375,7 +1378,7 @@ it('auto-injects dependencies into module boot callbacks', function (): void {
         'version' => '1.0.0',
         'extra' => ['marko' => ['module' => true]],
         'bindings' => [
-            'Marko\Core\Path\ProjectPaths' => 'Marko\Core\Path\ProjectPaths',
+            ProjectPaths::class => ProjectPaths::class,
         ],
     ], JSON_PRETTY_PRINT));
 
@@ -1405,7 +1408,7 @@ PHP;
 
     $app->initialize();
 
-    expect($GLOBALS['__marko_auto_inject_paths'] ?? '')->toBe('Marko\Core\Path\ProjectPaths');
+    expect($GLOBALS['__marko_auto_inject_paths'] ?? '')->toBe(ProjectPaths::class);
 
     unset($GLOBALS['__marko_auto_inject_paths']);
     appTestCleanupDirectory($baseDir);
@@ -1448,7 +1451,7 @@ PHP;
 
     $app->initialize();
 
-    expect($GLOBALS['__marko_ci_boot_class'] ?? '')->toBe('Marko\Core\Container\Container');
+    expect($GLOBALS['__marko_ci_boot_class'] ?? '')->toBe(Container::class);
 
     unset($GLOBALS['__marko_ci_boot_class']);
     appTestCleanupDirectory($baseDir);
@@ -1494,7 +1497,7 @@ PHP;
 
     $app->initialize();
 
-    expect($GLOBALS['__marko_boot_order_test'] ?? '')->toBe('Marko\Core\Event\EventDispatcher');
+    expect($GLOBALS['__marko_boot_order_test'] ?? '')->toBe(EventDispatcher::class);
 
     unset($GLOBALS['__marko_boot_order_test']);
     appTestCleanupDirectory($baseDir);

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Accounts\AccountService;
+use App\Home\HomeService;
+use Blog\BlogService;
 use Marko\Testing\TestCase;
 use PHPUnit\Framework\TestCase as PhpUnitTestCase;
 
@@ -27,7 +30,7 @@ it('registers app module autoloaders so an App namespaced class resolves in test
     $tc::$root = $fixtureRoot;
     $tc->setUp();
 
-    expect(class_exists('App\Home\HomeService', true))->toBeTrue();
+    expect(class_exists(HomeService::class, true))->toBeTrue();
 });
 
 it('resolves a class from a module in the modules directory', function (): void {
@@ -46,7 +49,7 @@ it('resolves a class from a module in the modules directory', function (): void 
     $tc::$root = $fixtureRoot;
     $tc->setUp();
 
-    expect(class_exists('Blog\BlogService', true))->toBeTrue();
+    expect(class_exists(BlogService::class, true))->toBeTrue();
 });
 
 it('locates the project root when running from a nested module tests directory', function (): void {
@@ -65,7 +68,7 @@ it('locates the project root when running from a nested module tests directory',
     $tc::$root = $nestedRoot;
     $tc->setUp();
 
-    expect(class_exists('App\Accounts\AccountService', true))->toBeTrue();
+    expect(class_exists(AccountService::class, true))->toBeTrue();
 });
 
 it('does not require a session or database driver to be installed', function (): void {
@@ -155,6 +158,6 @@ it(
     function (): void {
         // HomeService was registered by the setUp() of an earlier test in this process.
         // This closure body executes after setUp(), confirming registration timing is sufficient.
-        expect(class_exists('App\Home\HomeService'))->toBeTrue();
+        expect(class_exists(HomeService::class))->toBeTrue();
     },
 );

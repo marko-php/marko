@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Marko\Database\Connection\ConnectionInterface;
 
 describe('Package Scaffolding', function (): void {
     it('creates marko/database package with valid composer.json', function (): void {
@@ -48,7 +49,7 @@ describe('Package Scaffolding', function (): void {
 
         expect($module)->toBeArray()
             ->and($module['bindings'])->toBeArray()
-            ->and($module['bindings'])->toHaveKey('Marko\\Database\\Connection\\ConnectionInterface');
+            ->and($module['bindings'])->toHaveKey(ConnectionInterface::class);
     });
 
     it('creates module.php for database-pgsql with connection binding', function (): void {
@@ -60,7 +61,7 @@ describe('Package Scaffolding', function (): void {
 
         expect($module)->toBeArray()
             ->and($module['bindings'])->toBeArray()
-            ->and($module['bindings'])->toHaveKey('Marko\\Database\\Connection\\ConnectionInterface');
+            ->and($module['bindings'])->toHaveKey(ConnectionInterface::class);
     });
 
     it('creates proper directory structure for all three packages', function (): void {

@@ -7,6 +7,7 @@ use Marko\Layout\HandleResolver;
 use Marko\Layout\LayoutProcessor;
 use Marko\Layout\LayoutProcessorInterface;
 use Marko\Layout\LayoutResolver;
+use Marko\Layout\Middleware\LayoutMiddleware;
 
 it('has a valid composer.json with correct name, dependencies, and autoload', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
@@ -64,7 +65,7 @@ it('module.php declares LayoutMiddleware as globalMiddleware', function (): void
     $module = require dirname(__DIR__) . '/module.php';
 
     expect($module['globalMiddleware'] ?? [])
-        ->toContain('Marko\\Layout\\Middleware\\LayoutMiddleware');
+        ->toContain(LayoutMiddleware::class);
 });
 
 it('module.php declares marko/session as a soft after dependency', function (): void {

@@ -71,7 +71,7 @@ class PI_TrackingPlugin
     public function beforeHash(
         string $value,
     ): ?string {
-        self::$callLog[] = 'PI_TrackingPlugin::beforeHash';
+        self::$callLog[] = self::class . '::beforeHash';
 
         return null;
     }
@@ -79,7 +79,7 @@ class PI_TrackingPlugin
     public function afterHash(
         string $result,
     ): string {
-        self::$callLog[] = 'PI_TrackingPlugin::afterHash';
+        self::$callLog[] = self::class . '::afterHash';
 
         return $result;
     }
@@ -90,7 +90,7 @@ class PI_SecondTrackingPlugin
     public function beforeHash(
         string $value,
     ): ?string {
-        PI_TrackingPlugin::$callLog[] = 'PI_SecondTrackingPlugin::beforeHash';
+        PI_TrackingPlugin::$callLog[] = self::class . '::beforeHash';
 
         return null;
     }
@@ -110,7 +110,7 @@ class PI_SecondShortCircuitPlugin
     public function beforeHash(
         string $value,
     ): ?string {
-        PI_TrackingPlugin::$callLog[] = 'PI_SecondShortCircuitPlugin::beforeHash';
+        PI_TrackingPlugin::$callLog[] = self::class . '::beforeHash';
 
         return null;
     }

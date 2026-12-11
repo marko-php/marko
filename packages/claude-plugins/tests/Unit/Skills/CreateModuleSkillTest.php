@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Marko\Testing\TestCase;
 
 describe('create-module skill', function (): void {
     beforeEach(function (): void {
@@ -114,7 +115,7 @@ describe('create-module skill', function (): void {
         $content = file_exists($tmplPath) ? file_get_contents($tmplPath) : '';
 
         expect(file_exists($tmplPath))->toBeTrue()
-            ->and($content)->toContain('Marko\\Testing\\TestCase');
+            ->and($content)->toContain(TestCase::class);
     });
 
     it('module.php.tmpl is documented as optional and only created when DI bindings are needed', function (): void {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\DevAi\Contract\AgentInterface;
+use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\ValueObject\GuidelinesContent;
 use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\ValueObject\SkillBundle;
@@ -21,7 +22,7 @@ it('install() takes an InstallationContext and a project root (force lives on th
     $names = array_map(fn ($p) => $p->getName(), $params);
 
     expect($names)->toBe(['ctx', 'projectRoot'])
-        ->and((string) $params[0]->getType())->toBe('Marko\DevAi\Installation\InstallationContext');
+        ->and((string) $params[0]->getType())->toBe(InstallationContext::class);
 });
 
 it('removed the per-capability marker interfaces (subtraction — agents own their install)', function (): void {
