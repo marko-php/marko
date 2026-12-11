@@ -179,7 +179,7 @@ readonly class Input
     ): ?string {
         $values = $this->getOptionValues($name);
 
-        return $values === [] ? null : $values[array_key_last($values)];
+        return $values === [] ? null : array_last($values);
     }
 
     /**

@@ -58,7 +58,7 @@ function rebuildConnect(
 
 function rebuildFile(): string
 {
-    return $GLOBALS['rebuildFiles'][array_key_last($GLOBALS['rebuildFiles'])];
+    return array_last($GLOBALS['rebuildFiles']);
 }
 
 /**

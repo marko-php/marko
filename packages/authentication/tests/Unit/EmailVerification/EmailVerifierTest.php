@@ -120,7 +120,7 @@ class EmailVerifierHarness
     {
         $this->verifier->sendVerificationLink($this->user);
 
-        return $this->notifier->sent[array_key_last($this->notifier->sent)]['url'];
+        return array_last($this->notifier->sent)['url'];
     }
 
     /**
