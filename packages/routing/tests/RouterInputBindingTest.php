@@ -316,8 +316,8 @@ describe('#[FromBody]', function (): void {
     it('does not fall back to the query string', function (): void {
         $response = dispatchInput(
             new BodyController(),
-            method: 'POST',
             uri: '/items?title=query',
+            method: 'POST',
             query: ['title' => 'query'],
         );
 
@@ -346,8 +346,8 @@ describe('#[FromInput]', function (): void {
 
         dispatchInput(
             $controller,
-            method: 'POST',
             uri: '/items?title=query',
+            method: 'POST',
             query: ['title' => 'query'],
             post: ['title' => 'body'],
         );
