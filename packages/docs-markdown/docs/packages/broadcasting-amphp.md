@@ -16,7 +16,7 @@ This installs `marko/broadcasting`, `marko/amphp`, `marko/pubsub` and `amphp/htt
 - A pub/sub driver: [`marko/pubsub-redis`](/docs/packages/pubsub-redis/) (recommended) or [`marko/pubsub-pgsql`](/docs/packages/pubsub-pgsql/).
 - A log driver such as [`marko/log-file`](/docs/packages/log-file/). The server logs through `LoggerInterface`.
 - `ext-pcntl` for the PHP CLI, so the server can handle `SIGINT`/`SIGTERM` for graceful shutdown.
-- **For more than about 1,000 connections, install `ext-ev`, `ext-uv` or `ext-event`.** Without one of them, Revolt falls back to `stream_select()`, which cannot watch more than 1,024 sockets. The server then caps `max_connections` at 992, so that open streams plus the socket headroom stay within 1,000 sockets, and logs a warning at startup.
+- **No extension is needed for more than 1,000 connections on PHP 8.6.** Revolt (`revolt/event-loop` 1.1 or later) uses PHP's native poll API there. Only on Windows, or when the `REVOLT_DRIVER` environment variable selects `StreamSelectDriver`, does Revolt use `stream_select()`, which cannot watch more than 1,024 sockets. The server then caps `max_connections` at 992, so that open streams plus the socket headroom stay within 1,000 sockets, and logs a warning at startup. Unset `REVOLT_DRIVER` if it is set. Otherwise install `ext-uv`, `ext-ev` or `ext-event`.
 
 ## Configuration
 
@@ -83,7 +83,7 @@ marko broadcasting:serve --host=127.0.0.1 --port=8085
 
 The command runs until `SIGINT` (Ctrl+C) or `SIGTERM`. On shutdown it stops accepting connections and sends every stream `retry: 1000` followed by `event: reconnect`. It then closes the streams and cancels all pub/sub subscriptions within `amphp.shutdown_timeout` seconds. Run it under a process manager such as systemd or supervisord, or as its own container.
 
-Each open stream uses about **70 KB of PHP memory** (measured: 2,000 streams on 10 channels took 139 MB of PHP memory and 227 MB RSS). Raise `memory_limit` for the CLI accordingly, for example `php -d memory_limit=1G vendor/bin/marko broadcasting:serve`. Raise the open-file limit too (`ulimit -n`): every stream is one socket.
+Each open stream uses about **70 KB of PHP memory** (measured: 2,000 streams on 10 channels took 139 MB of PHP memory and 227 MB RSS). Raise `memory_limit` for the CLI accordingly, for example `php -d memory_limit=1G vendor/bin/marko broadcasting:serve`. Raise the open-file limit too: every stream is one socket (see [Open-File Limit](#open-file-limit)).
 
 ### Publishing
 
@@ -190,12 +190,22 @@ Replay is **per process** and in memory: a restart, or a reconnect that lands on
 
 The limits apply to TCP sockets as well as open streams, so a client that connects without opening a stream cannot hold the server's capacity.
 
-- **Total sockets** are capped at `max_connections` plus a small headroom (8) for health checks and rejected requests. Without `ext-ev`, `ext-uv` or `ext-event`, the total is also kept within the `stream_select()` limit.
+- **Total sockets** are capped at `max_connections` plus a small headroom (8) for health checks and rejected requests. When the event loop uses `stream_select()` (on Windows, or when `REVOLT_DRIVER` selects it), the total is also kept within the `stream_select()` limit.
 - **Sockets per client IP** are capped at `max_connections_per_ip` plus the same headroom. This applies only when `trusted_proxies` is empty and `max_connections_per_ip` is above `0`. Localhost is excluded.
 - **Idle connections** that send no request within `idle_timeout` seconds (default 10) are closed.
 - **Responses that are not event streams** (health checks, rejections) close their connection.
 
 Behind a reverse proxy every socket comes from the proxy, so the per-IP socket cap is off when `trusted_proxies` is set. The per-IP stream cap still works, using the client address from `X-Forwarded-For`. Have the proxy limit client connections (for example nginx `limit_conn`).
+
+#### Open-File Limit
+
+On PHP 8.6 the ceiling for connections is the process open-file limit, because every socket is one file. At startup the server logs a warning when `max_connections` plus the headroom of 8 is greater than or equal to the soft limit. It only warns: it does not cap `max_connections` and it does not stop. Connections past the limit fail. The check is skipped when `ext-posix` is missing or the limit is unlimited.
+
+Set the limit above `max_connections` plus 8, with room for the pub/sub connection, log files and other descriptors:
+
+- Shell: `ulimit -n 20000` before `marko broadcasting:serve`.
+- systemd: `LimitNOFILE=20000` in the `[Service]` section of the unit.
+- Docker: an `ulimits` entry with `nofile` (for example `soft: 20000` and `hard: 20000` in Compose), or `--ulimit nofile=20000:20000` with `docker run`.
 
 ### Health and Logs
 

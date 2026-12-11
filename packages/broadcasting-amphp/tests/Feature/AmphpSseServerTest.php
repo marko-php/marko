@@ -12,12 +12,12 @@ use Marko\Broadcasting\Amphp\Server\AmphpSseServer;
 use Marko\Broadcasting\Amphp\Tests\Support\InMemoryPubSub;
 use Marko\Broadcasting\Amphp\Tests\Support\Poll;
 use Marko\Broadcasting\Amphp\Tests\Support\SseTestClient;
+use Marko\Broadcasting\Amphp\Tests\Support\StreamSelectServerProbe;
 use Marko\Broadcasting\PrivateChannel;
 use Marko\Clock\SystemClock;
 use Marko\Log\LogLevel;
 use Marko\Testing\Fake\FakeLogger;
 use Revolt\EventLoop;
-use Revolt\EventLoop\Driver\StreamSelectDriver;
 
 /**
  * @param array<string, mixed> $overrides AmphpBroadcastingConfig constructor arguments
@@ -416,18 +416,15 @@ describe('AmphpSseServer limits', function (): void {
             ->and($this->sse['pubSub']->subscribeCalls)->toBe(['b.shows.42']);
     });
 
-    it('caps max_connections below FD_SETSIZE when the loop uses stream_select', function (): void {
-        if (!EventLoop::getDriver() instanceof StreamSelectDriver) {
-            $this->markTestSkipped('An ev/uv/event loop driver is installed, so stream_select() limits do not apply.');
-        }
-
-        $this->sse = startSseServer(['maxConnections' => 5000]);
-
-        expect(array_column($this->sse['logger']->entriesForLevel(LogLevel::Warning), 'message'))
-            ->toContain(
-                'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 992. Install ext-ev, ext-uv or ext-event for more connections.',
-            );
-    });
+    it(
+        'caps max_connections below FD_SETSIZE and says to unset REVOLT_DRIVER when the loop uses stream_select',
+        function (): void {
+            expect(StreamSelectServerProbe::run()['warnings'])
+                ->toContain(
+                    'The event loop is using stream_select(), which cannot watch more than 1024 sockets: capping max_connections from 5000 to 992. Unset REVOLT_DRIVER if it is set; otherwise install ext-uv, ext-ev or ext-event for more connections.',
+                );
+        },
+    );
 
     it('uses X-Forwarded-For only from trusted_proxies', function (): void {
         $this->sse = startSseServer(['maxConnectionsPerIp' => 1, 'trustedProxies' => ['127.0.0.1']]);
