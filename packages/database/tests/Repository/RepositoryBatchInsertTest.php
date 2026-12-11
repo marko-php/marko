@@ -556,7 +556,7 @@ it('does NOT persist relationships of batch-inserted entities', function (): voi
     $entity1 = new BatchEntityWithRelationship();
     $entity1->title = 'Post 1';
     $entity1->tags = [
-        (function () {
+        (function (): BatchUser {
             $u = new BatchUser();
             $u->name = 'Tag User';
             $u->email = 'tag@example.com';

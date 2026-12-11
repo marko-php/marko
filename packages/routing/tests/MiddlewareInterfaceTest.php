@@ -68,7 +68,7 @@ it('middleware can return early to short-circuit', function (): void {
 
     $request = new Request();
 
-    $response = $middleware->handle($request, function (Request $r) use (&$nextCalled) {
+    $response = $middleware->handle($request, function (Request $r) use (&$nextCalled): Response {
         $nextCalled = true;
 
         return new Response('Should not reach here');

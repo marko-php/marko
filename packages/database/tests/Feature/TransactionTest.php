@@ -312,7 +312,7 @@ describe('Transaction Handling', function (): void {
         $log = [];
         $connection = Helpers::createLoggingTransactionConnection($log);
 
-        $result = $connection->transaction(function ($conn) {
+        $result = $connection->transaction(function ($conn): string {
             $conn->execute('INSERT INTO test VALUES (?)');
 
             return 'success';

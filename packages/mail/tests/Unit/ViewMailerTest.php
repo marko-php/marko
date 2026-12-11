@@ -19,7 +19,7 @@ describe('ViewMailer', function (): void {
 
         $mailer->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Message $message) {
+            ->with($this->callback(function (Message $message): bool {
                 return $message->html === '<h1>Welcome John!</h1>';
             }))
             ->willReturn(true);
@@ -42,7 +42,7 @@ describe('ViewMailer', function (): void {
 
         $mailer->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Message $message) {
+            ->with($this->callback(function (Message $message): bool {
                 // HTML should remain unchanged when no ViewInterface provided
                 return $message->html === '<h1>Welcome!</h1>';
             }))
@@ -66,7 +66,7 @@ describe('ViewMailer', function (): void {
 
         $mailer->expects($this->once())
             ->method('send')
-            ->with($this->callback(function (Message $message) {
+            ->with($this->callback(function (Message $message): bool {
                 // Template data is stored but not rendered
                 return $message->view === 'emails.welcome'
                     && $message->viewData === ['name' => 'John']

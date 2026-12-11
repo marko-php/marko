@@ -14,7 +14,7 @@ test('it stores created_at in the database timezone whatever the clock timezone'
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -42,7 +42,7 @@ test('it stores created_at in the database timezone for batched notifications', 
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$captured) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$captured): int {
             $captured[] = $bindings;
 
             return 2;

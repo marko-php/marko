@@ -13,7 +13,7 @@ test('it stores read_at in the database timezone when marking one notification r
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -34,7 +34,7 @@ test('it stores read_at in the database timezone when marking all notifications 
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 2;

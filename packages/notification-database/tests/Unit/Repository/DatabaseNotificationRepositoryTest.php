@@ -50,7 +50,7 @@ test('it returns all notifications for a notifiable ordered by created_at desc',
 
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->method('query')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): array {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -98,7 +98,7 @@ test('it returns only unread notifications for a notifiable', function (): void 
 
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->method('query')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql): array {
             $capturedSql = $sql;
 
             return [
@@ -133,7 +133,7 @@ test('it marks a single notification as read', function (): void {
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->expects($this->once())
         ->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): int {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -157,7 +157,7 @@ test('it marks all notifications as read for a notifiable', function (): void {
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->expects($this->once())
         ->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): int {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -185,7 +185,7 @@ test('it deletes a single notification by id', function (): void {
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->expects($this->once())
         ->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): int {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -208,7 +208,7 @@ test('it deletes all notifications for a notifiable', function (): void {
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->expects($this->once())
         ->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): int {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -230,7 +230,7 @@ test('it counts unread notifications for a notifiable', function (): void {
 
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->method('query')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql): array {
             $capturedSql = $sql;
 
             return [['count' => 7]];

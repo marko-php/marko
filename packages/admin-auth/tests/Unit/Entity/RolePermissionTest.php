@@ -69,7 +69,7 @@ it('prevents duplicate role permission combinations', function (): void {
 
     $foundUniqueIndex = array_any(
         $indexAttributes,
-        function ($attribute) {
+        function ($attribute): bool {
             $index = $attribute->newInstance();
 
             return $index->unique

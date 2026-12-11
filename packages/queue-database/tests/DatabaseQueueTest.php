@@ -105,7 +105,7 @@ test('DatabaseQueue push stores job in database', function (): void {
         ->method('execute')
         ->with(
             $this->stringContains('INSERT INTO "jobs"'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return isset($bindings['id'])
                     && isset($bindings['queue'])
                     && isset($bindings['payload'])
@@ -147,7 +147,7 @@ test('DatabaseQueue later stores job with future available_at', function (): voi
         ->method('execute')
         ->with(
             $this->stringContains('INSERT INTO "jobs"'),
-            $this->callback(function (array $bindings) use (&$capturedBindings) {
+            $this->callback(function (array $bindings) use (&$capturedBindings): bool {
                 $capturedBindings = $bindings;
 
                 return true;
@@ -181,7 +181,7 @@ test('DatabaseQueue pop retrieves and reserves next job', function (): void {
         ->method('query')
         ->with(
             $this->stringContains('SELECT'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return $bindings[0] === 'default';
             }),
         )
@@ -201,7 +201,7 @@ test('DatabaseQueue pop retrieves and reserves next job', function (): void {
         ->method('execute')
         ->with(
             $this->stringContains('UPDATE'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return isset($bindings['reserved_at'])
                     && !isset($bindings['attempts'])
                     && $bindings['id'] === 'job-123';
@@ -243,7 +243,7 @@ test('DatabaseQueue size returns pending job count', function (): void {
         ->method('query')
         ->with(
             $this->stringContains('COUNT'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return isset($bindings['queue'])
                     && $bindings['queue'] === 'default';
             }),
@@ -263,7 +263,7 @@ test('DatabaseQueue clear removes all jobs', function (): void {
         ->method('execute')
         ->with(
             $this->stringContains('DELETE'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return isset($bindings['queue'])
                     && $bindings['queue'] === 'default';
             }),
@@ -283,7 +283,7 @@ test('DatabaseQueue delete removes specific job', function (): void {
         ->method('execute')
         ->with(
             $this->stringContains('DELETE'),
-            $this->callback(function (array $bindings) {
+            $this->callback(function (array $bindings): bool {
                 return isset($bindings['id'])
                     && $bindings['id'] === 'job-123';
             }),
@@ -317,7 +317,7 @@ test('DatabaseQueue release updates job availability', function (): void {
         ->method('execute')
         ->with(
             $this->stringContains('UPDATE'),
-            $this->callback(function (array $bindings) use (&$capturedBindings) {
+            $this->callback(function (array $bindings) use (&$capturedBindings): bool {
                 $capturedBindings = $bindings;
 
                 return array_key_exists('id', $bindings)
@@ -347,7 +347,7 @@ test('DatabaseQueue release with zero delay makes job immediately available', fu
         ->method('execute')
         ->with(
             $this->stringContains('UPDATE'),
-            $this->callback(function (array $bindings) use (&$capturedBindings) {
+            $this->callback(function (array $bindings) use (&$capturedBindings): bool {
                 $capturedBindings = $bindings;
 
                 return true;
@@ -560,13 +560,13 @@ test('DatabaseQueue respects available_at for delayed jobs', function (): void {
     $connection->expects($this->once())
         ->method('query')
         ->with(
-            $this->callback(function (string $sql) use (&$capturedQuery) {
+            $this->callback(function (string $sql) use (&$capturedQuery): bool {
                 $capturedQuery['sql'] = $sql;
 
                 // Must filter by available_at <= now to exclude delayed jobs
                 return str_contains($sql, '"available_at" <= ?');
             }),
-            $this->callback(function (array $bindings) use (&$capturedQuery) {
+            $this->callback(function (array $bindings) use (&$capturedQuery): bool {
                 $capturedQuery['bindings'] = $bindings;
 
                 // Must bind the clock's current time to compare against available_at

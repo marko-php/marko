@@ -54,7 +54,7 @@ it('mail:test command supports subject option', function (): void {
     $mailer = $this->createMock(MailerInterface::class);
     $mailer->expects($this->once())
         ->method('send')
-        ->willReturnCallback(function (Message $message) use (&$capturedMessage) {
+        ->willReturnCallback(function (Message $message) use (&$capturedMessage): bool {
             $capturedMessage = $message;
 
             return true;
@@ -81,7 +81,7 @@ it('reads the email argument after --subject for mail:test', function (): void {
     $mailer = $this->createMock(MailerInterface::class);
     $mailer->expects($this->once())
         ->method('send')
-        ->willReturnCallback(function (Message $message) use (&$capturedMessage) {
+        ->willReturnCallback(function (Message $message) use (&$capturedMessage): bool {
             $capturedMessage = $message;
 
             return true;

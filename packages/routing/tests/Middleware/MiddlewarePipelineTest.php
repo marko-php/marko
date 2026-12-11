@@ -129,7 +129,7 @@ it('passes request through middleware chain', function (): void {
     );
 
     $handlerRequest = null;
-    $handler = function (Request $r) use (&$handlerRequest) {
+    $handler = function (Request $r) use (&$handlerRequest): Response {
         $handlerRequest = $r;
 
         return new Response('handler response');
@@ -188,7 +188,7 @@ it('executes final handler after all middleware', function (): void {
         });
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = function (Request $r) use (&$executionOrder) {
+    $handler = function (Request $r) use (&$executionOrder): Response {
         $executionOrder[] = 'handler';
 
         return new Response('handler response');
@@ -242,7 +242,7 @@ it('allows middleware to short-circuit by returning early', function (): void {
         });
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = function (Request $r) use (&$handlerCalled) {
+    $handler = function (Request $r) use (&$handlerCalled): Response {
         $handlerCalled = true;
 
         return new Response('handler response');
@@ -290,7 +290,7 @@ it('allows middleware to modify request before passing', function (): void {
         query: ['original' => 'true'],
     );
 
-    $handler = function (Request $r) use (&$handlerRequest) {
+    $handler = function (Request $r) use (&$handlerRequest): Response {
         $handlerRequest = $r;
 
         return new Response('handler response');
@@ -387,7 +387,7 @@ it('handles empty middleware array (just runs handler)', function (): void {
         ->method('get');
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = function (Request $r) use (&$handlerCalled) {
+    $handler = function (Request $r) use (&$handlerCalled): Response {
         $handlerCalled = true;
 
         return new Response('handler response');

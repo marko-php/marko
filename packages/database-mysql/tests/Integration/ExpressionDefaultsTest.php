@@ -6,6 +6,7 @@ namespace Marko\Database\MySql\Tests\Integration;
 
 use Marko\Database\Diff\DiffCalculator;
 use Marko\Database\Diff\ExpressionDefaultCanonicalizer;
+use Marko\Database\Diff\SchemaDiff;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Introspection\MySqlIntrospector;
@@ -97,7 +98,7 @@ describe('MySQL expression defaults the server respells', function (): void {
         );
 
         // As db:diff does: expression defaults the server respells are settled before the diff
-        $this->diffAgainst = function (Table $entityTable) {
+        $this->diffAgainst = function (Table $entityTable): SchemaDiff {
             $databaseSchema = [
                 'expression_default_items' => $this->introspector->getTable('expression_default_items'),
             ];

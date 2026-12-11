@@ -25,7 +25,7 @@ test('it inserts notification record into database', function (): void {
     $connection->method('quoteIdentifier')->willReturnCallback(fn (string $name): string => "\"$name\"");
     $connection->expects($this->once())
         ->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedSql, &$capturedBindings): int {
             $capturedSql = $sql;
             $capturedBindings = $bindings;
 
@@ -52,7 +52,7 @@ test('it stores notification type as class name', function (): void {
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -78,7 +78,7 @@ test('it stores notifiable type and id from notifiable interface', function (): 
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -104,7 +104,7 @@ test('it JSON-encodes notification data from toDatabase()', function (): void {
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -133,7 +133,7 @@ test('it sets read_at to null for new notifications', function (): void {
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;

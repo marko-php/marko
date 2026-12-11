@@ -203,7 +203,7 @@ test('inertia resolves lazy props on full load', function (): void {
     $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
     $response = $inertia->render($request, 'Dashboard', [
         'user' => ['name' => 'Test'],
-        'expensive' => function () use (&$called) {
+        'expensive' => function () use (&$called): array {
             $called = true;
 
             return ['data' => 'loaded'];
@@ -228,7 +228,7 @@ test('inertia skips lazy props on partial reload when not requested', function (
 
     $response = $inertia->render($request, 'Dashboard', [
         'user' => ['name' => 'Test'],
-        'expensive' => function () use (&$called) {
+        'expensive' => function () use (&$called): array {
             $called = true;
 
             return ['data' => 'loaded'];
@@ -256,7 +256,7 @@ test('inertia applies partial except headers with precedence over partial data',
     $response = $inertia->render($request, 'Dashboard', [
         'user' => ['name' => 'Test'],
         'stats' => fn (): array => ['visits' => 100],
-        'notifications' => function () use (&$called) {
+        'notifications' => function () use (&$called): array {
             $called = true;
 
             return ['count' => 2];

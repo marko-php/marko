@@ -183,7 +183,7 @@ class DependencyResolver
         // Use regular closure with use() to capture by reference - arrow functions capture by value
         $hasCycle = array_any(
             $modules,
-            function ($module) use ($dependents, &$visited, &$recursionStack, &$path) {
+            function ($module) use ($dependents, &$visited, &$recursionStack, &$path): bool {
                 return $this->detectCycleDfs($module->name, $dependents, $visited, $recursionStack, $path);
             },
         );
