@@ -92,3 +92,107 @@ it('does not count a live process as gone', function (): void {
 it('counts a pid with no process as gone', function (): void {
     expect(devserverProcessGone(devserverDeadPid()))->toBeTrue();
 });
+
+it('gives every worker token a slice inside 20000-29999, below the ephemeral range', function (): void {
+    foreach (['1', '7', '99', '100', '12345', 'worker-a', ''] as $token) {
+        [$first, $last] = devserverPortSlice($token);
+
+        expect($first)->toBeGreaterThanOrEqual(20000)
+            ->and($last)->toBeLessThanOrEqual(29999)->toBeGreaterThan($first);
+    }
+});
+
+it('gives different worker tokens slices that do not overlap', function (): void {
+    $slices = array_map(devserverPortSlice(...), array_map('strval', range(1, 100)));
+    $firsts = array_column($slices, 0);
+
+    expect(array_unique($firsts))->toHaveCount(100)
+        ->and(devserverPortSlice('3')[1])->toBeLessThan(devserverPortSlice('4')[0])
+        ->and(devserverPortSlice('1')[0])->toBe(devserverPortSlice('101')[0]);
+});
+
+it('returns a free port inside the given slice', function (): void {
+    [$first, $last] = devserverPortSlice((string) getenv('TEST_TOKEN'));
+    $cursor = $first;
+
+    $port = devserverFreePortIn('127.0.0.1', $first, $last, $cursor);
+
+    expect($port)->toBeGreaterThanOrEqual($first)->toBeLessThanOrEqual($last)
+        ->and($cursor)->toBe($port + 1);
+});
+
+it('returns a different port on each consecutive call', function (): void {
+    [$first, $last] = devserverPortSlice((string) getenv('TEST_TOKEN'));
+    $cursor = $first;
+
+    $ports = [
+        devserverFreePortIn('127.0.0.1', $first, $last, $cursor),
+        devserverFreePortIn('127.0.0.1', $first, $last, $cursor),
+        devserverFreePortIn('127.0.0.1', $first, $last, $cursor),
+    ];
+
+    expect(array_unique($ports))->toHaveCount(3);
+});
+
+it('skips a port that is already bound and returns the next free one', function (): void {
+    [$taken, $held] = devserverListen();
+    $last = min($held + 20, 65535);
+    $cursor = $held;
+
+    try {
+        $port = devserverFreePortIn('127.0.0.1', $held, $last, $cursor);
+
+        expect($port)->toBeGreaterThan($held)->toBeLessThanOrEqual($last);
+    } finally {
+        fclose($taken);
+    }
+});
+
+it('wraps around to the start of the slice after the last port', function (): void {
+    [$taken, $held] = devserverListen();
+    $first = $held - 20;
+    $cursor = $held;
+
+    try {
+        $port = devserverFreePortIn('127.0.0.1', $first, $held, $cursor);
+
+        expect($port)->toBeGreaterThanOrEqual($first)->toBeLessThan($held);
+    } finally {
+        fclose($taken);
+    }
+});
+
+it('throws when every port in the slice is taken', function (): void {
+    [$taken, $held] = devserverListen();
+    $cursor = $held;
+
+    try {
+        expect(fn () => devserverFreePortIn('127.0.0.1', $held, $held, $cursor))
+            ->toThrow(RuntimeException::class, "$held-$held");
+    } finally {
+        fclose($taken);
+    }
+});
+
+it('finds a free port on the IPv6 loopback', function (): void {
+    if (!devserverHasIpv6Loopback()) {
+        $this->markTestSkipped('No IPv6 loopback on this machine');
+    }
+
+    [$first, $last] = devserverPortSlice((string) getenv('TEST_TOKEN'));
+    $cursor = $first;
+
+    $port = devserverFreePortIn('[::1]', $first, $last, $cursor);
+
+    expect($port)->toBeGreaterThanOrEqual($first)->toBeLessThanOrEqual($last);
+});
+
+it("returns a port from the current worker's slice from devserverFreePort", function (): void {
+    [$first, $last] = devserverPortSlice((string) (getenv('TEST_TOKEN') ?: getmypid()));
+
+    $ports = [devserverFreePort(), devserverFreePort()];
+
+    expect($ports[0])->toBeGreaterThanOrEqual($first)->toBeLessThanOrEqual($last)
+        ->and($ports[1])->toBeGreaterThanOrEqual($first)->toBeLessThanOrEqual($last)
+        ->not->toBe($ports[0]);
+});

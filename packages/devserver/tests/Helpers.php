@@ -116,17 +116,89 @@ if (!function_exists('devserverWaitUntil')) {
     }
 
     /**
-     * A port that was free a moment ago.
+     * The first and last port of a parallel worker's slice of the 20000-29999 test range.
+     *
+     * The range sits below every ephemeral range (Linux starts at 32768, macOS and Windows at 49152), so the
+     * kernel never hands one of these ports to another process implicitly. 100 slices of 100 ports each.
+     *
+     * @return array{0: int, 1: int}
+     */
+    function devserverPortSlice(
+        string $token,
+    ): array {
+        $index = (ctype_digit($token) ? (int) $token : crc32($token)) % 100;
+        $first = 20000 + $index * 100;
+
+        return [$first, $first + 99];
+    }
+
+    /**
+     * Whether a port can be bound right now, without a warning PHPUnit would report.
+     */
+    function devserverPortIsFree(
+        string $address,
+        int $port,
+    ): bool {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            $server = stream_socket_server("tcp://$address:$port");
+        } finally {
+            restore_error_handler();
+        }
+
+        if ($server === false) {
+            return false;
+        }
+
+        fclose($server);
+
+        return true;
+    }
+
+    /**
+     * The first port in a slice that can be bound, starting at the cursor.
+     *
+     * @param string $address The address to probe, with IPv6 literals bracketed
+     * @param int $cursor Where to start looking; moved past the returned port
+     */
+    function devserverFreePortIn(
+        string $address,
+        int $first,
+        int $last,
+        int &$cursor,
+    ): int {
+        $size = $last - $first + 1;
+
+        for ($offset = 0; $offset < $size; $offset++) {
+            $port = $first + ($cursor - $first + $offset) % $size;
+
+            if (devserverPortIsFree($address, $port)) {
+                $cursor = $port + 1;
+
+                return $port;
+            }
+        }
+
+        throw new RuntimeException("No free port in $first-$last on $address");
+    }
+
+    /**
+     * A port from this worker's own slice that was free a moment ago.
      *
      * @param string $address The address to probe, with IPv6 literals bracketed
      */
     function devserverFreePort(
         string $address = '127.0.0.1',
     ): int {
-        [$server, $port] = devserverListen($address);
-        fclose($server);
+        static $cursor = null;
 
-        return $port;
+        [$first, $last] = devserverPortSlice((string) (getenv('TEST_TOKEN') ?: getmypid()));
+        // A random start keeps two concurrent runs (another worktree, `composer ci` next to
+        // `composer test`), whose workers share tokens and so slices, from probing the same port
+        $cursor ??= random_int($first, $last);
+
+        return devserverFreePortIn($address, $first, $last, $cursor);
     }
 
     /**
