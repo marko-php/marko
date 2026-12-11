@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Search\Value;
 
+use SortDirection;
+
 readonly class SearchCriteria
 {
     /**
@@ -13,7 +15,7 @@ readonly class SearchCriteria
         public string $query = '',
         public array $filters = [],
         public string $sortBy = '',
-        public string $sortDirection = 'asc',
+        public SortDirection $sortDirection = SortDirection::Ascending,
         public int $page = 1,
         public int $perPage = 15,
     ) {}
@@ -42,7 +44,7 @@ readonly class SearchCriteria
 
     public function withSort(
         string $field,
-        string $direction = 'asc',
+        SortDirection $direction = SortDirection::Ascending,
     ): static {
         return new static(
             query: $this->query,

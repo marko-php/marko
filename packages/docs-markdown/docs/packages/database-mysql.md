@@ -354,8 +354,8 @@ MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `T
 | `join(string $table, string $first, string $operator, string $second): static` | Inner join |
 | `leftJoin(string $table, string $first, string $operator, string $second): static` | Left join |
 | `rightJoin(string $table, string $first, string $operator, string $second): static` | Right join |
-| `orderBy(string $column, string $direction = 'ASC'): static` | Order results |
-| `orderByRaw(string $expression, string $direction = 'ASC'): static` | Order by a raw SQL expression |
+| `orderBy(string $column, SortDirection $direction = SortDirection::Ascending): static` | Order results |
+| `orderByRaw(string $expression, SortDirection $direction = SortDirection::Ascending): static` | Order by a raw SQL expression |
 | `limit(int $limit): static` | Limit result count |
 | `offset(int $offset): static` | Skip rows |
 | `get(): array` | Execute and return all matching rows |

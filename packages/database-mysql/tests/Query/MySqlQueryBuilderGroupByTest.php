@@ -7,6 +7,7 @@ namespace Marko\Database\MySql\Tests\Query;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
+use SortDirection;
 
 /**
  * Recording connection that captures the last SQL and bindings passed to query().
@@ -154,7 +155,7 @@ describe('MySqlQueryBuilder GROUP BY / HAVING', function (): void {
             ->table('orders')
             ->select('status')
             ->groupBy('status')
-            ->orderBy('status', 'ASC')
+            ->orderBy('status', SortDirection::Ascending)
             ->limit(10)
             ->get();
 

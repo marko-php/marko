@@ -667,6 +667,7 @@ namespace App\Blog\Repository;
 use App\Blog\Entity\Post;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Repository\Repository;
+use SortDirection;
 
 class PostRepository extends Repository
 {
@@ -681,7 +682,7 @@ class PostRepository extends Repository
     {
         return $this->query()
             ->where('status', '=', 'published')
-            ->orderBy('created_at', 'desc')
+            ->orderBy('created_at', SortDirection::Descending)
             ->getEntities();
     }
 }
@@ -728,11 +729,22 @@ public function findPublished(int $limit = 10): EntityCollection
     return $this->query()
         ->where('status', '=', 'published')
         ->whereNotNull('published_at')
-        ->orderBy('published_at', 'desc')
+        ->orderBy('published_at', SortDirection::Descending)
         ->limit($limit)
         ->getEntities();
 }
 ```
+
+`orderBy()` and `orderByRaw()` take PHP's global `SortDirection` enum, with the cases `Ascending` (the default) and `Descending`. A string such as `'desc'` throws a `TypeError`. If the direction comes from a request, map it to the enum with your own `match`:
+
+```php
+$direction = match ($sort) {
+    'asc' => SortDirection::Ascending,
+    'desc' => SortDirection::Descending,
+};
+```
+
+PHP throws `UnhandledMatchError` for any other value.
 
 #### Returning entities vs arrays
 
@@ -1094,7 +1106,7 @@ $posts->each(fn (Post $p): void => ...);
 $posts->pluck('title');          // array of property values
 
 // Sort and group
-$posts->sortBy('createdAt', descending: true);
+$posts->sortBy('createdAt', SortDirection::Descending);
 $posts->groupBy('status');       // array<string, EntityCollection>
 $posts->chunk(10);               // array<int, EntityCollection>
 
@@ -1137,6 +1149,7 @@ namespace App\Blog\Query;
 
 use Marko\Database\Query\EntityQueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
+use SortDirection;
 
 readonly class RecentSpec implements QuerySpecification
 {
@@ -1146,7 +1159,7 @@ readonly class RecentSpec implements QuerySpecification
 
     public function apply(EntityQueryBuilderInterface $queryBuilder): void
     {
-        $queryBuilder->orderBy('created_at', 'desc')->limit($this->limit);
+        $queryBuilder->orderBy('created_at', SortDirection::Descending)->limit($this->limit);
     }
 }
 ```

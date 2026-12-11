@@ -23,6 +23,7 @@ use Marko\Database\Query\QuerySpecification;
 use Marko\Database\Repository\Repository;
 use ReflectionClass;
 use RuntimeException;
+use SortDirection;
 
 // ── Entity Fixtures ────────────────────────────────────────────────────────────
 
@@ -242,14 +243,14 @@ function makeSpecStubBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
@@ -553,14 +554,14 @@ function makeCountingBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
@@ -992,14 +993,14 @@ it('lets a spec call $builder->with(\'relation\') inside apply() to declare eage
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }

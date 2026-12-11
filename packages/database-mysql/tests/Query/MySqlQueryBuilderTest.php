@@ -13,6 +13,7 @@ use Marko\Database\MySql\Query\MySqlQueryBuilder;
 use Marko\Database\Query\QueryBuilderInterface;
 use PDO;
 use ReflectionClass;
+use SortDirection;
 
 function createQueryBuilderTestConfig(): DatabaseConfig
 {
@@ -176,7 +177,7 @@ describe('MySqlQueryBuilder', function (): void {
         $resultsAsc = $this->builder
             ->table('users')
             ->select('name')
-            ->orderBy('name', 'ASC')
+            ->orderBy('name', SortDirection::Ascending)
             ->get();
 
         expect($resultsAsc[0]['name'])
@@ -189,7 +190,7 @@ describe('MySqlQueryBuilder', function (): void {
         $resultsDesc = $builder2
             ->table('users')
             ->select('name')
-            ->orderBy('name', 'DESC')
+            ->orderBy('name', SortDirection::Descending)
             ->get();
 
         expect($resultsDesc[0]['name'])
@@ -202,7 +203,7 @@ describe('MySqlQueryBuilder', function (): void {
         $results = $this->builder
             ->table('users')
             ->select('name')
-            ->orderBy('name', 'ASC')
+            ->orderBy('name', SortDirection::Ascending)
             ->limit(2)
             ->get();
 
@@ -477,7 +478,7 @@ describe('MySqlQueryBuilder', function (): void {
             ->table('admins')
             ->select('name');
 
-        $left->union($right)->orderBy('name', 'ASC')->get();
+        $left->union($right)->orderBy('name', SortDirection::Ascending)->get();
 
         expect($recordedSql)->toBe(
             '(SELECT `name` FROM `users`) UNION (SELECT `name` FROM `admins`) ORDER BY `name` ASC',
@@ -1263,7 +1264,7 @@ describe('MySqlQueryBuilder', function (): void {
             (new MySqlQueryBuilder($recordingConnection))
                 ->table('users')
                 ->select('name')
-                ->orderByRaw('LENGTH(name)', 'DESC')
+                ->orderByRaw('LENGTH(name)', SortDirection::Descending)
                 ->get();
 
             expect($recordedSql)->toBe('SELECT `name` FROM `users` ORDER BY LENGTH(name) DESC');
@@ -1331,8 +1332,8 @@ describe('MySqlQueryBuilder', function (): void {
             (new MySqlQueryBuilder($recordingConnection))
                 ->table('users')
                 ->select('name')
-                ->orderBy('status', 'ASC')
-                ->orderByRaw('LENGTH(name)', 'DESC')
+                ->orderBy('status', SortDirection::Ascending)
+                ->orderByRaw('LENGTH(name)', SortDirection::Descending)
                 ->get();
 
             expect($recordedSql)->toBe('SELECT `name` FROM `users` ORDER BY `status` ASC, LENGTH(name) DESC');

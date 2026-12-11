@@ -47,12 +47,14 @@ function makeRecordingConnection(): ConnectionInterface
             return true;
         }
 
-        public function prepare(string $sql): StatementInterface
-        {
+        public function prepare(
+            string $sql,
+        ): StatementInterface {
             return new class () implements StatementInterface
             {
-                public function execute(array $bindings = []): bool
-                {
+                public function execute(
+                    array $bindings = [],
+                ): bool {
                     return true;
                 }
 
@@ -96,8 +98,9 @@ function makeRecordingConnection(): ConnectionInterface
     };
 }
 
-function applyFixture(QueryBuilderInterface $builder): void
-{
+function applyFixture(
+    QueryBuilderInterface $builder,
+): void {
     $builder
         ->table('products')
         ->select('id')
@@ -311,15 +314,15 @@ it(
         $mysql
             ->table('products')
             ->select('id')
-            ->orderBy('id', 'ASC')
-            ->orderByRaw('LENGTH(name)', 'DESC')
+            ->orderBy('id', SortDirection::Ascending)
+            ->orderByRaw('LENGTH(name)', SortDirection::Descending)
             ->get();
 
         $pgsql
             ->table('products')
             ->select('id')
-            ->orderBy('id', 'ASC')
-            ->orderByRaw('LENGTH(name)', 'DESC')
+            ->orderBy('id', SortDirection::Ascending)
+            ->orderByRaw('LENGTH(name)', SortDirection::Descending)
             ->get();
 
         $mysqlSql = $mysqlConnection->lastSql ?? '';

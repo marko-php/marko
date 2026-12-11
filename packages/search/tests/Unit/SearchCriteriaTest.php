@@ -12,7 +12,7 @@ it('defines SearchCriteria value object with query, filters, sorting, and pagina
     expect($criteria->query)->toBe('hello world')
         ->and($criteria->filters)->toBeEmpty()
         ->and($criteria->sortBy)->toBe('')
-        ->and($criteria->sortDirection)->toBe('asc')
+        ->and($criteria->sortDirection)->toBe(SortDirection::Ascending)
         ->and($criteria->page)->toBe(1)
         ->and($criteria->perPage)->toBe(15);
 });
@@ -37,12 +37,24 @@ it('builds SearchCriteria with fluent filter builder', function (): void {
         ->and($criteria->filters[0])->toBe($filter);
 });
 
-it('builds SearchCriteria with fluent sort builder', function (): void {
+it('builds SearchCriteria with a SortDirection in the fluent sort builder', function (): void {
     $criteria = SearchCriteria::create('test')
-        ->withSort('title', 'desc');
+        ->withSort('title', SortDirection::Descending);
 
     expect($criteria->sortBy)->toBe('title')
-        ->and($criteria->sortDirection)->toBe('desc');
+        ->and($criteria->sortDirection)->toBe(SortDirection::Descending);
+});
+
+it('defaults withSort to SortDirection::Ascending when no direction is given', function (): void {
+    $criteria = SearchCriteria::create('test')
+        ->withSort('title');
+
+    expect($criteria->sortDirection)->toBe(SortDirection::Ascending);
+});
+
+it('rejects a string sort direction in withSort with a TypeError', function (): void {
+    expect(fn () => SearchCriteria::create('test')->withSort('title', 'asc; DROP TABLE posts'))
+        ->toThrow(TypeError::class);
 });
 
 it('builds SearchCriteria with fluent page builder', function (): void {

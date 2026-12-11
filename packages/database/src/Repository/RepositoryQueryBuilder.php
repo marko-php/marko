@@ -14,6 +14,7 @@ use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\EntityQueryBuilderInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
+use SortDirection;
 
 /**
  * A query builder wrapper that provides entity hydration for repository queries.
@@ -301,7 +302,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
 
     public function orderBy(
         string $column,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static {
         $this->queryBuilder->orderBy($column, $direction);
 
@@ -310,7 +311,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
 
     public function orderByRaw(
         string $expression,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static {
         $this->queryBuilder->orderByRaw($expression, $direction);
 

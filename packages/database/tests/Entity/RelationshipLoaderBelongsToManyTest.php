@@ -16,6 +16,7 @@ use Marko\Database\Entity\RelationshipMetadata;
 use Marko\Database\Entity\RelationshipType;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
+use SortDirection;
 
 // ── Test Entity Fixtures ───────────────────────────────────────────────────────
 
@@ -281,14 +282,14 @@ function makeBtmFakeQueryBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
@@ -640,14 +641,14 @@ function makeBtmDataAndTrackingFactory(
 
                 public function orderBy(
                     string $column,
-                    string $direction = 'ASC',
+                    SortDirection $direction = SortDirection::Ascending,
                 ): static {
                     return $this;
                 }
 
                 public function orderByRaw(
                     string $expression,
-                    string $direction = 'ASC',
+                    SortDirection $direction = SortDirection::Ascending,
                 ): static {
                     return $this;
                 }

@@ -6,6 +6,7 @@ namespace Marko\Database\PgSql\Tests\Query;
 
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
+use SortDirection;
 
 describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
     it('adds a single GROUP BY column to the compiled SQL', function (): void {
@@ -85,7 +86,7 @@ describe('PgSqlQueryBuilder GROUP BY / HAVING', function (): void {
             ->table('orders')
             ->select('status')
             ->groupBy('status')
-            ->orderBy('status', 'ASC')
+            ->orderBy('status', SortDirection::Ascending)
             ->limit(10)
             ->get();
 

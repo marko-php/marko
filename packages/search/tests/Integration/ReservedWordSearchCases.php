@@ -7,6 +7,7 @@ namespace Marko\Search\Tests\Integration;
 use Marko\Search\Value\FilterOperator;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchFilter;
+use SortDirection;
 
 /**
  * Cases shared by the MySQL/MariaDB and PostgreSQL search suites. Each suite's beforeEach sets $this->connection
@@ -38,8 +39,11 @@ function reservedWordSearchCases(): void
     })->issue(338);
 
     it('sorts by a reserved-word column', function (): void {
-        $ascending = $this->driver->search('Setting', SearchCriteria::create('Setting')->withSort('order', 'asc'));
-        $descending = $this->driver->search('Setting', SearchCriteria::create('Setting')->withSort('key', 'desc'));
+        $ascending = $this->driver->search('Setting', SearchCriteria::create('Setting')->withSort('order'));
+        $descending = $this->driver->search(
+            'Setting',
+            SearchCriteria::create('Setting')->withSort('key', SortDirection::Descending),
+        );
 
         expect(array_column($ascending->items, 'key'))->toBe(['beta', 'gamma', 'alpha'])
             ->and(array_column($descending->items, 'key'))->toBe(['gamma', 'beta', 'alpha']);
@@ -50,7 +54,7 @@ function reservedWordSearchCases(): void
             'Setting',
             SearchCriteria::create('Setting')
                 ->withFilter(new SearchFilter('displayName', FilterOperator::Like, '%a Setting'))
-                ->withSort('displayName', 'desc'),
+                ->withSort('displayName', SortDirection::Descending),
         );
 
         expect(array_column($result->items, 'displayName'))->toBe(['Gamma Setting', 'Beta Setting', 'Alpha Setting'])

@@ -13,6 +13,7 @@ composer require marko/search
 ```php
 use Marko\Search\Driver\DatabaseSearchDriver;
 use Marko\Search\Value\SearchCriteria;
+use SortDirection;
 
 // Post implements SearchableInterface (and SortableInterface to allow sorting by created_at)
 $driver = new DatabaseSearchDriver(
@@ -25,7 +26,7 @@ $driver = new DatabaseSearchDriver(
 $result = $driver->search(
     query: 'php tutorial',
     criteria: SearchCriteria::create('php tutorial')
-        ->withSort('created_at', 'desc')
+        ->withSort('created_at', SortDirection::Descending)
         ->withPage(1)
         ->withPerPage(10),
 );

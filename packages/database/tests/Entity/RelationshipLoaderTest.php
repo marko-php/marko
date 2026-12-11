@@ -18,6 +18,7 @@ use Marko\Database\Entity\RelationshipType;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use ReflectionClass;
+use SortDirection;
 
 // ── Test Entity Fixtures ───────────────────────────────────────────────────────
 
@@ -380,14 +381,14 @@ function makeFakeQueryBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
@@ -716,14 +717,14 @@ function makeTrackingQueryBuilderFactory(
 
                 public function orderBy(
                     string $column,
-                    string $direction = 'ASC',
+                    SortDirection $direction = SortDirection::Ascending,
                 ): static {
                     return $this;
                 }
 
                 public function orderByRaw(
                     string $expression,
-                    string $direction = 'ASC',
+                    SortDirection $direction = SortDirection::Ascending,
                 ): static {
                     return $this;
                 }

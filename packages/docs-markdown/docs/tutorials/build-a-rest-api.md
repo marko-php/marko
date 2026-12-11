@@ -88,6 +88,7 @@ namespace App\Api\Repository;
 
 use App\Api\Entity\Article;
 use Marko\Database\Repository\Repository;
+use SortDirection;
 
 class ArticleRepository extends Repository
 {
@@ -99,7 +100,7 @@ class ArticleRepository extends Repository
     public function findLatest(): array
     {
         return $this->query()
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', SortDirection::Descending)
             ->getEntities();
     }
 }

@@ -7,6 +7,7 @@ namespace Marko\Database\Query;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
+use SortDirection;
 
 /**
  * Interface for building SQL queries with a fluent API.
@@ -345,12 +346,12 @@ interface QueryBuilderInterface
      * Add an ORDER BY clause.
      *
      * @param string $column The column to order by
-     * @param string $direction The sort direction (ASC or DESC)
+     * @param SortDirection $direction The sort direction
      * @return static For fluent chaining
      */
     public function orderBy(
         string $column,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static;
 
     /**
@@ -362,13 +363,13 @@ interface QueryBuilderInterface
      * a value here, compute it in PHP and use orderBy() with a regular column.
      *
      * @param string $expression The raw SQL expression to order by (e.g. a COALESCE expression)
-     * @param string $direction The sort direction (ASC or DESC)
+     * @param SortDirection $direction The sort direction
      * @return static For fluent chaining
      * @throws InvalidColumnException When the expression contains dangerous patterns
      */
     public function orderByRaw(
         string $expression,
-        string $direction = 'ASC',
+        SortDirection $direction = SortDirection::Ascending,
     ): static;
 
     /**

@@ -21,6 +21,7 @@ use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Repository\Repository;
 use RuntimeException;
+use SortDirection;
 
 // ── Entity Fixtures ────────────────────────────────────────────────────────────
 
@@ -229,14 +230,14 @@ function makeWithStubBuilder(
 
         public function orderBy(
             string $column,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
 
         public function orderByRaw(
             string $expression,
-            string $direction = 'ASC',
+            SortDirection $direction = SortDirection::Ascending,
         ): static {
             return $this;
         }
@@ -797,14 +798,14 @@ describe('Eager Loading Integration', function (): void {
 
             public function orderBy(
                 string $column,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }
 
             public function orderByRaw(
                 string $expression,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }
@@ -1140,14 +1141,14 @@ describe('Eager Loading Integration', function (): void {
 
             public function orderBy(
                 string $column,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }
 
             public function orderByRaw(
                 string $expression,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }
@@ -1476,14 +1477,14 @@ describe('Eager Loading Integration', function (): void {
 
             public function orderBy(
                 string $column,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }
 
             public function orderByRaw(
                 string $expression,
-                string $direction = 'ASC',
+                SortDirection $direction = SortDirection::Ascending,
             ): static {
                 return $this;
             }

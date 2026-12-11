@@ -6,6 +6,7 @@ namespace Marko\Database\PgSql\Tests\Query;
 
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
+use SortDirection;
 
 describe('PgSqlQueryBuilder selectRaw', function (): void {
     it('selectRaw appends the expression to the SELECT list after regular columns', function (): void {
@@ -368,7 +369,7 @@ describe('PgSqlQueryBuilder orderByRaw compilation', function (): void {
         $builder
             ->table('users')
             ->select('name')
-            ->orderByRaw('LENGTH(name)', 'DESC')
+            ->orderByRaw('LENGTH(name)', SortDirection::Descending)
             ->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT "name" FROM "users" ORDER BY LENGTH(name) DESC');
@@ -394,8 +395,8 @@ describe('PgSqlQueryBuilder orderByRaw compilation', function (): void {
         $builder
             ->table('users')
             ->select('name')
-            ->orderBy('status', 'ASC')
-            ->orderByRaw('LENGTH(name)', 'DESC')
+            ->orderBy('status', SortDirection::Ascending)
+            ->orderByRaw('LENGTH(name)', SortDirection::Descending)
             ->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT "name" FROM "users" ORDER BY "status" ASC, LENGTH(name) DESC');

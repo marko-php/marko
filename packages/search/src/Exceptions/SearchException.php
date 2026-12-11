@@ -82,16 +82,6 @@ class SearchException extends MarkoException
         );
     }
 
-    public static function invalidSortDirection(
-        string $direction,
-    ): self {
-        return new self(
-            message: "Invalid sort direction: '$direction'",
-            context: "Sort direction must be 'asc' or 'desc', got '$direction'",
-            suggestion: "Use 'asc' or 'desc' for sort direction",
-        );
-    }
-
     public static function invalidMaxPerPage(
         int $value,
     ): self {

@@ -86,6 +86,7 @@ A filter or sort on any other column throws `SearchException` before any SQL run
 use Marko\Search\Value\FilterOperator;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchFilter;
+use SortDirection;
 
 $criteria = SearchCriteria::create('php tutorial')
     ->withFilter(new SearchFilter(
@@ -98,7 +99,7 @@ $criteria = SearchCriteria::create('php tutorial')
         operator: FilterOperator::In,
         value: ['php', 'backend'],
     ))
-    ->withSort('created_at', 'desc')
+    ->withSort('created_at', SortDirection::Descending)
     ->withPage(2)
     ->withPerPage(10);
 ```
@@ -270,12 +271,13 @@ public function clampPerPage(int $requested): int; // between 1 and maxPerPage()
 ```php
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchFilter;
+use SortDirection;
 
 public static function create(string $query = ''): static;
 public function withFilter(SearchFilter $filter): static;
 public function withSort(
     string $field,
-    string $direction = 'asc',
+    SortDirection $direction = SortDirection::Ascending,
 ): static;
 public function withPage(int $page): static;
 public function withPerPage(int $perPage): static;
@@ -284,7 +286,7 @@ public function withPerPage(int $perPage): static;
 public string $query;
 public array $filters;       // SearchFilter[]
 public string $sortBy;
-public string $sortDirection;
+public SortDirection $sortDirection;
 public int $page;
 public int $perPage;
 ```
@@ -346,7 +348,7 @@ public function __construct(
 );
 ```
 
-Filter fields must be filterable and the sort column sortable, and each row returns only the selectable columns (see [Declaring Filterable, Sortable and Selectable Columns](#declaring-filterable-sortable-and-selectable-columns)). The table name, every searchable, selectable and filter field, and the sort column are quoted through `ConnectionInterface::quoteIdentifier()`, so columns named with reserved words (`key`, `group`, `order`) work on MySQL, MariaDB and PostgreSQL, and a mixed-case PostgreSQL column (`displayName`) is matched exactly instead of being folded to lower case. Each name must still be a plain identifier (letters, digits and underscores, not starting with a digit): anything else, such as `posts.title` or `id; DROP TABLE users`, throws `SearchException` before any SQL runs. The sort direction must be `asc` or `desc`, and every search term and filter value is bound, never interpolated.
+Filter fields must be filterable and the sort column sortable, and each row returns only the selectable columns (see [Declaring Filterable, Sortable and Selectable Columns](#declaring-filterable-sortable-and-selectable-columns)). The table name, every searchable, selectable and filter field, and the sort column are quoted through `ConnectionInterface::quoteIdentifier()`, so columns named with reserved words (`key`, `group`, `order`) work on MySQL, MariaDB and PostgreSQL, and a mixed-case PostgreSQL column (`displayName`) is matched exactly instead of being folded to lower case. Each name must still be a plain identifier (letters, digits and underscores, not starting with a digit): anything else, such as `posts.title` or `id; DROP TABLE users`, throws `SearchException` before any SQL runs. The sort direction is a `SortDirection` enum, so it cannot hold any other value, and every search term and filter value is bound, never interpolated.
 
 The driver uses `LIKE`, so searchable fields must be text columns; PostgreSQL has no `LIKE` on integer columns. Filterable and sortable columns can be any type.
 
@@ -354,4 +356,4 @@ The driver uses `LIKE`, so searchable fields must be text columns; PostgreSQL ha
 
 | Exception | Description |
 |-----------|-------------|
-| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier or sort direction, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, a page beyond `search.max_offset` (`pageBeyondMaxOffset()`), and a `search.max_per_page` below 1 (`invalidMaxPerPage()`) |
+| `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, a page beyond `search.max_offset` (`pageBeyondMaxOffset()`), and a `search.max_per_page` below 1 (`invalidMaxPerPage()`) |

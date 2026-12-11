@@ -97,6 +97,7 @@ The PostgreSQL query builder uses PDO-compatible `?` placeholders and double-quo
 
 ```php
 use Marko\Database\Query\QueryBuilderInterface;
+use SortDirection;
 
 class PostRepository
 {
@@ -110,7 +111,7 @@ class PostRepository
             ->table('posts')
             ->select('id', 'title', 'published_at')
             ->where('status', '=', 'published')
-            ->orderBy('published_at', 'DESC')
+            ->orderBy('published_at', SortDirection::Descending)
             ->limit(10)
             ->get();
     }
@@ -368,8 +369,8 @@ Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Que
 | `join(string $table, string $first, string $operator, string $second): static` | INNER JOIN |
 | `leftJoin(string $table, string $first, string $operator, string $second): static` | LEFT JOIN |
 | `rightJoin(string $table, string $first, string $operator, string $second): static` | RIGHT JOIN |
-| `orderBy(string $column, string $direction = 'ASC'): static` | Add ORDER BY clause |
-| `orderByRaw(string $expression, string $direction = 'ASC'): static` | Order by a raw SQL expression |
+| `orderBy(string $column, SortDirection $direction = SortDirection::Ascending): static` | Add ORDER BY clause |
+| `orderByRaw(string $expression, SortDirection $direction = SortDirection::Ascending): static` | Order by a raw SQL expression |
 | `limit(int $limit): static` | Set LIMIT |
 | `offset(int $offset): static` | Set OFFSET |
 | `get(): array` | Execute SELECT and return all rows |
