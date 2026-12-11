@@ -45,7 +45,7 @@ class RetryPolicy
         }
 
         if (
-            !$e instanceof \Throwable
+            !$e instanceof Throwable
             && $job->releaseDelay !== null
         ) {
             return RetryDecision::release($job->releaseDelay);
@@ -143,7 +143,7 @@ class RetryPolicy
             : $this->config->backoff();
 
         if ($backoff === null) {
-            return (int) pow(2, $job->attempts) * 10;
+            return (int) 2 ** $job->attempts * 10;
         }
 
         if (is_int($backoff)) {
