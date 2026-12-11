@@ -562,13 +562,11 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
         $indexData = [];
         foreach ($rows as $row) {
             $indexName = $row['INDEX_NAME'];
-            if (!isset($indexData[$indexName])) {
-                $indexData[$indexName] = [
-                    'columns' => [],
-                    'non_unique' => $row['NON_UNIQUE'],
-                    'type' => $row['INDEX_TYPE'],
-                ];
-            }
+            $indexData[$indexName] ??= [
+                'columns' => [],
+                'non_unique' => $row['NON_UNIQUE'],
+                'type' => $row['INDEX_TYPE'],
+            ];
             $indexData[$indexName]['columns'][] = $row['COLUMN_NAME'];
         }
 
@@ -643,13 +641,11 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
         $fkData = [];
         foreach ($keyRows as $row) {
             $constraintName = $row['CONSTRAINT_NAME'];
-            if (!isset($fkData[$constraintName])) {
-                $fkData[$constraintName] = [
-                    'columns' => [],
-                    'referencedTable' => $row['REFERENCED_TABLE_NAME'],
-                    'referencedColumns' => [],
-                ];
-            }
+            $fkData[$constraintName] ??= [
+                'columns' => [],
+                'referencedTable' => $row['REFERENCED_TABLE_NAME'],
+                'referencedColumns' => [],
+            ];
             $fkData[$constraintName]['columns'][] = $row['COLUMN_NAME'];
             $fkData[$constraintName]['referencedColumns'][] = $row['REFERENCED_COLUMN_NAME'];
         }

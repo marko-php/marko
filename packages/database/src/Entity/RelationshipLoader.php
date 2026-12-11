@@ -39,17 +39,13 @@ readonly class RelationshipLoader
             $parent = $parts[0];
             $rest = $parts[1] ?? null;
 
-            if (!isset($tree[$parent])) {
-                $tree[$parent] = [];
-            }
+            $tree[$parent] ??= [];
 
             if ($rest !== null) {
                 $nested = self::parseRelationshipTree([$rest]);
 
                 foreach ($nested as $key => $children) {
-                    if (!isset($tree[$parent][$key])) {
-                        $tree[$parent][$key] = [];
-                    }
+                    $tree[$parent][$key] ??= [];
 
                     if ($children !== []) {
                         $tree[$parent][$key] = array_merge_recursive($tree[$parent][$key], $children);

@@ -25,9 +25,7 @@ class ValidationErrors implements Countable, IteratorAggregate
         string $field,
         string $message,
     ): self {
-        if (!isset($this->errors[$field])) {
-            $this->errors[$field] = [];
-        }
+        $this->errors[$field] ??= [];
 
         $this->errors[$field][] = $message;
 
