@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
+use Rector\CodeQuality\Rector\BooleanOr\RepeatedOrEqualToInArrayRector;
+use Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector;
+use Rector\CodeQuality\Rector\FuncCall\ChangeArrayPushToArrayAssignRector;
+use Rector\CodeQuality\Rector\FuncCall\CompactToVariablesRector;
+use Rector\CodeQuality\Rector\Ternary\ArrayKeyExistsTernaryThenValueToCoalescingRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
 use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
@@ -26,6 +31,11 @@ return RectorConfig::configure()
     ->withRules([
         ClassPropertyAssignToConstructorPromotionRector::class,
         StrStartsWithRector::class,
+        SimplifyEmptyCheckOnEmptyArrayRector::class,
+        ArrayKeyExistsTernaryThenValueToCoalescingRector::class,
+        RepeatedOrEqualToInArrayRector::class,
+        ChangeArrayPushToArrayAssignRector::class,
+        CompactToVariablesRector::class,
         StrEndsWithRector::class,
         StrContainsRector::class,
         RemoveUselessParamTagRector::class,
