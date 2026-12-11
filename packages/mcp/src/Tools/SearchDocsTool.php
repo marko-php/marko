@@ -64,7 +64,7 @@ readonly class SearchDocsTool implements ToolHandlerInterface
                 return ['content' => [['type' => 'text', 'text' => 'No documentation matches found.']]];
             }
 
-            $formatted = array_map(fn ($r) => sprintf(
+            $formatted = array_map(fn ($r): string => sprintf(
                 "## %s (score: %.3f)\nID: %s\n\n%s\n",
                 $r->title,
                 $r->score,

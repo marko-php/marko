@@ -97,5 +97,7 @@ it('rejects transports that are not a list of names', function (): void {
     $credential = new SoftwareAuthenticator()->register(random_bytes(32));
     $credential['response']['transports'] = ['usb', 7];
 
-    expect(fn () => AttestationResponse::fromArray($credential))->toThrow(PasskeyVerificationException::class);
+    expect(fn (): AttestationResponse => AttestationResponse::fromArray($credential))->toThrow(
+        PasskeyVerificationException::class,
+    );
 });

@@ -94,7 +94,7 @@ it(
 
         // The attribute FQN won't match Marko\Core\Attributes\Observer, so result is empty —
         // but crucially, no exception is thrown even though the classes don't exist.
-        expect(fn () => $parser->observers($module))->not->toThrow(Throwable::class);
+        expect(fn (): array => $parser->observers($module))->not->toThrow(Throwable::class);
     },
 );
 
@@ -149,7 +149,7 @@ it('parses DisableRoute attributes on overridden methods', function () use ($fix
     $parser = new AttributeParser();
     $routes = $parser->routes($fixtureModule);
 
-    $disabled = array_values(array_filter($routes, fn ($e) => $e->method === 'DISABLED'));
+    $disabled = array_values(array_filter($routes, fn ($e): bool => $e->method === 'DISABLED'));
 
     expect($disabled)->toHaveCount(1);
 
@@ -164,7 +164,7 @@ it(
         $parser = new AttributeParser();
         $routes = $parser->routes($fixtureModule);
 
-        $active = array_values(array_filter($routes, fn ($e) => $e->method !== 'DISABLED'));
+        $active = array_values(array_filter($routes, fn ($e): bool => $e->method !== 'DISABLED'));
 
         expect($active)->toHaveCount(8);
 
@@ -241,7 +241,7 @@ it('parses method-level After attributes with sortOrder', function () use ($fixt
     $parser = new AttributeParser();
     $plugins = $parser->plugins($fixtureModule);
 
-    $after = array_values(array_filter($plugins, fn ($e) => $e->type === 'after'));
+    $after = array_values(array_filter($plugins, fn ($e): bool => $e->type === 'after'));
 
     expect($after)->toHaveCount(1);
 
@@ -257,7 +257,7 @@ it('parses method-level Before attributes with sortOrder and target method', fun
     $parser = new AttributeParser();
     $plugins = $parser->plugins($fixtureModule);
 
-    $before = array_values(array_filter($plugins, fn ($e) => $e->type === 'before'));
+    $before = array_values(array_filter($plugins, fn ($e): bool => $e->type === 'before'));
 
     expect($before)->toHaveCount(1);
 

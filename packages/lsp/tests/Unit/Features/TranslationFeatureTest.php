@@ -65,7 +65,7 @@ it('offers completion for translation keys inside get', function () {
         ->and($labels)->toContain('messages.posts.title')
         ->and($labels)->toContain('auth::login.title');
     // Verify es duplicate is excluded — only one 'messages.welcome' entry
-    expect(count(array_filter($labels, fn ($l) => $l === 'messages.welcome')))->toBe(1);
+    expect(count(array_filter($labels, fn ($l): bool => $l === 'messages.welcome')))->toBe(1);
 });
 
 it('handles namespaced translation keys with double-colon syntax', function () {

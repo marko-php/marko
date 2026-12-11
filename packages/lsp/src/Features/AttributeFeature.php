@@ -103,8 +103,8 @@ readonly class AttributeFeature
         $events = array_unique(array_map(fn ($o) => $o->event, $this->index->getObservers()));
 
         return array_values(array_map(
-            fn ($e) => ['label' => $e, 'kind' => 7],
-            array_filter($events, fn ($e) => $partial === ''
+            fn ($e): array => ['label' => $e, 'kind' => 7],
+            array_filter($events, fn ($e): bool => $partial === ''
                 || str_contains(strtolower($e), strtolower($partial))),
         ));
     }
@@ -116,8 +116,8 @@ readonly class AttributeFeature
         $classes = array_unique(array_map(fn ($p) => $p->target, $this->index->getPlugins()));
 
         return array_values(array_map(
-            fn ($c) => ['label' => $c, 'kind' => 7],
-            array_filter($classes, fn ($c) => $partial === ''
+            fn ($c): array => ['label' => $c, 'kind' => 7],
+            array_filter($classes, fn ($c): bool => $partial === ''
                 || str_contains(strtolower($c), strtolower($partial))),
         ));
     }
@@ -129,8 +129,8 @@ readonly class AttributeFeature
         $paths = array_unique(array_map(fn ($r) => $r->path, $this->index->getRoutes()));
 
         return array_values(array_map(
-            fn ($p) => ['label' => $p, 'kind' => 14],
-            array_filter($paths, fn ($p) => $partial === ''
+            fn ($p): array => ['label' => $p, 'kind' => 14],
+            array_filter($paths, fn ($p): bool => $partial === ''
                 || str_starts_with($p, $partial)),
         ));
     }
@@ -153,10 +153,10 @@ readonly class AttributeFeature
         }
 
         return array_values(array_map(
-            fn ($mw) => ['label' => $mw, 'kind' => 7],
+            fn ($mw): array => ['label' => $mw, 'kind' => 7],
             array_keys(array_filter(
                 $middleware,
-                fn ($mw) => $partial === ''
+                fn ($mw): bool => $partial === ''
                     || str_contains(strtolower($mw), strtolower($partial)),
                 ARRAY_FILTER_USE_KEY,
             )),

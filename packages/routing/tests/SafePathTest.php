@@ -24,22 +24,22 @@ describe('SafePath', function (): void {
     });
 
     it('refuses a relative path that escapes the base', function (string $relative): void {
-        expect(fn () => SafePath::join('/var/www/storage', $relative))
+        expect(fn (): string => SafePath::join('/var/www/storage', $relative))
             ->toThrow(UnsafePathException::class, 'escapes');
     })->with(['..', '../secret', '../../etc/passwd', 'a/../../b', 'a/./../..']);
 
     it('refuses an absolute relative path', function (): void {
-        expect(fn () => SafePath::join('/var/www/storage', '/etc/passwd'))
+        expect(fn (): string => SafePath::join('/var/www/storage', '/etc/passwd'))
             ->toThrow(UnsafePathException::class, 'absolute');
     });
 
     it('refuses a NUL byte', function (): void {
-        expect(fn () => SafePath::join('/var/www/storage', "report.pdf\0.txt"))
+        expect(fn (): string => SafePath::join('/var/www/storage', "report.pdf\0.txt"))
             ->toThrow(UnsafePathException::class, 'NUL');
     });
 
     it('refuses an empty base directory', function (): void {
-        expect(fn () => SafePath::join('', 'report.pdf'))
+        expect(fn (): string => SafePath::join('', 'report.pdf'))
             ->toThrow(UnsafePathException::class, 'base');
     });
 

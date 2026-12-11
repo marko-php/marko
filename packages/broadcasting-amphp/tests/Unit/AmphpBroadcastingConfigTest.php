@@ -11,7 +11,7 @@ describe('AmphpBroadcastingConfig', function (): void {
     });
 
     it('rejects an idle timeout below one second', function (int $seconds): void {
-        expect(fn () => new AmphpBroadcastingConfig(idleTimeout: $seconds))
+        expect(fn (): AmphpBroadcastingConfig => new AmphpBroadcastingConfig(idleTimeout: $seconds))
             ->toThrow(AmphpBroadcastException::class, 'idle timeout');
     })->with([0, -5]);
 });

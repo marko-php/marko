@@ -171,7 +171,7 @@ describe('SessionFlashData', function (): void {
         $runner = new FlashDataRequestRunner();
 
         $runner->request(fn (SessionFlashData $flash) => $flash->put('notice', 'Saved'));
-        $runner->request(fn () => null);
+        $runner->request(fn (): null => null);
 
         $runner->request(function (SessionFlashData $flash): void {
             expect($flash->has('notice'))->toBeFalse()
@@ -183,7 +183,7 @@ describe('SessionFlashData', function (): void {
         $runner = new FlashDataRequestRunner();
 
         $runner->request(fn (SessionFlashData $flash) => $flash->put('notice', 'Saved'));
-        $runner->request(fn (SessionFlashData $flash) => $flash->get('notice'));
+        $runner->request(fn (SessionFlashData $flash): mixed => $flash->get('notice'));
 
         $runner->request(function (SessionFlashData $flash): void {
             expect($flash->has('notice'))->toBeFalse();
@@ -274,7 +274,7 @@ describe('SessionFlashData', function (): void {
         $runner = new FlashDataRequestRunner();
 
         $runner->request(fn (SessionFlashData $flash) => $flash->put('notice', 'Saved'));
-        $runner->request(fn () => null);
+        $runner->request(fn (): null => null);
 
         $runner->request(function (SessionFlashData $flash, Session $session): void {
             expect($session->has(SessionFlashData::SESSION_KEY))->toBeFalse();

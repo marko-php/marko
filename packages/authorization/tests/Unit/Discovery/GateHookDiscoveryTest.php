@@ -125,7 +125,7 @@ describe('GateHookDiscovery', function (): void {
         ]);
 
         try {
-            expect(fn () => new GateHookDiscovery()->discoverAll([$module]))
+            expect(fn (): array => new GateHookDiscovery()->discoverAll([$module]))
                 ->toThrow(
                     GateHookException::class,
                     "Gate hook 'GateHookDiscoveryBroken\\BrokenHook' does not implement GateHookInterface",
@@ -165,7 +165,7 @@ describe('GateHookCacheContributor', function (): void {
         function (array $section, string $problem): void {
             $contributor = new GateHookCacheContributor(new GateHookDiscovery());
 
-            expect(fn () => $contributor->hydrate($section))->toThrow(DiscoveryCacheException::class, $problem);
+            expect(fn (): array => $contributor->hydrate($section))->toThrow(DiscoveryCacheException::class, $problem);
         },
     )->with([
         'record is not an array' => [['App\\Hook'], 'gate hook 0 must be an array'],

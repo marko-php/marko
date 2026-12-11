@@ -34,7 +34,7 @@ class In implements RuleInterface
         if (is_numeric($value)) {
             return array_any(
                 $this->values,
-                fn (mixed $allowed) => is_numeric($allowed)
+                fn (mixed $allowed): bool => is_numeric($allowed)
                     && (float) $allowed === (float) $value,
             );
         }
@@ -47,7 +47,7 @@ class In implements RuleInterface
         mixed $value,
     ): string {
         $allowed = implode(', ', array_map(
-            static fn ($v) => is_string($v) ? "'$v'" : (string) $v,
+            static fn ($v): string => is_string($v) ? "'$v'" : (string) $v,
             $this->values,
         ));
 

@@ -93,12 +93,12 @@ describe('CronExpression', function (): void {
     });
 
     it('throws a loud exception for an expression that does not have five fields', function (): void {
-        expect(fn () => CronExpression::matches('* * * *', new DateTimeImmutable()))
+        expect(fn (): bool => CronExpression::matches('* * * *', new DateTimeImmutable()))
             ->toThrow(InvalidCronExpressionException::class);
     });
 
     it('throws a loud exception for an unparseable field value', function (): void {
-        expect(fn () => CronExpression::matches('abc * * * *', new DateTimeImmutable()))
+        expect(fn (): bool => CronExpression::matches('abc * * * *', new DateTimeImmutable()))
             ->toThrow(InvalidCronExpressionException::class);
     });
 

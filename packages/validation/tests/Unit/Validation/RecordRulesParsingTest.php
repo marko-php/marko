@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\Validation\Validation\RuleParser;
 
 it('rejects an exists or unique rule string and points to RecordRules', function (string $rule, string $method): void {
-    expect(fn () => new RuleParser()->parse("required|$rule"))
+    expect(fn (): array => new RuleParser()->parse("required|$rule"))
         ->toThrow(InvalidArgumentException::class, "RecordRules::$method(");
 })->with([
     'exists with table' => ['exists:channels,id', 'exists'],
@@ -15,7 +15,7 @@ it('rejects an exists or unique rule string and points to RecordRules', function
 ]);
 
 it('explains that table names are not supported', function (): void {
-    expect(fn () => new RuleParser()->parse('unique:users,email'))
+    expect(fn (): array => new RuleParser()->parse('unique:users,email'))
         ->toThrow(
             InvalidArgumentException::class,
             'The unique rule has no string form, because it would name a table',

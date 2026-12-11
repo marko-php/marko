@@ -86,7 +86,7 @@ it('throws a 401 UnauthenticatedException when no user is authenticated', functi
         adminGuard: new FixedAdminGuardResolver(new FakeGuard(name: 'admin-api', attemptResult: false)),
     );
 
-    $exception = catchMeHttpException(fn () => $controller->me());
+    $exception = catchMeHttpException(fn (): Response => $controller->me());
 
     expect($exception)->toBeInstanceOf(UnauthenticatedException::class)
         ->and($exception->getStatusCode())->toBe(401)
@@ -101,7 +101,7 @@ it('throws a 403 HttpException when the authenticated user is not an admin user'
         adminGuard: new FixedAdminGuardResolver($guard),
     );
 
-    $exception = catchMeHttpException(fn () => $controller->me());
+    $exception = catchMeHttpException(fn (): Response => $controller->me());
 
     expect($exception->getStatusCode())->toBe(403)
         ->and($exception->getResponseData())->toBe(['message' => 'Forbidden.']);

@@ -547,9 +547,9 @@ describe('stateful methods', function (): void {
                 ->and($exception->getSuggestion())->toContain('TokenManager::revokeToken()');
         }
     })->with([
-        'attempt' => ['attempt', fn (TokenGuard $guard) => $guard->attempt(['email' => 'a@b.c'])],
+        'attempt' => ['attempt', fn (TokenGuard $guard): bool => $guard->attempt(['email' => 'a@b.c'])],
         'login' => ['login', fn (TokenGuard $guard) => $guard->login(new FakeAuthenticatable(id: 1))],
-        'loginById' => ['loginById', fn (TokenGuard $guard) => $guard->loginById(1)],
+        'loginById' => ['loginById', fn (TokenGuard $guard): ?AuthenticatableInterface => $guard->loginById(1)],
         'logout' => ['logout', fn (TokenGuard $guard) => $guard->logout()],
     ]);
 });

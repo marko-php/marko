@@ -739,9 +739,9 @@ it('resets the counter when incrementing an unsigned legacy cache file', functio
 it('throws TamperedCacheValueException on write when no signing key is configured', function (): void {
     $driver = new FileCacheDriver($this->config, $this->clock, createTestCacheSigner(''), new CacheOperations());
 
-    expect(fn () => $driver->set('key', 'value'))
+    expect(fn (): bool => $driver->set('key', 'value'))
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty')
-        ->and(fn () => $driver->increment('counter', 60))
+        ->and(fn (): int => $driver->increment('counter', 60))
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty');
 });
 
@@ -749,7 +749,7 @@ it('throws TamperedCacheValueException on read when no signing key is configured
     $this->driver->set('key', 'value');
     $driver = new FileCacheDriver($this->config, $this->clock, createTestCacheSigner(''), new CacheOperations());
 
-    expect(fn () => $driver->get('key'))
+    expect(fn (): mixed => $driver->get('key'))
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty')
         ->and(file_exists(cacheEntryPath($this->cachePath, 'key')))->toBeTrue();
 });

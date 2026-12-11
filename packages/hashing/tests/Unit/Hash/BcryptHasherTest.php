@@ -82,12 +82,12 @@ it('indicates no rehash needed when cost is the same', function () {
 });
 
 it('throws InvalidHasherConfigException when cost is below 4', function () {
-    expect(fn () => new BcryptHasher(cost: 3))
+    expect(fn (): BcryptHasher => new BcryptHasher(cost: 3))
         ->toThrow(InvalidHasherConfigException::class, 'Invalid bcrypt cost parameter');
 });
 
 it('throws InvalidHasherConfigException when cost is above 31', function () {
-    expect(fn () => new BcryptHasher(cost: 32))
+    expect(fn (): BcryptHasher => new BcryptHasher(cost: 32))
         ->toThrow(InvalidHasherConfigException::class, 'Invalid bcrypt cost parameter');
 });
 
@@ -110,13 +110,13 @@ it('accepts maximum valid cost of 31', function () {
     // Note: cost of 31 would take too long, so just verify it's constructed
     // We trust PHP's password_hash to handle the actual limit
     // For testing, we just verify the constructor accepts 31 without throwing
-    expect(fn () => new BcryptHasher(cost: 31))->not->toThrow(InvalidHasherConfigException::class);
+    expect(fn (): BcryptHasher => new BcryptHasher(cost: 31))->not->toThrow(InvalidHasherConfigException::class);
 });
 
 it('rejects a value longer than 72 bytes instead of silently truncating it', function () {
     $hasher = new BcryptHasher(cost: 4);
 
-    expect(fn () => $hasher->hash(str_repeat('a', 73)))
+    expect(fn (): string => $hasher->hash(str_repeat('a', 73)))
         ->toThrow(InvalidValueException::class, 'Value is longer than 72 bytes');
 });
 
@@ -124,14 +124,14 @@ it('counts bytes rather than characters when enforcing the 72-byte limit', funct
     $hasher = new BcryptHasher(cost: 4);
 
     // 37 two-byte characters = 74 bytes
-    expect(fn () => $hasher->hash(str_repeat('é', 37)))
+    expect(fn (): string => $hasher->hash(str_repeat('é', 37)))
         ->toThrow(InvalidValueException::class);
 });
 
 it('rejects a value containing a NUL byte with a specific exception', function () {
     $hasher = new BcryptHasher(cost: 4);
 
-    expect(fn () => $hasher->hash("secret\0suffix"))
+    expect(fn (): string => $hasher->hash("secret\0suffix"))
         ->toThrow(InvalidValueException::class, 'Value contains a NUL byte');
 });
 

@@ -59,6 +59,6 @@ it('throws a loud BindingException when SessionInterface is resolved with no dri
     // No driver bound — resolving SessionInterface must throw loudly.
     // The Container dispatches to NoDriverException (extends MarkoException, implements
     // ContainerExceptionInterface) which is a more helpful "loud" error with driver install instructions.
-    expect(fn () => $container->get(SessionInterface::class))
+    expect(fn (): mixed => $container->get(SessionInterface::class))
         ->toThrow(NoDriverException::class);
 });

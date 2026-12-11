@@ -1046,7 +1046,7 @@ it('throws portInUse for an occupied port with the real process manager', functi
     );
 
     try {
-        expect(fn () => $command->execute(new Input(['marko', 'dev:up']), $output))
+        expect(fn (): int => $command->execute(new Input(['marko', 'dev:up']), $output))
             ->toThrow(DevServerException::class, "Port $port is already in use");
     } finally {
         fclose($server);

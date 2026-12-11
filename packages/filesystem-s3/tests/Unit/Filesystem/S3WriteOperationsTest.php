@@ -9,7 +9,7 @@ use Marko\Filesystem\S3\Tests\Support\MockS3Client;
 
 it('writes file contents to S3 with detected content type', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -25,7 +25,7 @@ it('writes file contents to S3 with detected content type', function () {
 
 it('writes file with custom content type override', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -36,7 +36,7 @@ it('writes file with custom content type override', function () {
 
 it('writes file with visibility ACL', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -51,7 +51,7 @@ it('writes stream to S3 using writeStream', function () {
     rewind($stream);
 
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -68,8 +68,8 @@ it('appends content to existing S3 object', function () {
     $mockBody = new Stream($existingBody);
 
     $client = MockS3Client::create([
-        'getObject' => fn (array $args) => new Result(['Body' => $mockBody]),
-        'putObject' => fn (array $args) => new Result([]),
+        'getObject' => fn (array $args): Result => new Result(['Body' => $mockBody]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -93,7 +93,7 @@ it('appends content to existing S3 object', function () {
 it('appends content creating new file when it does not exist', function () {
     $client = MockS3Client::create([
         'getObject' => MockS3Client::createException('NoSuchKey', 404),
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -115,7 +115,7 @@ it('appends content creating new file when it does not exist', function () {
 
 it('deletes an object from S3', function () {
     $client = MockS3Client::create([
-        'deleteObject' => fn (array $args) => new Result([]),
+        'deleteObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -129,7 +129,7 @@ it('deletes an object from S3', function () {
 
 it('copies an object within the same bucket', function () {
     $client = MockS3Client::create([
-        'copyObject' => fn (array $args) => new Result([]),
+        'copyObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -144,8 +144,8 @@ it('copies an object within the same bucket', function () {
 
 it('moves an object by copying then deleting the source', function () {
     $client = MockS3Client::create([
-        'copyObject' => fn (array $args) => new Result([]),
-        'deleteObject' => fn (array $args) => new Result([]),
+        'copyObject' => fn (array $args): Result => new Result([]),
+        'deleteObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -160,7 +160,7 @@ it('moves an object by copying then deleting the source', function () {
 
 it('creates a directory marker on S3', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -174,14 +174,14 @@ it('creates a directory marker on S3', function () {
 
 it('deletes directory by listing and batch-deleting objects', function () {
     $client = MockS3Client::create([
-        'listObjectsV2' => fn (array $args) => new Result([
+        'listObjectsV2' => fn (array $args): Result => new Result([
             'Contents' => [
                 ['Key' => 'dir/file1.txt'],
                 ['Key' => 'dir/file2.txt'],
                 ['Key' => 'dir/sub/file3.txt'],
             ],
         ]),
-        'deleteObjects' => fn (array $args) => new Result([]),
+        'deleteObjects' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -203,7 +203,7 @@ it('deletes directory by listing and batch-deleting objects', function () {
 
 it('sets visibility to public using public-read ACL', function () {
     $client = MockS3Client::create([
-        'putObjectAcl' => fn (array $args) => new Result([]),
+        'putObjectAcl' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -216,7 +216,7 @@ it('sets visibility to public using public-read ACL', function () {
 
 it('sets visibility to private using private ACL', function () {
     $client = MockS3Client::create([
-        'putObjectAcl' => fn (array $args) => new Result([]),
+        'putObjectAcl' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -228,7 +228,7 @@ it('sets visibility to private using private ACL', function () {
 
 it('returns public visibility when AllUsers READ grant exists', function () {
     $client = MockS3Client::create([
-        'getObjectAcl' => fn (array $args) => new Result([
+        'getObjectAcl' => fn (array $args): Result => new Result([
             'Grants' => [
                 [
                     'Grantee' => [
@@ -248,7 +248,7 @@ it('returns public visibility when AllUsers READ grant exists', function () {
 
 it('returns private visibility when no public grants exist', function () {
     $client = MockS3Client::create([
-        'getObjectAcl' => fn (array $args) => new Result([
+        'getObjectAcl' => fn (array $args): Result => new Result([
             'Grants' => [
                 [
                     'Grantee' => [
@@ -268,7 +268,7 @@ it('returns private visibility when no public grants exist', function () {
 
 it('detects content types from file extensions', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());

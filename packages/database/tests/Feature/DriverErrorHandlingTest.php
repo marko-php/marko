@@ -79,7 +79,7 @@ PHP);
         mkdir($tempDir);
 
         $paths = new ProjectPaths($tempDir);
-        expect(fn () => new DatabaseConfig($paths))
+        expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
             ->toThrow(ConfigurationException::class, 'not found');
 
         rmdir($tempDir);
@@ -103,7 +103,7 @@ return [
 PHP);
 
         $paths = new ProjectPaths($tempDir);
-        expect(fn () => new DatabaseConfig($paths))
+        expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
             ->toThrow(ConfigurationException::class, 'password');
 
         // Cleanup

@@ -14,6 +14,7 @@ use Marko\Search\Exceptions\SearchException;
 use Marko\Search\Value\FilterOperator;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchFilter;
+use Marko\Search\Value\SearchResult;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 // Test searchable entity declaring its filterable, sortable and selectable columns
@@ -217,7 +218,7 @@ it('rejects SQL injection in sort column names', function (): void {
     $criteria = SearchCriteria::create('test')
         ->withSort('id; DROP TABLE users --', 'asc');
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, "Field 'id; DROP TABLE users --' is not sortable")
         ->and($connection->queries)->toBeEmpty();
 });
@@ -241,7 +242,7 @@ it('rejects SQL injection in a declared sort column name', function (): void {
     $criteria = SearchCriteria::create('test')
         ->withSort('id; DROP TABLE users --', 'asc');
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid sort column identifier');
 });
 
@@ -252,7 +253,7 @@ it('rejects SQL injection in filter field names', function (): void {
     $criteria = SearchCriteria::create('test')
         ->withFilter(new SearchFilter('1=1; --', FilterOperator::Equals, 'value'));
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, "Field '1=1; --' is not filterable")
         ->and($connection->queries)->toBeEmpty();
 });
@@ -276,7 +277,7 @@ it('rejects SQL injection in a declared filter field name', function (): void {
     $criteria = SearchCriteria::create('test')
         ->withFilter(new SearchFilter('1=1; --', FilterOperator::Equals, 'value'));
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid filter column identifier');
 });
 
@@ -288,7 +289,7 @@ describe('column allowlists', function (): void {
 
         $driver = new DatabaseSearchDriver($connection, 'users', new PostSearchable(), databaseSearchConfig());
 
-        expect(fn () => $driver->search('a', $criteria))
+        expect(fn (): SearchResult => $driver->search('a', $criteria))
             ->toThrow(SearchException::class, "Field 'password_hash' is not filterable")
             ->and($connection->queries)->toBeEmpty();
     })->issue(391);
@@ -299,7 +300,7 @@ describe('column allowlists', function (): void {
 
         $driver = new DatabaseSearchDriver($connection, 'users', new PostSearchable(), databaseSearchConfig());
 
-        expect(fn () => $driver->search('a', $criteria))
+        expect(fn (): SearchResult => $driver->search('a', $criteria))
             ->toThrow(SearchException::class, "Field 'reset_token' is not sortable")
             ->and($connection->queries)->toBeEmpty();
     })->issue(391);
@@ -318,9 +319,14 @@ describe('column allowlists', function (): void {
         expect($connection->queries[1]['sql'])->toBe(
             "SELECT `title`, `body` FROM `posts` WHERE (`title` LIKE ? ESCAPE '!' OR `body` LIKE ? ESCAPE '!')"
             . ' AND `body` != ? ORDER BY `title` asc LIMIT 15 OFFSET 0',
-        )->and(fn () => $driver->search('php', SearchCriteria::create('php')->withSort('created_at', 'asc')))
+        )->and(
+            fn (): SearchResult => $driver->search(
+                'php',
+                SearchCriteria::create('php')->withSort('created_at', 'asc'),
+            ),
+        )
             ->toThrow(SearchException::class, "Field 'created_at' is not sortable")
-            ->and(fn () => $driver->search(
+            ->and(fn (): SearchResult => $driver->search(
                 'php',
                 SearchCriteria::create('php')->withFilter(new SearchFilter('status', FilterOperator::Equals, 'x')),
             ))->toThrow(SearchException::class, "Field 'status' is not filterable");
@@ -352,8 +358,10 @@ describe('column allowlists', function (): void {
             }
         };
 
-        expect(fn () => new DatabaseSearchDriver($connection, 'posts', $searchable, databaseSearchConfig())
-            ->search('php', SearchCriteria::create('php')))
+        expect(
+            fn (): SearchResult => new DatabaseSearchDriver($connection, 'posts', $searchable, databaseSearchConfig())
+                ->search('php', SearchCriteria::create('php')),
+        )
             ->toThrow(SearchException::class, "Invalid column identifier: '*'");
     })->issue(391);
 });
@@ -383,7 +391,7 @@ describe('pagination limits', function (): void {
         $connection = new FakeSearchConnection();
         $driver = new DatabaseSearchDriver($connection, 'posts', new PostSearchable(), databaseSearchConfig());
 
-        expect(fn () => $driver->search('php', SearchCriteria::create('php')->withPage($page)))
+        expect(fn (): SearchResult => $driver->search('php', SearchCriteria::create('php')->withPage($page)))
             ->toThrow(SearchException::class, "Invalid search page: $page")
             ->and($connection->queries)->toBeEmpty();
     })->with([0, -1])->issue(391);
@@ -397,7 +405,12 @@ describe('pagination limits', function (): void {
             databaseSearchConfig(maxOffset: 100),
         );
 
-        expect(fn () => $driver->search('php', SearchCriteria::create('php')->withPage($page)->withPerPage(10)))
+        expect(
+            fn (): SearchResult => $driver->search(
+                'php',
+                SearchCriteria::create('php')->withPage($page)->withPerPage(10),
+            ),
+        )
             ->toThrow(SearchException::class, "Search page $page is beyond")
             ->and($connection->queries)->toBeEmpty();
     })->with([
@@ -484,7 +497,7 @@ it('rejects SQL injection in sort direction', function (): void {
     $criteria = SearchCriteria::create('test')
         ->withSort('created_at', 'asc; DROP TABLE posts');
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid sort direction');
 });
 
@@ -499,7 +512,7 @@ it('rejects SQL injection in table names', function (): void {
     );
     $criteria = SearchCriteria::create('test');
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid table identifier');
 });
 
@@ -517,7 +530,7 @@ it('rejects SQL injection in searchable field names', function (): void {
     $driver = new DatabaseSearchDriver($connection, 'posts', $searchable, databaseSearchConfig());
     $criteria = SearchCriteria::create('test');
 
-    expect(fn () => $driver->search('test', $criteria))
+    expect(fn (): SearchResult => $driver->search('test', $criteria))
         ->toThrow(SearchException::class, 'Invalid column identifier');
 });
 

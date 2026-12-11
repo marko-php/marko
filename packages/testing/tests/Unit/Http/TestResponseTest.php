@@ -320,7 +320,7 @@ describe('TestResponse streamed content', function (): void {
         }));
 
         expect($response->assertSee('needle')->assertDontSee('haystack'))->toBe($response)
-            ->and(fn () => $response->assertSee('haystack'))->toThrow(
+            ->and(fn (): TestResponse => $response->assertSee('haystack'))->toThrow(
                 AssertionFailedException::class,
                 'needle in a stream',
             );

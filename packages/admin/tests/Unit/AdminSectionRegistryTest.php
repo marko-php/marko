@@ -242,7 +242,10 @@ it('does not cache a failed build and retries on the next call', function (): vo
     $registry->registerDefinition(lazyRegistryDefinition(LazyRegistryFlakySection::class, 'flaky'));
     LazyRegistryFlakySection::$fail = true;
 
-    expect(fn () => $registry->get('flaky'))->toThrow(AdminException::class, 'Connection refused');
+    expect(fn (): AdminSectionInterface => $registry->get('flaky'))->toThrow(
+        AdminException::class,
+        'Connection refused',
+    );
 
     LazyRegistryFlakySection::$fail = false;
 

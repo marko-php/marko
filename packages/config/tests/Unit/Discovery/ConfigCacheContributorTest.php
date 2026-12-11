@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Config\ConfigDiscovery;
 use Marko\Config\ConfigLoader;
 use Marko\Config\ConfigMerger;
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\ConfigServiceProvider;
 use Marko\Config\Discovery\ConfigCacheContributor;
 use Marko\Config\Env;
@@ -172,7 +173,7 @@ it('throws naming the variable when a variable read through Env changes after th
     $provider = new ConfigServiceProvider(configCacheDiscovery());
     $_ENV['MARKO_CONFIG_CACHE_HOST'] = 'db.rotated';
 
-    expect(fn () => $provider->createRepository(
+    expect(fn (): ConfigRepositoryInterface => $provider->createRepository(
         modulePaths: [$this->modulePath],
         rootConfigPath: $this->base . '/config',
         cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
@@ -239,7 +240,7 @@ describe('the discovery variables read by the shipped config/discovery.php', fun
                 $_ENV[$name] = $after;
             }
 
-            expect(fn () => $provider->createRepository(
+            expect(fn (): ConfigRepositoryInterface => $provider->createRepository(
                 modulePaths: $this->modulePaths,
                 rootConfigPath: $this->base . '/config',
                 cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),

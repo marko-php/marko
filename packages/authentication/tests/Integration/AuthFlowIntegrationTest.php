@@ -307,7 +307,7 @@ test('events dispatched during auth flow', function (): void {
 
     // Reset events and test failed login
     $dispatcher->clear();
-    $invalidProvider = new FakeUserProvider([42 => $user], fn () => false);
+    $invalidProvider = new FakeUserProvider([42 => $user], fn (): bool => false);
 
     $failSession = new FakeSession();
     $failSession->start();

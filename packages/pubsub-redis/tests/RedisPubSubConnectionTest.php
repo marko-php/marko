@@ -159,7 +159,7 @@ it('connects through a TLS socket connector for the tls scheme', function (): vo
 });
 
 it('throws a PubSubException for an unknown scheme', function (): void {
-    expect(fn () => new RedisPubSubConnection(scheme: 'rediss'))
+    expect(fn (): RedisPubSubConnection => new RedisPubSubConnection(scheme: 'rediss'))
         ->toThrow(
             PubSubException::class,
             "Invalid value 'rediss' for pub/sub connection option 'pubsub-redis.scheme'",

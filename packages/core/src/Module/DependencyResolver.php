@@ -28,7 +28,7 @@ class DependencyResolver
         }
 
         // Filter out disabled modules
-        $enabledModules = array_filter($modules, fn (ModuleManifest $m) => $m->enabled);
+        $enabledModules = array_filter($modules, fn (ModuleManifest $m): bool => $m->enabled);
 
         // Index enabled modules by name
         $modulesByName = [];
@@ -125,7 +125,7 @@ class DependencyResolver
 
             // No real cycle found — this is a soft-ordering (after/before) deadlock.
             // Compute the unsorted modules and their unmet ordering constraints.
-            $sortedNames = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+            $sortedNames = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
             $unsortedConstraints = [];
 
             foreach ($enabledModules as $module) {

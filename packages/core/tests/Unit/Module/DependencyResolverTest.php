@@ -24,7 +24,7 @@ it('sorts modules with no dependencies in discovery order', function (): void {
     $resolver = new DependencyResolver();
     $sorted = $resolver->resolve([$moduleA, $moduleB, $moduleC]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     expect($names)->toBe(['vendor/module-a', 'vendor/module-b', 'vendor/module-c']);
 });
@@ -45,7 +45,7 @@ it('loads required modules before dependents', function (): void {
     // Pass B first - should still load A first due to dependency
     $sorted = $resolver->resolve([$moduleB, $moduleA]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     expect($names)->toBe(['vendor/module-a', 'vendor/module-b']);
 });
@@ -66,7 +66,7 @@ it('respects sequence after hints for load ordering', function (): void {
     // Pass B first - should still load A first due to after hint
     $sorted = $resolver->resolve([$moduleB, $moduleA]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     expect($names)->toBe(['vendor/module-a', 'vendor/module-b']);
 });
@@ -87,7 +87,7 @@ it('respects sequence before hints for load ordering', function (): void {
     // Pass B first - should still load A first due to before hint
     $sorted = $resolver->resolve([$moduleB, $moduleA]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     expect($names)->toBe(['vendor/module-a', 'vendor/module-b']);
 });
@@ -107,7 +107,7 @@ it('throws CircularDependencyException when modules have circular require', func
 
     $resolver = new DependencyResolver();
 
-    expect(fn () => $resolver->resolve([$moduleA, $moduleB]))
+    expect(fn (): array => $resolver->resolve([$moduleA, $moduleB]))
         ->toThrow(CircularDependencyException::class);
 });
 
@@ -183,7 +183,7 @@ it('filters out disabled modules from load order', function (): void {
     $resolver = new DependencyResolver();
     $sorted = $resolver->resolve([$moduleA, $moduleB, $moduleC]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     // Module B should not be in the result
     expect($names)
@@ -260,7 +260,7 @@ it('handles complex dependency graphs correctly', function (): void {
     // Pass in random order
     $sorted = $resolver->resolve([$admin, $blog, $core, $routing, $database]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     // Verify correct ordering constraints:
     // core must be before database, routing
@@ -362,7 +362,7 @@ it(
 
         $resolver = new DependencyResolver();
 
-        expect(fn () => $resolver->resolve([$moduleA, $moduleB]))
+        expect(fn (): array => $resolver->resolve([$moduleA, $moduleB]))
             ->toThrow(MissingDependencyException::class);
     },
 );
@@ -480,7 +480,7 @@ it('resolves successfully and throws nothing when every dependency is satisfied'
     $resolver = new DependencyResolver();
     $sorted = $resolver->resolve([$moduleB, $moduleA]);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $sorted);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $sorted);
 
     expect($names)->toBe(['vendor/module-a', 'vendor/module-b']);
 });
@@ -516,6 +516,6 @@ it('throws a missing dependency error naming a module that requires a disabled d
 
     $resolver = new DependencyResolver();
 
-    expect(fn () => $resolver->resolve([$moduleA, $moduleB]))
+    expect(fn (): array => $resolver->resolve([$moduleA, $moduleB]))
         ->toThrow(MissingDependencyException::class);
 });

@@ -18,6 +18,7 @@ use Marko\Database\Entity\Cast\EncryptedCast;
 use Marko\Database\Entity\Cast\JsonCast;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Entity\SchemaBuilder;
@@ -236,9 +237,9 @@ it('rejects combining Encrypted with a primary key', function (): void {
 it('rejects combining Encrypted with a unique column or an Index', function (): void {
     $factory = new EntityMetadataFactory(encryptedContainer());
 
-    expect(fn () => $factory->parse(EncryptedUniqueEntity::class))
+    expect(fn (): EntityMetadata => $factory->parse(EncryptedUniqueEntity::class))
         ->toThrow(EntityException::class, 'unique column or an #[Index]')
-        ->and(fn () => $factory->parse(EncryptedIndexedEntity::class))
+        ->and(fn (): EntityMetadata => $factory->parse(EncryptedIndexedEntity::class))
         ->toThrow(EntityException::class, 'unique column or an #[Index]');
 });
 

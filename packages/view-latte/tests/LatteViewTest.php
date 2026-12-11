@@ -152,7 +152,7 @@ describe('LatteView', function (): void {
         $engine->setLoader(new ModuleLoader($resolver));
         $view = new LatteView($engine, ViewProviders::merger());
 
-        expect(fn () => $view->render('test::invalid'))
+        expect(fn (): Response => $view->render('test::invalid'))
             ->toThrow(CompileException::class);
 
         // Cleanup
@@ -245,7 +245,7 @@ describe('LatteView', function (): void {
         $engine->setLoader(new ModuleLoader($resolver));
         $view = new LatteView($engine, ViewProviders::merger());
 
-        expect(fn () => $view->renderToString('blog::parent'))
+        expect(fn (): string => $view->renderToString('blog::parent'))
             ->toThrow(RuntimeException::class, 'must use module namespace format');
 
         // Cleanup

@@ -15,7 +15,7 @@ it('reads file contents from S3 using GetObject', function () {
     $mockBody = new Stream($bodyStream);
 
     $client = MockS3Client::create([
-        'getObject' => fn (array $args) => new Result(['Body' => $mockBody]),
+        'getObject' => fn (array $args): Result => new Result(['Body' => $mockBody]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -34,7 +34,7 @@ it('reads file contents with prefix applied', function () {
     $mockBody = new Stream($bodyStream);
 
     $client = MockS3Client::create([
-        'getObject' => fn (array $args) => new Result(['Body' => $mockBody]),
+        'getObject' => fn (array $args): Result => new Result(['Body' => $mockBody]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('uploads'));
@@ -51,7 +51,7 @@ it('returns a stream resource from readStream', function () {
     $mockBody = new Stream($bodyStream);
 
     $client = MockS3Client::create([
-        'getObject' => fn (array $args) => new Result(['Body' => $mockBody]),
+        'getObject' => fn (array $args): Result => new Result(['Body' => $mockBody]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -63,7 +63,7 @@ it('returns a stream resource from readStream', function () {
 
 it('returns true for exists when object exists', function () {
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 100,
             'ContentType' => 'text/plain',
         ]),
@@ -97,7 +97,7 @@ it('returns file info with size, lastModified, and mimeType from HeadObject', fu
     $lastModified = new DateTimeImmutable('2024-01-15 10:30:00');
 
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 2048,
             'LastModified' => $lastModified,
             'ContentType' => 'application/pdf',
@@ -116,7 +116,7 @@ it('returns file info with size, lastModified, and mimeType from HeadObject', fu
 
 it('returns size from HeadObject', function () {
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 1048576,
             'LastModified' => new DateTimeImmutable(),
             'ContentType' => 'application/zip',
@@ -132,7 +132,7 @@ it('returns lastModified from HeadObject', function () {
     $lastModified = new DateTimeImmutable('2024-06-20 14:00:00');
 
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 100,
             'LastModified' => $lastModified,
             'ContentType' => 'text/plain',
@@ -146,7 +146,7 @@ it('returns lastModified from HeadObject', function () {
 
 it('returns mimeType from HeadObject', function () {
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 5000,
             'LastModified' => new DateTimeImmutable(),
             'ContentType' => 'image/png',
@@ -160,7 +160,7 @@ it('returns mimeType from HeadObject', function () {
 
 it('returns true for isFile when object exists and is not a directory marker', function () {
     $client = MockS3Client::create([
-        'headObject' => fn (array $args) => new Result([
+        'headObject' => fn (array $args): Result => new Result([
             'ContentLength' => 100,
             'ContentType' => 'text/plain',
         ]),
@@ -183,7 +183,7 @@ it('returns false for isFile when object does not exist', function () {
 
 it('returns true for isDirectory when prefix has objects', function () {
     $client = MockS3Client::create([
-        'listObjectsV2' => fn (array $args) => new Result([
+        'listObjectsV2' => fn (array $args): Result => new Result([
             'KeyCount' => 1,
             'Contents' => [['Key' => 'images/photo.jpg']],
         ]),
@@ -196,7 +196,7 @@ it('returns true for isDirectory when prefix has objects', function () {
 
 it('returns false for isDirectory when prefix has no objects', function () {
     $client = MockS3Client::create([
-        'listObjectsV2' => fn (array $args) => new Result([
+        'listObjectsV2' => fn (array $args): Result => new Result([
             'KeyCount' => 0,
             'Contents' => [],
         ]),
@@ -209,7 +209,7 @@ it('returns false for isDirectory when prefix has no objects', function () {
 
 it('lists directory contents using ListObjectsV2 with delimiter', function () {
     $client = MockS3Client::create([
-        'listObjectsV2' => fn (array $args) => new Result([
+        'listObjectsV2' => fn (array $args): Result => new Result([
             'Contents' => [
                 [
                     'Key' => 'documents/readme.txt',
@@ -250,7 +250,7 @@ it('lists directory contents using ListObjectsV2 with delimiter', function () {
 
 it('lists directory contents with prefix stripping', function () {
     $client = MockS3Client::create([
-        'listObjectsV2' => fn (array $args) => new Result([
+        'listObjectsV2' => fn (array $args): Result => new Result([
             'Contents' => [
                 [
                     'Key' => 'uploads/docs/file.txt',

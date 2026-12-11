@@ -195,7 +195,7 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
         $entity = canonicalizerSchema(expiresAt(new Expression("now() + intervall '1 day'")));
         $database = canonicalizerSchema(expiresAt(new Expression("(now() + '1 day'::interval)")));
 
-        expect(fn () => new ExpressionDefaultCanonicalizer($introspector)->canonicalize($entity, $database))
+        expect(fn (): array => new ExpressionDefaultCanonicalizer($introspector)->canonicalize($entity, $database))
             ->toThrow(MigrationException::class, "now() + intervall '1 day'");
     });
 });

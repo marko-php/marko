@@ -7,6 +7,7 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Exceptions\InvalidSessionIdException;
 use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
+use Marko\Session\Flash\FlashBag;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -753,8 +754,8 @@ describe('lazy start', function (): void {
         $handler = createInMemorySessionHandler();
         $session = new Session($handler, createTestSessionConfig());
 
-        expect(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class)
-            ->and(fn () => $session->flash())->toThrow(SessionNotStartedException::class)
+        expect(fn (): mixed => $session->get('key'))->toThrow(SessionNotStartedException::class)
+            ->and(fn (): FlashBag => $session->flash())->toThrow(SessionNotStartedException::class)
             ->and($handler->handlerCalls)->toBeEmpty();
     });
 
@@ -765,7 +766,7 @@ describe('lazy start', function (): void {
         $session->save();
 
         expect($session->isAvailable())->toBeFalse()
-            ->and(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class);
+            ->and(fn (): mixed => $session->get('key'))->toThrow(SessionNotStartedException::class);
     });
 
     it('is no longer available after an armed session is discarded', function (): void {
@@ -775,7 +776,7 @@ describe('lazy start', function (): void {
         $session->discard();
 
         expect($session->isAvailable())->toBeFalse()
-            ->and(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class);
+            ->and(fn (): mixed => $session->get('key'))->toThrow(SessionNotStartedException::class);
     });
 
     it('clears the armed state on reset', function (): void {
@@ -785,7 +786,7 @@ describe('lazy start', function (): void {
         $session->reset();
 
         expect($session->isAvailable())->toBeFalse()
-            ->and(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class);
+            ->and(fn (): mixed => $session->get('key'))->toThrow(SessionNotStartedException::class);
     });
 
     it('is no longer available after a lazily started session is saved', function (): void {
@@ -796,7 +797,7 @@ describe('lazy start', function (): void {
         $session->save();
 
         expect($session->isAvailable())->toBeFalse()
-            ->and(fn () => $session->get('key'))->toThrow(SessionNotStartedException::class);
+            ->and(fn (): mixed => $session->get('key'))->toThrow(SessionNotStartedException::class);
     });
 
     it('is no longer available after a lazily started session is destroyed', function (): void {

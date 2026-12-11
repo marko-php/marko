@@ -29,7 +29,7 @@ it('writes Content-Length framed JSON-RPC responses to output', function (): voi
 });
 
 it('invokes the registered handler for a known method', function (): void {
-    $this->protocol->registerMethod('echo', fn (array $p) => $p);
+    $this->protocol->registerMethod('echo', fn (array $p): array => $p);
     $this->protocol->handleMessage('{"jsonrpc":"2.0","method":"echo","params":{"hello":"world"},"id":1}');
     rewind($this->out);
     $output = (string) stream_get_contents($this->out);

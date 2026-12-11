@@ -59,6 +59,6 @@ it('throws a helpful exception when the configured marketplace ref is empty', fu
         new FakeConfigRepository(['devai.claude_code.marketplace_ref' => '  ']),
     );
 
-    expect(fn () => $registry->all('/nonexistent-project-root'))
+    expect(fn (): array => $registry->all('/nonexistent-project-root'))
         ->toThrow(DevAiInstallException::class, "Invalid devai config value for 'devai.claude_code.marketplace_ref'");
 });

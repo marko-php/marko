@@ -156,7 +156,7 @@ it('uses custom cost when provided', function () {
 it('validates minimum cost requirement', function () {
     $hasher = new BcryptPasswordHasher(cost: 3);
 
-    expect(fn () => $hasher->hash('secret'))
+    expect(fn (): string => $hasher->hash('secret'))
         ->toThrow(ValueError::class);
 });
 
@@ -213,7 +213,7 @@ it('spends real hashing work on a dummy verification', function () {
 it('rejects a password longer than 72 bytes instead of silently truncating it', function () {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
-    expect(fn () => $hasher->hash(str_repeat('a', 73)))
+    expect(fn (): string => $hasher->hash(str_repeat('a', 73)))
         ->toThrow(InvalidPasswordException::class, 'Password is longer than 72 bytes');
 });
 
@@ -221,14 +221,14 @@ it('counts bytes rather than characters when enforcing the 72-byte limit', funct
     $hasher = new BcryptPasswordHasher(cost: 4);
 
     // 37 two-byte characters = 74 bytes
-    expect(fn () => $hasher->hash(str_repeat('é', 37)))
+    expect(fn (): string => $hasher->hash(str_repeat('é', 37)))
         ->toThrow(InvalidPasswordException::class);
 });
 
 it('rejects a password containing a NUL byte with a specific exception', function () {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
-    expect(fn () => $hasher->hash("secret\0suffix"))
+    expect(fn (): string => $hasher->hash("secret\0suffix"))
         ->toThrow(InvalidPasswordException::class, 'Password contains a NUL byte');
 });
 

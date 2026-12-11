@@ -154,8 +154,11 @@ readonly class TemplateFeature
             $candidates[] = "$t->moduleName::$t->templateName";
         }
 
-        $scored = array_map(fn (string $c) => ['name' => $c, 'distance' => levenshtein($template, $c)], $candidates);
-        usort($scored, fn (array $a, array $b) => $a['distance'] <=> $b['distance']);
+        $scored = array_map(
+            fn (string $c): array => ['name' => $c, 'distance' => levenshtein($template, $c)],
+            $candidates,
+        );
+        usort($scored, fn (array $a, array $b): int => $a['distance'] <=> $b['distance']);
 
         return array_map(fn (array $s) => $s['name'], array_slice($scored, 0, $max));
     }

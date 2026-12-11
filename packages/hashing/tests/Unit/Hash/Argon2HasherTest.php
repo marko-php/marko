@@ -98,17 +98,17 @@ it('indicates no rehash needed when parameters are the same', function () {
 });
 
 it('throws InvalidHasherConfigException when memory is below 8', function () {
-    expect(fn () => new Argon2Hasher(memory: 7))
+    expect(fn (): Argon2Hasher => new Argon2Hasher(memory: 7))
         ->toThrow(InvalidHasherConfigException::class, 'Invalid Argon2 memory parameter');
 });
 
 it('throws InvalidHasherConfigException when time is below 1', function () {
-    expect(fn () => new Argon2Hasher(time: 0))
+    expect(fn (): Argon2Hasher => new Argon2Hasher(time: 0))
         ->toThrow(InvalidHasherConfigException::class, 'Invalid Argon2 time parameter');
 });
 
 it('throws InvalidHasherConfigException when threads is below 1', function () {
-    expect(fn () => new Argon2Hasher(threads: 0))
+    expect(fn (): Argon2Hasher => new Argon2Hasher(threads: 0))
         ->toThrow(InvalidHasherConfigException::class, 'Invalid Argon2 threads parameter');
 });
 

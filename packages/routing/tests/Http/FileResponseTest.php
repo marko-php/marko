@@ -445,14 +445,16 @@ describe('FileResponse', function (): void {
         });
 
         it('rejects an unsupported header and X-Accel-Redirect without a prefix map', function (): void {
-            expect(fn () => new FileOffload(header: 'X-Whatever'))->toThrow(FileResponseException::class)
-                ->and(fn () => new FileOffload(header: 'X-Accel-Redirect'))->toThrow(FileResponseException::class);
+            expect(fn (): FileOffload => new FileOffload(header: 'X-Whatever'))->toThrow(FileResponseException::class)
+                ->and(fn (): FileOffload => new FileOffload(header: 'X-Accel-Redirect'))->toThrow(
+                    FileResponseException::class,
+                );
         });
 
         it('throws when the prefix map does not cover the file', function (): void {
             $offload = new FileOffload(header: 'X-Accel-Redirect', prefixMap: ['/elsewhere/' => '/nope/']);
 
-            expect(fn () => FileResponse::fromSource(fileRequest(), $this->source, $offload))
+            expect(fn (): FileResponse => FileResponse::fromSource(fileRequest(), $this->source, $offload))
                 ->toThrow(FileResponseException::class);
         });
     });

@@ -23,7 +23,7 @@ it(
 ]);
 
 it('rejects values that are not a hostname or IP address', function (string $host): void {
-    expect(fn () => ServerHost::fromString($host))
+    expect(fn (): ServerHost => ServerHost::fromString($host))
         ->toThrow(DevServerException::class, "Invalid host value: '$host'");
 })->with([
     'shell metacharacters' => ['0.0.0.0; evil'],

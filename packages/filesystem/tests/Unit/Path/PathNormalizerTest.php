@@ -24,7 +24,7 @@ it('drops empty and dot segments', function (string $path, string $expected): vo
 it('rejects parent directory segments', function (string $path): void {
     $normalizer = new PathNormalizer(BackslashPolicy::Translate);
 
-    expect(fn () => $normalizer->normalize($path))
+    expect(fn (): string => $normalizer->normalize($path))
         ->toThrow(PathException::class, 'Path traversal attempt detected');
 })->with([
     'leading' => '../secret.txt',
@@ -36,7 +36,7 @@ it('rejects parent directory segments', function (string $path): void {
 it('rejects NUL bytes', function (BackslashPolicy $policy): void {
     $normalizer = new PathNormalizer($policy);
 
-    expect(fn () => $normalizer->normalize("docs/file\0.txt"))
+    expect(fn (): string => $normalizer->normalize("docs/file\0.txt"))
         ->toThrow(PathException::class, 'Invalid path');
 })->with([BackslashPolicy::Translate, BackslashPolicy::Reject]);
 
@@ -49,7 +49,7 @@ it('translates backslashes into forward slashes under the Translate policy', fun
 it('rejects backslashes under the Reject policy', function (): void {
     $normalizer = new PathNormalizer(BackslashPolicy::Reject);
 
-    expect(fn () => $normalizer->normalize('docs\\file.txt'))
+    expect(fn (): string => $normalizer->normalize('docs\\file.txt'))
         ->toThrow(PathException::class, 'Invalid path');
 });
 
@@ -62,6 +62,6 @@ it('returns the normalized directory for deletion', function (): void {
 it('refuses to delete the disk root', function (string $path): void {
     $normalizer = new PathNormalizer(BackslashPolicy::Reject);
 
-    expect(fn () => $normalizer->normalizeForDeletion($path))
+    expect(fn (): string => $normalizer->normalizeForDeletion($path))
         ->toThrow(PathException::class, 'Refusing to delete the disk root');
 })->with(['', '/', '.', './', '//']);

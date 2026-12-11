@@ -308,13 +308,13 @@ describe('PgSqlConnection::transaction() retries', function (): void {
         $connection = makeRetryPgSqlConnection($pdo);
         $levelAfterNested = null;
 
-        expect(fn () => $connection->transaction(fn () => null, attempts: 0))
+        expect(fn () => $connection->transaction(fn (): null => null, attempts: 0))
             ->toThrow(TransactionException::class, 'at least 1 attempt')
             ->and($pdo->statements)->toBeEmpty();
 
         $connection->transaction(function () use ($connection, &$levelAfterNested): void {
             try {
-                $connection->transaction(fn () => null, attempts: -1);
+                $connection->transaction(fn (): null => null, attempts: -1);
             } catch (TransactionException) {
                 $levelAfterNested = $connection->transactionLevel();
             }

@@ -99,6 +99,10 @@ it('defaults the database timezone to UTC when the config key is absent', functi
 });
 
 it('throws a configuration exception for an invalid timezone', function (): void {
-    expect(fn () => new DatabaseTimezoneConfig(new ProjectPaths(timezoneConfigDir('Mars/Olympus'))))
+    expect(
+        fn (): DatabaseTimezoneConfig => new DatabaseTimezoneConfig(
+            new ProjectPaths(timezoneConfigDir('Mars/Olympus')),
+        ),
+    )
         ->toThrow(ConfigurationException::class, 'Invalid database timezone: Mars/Olympus');
 });

@@ -160,7 +160,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG', 'JPEG']));
 
         try {
-            expect(fn () => $processor->convert($imagePath, $format))
+            expect(fn (): string => $processor->convert($imagePath, $format))
                 ->toThrow(ImagickProcessingException::class, 'is not in the raster allowlist');
         } finally {
             @unlink($imagePath);
@@ -202,7 +202,7 @@ describe('ImagickImageProcessor', function (): void {
     })->skip(!class_exists('Imagick'), 'Imagick extension not available');
 
     it('throws ImagickProcessingException when Imagick extension is unavailable', function (): void {
-        expect(fn () => new ImagickImageProcessor(makeImagickConfig()))
+        expect(fn (): ImagickImageProcessor => new ImagickImageProcessor(makeImagickConfig()))
             ->toThrow(ImagickProcessingException::class, 'Imagick extension is not available');
     })->skip(class_exists('Imagick'), 'Imagick extension is available');
 
@@ -213,7 +213,7 @@ describe('ImagickImageProcessor', function (): void {
         file_put_contents($imagePath, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
 
         try {
-            expect(fn () => $processor->resize($imagePath, 10, 10))
+            expect(fn (): string => $processor->resize($imagePath, 10, 10))
                 ->toThrow(ImageFormatException::class, 'not a recognised raster image');
         } finally {
             @unlink($imagePath);
@@ -229,7 +229,7 @@ describe('ImagickImageProcessor', function (): void {
         file_put_contents($imagePath, str_replace('{marker}', $marker, $payload));
 
         try {
-            expect(fn () => $processor->thumbnail($imagePath, 10))
+            expect(fn (): string => $processor->thumbnail($imagePath, 10))
                 ->toThrow(ImageFormatException::class, 'not a recognised raster image')
                 ->and(file_exists($marker))->toBeFalse();
         } finally {
@@ -253,7 +253,7 @@ describe('ImagickImageProcessor', function (): void {
     it('rejects image paths carrying an ImageMagick coder prefix', function (string $path): void {
         $processor = new ImagickImageProcessor(makeImagickConfig());
 
-        expect(fn () => $processor->resize($path, 10, 10))
+        expect(fn (): string => $processor->resize($path, 10, 10))
             ->toThrow(ImageFormatException::class, 'coder prefix or stream wrapper');
     })->with(['msl:/tmp/x.msl', 'url:http://127.0.0.1/x.png', 'rose:', 'PNG:/tmp/x.png'])
         ->skip(!class_exists('Imagick'), 'Imagick extension not available');
@@ -263,7 +263,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['JPEG', 'PNG']));
 
         try {
-            expect(fn () => $processor->resize($imagePath, 5, 5))
+            expect(fn (): string => $processor->resize($imagePath, 5, 5))
                 ->toThrow(ImagickProcessingException::class, "Image format 'GIF' is not in the raster allowlist");
         } finally {
             @unlink($imagePath);
@@ -297,7 +297,7 @@ describe('ImagickImageProcessor', function (): void {
         ));
 
         try {
-            expect(fn () => $processor->resize($imagePath, 10, 10))
+            expect(fn (): string => $processor->resize($imagePath, 10, 10))
                 ->toThrow(ImagickProcessingException::class, 'Image dimensions 100x80 exceed the configured limits');
         } finally {
             @unlink($imagePath);
@@ -330,7 +330,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 3));
 
         try {
-            expect(fn () => $processor->thumbnail($imagePath, 5))
+            expect(fn (): string => $processor->thumbnail($imagePath, 5))
                 ->toThrow(ImagickProcessingException::class);
         } finally {
             @unlink($imagePath);
@@ -344,7 +344,7 @@ describe('ImagickImageProcessor', function (): void {
         $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 2));
 
         try {
-            expect(fn () => $processor->thumbnail($imagePath, 5))
+            expect(fn (): string => $processor->thumbnail($imagePath, 5))
                 ->toThrow(ImagickProcessingException::class, 'exceeds the configured limit of 2');
         } finally {
             @unlink($imagePath);
@@ -430,7 +430,7 @@ describe('ImagickConfig', function (): void {
         function (): void {
             $config = new ImagickConfig(new FakeConfigRepository([]));
 
-            expect(fn () => $config->allowedRasterFormats())
+            expect(fn (): array => $config->allowedRasterFormats())
                 ->toThrow(ConfigNotFoundException::class);
         },
     );

@@ -33,11 +33,11 @@ readonly class ListModulesTool implements ToolHandlerInterface
 
         if ($filter !== '') {
             $modules = array_values(
-                array_filter($modules, fn (ModuleInfo $m) => str_contains($m->name, $filter)),
+                array_filter($modules, fn (ModuleInfo $m): bool => str_contains($m->name, $filter)),
             );
         }
 
-        $rows = array_map(fn (ModuleInfo $m) => "$m->name → $m->path", $modules);
+        $rows = array_map(fn (ModuleInfo $m): string => "$m->name → $m->path", $modules);
         $text = implode("\n", $rows) ?: '(no modules found)';
 
         return ['content' => [['type' => 'text', 'text' => $text]]];

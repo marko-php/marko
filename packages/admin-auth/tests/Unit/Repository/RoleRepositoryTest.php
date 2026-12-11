@@ -154,7 +154,7 @@ it('throws invalidRoleSlug from isSlugUnique for a non-canonical slug', function
     $connection = createRoleMockConnectionWithHistory([], $queryHistory);
     $repository = new RoleRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
 
-    expect(fn () => $repository->isSlugUnique('Editor'))
+    expect(fn (): bool => $repository->isSlugUnique('Editor'))
         ->toThrow(AdminAuthException::class, "Role slug 'Editor' is not a valid role slug")
         ->and($queryHistory)->toBe([]);
 });

@@ -124,14 +124,14 @@ class DiscoveryCache
             'globalMiddleware' => array_values($payload['globalMiddleware'] ?? []),
             'sections' => $payload['sections'] ?? [],
             'preferences' => array_map(
-                fn (PreferenceRecord $r) => [
+                fn (PreferenceRecord $r): array => [
                     'replacement' => $r->replacement,
                     'replaces' => $r->replaces,
                 ],
                 $payload['preferences'],
             ),
             'plugins' => array_map(
-                fn (PluginDefinition $d) => [
+                fn (PluginDefinition $d): array => [
                     'pluginClass' => $d->pluginClass,
                     'targetClass' => $d->targetClass,
                     'beforeMethods' => $d->beforeMethods,
@@ -140,7 +140,7 @@ class DiscoveryCache
                 $payload['plugins'],
             ),
             'observers' => array_map(
-                fn (ObserverDefinition $d) => [
+                fn (ObserverDefinition $d): array => [
                     'observerClass' => $d->observerClass,
                     'eventClass' => $d->eventClass,
                     'priority' => $d->priority,
@@ -149,7 +149,7 @@ class DiscoveryCache
                 $payload['observers'],
             ),
             'commands' => array_map(
-                fn (CommandDefinition $d) => [
+                fn (CommandDefinition $d): array => [
                     'commandClass' => $d->commandClass,
                     'name' => $d->name,
                     'description' => $d->description,

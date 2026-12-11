@@ -36,7 +36,7 @@ it('resolves to MissingValue when condition is false', function () {
 it('throws instead of serializing its wrapped value when passed to json_encode', function () {
     $conditional = new ConditionalValue(false, 'SECRET');
 
-    expect(fn () => json_encode(['token' => $conditional], JSON_THROW_ON_ERROR))
+    expect(fn (): string|false => json_encode(['token' => $conditional], JSON_THROW_ON_ERROR))
         ->toThrow(ApiResourceException::class, 'ConditionalValue');
 });
 

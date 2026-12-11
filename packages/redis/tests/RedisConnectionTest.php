@@ -157,7 +157,7 @@ describe('RedisConnection', function (): void {
     });
 
     it('throws RedisConnectionException for an unknown scheme', function (): void {
-        expect(fn () => new RedisConnection(
+        expect(fn (): RedisConnection => new RedisConnection(
             host: '127.0.0.1',
             port: 6379,
             password: null,

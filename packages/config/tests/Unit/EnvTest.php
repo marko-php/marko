@@ -322,7 +322,7 @@ describe('recording reads', function (): void {
 
         Env::stopRecording();
 
-        expect(fn () => Env::stopRecording())->toThrow(ConfigException::class, 'not recording');
+        expect(fn (): array => Env::stopRecording())->toThrow(ConfigException::class, 'not recording');
     })->issue(556);
 
     it('hashes the current value of each named variable', function (): void {
@@ -363,17 +363,17 @@ describe('request header names', function (): void {
             expect($reader)->toThrow(ConfigException::class, 'HTTP_REQUEST_HEADER_TEST');
         },
     )->with([
-        'string' => [fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x')],
-        'nullableString' => [fn () => Env::nullableString('HTTP_REQUEST_HEADER_TEST')],
-        'int' => [fn () => Env::int('HTTP_REQUEST_HEADER_TEST', 1)],
-        'nullableInt' => [fn () => Env::nullableInt('HTTP_REQUEST_HEADER_TEST')],
-        'float' => [fn () => Env::float('HTTP_REQUEST_HEADER_TEST', 1.0)],
-        'bool' => [fn () => Env::bool('HTTP_REQUEST_HEADER_TEST', true)],
-        'list' => [fn () => Env::list('HTTP_REQUEST_HEADER_TEST', [])],
+        'string' => [fn (): string => Env::string('HTTP_REQUEST_HEADER_TEST', 'x')],
+        'nullableString' => [fn (): ?string => Env::nullableString('HTTP_REQUEST_HEADER_TEST')],
+        'int' => [fn (): int => Env::int('HTTP_REQUEST_HEADER_TEST', 1)],
+        'nullableInt' => [fn (): ?int => Env::nullableInt('HTTP_REQUEST_HEADER_TEST')],
+        'float' => [fn (): float => Env::float('HTTP_REQUEST_HEADER_TEST', 1.0)],
+        'bool' => [fn (): bool => Env::bool('HTTP_REQUEST_HEADER_TEST', true)],
+        'list' => [fn (): array => Env::list('HTTP_REQUEST_HEADER_TEST', [])],
     ]);
 
     it('names the variable and suggests renaming it in the exception', function (): void {
-        $exception = captureEnvException(fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
+        $exception = captureEnvException(fn (): string => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
 
         expect($exception->getMessage())->toContain('HTTP_REQUEST_HEADER_TEST')
             ->and($exception->getContext())
@@ -388,7 +388,7 @@ describe('request header names', function (): void {
         Env::startRecording();
 
         try {
-            captureEnvException(fn () => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
+            captureEnvException(fn (): string => Env::string('HTTP_REQUEST_HEADER_TEST', 'x'));
         } finally {
             $names = Env::stopRecording();
         }

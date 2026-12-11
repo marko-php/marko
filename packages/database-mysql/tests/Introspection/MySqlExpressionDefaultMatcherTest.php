@@ -132,7 +132,7 @@ describe('MySqlIntrospector expression default matching', function (): void {
             );
 
             expect(
-                fn () => new MySqlIntrospector($connection, 'app')
+                fn (): bool => new MySqlIntrospector($connection, 'app')
                     ->matchesStoredDefault('events', 'label', new Expression("CONCAT('a',")),
             )->toThrow(
                 MigrationException::class,
@@ -153,7 +153,7 @@ describe('MySqlIntrospector expression default matching', function (): void {
         );
 
         expect(
-            fn () => new MySqlIntrospector($connection, 'app')
+            fn (): bool => new MySqlIntrospector($connection, 'app')
                 ->matchesStoredDefault('events', 'label', concatExpression()),
         )->toThrow(RuntimeException::class, 'MySQL server has gone away');
     });

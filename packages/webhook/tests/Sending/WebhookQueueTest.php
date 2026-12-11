@@ -48,7 +48,7 @@ describe('WebhookQueue', function (): void {
         $queue = new FakeQueue();
         $payload = new WebhookPayload('https://example.com/webhook', 'order.created', [], 'short');
 
-        expect(fn () => new WebhookQueue($queue, new FakeEncryptor())->push($payload))
+        expect(fn (): PushResult => new WebhookQueue($queue, new FakeEncryptor())->push($payload))
             ->toThrow(InvalidWebhookSecretException::class);
 
         $queue->assertNothingPushed();

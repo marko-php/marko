@@ -9,6 +9,7 @@ use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnection;
 use Marko\Redis\RedisConnectionFactory;
 use Marko\Redis\RedisConnectionFactoryInterface;
+use Marko\Redis\RedisConnectionInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
@@ -108,7 +109,9 @@ describe('RedisConnectionFactory', function (): void {
 
         $factory = new RedisConnectionFactory(redisConfig(['default' => $settings]));
 
-        expect(fn () => $factory->connection('default'))->toThrow(ConfigNotFoundException::class);
+        expect(fn (): RedisConnectionInterface => $factory->connection('default'))->toThrow(
+            ConfigNotFoundException::class,
+        );
     });
 
     it('throws a loud error listing the configured names for an unknown connection', function (): void {

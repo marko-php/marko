@@ -603,7 +603,7 @@ it(
         $freshResponse = makeMiddlewareResponse(statusCode: 200);
         $next = fn (Request $r): Response => $freshResponse;
 
-        expect(fn () => $middleware->handle($request, $next))->toThrow(PageCacheException::class);
+        expect(fn (): Response => $middleware->handle($request, $next))->toThrow(PageCacheException::class);
     },
 );
 

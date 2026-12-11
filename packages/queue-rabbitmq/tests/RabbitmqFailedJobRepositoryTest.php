@@ -654,7 +654,7 @@ describe('message safety', function (): void {
         $channel->enqueue('{not json', 'corrupt');
         storeFailedJobs($repository, 'after-1', 'after-2');
 
-        expect(fn () => $repository->all())->toThrow(JsonException::class)
+        expect(fn (): array => $repository->all())->toThrow(JsonException::class)
             ->and($channel->ackedTags)->toBeEmpty()
             ->and($channel->unackedMessages)->toBeEmpty()
             ->and($channel->queuedMessageIds())->toBe(['before', 'corrupt', 'after-1', 'after-2']);
@@ -666,7 +666,7 @@ describe('message safety', function (): void {
         $channel->enqueue('{not json', 'corrupt');
         storeFailedJobs($repository, 'other');
 
-        expect(fn () => $repository->find('corrupt'))->toThrow(JsonException::class)
+        expect(fn (): ?FailedJob => $repository->find('corrupt'))->toThrow(JsonException::class)
             ->and($channel->queuedMessageIds())->toBe(['corrupt', 'other']);
     });
 

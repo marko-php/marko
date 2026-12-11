@@ -35,7 +35,7 @@ readonly class ListRoutesTool implements ToolHandlerInterface
             $routes = array_values(
                 array_filter(
                     $routes,
-                    fn (RouteEntry $r) => str_contains($r->path, $filter)
+                    fn (RouteEntry $r): bool => str_contains($r->path, $filter)
                         || str_contains($r->class, $filter)
                         || str_contains($r->action, $filter),
                 ),
@@ -43,7 +43,7 @@ readonly class ListRoutesTool implements ToolHandlerInterface
         }
 
         $rows = array_map(
-            fn (RouteEntry $r) => "$r->method $r->path → $r->class::$r->action",
+            fn (RouteEntry $r): string => "$r->method $r->path → $r->class::$r->action",
             $routes,
         );
         $text = implode("\n", $rows) ?: '(no routes found)';

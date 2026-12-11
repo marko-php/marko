@@ -82,7 +82,7 @@ readonly class Table
             return false;
         }
 
-        if (array_any($this->columns, fn ($column, $i) => !$column->equals($other->columns[$i]))) {
+        if (array_any($this->columns, fn ($column, $i): bool => !$column->equals($other->columns[$i]))) {
             return false;
         }
 
@@ -90,7 +90,7 @@ readonly class Table
             return false;
         }
 
-        if (array_any($this->indexes, fn ($index, $i) => !$index->equals($other->indexes[$i]))) {
+        if (array_any($this->indexes, fn ($index, $i): bool => !$index->equals($other->indexes[$i]))) {
             return false;
         }
 
@@ -98,7 +98,10 @@ readonly class Table
             return false;
         }
 
-        if (array_any($this->foreignKeys, fn ($foreignKey, $i) => !$foreignKey->equals($other->foreignKeys[$i]))) {
+        if (array_any(
+            $this->foreignKeys,
+            fn ($foreignKey, $i): bool => !$foreignKey->equals($other->foreignKeys[$i]),
+        )) {
             return false;
         }
 

@@ -95,7 +95,7 @@ describe('StreamingResponse connection guard', function (): void {
     it('releases its slot when the stream throws', function (): void {
         $cache = new RecordingCache();
         $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
-        $stream = singleEventStream(fn () => throw new RuntimeException('data source failed'));
+        $stream = singleEventStream(fn (): never => throw new RuntimeException('data source failed'));
 
         expect(fn () => captureSend(guardedStreamingResponse($stream, $limiter)))
             ->toThrow(RuntimeException::class, 'data source failed')

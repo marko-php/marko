@@ -104,7 +104,7 @@ class InterceptorClassGenerator
         }
 
         $implements = implode(', ', array_map(
-            fn (string $name) => '\\' . $name,
+            fn (string $name): string => '\\' . $name,
             [$interfaceName, ...$otherInterfaces],
         ));
 
@@ -188,10 +188,10 @@ class InterceptorClassGenerator
         $className = $this->buildClassName($targetClass) . '_' . $methodsHash;
 
         $methodCode = implode("\n\n", array_map(
-            fn (ReflectionMethod $m) => $this->generateSubclassMethod($m),
+            fn (ReflectionMethod $m): string => $this->generateSubclassMethod($m),
             array_filter(
                 $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-                fn (ReflectionMethod $m) => in_array($m->getName(), $pluggedMethods, true)
+                fn (ReflectionMethod $m): bool => in_array($m->getName(), $pluggedMethods, true)
                     && !$m->isConstructor()
                     && !$m->isStatic(),
             ),
@@ -269,7 +269,7 @@ class InterceptorClassGenerator
         ];
         $others = array_values(array_filter(
             array_diff(class_implements($concreteClass), $excluded),
-            fn (string $interface) => $this->canKeepInterface($interface, $excluded, $pluginRegistry),
+            fn (string $interface): bool => $this->canKeepInterface($interface, $excluded, $pluginRegistry),
         ));
         sort($others);
 
@@ -302,12 +302,12 @@ class InterceptorClassGenerator
             if (
                 array_any(
                     $candidateSignatures,
-                    fn (string $signature, string $name) => isset($signatures[$name])
+                    fn (string $signature, string $name): bool => isset($signatures[$name])
                         && $signatures[$name] !== $signature,
                 )
                 || array_any(
                     $candidateOwners,
-                    fn (string $owner, string $name) => isset($constantOwners[$name])
+                    fn (string $owner, string $name): bool => isset($constantOwners[$name])
                         && $constantOwners[$name] !== $owner,
                 )
             ) {
@@ -386,7 +386,7 @@ class InterceptorClassGenerator
 
         if (array_any(
             array_diff($hierarchy, $coveredInterfaces),
-            fn (string $name) => $pluginRegistry->hasPluginsFor($name),
+            fn (string $name): bool => $pluginRegistry->hasPluginsFor($name),
         )) {
             return false;
         }
@@ -399,7 +399,7 @@ class InterceptorClassGenerator
 
         return !array_any(
             $this->collectInterfaceMethods($reflection),
-            fn (ReflectionMethod $method) => $this->isUnreproducible($method),
+            fn (ReflectionMethod $method): bool => $this->isUnreproducible($method),
         );
     }
 
@@ -419,7 +419,7 @@ class InterceptorClassGenerator
             || $method->returnsReference()
             || in_array($method->getName(), self::RESERVED_METHOD_NAMES, true)
             || $this->containsStaticType($method->getReturnType())
-            || array_any($method->getParameters(), fn (ReflectionParameter $p) => $this->hasObjectDefault($p));
+            || array_any($method->getParameters(), fn (ReflectionParameter $p): bool => $this->hasObjectDefault($p));
     }
 
     /**
@@ -436,7 +436,7 @@ class InterceptorClassGenerator
             $type instanceof ReflectionUnionType
             || $type instanceof ReflectionIntersectionType
         ) {
-            return array_any($type->getTypes(), fn (ReflectionType $t) => $this->containsStaticType($t));
+            return array_any($type->getTypes(), fn (ReflectionType $t): bool => $this->containsStaticType($t));
         }
 
         return false;
@@ -460,7 +460,7 @@ class InterceptorClassGenerator
         mixed $value,
     ): bool {
         if (is_array($value)) {
-            return array_any($value, fn (mixed $item) => $this->containsObject($item));
+            return array_any($value, fn (mixed $item): bool => $this->containsObject($item));
         }
 
         return is_object($value)
@@ -479,7 +479,7 @@ class InterceptorClassGenerator
     ): array {
         return array_filter(
             $reflection->getMethods(),
-            fn (ReflectionMethod $m) => !$m->isConstructor(),
+            fn (ReflectionMethod $m): bool => !$m->isConstructor(),
         );
     }
 
@@ -519,7 +519,7 @@ class InterceptorClassGenerator
         $params = $this->renderParameters($method, delegated: true);
         $returnType = $this->renderReturnType($method);
         $args = implode(', ', array_map(
-            fn (ReflectionParameter $p) => ($p->isVariadic() ? '...' : '') . '$' . $p->getName(),
+            fn (ReflectionParameter $p): string => ($p->isVariadic() ? '...' : '') . '$' . $p->getName(),
             $method->getParameters(),
         ));
         $call = "\$this->pluginTarget->$name($args);";
@@ -569,7 +569,7 @@ class InterceptorClassGenerator
         bool $delegated = false,
     ): string {
         return implode(', ', array_map(
-            fn (ReflectionParameter $p) => $this->renderParameter($p, $delegated),
+            fn (ReflectionParameter $p): string => $this->renderParameter($p, $delegated),
             $method->getParameters(),
         ));
     }
@@ -651,14 +651,14 @@ class InterceptorClassGenerator
 
         if ($type instanceof ReflectionUnionType) {
             return implode('|', array_map(
-                fn ($t) => $this->renderType($t),
+                fn ($t): string => $this->renderType($t),
                 $type->getTypes(),
             ));
         }
 
         if ($type instanceof ReflectionIntersectionType) {
             return implode('&', array_map(
-                fn ($t) => $this->renderType($t),
+                fn ($t): string => $this->renderType($t),
                 $type->getTypes(),
             ));
         }
@@ -736,11 +736,11 @@ class InterceptorClassGenerator
         $hasVariadic = array_any($params, fn (ReflectionParameter $p) => $p->isVariadic());
 
         if ($hasVariadic) {
-            $nonVariadic = array_filter($params, fn (ReflectionParameter $p) => !$p->isVariadic());
+            $nonVariadic = array_filter($params, fn (ReflectionParameter $p): bool => !$p->isVariadic());
             $variadicParam = array_find($params, fn (ReflectionParameter $p) => $p->isVariadic());
 
             $parts = array_map(
-                fn (ReflectionParameter $p) => '$' . $p->getName(),
+                fn (ReflectionParameter $p): string => '$' . $p->getName(),
                 $nonVariadic,
             );
             $parts[] = '...$' . $variadicParam->getName();
@@ -749,7 +749,7 @@ class InterceptorClassGenerator
         }
 
         $parts = array_map(
-            fn (ReflectionParameter $p) => '$' . $p->getName(),
+            fn (ReflectionParameter $p): string => '$' . $p->getName(),
             $params,
         );
 

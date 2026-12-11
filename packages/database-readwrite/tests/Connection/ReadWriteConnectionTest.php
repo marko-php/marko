@@ -818,7 +818,7 @@ describe('ReadWriteConnection', function (): void {
         $selector = makeSelector($replica);
 
         $conn = new ReadWriteConnection($write, [$replica], $selector);
-        $result = $conn->transaction(fn () => 'expected-value');
+        $result = $conn->transaction(fn (): string => 'expected-value');
 
         expect($result)->toBe('expected-value');
     });
@@ -1077,7 +1077,7 @@ describe('ReadWriteConnection', function (): void {
 
         $conn = new ReadWriteConnection($write, [$failing1, $failing2], $selector);
 
-        expect(fn () => $conn->query('SELECT 1'))->toThrow(ReadException::class);
+        expect(fn (): array => $conn->query('SELECT 1'))->toThrow(ReadException::class);
     });
 
     it('succeeds on second replica after first replica fails', function (): void {
@@ -1184,7 +1184,7 @@ describe('ReadWriteConnection', function (): void {
 
         $conn = new ReadWriteConnection($write, [$badQuery, $good], $selector);
 
-        expect(fn () => $conn->query('INVALID SQL'))
+        expect(fn (): array => $conn->query('INVALID SQL'))
             ->toThrow(InvalidArgumentException::class, 'SQL syntax error')
             ->and($badQuery->calls)->toContain(['query', 'INVALID SQL', []])
             ->and($good->calls)->toBeEmpty();

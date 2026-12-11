@@ -15,6 +15,7 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Http\StreamedResponse;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Psr\Http\Message\ResponseInterface;
 
 it('maps the status code to the psr7 response', function (): void {
     $response = new Response(body: '', statusCode: 201);
@@ -92,7 +93,7 @@ it('rejects a server-sent events response with a specific message', function ():
     $response = new StreamingResponse($stream);
     $bridge = new Psr7ResponseBridge();
 
-    expect(fn () => $bridge->bridge($response))
+    expect(fn (): ResponseInterface => $bridge->bridge($response))
         ->toThrow(StreamingResponseException::class, 'server-sent events');
 });
 
@@ -105,7 +106,7 @@ it('rejects any response declaring a text/event-stream content type', function (
     );
     $bridge = new Psr7ResponseBridge();
 
-    expect(fn () => $bridge->bridge($response))
+    expect(fn (): ResponseInterface => $bridge->bridge($response))
         ->toThrow(StreamingResponseException::class, StreamedResponse::class);
 });
 

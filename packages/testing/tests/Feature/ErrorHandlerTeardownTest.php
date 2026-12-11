@@ -71,7 +71,7 @@ describe('error handler teardown after a marko/testing boot', function (): void 
         $before = globalHandlerStacks();
 
         // Boots (installing the handlers), then refuses: the fixture has no database driver
-        expect(fn () => withAppEnv('testing', fn () => TestDatabase::boot(errorsAppPath())))
+        expect(fn () => withAppEnv('testing', fn (): TestDatabase => TestDatabase::boot(errorsAppPath())))
             ->toThrow(DatabaseTestException::class, 'No database driver is installed');
         BootedApplications::shutdownAll();
 

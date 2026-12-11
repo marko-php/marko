@@ -287,7 +287,7 @@ PHP;
 
     $discovery = new CommandDiscovery(new ClassFileParser());
 
-    expect(fn () => $discovery->discover([$manifest]))
+    expect(fn (): array => $discovery->discover([$manifest]))
         ->toThrow(CommandException::class, 'must have an execute method');
 
     // Cleanup
@@ -329,7 +329,7 @@ PHP;
 
     $discovery = new CommandDiscovery(new ClassFileParser());
 
-    expect(fn () => $discovery->discover([$manifest]))
+    expect(fn (): array => $discovery->discover([$manifest]))
         ->toThrow(CommandException::class, 'must implement CommandInterface');
 
     // Cleanup

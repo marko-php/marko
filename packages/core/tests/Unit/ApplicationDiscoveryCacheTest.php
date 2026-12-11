@@ -347,7 +347,7 @@ it(
             $app->initialize();
 
             $all = $app->commandRegistry->all();
-            $count = count(array_filter($all, fn ($d) => $d->name === $info['commandName']));
+            $count = count(array_filter($all, fn ($d): bool => $d->name === $info['commandName']));
 
             expect($count)->toBe(1);
 

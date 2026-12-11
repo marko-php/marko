@@ -86,7 +86,7 @@ describe('SQLite primary keys', function (): void {
                     ->and($steps->find($second->id)?->label)->toBe('two')
                     ->and(array_values($keyColumns))->toBe(['post_id', 'tag_id'])
                     ->and(SqliteMigrations::diff($database, $link)->isEmpty())->toBeTrue()
-                    ->and(fn () => $database->connection->execute(
+                    ->and(fn (): int => $database->connection->execute(
                         'INSERT INTO generated_key_links (post_id, tag_id) VALUES (1, 2)',
                     ))->toThrow(UniqueConstraintViolationException::class);
             });

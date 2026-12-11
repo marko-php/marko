@@ -85,7 +85,7 @@ it('throws a loud error when the latest log cannot be read', function (): void {
     chmod($this->logsDir . '/app.log', 0o000);
 
     try {
-        expect(fn () => new FileLogReader($this->logsDir)->readLast(5))
+        expect(fn (): array => new FileLogReader($this->logsDir)->readLast(5))
             ->toThrow(McpException::class, 'Cannot read log file');
     } finally {
         chmod($this->logsDir . '/app.log', 0o644);

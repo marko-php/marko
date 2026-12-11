@@ -43,7 +43,7 @@ it('throws loudly when asked more questions than answers were scripted', functio
     $prompter = new FakeConfirmationPrompter(answers: [true]);
     $prompter->confirm('First?');
 
-    expect(fn () => $prompter->confirm('Second?'))
+    expect(fn (): bool => $prompter->confirm('Second?'))
         ->toThrow(AssertionFailedException::class, 'No scripted answer left for "Second?"');
 });
 

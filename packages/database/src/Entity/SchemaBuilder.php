@@ -39,12 +39,12 @@ class SchemaBuilder
         EntityMetadata $metadata,
     ): Table {
         $columns = array_map(
-            fn (ColumnMetadata $col) => $this->buildColumn($col),
+            fn (ColumnMetadata $col): Column => $this->buildColumn($col),
             $metadata->columns,
         );
 
         $indexes = array_map(
-            fn (IndexMetadata $idx) => $this->buildIndex($idx, $metadata->entityClass, $metadata->tableName),
+            fn (IndexMetadata $idx): Index => $this->buildIndex($idx, $metadata->entityClass, $metadata->tableName),
             $metadata->indexes,
         );
 
@@ -56,7 +56,7 @@ class SchemaBuilder
             $metadata->columns,
         );
         $declaredForeignKeys = array_map(
-            fn (ForeignKeyMetadata $foreignKey) => $this->buildForeignKey(
+            fn (ForeignKeyMetadata $foreignKey): ForeignKey => $this->buildForeignKey(
                 $foreignKey,
                 $metadata->entityClass,
                 $metadata->tableName,

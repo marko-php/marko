@@ -12,7 +12,7 @@ it('applies the ConfigRepository boolean rules in getBool', function () {
 
     expect($config->getBool('flag.off'))->toBeFalse()
         ->and($config->getBool('flag.yes'))->toBeTrue()
-        ->and(fn () => $config->getBool('flag.typo'))
+        ->and(fn (): bool => $config->getBool('flag.typo'))
         ->toThrow(ConfigException::class, 'Configuration key "flag.typo" is not a boolean');
 });
 
@@ -20,9 +20,9 @@ it('applies the ConfigRepository integer rules in getInt', function () {
     $config = new FakeConfigRepository(['port' => '8080', 'ratio' => '1.5', 'size' => 2.0]);
 
     expect($config->getInt('port'))->toBe(8080)
-        ->and(fn () => $config->getInt('ratio'))
+        ->and(fn (): int => $config->getInt('ratio'))
         ->toThrow(ConfigException::class, 'Configuration key "ratio" is not an integer')
-        ->and(fn () => $config->getInt('size'))
+        ->and(fn (): int => $config->getInt('size'))
         ->toThrow(ConfigException::class, 'Configuration key "size" is not an integer');
 });
 

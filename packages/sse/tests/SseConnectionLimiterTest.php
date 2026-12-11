@@ -82,13 +82,19 @@ describe('SseConnectionLimiter', function (): void {
     });
 
     it('rejects a max_connections below one', function (): void {
-        expect(fn () => new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 0, retryAfter: 5))
+        expect(
+            fn (): SseConnectionLimiter => new SseConnectionLimiter(
+                cache: new RecordingCache(),
+                maxConnections: 0,
+                retryAfter: 5,
+            ),
+        )
             ->toThrow(SseException::class, 'sse.max_connections must be at least 1');
     });
 
     it('refuses the process-local array cache driver', function (): void {
         expect(
-            fn () => new SseConnectionLimiter(
+            fn (): SseConnectionLimiter => new SseConnectionLimiter(
                 cache: new ArrayCacheDriver(
                     new CacheConfig(new FakeConfigRepository(), new ProjectPaths()),
                     new FakeClock(),

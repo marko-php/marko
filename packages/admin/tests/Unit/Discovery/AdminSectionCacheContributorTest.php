@@ -106,7 +106,7 @@ describe('AdminSectionCacheContributor', function (): void {
         function (array $section, string $problem): void {
             $contributor = new AdminSectionCacheContributor(new AdminSectionDiscovery());
 
-            expect(fn () => $contributor->hydrate($section))
+            expect(fn (): array => $contributor->hydrate($section))
                 ->toThrow(DiscoveryCacheException::class, $problem);
         },
     )->with([

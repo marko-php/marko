@@ -99,7 +99,7 @@ describe('MySqlConnection', function (): void {
         // Not connected yet - lazy connection, should only throw when we actually try to query
         expect($connection->isConnected())
             ->toBeFalse()
-            ->and(fn () => $connection->query('SELECT 1'))->toThrow(ConnectionException::class);
+            ->and(fn (): array => $connection->query('SELECT 1'))->toThrow(ConnectionException::class);
     });
 
     it('sets PDO error mode to exceptions', function (): void {

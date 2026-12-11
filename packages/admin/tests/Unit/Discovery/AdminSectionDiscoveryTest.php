@@ -120,7 +120,7 @@ PHP;
 it('throws AdminException when AdminSection class does not implement AdminSectionInterface', function (): void {
     $discovery = new AdminSectionDiscovery();
 
-    expect(fn () => $discovery->parseAdminSectionClass(InvalidAdminSectionNoInterface::class))
+    expect(fn (): AdminSectionDefinition => $discovery->parseAdminSectionClass(InvalidAdminSectionNoInterface::class))
         ->toThrow(AdminException::class, 'does not implement AdminSectionInterface');
 });
 
@@ -271,7 +271,9 @@ PHP;
 it('throws AdminException naming the class when the class has no AdminSection attribute', function (): void {
     $discovery = new AdminSectionDiscovery();
 
-    expect(fn () => $discovery->parseAdminSectionClass(SectionInterfaceWithoutAttribute::class))
+    expect(
+        fn (): AdminSectionDefinition => $discovery->parseAdminSectionClass(SectionInterfaceWithoutAttribute::class),
+    )
         ->toThrow(
             AdminException::class,
             "Class '" . SectionInterfaceWithoutAttribute::class . "' is not marked with #[AdminSection]",
@@ -297,14 +299,14 @@ it('suggests adding the AdminSection attribute when the attribute is missing', f
 it('reports the missing attribute before the missing interface when a class has neither', function (): void {
     $discovery = new AdminSectionDiscovery();
 
-    expect(fn () => $discovery->parseAdminSectionClass(PlainClassWithoutAttribute::class))
+    expect(fn (): AdminSectionDefinition => $discovery->parseAdminSectionClass(PlainClassWithoutAttribute::class))
         ->toThrow(AdminException::class, 'is not marked with #[AdminSection]');
 });
 
 it('still throws the interface exception for a class with the attribute but without the interface', function (): void {
     $discovery = new AdminSectionDiscovery();
 
-    expect(fn () => $discovery->parseAdminSectionClass(InvalidAdminSectionNoInterface::class))
+    expect(fn (): AdminSectionDefinition => $discovery->parseAdminSectionClass(InvalidAdminSectionNoInterface::class))
         ->toThrow(
             AdminException::class,
             "Class '" . InvalidAdminSectionNoInterface::class . "' has #[AdminSection] attribute but does not implement AdminSectionInterface",
@@ -598,7 +600,7 @@ it('throws duplicateSection naming both classes when two sections share an id', 
     ]);
 
     try {
-        expect(fn () => (new AdminSectionDiscovery())->discoverAll([$first, $second]))
+        expect(fn (): array => (new AdminSectionDiscovery())->discoverAll([$first, $second]))
             ->toThrow(
                 AdminException::class,
                 "Admin section with id 'team' is declared by both 'AdminDiscoveryTestDupFirst\\TeamSection'"

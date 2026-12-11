@@ -59,17 +59,17 @@ it('terminates frame with double newline', function (): void {
 });
 
 it('throws SseException when event contains a line feed', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\nevent"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', event: "bad\nevent"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when event contains a carriage return', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\revent"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', event: "bad\revent"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when a string id contains a line feed', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\nid"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', id: "bad\nid"))
         ->toThrow(SseException::class);
 });
 
@@ -120,16 +120,16 @@ it('splits lone-CR data into separate data lines', function (): void {
 });
 
 it('throws SseException when a string id contains a carriage return', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\rid"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', id: "bad\rid"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when a string id contains a NUL character', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\0id"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', id: "bad\0id"))
         ->toThrow(SseException::class, "SSE field 'id' must not contain CR, LF or NUL characters.");
 });
 
 it('throws SseException when event contains a NUL character', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\0event"))
+    expect(fn (): SseEvent => new SseEvent(data: 'hello', event: "bad\0event"))
         ->toThrow(SseException::class, "SSE field 'event' must not contain CR, LF or NUL characters.");
 });

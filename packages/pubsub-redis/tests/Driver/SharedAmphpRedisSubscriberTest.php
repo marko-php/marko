@@ -95,7 +95,10 @@ it('calls the factory again on the next subscription when the factory threw', fu
         return $inner;
     });
 
-    expect(fn () => $shared->subscribe('orders'))->toThrow(RedisException::class, 'Redis is unreachable');
+    expect(fn (): AmphpRedisSubscription => $shared->subscribe('orders'))->toThrow(
+        RedisException::class,
+        'Redis is unreachable',
+    );
 
     $shared->subscribe('orders');
 

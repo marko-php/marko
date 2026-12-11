@@ -41,7 +41,7 @@ describe('BackoffValidator', function (): void {
     it('rejects a value that is not an int or array', function (): void {
         $validator = new BackoffValidator();
 
-        expect(fn () => $validator->validate('30', 'config queue.backoff'))
+        expect(fn (): array|int => $validator->validate('30', 'config queue.backoff'))
             ->toThrow(QueueException::class, 'Invalid queue backoff in config queue.backoff.');
     });
 });

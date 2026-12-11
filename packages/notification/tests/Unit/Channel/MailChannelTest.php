@@ -23,7 +23,7 @@ test('it sends notification mail message via mailer', function (): void {
     $mailer = $this->createMock(MailerInterface::class);
     $mailer->expects($this->once())
         ->method('send')
-        ->with($this->callback(fn (Message $msg) => $msg->subject === 'Test'))
+        ->with($this->callback(fn (Message $msg): bool => $msg->subject === 'Test'))
         ->willReturn(true);
 
     $notifiable = $this->createStub(NotifiableInterface::class);
@@ -41,7 +41,7 @@ test('it resolves recipient from notifiable when message has no to address', fun
     $mailer = $this->createMock(MailerInterface::class);
     $mailer->expects($this->once())
         ->method('send')
-        ->with($this->callback(fn (Message $msg) => $msg->to[0]->email === 'resolved@example.com'))
+        ->with($this->callback(fn (Message $msg): bool => $msg->to[0]->email === 'resolved@example.com'))
         ->willReturn(true);
 
     $notifiable = $this->createMock(NotifiableInterface::class);
@@ -63,7 +63,7 @@ test('it uses message to address when already set', function (): void {
     $mailer->expects($this->once())
         ->method('send')
         ->with(
-            $this->callback(fn (Message $msg) => $msg->to[0]->email === 'preset@example.com'
+            $this->callback(fn (Message $msg): bool => $msg->to[0]->email === 'preset@example.com'
                 && count($msg->to) === 1),
         )
         ->willReturn(true);

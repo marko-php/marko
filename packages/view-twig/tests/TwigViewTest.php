@@ -161,7 +161,7 @@ describe('TwigView', function (): void {
 
         $view = new TwigView($env, ViewProviders::merger());
 
-        expect(fn () => $view->renderToString('test::strict'))
+        expect(fn (): string => $view->renderToString('test::strict'))
             ->toThrow(RuntimeError::class);
 
         array_map('unlink', glob($templateDir . '/*'));

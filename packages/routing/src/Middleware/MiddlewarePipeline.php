@@ -50,7 +50,7 @@ readonly class MiddlewarePipeline
         try {
             return $middleware->handle(
                 $request,
-                fn (Request $r) => $this->process($middlewareClasses, $r, $handler),
+                fn (Request $r): Response => $this->process($middlewareClasses, $r, $handler),
             );
         } catch (HttpExceptionInterface $exception) {
             return $this->exceptionRenderer->render($exception, $request);

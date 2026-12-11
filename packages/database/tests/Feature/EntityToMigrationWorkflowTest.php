@@ -239,7 +239,7 @@ describe('Entity to Migration Workflow', function (): void {
             ->toContain('author_id');
 
         // Verify primary key detection
-        $idColumn = array_filter($userTable->columns, fn ($col) => $col->name === 'id');
+        $idColumn = array_filter($userTable->columns, fn ($col): bool => $col->name === 'id');
         $idColumn = reset($idColumn);
         expect($idColumn->primaryKey)
             ->toBeTrue()

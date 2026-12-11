@@ -49,7 +49,7 @@ describe('CsrfMiddleware', function (): void {
             ],
         );
 
-        $response = $middleware->handle($request, fn (Request $r) => new Response('OK', 200));
+        $response = $middleware->handle($request, fn (Request $r): Response => new Response('OK', 200));
 
         expect($response->statusCode())->toBe(200)
             ->and($response->body())->toBe('OK');
@@ -63,7 +63,7 @@ describe('CsrfMiddleware', function (): void {
             post: ['_token' => ''],
         );
 
-        $middleware->handle($request, fn (Request $r) => new Response('OK', 200));
+        $middleware->handle($request, fn (Request $r): Response => new Response('OK', 200));
     })->throws(CsrfTokenMismatchException::class);
 
     it('issues a readable XSRF-TOKEN cookie when the request resumes a session', function (): void {
@@ -71,7 +71,7 @@ describe('CsrfMiddleware', function (): void {
 
         $response = $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
 
         $cookie = Helpers::findXsrfCookie($response);
@@ -109,7 +109,7 @@ describe('CsrfMiddleware', function (): void {
 
         $response = $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
 
         expect(Helpers::findXsrfCookie($response))->toBeNull()
@@ -124,7 +124,7 @@ describe('CsrfMiddleware', function (): void {
 
         $response = $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
 
         expect(Helpers::findXsrfCookie($response)?->secure())->toBeFalse();
@@ -138,7 +138,7 @@ describe('CsrfMiddleware', function (): void {
                 server: ['REQUEST_METHOD' => 'GET'],
                 cookies: [...Helpers::resumedSessionCookies(), 'XSRF-TOKEN' => 'session-token'],
             ),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
 
         expect(Helpers::findXsrfCookie($response))->toBeNull();
@@ -152,7 +152,7 @@ describe('CsrfMiddleware', function (): void {
 
         $response = $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'GET']),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
 
         expect(Helpers::findXsrfCookie($response))->toBeNull()
@@ -164,7 +164,7 @@ describe('CsrfMiddleware', function (): void {
 
         $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/webhooks/stripe']),
-            fn (Request $r) => new Response('OK', 200),
+            fn (Request $r): Response => new Response('OK', 200),
         );
     })->throws(CsrfSessionUnavailableException::class, 'CSRF protection cannot verify POST /webhooks/stripe');
 
@@ -178,7 +178,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager());
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
 
@@ -191,7 +191,7 @@ describe('CsrfMiddleware', function (): void {
 
         $headRequest = new Request(server: ['REQUEST_METHOD' => 'HEAD']);
         $optionsRequest = new Request(server: ['REQUEST_METHOD' => 'OPTIONS']);
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         $headResponse = $middleware->handle($headRequest, $next);
         $optionsResponse = $middleware->handle($optionsRequest, $next);
@@ -207,7 +207,7 @@ describe('CsrfMiddleware', function (): void {
             server: ['REQUEST_METHOD' => 'POST'],
             post: ['_token' => 'my-token'],
         );
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
 
@@ -224,7 +224,7 @@ describe('CsrfMiddleware', function (): void {
                 'HTTP_X_CSRF_TOKEN' => 'my-token',
             ],
         );
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
 
@@ -236,7 +236,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager());
 
         $request = new Request(server: ['REQUEST_METHOD' => 'POST']);
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         $middleware->handle($request, $next);
     })->throws(CsrfTokenMismatchException::class);
@@ -244,7 +244,7 @@ describe('CsrfMiddleware', function (): void {
     it('throws CsrfTokenMismatchException when token is invalid on PUT PATCH DELETE', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('valid-token'));
 
-        $next = fn (Request $r) => new Response('OK', 200);
+        $next = fn (Request $r): Response => new Response('OK', 200);
 
         // Test PUT
         $putRequest = new Request(

@@ -255,7 +255,7 @@ test('inertia applies partial except headers with precedence over partial data',
 
     $response = $inertia->render($request, 'Dashboard', [
         'user' => ['name' => 'Test'],
-        'stats' => fn () => ['visits' => 100],
+        'stats' => fn (): array => ['visits' => 100],
         'notifications' => function () use (&$called) {
             $called = true;
 
@@ -323,7 +323,7 @@ test('inertia keeps errors available during partial reloads', function () {
     $response = $inertia->render($request, 'Login', [
         'form' => ['email' => 'demo@example.com'],
         'errors' => ['email' => 'Invalid email'],
-        'expensive' => fn () => ['skipped' => false],
+        'expensive' => fn (): array => ['skipped' => false],
     ]);
 
     $data = json_decode($response->body(), true);

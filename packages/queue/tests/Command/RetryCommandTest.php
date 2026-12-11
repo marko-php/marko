@@ -424,7 +424,7 @@ it('rejects a tampered failed-job payload in the retry command', function (): vo
     ['output' => $output] = Helpers::createOutputStream();
     $input = new Input(['marko', 'queue:retry', 'tampered-job-id']);
 
-    expect(fn () => $command->execute($input, $output))
+    expect(fn (): int => $command->execute($input, $output))
         ->toThrow(SerializationException::class);
 });
 

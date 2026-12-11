@@ -821,7 +821,7 @@ describe('GuzzleHttpClient resolve_to', function (): void {
     it('cannot reach a name that does not resolve without resolve_to', function (): void {
         $client = new GuzzleHttpClient(guzzleConfig(connectTimeout: 5.0));
 
-        expect(fn () => $client->get('http://pinned.marko.invalid/hook'))
+        expect(fn (): HttpResponse => $client->get('http://pinned.marko.invalid/hook'))
             ->toThrow(ConnectionException::class);
     });
 });

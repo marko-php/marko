@@ -84,10 +84,10 @@ class ReadWriteConnection implements
                 return $replica->query($sql, $bindings);
             } catch (PDOException $e) {
                 $failures[] = $e->getMessage();
-                $remaining = array_values(array_filter($remaining, fn ($r) => $r !== $replica));
+                $remaining = array_values(array_filter($remaining, fn ($r): bool => $r !== $replica));
             } catch (MarkoException $e) {
                 $failures[] = $e->getMessage();
-                $remaining = array_values(array_filter($remaining, fn ($r) => $r !== $replica));
+                $remaining = array_values(array_filter($remaining, fn ($r): bool => $r !== $replica));
             }
         }
 

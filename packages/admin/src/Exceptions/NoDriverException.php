@@ -15,7 +15,7 @@ class NoDriverException extends AdminException
     public static function noDriverInstalled(): self
     {
         $packageList = implode("\n", array_map(
-            fn (string $pkg) => "- `composer require $pkg`",
+            fn (string $pkg): string => "- `composer require $pkg`",
             self::DRIVER_PACKAGES,
         ));
 

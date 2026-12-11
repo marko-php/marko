@@ -115,6 +115,6 @@ it('throws LogWriteException when the stream has been closed', function (): void
 });
 
 it('throws LogWriteException when constructed without an open stream', function (): void {
-    expect(fn () => new StreamLogHandler('php://stderr', 'php://stderr', new LineFormatter()))
+    expect(fn (): StreamLogHandler => new StreamLogHandler('php://stderr', 'php://stderr', new LineFormatter()))
         ->toThrow(LogWriteException::class);
 });

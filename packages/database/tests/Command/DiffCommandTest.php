@@ -438,7 +438,7 @@ it(
 
         $command = Helpers::createDiffCommand(entities: [ExpiringTokenEntity::class], introspector: $introspector);
 
-        expect(fn () => Helpers::executeDiffCommand($command))
+        expect(fn (): array => Helpers::executeDiffCommand($command))
             ->toThrow(
                 ExpressionDefaultProbeException::class,
                 "The database rejected the default expression \"now() + interval '1 day'\" of column 'tokens.expires_at'",

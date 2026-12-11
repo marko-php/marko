@@ -165,7 +165,7 @@ test('it fails attempt with invalid credentials', function (): void {
     $session = new FakeSession();
     $session->start();
     $user = new FakeAuthenticatable(id: 42);
-    $provider = new FakeUserProvider([42 => $user], fn () => false);
+    $provider = new FakeUserProvider([42 => $user], fn (): bool => false);
 
     $guard = new SessionGuard(
         session: $session,
@@ -195,7 +195,7 @@ test('it asks the provider to rehash the password after a successful attempt', f
 test('it does not rehash the password when the attempt fails', function (): void {
     $session = new FakeSession();
     $session->start();
-    $provider = new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)], fn () => false);
+    $provider = new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)], fn (): bool => false);
     $guard = new SessionGuard(session: $session, provider: $provider, name: 'web');
 
     $guard->attempt(['email' => 'test@example.com', 'password' => 'wrong']);

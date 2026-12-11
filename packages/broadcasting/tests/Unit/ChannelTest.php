@@ -27,11 +27,14 @@ describe('Channel', function (): void {
     });
 
     it('rejects an empty channel name', function (): void {
-        expect(fn () => new Channel(''))->toThrow(BroadcastException::class, 'Channel name must not be empty');
+        expect(fn (): Channel => new Channel(''))->toThrow(
+            BroadcastException::class,
+            'Channel name must not be empty',
+        );
     });
 
     it('rejects channel names containing URI-template, wildcard or list characters', function (string $name): void {
-        expect(fn () => new Channel($name))
+        expect(fn (): Channel => new Channel($name))
             ->toThrow(BroadcastException::class, 'contains a character that is not allowed');
     })->with([
         'opening brace' => ['customers.1{x}'],
@@ -41,7 +44,7 @@ describe('Channel', function (): void {
     ]);
 
     it('rejects channel names containing whitespace or control characters', function (string $name): void {
-        expect(fn () => new PrivateChannel($name))
+        expect(fn (): PrivateChannel => new PrivateChannel($name))
             ->toThrow(BroadcastException::class, 'contains a character that is not allowed');
     })->with([
         'trailing newline' => ["customers.1\n"],
@@ -53,7 +56,7 @@ describe('Channel', function (): void {
     ]);
 
     it('escapes control characters in the invalid channel name message', function (): void {
-        expect(fn () => new Channel("customers.1\n"))
+        expect(fn (): Channel => new Channel("customers.1\n"))
             ->toThrow(BroadcastException::class, "Channel name 'customers.1\\n'");
     });
 
@@ -97,7 +100,10 @@ describe('presence', function (): void {
     });
 
     it('rejects an empty presence channel name', function (): void {
-        expect(fn () => new PresenceChannel(''))->toThrow(BroadcastException::class, 'Channel name must not be empty');
+        expect(fn (): PresenceChannel => new PresenceChannel(''))->toThrow(
+            BroadcastException::class,
+            'Channel name must not be empty',
+        );
     });
 
     it('creates a presence member with an id and public info', function (): void {
@@ -112,7 +118,7 @@ describe('presence', function (): void {
     });
 
     it('rejects an empty presence member id', function (): void {
-        expect(fn () => new PresenceMember(''))->toThrow(
+        expect(fn (): PresenceMember => new PresenceMember(''))->toThrow(
             BroadcastException::class,
             'Presence member id must not be empty',
         );

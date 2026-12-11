@@ -12,7 +12,7 @@ use Marko\Filesystem\S3\Tests\Support\MockS3Client;
 
 it('url-encodes each CopySource segment so query strings cannot select another version', function () {
     $client = MockS3Client::create([
-        'copyObject' => fn (array $args) => new Result([]),
+        'copyObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -25,7 +25,7 @@ it('url-encodes each CopySource segment so query strings cannot select another v
 
 it('url-encodes the CopySource after applying the configured prefix', function () {
     $client = MockS3Client::create([
-        'copyObject' => fn (array $args) => new Result([]),
+        'copyObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('uploads'));
@@ -38,7 +38,7 @@ it('rejects paths containing dot-dot segments', function (string $path) {
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('tenant-a'));
 
-    expect(fn () => $filesystem->read($path))->toThrow(PathException::class, 'Path traversal attempt detected')
+    expect(fn (): string => $filesystem->read($path))->toThrow(PathException::class, 'Path traversal attempt detected')
         ->and($client->calls)->toBe([]);
 })->with([
     'parent prefix' => '../tenant-b/secret.txt',
@@ -51,14 +51,14 @@ it('rejects dot-dot segments on the copy source and destination', function () {
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('tenant-a'));
 
-    expect(fn () => $filesystem->copy('../tenant-b/secret.txt', 'stolen.txt'))->toThrow(PathException::class)
-        ->and(fn () => $filesystem->copy('mine.txt', '../tenant-b/planted.txt'))->toThrow(PathException::class)
+    expect(fn (): bool => $filesystem->copy('../tenant-b/secret.txt', 'stolen.txt'))->toThrow(PathException::class)
+        ->and(fn (): bool => $filesystem->copy('mine.txt', '../tenant-b/planted.txt'))->toThrow(PathException::class)
         ->and($client->calls)->toBe([]);
 });
 
 it('allows dots that are not whole segments', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
@@ -71,7 +71,7 @@ it('rejects paths containing a NUL byte', function () {
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
 
-    expect(fn () => $filesystem->write("file.txt\0.jpg", 'x'))->toThrow(PathException::class, 'Invalid path')
+    expect(fn (): bool => $filesystem->write("file.txt\0.jpg", 'x'))->toThrow(PathException::class, 'Invalid path')
         ->and($client->calls)->toBe([]);
 });
 
@@ -79,13 +79,13 @@ it('rejects paths containing a backslash', function () {
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('tenant-a'));
 
-    expect(fn () => $filesystem->read('..\\tenant-b\\secret.txt'))->toThrow(PathException::class, 'Invalid path')
+    expect(fn (): string => $filesystem->read('..\\tenant-b\\secret.txt'))->toThrow(PathException::class, 'Invalid path')
         ->and($client->calls)->toBe([]);
 });
 
 it('still strips a leading slash from paths', function () {
     $client = MockS3Client::create([
-        'putObject' => fn (array $args) => new Result([]),
+        'putObject' => fn (array $args): Result => new Result([]),
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('uploads'));
@@ -98,7 +98,7 @@ it('rejects temporary URL expirations outside 1 to 604800 seconds', function (in
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
 
-    expect(fn () => $filesystem->temporaryUrl('file.txt', $expiration))
+    expect(fn (): string => $filesystem->temporaryUrl('file.txt', $expiration))
         ->toThrow(FilesystemException::class, 'Invalid temporary URL expiration')
         ->and($client->calls)->toBe([]);
 })->with([
@@ -109,7 +109,7 @@ it('rejects temporary URL expirations outside 1 to 604800 seconds', function (in
 
 it('accepts temporary URL expirations at the bounds', function (int $expiration) {
     $client = MockS3Client::create([
-        'createPresignedRequest' => fn (CommandInterface $command, $expires, array $options) => new Request(
+        'createPresignedRequest' => fn (CommandInterface $command, $expires, array $options): Request => new Request(
             'GET',
             'https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true',
         ),

@@ -181,7 +181,7 @@ it('throws a helpful exception when the allowlist is not a list of package names
         new FakeConfigRepository(['devai.guidelines.allow_packages' => 'acme/blog']),
     );
 
-    expect(fn () => $aggregator->aggregate())
+    expect(fn (): array => $aggregator->aggregate())
         ->toThrow(DevAiInstallException::class, "Invalid devai config value for 'devai.guidelines.allow_packages'");
 });
 

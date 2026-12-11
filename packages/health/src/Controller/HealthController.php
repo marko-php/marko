@@ -48,7 +48,7 @@ readonly class HealthController
             data: [
                 'status' => $overallStatus->value,
                 'checks' => array_map(
-                    fn (HealthResult $result) => [
+                    fn (HealthResult $result): array => [
                         'name' => $result->name,
                         'status' => $result->status->value,
                         'message' => $result->message,
@@ -86,11 +86,11 @@ readonly class HealthController
     private function aggregateStatus(
         array $results,
     ): HealthStatus {
-        if (array_any($results, fn (HealthResult $result) => $result->isUnhealthy())) {
+        if (array_any($results, fn (HealthResult $result): bool => $result->isUnhealthy())) {
             return HealthStatus::Unhealthy;
         }
 
-        if (array_any($results, fn (HealthResult $result) => $result->isDegraded())) {
+        if (array_any($results, fn (HealthResult $result): bool => $result->isDegraded())) {
             return HealthStatus::Degraded;
         }
 

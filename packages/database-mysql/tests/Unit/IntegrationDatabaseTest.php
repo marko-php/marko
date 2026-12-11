@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
 
 it('reads the mysql driver test connection from MARKO_TEST_MYSQL_* variables', function (): void {
@@ -37,7 +38,7 @@ it('returns no mysql config when MARKO_TEST_MYSQL_HOST is unset', function (): v
 it(
     'throws instead of skipping when MARKO_INTEGRATION_REQUIRED is set and MARKO_TEST_MYSQL_HOST is unset',
     function (): void {
-        expect(fn () => IntegrationDatabase::config(['MARKO_INTEGRATION_REQUIRED' => '1']))
+        expect(fn (): ?DatabaseConfig => IntegrationDatabase::config(['MARKO_INTEGRATION_REQUIRED' => '1']))
             ->toThrow(RuntimeException::class, 'MARKO_INTEGRATION_REQUIRED is set but MARKO_TEST_MYSQL_HOST is not');
     },
 );

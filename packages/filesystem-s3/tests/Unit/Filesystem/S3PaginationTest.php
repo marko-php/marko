@@ -41,7 +41,7 @@ it('refuses to delete the disk root and makes no S3 call', function (string $pre
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig($prefix));
 
-    expect(fn () => $filesystem->deleteDirectory('/'))
+    expect(fn (): bool => $filesystem->deleteDirectory('/'))
         ->toThrow(PathException::class, 'Refusing to delete the disk root')
         ->and($client->calls)->toBe([]);
 })->with([
@@ -69,7 +69,7 @@ it('throws a loud FilesystemException naming the keys when deleteObjects reports
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
 
-    expect(fn () => $filesystem->deleteDirectory('dir'))
+    expect(fn (): bool => $filesystem->deleteDirectory('dir'))
         ->toThrow(
             FilesystemException::class,
             'dir/file1.txt',

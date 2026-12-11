@@ -97,7 +97,7 @@ it('has the database refuse a write sent through the read path', function (strin
     $this->connection = $connection;
     $readOnly = new MarkoQueryConnection($connection);
 
-    expect(fn () => $readOnly->readOnlyQuery('DELETE FROM mcp_read_only_probe'))->toThrow(QueryException::class)
+    expect(fn (): array => $readOnly->readOnlyQuery('DELETE FROM mcp_read_only_probe'))->toThrow(QueryException::class)
         ->and(readOnlyProbeRowCount($connection))->toBe(1);
 
     // The transaction was rolled back, so the connection writes normally again.
@@ -115,7 +115,7 @@ it('has PostgreSQL refuse a data-modifying CTE sent through the read path', func
 
     $this->connection = $connection;
 
-    expect(fn () => new MarkoQueryConnection($connection)->readOnlyQuery(
+    expect(fn (): array => new MarkoQueryConnection($connection)->readOnlyQuery(
         'WITH d AS (DELETE FROM mcp_read_only_probe RETURNING *) SELECT * FROM d',
     ))->toThrow(QueryException::class)
         ->and(readOnlyProbeRowCount($connection))->toBe(1);

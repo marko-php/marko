@@ -22,7 +22,7 @@ describe('WebhookEndpoint', function (): void {
     });
 
     it('rejects an empty config key', function (): void {
-        expect(fn () => new WebhookEndpoint(secretKey: ''))
+        expect(fn (): WebhookEndpoint => new WebhookEndpoint(secretKey: ''))
             ->toThrow(InvalidWebhookSecretException::class, '#[WebhookEndpoint] needs the config key');
     });
 });

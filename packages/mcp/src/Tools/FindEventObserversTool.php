@@ -32,14 +32,14 @@ readonly class FindEventObserversTool implements ToolHandlerInterface
         $event = (string) $arguments['event'];
         $observers = $this->index->findObserversForEvent($event);
 
-        usort($observers, fn (ObserverEntry $a, ObserverEntry $b) => $a->sortOrder <=> $b->sortOrder);
+        usort($observers, fn (ObserverEntry $a, ObserverEntry $b): int => $a->sortOrder <=> $b->sortOrder);
 
         if ($observers === []) {
             return ['content' => [['type' => 'text', 'text' => "No observers found for event: $event"]]];
         }
 
         $rows = array_map(
-            fn (ObserverEntry $o) => "$o->class::$o->method (sortOrder: $o->sortOrder)",
+            fn (ObserverEntry $o): string => "$o->class::$o->method (sortOrder: $o->sortOrder)",
             $observers,
         );
 

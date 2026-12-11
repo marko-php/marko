@@ -466,7 +466,7 @@ class IndexCache implements IndexCacheInterface
         return array_values(
             array_filter(
                 $this->getObservers(),
-                fn (ObserverEntry $o) => $o->event === $eventClass,
+                fn (ObserverEntry $o): bool => $o->event === $eventClass,
             ),
         );
     }
@@ -481,7 +481,7 @@ class IndexCache implements IndexCacheInterface
         return array_values(
             array_filter(
                 $this->getPlugins(),
-                fn (PluginEntry $p) => $p->target === $targetClass,
+                fn (PluginEntry $p): bool => $p->target === $targetClass,
             ),
         );
     }

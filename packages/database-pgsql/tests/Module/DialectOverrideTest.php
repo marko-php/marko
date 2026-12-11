@@ -120,7 +120,7 @@ describe('Dialect override via boot callback', function (): void {
             $container2->bind(
                 ConnectionInterface::class,
                 /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
-                static fn () => new class () extends PgSqlConnection
+                static fn (): object => new class () extends PgSqlConnection
                 {
                     /** @noinspection PhpMissingParentConstructorInspection */
                     public function __construct() {}

@@ -52,7 +52,7 @@ it('throws when decrypt is given different associated data than encrypt', functi
     $encryptor = new FakeEncryptor();
     $encrypted = $encryptor->encrypt('123-45-6789', 'users.ssn');
 
-    expect(fn () => $encryptor->decrypt($encrypted, 'users.email'))
+    expect(fn (): string => $encryptor->decrypt($encrypted, 'users.email'))
         ->toThrow(
             DecryptionException::class,
             "FakeEncryptor: decrypt() was given associated data 'users.email', "
@@ -64,7 +64,7 @@ it('throws when decrypt omits associated data that encrypt was given', function 
     $encryptor = new FakeEncryptor();
     $encrypted = $encryptor->encrypt('value', 'users.ssn');
 
-    expect(fn () => $encryptor->decrypt($encrypted))
+    expect(fn (): string => $encryptor->decrypt($encrypted))
         ->toThrow(
             DecryptionException::class,
             "was given associated data '', but the value was encrypted with 'users.ssn'",
@@ -74,9 +74,9 @@ it('throws when decrypt omits associated data that encrypt was given', function 
 it('throws an invalid payload exception for values it did not encrypt', function () {
     $encryptor = new FakeEncryptor();
 
-    expect(fn () => $encryptor->decrypt('not-valid-ciphertext'))
+    expect(fn (): string => $encryptor->decrypt('not-valid-ciphertext'))
         ->toThrow(DecryptionException::class, 'The encrypted payload is invalid')
-        ->and(fn () => $encryptor->decrypt('fake-encrypted:garbage'))
+        ->and(fn (): string => $encryptor->decrypt('fake-encrypted:garbage'))
         ->toThrow(DecryptionException::class, 'The encrypted payload is invalid');
 });
 

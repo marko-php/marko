@@ -100,7 +100,7 @@ describe('PgSqlIntrospector', function (): void {
         $columns = $introspector->getColumns('users');
 
         // Verify the columns query was made
-        $columnQuery = array_filter($queries, fn ($q) => str_contains($q['sql'], 'information_schema.columns'));
+        $columnQuery = array_filter($queries, fn ($q): bool => str_contains($q['sql'], 'information_schema.columns'));
         expect($columnQuery)->not->toBeEmpty();
 
         $firstColumnQuery = array_values($columnQuery)[0];

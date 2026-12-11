@@ -129,7 +129,7 @@ PHP;
 
     $discovery = new ObserverDiscovery(new ClassFileParser());
 
-    expect(fn () => $discovery->discover([$manifest]))
+    expect(fn (): array => $discovery->discover([$manifest]))
         ->toThrow(EventException::class, 'must have a handle method');
 
     // Cleanup
@@ -211,7 +211,7 @@ PHP;
     $discovery = new ObserverDiscovery(new ClassFileParser());
 
     try {
-        expect(fn () => $discovery->discover([$manifest]))
+        expect(fn (): array => $discovery->discover([$manifest]))
             ->toThrow(Error::class, 'not found');
     } finally {
         unlink($tempDir . '/src/BadDependencyObserver.php');

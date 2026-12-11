@@ -247,7 +247,7 @@ it('throws CommandException when command not found', function (): void {
 
     $runner = new CommandRunner($container, $registry);
 
-    expect(fn () => $runner->run('nonexistent:command', $input, $output))
+    expect(fn (): int => $runner->run('nonexistent:command', $input, $output))
         ->toThrow(CommandException::class, "Command 'nonexistent:command' not found");
 });
 

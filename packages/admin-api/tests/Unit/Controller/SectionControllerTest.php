@@ -266,7 +266,7 @@ it('throws a 404 HttpException for an unknown section', function (): void {
         permissionRegistry: new PermissionRegistry(),
     );
 
-    $exception = catchSectionHttpException(fn () => $controller->show('nonexistent'));
+    $exception = catchSectionHttpException(fn (): Response => $controller->show('nonexistent'));
 
     expect($exception->getStatusCode())->toBe(404)
         ->and($exception->getResponseData())->toBe(['message' => "Section 'nonexistent' not found"]);
@@ -437,7 +437,7 @@ it('throws a 404 HttpException when the user cannot access any menu item in the 
         permissionRegistry: new PermissionRegistry(),
     );
 
-    $exception = catchSectionHttpException(fn () => $controller->show('catalog'));
+    $exception = catchSectionHttpException(fn (): Response => $controller->show('catalog'));
 
     expect($exception->getStatusCode())->toBe(404)
         ->and($exception->getResponseData())->toBe(['message' => "Section 'catalog' not found"]);

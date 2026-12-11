@@ -24,7 +24,7 @@ it('is a class with no properties', function () {
 });
 
 it('throws instead of serializing when passed to json_encode', function () {
-    expect(fn () => json_encode(['hash' => new MissingValue()], JSON_THROW_ON_ERROR))
+    expect(fn (): string|false => json_encode(['hash' => new MissingValue()], JSON_THROW_ON_ERROR))
         ->toThrow(ApiResourceException::class, 'MissingValue');
 });
 

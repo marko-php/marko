@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Validation\Tests\Support\Growth;
 use Marko\Validation\Tests\Support\TestUploads;
 use Marko\Validation\Validation\DataPath;
+use Marko\Validation\Validation\ValidationErrors;
 use Marko\Validation\Validation\Validator;
 
 describe('wildcard keys', function (): void {
@@ -177,7 +178,7 @@ describe('wildcard expansion cost', function (): void {
         $validator = new Validator();
 
         $ratio = Growth::ratio(
-            static fn (int $size) => $validator->validate(
+            static fn (int $size): ValidationErrors => $validator->validate(
                 ['tags' => array_fill(0, $size, 'php')],
                 ['tags.*' => 'string'],
             ),

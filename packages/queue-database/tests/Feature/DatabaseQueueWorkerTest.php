@@ -241,7 +241,7 @@ describe('database queue worker regressions', function (): void {
     it('reports the real interface name for an unbound non-driver queue interface', function (): void {
         $container = new Container();
 
-        expect(fn () => $container->get(WorkerInterface::class))
+        expect(fn (): mixed => $container->get(WorkerInterface::class))
             ->toThrow(NoDriverException::class, 'No implementation is bound for ' . WorkerInterface::class);
     });
 });

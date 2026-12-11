@@ -159,7 +159,7 @@ class SchemaRegistry
                     $parentMetadata->columns,
                 );
                 $declaredForeignKeys = array_map(
-                    fn (ForeignKeyMetadata $foreignKey) => $this->schemaBuilder->buildForeignKey(
+                    fn (ForeignKeyMetadata $foreignKey): ForeignKey => $this->schemaBuilder->buildForeignKey(
                         $foreignKey,
                         $parentClass,
                         $parentMetadata->tableName,
@@ -328,7 +328,7 @@ class SchemaRegistry
         );
 
         foreach ($table->foreignKeys as $foreignKey) {
-            $index = array_find($table->indexes, fn (Index $index) => $index->name === $foreignKey->name);
+            $index = array_find($table->indexes, fn (Index $index): bool => $index->name === $foreignKey->name);
 
             if (
                 $index !== null
@@ -404,7 +404,7 @@ class SchemaRegistry
 
             $declaringMetadata = array_find(
                 $mergedMetadata,
-                fn (EntityMetadata $metadata) => isset($metadata->properties[$column]),
+                fn (EntityMetadata $metadata): bool => isset($metadata->properties[$column]),
             );
 
             throw EntityException::unknownAttributeColumn(

@@ -30,6 +30,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Worker;
 use Marko\Queue\WorkerInterface;
+use Marko\Queue\WorkerStopReason;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -2169,7 +2170,10 @@ describe('Worker pop failures', function (): void {
             $log,
         );
 
-        expect(fn () => $worker->work(once: true))->toThrow(RuntimeException::class, 'Broker connection lost');
+        expect(fn (): WorkerStopReason => $worker->work(once: true))->toThrow(
+            RuntimeException::class,
+            'Broker connection lost',
+        );
     });
 });
 

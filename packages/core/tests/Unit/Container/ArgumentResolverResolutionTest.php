@@ -118,9 +118,9 @@ describe('ArgumentResolver value resolution', function (): void {
     it('throws when a factory returns a value of the wrong type', function (): void {
         $resolver = new ArgumentResolver();
 
-        expect(fn () => $resolver->resolveValue(
+        expect(fn (): mixed => $resolver->resolveValue(
             t015Parameter('contract'),
-            fn () => new stdClass(),
+            fn (): stdClass => new stdClass(),
             T015Subject::class,
             new Container(),
         ))->toThrow(ArgumentException::class, 'must be of type');

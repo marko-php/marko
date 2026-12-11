@@ -87,7 +87,7 @@ it(
         $container = new Container($registry);
         $container->setArguments(T005Original::class, ['label' => 'inherited']);
 
-        expect(fn () => $container->get(T005Original::class))
+        expect(fn (): mixed => $container->get(T005Original::class))
             ->toThrow(ArgumentException::class, "replaces '" . T005Original::class . "'");
     },
 );

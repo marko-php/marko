@@ -284,7 +284,7 @@ describe('HttpExceptionResponderCacheContributor', function (): void {
     it('rejects a malformed cached section', function (array $section, string $message): void {
         $contributor = new HttpExceptionResponderCacheContributor(new HttpExceptionResponderDiscovery());
 
-        expect(fn () => $contributor->hydrate($section))->toThrow(DiscoveryCacheException::class, $message);
+        expect(fn (): array => $contributor->hydrate($section))->toThrow(DiscoveryCacheException::class, $message);
     })->with([
         'record not an array' => [['nope'], 'responder 0 must be an array'],
         'className missing' => [[['priority' => 0]], 'responder 0.className must be a string'],

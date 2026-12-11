@@ -146,7 +146,9 @@ describe('SqlQueryBuilder', function (): void {
             $notNullSql = $connection->lastQuerySql;
             $builder()->whereColumn('posts.author_id', '=', 'users.id')->get();
             $columnSql = $connection->lastQuerySql;
-            $builder()->whereExists(fn (QueryBuilderInterface $sub) => $sub->table('users')->whereRaw('1 = 1'))->get();
+            $builder()->whereExists(
+                fn (QueryBuilderInterface $sub): QueryBuilderInterface => $sub->table('users')->whereRaw('1 = 1'),
+            )->get();
             $existsSql = $connection->lastQuerySql;
             $builder()->whereRaw('tenant_id = ?', [9])->get();
             $rawSql = $connection->lastQuerySql;

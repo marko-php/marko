@@ -11,6 +11,7 @@ use Marko\Database\Attributes\Table;
 use Marko\Database\Attributes\Timestamps;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Repository\Repository;
@@ -259,11 +260,11 @@ it('does not touch updatedAt when nothing is dirty', function (): void {
 it('throws when a timestamp property is missing or not a DateTimeImmutable column', function (): void {
     $factory = new EntityMetadataFactory();
 
-    expect(fn () => $factory->parse(TsMissingProperty::class))
+    expect(fn (): EntityMetadata => $factory->parse(TsMissingProperty::class))
         ->toThrow(EntityException::class, "updatedAt property 'updatedAt'")
-        ->and(fn () => $factory->parse(TsWrongType::class))
+        ->and(fn (): EntityMetadata => $factory->parse(TsWrongType::class))
         ->toThrow(EntityException::class, "createdAt property 'createdAt'")
-        ->and(fn () => $factory->parse(TsBothDisabled::class))
+        ->and(fn (): EntityMetadata => $factory->parse(TsBothDisabled::class))
         ->toThrow(EntityException::class, 'disables both');
 });
 

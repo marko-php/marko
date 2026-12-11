@@ -46,7 +46,7 @@ describe('SealedWebhookPayload', function (): void {
     it('refuses to seal a payload whose secret is too short to sign with', function (): void {
         $payload = new WebhookPayload('https://example.com/webhook', 'order.created', [], 'short');
 
-        expect(fn () => SealedWebhookPayload::seal($payload, new FakeEncryptor()))
+        expect(fn (): SealedWebhookPayload => SealedWebhookPayload::seal($payload, new FakeEncryptor()))
             ->toThrow(InvalidWebhookSecretException::class);
     });
 
@@ -66,7 +66,7 @@ describe('SealedWebhookPayload', function (): void {
             encryptedSecret: $sealed->encryptedSecret,
         );
 
-        expect(fn () => $moved->unseal($encryptor))->toThrow(DecryptionException::class);
+        expect(fn (): WebhookPayload => $moved->unseal($encryptor))->toThrow(DecryptionException::class);
     })->with([
         'other url' => ['https://attacker.example/collect', ''],
         'other delivery' => ['', 'delivery-2'],
@@ -81,6 +81,6 @@ describe('SealedWebhookPayload', function (): void {
             encryptedSecret: 'not-encrypted',
         );
 
-        expect(fn () => $sealed->unseal(new FakeEncryptor()))->toThrow(DecryptionException::class);
+        expect(fn (): WebhookPayload => $sealed->unseal(new FakeEncryptor()))->toThrow(DecryptionException::class);
     });
 });

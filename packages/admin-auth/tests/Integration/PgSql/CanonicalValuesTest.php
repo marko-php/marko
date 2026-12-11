@@ -91,7 +91,7 @@ describe('canonical admin-auth values on PostgreSQL', function (): void {
     it('rejects a second admin whose email differs only in case', function (): void {
         AdminAuthSchema::userWith($this->connection, 'mark@example.com', []);
 
-        expect(fn () => AdminAuthSchema::userWith($this->connection, 'Mark@Example.com', []))
+        expect(fn (): AdminUser => AdminAuthSchema::userWith($this->connection, 'Mark@Example.com', []))
             ->toThrow(UniqueConstraintViolationException::class)
             ->and(AdminAuthSchema::rowCount($this->connection, 'admin_users'))->toBe(1);
     });

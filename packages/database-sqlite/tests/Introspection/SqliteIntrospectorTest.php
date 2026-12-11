@@ -327,7 +327,7 @@ describe('SqliteIntrospector expression defaults', function (): void {
             ),
         ]);
 
-        expect(fn () => new SqliteIntrospector($connection)->matchesStoredDefault(
+        expect(fn (): bool => new SqliteIntrospector($connection)->matchesStoredDefault(
             'events',
             'code',
             new Expression('bogus_fn('),

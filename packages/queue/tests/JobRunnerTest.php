@@ -181,7 +181,7 @@ describe('JobRunner', function (): void {
         $job = new JobRunnerContainerAwareJob();
         $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher());
 
-        expect(fn () => $runner->withContainer($job, fn () => throw new LogicException('callback failed')))
+        expect(fn () => $runner->withContainer($job, fn (): never => throw new LogicException('callback failed')))
             ->toThrow(LogicException::class, 'callback failed')
             ->and($job->releaseCount)->toBe(1);
     });

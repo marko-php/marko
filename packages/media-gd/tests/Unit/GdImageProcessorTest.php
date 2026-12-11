@@ -130,14 +130,14 @@ it('throws GdProcessingException when encoding fails', function (): void {
     $processor = new GdImageProcessorWithFailingEncode();
     $sourcePath = createTestImage(100, 100);
 
-    expect(fn () => $processor->resize($sourcePath, 50, 50, false))
+    expect(fn (): string => $processor->resize($sourcePath, 50, 50, false))
         ->toThrow(GdProcessingException::class, "GD image processing failed during 'encode'");
 
     unlink($sourcePath);
 })->skip(!extension_loaded('gd'), 'GD extension not available');
 
 it('throws GdProcessingException when GD extension is unavailable', function (): void {
-    expect(fn () => new GdImageProcessorWithoutGd())
+    expect(fn (): GdImageProcessorWithoutGd => new GdImageProcessorWithoutGd())
         ->toThrow(GdProcessingException::class, 'The GD extension is not available');
 });
 

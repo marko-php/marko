@@ -69,7 +69,7 @@ test('GuestMiddleware allows unauthenticated users', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => $expectedResponse,
+        fn (Request $r): Response => $expectedResponse,
     );
 
     expect($response)->toBe($expectedResponse)
@@ -117,7 +117,7 @@ test('it supports configurable redirect URL', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => new Response(body: 'login page', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'login page', statusCode: 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -165,7 +165,7 @@ test('it supports specifying guard via parameter', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => $expectedResponse,
+        fn (Request $r): Response => $expectedResponse,
     );
 
     // API guard user is not authenticated, so request passes through

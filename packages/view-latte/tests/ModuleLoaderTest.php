@@ -45,7 +45,7 @@ describe('ModuleLoader', function (): void {
 
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getContent('blog::missing'))
+        expect(fn (): string => $loader->getContent('blog::missing'))
             ->toThrow(RuntimeException::class);
     });
 
@@ -62,7 +62,7 @@ describe('ModuleLoader', function (): void {
         $resolver = $this->createStub(TemplateResolverInterface::class);
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getReferredName('../components/item', 'blog::post/index'))
+        expect(fn (): string => $loader->getReferredName('../components/item', 'blog::post/index'))
             ->toThrow(RuntimeException::class, 'must use module namespace format');
     });
 
@@ -70,7 +70,7 @@ describe('ModuleLoader', function (): void {
         $resolver = $this->createStub(TemplateResolverInterface::class);
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getReferredName('item', 'blog::post/index'))
+        expect(fn (): string => $loader->getReferredName('item', 'blog::post/index'))
             ->toThrow(RuntimeException::class, 'must use module namespace format');
     });
 

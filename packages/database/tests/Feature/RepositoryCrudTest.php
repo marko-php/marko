@@ -252,7 +252,7 @@ describe('Repository CRUD Operations', function (): void {
 
                     return array_values(array_filter(
                         $this->storage,
-                        fn ($row) => $row['is_available'] === $searchValue,
+                        fn ($row): bool => $row['is_available'] === $searchValue,
                     ));
                 }
 

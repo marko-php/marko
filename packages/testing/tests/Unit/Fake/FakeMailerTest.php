@@ -83,7 +83,7 @@ it('asserts message was sent matching a callback filter', function () {
     $mailer->send(Message::create()->to('a@example.com')->subject('Welcome'));
     $mailer->send(Message::create()->to('b@example.com')->subject('Goodbye'));
 
-    expect(fn () => $mailer->assertSent(fn (Message $m) => $m->subject === 'Welcome'))
+    expect(fn () => $mailer->assertSent(fn (Message $m): bool => $m->subject === 'Welcome'))
         ->not->toThrow(AssertionFailedException::class);
 });
 

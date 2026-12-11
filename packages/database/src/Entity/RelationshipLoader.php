@@ -187,7 +187,7 @@ readonly class RelationshipLoader
         }
 
         $fkValues = $this->collectPropertyValues($entities, $relationship->foreignKey);
-        $fkValues = array_values(array_unique(array_filter($fkValues, fn ($v) => $v !== null)));
+        $fkValues = array_values(array_unique(array_filter($fkValues, fn ($v): bool => $v !== null)));
 
         if ($fkValues === []) {
             $this->setPropertyOnAll($entities, $relationship->propertyName, null);
@@ -240,7 +240,7 @@ readonly class RelationshipLoader
         }
 
         $pkValues = $this->collectPropertyValues($entities, $parentMetadata->primaryKey);
-        $pkValues = array_values(array_unique(array_filter($pkValues, fn ($v) => $v !== null)));
+        $pkValues = array_values(array_unique(array_filter($pkValues, fn ($v): bool => $v !== null)));
 
         if ($pkValues === []) {
             $this->setPropertyOnAll($entities, $relationship->propertyName, null);
@@ -293,7 +293,7 @@ readonly class RelationshipLoader
         }
 
         $pkValues = $this->collectPropertyValues($entities, $parentMetadata->primaryKey);
-        $pkValues = array_values(array_unique(array_filter($pkValues, fn ($v) => $v !== null)));
+        $pkValues = array_values(array_unique(array_filter($pkValues, fn ($v): bool => $v !== null)));
 
         if ($pkValues === []) {
             $this->setPropertyOnAll($entities, $relationship->propertyName, []);
@@ -350,7 +350,7 @@ readonly class RelationshipLoader
         }
 
         $parentPkValues = $this->collectPropertyValues($entities, $parentMetadata->primaryKey);
-        $parentPkValues = array_values(array_unique(array_filter($parentPkValues, fn ($v) => $v !== null)));
+        $parentPkValues = array_values(array_unique(array_filter($parentPkValues, fn ($v): bool => $v !== null)));
 
         if ($parentPkValues === []) {
             $this->setPropertyOnAll($entities, $relationship->propertyName, []);
@@ -427,7 +427,7 @@ readonly class RelationshipLoader
         array $entities,
         string $propertyName,
     ): array {
-        return array_map(fn (Entity $entity) => $this->getPropertyValue($entity, $propertyName), $entities);
+        return array_map(fn (Entity $entity): mixed => $this->getPropertyValue($entity, $propertyName), $entities);
     }
 
     /**

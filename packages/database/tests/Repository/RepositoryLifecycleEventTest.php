@@ -285,7 +285,7 @@ it('dispatches EntityCreating before insert when dispatcher provided', function 
 
     $repository->save($item);
 
-    $creating = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreating);
+    $creating = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreating);
     expect(count($creating))->toBe(1);
     $creatingEvent = array_values($creating)[0];
     expect($creatingEvent->entity)->toBe($item)
@@ -305,7 +305,7 @@ it('dispatches EntityCreated after insert when dispatcher provided', function ()
 
     $repository->save($item);
 
-    $created = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreated);
+    $created = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreated);
     expect(count($created))->toBe(1);
     $createdEvent = array_values($created)[0];
     expect($createdEvent->entity)->toBe($item)
@@ -325,7 +325,7 @@ it('dispatches EntityUpdating before update when dispatcher provided', function 
 
     $repository->save($item);
 
-    $updating = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityUpdating);
+    $updating = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityUpdating);
     expect(count($updating))->toBe(1);
     $updatingEvent = array_values($updating)[0];
     expect($updatingEvent->entity)->toBe($item)
@@ -345,7 +345,7 @@ it('dispatches EntityUpdated after update when dispatcher provided', function ()
 
     $repository->save($item);
 
-    $updated = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityUpdated);
+    $updated = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityUpdated);
     expect(count($updated))->toBe(1);
     $updatedEvent = array_values($updated)[0];
     expect($updatedEvent->entity)->toBe($item)
@@ -382,7 +382,7 @@ it('dispatches EntityDeleting before delete when dispatcher provided', function 
     $item = $repository->find(5);
     $repository->delete($item);
 
-    $deleting = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityDeleting);
+    $deleting = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityDeleting);
     expect(count($deleting))->toBe(1);
     $deletingEvent = array_values($deleting)[0];
     expect($deletingEvent->entity)->toBe($item)
@@ -400,7 +400,7 @@ it('dispatches EntityDeleted after delete when dispatcher provided', function ()
     $item = $repository->find(5);
     $repository->delete($item);
 
-    $deleted = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityDeleted);
+    $deleted = array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityDeleted);
     expect(count($deleted))->toBe(1);
     $deletedEvent = array_values($deleted)[0];
     expect($deletedEvent->entity)->toBe($item)

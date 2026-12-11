@@ -431,7 +431,7 @@ it('retries a factory that threw on the next Can request instead of caching the 
         },
     );
 
-    expect(fn () => $middleware->handle(createRoutedRequest('create'), createSuccessfulNext()))
+    expect(fn (): Response => $middleware->handle(createRoutedRequest('create'), createSuccessfulNext()))
         ->toThrow(RuntimeException::class, 'Guard not configured yet')
         ->and($middleware->handle(createRoutedRequest('create'), createSuccessfulNext())->statusCode())->toBe(200)
         ->and($guardCalls)->toBe(2);

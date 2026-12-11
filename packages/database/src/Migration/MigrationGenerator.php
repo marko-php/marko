@@ -165,7 +165,7 @@ class MigrationGenerator
         $sorted = [];
         while (!empty($queue)) {
             // Sort queue by original input order for deterministic, stable output
-            usort($queue, fn ($a, $b) => $originalIndex[$a] <=> $originalIndex[$b]);
+            usort($queue, fn ($a, $b): int => $originalIndex[$a] <=> $originalIndex[$b]);
             $current = array_shift($queue);
             $sorted[] = $tableMap[$current];
 

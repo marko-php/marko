@@ -598,7 +598,7 @@ describe('Repository matching()', function (): void {
             public function apply(QueryBuilderInterface $builder): void {}
         };
 
-        expect(fn () => $repo->matching($spec))->toThrow(RepositoryException::class);
+        expect(fn (): EntityCollection => $repo->matching($spec))->toThrow(RepositoryException::class);
     });
 });
 

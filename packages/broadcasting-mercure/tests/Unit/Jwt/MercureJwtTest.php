@@ -31,7 +31,7 @@ describe('MercureJwt', function (): void {
     });
 
     it('rejects an empty signing key', function (): void {
-        expect(fn () => new MercureJwt()->encode(['a' => 1], ''))
+        expect(fn (): string => new MercureJwt()->encode(['a' => 1], ''))
             ->toThrow(MercureException::class, 'Mercure JWT signing key is empty');
     });
 });

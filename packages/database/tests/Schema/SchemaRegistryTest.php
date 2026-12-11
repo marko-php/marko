@@ -219,7 +219,10 @@ it('registers a parent entity with one extender and merges columns into the pare
 it('builds extender columns through the schema builder', function (): void {
     $this->registry->registerEntities([ProductEntity::class, ProductSynonymExtenderEntity::class]);
 
-    $stock = array_find($this->registry->getTable('products')->columns, fn ($column) => $column->name === 'stock');
+    $stock = array_find(
+        $this->registry->getTable('products')->columns,
+        fn ($column): bool => $column->name === 'stock',
+    );
 
     expect($stock->type)->toBe('integer');
 });

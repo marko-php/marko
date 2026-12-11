@@ -145,7 +145,7 @@ describe('MigrationGenerator', function (): void {
             columnsToDrop: [new Column($name, 'text')],
         )]);
 
-        expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
+        expect(fn (): array => Helpers::generateTestMigration($this->tempDir, $diff))
             ->toThrow(MigrationException::class, 'contains a control character');
     })->with([
         'newline breakout' => ["x\nSQL); echo 'PWNED'; \$z = (<<<'SQL'\n"],
@@ -156,22 +156,22 @@ describe('MigrationGenerator', function (): void {
     ]);
 
     it('refuses control characters in every kind of name the diff holds', function (SchemaDiff $diff): void {
-        expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
+        expect(fn (): array => Helpers::generateTestMigration($this->tempDir, $diff))
             ->toThrow(MigrationException::class, 'contains a control character');
     })->with([
-        'created table name' => fn () => new SchemaDiff(tablesToCreate: [new Table("po\nsts")]),
-        'dropped table column' => fn () => new SchemaDiff(
+        'created table name' => fn (): SchemaDiff => new SchemaDiff(tablesToCreate: [new Table("po\nsts")]),
+        'dropped table column' => fn (): SchemaDiff => new SchemaDiff(
             tablesToDrop: [new Table('posts', [new Column("i\nd", 'int')])],
         ),
-        'dropped index' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
+        'dropped index' => fn (): SchemaDiff => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
             tableName: 'posts',
             indexesToDrop: [new Index("idx\n", ['title'])],
         )]),
-        'dropped foreign key column' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
+        'dropped foreign key column' => fn (): SchemaDiff => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
             tableName: 'posts',
             foreignKeysToDrop: [new ForeignKey('fk', ["user\n_id"], 'users', ['id'])],
         )]),
-        'previous column definition' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
+        'previous column definition' => fn (): SchemaDiff => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
             tableName: 'posts',
             columnsToModify: ['title' => new Column('title', 'text')],
             columnsToModifyFrom: ['title' => new Column("title\n", 'varchar')],
@@ -185,14 +185,14 @@ describe('MigrationGenerator', function (): void {
                 tablesToAlter: ['posts' => new TableDiff(tableName: 'posts', currentTable: $current)],
             );
 
-            expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
+            expect(fn (): array => Helpers::generateTestMigration($this->tempDir, $diff))
                 ->toThrow(MigrationException::class, 'contains a control character');
         },
     )->with([
-        'table' => fn () => new Table("po\nsts"),
-        'column' => fn () => new Table('posts', [new Column("i\nd", 'int')]),
-        'index' => fn () => new Table('posts', indexes: [new Index("idx\n", ['id'])]),
-        'foreign key' => fn () => new Table(
+        'table' => fn (): Table => new Table("po\nsts"),
+        'column' => fn (): Table => new Table('posts', [new Column("i\nd", 'int')]),
+        'index' => fn (): Table => new Table('posts', indexes: [new Index("idx\n", ['id'])]),
+        'foreign key' => fn (): Table => new Table(
             'posts',
             foreignKeys: [new ForeignKey("fk\n", ['user_id'], 'users', ['id'])],
         ),
@@ -201,7 +201,7 @@ describe('MigrationGenerator', function (): void {
     it('shows the control character escaped in the error message', function (): void {
         $diff = new SchemaDiff(tablesToCreate: [new Table("po\nsts")]);
 
-        expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
+        expect(fn (): array => Helpers::generateTestMigration($this->tempDir, $diff))
             ->toThrow(MigrationException::class, "Identifier 'po\\nsts' contains a control character");
     });
 
@@ -521,7 +521,7 @@ describe('MigrationGenerator', function (): void {
             columnsToModifyFrom: ['title' => new Column('title', 'varchar', length: 255)],
         )]);
 
-        expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff, [], []))
+        expect(fn (): array => Helpers::generateTestMigration($this->tempDir, $diff, [], []))
             ->toThrow(MigrationException::class);
     });
 

@@ -283,7 +283,7 @@ it('throws AmphpException when no channels are configured', function (): void {
 
     $command = new PubSubListenCommand($runner, $amphpConfig, $subscriber, $handler);
 
-    expect(fn () => $command->execute($input, $output))
+    expect(fn (): int => $command->execute($input, $output))
         ->toThrow(AmphpException::class);
 });
 

@@ -24,7 +24,7 @@ function makeCodeLensIndex(
             string $eventClass,
         ): array {
             return array_values(
-                array_filter($this->observers, fn (ObserverEntry $o) => $o->event === $eventClass),
+                array_filter($this->observers, fn (ObserverEntry $o): bool => $o->event === $eventClass),
             );
         }
 
@@ -32,7 +32,7 @@ function makeCodeLensIndex(
             string $targetClass,
         ): array {
             return array_values(
-                array_filter($this->plugins, fn (PluginEntry $p) => $p->target === $targetClass),
+                array_filter($this->plugins, fn (PluginEntry $p): bool => $p->target === $targetClass),
             );
         }
     };
@@ -42,7 +42,7 @@ function firstLensWithCommand(
     array $lenses,
     string $command,
 ): ?array {
-    return array_values(array_filter($lenses, fn ($l) => $l['command']['command'] === $command))[0] ?? null;
+    return array_values(array_filter($lenses, fn ($l): bool => $l['command']['command'] === $command))[0] ?? null;
 }
 
 it('publishes a code lens above every event class indicating observer count', function () {
@@ -138,7 +138,7 @@ it('refreshes lenses when the workspace re-indexes', function () {
             string $eventClass,
         ): array {
             return array_values(
-                array_filter($this->currentObservers, fn (ObserverEntry $o) => $o->event === $eventClass),
+                array_filter($this->currentObservers, fn (ObserverEntry $o): bool => $o->event === $eventClass),
             );
         }
 

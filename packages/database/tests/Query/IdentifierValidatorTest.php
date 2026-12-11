@@ -144,21 +144,21 @@ describe('IdentifierValidator', function (): void {
     });
 
     it('rejects an alias containing characters outside [a-zA-Z0-9_]', function (): void {
-        expect(fn () => IdentifierValidator::parseSelectExpression('name as author-name'))
+        expect(fn (): array => IdentifierValidator::parseSelectExpression('name as author-name'))
             ->toThrow(InvalidColumnException::class);
     });
 
     it('rejects an alias that starts with a digit', function (): void {
-        expect(fn () => IdentifierValidator::parseSelectExpression('name as 1alias'))
+        expect(fn (): array => IdentifierValidator::parseSelectExpression('name as 1alias'))
             ->toThrow(InvalidColumnException::class);
     });
 
     it('rejects a column name containing a SQL comment or semicolon', function (): void {
-        expect(fn () => IdentifierValidator::parseSelectExpression('name; DROP TABLE users'))
+        expect(fn (): array => IdentifierValidator::parseSelectExpression('name; DROP TABLE users'))
             ->toThrow(InvalidColumnException::class)
-            ->and(fn () => IdentifierValidator::parseSelectExpression('name -- comment'))
+            ->and(fn (): array => IdentifierValidator::parseSelectExpression('name -- comment'))
             ->toThrow(InvalidColumnException::class)
-            ->and(fn () => IdentifierValidator::parseSelectExpression('name /* comment */ as n'))
+            ->and(fn (): array => IdentifierValidator::parseSelectExpression('name /* comment */ as n'))
             ->toThrow(InvalidColumnException::class);
     });
 });

@@ -383,7 +383,7 @@ it('throws when relationship property also has Column attribute', function (): v
 
     $factory = new EntityMetadataFactory();
 
-    expect(fn () => $factory->parse($entity::class))
+    expect(fn (): EntityMetadata => $factory->parse($entity::class))
         ->toThrow(EntityException::class);
 });
 
@@ -435,7 +435,7 @@ it('throws when relationship entity class does not extend Entity', function (): 
 
     $factory = new EntityMetadataFactory();
 
-    expect(fn () => $factory->parse($entity::class))
+    expect(fn (): EntityMetadata => $factory->parse($entity::class))
         ->toThrow(EntityException::class);
 });
 
@@ -451,7 +451,7 @@ it('throws when singular relationship property is not nullable entity type', fun
 
     $factory = new EntityMetadataFactory();
 
-    expect(fn () => $factory->parse($entity::class))
+    expect(fn (): EntityMetadata => $factory->parse($entity::class))
         ->toThrow(EntityException::class);
 });
 
@@ -467,7 +467,7 @@ it('throws when collection relationship property is not array type', function ()
 
     $factory = new EntityMetadataFactory();
 
-    expect(fn () => $factory->parse($entity::class))
+    expect(fn (): EntityMetadata => $factory->parse($entity::class))
         ->toThrow(EntityException::class);
 });
 
@@ -541,7 +541,7 @@ it('throws when RelationshipLoader has no query builder factory', function (): v
 it('throws when with is called with a relationship name that does not exist on the entity', function (): void {
     // Use the existing RepositoryException::unknownRelationship path (already implemented in Repository::with())
     // We verify directly that RepositoryException is thrown when using unknown name
-    expect(fn () => RepositoryException::unknownRelationship(
+    expect(fn (): RepositoryException => RepositoryException::unknownRelationship(
         ValidationUser::class,
         'nonExistentRelation',
         ['roles'],

@@ -26,7 +26,7 @@ describe('PcntlProcessControl', function (): void {
         $control = new PcntlProcessControl();
 
         if (!$control->isSupported()) {
-            $control->listenForTermination(fn () => null);
+            $control->listenForTermination(fn (): null => null);
             $control->stopListening();
             expect($control->isSupported())->toBeFalse();
 
@@ -35,7 +35,7 @@ describe('PcntlProcessControl', function (): void {
 
         $before = pcntl_async_signals();
 
-        $control->listenForTermination(fn () => null);
+        $control->listenForTermination(fn (): null => null);
         $during = pcntl_async_signals();
         $control->stopListening();
 

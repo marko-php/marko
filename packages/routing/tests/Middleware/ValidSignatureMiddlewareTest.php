@@ -66,7 +66,7 @@ describe('ValidSignatureMiddleware', function (): void {
     it('throws a 403 saying the link is invalid', function (): void {
         $middleware = new ValidSignatureMiddleware(fakeUrlSigner(InvalidSignatureException::invalid()));
 
-        expect(fn () => $middleware->handle(new Request(), fn (): Response => new Response('ok')))
+        expect(fn (): Response => $middleware->handle(new Request(), fn (): Response => new Response('ok')))
             ->toThrow(InvalidSignatureException::class, 'This link is invalid.');
     });
 

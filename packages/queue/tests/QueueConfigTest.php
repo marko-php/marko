@@ -119,7 +119,7 @@ describe('QueueConfig', function (): void {
         $emptyConfig = new FakeConfigRepository();
         $queueConfig = new QueueConfig($emptyConfig);
 
-        expect(fn () => $queueConfig->driver())->toThrow(ConfigNotFoundException::class);
+        expect(fn (): string => $queueConfig->driver())->toThrow(ConfigNotFoundException::class);
     });
 
     it('allows custom config values to override defaults', function (): void {
@@ -158,20 +158,20 @@ describe('QueueConfig', function (): void {
     it('throws QueueException when queue.backoff is not an int, list or null', function (): void {
         $config = new QueueConfig(new FakeConfigRepository(['queue.backoff' => '30']));
 
-        expect(fn () => $config->backoff())->toThrow(QueueException::class, 'Invalid queue backoff');
+        expect(fn (): array|int|null => $config->backoff())->toThrow(QueueException::class, 'Invalid queue backoff');
     });
 
     it('throws QueueException for a queue.backoff list with a non-int entry', function (): void {
         $config = new QueueConfig(new FakeConfigRepository(['queue.backoff' => [10, 'soon']]));
 
-        expect(fn () => $config->backoff())
+        expect(fn (): array|int|null => $config->backoff())
             ->toThrow(QueueException::class, 'Invalid queue backoff in config queue.backoff');
     });
 
     it('throws QueueException for a negative queue.backoff', function (): void {
         $config = new QueueConfig(new FakeConfigRepository(['queue.backoff' => -10]));
 
-        expect(fn () => $config->backoff())
+        expect(fn (): array|int|null => $config->backoff())
             ->toThrow(QueueException::class, 'Invalid queue backoff in config queue.backoff');
     });
 
@@ -229,7 +229,7 @@ describe('QueueConfig', function (): void {
             'queue.queues' => ['engine' => ['retry_after' => $value]],
         ]));
 
-        expect(fn () => $config->retryAfter('engine'))
+        expect(fn (): int => $config->retryAfter('engine'))
             ->toThrow(QueueException::class, 'Invalid queue.queues.engine.retry_after');
     })->with([
         'zero' => [0],
@@ -244,7 +244,7 @@ describe('QueueConfig', function (): void {
             'queue.queues' => $queues,
         ]));
 
-        expect(fn () => $config->retryAfter('engine'))->toThrow(QueueException::class, 'Invalid queue.queues');
+        expect(fn (): int => $config->retryAfter('engine'))->toThrow(QueueException::class, 'Invalid queue.queues');
     })->with([
         'queues not an array' => ['engine'],
         'entry not an array' => [['engine' => 3900]],

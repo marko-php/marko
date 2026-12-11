@@ -94,7 +94,7 @@ describe('TableDiff', function (): void {
                 columnsToModify: ['title' => new Column(name: 'title', type: 'TEXT')],
             );
 
-            expect(fn () => $diff->previousColumn('title'))->toThrow(
+            expect(fn (): Column => $diff->previousColumn('title'))->toThrow(
                 MigrationException::class,
                 "Column 'posts.title' is modified, but the diff holds no previous definition for it",
             );

@@ -220,7 +220,7 @@ it('throws ModuleException when composer.json is missing', function (): void {
 
     $parser = new ManifestParser();
 
-    expect(fn () => $parser->parse($tempDir))->toThrow(ModuleException::class);
+    expect(fn (): ModuleManifest => $parser->parse($tempDir))->toThrow(ModuleException::class);
 
     cleanupDirectory($tempDir);
 });
@@ -232,7 +232,7 @@ it('throws ModuleException when composer.json is invalid JSON', function (): voi
 
     $parser = new ManifestParser();
 
-    expect(fn () => $parser->parse($tempDir))->toThrow(ModuleException::class);
+    expect(fn (): ModuleManifest => $parser->parse($tempDir))->toThrow(ModuleException::class);
 
     cleanupDirectory($tempDir);
 });
@@ -270,7 +270,7 @@ it('throws ModuleException when module.php has syntax errors', function (): void
 
     $parser = new ManifestParser();
 
-    expect(fn () => $parser->parse($tempDir))->toThrow(ModuleException::class);
+    expect(fn (): ModuleManifest => $parser->parse($tempDir))->toThrow(ModuleException::class);
 
     cleanupDirectory($tempDir);
 });
@@ -291,7 +291,7 @@ it('discovers modules in vendor directory two levels deep', function (): void {
     $discovery = new ModuleDiscovery(new ManifestParser());
     $modules = $discovery->discoverInVendor($vendorDir);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $modules);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $modules);
 
     expect($names)
         ->toContain('marko/core')
@@ -317,7 +317,7 @@ it('discovers modules in modules directory recursively', function (): void {
     $discovery = new ModuleDiscovery(new ManifestParser());
     $modules = $discovery->discoverInModules($modulesDir);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $modules);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $modules);
 
     expect($names)
         ->toContain('custom/module')
@@ -343,7 +343,7 @@ it('discovers modules in app directory one level deep', function (): void {
     $discovery = new ModuleDiscovery(new ManifestParser());
     $modules = $discovery->discoverInApp($appDir);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $modules);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $modules);
 
     expect($names)
         ->toContain('app/blog')
@@ -398,7 +398,7 @@ it('skips packages without extra.marko.module marker', function (): void {
     $discovery = new ModuleDiscovery(new ManifestParser());
     $modules = $discovery->discoverInVendor($vendorDir);
 
-    $names = array_map(fn (ModuleManifest $m) => $m->name, $modules);
+    $names = array_map(fn (ModuleManifest $m): string => $m->name, $modules);
 
     expect($names)
         ->toContain('marko/core')

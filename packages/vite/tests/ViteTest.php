@@ -40,7 +40,7 @@ test('vite throws when the production manifest is missing', function () {
 
     $vite = new Vite($config, $this->paths);
 
-    expect(fn () => $vite->headTags())
+    expect(fn (): string => $vite->headTags())
         ->toThrow(ViteManifestException::class, 'Vite manifest not found');
 });
 
@@ -68,7 +68,7 @@ test('vite uses the configured default entry when no entry is provided', functio
 
     $vite = new Vite($config, $this->paths);
 
-    expect(fn () => $vite->headTags())
+    expect(fn (): string => $vite->headTags())
         ->toThrow(ViteManifestException::class, 'Vite manifest not found');
 });
 
@@ -82,7 +82,7 @@ test('vite throws when no default entry is configured', function () {
 
     $vite = new Vite($config, $this->paths);
 
-    expect(fn () => $vite->headTags())
+    expect(fn (): string => $vite->headTags())
         ->toThrow(ViteConfigurationException::class, 'vite.entry');
 });
 
@@ -93,7 +93,7 @@ test('vite throws when dev server config is missing', function () {
 
     $vite = new Vite($config, $this->paths);
 
-    expect(fn () => $vite->useDevServer())
+    expect(fn (): bool => $vite->useDevServer())
         ->toThrow(ViteConfigurationException::class, 'vite.useDevServer');
 });
 
@@ -129,7 +129,7 @@ test('vite throws when the dev server url is missing in dev mode', function () {
 
     $vite = new Vite($config, $this->paths);
 
-    expect(fn () => $vite->headTags('app/web/resources/js/app.js'))
+    expect(fn (): string => $vite->headTags('app/web/resources/js/app.js'))
         ->toThrow(ViteConfigurationException::class, 'vite.devServerUrl');
 });
 
@@ -242,7 +242,7 @@ test('vite throws when the production manifest is invalid json', function () {
 
     $vite = new Vite($config, makeProjectPathsWithManifest('not-json'));
 
-    expect(fn () => $vite->headTags())
+    expect(fn (): string => $vite->headTags())
         ->toThrow(ViteManifestException::class, 'is not valid JSON');
 });
 
@@ -258,6 +258,6 @@ test('vite throws when the configured entry is not in the manifest', function ()
 
     $vite = new Vite($config, makeProjectPathsWithManifest([]));
 
-    expect(fn () => $vite->headTags())
+    expect(fn (): string => $vite->headTags())
         ->toThrow(ViteManifestException::class, 'app/web/resources/js/app.js');
 });

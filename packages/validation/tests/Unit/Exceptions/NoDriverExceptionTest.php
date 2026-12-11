@@ -38,14 +38,14 @@ describe('NoDriverException', function (): void {
     });
 
     it('is thrown by the container when FlashedFormStateInterface is resolved without marko/forms', function (): void {
-        expect(fn () => new Container()->get(FlashedFormStateInterface::class))
+        expect(fn (): mixed => new Container()->get(FlashedFormStateInterface::class))
             ->toThrow(NoDriverException::class, 'No flashed form state reader installed.');
     });
 
     it('is thrown by the container when RecordRules is resolved without a driver', function (): void {
         $container = new Container();
 
-        expect(fn () => $container->get(RecordRules::class))
+        expect(fn (): mixed => $container->get(RecordRules::class))
             ->toThrow(NoDriverException::class, 'No record lookup driver installed.');
     });
 

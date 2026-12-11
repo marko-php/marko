@@ -31,7 +31,7 @@ it('throws a loud TransportException when the server rejects a RCPT TO recipient
         ->subject('Test')
         ->text('Hello');
 
-    expect(fn () => $mailer->send($message))
+    expect(fn (): bool => $mailer->send($message))
         ->toThrow(TransportException::class, 'Unexpected SMTP response.');
 });
 
@@ -851,7 +851,7 @@ it(
         // Each header should appear as its own line; X-Trace value must not contain embedded newlines
         $headerBlock = explode("\r\n\r\n", $written)[0];
         $headerLines = explode("\r\n", $headerBlock);
-        $traceLines = array_filter($headerLines, fn (string $line) => str_starts_with($line, 'X-Trace:'));
+        $traceLines = array_filter($headerLines, fn (string $line): bool => str_starts_with($line, 'X-Trace:'));
 
         expect(count($traceLines))->toBe(1)
             ->and(array_values($traceLines)[0])->toBe('X-Trace: abc123');
@@ -937,7 +937,7 @@ it('rejects a custom header value containing CR or LF when building headers', fu
     $reflection = new ReflectionProperty(Message::class, 'headers');
     $reflection->setValue($message, ['X-Evil' => "safe\r\nBcc: injected@evil.com"]);
 
-    expect(fn () => $mailer->send($message))
+    expect(fn (): bool => $mailer->send($message))
         ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
 });
 
@@ -964,7 +964,7 @@ it('rejects a custom header name containing CR or LF when building headers', fun
     $reflection = new ReflectionProperty(Message::class, 'headers');
     $reflection->setValue($message, ["X-Evil\r\nBcc" => 'injected@evil.com']);
 
-    expect(fn () => $mailer->send($message))
+    expect(fn (): bool => $mailer->send($message))
         ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
 });
 
@@ -1127,7 +1127,7 @@ it('rejects a sendRaw recipient containing CRLF before writing to the socket', f
     $mailer = new SmtpMailer($transport);
     $rawMessage = "From: sender@example.com\r\nSubject: Raw\r\n\r\nBody";
 
-    expect(fn () => $mailer->sendRaw("a@x.com>\r\nRCPT TO:<victim@y.com", $rawMessage))
+    expect(fn (): bool => $mailer->sendRaw("a@x.com>\r\nRCPT TO:<victim@y.com", $rawMessage))
         ->toThrow(SmtpMessageException::class)
         ->and($socket->written)->toBe([]);
 });
@@ -1141,7 +1141,7 @@ it('rejects an invalid sendRaw recipient address before writing to the socket', 
 
     $mailer = new SmtpMailer($transport);
 
-    expect(fn () => $mailer->sendRaw('not-an-email', "From: a@b.com\r\n\r\nBody"))
+    expect(fn (): bool => $mailer->sendRaw('not-an-email', "From: a@b.com\r\n\r\nBody"))
         ->toThrow(SmtpMessageException::class, "Invalid email address: 'not-an-email'")
         ->and($socket->written)->toBe([]);
 });

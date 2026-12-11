@@ -109,7 +109,7 @@ readonly class ConfigKeyFeature
     public function diagnostics(
         string $documentText,
     ): array {
-        $known = array_map(fn (ConfigKeyEntry $e) => $e->key, $this->index->getConfigKeys());
+        $known = array_map(fn (ConfigKeyEntry $e): string => $e->key, $this->index->getConfigKeys());
         $diagnostics = [];
         $lines = explode("\n", $documentText);
 
@@ -153,9 +153,9 @@ readonly class ConfigKeyFeature
         string $key,
         int $max = 3,
     ): array {
-        $candidates = array_map(fn (ConfigKeyEntry $e) => $e->key, $this->index->getConfigKeys());
-        $scored = array_map(fn (string $c) => ['key' => $c, 'distance' => levenshtein($key, $c)], $candidates);
-        usort($scored, fn (array $a, array $b) => $a['distance'] <=> $b['distance']);
+        $candidates = array_map(fn (ConfigKeyEntry $e): string => $e->key, $this->index->getConfigKeys());
+        $scored = array_map(fn (string $c): array => ['key' => $c, 'distance' => levenshtein($key, $c)], $candidates);
+        usort($scored, fn (array $a, array $b): int => $a['distance'] <=> $b['distance']);
 
         return array_map(fn (array $s) => $s['key'], array_slice($scored, 0, $max));
     }

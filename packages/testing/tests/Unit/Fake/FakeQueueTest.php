@@ -303,7 +303,7 @@ it('skips a duplicate unique job through the unique-job push plugin', function (
 it('throws when a unique job is pushed to a FakeQueue without a lock factory', function () {
     $queue = new FakeQueue();
 
-    expect(fn () => $queue->push(new FakeQueueUniqueJob()))
+    expect(fn (): PushResult => $queue->push(new FakeQueueUniqueJob()))
         ->toThrow(QueueException::class, 'no lock driver is bound');
 });
 
@@ -348,10 +348,10 @@ it('asserts a job class was skipped', function () {
     $queue->push(new FakeQueueUniqueJob());
 
     $queue->assertSkipped(FakeQueueUniqueJob::class);
-    $queue->assertSkipped(FakeQueueUniqueJob::class, fn (FakeQueueUniqueJob $job) => $job->uniqueId() === '42');
+    $queue->assertSkipped(FakeQueueUniqueJob::class, fn (FakeQueueUniqueJob $job): bool => $job->uniqueId() === '42');
 
     expect(fn () => $queue->assertSkipped(
         FakeQueueUniqueJob::class,
-        fn (FakeQueueUniqueJob $job) => $job->uniqueId() === '99',
+        fn (FakeQueueUniqueJob $job): bool => $job->uniqueId() === '99',
     ))->toThrow(AssertionFailedException::class);
 });

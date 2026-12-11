@@ -131,7 +131,7 @@ class FakeQueue implements QueueInterface
     ): int {
         return count(array_filter(
             $this->pushed,
-            fn (array $entry) => $entry['queue'] === $queue,
+            fn (array $entry): bool => $entry['queue'] === $queue,
         ));
     }
 
@@ -141,7 +141,7 @@ class FakeQueue implements QueueInterface
         $count = $this->size($queue);
         $this->pushed = array_values(array_filter(
             $this->pushed,
-            fn (array $entry) => $entry['queue'] !== $queue,
+            fn (array $entry): bool => $entry['queue'] !== $queue,
         ));
 
         return $count;
@@ -190,7 +190,7 @@ class FakeQueue implements QueueInterface
     ): void {
         $matches = array_filter(
             $this->pushed,
-            fn (array $entry) => $entry['job'] instanceof $jobClass,
+            fn (array $entry): bool => $entry['job'] instanceof $jobClass,
         );
 
         if (count($matches) === 0) {
@@ -216,7 +216,7 @@ class FakeQueue implements QueueInterface
     ): void {
         $actual = count(array_filter(
             $this->pushed,
-            fn (array $entry) => $entry['job'] instanceof $jobClass,
+            fn (array $entry): bool => $entry['job'] instanceof $jobClass,
         ));
 
         if ($actual !== 1) {
@@ -235,7 +235,7 @@ class FakeQueue implements QueueInterface
     ): void {
         $matches = array_filter(
             $this->skipped,
-            fn (array $entry) => $entry['job'] instanceof $jobClass
+            fn (array $entry): bool => $entry['job'] instanceof $jobClass
                 && (
                     $callback === null
                     || $callback($entry['job'])
@@ -255,7 +255,7 @@ class FakeQueue implements QueueInterface
     ): void {
         $matches = array_filter(
             $this->pushed,
-            fn (array $entry) => $entry['job'] instanceof $jobClass,
+            fn (array $entry): bool => $entry['job'] instanceof $jobClass,
         );
 
         if (count($matches) > 0) {

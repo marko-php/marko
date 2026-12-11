@@ -98,7 +98,7 @@ describe('MySqlGenerator', function (): void {
     it('throws when adding a partial index on mysql', function (): void {
         $index = new Index(name: 'shows_live_idx', columns: ['status'], where: "status = 'live'");
 
-        expect(fn () => new MySqlGenerator()->generateAddIndex('shows', $index))
+        expect(fn (): string => new MySqlGenerator()->generateAddIndex('shows', $index))
             ->toThrow(MigrationException::class);
     });
 
@@ -109,7 +109,7 @@ describe('MySqlGenerator', function (): void {
             indexes: [new Index(name: 'shows_live_idx', columns: ['id'], where: 'id > 0')],
         );
 
-        expect(fn () => new MySqlGenerator()->generateCreateTable($table))
+        expect(fn (): string => new MySqlGenerator()->generateCreateTable($table))
             ->toThrow(MigrationException::class);
     });
 
@@ -343,16 +343,20 @@ describe('MySqlGenerator', function (): void {
         $upSql = $generator->generateUp($diff);
 
         // Should contain: create table, drop table, add column, drop column, create index, add foreign key
-        expect(array_filter($upSql, fn ($s) => str_contains($s, 'CREATE TABLE `categories`')))
+        expect(array_filter($upSql, fn ($s): bool => str_contains($s, 'CREATE TABLE `categories`')))
             ->not->toBeEmpty()
             ->and($upSql)->toContain('DROP TABLE `old_table`')
-            ->and(array_filter($upSql, fn ($s) => str_contains($s, 'ADD COLUMN `category_id`')))->not->toBeEmpty()
-            ->and(array_filter($upSql, fn ($s) => str_contains($s, 'DROP COLUMN `old_column`')))->not->toBeEmpty()
             ->and(
-                array_filter($upSql, fn ($s) => str_contains($s, 'CREATE INDEX `idx_posts_category`')),
+                array_filter($upSql, fn ($s): bool => str_contains($s, 'ADD COLUMN `category_id`')),
             )->not->toBeEmpty()
             ->and(
-                array_filter($upSql, fn ($s) => str_contains($s, 'ADD CONSTRAINT `fk_posts_category`')),
+                array_filter($upSql, fn ($s): bool => str_contains($s, 'DROP COLUMN `old_column`')),
+            )->not->toBeEmpty()
+            ->and(
+                array_filter($upSql, fn ($s): bool => str_contains($s, 'CREATE INDEX `idx_posts_category`')),
+            )->not->toBeEmpty()
+            ->and(
+                array_filter($upSql, fn ($s): bool => str_contains($s, 'ADD CONSTRAINT `fk_posts_category`')),
             )->not->toBeEmpty();
     });
 
@@ -393,14 +397,20 @@ describe('MySqlGenerator', function (): void {
         $downSql = $generator->generateDown($diff);
 
         // Verify all reversals: add→drop, drop→add for columns, indexes, and foreign keys
-        expect(array_filter($downSql, fn ($s) => str_contains($s, 'DROP COLUMN `new_column`')))
+        expect(array_filter($downSql, fn ($s): bool => str_contains($s, 'DROP COLUMN `new_column`')))
             ->not->toBeEmpty()
-            ->and(array_filter($downSql, fn ($s) => str_contains($s, 'ADD COLUMN `dropped_column`')))->not->toBeEmpty()
-            ->and(array_filter($downSql, fn ($s) => str_contains($s, 'DROP INDEX `idx_new`')))->not->toBeEmpty()
-            ->and(array_filter($downSql, fn ($s) => str_contains($s, 'CREATE INDEX `idx_dropped`')))->not->toBeEmpty()
-            ->and(array_filter($downSql, fn ($s) => str_contains($s, 'DROP FOREIGN KEY `fk_new`')))->not->toBeEmpty()
             ->and(
-                array_filter($downSql, fn ($s) => str_contains($s, 'ADD CONSTRAINT `fk_dropped`')),
+                array_filter($downSql, fn ($s): bool => str_contains($s, 'ADD COLUMN `dropped_column`')),
+            )->not->toBeEmpty()
+            ->and(array_filter($downSql, fn ($s): bool => str_contains($s, 'DROP INDEX `idx_new`')))->not->toBeEmpty()
+            ->and(
+                array_filter($downSql, fn ($s): bool => str_contains($s, 'CREATE INDEX `idx_dropped`')),
+            )->not->toBeEmpty()
+            ->and(
+                array_filter($downSql, fn ($s): bool => str_contains($s, 'DROP FOREIGN KEY `fk_new`')),
+            )->not->toBeEmpty()
+            ->and(
+                array_filter($downSql, fn ($s): bool => str_contains($s, 'ADD CONSTRAINT `fk_dropped`')),
             )->not->toBeEmpty();
     });
 
@@ -645,10 +655,10 @@ describe('MySqlGenerator', function (): void {
             ),
         ]);
 
-        expect(fn () => new MySqlGenerator()->generateDown($diff))->toThrow(
+        expect(fn (): array => new MySqlGenerator()->generateDown($diff))->toThrow(
             MigrationException::class,
             "Column 'posts.status' is modified, but the diff holds no previous definition for it",
-        )->and(fn () => new MySqlGenerator()->generateUp($diff))->toThrow(
+        )->and(fn (): array => new MySqlGenerator()->generateUp($diff))->toThrow(
             MigrationException::class,
             "Column 'posts.status' is modified, but the diff holds no previous definition for it",
         );

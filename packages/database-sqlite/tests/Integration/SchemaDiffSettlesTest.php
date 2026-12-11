@@ -94,7 +94,7 @@ describe('SQLite schema diffs that settle', function (): void {
 
                 SqliteMigrations::migrate($database, sqliteSettleUniqueUsers());
                 $uniqueSettled = SqliteMigrations::diff($database, sqliteSettleUniqueUsers())->isEmpty();
-                $duplicate = fn () => $database->connection->execute(
+                $duplicate = fn (): int => $database->connection->execute(
                     "INSERT INTO settle_users (email) VALUES ('a@example.com')",
                 );
 

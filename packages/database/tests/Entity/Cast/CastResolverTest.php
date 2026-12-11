@@ -83,14 +83,14 @@ it('instantiates no-argument casts without a container', function (): void {
 it('throws a clear exception when a cast cannot be built without a container', function (): void {
     $resolver = new CastResolver();
 
-    expect(fn () => $resolver->resolve(DependentCast::class))
+    expect(fn (): CastInterface => $resolver->resolve(DependentCast::class))
         ->toThrow(EntityException::class, 'requires constructor dependencies');
 });
 
 it('throws when a class does not implement CastInterface', function (): void {
     $resolver = new CastResolver();
 
-    expect(fn () => $resolver->resolve(stdClass::class))
+    expect(fn (): CastInterface => $resolver->resolve(stdClass::class))
         ->toThrow(EntityException::class, 'must implement');
 });
 

@@ -102,14 +102,14 @@ describe('SseStream', function (): void {
             public function cancel(): void {}
         };
 
-        expect(fn () => new SseStream(
+        expect(fn (): SseStream => new SseStream(
             dataProvider: fn (): array => [],
             subscription: $subscription,
         ))->toThrow(SseException::class);
     });
 
     it('throws SseException when neither dataProvider nor subscription is provided', function (): void {
-        expect(fn () => new SseStream())->toThrow(SseException::class);
+        expect(fn (): SseStream => new SseStream())->toThrow(SseException::class);
     });
 
     it('yields formatted events from data provider', function (): void {

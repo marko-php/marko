@@ -37,12 +37,12 @@ describe('LocalFileSource', function (): void {
     });
 
     it('throws loudly for a missing file', function (): void {
-        expect(fn () => new LocalFileSource('/no/such/file.txt'))
+        expect(fn (): LocalFileSource => new LocalFileSource('/no/such/file.txt'))
             ->toThrow(FileResponseException::class, "File '/no/such/file.txt' does not exist");
     });
 
     it('throws loudly for a directory', function (): void {
-        expect(fn () => new LocalFileSource(sys_get_temp_dir()))
+        expect(fn (): LocalFileSource => new LocalFileSource(sys_get_temp_dir()))
             ->toThrow(FileResponseException::class, 'is not a regular file');
     });
 
@@ -57,7 +57,7 @@ describe('LocalFileSource', function (): void {
         chmod($this->path, 0o000);
 
         try {
-            expect(fn () => new LocalFileSource($this->path))
+            expect(fn (): LocalFileSource => new LocalFileSource($this->path))
                 ->toThrow(FileResponseException::class, 'is not readable');
         } finally {
             chmod($this->path, 0o644);

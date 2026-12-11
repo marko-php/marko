@@ -105,7 +105,7 @@ describe('EnvironmentVariables', function (): void {
 
         EnvironmentVariables::stopRecording();
 
-        expect(fn () => EnvironmentVariables::stopRecording())
+        expect(fn (): array => EnvironmentVariables::stopRecording())
             ->toThrow(EnvironmentException::class, 'not being recorded');
     })->issue(618);
 

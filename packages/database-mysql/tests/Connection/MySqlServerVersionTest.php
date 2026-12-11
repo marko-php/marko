@@ -50,7 +50,7 @@ describe('MySqlServerVersion', function (): void {
     });
 
     it('throws when the version string has no version number', function (string $reported): void {
-        expect(fn () => MySqlServerVersion::fromString($reported))
+        expect(fn (): MySqlServerVersion => MySqlServerVersion::fromString($reported))
             ->toThrow(ServerVersionException::class, 'Could not read the MySQL server version');
     })->with(['', 'MariaDB', 'unknown']);
 });

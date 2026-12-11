@@ -71,11 +71,13 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     );
 
     it('throws ReadWriteConfigException when connections key is missing', function (): void {
-        expect(fn () => ReadWriteConnectionConfig::fromArray([]))->toThrow(ReadWriteConfigException::class);
+        expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([]))->toThrow(
+            ReadWriteConfigException::class,
+        );
     });
 
     it('throws ReadWriteConfigException when write connection is missing', function () use ($validReads): void {
-        expect(fn () => ReadWriteConnectionConfig::fromArray([
+        expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
             'connections' => [
                 'read' => $validReads,
             ],
@@ -83,7 +85,7 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     });
 
     it('throws ReadWriteConfigException when read connections array is empty', function () use ($validWrite): void {
-        expect(fn () => ReadWriteConnectionConfig::fromArray([
+        expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
             'connections' => [
                 'write' => $validWrite,
                 'read' => [],
@@ -94,7 +96,7 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     it(
         'throws ReadWriteConfigException when read_strategy is unknown',
         function () use ($validWrite, $validReads): void {
-            expect(fn () => ReadWriteConnectionConfig::fromArray([
+            expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
                 'connections' => [
                     'write' => $validWrite,
                     'read' => $validReads,
@@ -107,7 +109,7 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     it(
         'throws ReadWriteConfigException when weight is zero in weighted strategy',
         function () use ($validWrite): void {
-            expect(fn () => ReadWriteConnectionConfig::fromArray([
+            expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
                 'connections' => [
                     'write' => $validWrite,
                     'read' => [
@@ -122,7 +124,7 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     it(
         'throws ReadWriteConfigException when weight is negative in weighted strategy',
         function () use ($validWrite): void {
-            expect(fn () => ReadWriteConnectionConfig::fromArray([
+            expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
                 'connections' => [
                     'write' => $validWrite,
                     'read' => [
@@ -137,7 +139,7 @@ describe('ReadWriteConnectionConfig', function () use ($validWrite, $validReads,
     it(
         'throws ReadWriteConfigException when weight is non-integer in weighted strategy',
         function () use ($validWrite): void {
-            expect(fn () => ReadWriteConnectionConfig::fromArray([
+            expect(fn (): ReadWriteConnectionConfig => ReadWriteConnectionConfig::fromArray([
                 'connections' => [
                     'write' => $validWrite,
                     'read' => [

@@ -265,7 +265,7 @@ class MySqlGenerator implements SqlGeneratorInterface
             default => 'INDEX',
         };
 
-        $columns = array_map(fn ($col) => $this->quote($col), $index->columns);
+        $columns = array_map(fn ($col): string => $this->quote($col), $index->columns);
 
         return sprintf(
             'CREATE %s %s ON %s (%s)',
@@ -291,8 +291,8 @@ class MySqlGenerator implements SqlGeneratorInterface
         string $table,
         ForeignKey $foreignKey,
     ): string {
-        $localColumns = array_map(fn ($col) => $this->quote($col), $foreignKey->columns);
-        $refColumns = array_map(fn ($col) => $this->quote($col), $foreignKey->referencedColumns);
+        $localColumns = array_map(fn ($col): string => $this->quote($col), $foreignKey->columns);
+        $refColumns = array_map(fn ($col): string => $this->quote($col), $foreignKey->referencedColumns);
 
         $sql = sprintf(
             'ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s (%s)',
@@ -674,7 +674,7 @@ class MySqlGenerator implements SqlGeneratorInterface
             default => 'INDEX',
         };
 
-        $columns = array_map(fn ($col) => $this->quote($col), $index->columns);
+        $columns = array_map(fn ($col): string => $this->quote($col), $index->columns);
 
         return sprintf(
             '%s %s (%s)',
@@ -690,8 +690,8 @@ class MySqlGenerator implements SqlGeneratorInterface
     private function buildForeignKeyDefinition(
         ForeignKey $foreignKey,
     ): string {
-        $localColumns = array_map(fn ($col) => $this->quote($col), $foreignKey->columns);
-        $refColumns = array_map(fn ($col) => $this->quote($col), $foreignKey->referencedColumns);
+        $localColumns = array_map(fn ($col): string => $this->quote($col), $foreignKey->columns);
+        $refColumns = array_map(fn ($col): string => $this->quote($col), $foreignKey->referencedColumns);
 
         $sql = sprintf(
             'CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s (%s)',

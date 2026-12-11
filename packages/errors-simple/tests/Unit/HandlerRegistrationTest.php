@@ -49,13 +49,13 @@ class TestableRegistrationHandler extends SimpleErrorHandler
 describe('SimpleErrorHandler Registration', function (): void {
     beforeEach(function (): void {
         // Store original handlers to restore after tests
-        $this->originalExceptionHandler = set_exception_handler(fn () => null);
+        $this->originalExceptionHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
         if ($this->originalExceptionHandler !== null) {
             restore_exception_handler();
         }
 
-        $this->originalErrorHandler = set_error_handler(fn () => true);
+        $this->originalErrorHandler = set_error_handler(fn (): bool => true);
         restore_error_handler();
         if ($this->originalErrorHandler !== null) {
             restore_error_handler();
@@ -66,7 +66,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         // Clear any exception handlers set during the test by repeatedly restoring
         // until we hit the original state (null or our saved handler)
         while (true) {
-            $current = set_exception_handler(fn () => null);
+            $current = set_exception_handler(fn (): null => null);
             restore_exception_handler();
 
             if (
@@ -81,7 +81,7 @@ describe('SimpleErrorHandler Registration', function (): void {
 
         // Clear any error handlers set during the test
         while (true) {
-            $current = set_error_handler(fn () => true);
+            $current = set_error_handler(fn (): bool => true);
             restore_error_handler();
 
             if (
@@ -111,7 +111,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         $handler->register();
 
         // Get the current exception handler
-        $currentHandler = set_exception_handler(fn () => null);
+        $currentHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         expect($currentHandler)->toBe([$handler, 'handleException']);
@@ -126,7 +126,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         $handler->register();
 
         // Get the current error handler
-        $currentHandler = set_error_handler(fn () => true);
+        $currentHandler = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         expect($currentHandler)->toBe([$handler, 'handleError']);
@@ -151,7 +151,7 @@ describe('SimpleErrorHandler Registration', function (): void {
 
     it('stores previous exception handler on register', function (): void {
         // Set up a previous handler
-        $previousHandler = fn () => null;
+        $previousHandler = fn (): null => null;
         set_exception_handler($previousHandler);
 
         $environment = new Environment();
@@ -166,7 +166,7 @@ describe('SimpleErrorHandler Registration', function (): void {
 
     it('stores previous error handler on register', function (): void {
         // Set up a previous handler
-        $previousHandler = fn () => true;
+        $previousHandler = fn (): bool => true;
         set_error_handler($previousHandler);
 
         $environment = new Environment();
@@ -181,7 +181,7 @@ describe('SimpleErrorHandler Registration', function (): void {
 
     it('restores previous exception handler on unregister', function (): void {
         // Set up a previous handler
-        $previousHandler = fn () => null;
+        $previousHandler = fn (): null => null;
         set_exception_handler($previousHandler);
 
         $environment = new Environment();
@@ -191,7 +191,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         $handler->unregister();
 
         // Get the current handler
-        $currentHandler = set_exception_handler(fn () => null);
+        $currentHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         expect($currentHandler)->toBe($previousHandler);
@@ -199,7 +199,7 @@ describe('SimpleErrorHandler Registration', function (): void {
 
     it('restores previous error handler on unregister', function (): void {
         // Set up a previous handler
-        $previousHandler = fn () => true;
+        $previousHandler = fn (): bool => true;
         set_error_handler($previousHandler);
 
         $environment = new Environment();
@@ -209,20 +209,20 @@ describe('SimpleErrorHandler Registration', function (): void {
         $handler->unregister();
 
         // Get the current handler
-        $currentHandler = set_error_handler(fn () => true);
+        $currentHandler = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         expect($currentHandler)->toBe($previousHandler);
     });
 
     it('does not leave a duplicate of the previous handlers on the stack after unregister', function (): void {
-        $originalException = set_exception_handler(fn () => null);
+        $originalException = set_exception_handler(fn (): null => null);
         restore_exception_handler();
-        $originalError = set_error_handler(fn () => true);
+        $originalError = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
-        $previousException = fn () => null;
-        $previousError = fn () => true;
+        $previousException = fn (): null => null;
+        $previousError = fn (): bool => true;
         set_exception_handler($previousException);
         set_error_handler($previousError);
 
@@ -234,9 +234,9 @@ describe('SimpleErrorHandler Registration', function (): void {
         restore_exception_handler();
         restore_error_handler();
 
-        $currentException = set_exception_handler(fn () => null);
+        $currentException = set_exception_handler(fn (): null => null);
         restore_exception_handler();
-        $currentError = set_error_handler(fn () => true);
+        $currentError = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         expect($currentException)->toBe($originalException)
@@ -314,7 +314,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         expect($handler->isRegistered())->toBeTrue();
 
         // Get the current exception handler after first registration
-        $firstHandler = set_exception_handler(fn () => null);
+        $firstHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         // Second registration should be a no-op
@@ -324,7 +324,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         expect($handler->isRegistered())->toBeTrue();
 
         // Exception handler should not have changed (still our handler)
-        $secondHandler = set_exception_handler(fn () => null);
+        $secondHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         expect($secondHandler)->toBe($firstHandler);
@@ -349,7 +349,7 @@ describe('SimpleErrorHandler Registration', function (): void {
         expect($handler->isRegistered())->toBeTrue();
 
         // Verify the handler is actually registered
-        $currentHandler = set_exception_handler(fn () => null);
+        $currentHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
         expect($currentHandler)->toBe([$handler, 'handleException']);
 

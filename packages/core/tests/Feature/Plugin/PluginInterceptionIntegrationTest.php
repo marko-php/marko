@@ -260,7 +260,7 @@ it('intercepts interface method calls when plugin targets the interface via clos
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
     $result = $hasher->hash('secret');
@@ -297,7 +297,7 @@ it('returns object that passes instanceof check for target interface', function 
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
 
@@ -314,7 +314,7 @@ it('executes before plugin then target method then after plugin in correct order
         afterMethods: ['hash' => ['pluginMethod' => 'hashAfter', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
     $result = $hasher->hash('test');
@@ -332,7 +332,7 @@ it('short-circuits target method when before plugin returns non-null', function 
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
     $result = $hasher->hash('test');
@@ -349,7 +349,7 @@ it('modifies arguments via before plugin array return', function (): void {
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
     $result = $hasher->hash('original');
@@ -372,7 +372,7 @@ it('chains after plugin results', function (): void {
         afterMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 20]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
     $result = $hasher->hash('test');
@@ -420,7 +420,7 @@ it('injects intercepted service into another service constructor without TypeErr
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     // PIIT_Controller type-hints PIIT_HasherInterface — this used to throw TypeError
     $controller = $container->get(PIIT_Controller::class);
@@ -466,7 +466,7 @@ it('exposes original target via getPluginTarget on intercepted instance', functi
         beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
     ));
 
-    $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
+    $container->bind(PIIT_HasherInterface::class, fn (): PIIT_BcryptHasher => new PIIT_BcryptHasher());
 
     $hasher = $container->get(PIIT_HasherInterface::class);
 

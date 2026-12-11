@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Database\Connection\DatabasePrimaryReadScope;
 use Marko\Authentication\Database\Tests\Fixtures\ConnectionUserProvider;
 use Marko\Authentication\Database\Tests\Fixtures\LaggingReplicaConnection;
@@ -202,7 +203,7 @@ it('looks up the credentials user inside the primary read scope', function (): v
     $lagging = laggingPasswordUsers();
     $provider = new ConnectionUserProvider($lagging);
     $user = (new DatabasePrimaryReadScope($lagging))->onPrimary(
-        fn () => $provider->retrieveByCredentials(['email' => 'ada@example.com']),
+        fn (): ?AuthenticatableInterface => $provider->retrieveByCredentials(['email' => 'ada@example.com']),
     );
 
     expect($user?->getAuthPassword())->toStartWith('$2y$')

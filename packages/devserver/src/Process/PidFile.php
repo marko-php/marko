@@ -29,7 +29,7 @@ class PidFile
             mkdir($dir, 0755, true);
         }
 
-        $data = array_map(fn (ProcessEntry $e) => [
+        $data = array_map(fn (ProcessEntry $e): array => [
             'name' => $e->name,
             'pid' => $e->pid,
             'command' => $e->command,
@@ -62,7 +62,7 @@ class PidFile
             return [];
         }
 
-        return array_map(fn (array $p) => new ProcessEntry(
+        return array_map(fn (array $p): ProcessEntry => new ProcessEntry(
             name: $p['name'],
             pid: $p['pid'],
             command: $p['command'],

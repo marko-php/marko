@@ -36,7 +36,9 @@ describe('ContentDisposition', function (): void {
     });
 
     it('rejects unsafe filenames', function (string $filename): void {
-        expect(fn () => ContentDisposition::attachment($filename))->toThrow(ContentDispositionException::class);
+        expect(fn (): ContentDisposition => ContentDisposition::attachment($filename))->toThrow(
+            ContentDispositionException::class,
+        );
     })->with([
         'carriage return' => "a\rb.txt",
         'line feed' => "evil.txt\nSet-Cookie: x=1",
@@ -73,10 +75,12 @@ describe('ContentDisposition', function (): void {
     });
 
     it('throws for an unknown type or a malformed filename*', function (): void {
-        expect(fn () => ContentDisposition::fromHeader('form-data; name="file"'))->toThrow(
+        expect(fn (): ContentDisposition => ContentDisposition::fromHeader('form-data; name="file"'))->toThrow(
             ContentDispositionException::class,
         )
-            ->and(fn () => ContentDisposition::fromHeader("attachment; filename*=latin1''x.txt"))->toThrow(
+            ->and(
+                fn (): ContentDisposition => ContentDisposition::fromHeader("attachment; filename*=latin1''x.txt"),
+            )->toThrow(
                 ContentDispositionException::class,
             );
     });

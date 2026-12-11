@@ -52,7 +52,7 @@ it('throws when the parameter name does not exist on the constructor at resolve 
     $container = new Container();
     $container->setArguments(T016Subject::class, ['nope' => 'x']);
 
-    expect(fn () => $container->get(T016Subject::class))->toThrow(ArgumentException::class, 'nope');
+    expect(fn (): mixed => $container->get(T016Subject::class))->toThrow(ArgumentException::class, 'nope');
 });
 
 it('throws when resolving a closure-bound class that has arguments', function (): void {
@@ -60,7 +60,7 @@ it('throws when resolving a closure-bound class that has arguments', function ()
     $container->bind(T016Subject::class, fn (): T016Subject => new T016Subject(new T016Dep()));
     $container->setArguments(T016Subject::class, ['label' => 'custom']);
 
-    expect(fn () => $container->get(T016Subject::class))
+    expect(fn (): mixed => $container->get(T016Subject::class))
         ->toThrow(ArgumentException::class, T016Subject::class);
 });
 

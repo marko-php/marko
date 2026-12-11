@@ -15,7 +15,7 @@ class DocsDriverResolver
     ): ?string {
         return array_find(
             array_keys($this->knownDrivers($projectRoot)),
-            fn (string $package) => is_dir($projectRoot . '/vendor/' . $package),
+            fn (string $package): bool => is_dir($projectRoot . '/vendor/' . $package),
         );
     }
 
@@ -29,7 +29,7 @@ class DocsDriverResolver
     ): array {
         return array_values(array_filter(
             array_keys($this->knownDrivers($projectRoot)),
-            fn (string $package) => !is_dir($projectRoot . '/vendor/' . $package),
+            fn (string $package): bool => !is_dir($projectRoot . '/vendor/' . $package),
         ));
     }
 
@@ -45,7 +45,7 @@ class DocsDriverResolver
 
         $recommended = array_find(
             $uninstalled,
-            fn (string $package) => str_contains(
+            fn (string $package): bool => str_contains(
                 strtolower($registry[$package] ?? ''),
                 'recommended',
             ),

@@ -113,7 +113,7 @@ it('loads config live when the boot did not use the discovery cache', function (
 it('throws when the cached config section is malformed', function (array $section, string $reason): void {
     $provider = new ConfigServiceProvider(discovery: failingConfigDiscovery());
 
-    expect(fn () => $provider->createRepository(
+    expect(fn (): ConfigRepositoryInterface => $provider->createRepository(
         modulePaths: [],
         rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
         cachedDiscovery: new CachedDiscovery(['config' => $section], '/var/app/storage/cache/discovery.php'),

@@ -65,7 +65,7 @@ it('generates URL based on the media disk configuration', function (): void {
 it('refuses to generate a public URL for media stored on a private disk', function (): void {
     $generator = new UrlGenerator(makeUrlGeneratorFilesystemConfig());
 
-    expect(fn () => $generator->url(makeMedia(disk: 'local')))
+    expect(fn (): string => $generator->url(makeMedia(disk: 'local')))
         ->toThrow(UrlGenerationException::class, "disk 'local': the disk is not public");
 });
 
@@ -74,14 +74,14 @@ it('throws when the public disk has no url configured', function (): void {
         'public' => ['driver' => 'local', 'public' => true],
     ]));
 
-    expect(fn () => $generator->url(makeMedia()))
+    expect(fn (): string => $generator->url(makeMedia()))
         ->toThrow(UrlGenerationException::class, "has no 'url' configured");
 });
 
 it('throws when the media disk is not configured', function (): void {
     $generator = new UrlGenerator(makeUrlGeneratorFilesystemConfig());
 
-    expect(fn () => $generator->url(makeMedia(disk: 'missing')))
+    expect(fn (): string => $generator->url(makeMedia(disk: 'missing')))
         ->toThrow(FilesystemException::class, "Disk 'missing' is not configured");
 });
 

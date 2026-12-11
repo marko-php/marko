@@ -28,9 +28,9 @@ it('gets nested value with dot notation', function () {
 it('throws ConfigNotFoundException when get is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->get('missing'))
+    expect(fn (): mixed => $config->get('missing'))
         ->toThrow(ConfigNotFoundException::class)
-        ->and(fn () => $config->get('missing.nested.key'))
+        ->and(fn (): mixed => $config->get('missing.nested.key'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -71,15 +71,15 @@ it('throws ConfigException on type mismatch', function () {
         'tags' => ['php', 'framework'],
     ]);
 
-    expect(fn () => $config->getString('tags'))
+    expect(fn (): string => $config->getString('tags'))
         ->toThrow(ConfigException::class)
-        ->and(fn () => $config->getInt('tags'))
+        ->and(fn (): int => $config->getInt('tags'))
         ->toThrow(ConfigException::class)
-        ->and(fn () => $config->getBool('tags'))
+        ->and(fn (): bool => $config->getBool('tags'))
         ->toThrow(ConfigException::class)
-        ->and(fn () => $config->getFloat('tags'))
+        ->and(fn (): float => $config->getFloat('tags'))
         ->toThrow(ConfigException::class)
-        ->and(fn () => $config->getArray('name'))
+        ->and(fn (): array => $config->getArray('name'))
         ->toThrow(ConfigException::class);
 });
 
@@ -98,7 +98,7 @@ it('returns true from getBool for the true tokens on, yes, true and 1', function
 it('throws from getBool for a value that is not a boolean token', function (mixed $value) {
     $config = new ConfigRepository(['flag' => $value]);
 
-    expect(fn () => $config->getBool('flag'))
+    expect(fn (): bool => $config->getBool('flag'))
         ->toThrow(ConfigException::class, 'Configuration key "flag" is not a boolean');
 })->with(['ture', 'enabled', '', 2, 1.0]);
 
@@ -112,42 +112,42 @@ it('returns an int from getInt for an integer string', function () {
 it('throws from getInt for a value that is not a whole number', function (mixed $value) {
     $config = new ConfigRepository(['port' => $value]);
 
-    expect(fn () => $config->getInt('port'))
+    expect(fn (): int => $config->getInt('port'))
         ->toThrow(ConfigException::class, 'Configuration key "port" is not an integer');
 })->with(['1.5', '1e3', '10s', 1.5, true]);
 
 it('throws ConfigNotFoundException when getString is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->getString('missing'))
+    expect(fn (): string => $config->getString('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
 it('throws ConfigNotFoundException when getInt is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->getInt('missing'))
+    expect(fn (): int => $config->getInt('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
 it('throws ConfigNotFoundException when getBool is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->getBool('missing'))
+    expect(fn (): bool => $config->getBool('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
 it('throws ConfigNotFoundException when getFloat is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->getFloat('missing'))
+    expect(fn (): float => $config->getFloat('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
 it('throws ConfigNotFoundException when getArray is called with missing key', function () {
     $config = new ConfigRepository(['name' => 'Marko']);
 
-    expect(fn () => $config->getArray('missing'))
+    expect(fn (): array => $config->getArray('missing'))
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -322,7 +322,7 @@ it('withScope returns a new ConfigRepository with default scope set', function (
     expect($tenantConfig)->toBeInstanceOf(ConfigRepositoryInterface::class)
         ->and($tenantConfig->get('pricing.currency'))->toBe('EUR')
         // Original without scope throws because key doesn't exist at unscoped level
-        ->and(fn () => $config->get('pricing.currency'))->toThrow(ConfigNotFoundException::class);
+        ->and(fn (): mixed => $config->get('pricing.currency'))->toThrow(ConfigNotFoundException::class);
 });
 
 it('uses unscoped values when scope is null', function () {

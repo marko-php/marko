@@ -234,7 +234,7 @@ readonly class ModuleDiscovery
             return [];
         }
 
-        return array_filter($items, fn (string $item) => $item !== '.'
+        return array_filter($items, fn (string $item): bool => $item !== '.'
             && $item !== '..');
     }
 }

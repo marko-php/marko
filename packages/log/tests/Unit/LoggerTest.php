@@ -111,7 +111,7 @@ it('maps every level method to its LogLevel', function (): void {
 });
 
 it('throws when constructed without handlers', function (): void {
-    expect(fn () => new Logger(
+    expect(fn (): Logger => new Logger(
         handlers: [],
         channel: 'app',
         minimumLevel: LogLevel::Debug,

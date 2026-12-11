@@ -112,8 +112,8 @@ readonly class SmtpMailer implements MailerInterface
         $attachments = $message->attachments;
 
         // Separate inline from regular attachments
-        $regularAttachments = array_filter($attachments, fn (Attachment $a) => $a->contentId === null);
-        $inlineAttachments = array_filter($attachments, fn (Attachment $a) => $a->contentId !== null);
+        $regularAttachments = array_filter($attachments, fn (Attachment $a): bool => $a->contentId === null);
+        $inlineAttachments = array_filter($attachments, fn (Attachment $a): bool => $a->contentId !== null);
 
         $hasRegularAttachments = $regularAttachments !== [];
         $hasInlineAttachments = $inlineAttachments !== [];
@@ -173,14 +173,14 @@ readonly class SmtpMailer implements MailerInterface
         // To
         $toAddresses = $message->to;
         if ($toAddresses !== []) {
-            $to = array_map(fn (Address $addr) => $this->formatAddress('To header', $addr), $toAddresses);
+            $to = array_map(fn (Address $addr): string => $this->formatAddress('To header', $addr), $toAddresses);
             $headers[] = 'To: ' . implode(', ', $to);
         }
 
         // Cc
         $ccAddresses = $message->cc;
         if ($ccAddresses !== []) {
-            $cc = array_map(fn (Address $addr) => $this->formatAddress('Cc header', $addr), $ccAddresses);
+            $cc = array_map(fn (Address $addr): string => $this->formatAddress('Cc header', $addr), $ccAddresses);
             $headers[] = 'Cc: ' . implode(', ', $cc);
         }
 

@@ -32,14 +32,14 @@ readonly class FindPluginsTargetingTool implements ToolHandlerInterface
         $target = (string) $arguments['target'];
         $plugins = $this->index->findPluginsForTarget($target);
 
-        usort($plugins, fn (PluginEntry $a, PluginEntry $b) => $a->sortOrder <=> $b->sortOrder);
+        usort($plugins, fn (PluginEntry $a, PluginEntry $b): int => $a->sortOrder <=> $b->sortOrder);
 
         if ($plugins === []) {
             return ['content' => [['type' => 'text', 'text' => "No plugins found for: $target"]]];
         }
 
         $rows = array_map(
-            fn (PluginEntry $p) => "$p->class::$p->method [$p->type, sortOrder: $p->sortOrder]",
+            fn (PluginEntry $p): string => "$p->class::$p->method [$p->type, sortOrder: $p->sortOrder]",
             $plugins,
         );
 

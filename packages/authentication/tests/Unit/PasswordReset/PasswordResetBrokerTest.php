@@ -314,16 +314,16 @@ it('returns InvalidToken when resetting for an unknown user', function (): void 
 it('throws naming the provider when no persister can be resolved', function (): void {
     $harness = new PasswordResetHarness(bindPersister: false);
 
-    expect(fn () => $harness->broker()->sendResetLink(['email' => 'ada@example.com']))
+    expect(fn (): ResetLinkStatus => $harness->broker()->sendResetLink(['email' => 'ada@example.com']))
         ->toThrow(UserPersisterException::class, "user provider 'users'");
 });
 
 it('throws naming the provider when the user does not implement CanResetPasswordInterface', function (): void {
     $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(id: 7)]);
 
-    expect(fn () => $harness->broker()->sendResetLink(['email' => 'ada@example.com']))
+    expect(fn (): ResetLinkStatus => $harness->broker()->sendResetLink(['email' => 'ada@example.com']))
         ->toThrow(UserPersisterException::class, "user provider 'users'")
-        ->and(fn () => $harness->broker()->reset(['email' => 'ada@example.com'], 'token', 'new-password'))
+        ->and(fn (): ResetStatus => $harness->broker()->reset(['email' => 'ada@example.com'], 'token', 'new-password'))
         ->toThrow(UserPersisterException::class, 'CanResetPasswordInterface');
 });
 
@@ -435,13 +435,13 @@ it('reports an older token as invalid once a newer link replaces it', function (
 it('throws when checking a token for a user that does not implement CanResetPasswordInterface', function (): void {
     $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(id: 7)]);
 
-    expect(fn () => $harness->broker()->tokenIsValid(['email' => 'ada@example.com'], 'token'))
+    expect(fn (): bool => $harness->broker()->tokenIsValid(['email' => 'ada@example.com'], 'token'))
         ->toThrow(UserPersisterException::class, 'CanResetPasswordInterface');
 });
 
 it('throws naming the provider when checking a token and no persister can be resolved', function (): void {
     $harness = new PasswordResetHarness(bindPersister: false);
 
-    expect(fn () => $harness->broker()->tokenIsValid(['email' => 'nobody@example.com'], 'token'))
+    expect(fn (): bool => $harness->broker()->tokenIsValid(['email' => 'nobody@example.com'], 'token'))
         ->toThrow(UserPersisterException::class, "user provider 'users'");
 });

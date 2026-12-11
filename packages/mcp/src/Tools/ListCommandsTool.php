@@ -35,13 +35,13 @@ readonly class ListCommandsTool implements ToolHandlerInterface
             $commands = array_values(
                 array_filter(
                     $commands,
-                    fn (CommandEntry $c) => str_contains($c->name, $filter)
+                    fn (CommandEntry $c): bool => str_contains($c->name, $filter)
                         || str_contains($c->class, $filter),
                 ),
             );
         }
 
-        $rows = array_map(fn (CommandEntry $c) => "$c->name ($c->class)", $commands);
+        $rows = array_map(fn (CommandEntry $c): string => "$c->name ($c->class)", $commands);
         $text = implode("\n", $rows) ?: '(no commands found)';
 
         return ['content' => [['type' => 'text', 'text' => $text]]];

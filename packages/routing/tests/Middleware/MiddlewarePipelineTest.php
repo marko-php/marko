@@ -32,7 +32,7 @@ it('executes single middleware', function () {
         ->willReturn($middleware);
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = fn (Request $r) => new Response('handler response');
+    $handler = fn (Request $r): Response => new Response('handler response');
 
     $response = $pipeline->process(
         middlewareClasses: ['TestMiddleware'],
@@ -87,7 +87,7 @@ it('executes multiple middleware in order', function () {
         });
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = fn (Request $r) => new Response('handler response');
+    $handler = fn (Request $r): Response => new Response('handler response');
 
     $response = $pipeline->process(
         middlewareClasses: ['Middleware1', 'Middleware2'],
@@ -331,7 +331,7 @@ it('allows middleware to modify response after receiving', function () {
         ->willReturn($middleware);
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = fn (Request $r) => new Response('original response');
+    $handler = fn (Request $r): Response => new Response('original response');
 
     $response = $pipeline->process(
         middlewareClasses: ['TestMiddleware'],
@@ -365,7 +365,7 @@ it('resolves middleware classes through container', function () {
         });
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = fn (Request $r) => new Response('handler response');
+    $handler = fn (Request $r): Response => new Response('handler response');
 
     $pipeline->process(
         middlewareClasses: ['App\\Middleware\\AuthMiddleware', 'App\\Middleware\\LogMiddleware'],
@@ -419,9 +419,9 @@ it('propagates exceptions from middleware', function () {
         ->willReturn($middleware);
 
     $pipeline = new MiddlewarePipeline($container);
-    $handler = fn (Request $r) => new Response('handler response');
+    $handler = fn (Request $r): Response => new Response('handler response');
 
-    expect(fn () => $pipeline->process(
+    expect(fn (): Response => $pipeline->process(
         middlewareClasses: ['TestMiddleware'],
         request: new Request(),
         handler: $handler,
@@ -448,7 +448,7 @@ it('propagates exceptions from handler', function () {
         throw new RuntimeException('Handler error');
     };
 
-    expect(fn () => $pipeline->process(
+    expect(fn (): Response => $pipeline->process(
         middlewareClasses: ['TestMiddleware'],
         request: new Request(),
         handler: $handler,

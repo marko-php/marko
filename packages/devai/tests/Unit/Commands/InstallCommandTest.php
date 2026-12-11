@@ -238,7 +238,7 @@ it('does not install anything when the user answers no', function (): void {
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 
@@ -258,7 +258,7 @@ it('does not prompt or install when the session is not interactive', function ()
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 
@@ -279,7 +279,7 @@ it('does not prompt when a docs driver is already installed', function (): void 
 
     $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
 
-    $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
+    $composerCalls = array_filter($runner->calls, fn ($c): bool => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
 });
 
@@ -495,7 +495,7 @@ it('keeps devai dependent on the marko/docs contract only (no driver in require)
 
     $require = $composerJson['require'] ?? [];
 
-    $driverKeys = array_filter(array_keys($require), fn ($k) => str_starts_with($k, 'marko/docs-'));
+    $driverKeys = array_filter(array_keys($require), fn ($k): bool => str_starts_with($k, 'marko/docs-'));
 
     expect($require)->toHaveKey('marko/docs')
         ->and($driverKeys)->toBeEmpty();

@@ -85,7 +85,7 @@ class CronExpression
         if (str_contains($field, ',')) {
             return array_any(
                 explode(',', $field),
-                fn (string $part) => self::matchField($part, $value),
+                fn (string $part): bool => self::matchField($part, $value),
             );
         }
 

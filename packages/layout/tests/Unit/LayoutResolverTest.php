@@ -79,14 +79,14 @@ describe('LayoutResolver', function (): void {
     it('throws LayoutNotFoundException when no layout attribute exists', function (): void {
         $resolver = new LayoutResolver();
 
-        expect(fn () => $resolver->resolve(FixtureNoLayoutController::class, 'index'))
+        expect(fn (): array => $resolver->resolve(FixtureNoLayoutController::class, 'index'))
             ->toThrow(LayoutNotFoundException::class);
     });
 
     it('throws LayoutNotFoundException when referenced class has no Component attribute', function (): void {
         $resolver = new LayoutResolver();
 
-        expect(fn () => $resolver->resolve(FixtureLayoutWithNoComponentController::class, 'index'))
+        expect(fn (): array => $resolver->resolve(FixtureLayoutWithNoComponentController::class, 'index'))
             ->toThrow(LayoutNotFoundException::class);
     });
 

@@ -60,7 +60,7 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         $prefix = $this->classPrefix($moduleName);
         $modulePlugins = array_filter(
             $this->index->getPlugins(),
-            fn ($p) => str_starts_with($p->class, $prefix),
+            fn ($p): bool => str_starts_with($p->class, $prefix),
         );
 
         $bySortOrderTarget = [];
@@ -90,7 +90,7 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
 
         $modulePrefs = array_filter(
             $this->index->getPreferences(),
-            fn ($p) => $p->module === $moduleName,
+            fn ($p): bool => $p->module === $moduleName,
         );
 
         foreach ($modulePrefs as $p) {

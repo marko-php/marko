@@ -42,7 +42,7 @@ it('refuses to serve in production unless mcp.allow_production is set', function
     $served = new ArrayObject();
     $command = new ServeCommand(recordingServer($served), new AppEnvironment(['APP_ENV' => $env]), serveConfig());
 
-    expect(fn () => $command->execute(new Input([]), new Output(fopen('php://memory', 'w+'))))
+    expect(fn (): int => $command->execute(new Input([]), new Output(fopen('php://memory', 'w+'))))
         ->toThrow(McpException::class, "Refusing to start the MCP server in the '$env' environment")
         ->and($served->count())->toBe(0);
 })->with(['production', 'prod']);

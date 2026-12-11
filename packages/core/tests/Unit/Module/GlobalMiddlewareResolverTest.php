@@ -79,7 +79,7 @@ it('rejects array-form entries with a helpful exception', function (): void {
         ],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn (): array => (new GlobalMiddlewareResolver())->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Invalid globalMiddleware entry in module 'acme/test'",
@@ -263,7 +263,7 @@ it('throws a clear exception when a declared class does not exist', function ():
         globalMiddleware: ['Acme\Mw\NonExistentMiddleware'],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn (): array => (new GlobalMiddlewareResolver())->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Class 'Acme\\Mw\\NonExistentMiddleware' does not exist",
@@ -279,7 +279,7 @@ it('throws a clear exception when a declared class does not implement Middleware
         globalMiddleware: ['Acme\Mw\NotAMiddleware'],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn (): array => (new GlobalMiddlewareResolver())->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             'does not implement Marko\\Routing\\Middleware\\MiddlewareInterface',
@@ -293,7 +293,7 @@ it('throws a clear exception when an entry is not a string', function (): void {
         globalMiddleware: [123],
     );
 
-    expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
+    expect(fn (): array => (new GlobalMiddlewareResolver())->resolve([$module]))
         ->toThrow(
             ModuleException::class,
             "Invalid globalMiddleware entry in module 'acme/test'",

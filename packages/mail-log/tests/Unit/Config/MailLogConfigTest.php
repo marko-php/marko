@@ -31,7 +31,7 @@ describe('MailLogConfig', function (): void {
             new AppEnvironment(['MARKO_ENV' => 'development']),
         );
 
-        expect(fn () => $config->includeBody())->toThrow(ConfigException::class);
+        expect(fn (): bool => $config->includeBody())->toThrow(ConfigException::class);
     });
 
     it('reads allow_production', function (): void {

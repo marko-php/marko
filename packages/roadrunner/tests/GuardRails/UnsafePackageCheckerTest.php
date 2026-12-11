@@ -24,7 +24,7 @@ describe('UnsafePackageChecker', function (): void {
         ]);
         $checker = new UnsafePackageChecker($moduleRepository, $configRepository);
 
-        expect(fn () => $checker->check())->toThrow(UnsafePackageException::class);
+        expect(fn (): array => $checker->check())->toThrow(UnsafePackageException::class);
     });
 
     it('explains why sse cannot work in worker mode when refusing', function (): void {
@@ -35,7 +35,7 @@ describe('UnsafePackageChecker', function (): void {
             'roadrunner.acknowledged_unsafe_packages' => [],
         ]);
         $checker = new UnsafePackageChecker($moduleRepository, $configRepository);
-        $exception = catchThrowable(fn () => $checker->check());
+        $exception = catchThrowable(fn (): array => $checker->check());
 
         expect($exception)->toBeInstanceOf(UnsafePackageException::class)
             ->and($exception->getMessage())->toContain('marko/sse')
@@ -51,7 +51,7 @@ describe('UnsafePackageChecker', function (): void {
             'roadrunner.acknowledged_unsafe_packages' => [],
         ]);
         $checker = new UnsafePackageChecker($moduleRepository, $configRepository);
-        $exception = catchThrowable(fn () => $checker->check());
+        $exception = catchThrowable(fn (): array => $checker->check());
 
         expect($exception)->toBeInstanceOf(UnsafePackageException::class)
             ->and($exception->getSuggestion())->toContain('roadrunner.acknowledged_unsafe_packages')

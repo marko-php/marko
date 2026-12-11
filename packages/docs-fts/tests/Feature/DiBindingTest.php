@@ -53,7 +53,7 @@ it('builds FtsSearch with the packaged index path', function (): void {
 it('throws BindingException when only marko/docs is installed without any driver', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(DocsSearchInterface::class))
+    expect(fn (): mixed => $container->get(DocsSearchInterface::class))
         ->toThrow(BindingException::class);
 });
 

@@ -11,6 +11,7 @@ use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\SchemaBuilder;
 use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Schema\Table;
 use Marko\Validation\Database\EntityRecordLookup;
 use Marko\Validation\Rules\RecordRules;
 
@@ -35,7 +36,7 @@ class LookupTables
     ): void {
         $metadataFactory = new EntityMetadataFactory();
         $tables = array_map(
-            static fn (string $entity) => new SchemaBuilder()->build($metadataFactory->parse($entity)),
+            static fn (string $entity): Table => new SchemaBuilder()->build($metadataFactory->parse($entity)),
             self::ENTITIES,
         );
 

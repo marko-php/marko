@@ -45,7 +45,7 @@ it('passes the uuid version through', function (): void {
 });
 
 it('throws for a missing or invalid parameter', function (string $rule, string $message): void {
-    expect(fn () => new RuleParser()->parse($rule))->toThrow(InvalidArgumentException::class, $message);
+    expect(fn (): array => new RuleParser()->parse($rule))->toThrow(InvalidArgumentException::class, $message);
 })->with([
     ['size', 'The size rule needs a size, e.g. size:10'],
     ['size:big', 'The size rule needs a size, e.g. size:10'],

@@ -204,7 +204,7 @@ it('creates no session file when an unknown cookie is replayed repeatedly', func
     $cookieValues = [];
 
     for ($i = 0; $i < 5; $i++) {
-        $response = strictFileSessionRequest($harness, $unknownId, fn () => new Response('home'));
+        $response = strictFileSessionRequest($harness, $unknownId, fn (): Response => new Response('home'));
         $cookieValues[] = $response->cookies()[0]->value();
     }
 

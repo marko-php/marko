@@ -70,7 +70,7 @@ it('arms instead of starting the session when the inbound session cookie is malf
         cookies: [$sessionConfig->cookieName() => 'not-a-valid-id'],
     );
 
-    $middleware->handle($request, fn (Request $r) => new Response('OK'));
+    $middleware->handle($request, fn (Request $r): Response => new Response('OK'));
 
     expect($startCount)->toBe(0);
 });
@@ -89,7 +89,7 @@ it('does not re-arm or start a session that is already available', function (): 
             server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
             cookies: [$sessionConfig->cookieName() => 'abcdefghijklmnopqrstuvwxyz012345'],
         ),
-        fn (Request $r) => new Response('OK'),
+        fn (Request $r): Response => new Response('OK'),
     );
 
     expect($startCount)->toBe(0)
@@ -145,7 +145,7 @@ it('passes request through to next handler', function (): void {
         'REQUEST_URI' => '/test',
     ]);
 
-    $response = $middleware->handle($request, fn (Request $r) => new Response('from handler'));
+    $response = $middleware->handle($request, fn (Request $r): Response => new Response('from handler'));
 
     expect($response->body())->toBe('from handler');
 });
@@ -194,7 +194,7 @@ it('does not start session if already started', function (): void {
         'REQUEST_URI' => '/',
     ]);
 
-    $middleware->handle($request, fn (Request $r) => new Response('OK'));
+    $middleware->handle($request, fn (Request $r): Response => new Response('OK'));
 
     expect($startCount)->toBe(0);
 });
@@ -214,7 +214,7 @@ it('reuses the session id from the inbound request cookie', function (): void {
         cookies: [$sessionConfig->cookieName() => $inboundId],
     );
 
-    $middleware->handle($request, fn (Request $r) => new Response('OK'));
+    $middleware->handle($request, fn (Request $r): Response => new Response('OK'));
 
     expect($capturedSetId)->toBe($inboundId)
         ->and($session->getId())->toBe($inboundId);
@@ -262,7 +262,7 @@ it('does not attach a session cookie when the id is unchanged', function (): voi
         cookies: [$sessionConfig->cookieName() => $inboundId],
     );
 
-    $response = $middleware->handle($request, fn (Request $r) => new Response('OK'));
+    $response = $middleware->handle($request, fn (Request $r): Response => new Response('OK'));
 
     expect($response->cookies())->toBeEmpty();
 });
@@ -436,7 +436,7 @@ describe('lazy persistence', function (): void {
 
         $middleware->handle(
             new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
-            fn (Request $r) => new Response('OK'),
+            fn (Request $r): Response => new Response('OK'),
         );
 
         expect($saved)->toBeFalse()
@@ -492,7 +492,7 @@ describe('lazy persistence', function (): void {
                 server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName() => 'abcdefghijklmnopqrstuvwxyz012345'],
             ),
-            fn (Request $r) => new Response('OK'),
+            fn (Request $r): Response => new Response('OK'),
         );
 
         expect($saved)->toBeTrue()
@@ -516,7 +516,7 @@ describe('lazy persistence', function (): void {
                 server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName() => 'not-a-valid-id'],
             ),
-            fn (Request $r) => new Response('OK'),
+            fn (Request $r): Response => new Response('OK'),
         );
 
         expect($saved)->toBeFalse()
@@ -585,7 +585,7 @@ describe('strict session ids', function (): void {
                     server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                     cookies: [$sessionConfig->cookieName() => str_repeat('a', 40)],
                 ),
-                fn (Request $r) => new Response('OK'),
+                fn (Request $r): Response => new Response('OK'),
             );
 
             $cookie = $response->cookies()[0];
@@ -631,7 +631,7 @@ describe('strict session ids', function (): void {
                 server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName() => 'not-a-valid-id'],
             ),
-            fn (Request $r) => new Response('OK'),
+            fn (Request $r): Response => new Response('OK'),
         );
 
         expect($response->cookies())->toHaveCount(1)

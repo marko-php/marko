@@ -468,7 +468,7 @@ it('throws PluginException when target class is readonly', function (): void {
     $registry = new PluginRegistry();
     $generator = new InterceptorClassGenerator();
 
-    expect(fn () => $generator->generateConcreteSubclass(ReadonlySampleClass::class, $registry))
+    expect(fn (): string => $generator->generateConcreteSubclass(ReadonlySampleClass::class, $registry))
         ->toThrow(PluginException::class);
 });
 
@@ -476,7 +476,7 @@ it('throws PluginException instead of a php fatal when target class is final', f
     $registry = new PluginRegistry();
     $generator = new InterceptorClassGenerator();
 
-    expect(fn () => $generator->generateConcreteSubclass(FinalSampleClass::class, $registry))
+    expect(fn (): string => $generator->generateConcreteSubclass(FinalSampleClass::class, $registry))
         ->toThrow(
             PluginException::class,
             "Cannot create interceptor for 'FinalSampleClass': final classes cannot be extended",
@@ -777,7 +777,7 @@ it('throws PluginException at generation time when a plugged method has an objec
     $registry = makeRegistryWithPlugin(DefaultValueObjectClass::class, 'withObject');
     $generator = new InterceptorClassGenerator();
 
-    expect(fn () => $generator->generateConcreteSubclassCode(DefaultValueObjectClass::class, $registry))
+    expect(fn (): string => $generator->generateConcreteSubclassCode(DefaultValueObjectClass::class, $registry))
         ->toThrow(
             PluginException::class,
             "Cannot create interceptor for 'DefaultValueObjectClass::withObject()': parameter \$object has an object default value (DefaultValueObject)",
@@ -788,7 +788,7 @@ it('throws PluginException at generation time when an array default contains an 
     $registry = makeRegistryWithPlugin(DefaultValueObjectInArrayClass::class, 'withObjects');
     $generator = new InterceptorClassGenerator();
 
-    expect(fn () => $generator->generateConcreteSubclassCode(DefaultValueObjectInArrayClass::class, $registry))
+    expect(fn (): string => $generator->generateConcreteSubclassCode(DefaultValueObjectInArrayClass::class, $registry))
         ->toThrow(PluginException::class, 'parameter $objects has an object default value (DefaultValueObject)');
 });
 

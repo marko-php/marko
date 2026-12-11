@@ -392,7 +392,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->migrate())
+        expect(fn (): array => $migrator->migrate())
             ->toThrow(MigrationException::class, '2024_01_01_000000_test');
     });
 
@@ -440,7 +440,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->rollback())
+        expect(fn (): array => $migrator->rollback())
             ->toThrow(MigrationException::class, 'not found');
     });
 
@@ -519,7 +519,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->rollback())
+        expect(fn (): array => $migrator->rollback())
             ->toThrow(MigrationException::class, "Invalid migration name '../../storage/uploads/shell'")
             ->and(file_exists($marker))->toBeFalse()
             ->and($deleted)->toBe([]);
@@ -551,7 +551,7 @@ PHP;
         $migrator = new Migrator($connection, $repository, $this->paths);
 
         // Every name is resolved before any down() runs, so the legitimate migration is left untouched too
-        expect(fn () => $migrator->reset())
+        expect(fn (): array => $migrator->reset())
             ->toThrow(MigrationException::class, "Invalid migration name '../../storage/uploads/shell'")
             ->and(file_exists($marker))->toBeFalse()
             ->and($deleted)->toBe([]);
@@ -568,7 +568,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->rollback())
+        expect(fn (): array => $migrator->rollback())
             ->toThrow(MigrationException::class, 'Invalid migration name');
     })->with([
         'forward slash' => ['sub/2024_01_01_000000_first'],
@@ -594,7 +594,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->rollback())
+        expect(fn (): array => $migrator->rollback())
             ->toThrow(MigrationException::class, "Migration file for '.hidden' not found")
             ->and(file_exists($marker))->toBeFalse();
     });
@@ -633,7 +633,7 @@ PHP;
             $connection = new TransactionalConnectionFake();
             $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
-            expect(fn () => $migrator->migrate())
+            expect(fn (): array => $migrator->migrate())
                 ->toThrow(MigrationException::class, 'boom')
                 ->and($connection->transactions)->toHaveCount(1)
                 ->and($connection->committed)->not->toContain('CREATE TABLE a')
@@ -730,7 +730,7 @@ PHP;
             );
             $migrator = new Migrator(new TransactionalConnectionFake(), new MigrationRepository(), $this->paths);
 
-            expect(fn () => $migrator->migrate())
+            expect(fn (): array => $migrator->migrate())
                 ->toThrow(
                     MigrationException::class,
                     "Migration '2024_01_01_000000_first' failed: boom. The migration was rolled back: nothing from it "
@@ -748,7 +748,7 @@ PHP;
                 $connection = new TransactionalConnectionFake(supportsTransactionalDdl: false);
                 $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
-                expect(fn () => $migrator->migrate())
+                expect(fn (): array => $migrator->migrate())
                     ->toThrow(
                         MigrationException::class,
                         "Migration '2024_01_01_000000_first' failed: boom. The migration ran without a transaction, so "
@@ -769,7 +769,7 @@ PHP;
             );
             $migrator = new Migrator(new TransactionalConnectionFake(), new MigrationRepository(), $this->paths);
 
-            expect(fn () => $migrator->migrate())
+            expect(fn (): array => $migrator->migrate())
                 ->toThrow(MigrationException::class, 'statements before the failing one stay applied');
         });
 
@@ -788,7 +788,7 @@ PHP;
                 );
                 $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
-                expect(fn () => $migrator->migrate())
+                expect(fn (): array => $migrator->migrate())
                     ->toThrow(
                         MigrationException::class,
                         'The connection was lost while committing, so whether the migration was applied is unknown. '
@@ -814,7 +814,7 @@ PHP;
                 );
                 $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
-                expect(fn () => $migrator->migrate())
+                expect(fn (): array => $migrator->migrate())
                     ->toThrow(
                         MigrationException::class,
                         'Mark the migration #[WithoutTransaction] to run it outside one',
@@ -837,7 +837,7 @@ PHP;
                 $connection = new TransactionalConnectionFake(failingStatements: ['CREATE TABLE a' => $aborted]);
                 $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
-                expect(fn () => $migrator->migrate())
+                expect(fn (): array => $migrator->migrate())
                     ->toThrow(
                         MigrationException::class,
                         'An earlier statement in this migration failed and the migration caught that error and carried '

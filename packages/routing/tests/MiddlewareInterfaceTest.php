@@ -47,7 +47,7 @@ it('middleware can call next to continue pipeline', function () {
     $request = new Request();
     $expectedResponse = new Response('Hello World');
 
-    $response = $middleware->handle($request, fn (Request $r) => $expectedResponse);
+    $response = $middleware->handle($request, fn (Request $r): Response => $expectedResponse);
 
     expect($response)->toBe($expectedResponse);
 });

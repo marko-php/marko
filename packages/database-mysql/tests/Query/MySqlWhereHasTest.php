@@ -125,7 +125,10 @@ describe('MySqlQueryBuilder whereHas', function (): void {
         $projects = mysqlRelationshipRepository(RelProjectRepository::class, $this->connection);
 
         $projects->query()
-            ->whereHas('studio', fn (EntityQueryBuilderInterface $q) => $q->whereHas('profile'))
+            ->whereHas(
+                'studio',
+                fn (EntityQueryBuilderInterface $q): EntityQueryBuilderInterface => $q->whereHas('profile'),
+            )
             ->get();
 
         expect($this->connection->lastQuerySql)->toBe(

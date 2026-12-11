@@ -27,7 +27,7 @@ describe('Expression', function (): void {
     });
 
     it('rejects an empty expression loudly', function (): void {
-        expect(fn () => new Expression('   '))
+        expect(fn (): Expression => new Expression('   '))
             ->toThrow(MigrationException::class, 'A default expression cannot be empty');
     });
 

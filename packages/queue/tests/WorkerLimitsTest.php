@@ -464,7 +464,7 @@ describe('WorkerOptions', function (): void {
     });
 
     it('rejects a negative limit', function (string $name, array $args): void {
-        expect(fn () => new WorkerOptions(...$args))
+        expect(fn (): WorkerOptions => new WorkerOptions(...$args))
             ->toThrow(QueueException::class, "Invalid --$name value for the queue worker.");
     })->with([
         'timeout' => ['timeout', ['timeout' => -1]],
@@ -495,7 +495,7 @@ describe('WorkerOptions', function (): void {
 
     it('rejects an extra stop condition that does not implement WorkerStopConditionInterface', function (): void {
         // @phpstan-ignore argument.type
-        expect(fn () => new WorkerOptions(stopConditions: [new stdClass()]))
+        expect(fn (): WorkerOptions => new WorkerOptions(stopConditions: [new stdClass()]))
             ->toThrow(QueueException::class, 'Invalid stop condition for the queue worker.');
     });
 });

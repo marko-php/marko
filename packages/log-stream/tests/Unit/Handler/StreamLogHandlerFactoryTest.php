@@ -62,5 +62,5 @@ it('throws when the target is not configured', function (): void {
         formatter: new LineFormatter(),
     );
 
-    expect(fn () => $factory->create())->toThrow(ConfigNotFoundException::class);
+    expect(fn (): StreamLogHandler => $factory->create())->toThrow(ConfigNotFoundException::class);
 });

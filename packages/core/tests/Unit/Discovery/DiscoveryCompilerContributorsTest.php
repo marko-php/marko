@@ -113,16 +113,18 @@ describe('DiscoveryCompiler contributors', function (): void {
     it('throws when a declared contributor does not implement DiscoveryCacheContributorInterface', function (): void {
         $compiler = new DiscoveryCompiler(new Container());
 
-        expect(fn () => $compiler->compile([compilerContributorModule('acme/bad', [CompilerTestGreeting::class])]))
+        expect(
+            fn (): array => $compiler->compile([compilerContributorModule('acme/bad', [CompilerTestGreeting::class])]),
+        )
             ->toThrow(DiscoveryCacheException::class, "Module 'acme/bad' declares an invalid discovery contributor")
-            ->and(fn () => $compiler->compile([compilerContributorModule('acme/bad', ['Acme\\Missing'])]))
+            ->and(fn (): array => $compiler->compile([compilerContributorModule('acme/bad', ['Acme\\Missing'])]))
             ->toThrow(DiscoveryCacheException::class, 'does not exist');
     });
 
     it('throws when two contributors use the same key', function (): void {
         $compiler = new DiscoveryCompiler(new Container());
 
-        expect(fn () => $compiler->compile([
+        expect(fn (): array => $compiler->compile([
             compilerContributorModule('acme/routing', [CompilerTestRoutesContributor::class]),
             compilerContributorModule('acme/other', [CompilerTestDuplicateRoutesContributor::class]),
         ]))->toThrow(DiscoveryCacheException::class, "both use the section key 'routes'");
@@ -131,7 +133,7 @@ describe('DiscoveryCompiler contributors', function (): void {
     it('throws when a contributor returns data that cannot be exported', function (): void {
         $compiler = new DiscoveryCompiler(new Container());
 
-        expect(fn () => $compiler->compile([
+        expect(fn (): array => $compiler->compile([
             compilerContributorModule('acme/objects', [CompilerTestObjectContributor::class]),
         ]))->toThrow(DiscoveryCacheException::class, 'objects.nested.0 is a stdClass');
     });

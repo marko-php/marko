@@ -63,7 +63,10 @@ it('lists one user\'s passkeys of one provider, oldest first', function (): void
     $this->repository->save(passkeyEntity('second'));
 
     expect(
-        array_map(fn (PasskeyCredential $passkey) => $passkey->credentialId, $this->repository->forUser('users', 7)),
+        array_map(
+            fn (PasskeyCredential $passkey): string => $passkey->credentialId,
+            $this->repository->forUser('users', 7),
+        ),
     )
         ->toBe(['first', 'second'])
         ->and($this->repository->forUser('users', '8'))->toHaveCount(1);

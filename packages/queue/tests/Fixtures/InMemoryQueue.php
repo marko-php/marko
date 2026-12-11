@@ -62,7 +62,7 @@ class InMemoryQueue implements QueueInterface
     public function delete(
         string $jobId,
     ): bool {
-        $this->jobs = array_values(array_filter($this->jobs, fn (JobInterface $job) => $job->id !== $jobId));
+        $this->jobs = array_values(array_filter($this->jobs, fn (JobInterface $job): bool => $job->id !== $jobId));
 
         return true;
     }

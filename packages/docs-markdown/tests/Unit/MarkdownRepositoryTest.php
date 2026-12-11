@@ -38,7 +38,7 @@ it('throws DocsMarkdownException for an id containing path-traversal segments', 
     $relativeId = substr($relativeId, 0, -3); // strip .md suffix
 
     try {
-        expect(fn () => $repo->getRawMarkdown($relativeId))
+        expect(fn (): string => $repo->getRawMarkdown($relativeId))
             ->toThrow(DocsMarkdownException::class);
     } finally {
         @unlink($outsidePath);
@@ -74,7 +74,7 @@ it('still throws pageNotFound for a clean id that does not exist', function (): 
     $docsPath = dirname(__DIR__) . '/Fixtures/docs';
     $repo = new MarkdownRepository($docsPath);
 
-    expect(fn () => $repo->getRawMarkdown('nonexistent-page'))
+    expect(fn (): string => $repo->getRawMarkdown('nonexistent-page'))
         ->toThrow(DocsMarkdownException::class);
 });
 

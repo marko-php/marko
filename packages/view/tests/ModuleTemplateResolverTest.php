@@ -224,7 +224,7 @@ it('ModuleTemplateResolver throws TemplateNotFoundException when not found', fun
         createTestViewConfig(),
     );
 
-    expect(fn () => $resolver->resolve('blog::nonexistent/template'))
+    expect(fn (): string => $resolver->resolve('blog::nonexistent/template'))
         ->toThrow(TemplateNotFoundException::class);
 
     // Cleanup

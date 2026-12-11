@@ -261,7 +261,7 @@ it('delegates command execution to Application commandRunner', function () {
             }
         };
 
-        $applicationFactory = fn (string $root) => new class ($mockCommandRunner)
+        $applicationFactory = fn (string $root): object => new class ($mockCommandRunner)
         {
             public function __construct(
                 public object $commandRunner,

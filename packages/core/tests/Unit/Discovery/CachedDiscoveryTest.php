@@ -24,7 +24,7 @@ describe('CachedDiscovery', function (): void {
     it('throws missingSection when a cached boot asks for an absent section', function (): void {
         $cachedDiscovery = new CachedDiscovery([], '/tmp/discovery.php');
 
-        expect(fn () => $cachedDiscovery->section('entities'))
+        expect(fn (): ?array => $cachedDiscovery->section('entities'))
             ->toThrow(
                 DiscoveryCacheException::class,
                 "Discovery cache file '/tmp/discovery.php' has no 'entities' section",

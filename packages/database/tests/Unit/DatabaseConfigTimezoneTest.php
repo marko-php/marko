@@ -68,7 +68,11 @@ describe('DatabaseConfig timezone', function (): void {
     });
 
     it('rejects an invalid timezone with ConfigurationException', function (): void {
-        expect(fn () => DatabaseConfig::fromArray(timezoneTestDatabaseArray(['timezone' => 'Mars/Olympus'])))
+        expect(
+            fn (): DatabaseConfig => DatabaseConfig::fromArray(
+                timezoneTestDatabaseArray(['timezone' => 'Mars/Olympus']),
+            ),
+        )
             ->toThrow(ConfigurationException::class, 'Invalid database timezone: Mars/Olympus')
             ->and(fn () => databaseConfigFromFile(timezoneTestDatabaseArray(['timezone' => ''])))
             ->toThrow(ConfigurationException::class, 'Invalid database timezone');

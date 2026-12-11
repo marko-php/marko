@@ -48,7 +48,7 @@ class StubFailedJobRepository implements FailedJobRepositoryInterface
     public function find(
         string $id,
     ): ?FailedJob {
-        return array_find($this->failedJobs, fn ($failedJob) => $failedJob->id === $id);
+        return array_find($this->failedJobs, fn ($failedJob): bool => $failedJob->id === $id);
     }
 
     public function delete(

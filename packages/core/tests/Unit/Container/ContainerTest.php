@@ -122,14 +122,14 @@ class SelfReferencing
 it('throws CircularDependencyException when two classes have mutual constructor dependencies', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(CircularA::class))
+    expect(fn (): mixed => $container->get(CircularA::class))
         ->toThrow(CircularDependencyException::class);
 });
 
 it('throws CircularDependencyException for a self-referencing constructor dependency', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(SelfReferencing::class))
+    expect(fn (): mixed => $container->get(SelfReferencing::class))
         ->toThrow(CircularDependencyException::class);
 });
 
@@ -159,7 +159,7 @@ it('can resolve a class again after a previous resolution threw an exception', f
     }
 
     // Second attempt - should throw CircularDependencyException again (not be stuck)
-    expect(fn () => $container->get(CircularA::class))
+    expect(fn (): mixed => $container->get(CircularA::class))
         ->toThrow(CircularDependencyException::class);
 });
 
@@ -227,7 +227,7 @@ it('resolves nested dependencies recursively', function (): void {
 it('throws BindingException when dependency cannot be resolved', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(ClassWithInterfaceDependency::class))
+    expect(fn (): mixed => $container->get(ClassWithInterfaceDependency::class))
         ->toThrow(BindingException::class);
 });
 
@@ -265,7 +265,7 @@ it(
 it('throws BindingException when getting a class that does not exist directly', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get('Marko\\NotInstalledPackage\\Widget'))
+    expect(fn (): mixed => $container->get('Marko\\NotInstalledPackage\\Widget'))
         ->toThrow(BindingException::class, "Cannot resolve 'Marko\\NotInstalledPackage\\Widget'");
 });
 
@@ -318,7 +318,10 @@ it('reports instances registered via instance() from has()', function (): void {
 
 it('resolves closure bindings by calling the closure with container', function (): void {
     $container = new Container();
-    $container->bind(UnboundInterface::class, fn (Container $c) => new class () implements UnboundInterface {});
+    $container->bind(
+        UnboundInterface::class,
+        fn (Container $c): object => new class () implements UnboundInterface {},
+    );
 
     $instance = $container->get(UnboundInterface::class);
 
@@ -345,7 +348,10 @@ it('passes container to closure bindings for dependency resolution', function ()
 it('caches closure binding result when marked as singleton', function (): void {
     $container = new Container();
     $container->singleton(UnboundInterface::class);
-    $container->bind(UnboundInterface::class, fn (Container $c) => new class () implements UnboundInterface {});
+    $container->bind(
+        UnboundInterface::class,
+        fn (Container $c): object => new class () implements UnboundInterface {},
+    );
 
     $instance1 = $container->get(UnboundInterface::class);
     $instance2 = $container->get(UnboundInterface::class);
@@ -376,7 +382,7 @@ it('resolves class dependencies while using default scalar values', function ():
 it('calls a closure with no parameters', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn () => 'hello');
+    $result = $container->call(fn (): string => 'hello');
 
     expect($result)->toBe('hello');
 });
@@ -384,7 +390,7 @@ it('calls a closure with no parameters', function (): void {
 it('resolves nullable typed parameters to null when not bound in container', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn (?UnboundInterface $dep) => $dep);
+    $result = $container->call(fn (?UnboundInterface $dep): ?UnboundInterface => $dep);
 
     expect($result)->toBeNull();
 });
@@ -392,7 +398,7 @@ it('resolves nullable typed parameters to null when not bound in container', fun
 it('returns the callable return value', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn () => 42);
+    $result = $container->call(fn (): int => 42);
 
     expect($result)->toBe(42);
 });
@@ -400,14 +406,14 @@ it('returns the callable return value', function (): void {
 it('throws BindingException for unresolvable callable parameters', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->call(fn (string $name) => $name))
+    expect(fn (): mixed => $container->call(fn (string $name): string => $name))
         ->toThrow(BindingException::class, "Cannot resolve parameter '\$name' in callable");
 });
 
 it('uses default values for scalar parameters in callables', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn (string $name = 'world') => "hello $name");
+    $result = $container->call(fn (string $name = 'world'): string => "hello $name");
 
     expect($result)->toBe('hello world');
 });
@@ -415,7 +421,7 @@ it('uses default values for scalar parameters in callables', function (): void {
 it('resolves multiple parameters from the container', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn (SimpleClass $simple, DependencyClass $dep) => [$simple, $dep]);
+    $result = $container->call(fn (SimpleClass $simple, DependencyClass $dep): array => [$simple, $dep]);
 
     expect($result[0])->toBeInstanceOf(SimpleClass::class)
         ->and($result[1])->toBeInstanceOf(DependencyClass::class);
@@ -424,7 +430,7 @@ it('resolves multiple parameters from the container', function (): void {
 it('resolves typed parameters from the container when calling a closure', function (): void {
     $container = new Container();
 
-    $result = $container->call(fn (SimpleClass $simple) => $simple);
+    $result = $container->call(fn (SimpleClass $simple): SimpleClass => $simple);
 
     expect($result)->toBeInstanceOf(SimpleClass::class);
 });
@@ -442,42 +448,42 @@ it('uses default null for nullable Closure parameters', function (): void {
 it('throws NoDriverException when interface package has one and no binding exists', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(SomeInterface::class))
+    expect(fn (): mixed => $container->get(SomeInterface::class))
         ->toThrow(NoDriverException::class);
 });
 
 it('still calls zero-argument noDriverInstalled factories', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(SomeInterface::class))
+    expect(fn (): mixed => $container->get(SomeInterface::class))
         ->toThrow(NoDriverException::class, 'No driver installed for TestFixture');
 });
 
 it('passes the requested interface to noDriverInstalled factories that accept a parameter', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(AwareSomeInterface::class))
+    expect(fn (): mixed => $container->get(AwareSomeInterface::class))
         ->toThrow(AwareNoDriverException::class, 'Unresolved interface: ' . AwareSomeInterface::class);
 });
 
 it('throws generic BindingException when no NoDriverException class exists for the package', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(NoDriverSomeInterface::class))
+    expect(fn (): mixed => $container->get(NoDriverSomeInterface::class))
         ->toThrow(BindingException::class);
 });
 
 it('falls back to BindingException for non-Marko interfaces', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get(UnboundInterface::class))
+    expect(fn (): mixed => $container->get(UnboundInterface::class))
         ->toThrow(BindingException::class);
 });
 
 it('does not check for NoDriverException on non-interface classes', function (): void {
     $container = new Container();
 
-    expect(fn () => $container->get('NonExistentClass'))
+    expect(fn (): mixed => $container->get('NonExistentClass'))
         ->not->toThrow(NoDriverException::class);
 });
 
@@ -587,7 +593,7 @@ describe('plugin interception', function (): void {
         $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
         $container->setPluginInterceptor($interceptor);
 
-        $container->bind(PluggableService::class, fn () => new PluggableService());
+        $container->bind(PluggableService::class, fn (): PluggableService => new PluggableService());
 
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,

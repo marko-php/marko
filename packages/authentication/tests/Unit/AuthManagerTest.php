@@ -468,7 +468,7 @@ describe('undefined guards', function (): void {
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
         );
 
-        expect(fn () => $manager->guard())
+        expect(fn (): GuardInterface => $manager->guard())
             ->toThrow(AuthException::class, "Guard 'web' has no driver");
     })->with([
         'null driver' => [['driver' => null, 'provider' => 'users']],

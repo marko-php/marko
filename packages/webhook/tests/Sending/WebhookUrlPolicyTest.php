@@ -31,7 +31,7 @@ describe('WebhookUrlPolicy', function (): void {
     ]);
 
     it('rejects the cloud metadata address', function (): void {
-        expect(fn () => FakeHostResolver::policy()->validate('https://169.254.169.254/latest/meta-data/iam/'))
+        expect(fn (): string => FakeHostResolver::policy()->validate('https://169.254.169.254/latest/meta-data/iam/'))
             ->toThrow(UnsafeWebhookUrlException::class, 'link-local range (169.254.0.0/16)');
     });
 
@@ -110,7 +110,7 @@ describe('WebhookUrlPolicy', function (): void {
     it('rejects IP literal hosts in blocked ranges, including bracketed IPv6', function (
         string $url,
     ): void {
-        expect(fn () => FakeHostResolver::policy()->validate($url))
+        expect(fn (): string => FakeHostResolver::policy()->validate($url))
             ->toThrow(UnsafeWebhookUrlException::class, 'points to');
     })->with([
         'https://127.0.0.1/',
@@ -123,7 +123,7 @@ describe('WebhookUrlPolicy', function (): void {
     it('rejects numeric hosts that clients read as IPv4 shorthand', function (
         string $url,
     ): void {
-        expect(fn () => FakeHostResolver::policy()->validate($url))
+        expect(fn (): string => FakeHostResolver::policy()->validate($url))
             ->toThrow(UnsafeWebhookUrlException::class, 'is not a dotted-quad IPv4 address');
     })->with([
         'https://2130706433/',
@@ -133,7 +133,7 @@ describe('WebhookUrlPolicy', function (): void {
     ]);
 
     it('rejects http URLs by default', function (): void {
-        expect(fn () => FakeHostResolver::policy()->validate('http://example.com/webhook'))
+        expect(fn (): string => FakeHostResolver::policy()->validate('http://example.com/webhook'))
             ->toThrow(UnsafeWebhookUrlException::class, 'uses the "http" scheme, which is not allowed');
     });
 
@@ -156,7 +156,7 @@ describe('WebhookUrlPolicy', function (): void {
     it('rejects schemes other than http and https', function (
         string $url,
     ): void {
-        expect(fn () => FakeHostResolver::policy(allowHttp: true)->validate($url))
+        expect(fn (): string => FakeHostResolver::policy(allowHttp: true)->validate($url))
             ->toThrow(UnsafeWebhookUrlException::class, 'scheme, which is not allowed');
     })->with([
         'file://localhost/etc/passwd',
@@ -167,7 +167,7 @@ describe('WebhookUrlPolicy', function (): void {
     it('rejects malformed URLs', function (
         string $url,
     ): void {
-        expect(fn () => FakeHostResolver::policy()->validate($url))
+        expect(fn (): string => FakeHostResolver::policy()->validate($url))
             ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
     })->with([
         'not a url',
@@ -179,7 +179,7 @@ describe('WebhookUrlPolicy', function (): void {
     ]);
 
     it('rejects a host that does not resolve', function (): void {
-        expect(fn () => FakeHostResolver::policy()->validate('https://nowhere.invalid/'))
+        expect(fn (): string => FakeHostResolver::policy()->validate('https://nowhere.invalid/'))
             ->toThrow(UnsafeWebhookUrlException::class, '"nowhere.invalid", which does not resolve');
     });
 
@@ -193,7 +193,7 @@ describe('WebhookUrlPolicy', function (): void {
     });
 
     it('throws ConfigNotFoundException when webhook.allow_http is missing', function (): void {
-        expect(fn () => new WebhookUrlPolicy(new FakeConfigRepository([]), new FakeHostResolver()))
+        expect(fn (): WebhookUrlPolicy => new WebhookUrlPolicy(new FakeConfigRepository([]), new FakeHostResolver()))
             ->toThrow(ConfigNotFoundException::class);
     });
 });

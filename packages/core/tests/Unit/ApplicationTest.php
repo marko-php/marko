@@ -1813,7 +1813,7 @@ it('returns the Application instance (return type self)', function (): void {
 });
 
 it('throws RuntimeException when basePath is not a valid directory', function (): void {
-    expect(fn () => Application::boot('/non/existent/path'))
+    expect(fn (): Application => Application::boot('/non/existent/path'))
         ->toThrow(RuntimeException::class, 'Base path does not exist: /non/existent/path');
 });
 

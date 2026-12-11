@@ -178,8 +178,8 @@ describe('EntityFactory', function (): void {
 
     it('applies state closures in order after the definition', function (): void {
         $post = new FactoryPostFactory()->make(
-            fn (FactoryPost $post) => $post->status = 'live',
-            fn (FactoryPost $post) => $post->title = $post->title . ' (' . $post->status . ')',
+            fn (FactoryPost $post): string => $post->status = 'live',
+            fn (FactoryPost $post): string => $post->title = $post->title . ' (' . $post->status . ')',
         );
 
         expect($post->title)->toBe('Post 1 (live)')
@@ -187,7 +187,7 @@ describe('EntityFactory', function (): void {
     });
 
     it('makes a list of entities with makeMany', function (): void {
-        $posts = new FactoryPostFactory()->makeMany(3, fn (FactoryPost $post) => $post->status = 'live');
+        $posts = new FactoryPostFactory()->makeMany(3, fn (FactoryPost $post): string => $post->status = 'live');
 
         expect($posts)->toHaveCount(3)
             ->and(array_column($posts, 'title'))->toBe(['Post 1', 'Post 2', 'Post 3'])
@@ -212,8 +212,8 @@ describe('EntityFactory', function (): void {
     it('cycles sequence states across the entities it builds', function (): void {
         $posts = new FactoryPostFactory()
             ->sequence(
-                fn (FactoryPost $post) => $post->status = 'draft',
-                fn (FactoryPost $post) => $post->status = 'live',
+                fn (FactoryPost $post): string => $post->status = 'draft',
+                fn (FactoryPost $post): string => $post->status = 'live',
             )
             ->makeMany(5);
 
@@ -222,15 +222,15 @@ describe('EntityFactory', function (): void {
 
     it('applies explicit states after the sequence state', function (): void {
         $post = new FactoryPostFactory()
-            ->sequence(fn (FactoryPost $post) => $post->status = 'draft')
-            ->make(fn (FactoryPost $post) => $post->status = 'archived');
+            ->sequence(fn (FactoryPost $post): string => $post->status = 'draft')
+            ->make(fn (FactoryPost $post): string => $post->status = 'archived');
 
         expect($post->status)->toBe('archived');
     });
 
     it('leaves the original factory without the sequence', function (): void {
         $factory = new FactoryPostFactory();
-        $factory->sequence(fn (FactoryPost $post) => $post->status = 'live');
+        $factory->sequence(fn (FactoryPost $post): string => $post->status = 'live');
 
         expect($factory->make()->status)->toBe('draft');
     });
@@ -243,7 +243,7 @@ describe('EntityFactory', function (): void {
     it('creates an entity through the repository so lifecycle events fire', function (): void {
         ['factory' => $factory, 'connection' => $connection, 'events' => $events] = makeFactoryWithRepository();
 
-        $post = $factory->create(fn (FactoryPost $post) => $post->status = 'live');
+        $post = $factory->create(fn (FactoryPost $post): string => $post->status = 'live');
 
         expect($post->id)->toBe(1)
             ->and($post->status)->toBe('live')

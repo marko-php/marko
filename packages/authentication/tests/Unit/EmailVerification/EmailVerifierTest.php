@@ -196,7 +196,7 @@ it('rejects a tampered link without verifying the user', function (): void {
     $harness = new EmailVerifierHarness();
     $url = str_replace('id=7', 'id=8', $harness->sendLink());
 
-    expect(fn () => $harness->verifier()->verify($harness->click($url)))
+    expect(fn (): VerificationStatus => $harness->verifier()->verify($harness->click($url)))
         ->toThrow(InvalidSignatureException::class, 'This link is invalid.')
         ->and($harness->user->hasVerifiedEmail())->toBeFalse()
         ->and($harness->persister->persisted())->toBe([]);
@@ -207,7 +207,7 @@ it('rejects an expired link without verifying the user', function (): void {
     $url = $harness->sendLink();
     $harness->clock->travel('+3600 seconds');
 
-    expect(fn () => $harness->verifier()->verify($harness->click($url)))
+    expect(fn (): VerificationStatus => $harness->verifier()->verify($harness->click($url)))
         ->toThrow(InvalidSignatureException::class, 'This link has expired.')
         ->and($harness->user->hasVerifiedEmail())->toBeFalse()
         ->and($harness->persister->persisted())->toBe([]);
@@ -218,7 +218,7 @@ it('rejects a link once the user changed their email', function (): void {
     $url = $harness->sendLink();
     $harness->user->email = 'ada@new.example.com';
 
-    expect(fn () => $harness->verifier()->verify($harness->click($url)))
+    expect(fn (): VerificationStatus => $harness->verifier()->verify($harness->click($url)))
         ->toThrow(InvalidSignatureException::class, 'This link is invalid.')
         ->and($harness->user->hasVerifiedEmail())->toBeFalse()
         ->and($harness->persister->persisted())->toBe([]);
@@ -230,7 +230,7 @@ it('rejects a valid link sent to another user', function (): void {
     $harness->verifier()->sendVerificationLink($other);
     $request = $harness->click($harness->notifier->sent[0]['url']);
 
-    expect(fn () => $harness->verifier()->verify($request))
+    expect(fn (): VerificationStatus => $harness->verifier()->verify($request))
         ->toThrow(InvalidSignatureException::class, 'This link is invalid.')
         ->and($harness->user->hasVerifiedEmail())->toBeFalse()
         ->and($other->hasVerifiedEmail())->toBeFalse();
@@ -296,7 +296,9 @@ it('throws UnauthenticatedException when no user is logged in on the guard', fun
     $request = $harness->click($harness->sendLink());
     $harness->guard->setUser(null);
 
-    expect(fn () => $harness->verifier()->verify($request))->toThrow(UnauthenticatedException::class);
+    expect(fn (): VerificationStatus => $harness->verifier()->verify($request))->toThrow(
+        UnauthenticatedException::class,
+    );
 });
 
 it(
@@ -306,7 +308,7 @@ it(
         $request = $harness->click($harness->sendLink());
         $harness->guard->setUser(new FakeAuthenticatable(id: 7));
 
-        expect(fn () => $harness->verifier()->verify($request))
+        expect(fn (): VerificationStatus => $harness->verifier()->verify($request))
             ->toThrow(AuthException::class, 'does not implement Marko\Authentication\MustVerifyEmailInterface');
     },
 );

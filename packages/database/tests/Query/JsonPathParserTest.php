@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Database\Exceptions\InvalidJsonPathException;
+use Marko\Database\Query\JsonPathExpression;
 use Marko\Database\Query\JsonPathParser;
 
 describe('JsonPathParser', function (): void {
@@ -23,24 +24,24 @@ describe('JsonPathParser', function (): void {
     });
 
     it('rejects JSON path expressions containing semicolons or SQL comments', function (): void {
-        expect(fn () => JsonPathParser::parse('data->name; DROP TABLE users'))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->name; DROP TABLE users'))
             ->toThrow(InvalidJsonPathException::class);
 
-        expect(fn () => JsonPathParser::parse('data->name -- comment'))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->name -- comment'))
             ->toThrow(InvalidJsonPathException::class);
 
-        expect(fn () => JsonPathParser::parse('data->name /* comment */ '))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->name /* comment */ '))
             ->toThrow(InvalidJsonPathException::class);
     });
 
     it('rejects JSON path segments that fail the identifier whitelist (no injection)', function (): void {
-        expect(fn () => JsonPathParser::parse('data->user name'))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->user name'))
             ->toThrow(InvalidJsonPathException::class);
 
-        expect(fn () => JsonPathParser::parse('data->1invalid'))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->1invalid'))
             ->toThrow(InvalidJsonPathException::class);
 
-        expect(fn () => JsonPathParser::parse('data->key space->name'))
+        expect(fn (): JsonPathExpression => JsonPathParser::parse('data->key space->name'))
             ->toThrow(InvalidJsonPathException::class);
     });
 

@@ -48,7 +48,7 @@ describe('IdentifierName', function (): void {
     });
 
     it('throws when the prefix and suffix leave no room for the body', function (): void {
-        expect(fn () => IdentifierName::derive(str_repeat('b', 10), suffix: '_' . str_repeat('s', 60)))
+        expect(fn (): string => IdentifierName::derive(str_repeat('b', 10), suffix: '_' . str_repeat('s', 60)))
             ->toThrow(InvalidArgumentException::class);
     });
 

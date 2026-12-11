@@ -207,7 +207,7 @@ describe('WebhookDispatcher', function (): void {
             FakeHostResolver::policy(),
         );
 
-        expect(fn () => $dispatcher->dispatch(webhookDispatcherPayload()))
+        expect(fn (): WebhookResponse => $dispatcher->dispatch(webhookDispatcherPayload()))
             ->toThrow(ConnectionException::class, 'Connection refused');
     });
 
@@ -271,7 +271,7 @@ describe('WebhookDispatcher', function (): void {
 
         $dispatcher = new WebhookDispatcher($httpClient, new FakeClock(), webhookDispatcherConfig(), $policy);
 
-        expect(fn () => $dispatcher->dispatch(webhookDispatcherPayload($url)))
+        expect(fn (): WebhookResponse => $dispatcher->dispatch(webhookDispatcherPayload($url)))
             ->toThrow(UnsafeWebhookUrlException::class, $reason)
             ->and($httpClient->requests)->toBe([]);
     })->with([
@@ -313,7 +313,7 @@ describe('WebhookDispatcher', function (): void {
             secret: 'my-signing-secret',
         );
 
-        expect(fn () => $dispatcher->dispatch($payload))
+        expect(fn (): WebhookResponse => $dispatcher->dispatch($payload))
             ->toThrow(
                 InvalidWebhookPayloadException::class,
                 'Webhook payload for event "order.created" cannot be encoded as JSON',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Rules\Distinct;
 use Marko\Validation\Tests\Support\Growth;
+use Marko\Validation\Validation\ValidationErrors;
 use Marko\Validation\Validation\Validator;
 
 it('implements WildcardAwareRuleInterface', function (): void {
@@ -80,7 +81,7 @@ it('checks distinct over a large array in roughly linear time', function (): voi
     $validator = new Validator();
 
     $ratio = Growth::ratio(
-        static fn (int $size) => $validator->validate(
+        static fn (int $size): ValidationErrors => $validator->validate(
             ['ids' => range(1, $size)],
             ['ids.*' => 'distinct'],
         ),

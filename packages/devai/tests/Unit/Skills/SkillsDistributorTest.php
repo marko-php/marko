@@ -180,7 +180,7 @@ it('handles skill name conflicts with first-wins plus warning', function (): voi
         $allSkillKeys = array_merge($allSkillKeys, array_keys($bundle->skills));
     }
 
-    $matchingKeys = array_filter($allSkillKeys, fn (string $k) => $k === 'shared-skill/SKILL.md');
+    $matchingKeys = array_filter($allSkillKeys, fn (string $k): bool => $k === 'shared-skill/SKILL.md');
     expect(count($matchingKeys))->toBe(1);
 
     // First wins: content from A

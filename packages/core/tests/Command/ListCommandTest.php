@@ -137,7 +137,7 @@ it('formats output with aligned columns', function (): void {
     rewind($stream);
     $result = stream_get_contents($stream);
 
-    $lines = array_values(array_filter(explode("\n", $result), fn ($line) => trim($line) !== ''));
+    $lines = array_values(array_filter(explode("\n", $result), fn ($line): bool => trim($line) !== ''));
 
     // Find lines that contain commands (have descriptions)
     $listLine = '';
@@ -253,7 +253,7 @@ it('aligns descriptions correctly when some commands have aliases', function ():
     rewind($stream);
     $result = stream_get_contents($stream);
 
-    $lines = array_values(array_filter(explode("\n", $result), fn ($line) => trim($line) !== ''));
+    $lines = array_values(array_filter(explode("\n", $result), fn ($line): bool => trim($line) !== ''));
 
     $devUpLine = '';
     $listLine = '';

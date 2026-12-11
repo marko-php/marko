@@ -92,7 +92,7 @@ test('it dispatches FailedLoginEvent on failed attempt', function (): void {
     $session->start();
     $user = new FakeAuthenticatable(id: 42);
     // User found but credentials invalid
-    $provider = new FakeUserProvider([42 => $user], fn () => false);
+    $provider = new FakeUserProvider([42 => $user], fn (): bool => false);
     $dispatcher = new FakeEventDispatcher();
 
     $guard = new SessionGuard(
@@ -200,7 +200,7 @@ test('event dispatching is optional (no error if dispatcher missing)', function 
     // Also test failed attempt
     $session2 = new FakeSession();
     $session2->start();
-    $provider2 = new FakeUserProvider([42 => $user], fn () => false);
+    $provider2 = new FakeUserProvider([42 => $user], fn (): bool => false);
     $guard2 = new SessionGuard(
         session: $session2,
         provider: $provider2,

@@ -548,8 +548,8 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
         }
 
         return implode("\n", array_map(
-            fn (array $row) => implode(', ', array_map(
-                fn (string $k, mixed $v) => "$k: $v",
+            fn (array $row): string => implode(', ', array_map(
+                fn (string $k, mixed $v): string => "$k: $v",
                 array_keys($row),
                 array_values($row),
             )),

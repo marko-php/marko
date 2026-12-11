@@ -231,7 +231,7 @@ class PluginRegistry
         }
 
         // Sort by sortOrder (lower values run first)
-        usort($methods, fn (array $a, array $b) => $a['sortOrder'] <=> $b['sortOrder']);
+        usort($methods, fn (array $a, array $b): int => $a['sortOrder'] <=> $b['sortOrder']);
 
         return $methods;
     }

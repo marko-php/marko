@@ -33,7 +33,7 @@ readonly class PgSqlSubscription implements Subscription
 
         $active = array_fill(0, count($iterators), true);
 
-        while (array_any($active, fn (bool $a) => $a)) {
+        while (array_any($active, fn (bool $a): bool => $a)) {
             foreach ($iterators as $index => $iterator) {
                 if (!$active[$index]) {
                     continue;

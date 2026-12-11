@@ -6,6 +6,7 @@ use Composer\Autoload\ClassLoader;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
+use Marko\Queue\JobInterface;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Redis\Tests\Fixtures\IntegrationRedis;
 use Marko\Queue\Redis\Tests\Fixtures\QueueHarness;
@@ -370,7 +371,7 @@ describe('RedisQueue payloads that cannot be decoded', function (): void {
             $id = $harness->queue()->push(new TestJob('A'))->id;
             $keyless = new QueueHarness(['encryption.key' => ''], $harness->prefix);
 
-            expect(fn () => $keyless->queue()->pop())->toThrow(SerializationException::class);
+            expect(fn (): ?JobInterface => $keyless->queue()->pop())->toThrow(SerializationException::class);
 
             $client = $harness->client();
 

@@ -60,7 +60,7 @@ describe('PusherSignature', function (): void {
     it('requires credentials before signing a presence channel', function (): void {
         $signature = new PusherSignature(new PusherConfig(appId: '3', key: 'k', secret: ''));
 
-        expect(fn () => $signature->presenceChannelAuth('1234.1234', 'presence-foobar', '{"user_id":1}'))
+        expect(fn (): string => $signature->presenceChannelAuth('1234.1234', 'presence-foobar', '{"user_id":1}'))
             ->toThrow(PusherException::class);
     });
 });

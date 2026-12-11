@@ -26,7 +26,7 @@ describe('ArgumentResolver validation', function (): void {
             'list' => [1, 2],
             'contract' => T004Impl::class,
             'maybe' => null,
-            'built' => fn () => 'built',
+            'built' => fn (): string => 'built',
         ]);
 
         expect(true)->toBeTrue();

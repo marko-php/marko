@@ -31,7 +31,7 @@ readonly class GetConfigSchemaTool implements ToolHandlerInterface
     ): array {
         $entries = $this->index->getConfigKeys();
         $rows = array_map(
-            fn ($e) => "$e->key ($e->type) = " . var_export($e->defaultValue, true) . " ($e->file:$e->line)",
+            fn ($e): string => "$e->key ($e->type) = " . var_export($e->defaultValue, true) . " ($e->file:$e->line)",
             $entries,
         );
 

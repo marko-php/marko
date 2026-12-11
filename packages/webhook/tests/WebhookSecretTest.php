@@ -42,7 +42,7 @@ describe('webhook secret strength', function (): void {
         $timestamp = (string) $clock->now()->getTimestamp();
         $forged = 'sha256=' . hash_hmac('sha256', "delivery-1.$timestamp.$body", '');
 
-        expect(fn () => $verifier->verify($body, $timestamp, $forged, '', 300, 'delivery-1'))
+        expect(fn (): bool => $verifier->verify($body, $timestamp, $forged, '', 300, 'delivery-1'))
             ->toThrow(InvalidWebhookSecretException::class, 'Webhook secret is empty');
     });
 
@@ -68,7 +68,7 @@ describe('webhook secret strength', function (): void {
     });
 
     it('throws when signing with an empty secret', function (): void {
-        expect(fn () => WebhookSignature::sign('{"event":"order.created"}', '', time(), 'delivery-1'))
+        expect(fn (): string => WebhookSignature::sign('{"event":"order.created"}', '', time(), 'delivery-1'))
             ->toThrow(InvalidWebhookSecretException::class, 'Webhook secret is empty');
     });
 
@@ -80,14 +80,14 @@ describe('webhook secret strength', function (): void {
         $secret = str_repeat('a', WebhookSecret::MIN_LENGTH - 1);
         $signature = 'sha256=' . hash_hmac('sha256', "delivery-1.$timestamp.$body", $secret);
 
-        expect(fn () => $verifier->verify($body, $timestamp, $signature, $secret, 300, 'delivery-1'))
+        expect(fn (): bool => $verifier->verify($body, $timestamp, $signature, $secret, 300, 'delivery-1'))
             ->toThrow(InvalidWebhookSecretException::class, 'at least 16 bytes');
     });
 
     it('throws when signing with a secret shorter than the minimum length', function (): void {
         $secret = str_repeat('a', WebhookSecret::MIN_LENGTH - 1);
 
-        expect(fn () => WebhookSignature::sign('{"event":"order.created"}', $secret, time(), 'delivery-1'))
+        expect(fn (): string => WebhookSignature::sign('{"event":"order.created"}', $secret, time(), 'delivery-1'))
             ->toThrow(InvalidWebhookSecretException::class, 'at least 16 bytes');
     });
 

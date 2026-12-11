@@ -76,7 +76,7 @@ it('throws DevServerException when process fails to start', function (): void {
     // costs nothing on a fast machine and survives a slow one under parallel load
     $manager = new ProcessManager($output, startProbeSeconds: 5.0);
 
-    expect(fn () => $manager->start('bad', '/nonexistent-command-abc123'))
+    expect(fn (): int => $manager->start('bad', '/nonexistent-command-abc123'))
         ->toThrow(DevServerException::class);
 });
 
@@ -85,7 +85,7 @@ it('detects a command that fails after the default probe window when given a lon
     $manager = new ProcessManager($output, startProbeSeconds: 5.0);
 
     // Exits with "command not found" well after the 0.5s default probe window
-    expect(fn () => $manager->start('slow-fail', 'sleep 0.8; exit 127'))
+    expect(fn (): int => $manager->start('slow-fail', 'sleep 0.8; exit 127'))
         ->toThrow(DevServerException::class);
 });
 
@@ -93,7 +93,7 @@ it('reports the exit code of a command that fails within the probe window', func
     $output = new Output(fopen('php://memory', 'r+'));
     $manager = new ProcessManager($output, startProbeSeconds: 5.0);
 
-    expect(fn () => $manager->start('slow-fail', 'sleep 0.3; exit 127'))
+    expect(fn (): int => $manager->start('slow-fail', 'sleep 0.3; exit 127'))
         ->toThrow(DevServerException::class, 'exited with code 127');
 });
 
@@ -115,7 +115,7 @@ it('fails with processFailedToStart for a missing executable without relying on 
     // A zero probe window: only the pre-flight lookup can catch the missing executable
     $manager = new ProcessManager($output, startProbeSeconds: 0.0);
 
-    expect(fn () => $manager->start('missing', 'nonexistent-binary-abc123 --watch'))
+    expect(fn (): int => $manager->start('missing', 'nonexistent-binary-abc123 --watch'))
         ->toThrow(DevServerException::class, "Failed to start process 'missing'")
         ->and($manager->getPids())->toBeEmpty();
 });
@@ -128,7 +128,7 @@ it('fails with processFailedToStart for a path that is not executable', function
     chmod($script, 0644);
 
     try {
-        expect(fn () => $manager->start('not-executable', "$script --flag"))
+        expect(fn (): int => $manager->start('not-executable', "$script --flag"))
             ->toThrow(DevServerException::class, 'is not executable');
     } finally {
         unlink($script);
@@ -139,9 +139,9 @@ it('resolves the executable after leading environment assignments and env', func
     $output = new Output(fopen('php://memory', 'r+'));
     $manager = new ProcessManager($output, startProbeSeconds: 0.0);
 
-    expect(fn () => $manager->start('assigned', 'FOO=bar nonexistent-binary-abc123'))
+    expect(fn (): int => $manager->start('assigned', 'FOO=bar nonexistent-binary-abc123'))
         ->toThrow(DevServerException::class, "'nonexistent-binary-abc123' was not found")
-        ->and(fn () => $manager->start('env', 'env PHP_CLI_SERVER_WORKERS=4 nonexistent-binary-abc123 -S'))
+        ->and(fn (): int => $manager->start('env', 'env PHP_CLI_SERVER_WORKERS=4 nonexistent-binary-abc123 -S'))
         ->toThrow(DevServerException::class, "'nonexistent-binary-abc123' was not found");
 
     $pid = $manager->start('env-ok', 'env FOO=bar sleep 30');
@@ -556,7 +556,7 @@ it('reports a detached command that exits 127 after 300ms as processFailedToStar
     // startDetached() returns as soon as the command exits, so a long window costs nothing here
     $manager = new ProcessManager($output, startProbeSeconds: 5.0);
 
-    expect(fn () => $manager->startDetached('slow-fail', 'sleep 0.3; exit 127'))
+    expect(fn (): int => $manager->startDetached('slow-fail', 'sleep 0.3; exit 127'))
         ->toThrow(
             DevServerException::class,
             "Failed to start process 'slow-fail' with command: sleep 0.3; exit 127 (exited with code 127)",
@@ -570,7 +570,7 @@ it(
         $output = new Output(fopen('php://memory', 'r+'));
         $manager = new ProcessManager($output, startProbeSeconds: 5.0);
 
-        expect(fn () => $manager->startDetached('busy-port', 'sleep 0.2; exit 1'))
+        expect(fn (): int => $manager->startDetached('busy-port', 'sleep 0.2; exit 1'))
             ->toThrow(DevServerException::class, 'exited with code 1');
     },
 );
@@ -579,7 +579,7 @@ it('reports a missing detached executable as processFailedToStart', function ():
     $output = new Output(fopen('php://memory', 'r+'));
     $manager = new ProcessManager($output, startProbeSeconds: 0.0);
 
-    expect(fn () => $manager->startDetached('missing', 'nonexistent-binary-abc123 --watch'))
+    expect(fn (): int => $manager->startDetached('missing', 'nonexistent-binary-abc123 --watch'))
         ->toThrow(DevServerException::class, "Executable 'nonexistent-binary-abc123' was not found in PATH");
 });
 
@@ -688,7 +688,7 @@ it('throws when the server neither accepts connections nor exits before the time
     $manager->start('php', 'sleep 30');
 
     try {
-        expect(fn () => $manager->waitUntilAccepting('php', '127.0.0.1', $port))
+        expect(fn (): bool => $manager->waitUntilAccepting('php', '127.0.0.1', $port))
             ->toThrow(
                 DevServerException::class,
                 "PHP server did not accept connections on 127.0.0.1:$port within 0.3 seconds",
@@ -765,7 +765,7 @@ it('leaves no process from a detached command that fails during the probe window
     $marker = devserverMarkerPath();
 
     // The command leaves a child behind in its process group, then fails
-    expect(fn () => $manager->startDetached('leaky', "sleep 30 & echo \$! > $marker; sleep 0.2; exit 1"))
+    expect(fn (): int => $manager->startDetached('leaky', "sleep 30 & echo \$! > $marker; sleep 0.2; exit 1"))
         ->toThrow(DevServerException::class, 'exited with code 1');
 
     $childPid = devserverMarkerPid($marker);

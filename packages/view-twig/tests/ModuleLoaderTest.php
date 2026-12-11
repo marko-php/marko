@@ -124,7 +124,7 @@ describe('ModuleLoader', function (): void {
 
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->exists('blog::nope'))->not->toThrow(LoaderError::class);
+        expect(fn (): bool => $loader->exists('blog::nope'))->not->toThrow(LoaderError::class);
     });
 
     it('returns false from exists when the name lacks module-namespaced format', function (): void {
@@ -138,7 +138,7 @@ describe('ModuleLoader', function (): void {
         $resolver = $this->createStub(TemplateResolverInterface::class);
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getSourceContext('plain-template'))
+        expect(fn (): Source => $loader->getSourceContext('plain-template'))
             ->toThrow(LoaderError::class, 'module namespace format');
     });
 
@@ -146,7 +146,7 @@ describe('ModuleLoader', function (): void {
         $resolver = $this->createStub(TemplateResolverInterface::class);
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getCacheKey('plain-template'))
+        expect(fn (): string => $loader->getCacheKey('plain-template'))
             ->toThrow(LoaderError::class, 'module namespace format');
     });
 
@@ -158,7 +158,7 @@ describe('ModuleLoader', function (): void {
 
         $loader = new ModuleLoader($resolver);
 
-        expect(fn () => $loader->getSourceContext('blog::unreadable'))
+        expect(fn (): Source => $loader->getSourceContext('blog::unreadable'))
             ->toThrow(LoaderError::class);
     });
 });

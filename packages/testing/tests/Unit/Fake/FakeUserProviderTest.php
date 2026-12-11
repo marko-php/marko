@@ -30,7 +30,7 @@ it('FakeUserProvider validates credentials using configurable callback', functio
 
     $providerWithValidator = new FakeUserProvider(
         users: [1 => $user],
-        credentialValidator: fn ($u, $creds) => $creds['password'] === 'correct',
+        credentialValidator: fn ($u, $creds): bool => $creds['password'] === 'correct',
     );
 
     expect($providerWithValidator->validateCredentials($user, ['password' => 'correct']))->toBeTrue()

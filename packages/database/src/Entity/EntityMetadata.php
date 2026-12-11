@@ -123,7 +123,7 @@ readonly class EntityMetadata
      */
     public function getPropertyToColumnMap(): array
     {
-        return array_map(fn (PropertyMetadata $meta) => $meta->columnName, $this->properties);
+        return array_map(fn (PropertyMetadata $meta): string => $meta->columnName, $this->properties);
     }
 
     /**

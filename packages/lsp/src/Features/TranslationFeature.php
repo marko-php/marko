@@ -197,8 +197,8 @@ readonly class TranslationFeature
                 : $entry->group . '.' . $entry->key;
         }
 
-        $scored = array_map(fn (string $c) => ['key' => $c, 'distance' => levenshtein($key, $c)], $candidates);
-        usort($scored, fn (array $a, array $b) => $a['distance'] <=> $b['distance']);
+        $scored = array_map(fn (string $c): array => ['key' => $c, 'distance' => levenshtein($key, $c)], $candidates);
+        usort($scored, fn (array $a, array $b): int => $a['distance'] <=> $b['distance']);
 
         return array_map(fn (array $s) => $s['key'], array_slice($scored, 0, $max));
     }

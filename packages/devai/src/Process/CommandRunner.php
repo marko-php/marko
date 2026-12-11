@@ -77,7 +77,7 @@ class CommandRunner implements CommandRunnerInterface
                         && feof($stream)
                     )
                 ) {
-                    $open = array_values(array_filter($open, fn ($s) => $s !== $stream));
+                    $open = array_values(array_filter($open, fn ($s): bool => $s !== $stream));
 
                     continue;
                 }

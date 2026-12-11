@@ -23,7 +23,7 @@ function makeFakeIndexCacheForObservers(
             string $eventClass,
         ): array {
             return array_values(
-                array_filter($this->obs, fn (ObserverEntry $o) => $o->event === $eventClass),
+                array_filter($this->obs, fn (ObserverEntry $o): bool => $o->event === $eventClass),
             );
         }
     };

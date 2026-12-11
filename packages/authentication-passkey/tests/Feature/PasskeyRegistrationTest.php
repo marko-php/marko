@@ -200,7 +200,7 @@ it('throws a configuration error when the guard names no user provider', functio
     $harness->guard()->login($harness->ada);
     $harness->passwordConfirmation()->markConfirmed();
 
-    expect(fn () => $harness->registration()->creationOptions('ada@example.com', 'Ada'))
+    expect(fn (): array => $harness->registration()->creationOptions('ada@example.com', 'Ada'))
         ->toThrow(PasskeyConfigurationException::class, "Guard 'session' names no user provider");
 });
 

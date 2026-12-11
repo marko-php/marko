@@ -44,7 +44,13 @@ describe('WebhookPayload', function (): void {
 
     it('rejects an empty delivery ID', function (): void {
         expect(
-            fn () => new WebhookPayload('https://example.com/webhook', 'order.created', [], 'my-signing-secret', ''),
+            fn (): WebhookPayload => new WebhookPayload(
+                'https://example.com/webhook',
+                'order.created',
+                [],
+                'my-signing-secret',
+                '',
+            ),
         )
             ->toThrow(InvalidWebhookPayloadException::class, 'Webhook payload ID must not be empty.');
     });

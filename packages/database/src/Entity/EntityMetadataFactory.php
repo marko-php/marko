@@ -387,10 +387,10 @@ class EntityMetadataFactory
             return;
         }
 
-        $columnNames = array_map(fn (ColumnMetadata $column) => $column->name, $columns);
+        $columnNames = array_map(fn (ColumnMetadata $column): string => $column->name, $columns);
         $missingColumn = array_find(
             $attributeColumns,
-            fn (string $column) => !in_array($column, $columnNames, true),
+            fn (string $column): bool => !in_array($column, $columnNames, true),
         );
 
         if ($missingColumn !== null) {

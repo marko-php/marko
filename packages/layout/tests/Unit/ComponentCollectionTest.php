@@ -75,7 +75,7 @@ it('gets a component by class reference', function (): void {
 it('throws ComponentNotFoundException when getting non-existent component', function (): void {
     $collection = new ComponentCollection();
 
-    expect(fn () => $collection->get('App\Components\HeaderComponent'))
+    expect(fn (): ComponentDefinition => $collection->get('App\Components\HeaderComponent'))
         ->toThrow(ComponentNotFoundException::class);
 });
 
@@ -155,7 +155,7 @@ it(
         $collection->add($a);
         $collection->add($b);
 
-        expect(fn () => $collection->forSlot('header'))
+        expect(fn (): array => $collection->forSlot('header'))
             ->toThrow(AmbiguousSortOrderException::class);
     },
 );
@@ -217,7 +217,7 @@ it('detects an ambiguous sort-order pair among 17 or more components', function 
     $collection->add(makeDefinition('App\Components\AmbiguousBComponent', 'main', sortOrder: 999));
 
     // 17 total components; without deterministic pre-scan usort skips the ambiguous pair
-    expect(fn () => $collection->forSlot('main'))
+    expect(fn (): array => $collection->forSlot('main'))
         ->toThrow(AmbiguousSortOrderException::class);
 });
 

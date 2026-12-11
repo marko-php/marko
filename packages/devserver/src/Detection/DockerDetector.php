@@ -19,7 +19,7 @@ readonly class DockerDetector
     {
         $found = array_filter(
             self::COMPOSE_FILES,
-            fn (string $filename) => file_exists($this->projectRoot . '/' . $filename),
+            fn (string $filename): bool => file_exists($this->projectRoot . '/' . $filename),
         );
 
         if ($found === []) {

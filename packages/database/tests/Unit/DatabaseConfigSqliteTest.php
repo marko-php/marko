@@ -66,13 +66,13 @@ describe('DatabaseConfig sqlite', function (): void {
 
     it('still requires connection credentials for mysql and pgsql', function (): void {
         foreach (['mysql', 'pgsql'] as $driver) {
-            expect(fn () => DatabaseConfig::fromArray(['driver' => $driver, 'database' => 'app']))
+            expect(fn (): DatabaseConfig => DatabaseConfig::fromArray(['driver' => $driver, 'database' => 'app']))
                 ->toThrow(ConfigurationException::class, "'host'");
         }
     });
 
     it('throws a configuration exception when a sqlite config has no database key', function (): void {
-        expect(fn () => DatabaseConfig::fromArray(['driver' => 'sqlite'], sqliteProjectBase()))
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray(['driver' => 'sqlite'], sqliteProjectBase()))
             ->toThrow(ConfigurationException::class, "'database'")
             ->and(fn () => sqliteConfigFromFile(['driver' => 'sqlite']))
             ->toThrow(ConfigurationException::class, "'database'");
@@ -102,7 +102,11 @@ describe('DatabaseConfig sqlite', function (): void {
                 expect($config->database)->toBe('file:app.db?mode=ro');
             }
 
-            expect(fn () => DatabaseConfig::fromArray(['driver' => 'sqlite', 'database' => 'storage/app.db']))
+            expect(
+                fn (): DatabaseConfig => DatabaseConfig::fromArray(
+                    ['driver' => 'sqlite', 'database' => 'storage/app.db'],
+                ),
+            )
                 ->toThrow(ConfigurationException::class, 'base path');
         },
     );
@@ -147,7 +151,7 @@ describe('DatabaseConfig sqlite', function (): void {
             ['sqlite' => ['pragmas' => 'wal']],
             ['sqlite' => ['create_if_missing' => 'yes']],
         ] as $invalid) {
-            expect(fn () => DatabaseConfig::fromArray([...$base, ...$invalid], sqliteProjectBase()))
+            expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([...$base, ...$invalid], sqliteProjectBase()))
                 ->toThrow(ConfigurationException::class)
                 ->and(fn () => sqliteConfigFromFile([...$base, ...$invalid]))
                 ->toThrow(ConfigurationException::class);

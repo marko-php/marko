@@ -109,7 +109,7 @@ it('collects all plugins for a given target class with new definition format', f
 
     $orderPlugins = $registry->getPluginsFor(OrderService::class);
 
-    $pluginClasses = array_map(fn (PluginDefinition $p) => $p->pluginClass, $orderPlugins);
+    $pluginClasses = array_map(fn (PluginDefinition $p): string => $p->pluginClass, $orderPlugins);
 
     expect($orderPlugins)
         ->toBeArray()
@@ -145,7 +145,7 @@ it('collects all plugins for a given target class', function (): void {
     // Get plugins for OrderService
     $orderPlugins = $registry->getPluginsFor(OrderService::class);
 
-    $pluginClasses = array_map(fn (PluginDefinition $p) => $p->pluginClass, $orderPlugins);
+    $pluginClasses = array_map(fn (PluginDefinition $p): string => $p->pluginClass, $orderPlugins);
 
     expect($orderPlugins)
         ->toBeArray()
@@ -722,7 +722,7 @@ it('throws PluginException when multiple interfaces of a class have plugins regi
     ));
 
     // RegistryLookupClassTwoInterfaces implements both A and B, both have plugins
-    expect(fn () => $registry->getEffectiveTargetClass(RegistryLookupClassTwoInterfaces::class))
+    expect(fn (): ?string => $registry->getEffectiveTargetClass(RegistryLookupClassTwoInterfaces::class))
         ->toThrow(PluginException::class);
 });
 

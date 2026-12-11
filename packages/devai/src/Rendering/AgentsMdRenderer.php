@@ -64,7 +64,7 @@ readonly class AgentsMdRenderer
         if (!empty($input['commands'])) {
             $cmdList = "## Available Commands\n\n";
             $sortedCommands = $input['commands'];
-            usort($sortedCommands, fn ($a, $b) => $a['name'] <=> $b['name']);
+            usort($sortedCommands, fn ($a, $b): int => $a['name'] <=> $b['name']);
             foreach ($sortedCommands as $cmd) {
                 $cmdList .= "- `{$cmd['name']}` — {$cmd['description']}\n";
             }

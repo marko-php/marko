@@ -33,7 +33,7 @@ describe('Attachment', function (): void {
     });
 
     it('fromPath throws MessageException for missing file', function (): void {
-        expect(fn () => Attachment::fromPath('/nonexistent/file.txt'))
+        expect(fn (): Attachment => Attachment::fromPath('/nonexistent/file.txt'))
             ->toThrow(MessageException::class, "Attachment file not found: '/nonexistent/file.txt'");
     });
 
@@ -192,12 +192,12 @@ describe('Attachment', function (): void {
     });
 
     it('inline throws for non-existent file', function (): void {
-        expect(fn () => Attachment::inline('/nonexistent/file.png', 'id'))
+        expect(fn (): Attachment => Attachment::inline('/nonexistent/file.png', 'id'))
             ->toThrow(MessageException::class, "Attachment file not found: '/nonexistent/file.png'");
     });
 
     it('rejects CR, LF or NUL in the attachment name', function (string $name): void {
-        expect(fn () => Attachment::fromContent('data', $name))
+        expect(fn (): Attachment => Attachment::fromContent('data', $name))
             ->toThrow(MessageException::class, 'Header injection attempt detected in attachment name');
     })->with([
         'carriage return' => ["file\r.txt"],
@@ -207,7 +207,7 @@ describe('Attachment', function (): void {
     ]);
 
     it('rejects CR, LF or NUL in the mime type', function (string $mimeType): void {
-        expect(fn () => Attachment::fromContent('data', 'file.txt', $mimeType))
+        expect(fn (): Attachment => Attachment::fromContent('data', 'file.txt', $mimeType))
             ->toThrow(MessageException::class, 'Header injection attempt detected in attachment mime type');
     })->with([
         'carriage return' => ["text/plain\r"],
@@ -216,7 +216,7 @@ describe('Attachment', function (): void {
     ]);
 
     it('rejects a mime type that is not a type/subtype token pair', function (string $mimeType): void {
-        expect(fn () => Attachment::fromContent('data', 'file.txt', $mimeType))
+        expect(fn (): Attachment => Attachment::fromContent('data', 'file.txt', $mimeType))
             ->toThrow(MessageException::class, "Invalid attachment mime type: '$mimeType'");
     })->with([
         'no subtype' => ['text'],
@@ -241,7 +241,7 @@ describe('Attachment', function (): void {
         file_put_contents($testFile, 'png');
 
         try {
-            expect(fn () => Attachment::inline($testFile, $contentId))
+            expect(fn (): Attachment => Attachment::inline($testFile, $contentId))
                 ->toThrow(MessageException::class, 'Header injection attempt detected in attachment content ID');
         } finally {
             unlink($testFile);
@@ -257,7 +257,7 @@ describe('Attachment', function (): void {
         file_put_contents($testFile, 'png');
 
         try {
-            expect(fn () => Attachment::inline($testFile, $contentId))
+            expect(fn (): Attachment => Attachment::inline($testFile, $contentId))
                 ->toThrow(MessageException::class, "Invalid attachment content ID: '$contentId'");
         } finally {
             unlink($testFile);

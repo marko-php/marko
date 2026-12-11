@@ -423,7 +423,7 @@ describe('Table Extension Integration', function (): void {
             // Register the discovered set (parent + extender only, exclude conflict fixture)
             $filteredClasses = array_values(array_filter(
                 $discovered,
-                fn (string $class) => $class !== IntUserSettings::class,
+                fn (string $class): bool => $class !== IntUserSettings::class,
             ));
 
             $metadataFactory = new EntityMetadataFactory();
@@ -454,7 +454,9 @@ describe('Table Extension Integration', function (): void {
         $connection = createSqliteConnection();
         $hydrator = new EntityHydrator($metadataFactory);
 
-        expect(fn () => new IntUserProfileRepository($connection, $metadataFactory, $hydrator))
+        expect(
+            fn (): IntUserProfileRepository => new IntUserProfileRepository($connection, $metadataFactory, $hydrator),
+        )
             ->toThrow(RepositoryException::class);
     });
 

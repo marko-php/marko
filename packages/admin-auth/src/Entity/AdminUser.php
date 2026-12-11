@@ -140,6 +140,6 @@ class AdminUser extends Entity implements AdminUserInterface
     public function hasRole(
         string $slug,
     ): bool {
-        return array_any($this->roles, fn ($role) => $role->getSlug() === $slug);
+        return array_any($this->roles, fn ($role): bool => $role->getSlug() === $slug);
     }
 }

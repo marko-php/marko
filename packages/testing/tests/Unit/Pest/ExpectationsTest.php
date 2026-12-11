@@ -92,9 +92,9 @@ it('matches toHaveSentRequest against a callback', function () {
 
     $http->post('https://api.example.com/orders', ['json' => ['id' => 1]]);
 
-    expect($http)->toHaveSentRequest(fn (RecordedRequest $r) => $r->method === 'POST'
+    expect($http)->toHaveSentRequest(fn (RecordedRequest $r): bool => $r->method === 'POST'
         && $r->json()['id'] === 1)
-        ->not->toHaveSentRequest(fn (RecordedRequest $r) => $r->method === 'DELETE');
+        ->not->toHaveSentRequest(fn (RecordedRequest $r): bool => $r->method === 'DELETE');
 });
 
 it('fails toHaveSentRequest when no request matches', function () {
@@ -159,7 +159,7 @@ it('registers toHaveNotified expectation for FakeNotificationSender', function (
         ->toHaveNotified(
             new FixtureNotifiable(1),
             FixtureOrderShipped::class,
-            fn (FixtureOrderShipped $sent, array $channels) => $sent->trackingNumber === 'TRK-9'
+            fn (FixtureOrderShipped $sent, array $channels): bool => $sent->trackingNumber === 'TRK-9'
                 && $channels === ['mail', 'database'],
         )
         ->not->toHaveNotified(new FixtureNotifiable(2), FixtureOrderShipped::class);

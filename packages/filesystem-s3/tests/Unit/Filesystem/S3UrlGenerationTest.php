@@ -117,7 +117,7 @@ it('includes prefix in temporary URL generation', function () {
     $mockRequest = new Request('GET', 'https://test-bucket.s3.us-east-1.amazonaws.com/uploads/file.txt?signed=true');
 
     $client = MockS3Client::create([
-        'createPresignedRequest' => fn (CommandInterface $command, $expires, array $options) => $mockRequest,
+        'createPresignedRequest' => fn (CommandInterface $command, $expires, array $options): Request => $mockRequest,
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig('uploads'));

@@ -164,7 +164,7 @@ it('throws a configuration error on a stateless guard', function (): void {
     $harness = new PasswordConfirmationMiddlewareHarness();
     $harness->confirmation->markConfirmed();
 
-    expect(fn () => $harness->middleware(new StatelessFakeGuard(name: 'token'))
+    expect(fn (): Response => $harness->middleware(new StatelessFakeGuard(name: 'token'))
         ->handle(PasswordConfirmationMiddlewareHarness::request(), passwordConfirmationNext()))
         ->toThrow(AuthException::class, "RequirePasswordConfirmationMiddleware cannot run on stateless guard 'token'");
 });

@@ -122,7 +122,7 @@ it('throws when a class with arguments but no constructor is resolved', function
     $container = new Container();
     $container->setArguments(T006Bare::class, ['host' => 'x']);
 
-    expect(fn () => $container->get(T006Bare::class))
+    expect(fn (): mixed => $container->get(T006Bare::class))
         ->toThrow(ArgumentException::class, 'no constructor');
 });
 

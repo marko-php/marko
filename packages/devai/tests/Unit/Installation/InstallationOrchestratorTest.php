@@ -332,7 +332,7 @@ it('runs docs-fts:build during install when marko/docs-fts is in vendor', functi
 
     $buildCall = array_find(
         $runner->calls,
-        fn ($call) => in_array('docs-fts:build', $call[1], true),
+        fn ($call): bool => in_array('docs-fts:build', $call[1], true),
     );
 
     expect($buildCall)->not->toBeNull()
@@ -456,7 +456,7 @@ it('builds the index for the installed docs driver resolved from the registry', 
 
     $buildCall = array_find(
         $runner->calls,
-        fn ($call) => in_array('docs-vec:build', $call[1], true),
+        fn ($call): bool => in_array('docs-vec:build', $call[1], true),
     );
 
     expect($buildCall)->not->toBeNull()
@@ -514,7 +514,7 @@ it('runs discovery:cache during install', function (): void {
 
     $cacheCall = array_find(
         $runner->calls,
-        fn ($call) => in_array('discovery:cache', $call[1], true),
+        fn ($call): bool => in_array('discovery:cache', $call[1], true),
     );
 
     expect($cacheCall)->not->toBeNull()
@@ -622,7 +622,7 @@ it('targets the project vendor/bin/marko for warm-up commands', function (): voi
 
     $warmUpCalls = array_filter(
         $runner->calls,
-        fn ($call) => in_array($call[1][0] ?? null, ['discovery:cache', 'indexer:rebuild'], true),
+        fn ($call): bool => in_array($call[1][0] ?? null, ['discovery:cache', 'indexer:rebuild'], true),
     );
 
     expect($warmUpCalls)->not->toBeEmpty();
@@ -664,7 +664,7 @@ it('runs indexer:rebuild during install', function (): void {
 
     $rebuildCall = array_find(
         $runner->calls,
-        fn ($call) => in_array('indexer:rebuild', $call[1], true),
+        fn ($call): bool => in_array('indexer:rebuild', $call[1], true),
     );
 
     expect($rebuildCall)->not->toBeNull()

@@ -123,7 +123,7 @@ describe('MySqlConnection exception translation', function (): void {
 
         expect(fn () => $connection->execute('INSERT INTO users (email) VALUES (?)', [["\xB1\x31"]]))
             ->toThrow(ConnectionException::class)
-            ->and(fn () => $unreachable->query('SELECT 1'))->toThrow(ConnectionException::class)
+            ->and(fn (): array => $unreachable->query('SELECT 1'))->toThrow(ConnectionException::class)
             ->and($translator->exception)->toBeNull();
     });
 

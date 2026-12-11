@@ -336,7 +336,7 @@ it('inserts multiple entities in a single multi-row INSERT statement', function 
 
     $repository->insertBatch([$user1, $user2, $user3]);
 
-    $insertStatements = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'], 'INSERT')));
+    $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStatements)->toHaveCount(1)
         ->and($insertStatements[0]['sql'])->toContain('INSERT INTO "batch_users"')
         ->and(substr_count($insertStatements[0]['sql'], '(?, ?)') >= 3)->toBeTrue();
@@ -364,7 +364,7 @@ it('fires Creating event for each entity before insert', function (): void {
 
     $repository->insertBatch([$user1, $user2]);
 
-    $creatingEvents = array_values(array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreating));
+    $creatingEvents = array_values(array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreating));
     expect($creatingEvents)->toHaveCount(2)
         ->and($creatingEvents[0]->entity)->toBe($user1)
         ->and($creatingEvents[1]->entity)->toBe($user2);
@@ -392,15 +392,15 @@ it('fires Created event for each entity after insert', function (): void {
 
     $repository->insertBatch([$user1, $user2]);
 
-    $createdEvents = array_values(array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreated));
+    $createdEvents = array_values(array_filter($dispatcher->dispatched, fn ($e): bool => $e instanceof EntityCreated));
     expect($createdEvents)->toHaveCount(2)
         ->and($createdEvents[0]->entity)->toBe($user1)
         ->and($createdEvents[1]->entity)->toBe($user2);
 
     // Verify Creating fires before Created (Creating indices 0,1 precede Created indices 2,3)
     $allEvents = $dispatcher->dispatched;
-    $creatingIdx = array_keys(array_filter($allEvents, fn ($e) => $e instanceof EntityCreating));
-    $createdIdx = array_keys(array_filter($allEvents, fn ($e) => $e instanceof EntityCreated));
+    $creatingIdx = array_keys(array_filter($allEvents, fn ($e): bool => $e instanceof EntityCreating));
+    $createdIdx = array_keys(array_filter($allEvents, fn ($e): bool => $e instanceof EntityCreated));
     expect(max($creatingIdx) < min($createdIdx))->toBeTrue();
 });
 
@@ -459,7 +459,7 @@ it(
         $repository->insertBatch($users);
 
         // Under contiguous-block assumption: IDs are 5, 6, 7, from a single INSERT statement
-        $insertStmts = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'], 'INSERT')));
+        $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
         expect($users[0]->id)->toBe(5)
             ->and($users[1]->id)->toBe(6)
             ->and($users[2]->id)->toBe(7)
@@ -572,7 +572,7 @@ it('does NOT persist relationships of batch-inserted entities', function (): voi
     $repository->insertBatch([$entity1, $entity2]);
 
     // Only one INSERT statement should exist (for batch_with_tags), not for batch_users
-    $insertStmts = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'], 'INSERT')));
+    $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStmts)->toHaveCount(1)
         ->and($insertStmts[0]['sql'])->toContain('batch_with_tags')
         ->and($insertStmts[0]['sql'])->not->toContain('batch_users');
@@ -593,7 +593,7 @@ it('handles string primary keys in the batch correctly', function (): void {
 
     $repository->insertBatch([$item1, $item2]);
 
-    $insertStmts = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'], 'INSERT')));
+    $insertStmts = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'], 'INSERT')));
     expect($insertStmts)->toHaveCount(1)
         ->and($insertStmts[0]['sql'])->toContain('INSERT INTO "batch_string_pk"')
         ->and($insertStmts[0]['bindings'])->toContain('uuid-aaa')
@@ -884,7 +884,7 @@ it(
 
         $repository->insertBatch([$user1, $user2]);
 
-        $insertStatements = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'] ?? '', 'INSERT')));
+        $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'] ?? '', 'INSERT')));
         expect($insertStatements)->not->toBeEmpty();
         $insertSql = $insertStatements[0]['sql'];
         expect($insertSql)
@@ -910,7 +910,7 @@ it(
 
         $repository->insertBatch([$user1, $user2]);
 
-        $insertStatements = array_values(array_filter($sqlLog, fn ($e) => str_contains($e['sql'] ?? '', 'INSERT')));
+        $insertStatements = array_values(array_filter($sqlLog, fn ($e): bool => str_contains($e['sql'] ?? '', 'INSERT')));
         expect($insertStatements)->not->toBeEmpty();
         $insertSql = $insertStatements[0]['sql'];
         expect($insertSql)
@@ -998,7 +998,7 @@ it(
         // Verify the INSERT used RETURNING (pgsql path) and was a query() call
         $insertCalls = array_values(array_filter(
             $sqlLog,
-            fn ($e) => isset($e['sql'])
+            fn ($e): bool => isset($e['sql'])
                 && str_contains($e['sql'], 'INSERT')
                 && str_contains($e['sql'], 'RETURNING'),
         ));
@@ -1311,7 +1311,7 @@ it('steps MySQL batch ids by auto_increment_increment', function (): void {
 
     $repository->insertBatch($users);
 
-    expect(array_map(fn (BatchUser $u) => $u->id, $users))->toBe([10, 12, 14]);
+    expect(array_map(fn (BatchUser $u): ?int => $u->id, $users))->toBe([10, 12, 14]);
 });
 
 it('reads auto_increment_increment inside the batch transaction on the same connection', function (): void {
@@ -1321,7 +1321,7 @@ it('reads auto_increment_increment inside the batch transaction on the same conn
 
     $repository->insertBatch(makeBatchUsers(2));
 
-    $queries = array_values(array_filter($log, fn (array $e) => $e['type'] === 'query'));
+    $queries = array_values(array_filter($log, fn (array $e): bool => $e['type'] === 'query'));
 
     expect($queries)->toHaveCount(1)
         ->and($queries[0]['sql'])->toContain('@@auto_increment_increment')
@@ -1381,7 +1381,7 @@ it('keeps explicit auto-increment keys set on every entity in the batch', functi
 
     $repository->insertBatch($users);
 
-    expect(array_map(fn (BatchUser $u) => $u->id, $users))->toBe([10, 50, 30])
+    expect(array_map(fn (BatchUser $u): ?int => $u->id, $users))->toBe([10, 50, 30])
         ->and(array_column($log, 'type'))->toBe(['execute']);
 });
 

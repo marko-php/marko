@@ -382,7 +382,7 @@ PHP;
 
         $migrator = new Migrator($connection, $repository, $this->paths);
 
-        expect(fn () => $migrator->migrate())
+        expect(fn (): array => $migrator->migrate())
             ->toThrow(MigrationException::class, '2024_01_01_000001_failing');
     });
 

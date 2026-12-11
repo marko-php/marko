@@ -45,7 +45,7 @@ describe('HttpException', function (): void {
     });
 
     it('rejects status codes outside the 4xx and 5xx range', function (): void {
-        expect(fn () => new HttpException(302))
+        expect(fn (): HttpException => new HttpException(302))
             ->toThrow(
                 InvalidArgumentException::class,
                 'HttpException status code must be between 400 and 599, got 302',

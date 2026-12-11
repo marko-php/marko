@@ -90,7 +90,7 @@ describe('MySQL module.php bindings', function (): void {
         try {
             // This should throw ConfigurationException when DatabaseConfig is instantiated
             $paths = new ProjectPaths($tempDir);
-            expect(fn () => new DatabaseConfig($paths))
+            expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class, 'Database configuration file not found');
         } finally {
             // Cleanup

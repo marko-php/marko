@@ -26,7 +26,7 @@ class FakeEventDispatcher implements EventDispatcherInterface
         return array_values(
             array_filter(
                 $this->dispatched,
-                fn (Event $event) => $event instanceof $eventClass,
+                fn (Event $event): bool => $event instanceof $eventClass,
             ),
         );
     }

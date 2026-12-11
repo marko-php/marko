@@ -228,7 +228,7 @@ describe('Message', function (): void {
     });
 
     it('rejects a carriage return or line feed in a custom header name', function (string $name): void {
-        expect(fn () => Message::create()->header($name, 'value'))
+        expect(fn (): Message => Message::create()->header($name, 'value'))
             ->toThrow(MessageException::class);
     })->with([
         'carriage return in name' => ["X-Bad\rHeader"],
@@ -236,7 +236,7 @@ describe('Message', function (): void {
     ]);
 
     it('rejects a carriage return or line feed in a custom header value', function (string $value): void {
-        expect(fn () => Message::create()->header('X-Custom', $value))
+        expect(fn (): Message => Message::create()->header('X-Custom', $value))
             ->toThrow(MessageException::class);
     })->with([
         'carriage return in value' => ["bad\rvalue"],

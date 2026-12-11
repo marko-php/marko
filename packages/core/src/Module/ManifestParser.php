@@ -242,7 +242,7 @@ class ManifestParser
     ): array {
         return array_filter(
             $require,
-            fn (string $package) => $package !== 'php'
+            fn (string $package): bool => $package !== 'php'
                 && $package !== 'php-64bit'
                 && !str_starts_with($package, 'ext-')
                 && !str_starts_with($package, 'lib-'),

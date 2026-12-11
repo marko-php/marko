@@ -41,19 +41,31 @@ class LspServer
 
     private function registerHandlers(): void
     {
-        $this->protocol->registerMethod('initialize', fn (array $params) => $this->initialize($params));
-        $this->protocol->registerMethod('initialized', fn (array $params) => null);
-        $this->protocol->registerMethod('shutdown', fn (array $params) => $this->shutdown());
-        $this->protocol->registerMethod('textDocument/didOpen', fn (array $params) => $this->didOpen($params));
-        $this->protocol->registerMethod('textDocument/didChange', fn (array $params) => $this->didChange($params));
-        $this->protocol->registerMethod('textDocument/didClose', fn (array $params) => $this->didClose($params));
-        $this->protocol->registerMethod('textDocument/completion', fn (array $params) => $this->completion($params));
-        $this->protocol->registerMethod('textDocument/definition', fn (array $params) => $this->definition($params));
-        $this->protocol->registerMethod('textDocument/hover', fn (array $params) => $this->hover($params));
-        $this->protocol->registerMethod('textDocument/diagnostic', fn (array $params) => $this->diagnostic($params));
+        $this->protocol->registerMethod('initialize', fn (array $params): array => $this->initialize($params));
+        $this->protocol->registerMethod('initialized', fn (array $params): null => null);
+        $this->protocol->registerMethod('shutdown', fn (array $params): null => $this->shutdown());
+        $this->protocol->registerMethod('textDocument/didOpen', fn (array $params): null => $this->didOpen($params));
+        $this->protocol->registerMethod(
+            'textDocument/didChange',
+            fn (array $params): null => $this->didChange($params),
+        );
+        $this->protocol->registerMethod('textDocument/didClose', fn (array $params): null => $this->didClose($params));
+        $this->protocol->registerMethod(
+            'textDocument/completion',
+            fn (array $params): array => $this->completion($params),
+        );
+        $this->protocol->registerMethod(
+            'textDocument/definition',
+            fn (array $params): ?array => $this->definition($params),
+        );
+        $this->protocol->registerMethod('textDocument/hover', fn (array $params): ?array => $this->hover($params));
+        $this->protocol->registerMethod(
+            'textDocument/diagnostic',
+            fn (array $params): array => $this->diagnostic($params),
+        );
         $this->protocol->registerMethod(
             'textDocument/codeLens',
-            fn (array $params) => $this->codeLensRequest($params),
+            fn (array $params): array => $this->codeLensRequest($params),
         );
     }
 

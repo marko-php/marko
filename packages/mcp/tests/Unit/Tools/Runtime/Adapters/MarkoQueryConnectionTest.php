@@ -48,7 +48,7 @@ it('wraps a SQLite read in PRAGMA query_only and a rolled-back transaction', fun
 it('rolls back even when the read throws', function (): void {
     $connection = new RecordingConnection('mysql', queryFailure: new RuntimeException('read-only transaction'));
 
-    expect(fn () => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
+    expect(fn (): array => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
         ->toThrow(RuntimeException::class, 'read-only transaction')
         ->and($connection->statements)->toBe([
             'execute: START TRANSACTION READ ONLY',
@@ -60,7 +60,7 @@ it('rolls back even when the read throws', function (): void {
 it('refuses to run a read on a driver it cannot make read-only', function (): void {
     $connection = new RecordingConnection('oracle');
 
-    expect(fn () => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
+    expect(fn (): array => (new MarkoQueryConnection($connection))->readOnlyQuery('SELECT 1'))
         ->toThrow(McpException::class, "driver 'oracle'")
         ->and($connection->statements)->toBe([]);
 });

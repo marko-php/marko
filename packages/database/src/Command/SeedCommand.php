@@ -60,7 +60,7 @@ readonly class SeedCommand implements CommandInterface
         }
 
         // Sort definitions by order
-        usort($definitions, fn ($a, $b) => $a->order <=> $b->order);
+        usort($definitions, fn ($a, $b): int => $a->order <=> $b->order);
 
         // Check for --class option
         $specificClass = $this->parseClassOption($input);

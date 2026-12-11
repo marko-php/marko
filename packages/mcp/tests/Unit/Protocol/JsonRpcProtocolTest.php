@@ -11,7 +11,7 @@ beforeEach(function (): void {
 });
 
 it('parses JSON-RPC 2.0 requests from input stream', function (): void {
-    $this->protocol->registerMethod('ping', fn (array $params) => ['pong' => true]);
+    $this->protocol->registerMethod('ping', fn (array $params): array => ['pong' => true]);
 
     fwrite($this->in, json_encode(['jsonrpc' => '2.0', 'method' => 'ping', 'params' => [], 'id' => 1]) . "\n");
     rewind($this->in);
@@ -25,7 +25,7 @@ it('parses JSON-RPC 2.0 requests from input stream', function (): void {
 });
 
 it('invokes the registered handler for a known method', function (): void {
-    $this->protocol->registerMethod('echo', fn (array $params) => $params);
+    $this->protocol->registerMethod('echo', fn (array $params): array => $params);
 
     $request = json_encode(['jsonrpc' => '2.0', 'method' => 'echo', 'params' => ['hello' => 'world'], 'id' => 1]);
     $this->protocol->handleMessage($request);
@@ -77,7 +77,7 @@ it('supports notifications (no id, no response)', function (): void {
 });
 
 it('serializes results back to output stream as JSON-RPC responses', function (): void {
-    $this->protocol->registerMethod('add', fn (array $params) => ['sum' => $params['a'] + $params['b']]);
+    $this->protocol->registerMethod('add', fn (array $params): array => ['sum' => $params['a'] + $params['b']]);
 
     $request = json_encode(['jsonrpc' => '2.0', 'method' => 'add', 'params' => ['a' => 3, 'b' => 4], 'id' => 99]);
     $this->protocol->handleMessage($request);
@@ -94,7 +94,7 @@ it('serializes results back to output stream as JSON-RPC responses', function ()
 
 it('frames messages correctly per MCP transport spec', function (): void {
     // MCP spec: newline-delimited JSON — one complete JSON object per line, no Content-Length header
-    $this->protocol->registerMethod('greet', fn (array $params) => ['greeting' => 'hello']);
+    $this->protocol->registerMethod('greet', fn (array $params): array => ['greeting' => 'hello']);
 
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'greet', 'params' => [], 'id' => 1]));
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'greet', 'params' => [], 'id' => 2]));

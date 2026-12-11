@@ -34,7 +34,7 @@ class NotIn implements RuleInterface
         if (is_numeric($value)) {
             return !array_any(
                 $this->values,
-                fn (mixed $disallowed) => is_numeric($disallowed)
+                fn (mixed $disallowed): bool => is_numeric($disallowed)
                     && (float) $disallowed === (float) $value,
             );
         }
@@ -47,7 +47,7 @@ class NotIn implements RuleInterface
         mixed $value,
     ): string {
         $disallowed = implode(', ', array_map(
-            static fn ($v) => is_string($v) ? "'$v'" : (string) $v,
+            static fn ($v): string => is_string($v) ? "'$v'" : (string) $v,
             $this->values,
         ));
 

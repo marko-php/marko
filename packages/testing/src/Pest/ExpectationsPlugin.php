@@ -162,7 +162,7 @@ class ExpectationsPlugin implements Bootable
 
             $matches = array_filter(
                 $fake->pushed,
-                fn (array $entry) => $entry['job'] instanceof $jobClass,
+                fn (array $entry): bool => $entry['job'] instanceof $jobClass,
             );
 
             $hasPushed = count($matches) > 0;
@@ -227,7 +227,7 @@ class ExpectationsPlugin implements Bootable
 
             $found = array_any(
                 $fake->entries,
-                fn (array $entry) => $entry['message'] === $message
+                fn (array $entry): bool => $entry['message'] === $message
                     && (
                         $level === null
                         || $entry['level'] === $level

@@ -133,7 +133,13 @@ describe('MySqlQueryBuilder whereExists', function (): void {
 
         (new MySqlQueryBuilder($connection))
             ->table('users')
-            ->whereExists(fn (QueryBuilderInterface $q) => $q->table('posts')->where('published', '=', true))
+            ->whereExists(
+                fn (QueryBuilderInterface $q): QueryBuilderInterface => $q->table('posts')->where(
+                    'published',
+                    '=',
+                    true,
+                ),
+            )
             ->get();
 
         expect($connection->lastQuerySql)
@@ -147,7 +153,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
         (new MySqlQueryBuilder($connection))
             ->table('users')
             ->whereRaw('LOWER(email) = ?', ['raw'])
-            ->whereExists(fn (QueryBuilderInterface $q) => $q->table('posts', 'p')
+            ->whereExists(fn (QueryBuilderInterface $q): QueryBuilderInterface => $q->table('posts', 'p')
                 ->whereColumn('p.user_id', '=', 'users.id')
                 ->where('p.title', '=', 'sub'))
             ->where('active', '=', 'outer')
@@ -165,11 +171,13 @@ describe('MySqlQueryBuilder whereExists', function (): void {
 
         (new MySqlQueryBuilder($connection))
             ->table('users')
-            ->whereExists(fn (QueryBuilderInterface $posts) => $posts->table('posts', 'p')
+            ->whereExists(fn (QueryBuilderInterface $posts): QueryBuilderInterface => $posts->table('posts', 'p')
                 ->where('p.title', '=', 'one')
-                ->whereExists(fn (QueryBuilderInterface $comments) => $comments->table('comments', 'c')
-                    ->whereColumn('c.post_id', '=', 'p.id')
-                    ->where('c.body', '=', 'two')))
+                ->whereExists(
+                    fn (QueryBuilderInterface $comments): QueryBuilderInterface => $comments->table('comments', 'c')
+                        ->whereColumn('c.post_id', '=', 'p.id')
+                        ->where('c.body', '=', 'two'),
+                ))
             ->get();
 
         expect($connection->lastQuerySql)->toBe(
@@ -180,7 +188,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
 
     it('honors whereExists in aggregates and DELETE', function (): void {
         $connection = new RecordingTransactionalConnection();
-        $exists = fn (QueryBuilderInterface $q) => $q->table('posts', 'p')
+        $exists = fn (QueryBuilderInterface $q): QueryBuilderInterface => $q->table('posts', 'p')
             ->whereColumn('p.user_id', '=', 'users.id')
             ->where('p.flagged', '=', true);
 

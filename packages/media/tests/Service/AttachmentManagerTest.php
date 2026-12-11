@@ -51,7 +51,7 @@ function makeAttachmentRepository(): MediaAttachmentRepositoryInterface
         ): void {
             $this->attachments = array_values(array_filter(
                 $this->attachments,
-                fn ($a) => !($a['mediaId'] === $mediaId
+                fn ($a): bool => !($a['mediaId'] === $mediaId
                     && $a['attachableType'] === $attachableType
                     && $a['attachableId'] === $attachableId),
             ));
@@ -65,7 +65,7 @@ function makeAttachmentRepository(): MediaAttachmentRepositoryInterface
                 fn ($a) => $a['mediaId'],
                 array_filter(
                     $this->attachments,
-                    fn ($a) => $a['attachableType'] === $attachableType
+                    fn ($a): bool => $a['attachableType'] === $attachableType
                         && $a['attachableId'] === $attachableId,
                 ),
             ));
@@ -120,7 +120,7 @@ function makeMediaRepository(
         ): array {
             return array_values(array_filter(
                 array_map(fn (int $id) => $this->storage[$id] ?? null, $ids),
-                fn ($m) => $m !== null,
+                fn ($m): bool => $m !== null,
             ));
         }
     };
@@ -181,7 +181,7 @@ function makeTrackingMediaRepository(
 
             return array_values(array_filter(
                 array_map(fn (int $id) => $this->storage[$id] ?? null, $ids),
-                fn ($m) => $m !== null,
+                fn ($m): bool => $m !== null,
             ));
         }
     };

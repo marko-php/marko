@@ -41,7 +41,7 @@ readonly class SeederRunner
         $this->assertEnvironmentAllows($force);
 
         // Sort by order
-        usort($definitions, fn (SeederDefinition $a, SeederDefinition $b) => $a->order <=> $b->order);
+        usort($definitions, fn (SeederDefinition $a, SeederDefinition $b): int => $a->order <=> $b->order);
 
         foreach ($definitions as $definition) {
             $seeder = $this->seeders[$definition->seederClass] ?? null;

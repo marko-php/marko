@@ -35,7 +35,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'reconnects and reruns a query once when the connection is lost outside a transaction and never retries an ordinary query error',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
 
             $rows = $connection->query('SELECT 1 AS n');
@@ -46,7 +46,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
                 ->and($connection->pdos[1]->prepareCalls)->toBe(1);
 
             $ordinary = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::syntaxError()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::syntaxError()],
             ]);
 
             $thrown = null;
@@ -68,7 +68,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'reconnects and reruns execute and prepare once when the connection is lost outside a transaction',
         function (): void {
             $scripts = [
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ];
 
             $executing = makeLossyPgSqlConnection($scripts);
@@ -90,8 +90,8 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'gives up after the retried statement loses the connection again, leaving the connection ready to reconnect',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
 
             $thrown = null;
@@ -114,7 +114,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'throws LostConnectionException and keeps the transaction level when a statement loses the connection inside a transaction, then refuses further statements and lastInsertId without reconnecting',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
             $connection->beginTransaction();
 
@@ -152,7 +152,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'drops the dead connection when a prepared statement loses it so the next transaction reconnects',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->executeFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->executeFailures = [LossyPdo::lostConnection()],
             ]);
             $statement = $connection->prepare('SELECT 1 AS n');
 
@@ -187,7 +187,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'refuses commits and savepoints on a lost transaction without reconnecting',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
             $connection->beginTransaction();
             $connection->beginTransaction();
@@ -210,7 +210,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'marks the transaction lost and closes the level without touching the dead connection when COMMIT or SAVEPOINT loses it',
         function (): void {
             $committing = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->commitFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->commitFailures = [LossyPdo::lostConnection()],
             ]);
             $committing->beginTransaction();
 
@@ -223,7 +223,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
                 ->and($committing->pdos)->toHaveCount(2);
 
             $savepointing = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->execFailures = ['SAVEPOINT' => LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->execFailures = ['SAVEPOINT' => LossyPdo::lostConnection()],
             ]);
             $savepointing->beginTransaction();
 
@@ -239,7 +239,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'rolls back a lost level without reconnecting or sending sql, runs its after rollback callbacks and reconnects on the next statement',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
             $rolledBack = [];
             $connection->beginTransaction();
@@ -264,8 +264,8 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'closes the level quietly and marks the outer levels lost when ROLLBACK itself loses the connection',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->execFailures = ['ROLLBACK' => LossyPdo::lostConnection()],
-                fn (LossyPdo $pdo) => $pdo->rollbackFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->execFailures = ['ROLLBACK' => LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->rollbackFailures = [LossyPdo::lostConnection()],
             ]);
             $rolledBack = [];
             $connection->beginTransaction();
@@ -297,7 +297,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'reconnects when beginning an outermost transaction on a lost connection',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->beginFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->beginFailures = [LossyPdo::lostConnection()],
             ]);
 
             $connection->beginTransaction();
@@ -318,7 +318,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'surfaces LostConnectionException from transaction() when the callback swallows a lost connection and continues',
         function (): void {
             $scripts = [
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ];
             $swallowing = makeLossyPgSqlConnection($scripts);
 
@@ -349,7 +349,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'resets a connection whose server is gone without throwing and reconnects on the next statement',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->rollbackFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->rollbackFailures = [LossyPdo::lostConnection()],
             ]);
             $connection->beginTransaction();
 
@@ -367,7 +367,7 @@ describe('PgSqlConnection lost connection recovery', function (): void {
         'rethrows a translated query error from reset when the rollback fails for another reason',
         function (): void {
             $connection = makeLossyPgSqlConnection([
-                fn (LossyPdo $pdo) => $pdo->rollbackFailures = [LossyPdo::syntaxError()],
+                fn (LossyPdo $pdo): array => $pdo->rollbackFailures = [LossyPdo::syntaxError()],
             ]);
             $connection->beginTransaction();
 

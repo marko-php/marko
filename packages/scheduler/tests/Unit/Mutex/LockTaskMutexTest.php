@@ -108,7 +108,7 @@ it('prevents overlap across two runner instances', function (): void {
 });
 
 it('throws when built without a resolvable lock factory', function (): void {
-    expect(fn () => new LockTaskMutex(new DistributedLockResolver(new Container())))
+    expect(fn (): LockTaskMutex => new LockTaskMutex(new DistributedLockResolver(new Container())))
         ->toThrow(
             SchedulerException::class,
             'LockTaskMutex is bound to TaskMutexInterface, but no cache lock store can be resolved.',
@@ -116,7 +116,7 @@ it('throws when built without a resolvable lock factory', function (): void {
 });
 
 it('throws when built on a lock store that is not distributed', function (LockScope $scope): void {
-    expect(fn () => new LockTaskMutex(
+    expect(fn (): LockTaskMutex => new LockTaskMutex(
         SchedulerFactory::lockResolver(new SharedLockStore($this->clock, $scope), $this->clock),
     ))->toThrow(SchedulerException::class, "only excludes callers within one $scope->value");
 })->with([

@@ -107,6 +107,6 @@ describe('MySqlServer', function (): void {
     it('throws when the server reports no version', function (): void {
         $server = new MySqlServer(new RecordingTransactionalConnection(serverVersion: ''));
 
-        expect(fn () => $server->isMariaDb())->toThrow(ServerVersionException::class);
+        expect(fn (): bool => $server->isMariaDb())->toThrow(ServerVersionException::class);
     });
 });

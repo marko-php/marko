@@ -31,7 +31,7 @@ describe('FakeHttpClient', function (): void {
         $http = new FakeHttpClient();
         $http->stub('https://api.example.com/orders', new HttpResponse(200, ''));
 
-        expect(fn () => $http->get('https://api.example.com/orders/1'))
+        expect(fn (): HttpResponse => $http->get('https://api.example.com/orders/1'))
             ->toThrow(AssertionFailedException::class);
     });
 
@@ -64,7 +64,9 @@ describe('FakeHttpClient', function (): void {
         expect($first->statusCode())->toBe(201)
             ->and($first->body())->toBe('first')
             ->and($second->body())->toBe('second')
-            ->and(fn () => $http->get('https://c.example.com'))->toThrow(AssertionFailedException::class);
+            ->and(fn (): HttpResponse => $http->get('https://c.example.com'))->toThrow(
+                AssertionFailedException::class,
+            );
     });
 
     it('exposes repeated headers of a stubbed response through headerValues', function (): void {
@@ -95,7 +97,7 @@ describe('FakeHttpClient', function (): void {
     it('throws AssertionFailedException for an unmatched request by default', function (): void {
         $http = new FakeHttpClient();
 
-        expect(fn () => $http->get('https://api.example.com/unknown'))
+        expect(fn (): HttpResponse => $http->get('https://api.example.com/unknown'))
             ->toThrow(AssertionFailedException::class, 'Unexpected HTTP request: GET https://api.example.com/unknown');
     });
 
@@ -114,7 +116,7 @@ describe('FakeHttpClient', function (): void {
         $http = new FakeHttpClient();
         $http->stub('https://api.example.com/*', new ConnectionException('timeout'));
 
-        expect(fn () => $http->get('https://api.example.com/slow'))
+        expect(fn (): HttpResponse => $http->get('https://api.example.com/slow'))
             ->toThrow(ConnectionException::class, 'timeout');
 
         $http->assertSentCount(1);
@@ -141,7 +143,9 @@ describe('FakeHttpClient', function (): void {
 
             expect($notFound->isClientError())->toBeTrue()
                 ->and($serverError->isServerError())->toBeTrue()
-                ->and(fn () => $http->get('https://api.example.com/fail'))->toThrow(HttpException::class);
+                ->and(fn (): HttpResponse => $http->get('https://api.example.com/fail'))->toThrow(
+                    HttpException::class,
+                );
         },
     );
 
@@ -149,11 +153,11 @@ describe('FakeHttpClient', function (): void {
         $http = new FakeHttpClient();
         $http->preventStrayRequests(false);
 
-        expect(fn () => $http->post('https://api.example.com', ['form_param' => []]))
+        expect(fn (): HttpResponse => $http->post('https://api.example.com', ['form_param' => []]))
             ->toThrow(InvalidRequestOptionException::class, 'form_param')
-            ->and(fn () => $http->post('https://api.example.com', ['json' => [], 'body' => '']))
+            ->and(fn (): HttpResponse => $http->post('https://api.example.com', ['json' => [], 'body' => '']))
             ->toThrow(InvalidRequestOptionException::class)
-            ->and(fn () => $http->get('https://api.example.com', ['guzzle' => []]))
+            ->and(fn (): HttpResponse => $http->get('https://api.example.com', ['guzzle' => []]))
             ->toThrow(InvalidRequestOptionException::class, 'guzzle');
 
         $http->assertNothingSent();
@@ -181,10 +185,10 @@ describe('FakeHttpClient', function (): void {
         $http->post('https://api.example.com/orders', ['json' => ['id' => 1]]);
 
         $http->assertSent();
-        $http->assertSent(fn (RecordedRequest $r) => $r->method === 'POST'
+        $http->assertSent(fn (RecordedRequest $r): bool => $r->method === 'POST'
             && $r->json()['id'] === 1);
         $http->assertSentCount(1);
-        $http->assertNotSent(fn (RecordedRequest $r) => str_contains($r->url, '/fail'));
+        $http->assertNotSent(fn (RecordedRequest $r): bool => str_contains($r->url, '/fail'));
 
         expect($http->requests)->toHaveCount(1);
     });
@@ -197,7 +201,7 @@ describe('FakeHttpClient', function (): void {
         $http->preventStrayRequests(false);
         $http->get('https://api.example.com');
 
-        expect(fn () => $http->assertSent(fn (RecordedRequest $r) => $r->method === 'POST'))
+        expect(fn () => $http->assertSent(fn (RecordedRequest $r): bool => $r->method === 'POST'))
             ->toThrow(AssertionFailedException::class);
     });
 
@@ -213,7 +217,7 @@ describe('FakeHttpClient', function (): void {
         $http->preventStrayRequests(false);
         $http->get('https://api.example.com/fail');
 
-        expect(fn () => $http->assertNotSent(fn (RecordedRequest $r) => str_contains($r->url, '/fail')))
+        expect(fn () => $http->assertNotSent(fn (RecordedRequest $r): bool => str_contains($r->url, '/fail')))
             ->toThrow(AssertionFailedException::class);
     });
 
@@ -234,7 +238,7 @@ describe('FakeHttpClient', function (): void {
         $http->clear();
 
         $http->assertNothingSent();
-        expect(fn () => $http->get('https://api.example.com'))->toThrow(AssertionFailedException::class);
+        expect(fn (): HttpResponse => $http->get('https://api.example.com'))->toThrow(AssertionFailedException::class);
     });
 
     it('throws ResponseTooLargeException when a stubbed body exceeds max_response_bytes', function (): void {

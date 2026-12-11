@@ -259,7 +259,7 @@ class NotAPlugin
 it('throws PluginException when Plugin attribute missing target', function (): void {
     $discovery = new PluginDiscovery();
 
-    expect(fn () => $discovery->parsePluginClass(NotAPlugin::class))
+    expect(fn (): PluginDefinition => $discovery->parsePluginClass(NotAPlugin::class))
         ->toThrow(PluginException::class);
 });
 
@@ -439,7 +439,7 @@ class DuplicateBeforePlugin
 it('throws PluginException when two before methods in same class target the same method', function (): void {
     $discovery = new PluginDiscovery();
 
-    expect(fn () => $discovery->parsePluginClass(DuplicateBeforePlugin::class))
+    expect(fn (): PluginDefinition => $discovery->parsePluginClass(DuplicateBeforePlugin::class))
         ->toThrow(PluginException::class);
 });
 
@@ -463,7 +463,7 @@ class DuplicateAfterPlugin
 it('throws PluginException when two after methods in same class target the same method', function (): void {
     $discovery = new PluginDiscovery();
 
-    expect(fn () => $discovery->parsePluginClass(DuplicateAfterPlugin::class))
+    expect(fn (): PluginDefinition => $discovery->parsePluginClass(DuplicateAfterPlugin::class))
         ->toThrow(PluginException::class);
 });
 

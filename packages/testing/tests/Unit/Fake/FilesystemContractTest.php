@@ -8,12 +8,14 @@ declare(strict_types=1);
  * stream and directory-listing behaviour.
  */
 
+use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 use Marko\Filesystem\Values\DirectoryEntry;
+use Marko\Filesystem\Values\FileInfo;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
@@ -139,17 +141,22 @@ it('throws FileNotFoundException for a missing file', function (
 ): void {
     expect(fn () => $operation($filesystem))->toThrow(FileNotFoundException::class);
 })->with('filesystems')->with([
-    'read' => fn (FilesystemInterface $filesystem) => $filesystem->read('missing.txt'),
+    'read' => fn (FilesystemInterface $filesystem): string => $filesystem->read('missing.txt'),
     'readStream' => fn (FilesystemInterface $filesystem) => $filesystem->readStream('missing.txt'),
-    'info' => fn (FilesystemInterface $filesystem) => $filesystem->info('missing.txt'),
-    'size' => fn (FilesystemInterface $filesystem) => $filesystem->size('missing.txt'),
-    'lastModified' => fn (FilesystemInterface $filesystem) => $filesystem->lastModified('missing.txt'),
-    'mimeType' => fn (FilesystemInterface $filesystem) => $filesystem->mimeType('missing.txt'),
-    'copy' => fn (FilesystemInterface $filesystem) => $filesystem->copy('missing.txt', 'copy.txt'),
-    'move' => fn (FilesystemInterface $filesystem) => $filesystem->move('missing.txt', 'moved.txt'),
-    'setVisibility' => fn (FilesystemInterface $filesystem) => $filesystem->setVisibility('missing.txt', 'public'),
-    'visibility' => fn (FilesystemInterface $filesystem) => $filesystem->visibility('missing.txt'),
-    'listDirectory' => fn (FilesystemInterface $filesystem) => $filesystem->listDirectory('missing'),
+    'info' => fn (FilesystemInterface $filesystem): FileInfo => $filesystem->info('missing.txt'),
+    'size' => fn (FilesystemInterface $filesystem): int => $filesystem->size('missing.txt'),
+    'lastModified' => fn (FilesystemInterface $filesystem): int => $filesystem->lastModified('missing.txt'),
+    'mimeType' => fn (FilesystemInterface $filesystem): string => $filesystem->mimeType('missing.txt'),
+    'copy' => fn (FilesystemInterface $filesystem): bool => $filesystem->copy('missing.txt', 'copy.txt'),
+    'move' => fn (FilesystemInterface $filesystem): bool => $filesystem->move('missing.txt', 'moved.txt'),
+    'setVisibility' => fn (FilesystemInterface $filesystem): bool => $filesystem->setVisibility(
+        'missing.txt',
+        'public',
+    ),
+    'visibility' => fn (FilesystemInterface $filesystem): string => $filesystem->visibility('missing.txt'),
+    'listDirectory' => fn (FilesystemInterface $filesystem): DirectoryListingInterface => $filesystem->listDirectory(
+        'missing',
+    ),
 ]);
 
 it('rejects path traversal', function (
@@ -159,24 +166,26 @@ it('rejects path traversal', function (
     expect(fn () => $operation($filesystem))
         ->toThrow(PathException::class, 'Path traversal attempt detected');
 })->with('filesystems')->with([
-    'read' => fn (FilesystemInterface $filesystem) => $filesystem->read('../secret.txt'),
-    'write' => fn (FilesystemInterface $filesystem) => $filesystem->write('docs/../../secret.txt', 'x'),
-    'exists' => fn (FilesystemInterface $filesystem) => $filesystem->exists('..'),
-    'delete' => fn (FilesystemInterface $filesystem) => $filesystem->delete('../secret.txt'),
-    'copy destination' => fn (FilesystemInterface $filesystem) => $filesystem->copy('a.txt', '../b.txt'),
-    'listDirectory' => fn (FilesystemInterface $filesystem) => $filesystem->listDirectory('../'),
-    'deleteDirectory' => fn (FilesystemInterface $filesystem) => $filesystem->deleteDirectory('docs/../..'),
+    'read' => fn (FilesystemInterface $filesystem): string => $filesystem->read('../secret.txt'),
+    'write' => fn (FilesystemInterface $filesystem): bool => $filesystem->write('docs/../../secret.txt', 'x'),
+    'exists' => fn (FilesystemInterface $filesystem): bool => $filesystem->exists('..'),
+    'delete' => fn (FilesystemInterface $filesystem): bool => $filesystem->delete('../secret.txt'),
+    'copy destination' => fn (FilesystemInterface $filesystem): bool => $filesystem->copy('a.txt', '../b.txt'),
+    'listDirectory' => fn (FilesystemInterface $filesystem): DirectoryListingInterface => $filesystem->listDirectory(
+        '../',
+    ),
+    'deleteDirectory' => fn (FilesystemInterface $filesystem): bool => $filesystem->deleteDirectory('docs/../..'),
 ]);
 
 it('rejects a path containing a NUL byte', function (FilesystemInterface $filesystem): void {
-    expect(fn () => $filesystem->write("docs/file\0.txt", 'x'))
+    expect(fn (): bool => $filesystem->write("docs/file\0.txt", 'x'))
         ->toThrow(PathException::class, 'Invalid path');
 })->with('filesystems');
 
 it('refuses to delete the disk root', function (FilesystemInterface $filesystem, string $root): void {
     $filesystem->write('keep.txt', 'still here');
 
-    expect(fn () => $filesystem->deleteDirectory($root))
+    expect(fn (): bool => $filesystem->deleteDirectory($root))
         ->toThrow(PathException::class, 'Refusing to delete the disk root')
         ->and($filesystem->read('keep.txt'))->toBe('still here');
 })->with('filesystems')->with(['', '/', '.', './']);
@@ -327,7 +336,7 @@ it('lists the disk root', function (FilesystemInterface $filesystem): void {
 it('refuses to list a file as a directory', function (FilesystemInterface $filesystem): void {
     $filesystem->write('a.txt', 'a');
 
-    expect(fn () => $filesystem->listDirectory('a.txt'))
+    expect(fn (): DirectoryListingInterface => $filesystem->listDirectory('a.txt'))
         ->toThrow(FilesystemException::class, 'Path is not a directory');
 })->with('filesystems');
 

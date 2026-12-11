@@ -23,7 +23,7 @@ function makeFakeIndexCacheForPlugins(
             string $targetClass,
         ): array {
             return array_values(
-                array_filter($this->plugs, fn (PluginEntry $p) => $p->target === $targetClass),
+                array_filter($this->plugs, fn (PluginEntry $p): bool => $p->target === $targetClass),
             );
         }
     };

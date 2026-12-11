@@ -31,15 +31,15 @@ describe('TestDatabase', function (): void {
     });
 
     it('throws a clear exception when no database driver is installed', function (): void {
-        withAppEnv('testing', fn () => TestDatabase::boot(httpAppPath()));
+        withAppEnv('testing', fn (): TestDatabase => TestDatabase::boot(httpAppPath()));
     })->throws(DatabaseTestException::class, 'No database driver is installed');
 
     it('refuses to run in the production environment', function (): void {
-        withAppEnv('production', fn () => TestDatabase::boot(databaseAppPath()));
+        withAppEnv('production', fn (): TestDatabase => TestDatabase::boot(databaseAppPath()));
     })->throws(DatabaseTestException::class, "Refusing to run database tests in the 'production' environment");
 
     it('treats an unset APP_ENV as production', function (): void {
-        withAppEnv(null, fn () => TestDatabase::boot(databaseAppPath()));
+        withAppEnv(null, fn (): TestDatabase => TestDatabase::boot(databaseAppPath()));
     })->throws(DatabaseTestException::class, 'production');
 
     it('refuses production before touching the database', function (): void {
@@ -56,7 +56,7 @@ describe('TestDatabase', function (): void {
     });
 
     it('migrates on the first boot and reuses the booted application for the same base path', function (): void {
-        [$first, $second] = withAppEnv('testing', fn () => [
+        [$first, $second] = withAppEnv('testing', fn (): array => [
             TestDatabase::boot(databaseAppPath()),
             TestDatabase::boot(databaseAppPath() . '/../database-app'),
         ]);
@@ -75,15 +75,15 @@ describe('TestDatabase', function (): void {
     });
 
     it('checks the environment again when the booted application is reused', function (): void {
-        withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath()));
+        withAppEnv('testing', fn (): TestDatabase => TestDatabase::boot(databaseAppPath()));
 
-        withAppEnv('production', fn () => TestDatabase::boot(databaseAppPath()));
+        withAppEnv('production', fn (): TestDatabase => TestDatabase::boot(databaseAppPath()));
     })->throws(DatabaseTestException::class, 'production');
 
     it('throws when the same base path is booted with a different fresh value', function (): void {
-        withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath()));
+        withAppEnv('testing', fn (): TestDatabase => TestDatabase::boot(databaseAppPath()));
 
-        withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath(), fresh: true));
+        withAppEnv('testing', fn (): TestDatabase => TestDatabase::boot(databaseAppPath(), fresh: true));
     })->throws(DatabaseTestException::class, 'fresh: true');
 
     it('allows destructive operations in the testing environments', function (string $environment): void {
@@ -120,7 +120,12 @@ describe('TestDatabase', function (): void {
         RecordingConnection::$allStatements = [];
 
         try {
-            expect(fn () => withAppEnv('staging', fn () => TestDatabase::boot(databaseAppPath(), fresh: true)))
+            expect(
+                fn () => withAppEnv(
+                    'staging',
+                    fn (): TestDatabase => TestDatabase::boot(databaseAppPath(), fresh: true),
+                ),
+            )
                 ->toThrow(
                     DatabaseTestException::class,
                     "Refusing to rebuild the database (fresh: true) in the 'staging' environment",

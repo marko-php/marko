@@ -35,7 +35,7 @@ it('throws when handlers is not configured', function (): void {
         'log.handler_map' => ['file' => RecordingHandler::class],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -48,7 +48,7 @@ it('throws listing the installed handlers when the handler list is empty', funct
         ],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(InvalidLogConfigException::class, "'log.handlers' is empty");
 
     try {
@@ -67,7 +67,7 @@ it('throws listing the installed handlers for an unknown handler name', function
         ],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(InvalidLogConfigException::class, "Unknown log handler 'syslog'");
 
     try {
@@ -83,7 +83,7 @@ it('throws when a handler name is listed twice', function (): void {
         'log.handler_map' => ['file' => RecordingHandler::class],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(InvalidLogConfigException::class, "Log handler 'file' is listed more than once");
 });
 
@@ -93,7 +93,7 @@ it('throws when a handlers entry is not a non-empty string', function (): void {
         'log.handler_map' => ['file' => RecordingHandler::class],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(InvalidLogConfigException::class);
 });
 
@@ -102,7 +102,7 @@ it('throws NoDriverException when no handler package is installed', function ():
         'log.handlers' => ['file'],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(NoDriverException::class);
 });
 
@@ -112,7 +112,7 @@ it('throws when a handler map entry is not a LogHandlerInterface class', functio
         'log.handler_map' => ['file' => stdClass::class],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->handlers())
+    expect(fn (): array => $config->handlers())
         ->toThrow(InvalidLogConfigException::class, "Log handler 'file' maps to stdClass");
 });
 
@@ -127,7 +127,7 @@ it('reads formatter from config without fallback', function (): void {
 it('throws when formatter is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->formatter())
+    expect(fn (): string => $config->formatter())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -155,7 +155,7 @@ it('refuses a log path inside the public directory', function (): void {
         new ProjectPaths('/srv/app'),
     );
 
-    expect(fn () => $config->path())
+    expect(fn (): string => $config->path())
         ->toThrow(InsecureLogPathException::class);
 });
 
@@ -165,7 +165,7 @@ it('refuses the public directory itself as the log path', function (): void {
         new ProjectPaths('/srv/app'),
     );
 
-    expect(fn () => $config->path())
+    expect(fn (): string => $config->path())
         ->toThrow(InsecureLogPathException::class);
 });
 
@@ -212,7 +212,7 @@ it('refuses a log path that reaches public through dot and dot-dot segments', fu
         new ProjectPaths('/srv/app'),
     );
 
-    expect(fn () => $config->path())
+    expect(fn (): string => $config->path())
         ->toThrow(InsecureLogPathException::class);
 })->with([
     './public/../public/x',
@@ -225,7 +225,7 @@ it('refuses an absolute log path under the project public directory', function (
         new ProjectPaths('/srv/app'),
     );
 
-    expect(fn () => $config->path())
+    expect(fn (): string => $config->path())
         ->toThrow(InsecureLogPathException::class);
 });
 
@@ -241,7 +241,7 @@ it('accepts a sibling directory whose name starts with public', function (): voi
 it('throws when path is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->path())
+    expect(fn (): string => $config->path())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -256,7 +256,7 @@ it('reads level from config without fallback', function (): void {
 it('throws when level is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->level())
+    expect(fn (): LogLevel => $config->level())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -265,7 +265,7 @@ it('throws InvalidLogLevelException for invalid level', function (): void {
         'log.level' => 'invalid',
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->level())
+    expect(fn (): LogLevel => $config->level())
         ->toThrow(InvalidLogLevelException::class);
 });
 
@@ -280,7 +280,7 @@ it('reads channel from config without fallback', function (): void {
 it('throws when channel is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->channel())
+    expect(fn (): string => $config->channel())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -295,7 +295,7 @@ it('reads format from config without fallback', function (): void {
 it('throws when format is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->format())
+    expect(fn (): string => $config->format())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -310,7 +310,7 @@ it('reads date_format from config without fallback', function (): void {
 it('throws when date_format is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->dateFormat())
+    expect(fn (): string => $config->dateFormat())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -325,7 +325,7 @@ it('reads max_files from config without fallback', function (): void {
 it('throws when max_files is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->maxFiles())
+    expect(fn (): int => $config->maxFiles())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -340,7 +340,7 @@ it('reads max_file_size from config without fallback', function (): void {
 it('throws when max_file_size is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->maxFileSize())
+    expect(fn (): int => $config->maxFileSize())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -378,7 +378,7 @@ it('reads redact_keys from config', function (): void {
 it('throws when redact_keys is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->redactKeys())
+    expect(fn (): array => $config->redactKeys())
         ->toThrow(ConfigNotFoundException::class);
 });
 
@@ -387,7 +387,7 @@ it('throws InvalidLogConfigException when a redact_keys entry is not a non-empty
         'log.redact_keys' => ['password', 42],
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->redactKeys())
+    expect(fn (): array => $config->redactKeys())
         ->toThrow(InvalidLogConfigException::class, 'expected a non-empty string, got int');
 });
 
@@ -404,8 +404,8 @@ it('reads file_mode and dir_mode from config', function (): void {
 it('throws when file_mode or dir_mode is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->fileMode())->toThrow(ConfigNotFoundException::class)
-        ->and(fn () => $config->dirMode())->toThrow(ConfigNotFoundException::class);
+    expect(fn (): int => $config->fileMode())->toThrow(ConfigNotFoundException::class)
+        ->and(fn (): int => $config->dirMode())->toThrow(ConfigNotFoundException::class);
 });
 
 it('throws InvalidLogConfigException for a permission mode outside 0 to 0777', function (): void {
@@ -414,8 +414,8 @@ it('throws InvalidLogConfigException for a permission mode outside 0 to 0777', f
         'log.dir_mode' => -1,
     ]), new ProjectPaths('/project'));
 
-    expect(fn () => $config->fileMode())->toThrow(InvalidLogConfigException::class, "'log.file_mode'")
-        ->and(fn () => $config->dirMode())->toThrow(InvalidLogConfigException::class, "'log.dir_mode'");
+    expect(fn (): int => $config->fileMode())->toThrow(InvalidLogConfigException::class, "'log.file_mode'")
+        ->and(fn (): int => $config->dirMode())->toThrow(InvalidLogConfigException::class, "'log.dir_mode'");
 });
 
 it('reads escape_newlines from config', function (): void {
@@ -429,7 +429,7 @@ it('reads escape_newlines from config', function (): void {
 it('throws when escape_newlines is not configured', function (): void {
     $config = new LogConfig(new FakeConfigRepository(), new ProjectPaths('/project'));
 
-    expect(fn () => $config->escapeNewlines())
+    expect(fn (): bool => $config->escapeNewlines())
         ->toThrow(ConfigNotFoundException::class);
 });
 

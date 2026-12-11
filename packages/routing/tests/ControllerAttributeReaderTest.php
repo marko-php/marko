@@ -150,7 +150,7 @@ describe('ControllerAttributeReader', function (): void {
 
     it('throws ReflectionException for an action the controller does not have', function (): void {
         expect(
-            fn () => new ControllerAttributeReader()->first(
+            fn (): ?object => new ControllerAttributeReader()->first(
                 ReaderMethodController::class,
                 'missing',
                 ReaderProbeAttribute::class,

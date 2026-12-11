@@ -438,14 +438,14 @@ describe('route discovery cache', function (): void {
     it('throws malformed when a cached route record is invalid', function (): void {
         $contributor = new RouteCacheContributor(new RouteCollector(new PreferenceRegistry(), new ClassFileParser()));
 
-        expect(fn () => $contributor->hydrate([['method' => 'GET', 'path' => '/']]))
+        expect(fn (): RouteCollection => $contributor->hydrate([['method' => 'GET', 'path' => '/']]))
             ->toThrow(
                 DiscoveryCacheException::class,
                 "Discovery cache section 'routes' is malformed: route 0.controller must be a string",
             )
-            ->and(fn () => $contributor->hydrate(['nope']))
+            ->and(fn (): RouteCollection => $contributor->hydrate(['nope']))
             ->toThrow(DiscoveryCacheException::class, 'route 0 must be an array')
-            ->and(fn () => $contributor->hydrate([[
+            ->and(fn (): RouteCollection => $contributor->hydrate([[
                 'method' => 'GET',
                 'path' => '/',
                 'controller' => 'A',

@@ -108,7 +108,7 @@ it('throws DocsException with context when SQLite file is missing', function ():
     $repo = new MarkdownRepository($this->tempDir . '/docs');
     $search = new FtsSearch($repo, '/nonexistent/path/docs.sqlite');
 
-    expect(fn () => $search->search(new DocsQuery('test')))->toThrow(DocsException::class);
+    expect(fn (): array => $search->search(new DocsQuery('test')))->toThrow(DocsException::class);
 });
 
 it('returns DocsPage via getPage for a valid page id', function (): void {

@@ -110,7 +110,7 @@ class EntityHydrator
                 // Silently skip extenders whose columns are entirely absent from the row
                 $allPresent = array_all(
                     $extenderMetadata->properties,
-                    fn (PropertyMetadata $propMeta) => array_key_exists($propMeta->columnName, $row),
+                    fn (PropertyMetadata $propMeta): bool => array_key_exists($propMeta->columnName, $row),
                 );
 
                 if (!$allPresent) {

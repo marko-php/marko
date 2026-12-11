@@ -43,7 +43,7 @@ it('rejects a PNG whose header declares 40000x40000 before decoding it', functio
     $sourcePath = createPngHeaderDeclaring(40000, 40000);
 
     expect(filesize($sourcePath))->toBeLessThan(100)
-        ->and(fn () => $processor->resize($sourcePath, 100, 100))
+        ->and(fn (): string => $processor->resize($sourcePath, 100, 100))
         ->toThrow(GdProcessingException::class, 'is 40000x40000, which exceeds the GD limit');
 
     unlink($sourcePath);
@@ -53,11 +53,11 @@ it('rejects an oversized source for every operation', function (): void {
     $processor = new GdImageProcessor();
     $sourcePath = createPngHeaderDeclaring(40000, 40000);
 
-    expect(fn () => $processor->crop($sourcePath, 0, 0, 10, 10))
+    expect(fn (): string => $processor->crop($sourcePath, 0, 0, 10, 10))
         ->toThrow(GdProcessingException::class, 'exceeds the GD limit')
-        ->and(fn () => $processor->convert($sourcePath, 'jpeg'))
+        ->and(fn (): string => $processor->convert($sourcePath, 'jpeg'))
         ->toThrow(GdProcessingException::class, 'exceeds the GD limit')
-        ->and(fn () => $processor->thumbnail($sourcePath, 100))
+        ->and(fn (): string => $processor->thumbnail($sourcePath, 100))
         ->toThrow(GdProcessingException::class, 'exceeds the GD limit');
 
     unlink($sourcePath);
@@ -67,7 +67,7 @@ it('rejects a source wider than the max dimension even when under the pixel limi
     $processor = new GdImageProcessor();
     $sourcePath = createPngHeaderDeclaring(20000, 1);
 
-    expect(fn () => $processor->convert($sourcePath, 'jpeg'))
+    expect(fn (): string => $processor->convert($sourcePath, 'jpeg'))
         ->toThrow(GdProcessingException::class, 'is 20000x1, which exceeds the GD limit of 16384 px per side');
 
     unlink($sourcePath);
@@ -77,7 +77,7 @@ it('applies configured limits instead of the defaults', function (): void {
     $processor = new GdImageProcessor(maxPixels: 2_500, maxDimension: 16384);
     $sourcePath = createSolidPng(100, 100);
 
-    expect(fn () => $processor->convert($sourcePath, 'png'))
+    expect(fn (): string => $processor->convert($sourcePath, 'png'))
         ->toThrow(
             GdProcessingException::class,
             'is 100x100, which exceeds the GD limit of 16384 px per side or 2500 total pixels',
@@ -91,7 +91,7 @@ it('throws GdProcessingException for a file that is not an image', function (): 
     $path = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8)) . '.png';
     file_put_contents($path, 'not an image');
 
-    expect(fn () => $processor->convert($path, 'png'))
+    expect(fn (): string => $processor->convert($path, 'png'))
         ->toThrow(GdProcessingException::class, "GD image processing failed during 'load'");
 
     unlink($path);
@@ -101,9 +101,9 @@ it('rejects zero and negative resize dimensions with GdProcessingException', fun
     $processor = new GdImageProcessor();
     $sourcePath = createSolidPng(100, 100);
 
-    expect(fn () => $processor->resize($sourcePath, 0, 50))
+    expect(fn (): string => $processor->resize($sourcePath, 0, 50))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 0x50 for 'resize'")
-        ->and(fn () => $processor->resize($sourcePath, 50, -1, false))
+        ->and(fn (): string => $processor->resize($sourcePath, 50, -1, false))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 50x-1 for 'resize'");
 
     unlink($sourcePath);
@@ -113,9 +113,9 @@ it('rejects resize targets above the configured limits', function (): void {
     $processor = new GdImageProcessor();
     $sourcePath = createSolidPng(100, 100);
 
-    expect(fn () => $processor->resize($sourcePath, 16385, 10, false))
+    expect(fn (): string => $processor->resize($sourcePath, 16385, 10, false))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 16385x10 for 'resize'")
-        ->and(fn () => $processor->resize($sourcePath, 10000, 10000, false))
+        ->and(fn (): string => $processor->resize($sourcePath, 10000, 10000, false))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 10000x10000 for 'resize'");
 
     unlink($sourcePath);
@@ -125,11 +125,11 @@ it('rejects invalid crop dimensions and offsets', function (): void {
     $processor = new GdImageProcessor();
     $sourcePath = createSolidPng(100, 100);
 
-    expect(fn () => $processor->crop($sourcePath, 0, 0, 0, 10))
+    expect(fn (): string => $processor->crop($sourcePath, 0, 0, 0, 10))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 0x10 for 'crop'")
-        ->and(fn () => $processor->crop($sourcePath, 0, 0, 20000, 10))
+        ->and(fn (): string => $processor->crop($sourcePath, 0, 0, 20000, 10))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 20000x10 for 'crop'")
-        ->and(fn () => $processor->crop($sourcePath, -5, 0, 10, 10))
+        ->and(fn (): string => $processor->crop($sourcePath, -5, 0, 10, 10))
         ->toThrow(GdProcessingException::class, 'Invalid crop offset (-5, 0)');
 
     unlink($sourcePath);
@@ -139,7 +139,7 @@ it('rejects a zero thumbnail dimension', function (): void {
     $processor = new GdImageProcessor();
     $sourcePath = createSolidPng(100, 100);
 
-    expect(fn () => $processor->thumbnail($sourcePath, 0))
+    expect(fn (): string => $processor->thumbnail($sourcePath, 0))
         ->toThrow(GdProcessingException::class, "Invalid target dimensions 0x0 for 'thumbnail'");
 
     unlink($sourcePath);
@@ -160,8 +160,8 @@ it('keeps aspect-ratio resize results at least 1px on each side', function (): v
 })->skip(!extension_loaded('gd'), 'GD extension not available');
 
 it('throws GdProcessingException when a limit is not positive', function (): void {
-    expect(fn () => new GdImageProcessor(maxPixels: 0))
+    expect(fn (): GdImageProcessor => new GdImageProcessor(maxPixels: 0))
         ->toThrow(GdProcessingException::class, "Invalid GD image limit 'max_pixels': 0")
-        ->and(fn () => new GdImageProcessor(maxDimension: -1))
+        ->and(fn (): GdImageProcessor => new GdImageProcessor(maxDimension: -1))
         ->toThrow(GdProcessingException::class, "Invalid GD image limit 'max_dimension': -1");
 })->skip(!extension_loaded('gd'), 'GD extension not available');

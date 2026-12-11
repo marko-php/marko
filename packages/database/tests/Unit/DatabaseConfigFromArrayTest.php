@@ -47,7 +47,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     });
 
     it('rejects a non-string entry in migrations.ignore_indexes', function (): void {
-        expect(fn () => DatabaseConfig::fromArray([
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
             'driver' => 'pgsql',
             'host' => 'localhost',
             'port' => 5432,
@@ -59,7 +59,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     });
 
     it('throws ConfigurationException when a required key is missing from the array', function (): void {
-        expect(fn () => DatabaseConfig::fromArray([
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
             'host' => 'localhost',
             'port' => 5432,
             'database' => 'mydb',
@@ -69,7 +69,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     });
 
     it('throws ConfigurationException when ssl_cert is provided without ssl_key', function (): void {
-        expect(fn () => DatabaseConfig::fromArray([
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
             'driver' => 'pgsql',
             'host' => 'localhost',
             'port' => 5432,
@@ -81,7 +81,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     });
 
     it('throws ConfigurationException when ssl_key is provided without ssl_cert', function (): void {
-        expect(fn () => DatabaseConfig::fromArray([
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
             'driver' => 'pgsql',
             'host' => 'localhost',
             'port' => 5432,
@@ -93,7 +93,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     });
 
     it('throws ConfigurationException when a MySQL client certificate is set without ssl_ca', function (): void {
-        expect(fn () => DatabaseConfig::fromArray([
+        expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
             'driver' => 'mysql',
             'host' => 'db.example.com',
             'port' => 3306,
@@ -108,7 +108,7 @@ describe('DatabaseConfig::fromArray()', function (): void {
     it(
         'throws ConfigurationException for a MySQL client certificate without ssl_ca when verify is true',
         function (): void {
-            expect(fn () => DatabaseConfig::fromArray([
+            expect(fn (): DatabaseConfig => DatabaseConfig::fromArray([
                 'driver' => 'mysql',
                 'host' => 'db.example.com',
                 'port' => 3306,

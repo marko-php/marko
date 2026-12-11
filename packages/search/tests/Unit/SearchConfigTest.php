@@ -31,5 +31,5 @@ it('clamps a requested per-page value to between 1 and max_per_page', function (
 it('throws when max_per_page is not configured', function (): void {
     $config = new SearchConfig(new FakeConfigRepository([]));
 
-    expect(fn () => $config->maxPerPage())->toThrow(ConfigNotFoundException::class);
+    expect(fn (): int => $config->maxPerPage())->toThrow(ConfigNotFoundException::class);
 });

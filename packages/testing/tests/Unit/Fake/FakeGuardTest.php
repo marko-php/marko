@@ -162,10 +162,10 @@ it('asserts attempted with callback filter', function (): void {
     $guard->attempt(['email' => 'test@example.com', 'password' => 'secret']);
 
     expect(fn () => $guard->assertAttempted(
-        fn (array $credentials) => $credentials['email'] === 'test@example.com',
+        fn (array $credentials): bool => $credentials['email'] === 'test@example.com',
     ))->not->toThrow(AssertionFailedException::class)
         ->and(fn () => $guard->assertAttempted(
-            fn (array $credentials) => $credentials['email'] === 'other@example.com',
+            fn (array $credentials): bool => $credentials['email'] === 'other@example.com',
         ))->toThrow(AssertionFailedException::class);
 });
 

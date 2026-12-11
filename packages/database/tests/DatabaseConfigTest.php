@@ -132,9 +132,9 @@ PHP;
 
         try {
             $paths = new ProjectPaths($tempDir);
-            expect(fn () => new DatabaseConfig($paths))
+            expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class)
-                ->and(fn () => new DatabaseConfig($paths))
+                ->and(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class, 'not found');
         } finally {
             rmdir($tempDir);
@@ -301,9 +301,9 @@ PHP;
 
         try {
             $paths = new ProjectPaths($tempDir);
-            expect(fn () => new DatabaseConfig($paths))
+            expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class)
-                ->and(fn () => new DatabaseConfig($paths))
+                ->and(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class, 'ssl_key');
         } finally {
             unlink($configDir . '/database.php');
@@ -334,9 +334,9 @@ PHP;
 
         try {
             $paths = new ProjectPaths($tempDir);
-            expect(fn () => new DatabaseConfig($paths))
+            expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class)
-                ->and(fn () => new DatabaseConfig($paths))
+                ->and(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class, 'ssl_cert');
         } finally {
             unlink($configDir . '/database.php');
@@ -363,9 +363,9 @@ PHP;
 
         try {
             $paths = new ProjectPaths($tempDir);
-            expect(fn () => new DatabaseConfig($paths))
+            expect(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class)
-                ->and(fn () => new DatabaseConfig($paths))
+                ->and(fn (): DatabaseConfig => new DatabaseConfig($paths))
                 ->toThrow(ConfigurationException::class, 'driver');
         } finally {
             unlink($configDir . '/database.php');

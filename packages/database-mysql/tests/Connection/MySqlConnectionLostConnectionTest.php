@@ -35,7 +35,7 @@ describe('MySqlConnection lost connection recovery', function (): void {
         'reconnects and reruns a query once when the connection is lost outside a transaction and never retries an ordinary query error',
         function (): void {
             $connection = makeLossyMySqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
 
             $rows = $connection->query('SELECT 1 AS one');
@@ -46,7 +46,7 @@ describe('MySqlConnection lost connection recovery', function (): void {
                 ->and($connection->pdos[1]->prepareCalls)->toBe(1);
 
             $ordinary = makeLossyMySqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::syntaxError()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::syntaxError()],
             ]);
 
             $thrown = null;
@@ -68,7 +68,7 @@ describe('MySqlConnection lost connection recovery', function (): void {
         'reconnects and reruns execute and prepare once when the connection is lost outside a transaction',
         function (): void {
             $connection = makeLossyMySqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
 
             $affected = $connection->execute('INSERT INTO items (name) VALUES (?)', ['a']);
@@ -91,8 +91,8 @@ describe('MySqlConnection lost connection recovery', function (): void {
         'gives up after the retried statement loses the connection again, leaving the connection ready to reconnect',
         function (): void {
             $connection = makeLossyMySqlConnection([
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
-                fn (LossyPdo $pdo) => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->prepareFailures = [LossyPdo::lostConnection()],
             ]);
 
             $thrown = null;
@@ -305,7 +305,7 @@ describe('MySqlConnection lost connection recovery', function (): void {
         'reconnects when beginning an outermost transaction on a lost connection',
         function (): void {
             $connection = makeLossyMySqlConnection([
-                fn (LossyPdo $pdo) => $pdo->beginFailures = [LossyPdo::lostConnection()],
+                fn (LossyPdo $pdo): array => $pdo->beginFailures = [LossyPdo::lostConnection()],
             ]);
 
             $connection->beginTransaction();

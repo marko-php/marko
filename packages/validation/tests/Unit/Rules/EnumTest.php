@@ -6,6 +6,7 @@ use Marko\Validation\Rules\Enum;
 use Marko\Validation\Tests\Support\Enums\Priority;
 use Marko\Validation\Tests\Support\Enums\Status;
 use Marko\Validation\Tests\Support\Enums\Suit;
+use Marko\Validation\Validation\ValidationErrors;
 use Marko\Validation\Validation\Validator;
 
 it('passes a backing value or a case of a string-backed enum', function (): void {
@@ -79,6 +80,6 @@ it('works as an object rule in the validator and has no string form', function (
         ->and(
             $validator->passes(['status' => 'nope'], ['status' => ['required', Enum::of(Status::class)]]),
         )->toBeFalse()
-        ->and(fn () => $validator->validate([], ['status' => 'enum:' . Status::class]))
+        ->and(fn (): ValidationErrors => $validator->validate([], ['status' => 'enum:' . Status::class]))
         ->toThrow(InvalidArgumentException::class, 'The enum rule has no string form: use Enum::of(YourEnum::class)');
 });

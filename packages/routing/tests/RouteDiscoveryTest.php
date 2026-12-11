@@ -131,7 +131,7 @@ it('combines class-level middleware with method-level middleware', function () {
 
     $withMiddlewareRoute = array_values(array_filter(
         $routes,
-        fn ($r) => $r->action === 'withMiddleware',
+        fn ($r): bool => $r->action === 'withMiddleware',
     ))[0];
 
     expect($withMiddlewareRoute->middleware)->toContain('ClassMiddleware')
@@ -145,7 +145,7 @@ it('applies class middleware before method middleware', function () {
 
     $withMiddlewareRoute = array_values(array_filter(
         $routes,
-        fn ($r) => $r->action === 'withMiddleware',
+        fn ($r): bool => $r->action === 'withMiddleware',
     ))[0];
 
     expect($withMiddlewareRoute->middleware)->toBe(['ClassMiddleware', 'MethodMiddleware']);
@@ -185,7 +185,7 @@ it('includes middleware from route attribute inline parameter', function () {
 
     $inlineRoute = array_values(array_filter(
         $routes,
-        fn ($r) => $r->action === 'inlineOnly',
+        fn ($r): bool => $r->action === 'inlineOnly',
     ))[0];
 
     expect($inlineRoute->middleware)->toContain('ClassMiddleware')
@@ -199,7 +199,7 @@ it('orders class middleware before inline before method middleware', function ()
 
     $combinedRoute = array_values(array_filter(
         $routes,
-        fn ($r) => $r->action === 'combinedAll',
+        fn ($r): bool => $r->action === 'combinedAll',
     ))[0];
 
     expect($combinedRoute->middleware)->toBe(['ClassMiddleware', 'InlineMiddleware', 'MethodMiddleware']);

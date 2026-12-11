@@ -322,7 +322,7 @@ test('it pushes job to RabbitMQ queue and returns a pushed PushResult with the j
         ->and($id)->toBeString()
         ->and($id)->toMatch('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/');
 
-    $publishCalls = array_filter($channel->calls, fn (array $call) => $call['method'] === 'basic_publish');
+    $publishCalls = array_filter($channel->calls, fn (array $call): bool => $call['method'] === 'basic_publish');
     expect($publishCalls)->toHaveCount(1);
 });
 
@@ -357,7 +357,7 @@ test('it publishes serialized job payload as message body', function (): void {
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1);
@@ -388,7 +388,7 @@ test('it stores job ID in message header', function (): void {
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     /** @var AMQPMessage $msg */
@@ -456,7 +456,7 @@ test('it tracks delivery tag for popped job', function (): void {
 
     $ackCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_ack',
+        fn (array $call): bool => $call['method'] === 'basic_ack',
     ));
 
     expect($ackCalls)->toHaveCount(1)
@@ -505,7 +505,7 @@ test('it deletes job by acknowledging delivery tag', function (): void {
 
     $ackCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_ack',
+        fn (array $call): bool => $call['method'] === 'basic_ack',
     ));
 
     expect($ackCalls)->toHaveCount(1)
@@ -527,7 +527,7 @@ test('it returns false when deleting unknown job ID', function (): void {
 
     $ackCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_ack',
+        fn (array $call): bool => $call['method'] === 'basic_ack',
     );
 
     expect($ackCalls)->toBeEmpty();
@@ -551,15 +551,15 @@ test('it declares exchange and queue on first operation', function (): void {
 
     $exchangeDeclareCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'exchange_declare',
+        fn (array $call): bool => $call['method'] === 'exchange_declare',
     );
     $queueDeclareCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare',
+        fn (array $call): bool => $call['method'] === 'queue_declare',
     );
     $queueBindCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_bind',
+        fn (array $call): bool => $call['method'] === 'queue_bind',
     );
 
     expect($exchangeDeclareCalls)->toHaveCount(1)
@@ -571,11 +571,11 @@ test('it declares exchange and queue on first operation', function (): void {
 
     $exchangeDeclareCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'exchange_declare',
+        fn (array $call): bool => $call['method'] === 'exchange_declare',
     );
     $queueDeclareCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare',
+        fn (array $call): bool => $call['method'] === 'queue_declare',
     );
 
     expect($exchangeDeclareCalls)->toHaveCount(1)
@@ -597,7 +597,7 @@ test('it uses configured exchange type for declaration', function (): void {
 
     $exchangeDeclareCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'exchange_declare',
+        fn (array $call): bool => $call['method'] === 'exchange_declare',
     ));
 
     expect($exchangeDeclareCalls)->toHaveCount(1)
@@ -622,7 +622,7 @@ test('it queues delayed job with TTL expiration header', function (): void {
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1);
@@ -657,7 +657,7 @@ test('it declares delay queue with dead letter exchange configuration', function
     // Find the delay queue declaration (not the main queue declaration)
     $queueDeclareCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare'
+        fn (array $call): bool => $call['method'] === 'queue_declare'
             && $call['queue'] === 'default_delay',
     ));
 
@@ -676,7 +676,7 @@ test('it declares delay queue with dead letter exchange configuration', function
     // Verify message was published to delay queue, not the main exchange
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1)
@@ -704,7 +704,7 @@ test('it returns job ID for delayed job', function (): void {
     // Verify the message header also has the job ID
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     /** @var AMQPMessage $msg */
@@ -743,7 +743,7 @@ test('it releases job back to queue immediately when no delay', function (): voi
     // Should ack the original delivery (not nack-requeue) and republish with incremented attempts
     $ackCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_ack',
+        fn (array $call): bool => $call['method'] === 'basic_ack',
     ));
 
     expect($ackCalls)->toHaveCount(1)
@@ -751,7 +751,7 @@ test('it releases job back to queue immediately when no delay', function (): voi
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1)
@@ -788,7 +788,7 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     // Should ack the original delivery (not nack) and republish with incremented attempts
     $ackCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_ack',
+        fn (array $call): bool => $call['method'] === 'basic_ack',
     ));
 
     expect($ackCalls)->toHaveCount(1)
@@ -797,7 +797,7 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     // Should declare the delay queue with DLX config
     $delayQueueCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare'
+        fn (array $call): bool => $call['method'] === 'queue_declare'
             && $call['queue'] === 'default_delay',
     ));
 
@@ -813,7 +813,7 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     // Should publish to delay queue with TTL
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish'
+        fn (array $call): bool => $call['method'] === 'basic_publish'
             && $call['routing_key'] === 'default_delay',
     ));
 
@@ -847,7 +847,7 @@ test('it returns false when releasing unknown job ID', function (): void {
 
     $nackCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_nack',
+        fn (array $call): bool => $call['method'] === 'basic_nack',
     );
 
     expect($nackCalls)->toBeEmpty();
@@ -868,7 +868,7 @@ test('it returns queue size via passive declare', function (): void {
 
     $passiveCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare'
+        fn (array $call): bool => $call['method'] === 'queue_declare'
             && $call['passive'] === true,
     ));
 
@@ -905,7 +905,7 @@ test('it clears all messages from queue via purge', function (): void {
 
     $purgeCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_purge',
+        fn (array $call): bool => $call['method'] === 'queue_purge',
     ));
 
     expect($purgeCalls)->toHaveCount(1)
@@ -1257,7 +1257,7 @@ test(
         // The publish call should contain an incremented attempts count
         $publishCalls = array_values(array_filter(
             $channel->calls,
-            fn (array $call) => $call['method'] === 'basic_publish',
+            fn (array $call): bool => $call['method'] === 'basic_publish',
         ));
 
         expect($publishCalls)->toHaveCount(1);
@@ -1305,7 +1305,7 @@ test(
             // Get the republished job to use in next iteration
             $publishCalls = array_values(array_filter(
                 $channel->calls,
-                fn (array $call) => $call['method'] === 'basic_publish',
+                fn (array $call): bool => $call['method'] === 'basic_publish',
             ));
 
             /** @var AMQPMessage $msg */
@@ -1347,7 +1347,7 @@ test('it releases a job back to its originating queue, not the hardcoded default
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1)
@@ -1382,7 +1382,7 @@ test('it derives the delay queue name from the originating queue when releasing 
 
     $delayQueueDeclareCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare'
+        fn (array $call): bool => $call['method'] === 'queue_declare'
             && str_ends_with($call['queue'], '_delay'),
     ));
 
@@ -1391,7 +1391,7 @@ test('it derives the delay queue name from the originating queue when releasing 
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1)
@@ -1416,7 +1416,7 @@ test('it declares each distinct queue (a second queue name triggers its own queu
 
     $queueDeclareCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'queue_declare'
+        fn (array $call): bool => $call['method'] === 'queue_declare'
             && !($call['passive'] ?? false),
     ));
 
@@ -1428,7 +1428,7 @@ test('it declares each distinct queue (a second queue name triggers its own queu
     // Exchange should only be declared once even for two queues
     $exchangeDeclareCalls = array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'exchange_declare',
+        fn (array $call): bool => $call['method'] === 'exchange_declare',
     );
 
     expect($exchangeDeclareCalls)->toHaveCount(1);
@@ -1459,7 +1459,7 @@ test('it preserves the job id when republishing a released job', function (): vo
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
-        fn (array $call) => $call['method'] === 'basic_publish',
+        fn (array $call): bool => $call['method'] === 'basic_publish',
     ));
 
     expect($publishCalls)->toHaveCount(1);

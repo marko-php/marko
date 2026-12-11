@@ -19,7 +19,7 @@ describe('Address', function (): void {
     });
 
     it('throws MessageException for invalid email', function (): void {
-        expect(fn () => new Address('not-an-email'))
+        expect(fn (): Address => new Address('not-an-email'))
             ->toThrow(MessageException::class, "Invalid email address: 'not-an-email'");
     });
 
@@ -42,7 +42,7 @@ describe('Address', function (): void {
     });
 
     it('rejects various invalid email formats', function (string $invalidEmail): void {
-        expect(fn () => new Address($invalidEmail))
+        expect(fn (): Address => new Address($invalidEmail))
             ->toThrow(MessageException::class);
     })->with([
         'missing at symbol' => ['not-an-email'],
@@ -58,12 +58,12 @@ describe('Address', function (): void {
     ]);
 
     it('rejects a carriage return in the Address display name', function (): void {
-        expect(fn () => new Address('user@example.com', "John\rDoe"))
+        expect(fn (): Address => new Address('user@example.com', "John\rDoe"))
             ->toThrow(MessageException::class);
     });
 
     it('rejects a line feed in the Address display name', function (): void {
-        expect(fn () => new Address('user@example.com', "John\nDoe"))
+        expect(fn (): Address => new Address('user@example.com', "John\nDoe"))
             ->toThrow(MessageException::class);
     });
 

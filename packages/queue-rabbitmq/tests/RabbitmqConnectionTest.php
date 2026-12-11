@@ -116,7 +116,7 @@ describe('RabbitmqConnection', function (): void {
     });
 
     it('refuses the default guest/guest credentials for a non-loopback host', function (string $host): void {
-        expect(fn () => new RabbitmqConnection(host: $host))
+        expect(fn (): RabbitmqConnection => new RabbitmqConnection(host: $host))
             ->toThrow(RabbitmqException::class, "Refusing to connect to RabbitMQ at '$host'");
     })->with(['rabbitmq.example.com', 'rabbitmq', '10.0.0.5', '2001:db8::1', '127.example.com']);
 

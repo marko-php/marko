@@ -34,7 +34,7 @@ it('throws InvalidAdminConfigException when route prefix does not start with sla
         'admin.route_prefix' => 'admin',
     ]));
 
-    expect(fn () => $config->getRoutePrefix())
+    expect(fn (): string => $config->getRoutePrefix())
         ->toThrow(InvalidAdminConfigException::class, "must start with '/'");
 });
 

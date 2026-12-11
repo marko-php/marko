@@ -32,7 +32,7 @@ class EventDispatcher implements EventDispatcherInterface
         $observers = $this->registry->getObserversFor($eventClass);
 
         // Sort by priority (higher first)
-        usort($observers, fn (ObserverDefinition $a, ObserverDefinition $b) => $b->priority <=> $a->priority);
+        usort($observers, fn (ObserverDefinition $a, ObserverDefinition $b): int => $b->priority <=> $a->priority);
 
         foreach ($observers as $definition) {
             if ($event->propagationStopped) {

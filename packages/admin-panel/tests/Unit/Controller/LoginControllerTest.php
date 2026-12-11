@@ -217,7 +217,7 @@ it('relies on the global CsrfMiddleware from marko/security for the logout route
 it('rejects a POST to the admin login route when no CSRF token is supplied', function (): void {
     $request = new Request(server: ['REQUEST_METHOD' => 'POST']);
 
-    loginCsrfMiddleware()->handle($request, fn (Request $r) => new Response('OK', 200));
+    loginCsrfMiddleware()->handle($request, fn (Request $r): Response => new Response('OK', 200));
 })->throws(CsrfTokenMismatchException::class);
 
 it('rejects a POST to the admin login route when the CSRF token is invalid', function (): void {
@@ -226,7 +226,7 @@ it('rejects a POST to the admin login route when the CSRF token is invalid', fun
         post: ['_token' => 'wrong-token'],
     );
 
-    loginCsrfMiddleware()->handle($request, fn (Request $r) => new Response('OK', 200));
+    loginCsrfMiddleware()->handle($request, fn (Request $r): Response => new Response('OK', 200));
 })->throws(CsrfTokenMismatchException::class);
 
 it('allows a POST to the admin login route when a valid CSRF token is supplied', function (): void {
@@ -235,7 +235,7 @@ it('allows a POST to the admin login route when a valid CSRF token is supplied',
         post: ['_token' => 'test-csrf-token'],
     );
 
-    $response = loginCsrfMiddleware()->handle($request, fn (Request $r) => new Response('OK', 200));
+    $response = loginCsrfMiddleware()->handle($request, fn (Request $r): Response => new Response('OK', 200));
 
     expect($response->statusCode())->toBe(200);
 });

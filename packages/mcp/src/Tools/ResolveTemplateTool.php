@@ -49,7 +49,7 @@ readonly class ResolveTemplateTool implements ToolHandlerInterface
             }
         }
 
-        $available = array_filter($this->index->getTemplates(), fn ($t) => $t->moduleName === $module);
+        $available = array_filter($this->index->getTemplates(), fn ($t): bool => $t->moduleName === $module);
         $names = array_map(fn ($t) => $t->templateName, $available);
 
         return [

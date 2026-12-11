@@ -26,7 +26,7 @@ describe('WebhookAttempt', function (): void {
         // Check properties exist with #[Column] attributes
         $columnProps = array_filter(
             $ref->getProperties(),
-            fn (ReflectionProperty $p) => !empty($p->getAttributes(Column::class)),
+            fn (ReflectionProperty $p): bool => !empty($p->getAttributes(Column::class)),
         );
 
         $columnNames = array_map(

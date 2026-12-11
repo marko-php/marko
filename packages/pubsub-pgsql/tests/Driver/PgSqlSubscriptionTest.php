@@ -163,6 +163,6 @@ it('does not block pgsql delivery on the first listener', function (): void {
         }
     }
 
-    $channels = array_map(fn (Message $m) => $m->channel, $messages);
+    $channels = array_map(fn (Message $m): string => $m->channel, $messages);
     expect($channels)->toContain('second');
 });

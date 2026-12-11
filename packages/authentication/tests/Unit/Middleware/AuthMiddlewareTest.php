@@ -71,7 +71,7 @@ test('it allows authenticated users through', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => $expectedResponse,
+        fn (Request $r): Response => $expectedResponse,
     );
 
     expect($response)->toBe($expectedResponse)
@@ -106,9 +106,9 @@ test('it throws 401 instead of redirecting for a stateless guard', function (): 
         redirectTo: '/login',
     );
 
-    expect(fn () => $middleware->handle(
+    expect(fn (): Response => $middleware->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     ))->toThrow(HttpException::class, 'Unauthorized.');
 });
 
@@ -121,7 +121,7 @@ test("it sends the stateless guard's challenge in the WWW-Authenticate header", 
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -140,7 +140,7 @@ test('it throws 401 instead of redirecting when the request wants JSON', functio
     try {
         $middleware->handle(
             new Request(server: ['HTTP_ACCEPT' => 'application/json']),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -158,7 +158,7 @@ test('it still redirects a guest on a stateful guard for an HTML request', funct
 
     $response = $middleware->handle(
         new Request(server: ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -173,7 +173,7 @@ test('it lets an authenticated request through a stateless guard', function (): 
 
     $response = new AuthMiddleware(auth: $authManager, guard: 'api')->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     );
 
     expect($response->statusCode())->toBe(200);
@@ -189,7 +189,7 @@ test('it throws a 401 HttpException when unauthenticated and redirectTo is null'
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -213,7 +213,7 @@ test('it renders the 401 as JSON or HTML through the pipeline for session and to
     $response = new MiddlewarePipeline($container)->process(
         [AuthMiddleware::class],
         new Request(server: ['HTTP_ACCEPT' => $accept]),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     );
 
     expect($response->statusCode())->toBe(401)
@@ -240,7 +240,7 @@ test('it redirects for web guard when unauthenticated', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -284,9 +284,9 @@ test('it supports specifying guard via parameter', function (): void {
     );
 
     // The user is authenticated on the web guard only, so the API guard rejects the request
-    expect(fn () => $middleware->handle(
+    expect(fn (): Response => $middleware->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
     ))->toThrow(HttpException::class);
 });
 
@@ -304,7 +304,7 @@ test('it uses default guard when not specified', function (): void {
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => $expectedResponse,
+        fn (Request $r): Response => $expectedResponse,
     );
 
     // User is authenticated on default guard, so request passes through
@@ -321,7 +321,7 @@ test('it throws an UnauthenticatedException carrying the challenge for a statele
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
         );
         $this->fail('Expected UnauthenticatedException');
     } catch (UnauthenticatedException $exception) {
@@ -339,7 +339,7 @@ test('it throws an UnauthenticatedException with no challenge for JSON on a stat
     try {
         $middleware->handle(
             new Request(server: ['HTTP_ACCEPT' => 'application/json']),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r): Response => new Response(body: 'success', statusCode: 200),
         );
         $this->fail('Expected UnauthenticatedException');
     } catch (UnauthenticatedException $exception) {

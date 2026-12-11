@@ -87,7 +87,7 @@ class FakeLogger implements LoggerInterface
     ): array {
         return array_values(array_filter(
             $this->entries,
-            fn (array $entry) => $entry['level'] === $level,
+            fn (array $entry): bool => $entry['level'] === $level,
         ));
     }
 
@@ -100,7 +100,7 @@ class FakeLogger implements LoggerInterface
     ): void {
         $found = array_any(
             $this->entries,
-            fn (array $entry) => $entry['message'] === $message
+            fn (array $entry): bool => $entry['message'] === $message
                 && (
                     $level === null
                     || $entry['level'] === $level

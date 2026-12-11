@@ -105,7 +105,7 @@ describe('PgSqlIntrospector expression default matching', function (): void {
             );
 
             expect(
-                fn () => new PgSqlIntrospector($connection)
+                fn (): bool => new PgSqlIntrospector($connection)
                     ->matchesStoredDefault('events', 'expires_at', new Expression("now() + intervall '1 day'")),
             )->toThrow(
                 MigrationException::class,
@@ -131,7 +131,7 @@ describe('PgSqlIntrospector expression default matching', function (): void {
         );
 
         expect(
-            fn () => new PgSqlIntrospector($connection)
+            fn (): bool => new PgSqlIntrospector($connection)
                 ->matchesStoredDefault('events', 'expires_at', new Expression("now() + interval '1 day'")),
         )->toThrow(ConnectionException::class);
     });

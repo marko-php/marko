@@ -343,7 +343,7 @@ function makeRepository(): MediaRepositoryInterface
         ): array {
             return array_values(array_filter(
                 array_map(fn (int $id) => $this->saved[$id] ?? null, $ids),
-                fn ($m) => $m !== null,
+                fn ($m): bool => $m !== null,
             ));
         }
     };
@@ -363,7 +363,7 @@ it('validates file size against configured maximum and throws UploadException', 
         uploadedFileChecker: makeUploadedFileChecker(),
     );
 
-    expect(fn () => $manager->upload($file))
+    expect(fn (): Media => $manager->upload($file))
         ->toThrow(UploadException::class);
 });
 
@@ -388,7 +388,7 @@ it('validates MIME type against configured whitelist and throws UploadException'
         uploadedFileChecker: makeUploadedFileChecker(),
     );
 
-    expect(fn () => $manager->upload($file))
+    expect(fn (): Media => $manager->upload($file))
         ->toThrow(UploadException::class);
 });
 
@@ -406,7 +406,7 @@ it('validates file extension against configured whitelist and throws UploadExcep
         uploadedFileChecker: makeUploadedFileChecker(),
     );
 
-    expect(fn () => $manager->upload($file))
+    expect(fn (): Media => $manager->upload($file))
         ->toThrow(UploadException::class);
 });
 
@@ -562,7 +562,7 @@ it('rejects an upload loudly when the content-derived MIME type is not in the al
         uploadedFileChecker: makeUploadedFileChecker(),
     );
 
-    expect(fn () => $manager->upload($file))
+    expect(fn (): Media => $manager->upload($file))
         ->toThrow(UploadException::class, 'image/jpeg');
 
     @unlink($tmpPath);
@@ -593,7 +593,7 @@ it(
             uploadedFileChecker: makeUploadedFileChecker(),
         );
 
-        expect(fn () => $manager->upload($file))
+        expect(fn (): Media => $manager->upload($file))
             ->toThrow(UploadException::class, 'png');
 
         @unlink($tmpPath);
@@ -717,7 +717,7 @@ it('rejects a tmpPath the uploaded file checker does not trust before storing an
         uploadedFileChecker: makeUploadedFileChecker(trusted: false),
     );
 
-    expect(fn () => $manager->upload(makeUploadedFile(tmpPath: $tmpPath)))
+    expect(fn (): Media => $manager->upload(makeUploadedFile(tmpPath: $tmpPath)))
         ->toThrow(UploadException::class, 'not received through PHP upload handling')
         ->and($filesystem->written)->toBeEmpty()
         ->and($repository->saved)->toBeEmpty();

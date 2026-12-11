@@ -166,13 +166,13 @@ describe('AdvancedErrorHandler', function (): void {
 
 describe('AdvancedErrorHandler registration', function (): void {
     beforeEach(function (): void {
-        $this->originalExceptionHandler = set_exception_handler(fn () => null);
+        $this->originalExceptionHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
         if ($this->originalExceptionHandler !== null) {
             restore_exception_handler();
         }
 
-        $this->originalErrorHandler = set_error_handler(fn () => true);
+        $this->originalErrorHandler = set_error_handler(fn (): bool => true);
         restore_error_handler();
         if ($this->originalErrorHandler !== null) {
             restore_error_handler();
@@ -181,7 +181,7 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     afterEach(function (): void {
         while (true) {
-            $current = set_exception_handler(fn () => null);
+            $current = set_exception_handler(fn (): null => null);
             restore_exception_handler();
             if (
                 $current === $this->originalExceptionHandler
@@ -193,7 +193,7 @@ describe('AdvancedErrorHandler registration', function (): void {
         }
 
         while (true) {
-            $current = set_error_handler(fn () => true);
+            $current = set_error_handler(fn (): bool => true);
             restore_error_handler();
             if (
                 $current === $this->originalErrorHandler
@@ -217,10 +217,10 @@ describe('AdvancedErrorHandler registration', function (): void {
         $handler = new TestableAdvancedHandler(new FakeClock());
         $handler->register();
 
-        $currentExceptionHandler = set_exception_handler(fn () => null);
+        $currentExceptionHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
-        $currentErrorHandler = set_error_handler(fn () => true);
+        $currentErrorHandler = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         $handler->unregister();
@@ -230,13 +230,13 @@ describe('AdvancedErrorHandler registration', function (): void {
     });
 
     it('does not leave a duplicate of the previous handlers on the stack after unregister()', function (): void {
-        $originalException = set_exception_handler(fn () => null);
+        $originalException = set_exception_handler(fn (): null => null);
         restore_exception_handler();
-        $originalError = set_error_handler(fn () => true);
+        $originalError = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
-        set_exception_handler(fn () => null);
-        set_error_handler(fn () => true);
+        set_exception_handler(fn (): null => null);
+        set_error_handler(fn (): bool => true);
 
         $handler = new TestableAdvancedHandler(new FakeClock());
         $handler->register();
@@ -246,9 +246,9 @@ describe('AdvancedErrorHandler registration', function (): void {
         restore_exception_handler();
         restore_error_handler();
 
-        $currentException = set_exception_handler(fn () => null);
+        $currentException = set_exception_handler(fn (): null => null);
         restore_exception_handler();
-        $currentError = set_error_handler(fn () => true);
+        $currentError = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         expect($currentException)->toBe($originalException)
@@ -256,8 +256,8 @@ describe('AdvancedErrorHandler registration', function (): void {
     });
 
     it('restores the previously installed handlers when unregister() is called', function (): void {
-        $prevException = fn () => null;
-        $prevError = fn () => true;
+        $prevException = fn (): null => null;
+        $prevError = fn (): bool => true;
         set_exception_handler($prevException);
         set_error_handler($prevError);
 
@@ -265,9 +265,9 @@ describe('AdvancedErrorHandler registration', function (): void {
         $handler->register();
         $handler->unregister();
 
-        $currentException = set_exception_handler(fn () => null);
+        $currentException = set_exception_handler(fn (): null => null);
         restore_exception_handler();
-        $currentError = set_error_handler(fn () => true);
+        $currentError = set_error_handler(fn (): bool => true);
         restore_error_handler();
 
         // Restore the prev handlers we set at the start
@@ -454,12 +454,12 @@ describe('AdvancedErrorHandler registration', function (): void {
 
         $handler->register();
 
-        $firstHandler = set_exception_handler(fn () => null);
+        $firstHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         $handler->register();
 
-        $secondHandler = set_exception_handler(fn () => null);
+        $secondHandler = set_exception_handler(fn (): null => null);
         restore_exception_handler();
 
         $handler->unregister();

@@ -228,7 +228,7 @@ it('passes sslmode through to the PostgresConfig connection string', function ()
 });
 
 it('throws a PubSubException for an unknown sslmode', function (): void {
-    expect(fn () => new PgSqlPubSubConnection(sslMode: 'verify_full'))
+    expect(fn (): PgSqlPubSubConnection => new PgSqlPubSubConnection(sslMode: 'verify_full'))
         ->toThrow(
             PubSubException::class,
             "Invalid value 'verify_full' for pub/sub connection option 'pubsub-pgsql.sslmode'",
