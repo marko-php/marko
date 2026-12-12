@@ -76,6 +76,8 @@ class ProductController
 }
 ```
 
+An action may return a `Response`. It may also return a string, which is sent as it is, or an array, which is sent as JSON. If it returns nothing, the response is empty. The router throws a `RouteException` for an object it cannot turn into a response, such as a paginator: return its data instead, with `$paginator->toArray()`.
+
 ### Binding Request Input
 
 Controller method arguments are bound from the route path, a `Request` type hint, and the container (for class and interface types). Request input --- the query string and the body --- reaches a parameter only when it opts in with an attribute:
@@ -475,6 +477,8 @@ The config value is checked when routes are discovered. Each failure throws a `R
 
 A `#[RoutePrefix]` with neither a prefix nor a `config:` key throws. A key that does not exist throws `ConfigNotFoundException`.
 
+A subclass of `#[RoutePrefix]` works too (see [Your Own Attributes](#your-own-attributes)). Two prefix attributes on one class throw, because prefixes cannot be merged.
+
 The resolved prefix is stored in the discovery cache. A cached boot keeps the prefix from when `discovery:cache` ran, so run it again after any change to the value:
 
 - Editing a root `config/*.php` file makes the cached boot throw until you do.
@@ -571,6 +575,46 @@ class AuthMiddleware implements MiddlewareInterface
 
 `#[Middleware]` on a class applies to every route in the class, and to the routes a subclass (such as a `#[Preference]`) inherits. Class-level middleware and exclusions are collected from the class and all its ancestors. A subclass that overrides a routed action keeps the middleware that action had in its ancestors (see [Overriding Vendor Routes](#overriding-vendor-routes)).
 
+#### Your Own Attributes
+
+To bundle middleware under one name, extend `#[Middleware]`:
+
+```php title="app/web/src/Attributes/SignedIn.php"
+use Attribute;
+use Marko\Routing\Attributes\Middleware;
+
+#[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
+readonly class SignedIn extends Middleware
+{
+    public function __construct()
+    {
+        parent::__construct([AuthMiddleware::class, EnsureEmailVerifiedMiddleware::class]);
+    }
+}
+```
+
+```php title="app/web/src/Controller/AccountController.php"
+use App\Web\Attributes\SignedIn;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+#[SignedIn]
+class AccountController
+{
+    #[Get('/account')]
+    public function show(): Response { /* ... */ }
+}
+```
+
+The router treats the subclass like `#[Middleware]` itself. The same works for `#[WithoutMiddleware]`, `#[RoutePrefix]`, `#[DisableRoute]` and `#[InheritRoute]`. Two rules for the subclass:
+
+- It needs its own `#[Attribute(...)]` line, because PHP does not inherit it.
+- It must be `readonly`, except a subclass of `#[InheritRoute]`, which must not be.
+
+A subclass and a plain `#[Middleware]`, or several subclasses, on one class or method merge in declaration order, and a class that appears twice runs once. The same attribute class twice on one element is a PHP error, as before.
+
+The router checks the attributes on a controller and its parent classes. If the class of one cannot be found, usually a missing `use` line, boot fails with a `RouteException`. An attribute from a Marko package that is not installed is skipped.
+
 ### Skipping Middleware
 
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
@@ -589,7 +633,7 @@ class WebhookController
 }
 ```
 
-With [`marko/security`](/docs/packages/security/) installed, `CsrfMiddleware` is global as well, and a webhook receiver like this one excludes it alongside the session: `#[WithoutMiddleware([SessionMiddleware::class, CsrfMiddleware::class])]`.
+With [`marko/security`](/docs/packages/security/) installed, `CsrfMiddleware` is global as well, and a webhook receiver like this one excludes it alongside the session: `#[WithoutMiddleware([SessionMiddleware::class, CsrfMiddleware::class])]`. A subclass of `#[WithoutMiddleware]` works too.
 
 The route's stack is global middleware, then route middleware, then the global middleware marked `#[RunsInnermost]` (see [Innermost global middleware](#innermost-global-middleware)), minus the excluded classes. Unmatched requests (404/405) have no route to exclude anything; they run only the global middleware marked `#[RunsOnUnmatched]` (see [Which middleware runs](#which-middleware-runs)).
 
@@ -991,7 +1035,7 @@ class MyAdminController extends AdminController
 }
 ```
 
-An exclusion a parent action declared cannot be undone by a child.
+An exclusion a parent action declared cannot be undone by a child. A subclass of `#[InheritRoute]` or `#[WithoutMiddleware]` counts like the attribute itself.
 
 #### Upgrading
 
@@ -1023,6 +1067,8 @@ class MyPostController extends PostController
     }
 }
 ```
+
+A subclass of `#[DisableRoute]` works too.
 
 ### Route Conflicts
 

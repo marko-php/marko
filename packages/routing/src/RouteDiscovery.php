@@ -27,6 +27,7 @@ class RouteDiscovery
 {
     public function __construct(
         private readonly ?ContainerInterface $container = null,
+        private readonly RouteAttributeReader $attributeReader = new RouteAttributeReader(),
     ) {}
 
     /**
@@ -139,6 +140,10 @@ class RouteDiscovery
     ): array {
         $hierarchy = $this->classHierarchy($reflection);
 
+        foreach ($hierarchy as $class) {
+            $this->attributeReader->assertClassAttributesExist($class);
+        }
+
         return [
             'middleware' => array_values(array_unique(array_merge(
                 ...array_map($this->getClassMiddleware(?), $hierarchy),
@@ -211,11 +216,9 @@ class RouteDiscovery
                 }
             }
 
-            foreach ($declaration->getAttributes(Middleware::class) as $attribute) {
-                $middleware = array_merge($middleware, $this->instantiate($attribute, $controller)?->middleware ?? []);
-            }
+            $middleware = array_merge($middleware, $this->mergedMiddleware($declaration, $controller));
 
-            foreach ($declaration->getAttributes(WithoutMiddleware::class) as $attribute) {
+            foreach ($this->attributeReader->matching($declaration, WithoutMiddleware::class) as $attribute) {
                 $withoutMiddleware = array_merge(
                     $withoutMiddleware,
                     $this->instantiate($attribute, $controller)?->middleware ?? [],
@@ -238,7 +241,11 @@ class RouteDiscovery
         $current = $class;
 
         while ($current !== false) {
-            $attributes = $current->getAttributes(RoutePrefix::class);
+            $attributes = $this->attributeReader->matching($current, RoutePrefix::class);
+
+            if (count($attributes) > 1) {
+                throw RouteException::multiplePrefixes($current->getName());
+            }
 
             if ($attributes !== []) {
                 $prefix = $attributes[0]->newInstance();
@@ -344,7 +351,7 @@ class RouteDiscovery
     ): array {
         return array_merge(...array_map(
             fn (ReflectionAttribute $attribute): array => $attribute->newInstance()->middleware,
-            $reflection->getAttributes(WithoutMiddleware::class),
+            $this->attributeReader->matching($reflection, WithoutMiddleware::class),
         ));
     }
 
@@ -357,25 +364,7 @@ class RouteDiscovery
     private function getClassMiddleware(
         ReflectionClass $reflection,
     ): array {
-        $middlewareAttributes = $reflection->getAttributes(Middleware::class);
-        if (empty($middlewareAttributes)) {
-            return [];
-        }
-
-        try {
-            $middleware = $middlewareAttributes[0]->newInstance();
-        } catch (Error $e) {
-            $missingClass = MarkoException::extractMissingClass($e);
-            if ($missingClass !== null) {
-                if (MarkoException::inferPackageName($missingClass) !== null) {
-                    return [];
-                }
-                throw RouteException::attributeClassNotFound($reflection->getName(), $missingClass, $e);
-            }
-            throw $e;
-        }
-
-        return $middleware->middleware;
+        return $this->mergedMiddleware($reflection, $reflection->getName());
     }
 
     /**
@@ -387,26 +376,26 @@ class RouteDiscovery
     private function getMethodMiddleware(
         ReflectionMethod $method,
     ): array {
-        $middlewareAttributes = $method->getAttributes(Middleware::class);
-        if (empty($middlewareAttributes)) {
-            return [];
+        return $this->mergedMiddleware($method, $method->getDeclaringClass()->getName());
+    }
+
+    /**
+     * The middleware of every Middleware attribute on the element, in declaration order, without duplicates.
+     *
+     * @return array<string>
+     * @throws RouteException
+     */
+    private function mergedMiddleware(
+        ReflectionClass|ReflectionMethod $element,
+        string $controller,
+    ): array {
+        $middleware = [];
+
+        foreach ($this->attributeReader->matching($element, Middleware::class) as $attribute) {
+            $middleware = array_merge($middleware, $this->instantiate($attribute, $controller)?->middleware ?? []);
         }
 
-        try {
-            $middleware = $middlewareAttributes[0]->newInstance();
-        } catch (Error $e) {
-            $missingClass = MarkoException::extractMissingClass($e);
-            if ($missingClass !== null) {
-                if (MarkoException::inferPackageName($missingClass) !== null) {
-                    return [];
-                }
-                $controller = $method->getDeclaringClass()->getName();
-                throw RouteException::attributeClassNotFound($controller, $missingClass, $e);
-            }
-            throw $e;
-        }
-
-        return $middleware->middleware;
+        return array_values(array_unique($middleware));
     }
 
     /**
@@ -415,6 +404,6 @@ class RouteDiscovery
     private function isRouteDisabled(
         ReflectionMethod $method,
     ): bool {
-        return !empty($method->getAttributes(DisableRoute::class));
+        return $this->attributeReader->matching($method, DisableRoute::class) !== [];
     }
 }

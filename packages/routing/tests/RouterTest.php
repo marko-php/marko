@@ -6,6 +6,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\FromInput;
 use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -491,6 +492,159 @@ it('wraps array return in JSON Response', function (): void {
         ->and($response->statusCode())->toBe(200)
         ->and($response->headers())->toBe(['Content-Type' => 'application/json']);
 });
+
+it('throws a RouteException when a controller returns an object it cannot send', function (): void {
+    $routes = new RouteCollection();
+    $routes->add(new RouteDefinition(
+        method: 'GET',
+        path: '/api/users',
+        controller: 'App\\Controllers\\ApiController',
+        action: 'list',
+    ));
+
+    $controller = new class ()
+    {
+        public function list(): object
+        {
+            return new class ()
+            {
+                /**
+                 * @return array<string, mixed>
+                 */
+                public function toArray(): array
+                {
+                    return ['users' => []];
+                }
+            };
+        }
+    };
+
+    $container = $this->createStub(ContainerInterface::class);
+    $container->method('get')
+        ->willReturn($controller);
+
+    $router = new Router(
+        matcher: new RouteMatcher($routes),
+        container: $container,
+    );
+
+    $request = new Request(server: [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/api/users',
+    ]);
+
+    $exception = null;
+
+    try {
+        $router->handle($request);
+    } catch (Throwable $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(RouteException::class)
+        ->and($exception->getMessage())->toContain('App\\Controllers\\ApiController::list()')
+        ->toContain('class@anonymous')
+        ->and($exception->getSuggestion())->toContain('toArray()');
+});
+
+it('throws a RouteException when a controller returns a resource', function (): void {
+    $routes = new RouteCollection();
+    $routes->add(new RouteDefinition(
+        method: 'GET',
+        path: '/download',
+        controller: 'App\\Controllers\\DownloadController',
+        action: 'stream',
+    ));
+
+    $controller = new class ()
+    {
+        /**
+         * @return resource|false
+         */
+        public function stream(): mixed
+        {
+            return fopen('php://memory', 'r');
+        }
+    };
+
+    $container = $this->createStub(ContainerInterface::class);
+    $container->method('get')
+        ->willReturn($controller);
+
+    $router = new Router(
+        matcher: new RouteMatcher($routes),
+        container: $container,
+    );
+
+    $request = new Request(server: [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/download',
+    ]);
+
+    $exception = null;
+
+    try {
+        $router->handle($request);
+    } catch (Throwable $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(RouteException::class)
+        ->and($exception->getMessage())->toContain('App\\Controllers\\DownloadController::stream()')
+        ->toContain('resource (stream)');
+});
+
+it('still sends a controller result that converts to a string', function (mixed $result, string $body): void {
+    $routes = new RouteCollection();
+    $routes->add(new RouteDefinition(
+        method: 'GET',
+        path: '/page',
+        controller: 'App\\Controllers\\PageController',
+        action: 'show',
+    ));
+
+    $controller = new readonly class ($result)
+    {
+        public function __construct(
+            private mixed $result,
+        ) {}
+
+        public function show(): mixed
+        {
+            return $this->result;
+        }
+    };
+
+    $container = $this->createStub(ContainerInterface::class);
+    $container->method('get')
+        ->willReturn($controller);
+
+    $router = new Router(
+        matcher: new RouteMatcher($routes),
+        container: $container,
+    );
+
+    $response = $router->handle(new Request(server: [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/page',
+    ]));
+
+    expect($response->body())->toBe($body)
+        ->and($response->statusCode())->toBe(200);
+})->with([
+    'nothing returned' => [null, ''],
+    'an integer' => [42, '42'],
+    'a Stringable object' => [
+        new readonly class ()
+        {
+            public function __toString(): string
+            {
+                return 'rendered text';
+            }
+        },
+        'rendered text',
+    ],
+]);
 
 it('injects Request into controller method parameter', function (): void {
     $routes = new RouteCollection();

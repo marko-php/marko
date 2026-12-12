@@ -19,4 +19,12 @@ readonly class ModuleInfo
         public ?string $templatesFor = null,
         public array $require = [],
     ) {}
+
+    /**
+     * The part of the name after the last `/` (`blog` for `acme/blog`).
+     */
+    public function shortName(): string
+    {
+        return array_last(explode('/', $this->name));
+    }
 }
