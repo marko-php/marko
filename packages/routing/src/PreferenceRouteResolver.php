@@ -62,13 +62,10 @@ class PreferenceRouteResolver
 
         foreach ($parentRoutes as $parentRoute) {
             // Check if child has its own route for this action
-            $childHasRoute = false;
-            foreach ($childRoutes as $childRoute) {
-                if ($childRoute->action === $parentRoute->action) {
-                    $childHasRoute = true;
-                    break;
-                }
-            }
+            $childHasRoute = array_any(
+                $childRoutes,
+                fn (RouteDefinition $childRoute): bool => $childRoute->action === $parentRoute->action,
+            );
 
             if (!$childHasRoute) {
                 // Check if method is overridden and has DisableRoute

@@ -73,15 +73,10 @@ readonly class Psr7ResponseBridge
     private function isEventStream(
         Response $response,
     ): bool {
-        foreach ($response->headers() as $name => $value) {
-            if (
-                strcasecmp($name, 'Content-Type') === 0
-                && stripos(ltrim($value), self::EVENT_STREAM_CONTENT_TYPE) === 0
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $response->headers(),
+            fn (string $value, string $name): bool => strcasecmp($name, 'Content-Type') === 0
+                && stripos(ltrim($value), self::EVENT_STREAM_CONTENT_TYPE) === 0,
+        );
     }
 }
