@@ -78,13 +78,28 @@ it('validates Command name format and flags invalid names as diagnostic', functi
     $index = makeAttributeIndex();
     $feature = new AttributeFeature($index);
 
-    $documentText = "<?php\n#[Command(name: 'foo')]\nclass FooCommand {}\n#[Command(name: 'group:cmd')]\nclass GroupCmd {}";
+    $documentText = "<?php\n#[Command(name: 'Foo')]\nclass FooCommand {}\n#[Command(name: 'group:')]\nclass EmptyCommand {}\n#[Command(name: 'group:cmd')]\nclass GroupCmd {}";
     $diagnostics = $feature->diagnostics($documentText);
 
-    expect($diagnostics)->toHaveCount(1)
+    expect($diagnostics)->toHaveCount(2)
         ->and($diagnostics[0]['code'])->toBe('marko.command.invalid_name')
-        ->and($diagnostics[0]['message'])->toContain('foo')
-        ->and($diagnostics[0]['severity'])->toBe(1);
+        ->and($diagnostics[0]['message'])->toBe(
+            "Invalid command name format: Foo (expected lowercase 'name' or 'group:command')",
+        )
+        ->and($diagnostics[0]['severity'])->toBe(1)
+        ->and($diagnostics[1]['code'])->toBe('marko.command.invalid_name')
+        ->and($diagnostics[1]['message'])->toBe(
+            "Invalid command name format: group: (expected lowercase 'name' or 'group:command')",
+        )
+        ->and($diagnostics[1]['severity'])->toBe(1);
+});
+
+it('accepts a single-word command name', function () {
+    $feature = new AttributeFeature(makeAttributeIndex());
+
+    $documentText = "<?php\n#[Command(name: 'list')]\nclass ListCommand {}\n#[Command(name: 'cache-clear')]\nclass ClearCommand {}";
+
+    expect($feature->diagnostics($documentText))->toBeEmpty();
 });
 
 it('offers middleware class names in Route middleware array completion', function () {

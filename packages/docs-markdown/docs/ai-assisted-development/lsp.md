@@ -67,7 +67,17 @@ Covers every config key declared across installed packages and the project-root 
 | Completion | Inside the quotes of a config getter (`->get('`, `->getString('`, `->getInt('`, `->getBool('`, `->getFloat('`, `->getArray('`), suggest known config keys with their type and default |
 | Definition | Jump to the source location where the config key was declared |
 | Hover | Markdown popup with the key's type, default value, and source location |
-| Diagnostic | Flag references to config keys that don't exist in the index |
+| Diagnostic | Flag a config key only when the index proves that it does not exist (see below) |
+
+The typed getters `getString`, `getInt`, `getBool`, `getFloat` and `getArray` are checked on any object. `get` is checked only when the variable or `$this->` property is typed as `ConfigRepositoryInterface` or `ConfigRepository` in the same file. `has` is never flagged.
+
+A key is not flagged when it is:
+
+- not one plain string, such as `"mail.$driver"` or `'mail.' . $driver`
+- a whole config file (`getArray('session')`) or a section of it (`getArray('session.cookie')`)
+- present under `default` or `scopes` in its file, because the call does not show which scope applies
+- in a config file, or a section of one, that the indexer cannot read completely (for example a file that returns `array_merge(...)`, or an array with a spread or a list), or below a value that is computed
+- checked with `has()` in the same file
 
 ### TemplateFeature
 
@@ -88,10 +98,10 @@ Indexes every translation key from `resources/translations/` across installed pa
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside the quotes of a translator call (`->get('`, `->choice('`, `->has('`), suggest known translation keys from the `en` locale |
+| Completion | Inside the quotes of a translator call (`->get('`, `->choice('`), suggest known translation keys from the `en` locale |
 | Definition | Jump to the translation file containing the key |
 | Hover | Markdown popup listing every locale that defines the key, with its file and line |
-| Diagnostic | Flag references to translation keys that don't exist in the `en` locale |
+| Diagnostic | Flag references to translation keys that don't exist in the `en` locale. `choice` is checked on any object. `get` is checked only on a variable or `$this->` property typed as `TranslatorInterface` or `Translator` in the same file. Only plain string keys are checked |
 
 ### AttributeFeature
 
@@ -100,7 +110,7 @@ Targets a few of Marko's PHP attributes.
 | LSP feature | Behavior |
 |---|---|
 | Completion | Suggest already observed event classes inside `#[Observer(event: ...)]` and already targeted classes inside `#[Plugin(target: ...)]` |
-| Diagnostic | Flag a `#[Command(name: ...)]` that is not in lowercase `group:command` format |
+| Diagnostic | Flag a `#[Command(name: ...)]` whose name is not lowercase `name` or `group:command` |
 
 ### CodeLensFeature
 

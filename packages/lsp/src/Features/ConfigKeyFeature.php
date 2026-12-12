@@ -9,9 +9,21 @@ use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
 
 readonly class ConfigKeyFeature
 {
-    private const array CONFIG_GETTER_METHODS = ['get', 'getString', 'getInt', 'getBool', 'getFloat', 'getArray'];
+    private const array CONFIG_GETTER_METHODS = ['get', ...self::CONFIG_ONLY_METHODS];
 
-    public function __construct(private IndexCache $index) {}
+    /** Typed getters only the config repository has: checked on any receiver */
+    private const array CONFIG_ONLY_METHODS = ['getString', 'getInt', 'getBool', 'getFloat', 'getArray'];
+
+    /** Receivers whose `get` call reads a config key */
+    private const array CONFIG_TYPES = [
+        'Marko\Config\ConfigRepositoryInterface',
+        'Marko\Config\ConfigRepository',
+    ];
+
+    public function __construct(
+        private IndexCache $index,
+        private ReceiverCalls $calls = new ReceiverCalls(),
+    ) {}
 
     /**
      * Detects whether the cursor is inside a config getter string literal.
@@ -109,38 +121,39 @@ readonly class ConfigKeyFeature
     public function diagnostics(
         string $documentText,
     ): array {
-        $known = array_map(fn (ConfigKeyEntry $e) => $e->key, $this->index->getConfigKeys());
+        $keys = $this->index->getConfigKeys();
+        $known = array_map(fn (ConfigKeyEntry $e) => $e->key, $keys);
+        $lookup = new ConfigKeyLookup($keys, $this->index->getConfigFiles());
+        $checked = array_column($this->calls->find($documentText, ['has'], []), 'key');
         $diagnostics = [];
-        $lines = explode("\n", $documentText);
 
-        foreach ($lines as $lineNum => $line) {
-            $pattern = '/->\s*(' . implode('|', self::CONFIG_GETTER_METHODS) . ')\s*\(\s*[\'"]([^\'"]+)[\'"]/';
+        foreach ($this->calls->find($documentText, self::CONFIG_ONLY_METHODS, self::CONFIG_TYPES) as $call) {
+            $key = $call['key'];
 
-            if (preg_match_all($pattern, $line, $matches, PREG_OFFSET_CAPTURE)) {
-                foreach ($matches[2] as [$key, $offset]) {
-                    if (in_array($key, $known, true)) {
-                        continue;
-                    }
+            if (
+                $lookup->mayExist($key)
+                || in_array($key, $checked, true)
+            ) {
+                continue;
+            }
 
-                    if (preg_match('/^scopes\.[^.]+\.(.+)$/', $key, $cm)) {
-                        $defaultEquivalent = 'default.' . $cm[1];
+            if (preg_match('/^scopes\.[^.]+\.(.+)$/', $key, $cm)) {
+                $defaultEquivalent = 'default.' . $cm[1];
 
-                        if (in_array($defaultEquivalent, $known, true)) {
-                            continue;
-                        }
-                    }
-
-                    $diagnostics[] = [
-                        'range' => [
-                            'start' => ['line' => $lineNum, 'character' => $offset],
-                            'end' => ['line' => $lineNum, 'character' => $offset + strlen($key)],
-                        ],
-                        'severity' => 1,
-                        'message' => "Unknown config key: $key",
-                        'code' => 'marko.config.unknown_key',
-                    ];
+                if (in_array($defaultEquivalent, $known, true)) {
+                    continue;
                 }
             }
+
+            $diagnostics[] = [
+                'range' => [
+                    'start' => ['line' => $call['line'], 'character' => $call['character']],
+                    'end' => ['line' => $call['line'], 'character' => $call['character'] + strlen($key)],
+                ],
+                'severity' => 1,
+                'message' => "Unknown config key: $key",
+                'code' => 'marko.config.unknown_key',
+            ];
         }
 
         return $diagnostics;
