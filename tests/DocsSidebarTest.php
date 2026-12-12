@@ -14,8 +14,9 @@ $fixtureRoot = __DIR__ . '/Fixtures/DocsSidebar';
 /**
  * @return array{exitCode: int, output: string}
  */
-function runDocsSidebarLint(string ...$arguments): array
-{
+function runDocsSidebarLint(
+    string ...$arguments,
+): array {
     $command = array_merge([PHP_BINARY, dirname(__DIR__) . '/bin/docs-sidebar-lint.php'], $arguments);
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
     $output = (string) stream_get_contents($pipes[1]);
@@ -75,7 +76,7 @@ it('fails loudly when the sidebar config does not exist', function () use ($fixt
 });
 
 it('fails loudly when the sidebar config lists no entries', function (): void {
-    $base = sys_get_temp_dir() . '/marko-docs-sidebar-empty-' . uniqid();
+    $base = sys_get_temp_dir() . '/marko-docs-sidebar-empty-' . bin2hex(random_bytes(6));
     mkdir($base . '/docs/guides', recursive: true);
     file_put_contents($base . '/astro.config.mjs', "export default { sidebar: [] };\n");
     file_put_contents($base . '/docs/guides/page.md', "---\ntitle: Page\n---\n");
@@ -95,7 +96,7 @@ it('fails loudly when the sidebar config lists no entries', function (): void {
 });
 
 it('fails loudly when it finds no docs pages', function (): void {
-    $base = sys_get_temp_dir() . '/marko-docs-sidebar-nopages-' . uniqid();
+    $base = sys_get_temp_dir() . '/marko-docs-sidebar-nopages-' . bin2hex(random_bytes(6));
     mkdir($base . '/docs', recursive: true);
     file_put_contents($base . '/astro.config.mjs', "export default { sidebar: [{ slug: 'a' }] };\n");
 

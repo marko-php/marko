@@ -143,7 +143,7 @@ it('flattens nested arrays to dot-notation keys', function () use ($fixtures): v
 });
 
 it('skips an unreadable config file without raising a PHP error', function (): void {
-    $root = sys_get_temp_dir() . '/codeindexer-config-' . uniqid();
+    $root = sys_get_temp_dir() . '/codeindexer-config-' . bin2hex(random_bytes(6));
     mkdir($root . '/config', 0755, true);
     $file = $root . '/config/secret.php';
     file_put_contents($file, "<?php\nreturn ['a' => 1];\n");

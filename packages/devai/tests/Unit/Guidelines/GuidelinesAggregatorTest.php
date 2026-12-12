@@ -9,7 +9,7 @@ use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 beforeEach(function () {
-    $this->tempDir = sys_get_temp_dir() . '/devai-aggregator-' . uniqid();
+    $this->tempDir = sys_get_temp_dir() . '/devai-aggregator-' . bin2hex(random_bytes(6));
     mkdir($this->tempDir, 0755, true);
 
     // Create devai resources structure

@@ -1272,10 +1272,11 @@ dataset('contradicting nullable arguments', [
 ]);
 
 it('throws when nullable contradicts the property type', function (Closure $entityClass, ?string $absentWord): void {
+    $class = $entityClass();
     $thrown = null;
 
     try {
-        $this->factory->parse($entityClass());
+        $this->factory->parse($class);
     } catch (EntityException $exception) {
         $thrown = $exception;
     }
@@ -1286,7 +1287,10 @@ it('throws when nullable contradicts the property type', function (Closure $enti
         ->toContain('must agree');
 
     if ($absentWord !== null) {
-        expect($thrown->getMessage())->not->toContain($absentWord);
+        // The class name holds the path of this file, which can contain any word
+        $message = str_replace($class, '', $thrown->getMessage());
+
+        expect($message)->not->toContain($absentWord);
     }
 })->with('contradicting nullable arguments');
 
