@@ -79,3 +79,48 @@ it('throws PaginationException for base64 string with non-array JSON', function 
 it('throws PaginationException for empty cursor string', function () {
     Cursor::decode('');
 })->throws(PaginationException::class);
+
+it('decodes a cursor after a round trip through a query string', function () {
+    $params = ['title' => 'a>~?1'];
+
+    $encoded = (new Cursor($params))->encode();
+    parse_str("cursor=$encoded", $query);
+
+    expect(Cursor::decode($query['cursor'])->parameters())->toBe($params);
+});
+
+it('encodes a cursor with URL-safe characters only', function (array $params) {
+    expect(base64_encode(json_encode($params)))->toMatch('/[+\/=]/')
+        ->and((new Cursor($params))->encode())->toMatch('/^[A-Za-z0-9_-]+$/');
+})->with([
+    'plus and padding' => [['title' => 'a>~?1']],
+    'slash and padding' => [['title' => 'a?']],
+    'double padding' => [['id' => 123]],
+]);
+
+it('throws for a cursor containing a space', function (string $cursor) {
+    expect(fn () => Cursor::decode($cursor))->toThrow(PaginationException::class);
+})->with([
+    'space inside' => ['eyJpZCI6 MTJ9'],
+    'space at the end' => ['eyJpZCI6MTJ9 '],
+    'tab' => ["eyJpZCI6\tMTJ9"],
+    'newline' => ["eyJpZCI6\nMTJ9"],
+    'carriage return' => ["eyJpZCI6\rMTJ9"],
+    'old cursor whose plus became a space' => ['eyJ0aXRsZSI6ImE fj8xIn0='],
+]);
+
+it('decodes a cursor created in the old standard base64 format', function (string $cursor, array $params) {
+    expect(Cursor::decode($cursor)->parameters())->toBe($params);
+})->with([
+    'plus' => ['eyJ0aXRsZSI6ImE+fj8xIn0=', ['title' => 'a>~?1']],
+    'slash' => ['eyJ0aXRsZSI6ImE/In0=', ['title' => 'a?']],
+    'double padding' => ['eyJpZCI6MTIzfQ==', ['id' => 123]],
+]);
+
+it('still throws for text that is not a cursor', function (string $cursor) {
+    expect(fn () => Cursor::decode($cursor))->toThrow(PaginationException::class);
+})->with([
+    'hyphens' => ['not-a-cursor'],
+    'underscores' => ['not_a_cursor'],
+    'valid base64 but not JSON' => ['abcd'],
+]);

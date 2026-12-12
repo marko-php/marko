@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Pagination;
 
+use JsonException;
 use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 
@@ -30,19 +31,31 @@ readonly class Cursor implements CursorInterface
         return $this->params[$name] ?? null;
     }
 
+    /**
+     * @throws JsonException
+     */
     public function encode(): string
     {
-        return base64_encode(json_encode($this->params, JSON_THROW_ON_ERROR));
+        return rtrim(
+            strtr(base64_encode(json_encode($this->params, JSON_THROW_ON_ERROR)), '+/', '-_'),
+            '=',
+        );
     }
 
+    /**
+     * @throws PaginationException
+     */
     public static function decode(
         string $encoded,
     ): static {
-        if ($encoded === '') {
+        if (
+            $encoded === ''
+            || preg_match('/\s/', $encoded) === 1
+        ) {
             throw PaginationException::invalidCursor($encoded);
         }
 
-        $decoded = base64_decode($encoded, true);
+        $decoded = base64_decode(strtr($encoded, '-_', '+/'), true);
 
         if ($decoded === false) {
             throw PaginationException::invalidCursor($encoded);
