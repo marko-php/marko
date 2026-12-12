@@ -38,7 +38,9 @@ marko devai:install --agents=claude-code,cursor
 marko devai:update
 ```
 
-`devai:install` writes the marker file `.marko/devai.json` recording the selected agents and shipped skills. Re-running without `--force` is a no-op once a project is installed; use `marko devai:update` to refresh, or `--force` to re-run from scratch.
+`devai:install` writes the marker file `.marko/devai.json` recording the selected agents and shipped skills. Re-running without `--force` is a no-op once a project is installed; use `marko devai:update` to refresh, or `--force` to re-run from scratch. A marker with an empty agents list does not count as an install, so the next run goes ahead without `--force`.
+
+`devai:install` fails with exit code 1, a clear error and no marker when it finds no agent, or when a name in `--agents` is unknown. Names in `--agents` are trimmed. `devai:update` fails the same way when the marker's agents list is empty or names an unknown agent.
 
 ## Commands
 
@@ -51,7 +53,7 @@ marko devai:update
 
 | Option | Effect |
 |--------|--------|
-| `--agents=<a,b>` | Install for an explicit comma-separated agent list instead of auto-detecting |
+| `--agents=<a,b>` | Install for an explicit comma-separated agent list instead of auto-detecting. An unknown name is an error |
 | `--force` | Overwrite an existing install |
 | `--update-gitignore` | Append devai's generated paths to `.gitignore` |
 | `--skip-lsp-deps` | Skip installing the intelephense LSP dependency (Claude Code) |

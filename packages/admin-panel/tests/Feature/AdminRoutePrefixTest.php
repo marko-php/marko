@@ -38,7 +38,6 @@ const PREFIX_BASE_PACKAGES = [
     'database',
     'database-sqlite',
     'encryption',
-    'encryption-openssl',
     'hashing',
     'ratelimiter',
     'routing',
@@ -82,10 +81,6 @@ function prefixProject(
     file_put_contents(
         "$base/config/database.php",
         '<?php return ' . var_export(['driver' => 'sqlite', 'database' => "$base/admin.sqlite"], true) . ';',
-    );
-    file_put_contents(
-        "$base/config/encryption.php",
-        '<?php return ' . var_export(['key' => base64_encode(random_bytes(32))], true) . ';',
     );
     file_put_contents(
         "$base/config/hashing.php",

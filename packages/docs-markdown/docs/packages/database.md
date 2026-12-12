@@ -754,6 +754,27 @@ The base `Repository` provides three ways to query, each suited to a different u
 | `matching(QuerySpecification ...)`  | Reusable, composable query fragments shared across repositories             |
 | `query()`                           | One-off custom queries --- joins, raw conditions, ordering, limits, offsets |
 
+`findBy()`, `findOneBy()` and `existsBy()` throw a `RepositoryException` in two cases:
+
+- A criterion is `null`. In SQL, `= NULL` matches no row, so the lookup would silently find nothing.
+- The criteria array is empty. With no condition, the query would match every row.
+
+To find rows where a column is `null`, use `whereNull()`:
+
+```php
+$entries = $this->query()->whereNull('note')->getEntities();
+```
+
+To get every row, use `findAll()`. To count them, use `count()`.
+
+When you look up by a value that may be missing, such as a password reset token, skip the lookup when the value is missing:
+
+```php
+$user = $token === null
+    ? null
+    : $this->findOneBy(['resetToken' => $token]);
+```
+
 `query()` returns a `RepositoryQueryBuilder` pre-configured with the repository's table name. It implements the full `QueryBuilderInterface` and adds entity hydration.
 
 ```php
@@ -1161,23 +1182,23 @@ $posts->last();
 
 // Transform
 $posts->filter(fn (Post $p): bool => $p->published);
-$posts->map(fn (Post $p): string => $p->title);
+$posts->map(fn (Post $p): string => $p->title);   // list<string>
 $posts->each(fn (Post $p): void => ...);
-$posts->pluck('title');          // array of property values
+$posts->pluck('title');          // list<mixed>, the property values
 
 // Sort and group
 $posts->sortBy('createdAt', SortDirection::Descending);
-$posts->groupBy('status');       // array<string, EntityCollection>
-$posts->chunk(10);               // array<int, EntityCollection>
+$posts->groupBy('status');       // array<array-key, EntityCollection>
+$posts->chunk(10);               // list<EntityCollection>
 
 // Search
 $posts->contains(fn (Post $p): bool => $p->id === 5);
 
 // Convert
-$posts->toArray();
+$posts->toArray();               // list<Post>
 ```
 
-`sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`.
+`sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`. PHP turns a numeric string key into an integer, so grouping by an integer property gives integer keys.
 
 ## Query Specifications
 

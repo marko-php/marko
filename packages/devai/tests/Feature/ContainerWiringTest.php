@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use Marko\Cli\CliKernel;
+use Marko\Cli\ProjectFinder;
 use Marko\Config\ConfigRepository;
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Attributes\Command;
+use Marko\Core\Command\CommandDefinition;
+use Marko\Core\Command\CommandRegistry;
+use Marko\Core\Command\CommandRunner as ConsoleCommandRunner;
 use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
@@ -214,4 +220,94 @@ it(
     'claude-code' => ['claude-code', '.claude/skills', ['codex', 'claude-code']],
     'cursor' => ['cursor', '.agents/skills', ['cursor']],
     'copilot' => ['copilot', '.github/skills', ['codex', 'copilot']],
+]);
+
+class DevAiFixedProjectFinder extends ProjectFinder
+{
+    public function __construct(
+        private readonly string $root,
+    ) {}
+
+    public function find(
+        ?string $startPath = null,
+    ): string {
+        return $this->root;
+    }
+}
+
+/**
+ * Run `marko devai:install` through the real CliKernel and command runner, in a
+ * temporary project, with a runner that finds no agent CLI on PATH.
+ *
+ * @param list<string> $arguments
+ * @return array{exitCode: int, output: string}
+ */
+function runDevAiInstallThroughConsole(
+    string $root,
+    array $arguments,
+): array {
+    mkdir($root . '/vendor', 0755, true);
+    file_put_contents($root . '/vendor/autoload.php', "<?php\n");
+
+    $container = bootDevAiContainer($root, devaiRunner());
+    $attribute = new ReflectionClass(InstallCommand::class)->getAttributes(Command::class)[0]->newInstance();
+    $registry = new CommandRegistry();
+    $registry->register(new CommandDefinition(
+        commandClass: InstallCommand::class,
+        name: $attribute->name,
+        flags: $attribute->flags,
+        destructive: $attribute->destructive,
+        options: $attribute->options,
+    ));
+    $stream = fopen('php://memory', 'r+');
+    $kernel = new CliKernel(
+        new DevAiFixedProjectFinder($root),
+        static fn (): object => new readonly class (new ConsoleCommandRunner($container, $registry))
+        {
+            public function __construct(
+                public ConsoleCommandRunner $commandRunner,
+            ) {}
+
+            public function initialize(
+                bool $useDiscoveryCache = true,
+            ): void {}
+        },
+        new Output($stream),
+    );
+
+    $previousDirectory = getcwd();
+    chdir($root);
+
+    try {
+        $exitCode = $kernel->run(['marko', 'devai:install', ...$arguments]);
+    } finally {
+        chdir($previousDirectory);
+    }
+
+    rewind($stream);
+
+    return ['exitCode' => $exitCode, 'output' => (string) stream_get_contents($stream)];
+}
+
+it('returns a non-zero exit code through the real console', function (array $arguments, string $errorText): void {
+    $root = devaiTempDir();
+
+    try {
+        $result = runDevAiInstallThroughConsole($root, $arguments);
+        $errorLine = array_find(
+            explode("\n", $result['output']),
+            static fn (string $line): bool => str_starts_with($line, 'Error:'),
+        );
+
+        expect($result['exitCode'])->toBe(1)
+            ->and(is_file($root . '/.marko/devai.json'))->toBeFalse()
+            ->and($result['output'])->toContain('--agents=')
+            ->toContain('claude-code')
+            ->and($errorLine)->toContain($errorText);
+    } finally {
+        devaiRemoveDir($root);
+    }
+})->with([
+    'no agent found' => [[], 'No AI agents to configure.'],
+    'misspelled agent' => [['--agents=claud'], 'claud'],
 ]);

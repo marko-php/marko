@@ -210,28 +210,23 @@ abstract class Repository implements RepositoryInterface
     /**
      * Find entities matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return EntityCollection<TEntity>
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function findBy(
         array $criteria,
     ): EntityCollection {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('findBy', $criteria);
 
         $sql = sprintf(
             'SELECT * FROM %s WHERE %s',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -257,27 +252,23 @@ abstract class Repository implements RepositoryInterface
      * The returned entity is fully hydrated and eager-loaded, identical to findBy()->first()
      * but without fetching all matching rows first.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
+     * @param array<string, mixed> $criteria Column-value pairs to match
      * @return TEntity|null
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function findOneBy(
         array $criteria,
     ): ?Entity {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('findOneBy', $criteria);
 
         $sql = sprintf(
             'SELECT * FROM %s WHERE %s LIMIT 1',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -924,27 +915,22 @@ abstract class Repository implements RepositoryInterface
      * Issues a `SELECT 1 FROM <table> WHERE ... LIMIT 1` probe —
      * no hydration, no eager-loading.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function existsBy(
         array $criteria,
     ): bool {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('existsBy', $criteria);
 
         $sql = sprintf(
             'SELECT 1 FROM %s WHERE %s LIMIT 1',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -960,6 +946,41 @@ abstract class Repository implements RepositoryInterface
         string $identifier,
     ): string {
         return $this->connection->quoteIdentifier($identifier);
+    }
+
+    /**
+     * Turn criteria into a WHERE condition and its bindings.
+     *
+     * @param array<string|int, mixed> $criteria
+     * @return array{string, list<mixed>}
+     *
+     * @throws EntityException|RepositoryException
+     */
+    private function compileCriteria(
+        string $method,
+        array $criteria,
+    ): array {
+        if ($criteria === []) {
+            throw RepositoryException::emptyCriteria(static::class, $method);
+        }
+
+        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
+        $conditions = [];
+        $bindings = [];
+
+        foreach ($criteria as $property => $value) {
+            $column = $propertyToColumn[$property] ?? $property;
+            $binding = $this->criteriaValue($property, $value);
+
+            if ($binding === null) {
+                throw RepositoryException::nullCriterion(static::class, $method, (string) $property, (string) $column);
+            }
+
+            $conditions[] = $this->quote($column) . ' = ?';
+            $bindings[] = $binding;
+        }
+
+        return [implode(' AND ', $conditions), $bindings];
     }
 
     /**

@@ -75,7 +75,7 @@ When an interface has only one official driver, no `(recommended)` marker is nee
 
 ```
 'Database-backed notification driver'
-'Token-based authentication driver (signed token sessions)'
+'Token-based authentication driver (random API tokens stored as hashes)'
 ```
 
 ### Punctuation Rules

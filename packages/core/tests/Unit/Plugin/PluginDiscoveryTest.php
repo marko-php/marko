@@ -1050,3 +1050,114 @@ it(
         }
     },
 )->skip(PHP_OS_FAMILY === 'Windows', 'symlinks need privileges on Windows');
+
+/**
+ * @return array<PluginDefinition>
+ */
+function discoverPluginsInSource(
+    string $filename,
+    string $content,
+): array {
+    $tempDir = sys_get_temp_dir() . '/marko-plugin-spelling-' . bin2hex(random_bytes(8));
+    mkdir($tempDir . '/src', 0755, true);
+    file_put_contents($tempDir . '/src/' . $filename, $content);
+
+    try {
+        return (new PluginDiscovery())->discoverInModule(
+            new ModuleManifest(name: 'acme/spelling', version: '1.0.0', path: $tempDir),
+        );
+    } finally {
+        cleanupPluginTestDirectory($tempDir);
+    }
+}
+
+it('finds the attribute written with its full class name', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PluginSpelling\FullName;
+
+#[\Marko\Core\Attributes\Plugin(target: \stdClass::class)]
+class FullNamePlugin
+{
+    #[\Marko\Core\Attributes\Before]
+    public function doWork(): void {}
+}
+
+PHP;
+
+    $definitions = discoverPluginsInSource('FullNamePlugin.php', $content);
+
+    expect($definitions)->toHaveCount(1)
+        ->and($definitions[0]->pluginClass)->toBe('Acme\PluginSpelling\FullName\FullNamePlugin')
+        ->and($definitions[0]->targetClass)->toBe(stdClass::class)
+        ->and($definitions[0]->beforeMethods)->toHaveKey('doWork');
+});
+
+it('finds the attribute as a later entry in an attribute group', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PluginSpelling\Group;
+
+use Marko\Core\Attributes\Plugin;
+
+#[\AllowDynamicProperties, Plugin(target: \stdClass::class)]
+class GroupedPlugin
+{
+}
+
+PHP;
+
+    $definitions = discoverPluginsInSource('GroupedPlugin.php', $content);
+
+    expect($definitions)->toHaveCount(1)
+        ->and($definitions[0]->pluginClass)->toBe('Acme\PluginSpelling\Group\GroupedPlugin')
+        ->and($definitions[0]->targetClass)->toBe(stdClass::class);
+});
+
+it('finds the attribute imported under an alias', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PluginSpelling\Alias;
+
+use Marko\Core\Attributes\Plugin as Intercepts;
+
+#[Intercepts(target: \stdClass::class)]
+class AliasedPlugin
+{
+}
+
+PHP;
+
+    $definitions = discoverPluginsInSource('AliasedPlugin.php', $content);
+
+    expect($definitions)->toHaveCount(1)
+        ->and($definitions[0]->pluginClass)->toBe('Acme\PluginSpelling\Alias\AliasedPlugin')
+        ->and($definitions[0]->targetClass)->toBe(stdClass::class);
+});
+
+it('ignores a file that only mentions the word', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PluginSpelling\Mention;
+
+// A Plugin is not declared here.
+class MentionsPlugin
+{
+}
+
+PHP;
+
+    expect(discoverPluginsInSource('MentionsPlugin.php', $content))->toBeEmpty();
+});

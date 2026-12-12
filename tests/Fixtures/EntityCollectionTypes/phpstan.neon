@@ -1,0 +1,8 @@
+parameters:
+    level: 6
+    paths:
+        - types.php
+        - ../../../packages/database/src/Entity/EntityCollection.php
+    excludePaths:
+        analyseAndScan:
+            - ../../../packages/roadrunner/tests/Fixtures
