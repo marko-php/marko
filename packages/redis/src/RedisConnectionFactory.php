@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace Marko\Redis;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
+use Marko\Core\Exceptions\ArgumentException;
+use Marko\Core\Exceptions\BindingException;
+use Marko\Core\Exceptions\CircularDependencyException;
+use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Redis\Exceptions\RedisConnectionException;
+use ReflectionException;
 
 class RedisConnectionFactory implements RedisConnectionFactoryInterface
 {
@@ -14,10 +21,11 @@ class RedisConnectionFactory implements RedisConnectionFactoryInterface
 
     public function __construct(
         private readonly ConfigRepositoryInterface $config,
+        private readonly ObjectFactoryInterface $objectFactory,
     ) {}
 
     /**
-     * @throws RedisConnectionException
+     * @throws RedisConnectionException|ArgumentException|BindingException|CircularDependencyException|PluginException|PreferenceConflictException|ReflectionException
      */
     public function connection(
         string $name,
@@ -29,7 +37,7 @@ class RedisConnectionFactory implements RedisConnectionFactoryInterface
      * Build the connection from redis.connections.{name}. Every value comes
      * from config; a missing key throws from the config repository.
      *
-     * @throws RedisConnectionException
+     * @throws RedisConnectionException|ArgumentException|BindingException|CircularDependencyException|PluginException|PreferenceConflictException|ReflectionException
      */
     protected function createConnection(
         string $name,
@@ -43,14 +51,14 @@ class RedisConnectionFactory implements RedisConnectionFactoryInterface
         $key = "redis.connections.$name";
         $password = $this->config->get("$key.password");
 
-        return new RedisConnection(
-            host: $this->config->getString("$key.host"),
-            port: $this->config->getInt("$key.port"),
-            password: ($password === null || $password === '')
+        return $this->objectFactory->make(RedisConnection::class, [
+            'host' => $this->config->getString("$key.host"),
+            'port' => $this->config->getInt("$key.port"),
+            'password' => ($password === null || $password === '')
                 ? null
                 : (string) $password,
-            database: $this->config->getInt("$key.database"),
-            scheme: $this->config->getString("$key.scheme"),
-        );
+            'database' => $this->config->getInt("$key.database"),
+            'scheme' => $this->config->getString("$key.scheme"),
+        ]);
     }
 }

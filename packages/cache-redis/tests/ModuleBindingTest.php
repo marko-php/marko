@@ -12,6 +12,7 @@ use Marko\Cache\Redis\Driver\RedisCacheDriver;
 use Marko\Cache\Redis\Lock\RedisLockStore;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnectionFactory;
 use Marko\Redis\RedisConnectionFactoryInterface;
@@ -30,6 +31,7 @@ function createCacheRedisContainer(
     $container = new Container();
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($config));
     $container->instance(ClockInterface::class, new FakeClock());
+    $container->instance(ObjectFactoryInterface::class, $container);
 
     $container->bind(RedisConnectionFactoryInterface::class, RedisConnectionFactory::class);
 
