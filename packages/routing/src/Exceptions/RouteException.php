@@ -206,6 +206,18 @@ class RouteException extends MarkoException
         );
     }
 
+    public static function unexpectedResult(
+        string $controller,
+        string $action,
+        string $type,
+    ): self {
+        return new self(
+            message: "Controller action $controller::$action() returned '$type', which the router cannot turn into a response",
+            context: "While dispatching $controller::$action()",
+            suggestion: 'Return a Response, a string, or an array (sent as JSON). For an object such as a paginator, return its data, for example with toArray()',
+        );
+    }
+
     public static function conflictingInputSources(
         string $controller,
         string $action,

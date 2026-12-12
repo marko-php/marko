@@ -76,6 +76,8 @@ class ProductController
 }
 ```
 
+An action may return a `Response`. It may also return a string, which is sent as it is, or an array, which is sent as JSON. If it returns nothing, the response is empty. The router throws a `RouteException` for an object it cannot turn into a response, such as a paginator: return its data instead, with `$paginator->toArray()`.
+
 ### Binding Request Input
 
 Controller method arguments are bound from the route path, a `Request` type hint, and the container (for class and interface types). Request input --- the query string and the body --- reaches a parameter only when it opts in with an attribute:
