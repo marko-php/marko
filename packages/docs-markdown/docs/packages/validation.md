@@ -129,8 +129,8 @@ $errors->count();             // total error count across all fields
 | Same | `same:other_field` | Must match another field (a dot path; see [wildcards](#validating-arrays-with-wildcards)) |
 | Different | `different:other_field` | Must differ from another field (a dot path; see [wildcards](#validating-arrays-with-wildcards)) |
 | Confirmed | `confirmed` | Must have a matching `_confirmation` field next to it (`account.password` checks `account.password_confirmation`) |
-| Regex | `regex:/^\d{3}$/` | Must match the pattern |
-| Date | `date` or `date:Y-m-d` | Must be a valid date |
+| Regex | `regex:/^\d{3}$/` or `['regex:/^(draft\|published)$/']` | Must match the pattern; a pattern with `\|` needs an array (see [Regex Patterns](#regex-patterns)) |
+| Date | `date` or `date:Y-m-d` | Must be a valid date; the format may hold a comma (`date:M j, Y`) |
 | After | `after:today` or `after:starts_at` | A date later than a date or another field (see [Comparing Dates](#comparing-dates)) |
 | AfterOrEqual | `after_or_equal:starts_at` | A date no earlier than a date or another field |
 | Before | `before:2027-01-01` or `before:ends_at` | A date earlier than a date or another field |
@@ -155,7 +155,33 @@ $errors->count();             // total error count across all fields
 | CurrentPassword | `$authRules->currentPassword()` (no string form) | The signed-in user's password; from [marko/authentication](/docs/packages/authentication/#validation-rules) |
 | Password | `$authRules->password()` (no string form) | Password strength from the app-wide `authentication.password` defaults; from [marko/authentication](/docs/packages/authentication/#validation-rules) |
 
-Rules that take a number (`size`, `digits`, `digits_between`, `max_size`, `min_size`) throw `InvalidArgumentException` when it is missing or not a number, as do `after`/`before` without a reference and `uuid` with a version outside 1--8.
+Rules that take a parameter throw `InvalidArgumentException` when it is missing or not valid: `min`, `max`, `between`, `size`, `digits`, `digits_between`, `max_size` and `min_size` need a number, `in` and `not_in` need at least one value, `same`, `different` and `regex` need a field or pattern, and `after`/`before` need a reference. So does `uuid` with a version outside 1--8, and so does a `regex` pattern that does not compile.
+
+The exception message names the field: `Invalid rules for the age field: The min rule needs a number, e.g. min:5`.
+
+A field's rules are a string, an array or a `RuleInterface`. `null` or anything else that is not a rule throws `InvalidArgumentException`, both as a field's rules and as an entry in a list. `[]` means no rules. For a conditional rule, drop the `null` with `array_filter()`:
+
+```php
+$this->validator->validate($input, [
+    'email' => array_filter([
+        'string',
+        $emailRequired ? 'required' : null,
+        'email',
+    ]),
+]);
+```
+
+### Regex Patterns
+
+A pattern can hold `,` and `:`, so `regex:/^\d{2,4}$/` works in a string or an array. A pattern with `|` does not work in a pipe-delimited string, because the string is split at every `|`. Put it in an array:
+
+```php
+$this->validator->validate($input, [
+    'status' => ['required', 'regex:/^(draft|published)$/'],
+]);
+```
+
+An array entry that starts with `regex:` is one rule. The whole entry is the pattern, so other rules go in their own entries: `['regex:/^a$/', 'required']`, never `['regex:/^a$/|required']`.
 
 ### Implicit and Presence Rules
 
@@ -410,7 +436,7 @@ A few rules govern expansion:
 - **A non-array where a list is expected fails loudly.** When a `*` meets any other value (a string, a number, a single uploaded file), the validator reports `The items field must be an array to apply the items.*.name rules.` under the path it reached. A wildcard rule never passes silently because the data has the wrong shape.
 - **`*` is always a wildcard.** A rules key cannot address a literal `*` array key.
 - **Keys a path cannot address fail loudly.** An array key that contains a dot, or is exactly `*`, cannot be reached by a field path. The parent field gets one error (`The tags field contains a key that cannot be validated.`) and the other elements are still validated.
-- **Rule strings are parsed up front.** An unknown rule under a wildcard key throws `InvalidArgumentException` even when the parent is empty.
+- **Rule strings are parsed up front.** Every invalid rule throws `InvalidArgumentException` before any data is checked: an unknown rule, a missing parameter, a pattern that does not compile, a `null`. It throws even when the parent of a wildcard key is empty. The message names the field.
 
 ### Cross-Field Rules Inside Rows
 
