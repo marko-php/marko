@@ -68,8 +68,10 @@ return [
     | Password Hashing
     |--------------------------------------------------------------------------
     |
-    | Configuration for password hashing. The bcrypt driver is recommended
-    | for most applications.
+    | Passwords are hashed with bcrypt at 'bcrypt.cost'. To use another
+    | algorithm such as Argon2id, install marko/hashing and set HASH_DRIVER:
+    | config/hashing.php then governs login passwords and 'bcrypt.cost' here
+    | is ignored.
     |
     | The remaining keys are the app-wide password rules that
     | AuthRules::password() builds: at least 'min' characters (1 or more),
@@ -79,7 +81,6 @@ return [
     |
     */
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 12,
         ],

@@ -19,7 +19,6 @@ return [
         ],
     ],
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 4,
         ],

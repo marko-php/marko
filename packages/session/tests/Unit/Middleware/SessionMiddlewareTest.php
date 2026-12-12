@@ -250,21 +250,21 @@ it('attaches the session cookie to the response when the session is new', functi
         ->and($response->cookies()[0]->name())->toBe($sessionConfig->cookieName());
 });
 
-it('does not attach a session cookie when the id is unchanged', function (): void {
-    $inboundId = 'abcdefghijklmnopqrstuvwxyz012345';
-
+it('sends no cookie for an unchanged ID when expire_on_close is true', function (): void {
     $session = createFakeSession();
-    $sessionConfig = createMiddlewareSessionConfig();
+    $sessionConfig = createMiddlewareSessionConfig(['session.expire_on_close' => true]);
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
-        cookies: [$sessionConfig->cookieName() => $inboundId],
+    $response = $middleware->handle(
+        new Request(
+            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+            cookies: [$sessionConfig->cookieName() => 'abcdefghijklmnopqrstuvwxyz012345'],
+        ),
+        fn (Request $r) => new Response('OK'),
     );
 
-    $response = $middleware->handle($request, fn (Request $r) => new Response('OK'));
-
-    expect($response->cookies())->toBeEmpty();
+    expect($response->cookies())->toBeEmpty()
+        ->and($session->has(SessionMiddleware::COOKIE_SENT_AT_KEY))->toBeFalse();
 });
 
 it('attaches the new session cookie after the session id is regenerated', function (): void {
@@ -517,12 +517,16 @@ describe('lazy persistence', function (): void {
 
     it('saves an existing session on every request even when unmodified', function (): void {
         $saved = false;
+        $clock = new FakeClock();
 
-        $session = createFakeSession(onSave: function () use (&$saved): void {
-            $saved = true;
-        });
+        $session = createFakeSession(
+            onSave: function () use (&$saved): void {
+                $saved = true;
+            },
+            data: [SessionMiddleware::COOKIE_SENT_AT_KEY => $clock->now()->getTimestamp()],
+        );
         $sessionConfig = createMiddlewareSessionConfig();
-        $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
+        $middleware = new SessionMiddleware($session, $sessionConfig, $clock);
 
         $response = $middleware->handle(
             new Request(
@@ -751,8 +755,9 @@ function createFakeSession(
     ?Closure $onSetId = null,
     ?Closure $onDiscard = null,
     bool $rejectOnStart = false,
+    array $data = [],
 ): SessionInterface {
-    return new class ($started, $onStart, $onSave, $rejectSetId, $onSetId, $onDiscard, $rejectOnStart) implements SessionInterface
+    return new class ($started, $onStart, $onSave, $rejectSetId, $onSetId, $onDiscard, $rejectOnStart, $data) implements SessionInterface
     {
         private string $id = '';
 
@@ -768,6 +773,7 @@ function createFakeSession(
             private readonly ?Closure $onSetId,
             private readonly ?Closure $onDiscard,
             private readonly bool $rejectOnStart,
+            private array $data,
         ) {}
 
         public function arm(): void
@@ -844,7 +850,7 @@ function createFakeSession(
         ): mixed {
             $this->startIfArmed();
 
-            return $default;
+            return $this->data[$key] ?? $default;
         }
 
         public function set(
@@ -852,6 +858,7 @@ function createFakeSession(
             mixed $value,
         ): void {
             $this->startIfArmed();
+            $this->data[$key] = $value;
             $this->modified = true;
         }
 
@@ -860,7 +867,7 @@ function createFakeSession(
         ): bool {
             $this->startIfArmed();
 
-            return false;
+            return array_key_exists($key, $this->data);
         }
 
         public function remove(string $key): void {}

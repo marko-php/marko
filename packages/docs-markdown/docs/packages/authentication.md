@@ -40,7 +40,6 @@ return [
     ],
 
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 12,
         ],
@@ -104,7 +103,9 @@ See [Remember Me](#remember-me) for what each `remember` option controls, [Login
 
 ### Password Hashing
 
-`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.driver` and `.bcrypt` are then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
+`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.bcrypt` is then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
+
+The built-in hasher only knows bcrypt. To use another algorithm, install `marko/hashing` and set `HASH_DRIVER`, for example to `argon2id`.
 
 The container builds `BcryptPasswordHasher`, so a `#[Preference]` on it applies when marko/hashing is not installed. If your replacement has its own constructor, it must keep the `$cost` parameter. Without it, boot fails with an `ArgumentException`.
 
@@ -137,6 +138,22 @@ class DashboardController
     }
 }
 ```
+
+### Commands and Queue Jobs
+
+A guard knows its user only while an HTTP request is being handled. In a command, a queue job or boot code, `user()` and `id()` throw an `AuthException`, `check()` returns `false` and `guest()` returns `true`. The session is not touched. Pass the user's id to the job and load the user from it, or ask `check()` first in code that runs both inside and outside a request:
+
+```php title="ReportBuilder.php"
+use Marko\Authentication\AuthManager;
+
+if ($this->authManager->check()) {
+    $user = $this->authManager->user();
+}
+```
+
+The session guard needs `SessionMiddleware` to be running. Inside a request where it is not (a global middleware ordered before it, a route that excludes it with `#[WithoutMiddleware]`, or a 404 or 405 page), all four methods throw an `AuthException` that names `SessionMiddleware`. A session that is already available is always read.
+
+[`TokenGuard`](/docs/packages/authentication-token/) never throws from these four methods inside a request, because it reads the token from the request itself. `login()` and `logout()` throw outside a request with both guards.
 
 ### Logging In
 
@@ -275,6 +292,8 @@ $this->authManager->logoutOtherDevices($user, 'admin'); // a named guard
 ```
 
 `SessionGuard` implements `OtherDeviceLogoutInterface`, and `AuthManager::logoutOtherDevices()` throws an `AuthException` for a guard that doesn't (stateless guards keep no sessions; revoke their tokens instead). When you hold a guard directly, check `$guard instanceof OtherDeviceLogoutInterface` first. The current session and remember-me cookie are kept when they belong to `$user`; it then dispatches [`OtherDevicesLoggedOutEvent`](#otherdevicesloggedoutevent).
+
+Outside a request (a command or queue job), there is no current device to keep, so it ends every session and remembered device of the given user.
 
 **Remember-me devices** are always ended. With [per-device tokens](#per-device-tokens), every token the guard issued to the user is deleted except the current device's (`RememberTokenStorageInterface::deleteAllForUser()`). Without them, the user's single column token is rotated when the current device holds it (keeping its expiry), or cleared otherwise, so no other device's cookie matches it again.
 
@@ -479,7 +498,7 @@ Registering a driver name again replaces the earlier factory, so a later module 
 
 A guard whose credentials can be scoped to a subset of what the user may do (an API token issued with abilities, for example) implements `Marko\Authentication\Contracts\AbilityScopedGuardInterface`, which adds `hasAbility(string $ability): bool`. The [authorization Gate](/docs/packages/authorization/#api-token-abilities) denies an authenticated user any ability the guard's `hasAbility()` rejects, so `#[Can]` respects token scopes.
 
-Implement `GuardInterface` to create custom guards, then register them as a driver. A stateless guard implements `StatelessGuardInterface` instead and throws from the stateful methods:
+Implement `GuardInterface` to create custom guards, then register them as a driver. A custom guard follows the same rule as the built-in ones: outside a request, `user()` and `id()` throw an `AuthException`, while `check()` returns `false` and `guest()` returns `true`. A stateless guard implements `StatelessGuardInterface` instead and throws from the stateful methods:
 
 ```php title="JwtGuard.php"
 use Marko\Authentication\AuthenticatableInterface;
@@ -2076,6 +2095,8 @@ public function logoutOtherDevices(AuthenticatableInterface $user): void;
 ```
 
 If you construct a `SessionGuard` by hand, pass `userPersisterResolver` (and the guard's `providerName`) for `logoutOtherDevices()` to save a new session version; without it, the call throws an `AuthException` for a user implementing `HasSessionVersionInterface`.
+
+The last constructor parameter is `?ActiveRequest $activeRequest = null` (`Marko\Routing\Http\ActiveRequest`, see [marko/routing](/docs/packages/routing/#activerequest)). The guard uses it to tell a command or queue job (no request) from a request. A class that replaces `SessionGuard` with its own constructor should accept `activeRequest` and pass it to the parent.
 
 The container builds `SessionGuard` for every session guard, so a `#[Preference]` on it takes effect:
 

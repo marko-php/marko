@@ -421,7 +421,7 @@ Only global middleware marked `#[RunsOnUnmatched]` runs for unmatched requests (
 | `SecurityHeadersMiddleware` ([`marko/security`](/docs/packages/security/)) | Yes --- security headers on 404/405 |
 | `CsrfMiddleware` ([`marko/security`](/docs/packages/security/)) | No |
 | Authentication and `AuthorizationMiddleware` | No |
-| `TokenRequestMiddleware` ([`marko/authentication-token`](/docs/packages/authentication-token/)) | No --- nothing authenticates a token without a route |
+| `TokenRequestMiddleware` ([`marko/authentication-token`](/docs/packages/authentication-token/)) | No --- a token guard still finds the token's user through [`ActiveRequest`](#activerequest) |
 | `LayoutMiddleware`, `PageCacheMiddleware` | No (they only act on matched routes anyway) |
 | Your own global middleware | No, unless it declares `#[RunsOnUnmatched]` |
 
@@ -442,7 +442,7 @@ class SecurityHeadersMiddleware implements MiddlewareInterface
 
 The attribute is read from the class listed under `globalMiddleware`, not from a `#[Preference]` that replaces it. Opt in only for middleware that does not depend on a route or on session state. In middleware that opts in, `$request->controller()` and `$request->action()` are `null`.
 
-Because session and auth middleware do not run, a custom error page (an `ExceptionRenderer` Preference) must not read the session, the logged-in user, flash messages or a CSRF token when rendering a 404 or 405. The session is not started there, so the read throws `SessionNotStartedException` and the 404 becomes a 500.
+Because session and auth middleware do not run, a custom error page (an `ExceptionRenderer` Preference) must not read the session, the logged-in user, flash messages or a CSRF token when rendering a 404 or 405. The session is not started there, so a read of session data throws `SessionNotStartedException` and the 404 becomes a 500. The session guard throws `AuthException` naming `SessionMiddleware`. A token guard works there, because it reads the request through [`ActiveRequest`](#activerequest).
 
 ### HEAD and OPTIONS
 
@@ -1625,6 +1625,17 @@ interface MiddlewareInterface
         callable $next,
     ): Response;
 }
+```
+
+### ActiveRequest
+
+`Marko\Routing\Http\ActiveRequest` says whether an HTTP request is being handled and which one. A guard uses it to tell a console command or queue job (no request) from a request whose own middleware has not run yet. The router sets it in `handle()` before any middleware runs, for matched and unmatched routes alike. It is not cleared when `handle()` returns, because a streamed response is sent after that. `RequestStateResetter` clears it before the next request, like every `ResettableInterface` instance. `RoutingBootstrapper` registers the shared instance.
+
+```php
+public function begin(Request $request): void; // called by the Router
+public function get(): ?Request;               // the request as the router received it
+public function isActive(): bool;
+public function reset(): void;
 ```
 
 ### HttpException

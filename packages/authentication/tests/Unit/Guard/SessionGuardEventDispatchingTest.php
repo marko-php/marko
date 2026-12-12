@@ -64,6 +64,7 @@ test('it dispatches LoginEvent on successful attempt', function (): void {
 test('it dispatches LogoutEvent on logout', function (): void {
     $user = new FakeAuthenticatable(id: 42);
     $session = new FakeSession();
+    $session->start();
     $session->set('auth_web_user_id', 42);
     $provider = new FakeUserProvider([42 => $user]);
     $dispatcher = new FakeEventDispatcher();

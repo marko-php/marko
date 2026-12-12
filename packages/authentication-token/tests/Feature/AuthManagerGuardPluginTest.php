@@ -7,7 +7,10 @@ namespace Marko\AuthenticationToken\Tests\Feature;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
+use Marko\AuthenticationToken\Http\CurrentRequest;
 use Marko\Core\Application;
+use Marko\Routing\Http\Request;
+use Marko\Session\Contracts\SessionInterface;
 
 /**
  * A project whose vendor/marko/* link to this monorepo, with one app module that binds what both
@@ -164,6 +167,10 @@ describe('Plugins on the guards AuthManager builds', function (): void {
         $this->base = authManagerGuardPluginProject();
         $this->app = Application::boot($this->base);
 
+        // This app has no SessionMiddleware, so arm the session the session guard reads
+        $this->app->container->get(SessionInterface::class)->arm();
+        // Likewise there is no request, so give the token guard one
+        $this->app->container->get(CurrentRequest::class)->set(new Request());
         $manager = $this->app->container->get(AuthManager::class);
 
         expect($manager->guard('web')->id())->toBe('plugged')

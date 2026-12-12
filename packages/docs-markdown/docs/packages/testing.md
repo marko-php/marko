@@ -160,6 +160,8 @@ expect($session->started)->toBeTrue()
 
 Unlike `Session`, a fake that was neither armed nor started does not throw on data access, and `started` stays `false`.
 
+Call `$session->start()` (or `arm()`) before you ask a `SessionGuard` built on the fake for the user. With neither, the guard sees no available session and, outside a request, `user()` and `id()` throw `AuthException` while `check()` returns `false`.
+
 `isModified()` reports whether data changed since `start()` (or the ID was regenerated), and `discard()` sets the public `$discarded` flag without setting `$saved` --- the two calls `SessionMiddleware` makes for [lazy persistence](/docs/packages/session/#lazy-persistence).
 
 ### FakeCookieJar
@@ -524,6 +526,10 @@ Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/pac
 - **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`.
 
 An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
+
+### Asking a guard after a request
+
+The client resets request state before each request, not after. So after a request, a token guard you ask directly answers for that last request and returns its user. To ask a guard as code outside a request would, call `$client->resetRequestState()` first.
 
 ### Pest setup
 

@@ -66,7 +66,7 @@ marko session:gc
 
 This deletes rows where `last_activity` is older than the configured session lifetime.
 
-A session cookie only resumes a row that exists and is within the lifetime (see [Strict session IDs](/docs/packages/session/#strict-session-ids)). Replaying an unknown or expired cookie inserts nothing, and a resumed session that wasn't modified only updates `last_activity`.
+A session cookie only resumes a row that exists and is within the lifetime (see [Strict session IDs](/docs/packages/session/#strict-session-ids)). Replaying an unknown or expired cookie inserts nothing, and a resumed session that wasn't modified only updates `last_activity`, except on the request that renews the session cookie, which also rewrites the payload.
 
 ### Read Replicas
 
