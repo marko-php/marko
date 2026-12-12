@@ -8,6 +8,13 @@ Entries from `0.4.0` onward are generated automatically by `bin/release.sh` from
 
 <!-- new-entries-below — do not remove this marker; bin/release.sh inserts new versions directly below it -->
 
+## [0.16.1] - 2026-12-11
+
+### Bug Fixes
+* fix: require predis 3.7.1+ so composer can install again by @markshust in https://github.com/marko-php/marko/pull/791
+* fix: require dependency releases without known security advisories by @markshust in https://github.com/marko-php/marko/pull/794
+* fix: refuse to pin a request to a host curl would resolve itself by @markshust in https://github.com/marko-php/marko/pull/825
+
 ## [0.16.0] - 2026-12-01
 
 ### Breaking Changes
