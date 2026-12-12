@@ -919,7 +919,7 @@ Routes are defined via attributes on controller methods. No separate route files
 - `#[Head(path)]` - HEAD request (optional: HEAD falls back to the GET route, body removed)
 - `#[Options(path)]` - OPTIONS request (optional: OPTIONS is answered automatically with 204 and `Allow`)
 
-Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot.
+Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[RoutePrefix(config: 'admin.route_prefix')]` reads the prefix from config (an absolute static path; `/` adds nothing; with a literal prefix too, the config value comes first); the resolved path is stored in the discovery cache, so run `discovery:cache` again after changing it. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot.
 
 ### Route Precedence and Unmatched Requests
 
@@ -1129,7 +1129,7 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[Middleware]`           | Method/Class | Applies middleware                        |
 | `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method |
 | `#[DisableRoute]`         | Method       | Explicitly removes inherited route        |
-| `#[RoutePrefix]`          | Class        | Prefixes route paths and names            |
+| `#[RoutePrefix]`          | Class        | Prefixes route paths and names (literal or from config) |
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware          |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[Command]`              | Class        | Registers CLI command                     |
