@@ -10,7 +10,11 @@ use Amp\TimeoutCancellation;
 use Marko\Core\Application;
 use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
+use Marko\PubSub\PgSql\Driver\PgSqlPublisher;
+use Marko\PubSub\PgSql\Driver\PgSqlSubscriber;
+use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PublisherInterface;
+use Marko\PubSub\PubSubConfig;
 use Marko\PubSub\SubscriberInterface;
 use RuntimeException;
 use Throwable;
@@ -27,6 +31,18 @@ use Time\Duration;
  */
 
 pest()->group('integration-services');
+
+class ConnectLiveCountingConnection extends PgSqlPubSubConnection
+{
+    public int $checks = 0;
+
+    protected function assertServerAccepts(): void
+    {
+        $this->checks++;
+
+        parent::assertServerAccepts();
+    }
+}
 
 /**
  * Null when the server is usable, otherwise why the test is skipped.
@@ -240,6 +256,28 @@ describe('Live PostgreSQL connect', function (): void {
                 ->and($failure->getMessage() . $failure->getSuggestion())->not->toContain($password);
         },
     )->with(['publish', 'subscribe'])->with(['main', 'fiber']);
+
+    it('checks the server once for each connection', function (): void {
+        $this->base = connectLiveProject((string) getenv('MARKO_TEST_PGSQL_PASSWORD'), $this->prefix);
+        $this->app = Application::boot($this->base);
+        $connection = new ConnectLiveCountingConnection(
+            host: (string) getenv('MARKO_TEST_PGSQL_HOST'),
+            port: (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
+            user: getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
+            password: (string) getenv('MARKO_TEST_PGSQL_PASSWORD'),
+            database: getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
+        );
+        $config = $this->app->container->get(PubSubConfig::class);
+        $publisher = new PgSqlPublisher($connection, $config);
+        $subscriber = new PgSqlSubscriber($connection, $config);
+
+        $publisher->publish('orders', new Message('orders', 'first'));
+        $publisher->publish('orders', new Message('orders', 'second'));
+        $subscriber->subscribe('orders')->cancel();
+        $subscriber->subscribe('orders')->cancel();
+
+        expect($connection->checks)->toBe(1);
+    });
 
     it('delivers a message over a working connection', function (): void {
         $this->base = connectLiveProject((string) getenv('MARKO_TEST_PGSQL_PASSWORD'), $this->prefix);

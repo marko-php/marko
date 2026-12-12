@@ -99,22 +99,21 @@ class PgSqlPubSubConnection
     }
 
     /**
-     * Connects once and blocking before amphp does, on macOS and BSD only.
+     * Connects once and blocking before amphp does, so a refused connect never reaches the event loop.
      *
-     * When a connect is refused, libpq closes its socket while amphp still watches it. amphp disables
-     * one watcher, Revolt's IoPollDriver then changes the other on a closed descriptor, and kqueue
-     * refuses. The event loop throws that into the main program, where no catch around the connect
-     * can reach it (a fiber included). Finding the failure here keeps it out of the event loop.
-     * Remove this method when Revolt or amphp fixes the watcher handling.
+     * A newer libpq closes its socket on a refused connect while amphp still watches it. amphp disables
+     * one watcher, and Revolt's poll driver then fails to change the other on a closed descriptor. This
+     * happens with libpq 17.12 (Linux) and 19.0 (macOS), not with 15.20. The event loop throws it into
+     * the main program, where no catch around the connect can reach it (a fiber included). Finding the
+     * failure here keeps it out of the event loop. The check blocks: up to connect_timeout seconds for
+     * each address when the server does not answer. It runs once for each connection, not for each
+     * publish or subscribe. Remove this method when Revolt or amphp fixes the watcher handling.
      *
      * @throws SqlConnectionException
      */
     protected function assertServerAccepts(): void
     {
-        if (
-            !in_array(PHP_OS_FAMILY, ['Darwin', 'BSD'], true)
-            || !extension_loaded('pgsql')
-        ) {
+        if (!extension_loaded('pgsql')) {
             return;
         }
 
