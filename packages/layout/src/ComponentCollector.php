@@ -11,7 +11,7 @@ use Marko\Routing\RouteCollection;
 use ReflectionClass;
 use ReflectionException;
 
-readonly class ComponentCollector implements ComponentCollectorInterface
+readonly class ComponentCollector
 {
     public function __construct(
         private HandleResolver $handleResolver,
