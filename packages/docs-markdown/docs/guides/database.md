@@ -256,7 +256,7 @@ readonly class PostSeeder implements SeederInterface
 marko db:seed
 ```
 
-Data migrations live in a `Data/` directory next to `src/`, or in `src/Data/` of a Marko module. A named class in `src/Data/` is an ordinary class and is skipped. See [Data Migration Location](/docs/packages/database/#data-migration-location) for the full rule.
+Data migrations live in a `Data/` directory next to `src/`, or in `src/Data/` of a Marko module. A named class in `src/Data/` is an ordinary class and is skipped. See [Data Migration Location](/docs/packages/database/#data-migration-location) for the full rule. `db:rollback` runs a data migration's `down()`; undoing a whole `db:migrate` that ran data migrations takes `db:rollback --step=2` (see [CLI Commands](/docs/packages/database/#cli-commands)).
 
 ## Switching Database Drivers
 

@@ -105,6 +105,11 @@ function createStatusDataMigratorStub(
         {
             return $this->appliedMigrations;
         }
+
+        public function getMigrationNames(): array
+        {
+            return [...array_column($this->pendingMigrations, 'name'), ...$this->appliedMigrations];
+        }
     };
 }
 
@@ -133,6 +138,11 @@ function setupStatusTest(
         file_put_contents($migrationsPath . '/' . $name . '.php', $content);
     }
 
+    $dataBatch = max([0, ...array_column($appliedWithBatch, 'batch')]) + 1;
+    $appliedWithBatch = [
+        ...$appliedWithBatch,
+        ...array_map(fn (string $name): array => ['name' => $name, 'batch' => $dataBatch], $dataApplied),
+    ];
     $applied = array_column($appliedWithBatch, 'name');
 
     $repository->method('createTable');
@@ -146,6 +156,35 @@ function setupStatusTest(
     $command = new StatusCommand($migrator, $dataMigrator, $repository, $connection);
 
     return new StatusTestContext($migrationsPath, $command);
+}
+
+/**
+ * The lines listed under a heading of the db:status output, up to the next blank line.
+ *
+ * @return list<string>
+ */
+function statusCommandSection(
+    string $output,
+    string $heading,
+): array {
+    $lines = explode("\n", $output);
+    $start = array_search($heading, $lines, true);
+
+    if ($start === false) {
+        return [];
+    }
+
+    $section = [];
+
+    foreach (array_slice($lines, $start + 1) as $line) {
+        if (trim($line) === '') {
+            break;
+        }
+
+        $section[] = trim($line);
+    }
+
+    return $section;
 }
 
 it('registers as db:status command via #[Command] attribute', function (): void {
@@ -335,6 +374,69 @@ it('shows both schema and data migration summary', function (): void {
     expect($output)->toContain('Schema: 1 applied, 0 pending')
         ->and($output)->toContain('Data: 1 applied, 0 pending')
         ->and($output)->toContain('All migrations applied');
+
+    $ctx->cleanup();
+});
+
+it('lists an applied schema migration only under schema migrations', function (): void {
+    $ctx = setupStatusTest(
+        migrationFiles: ['2024_01_01_000000_create_users_table'],
+        appliedWithBatch: [
+            ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
+        ],
+        repository: $this->createStub(MigrationRepository::class),
+        dataApplied: ['001_seed_countries'],
+    );
+
+    ['output' => $output] = $ctx->execute();
+
+    expect(statusCommandSection($output, 'Applied Schema Migrations:'))
+        ->toBe(['[1] 2024_01_01_000000_create_users_table'])
+        ->and(statusCommandSection($output, 'Applied Data Migrations:'))->toBe(['001_seed_countries'])
+        ->and(statusCommandSection($output, 'Applied Migrations Without a File:'))->toBeEmpty();
+
+    $ctx->cleanup();
+});
+
+it('lists a recorded migration whose file is gone', function (): void {
+    $ctx = setupStatusTest(
+        migrationFiles: ['2024_01_01_000000_create_users_table'],
+        appliedWithBatch: [
+            ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
+            ['name' => '2024_01_02_000000_deleted_table', 'batch' => 2],
+        ],
+        repository: $this->createStub(MigrationRepository::class),
+        dataApplied: ['001_seed_countries'],
+    );
+
+    ['output' => $output, 'exitCode' => $exitCode] = $ctx->execute();
+
+    expect($exitCode)->toBe(0)
+        ->and(statusCommandSection($output, 'Applied Migrations Without a File:'))
+        ->toBe(['[2] 2024_01_02_000000_deleted_table'])
+        ->and(statusCommandSection($output, 'Applied Schema Migrations:'))
+        ->toBe(['[1] 2024_01_01_000000_create_users_table'])
+        ->and(statusCommandSection($output, 'Applied Data Migrations:'))->toBe(['001_seed_countries'])
+        ->and($output)->toContain('Missing: 1 applied without a file')
+        ->toContain('Schema: 1 applied, 0 pending')
+        ->toContain('Data: 1 applied, 0 pending');
+
+    $ctx->cleanup();
+});
+
+it('does not show "No migrations found" when only a recorded migration has no file', function (): void {
+    $ctx = setupStatusTest(
+        migrationFiles: [],
+        appliedWithBatch: [
+            ['name' => '2024_01_02_000000_deleted_table', 'batch' => 1],
+        ],
+        repository: $this->createStub(MigrationRepository::class),
+    );
+
+    ['output' => $output] = $ctx->execute();
+
+    expect($output)->not->toContain('No migrations found')
+        ->toContain('[1] 2024_01_02_000000_deleted_table');
 
     $ctx->cleanup();
 });

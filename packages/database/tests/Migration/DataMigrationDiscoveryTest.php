@@ -258,4 +258,17 @@ describe('DataMigrationDiscovery', function (): void {
             "$this->tempDir/app/cms/Data/002_pages.php",
         ]);
     });
+
+    it('lists the places it searches for data migrations', function (): void {
+        $locations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->searchedLocations();
+
+        expect($locations)->toBe([
+            "$this->tempDir/vendor/*/*/Data",
+            "$this->tempDir/vendor/*/*/src/Data (Marko modules only)",
+            "$this->tempDir/modules/*/*/Data",
+            "$this->tempDir/modules/*/*/src/Data (Marko modules only)",
+            "$this->tempDir/app/*/Data",
+            "$this->tempDir/app/*/src/Data (Marko modules only)",
+        ]);
+    });
 });

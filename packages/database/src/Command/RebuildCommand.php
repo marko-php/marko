@@ -8,7 +8,9 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Exceptions\MigrationException;
+use Marko\Database\Migration\DataMigrator;
 use Marko\Database\Migration\Migrator;
 
 /** @noinspection PhpUnused */
@@ -23,8 +25,12 @@ readonly class RebuildCommand implements CommandInterface
     public function __construct(
         private Migrator $migrator,
         private DestructiveCommandGuard $destructiveCommandGuard,
+        private ?DataMigrator $dataMigrator = null,
     ) {}
 
+    /**
+     * @throws ModuleException
+     */
     public function execute(
         Input $input,
         Output $output,
@@ -41,6 +47,8 @@ readonly class RebuildCommand implements CommandInterface
         }
 
         try {
+            $this->assertNoDataMigrationWouldBeLost();
+
             // Reset (rollback all migrations)
             $output->writeLine('Resetting database...');
             $rolledBack = $this->migrator->reset();
@@ -62,7 +70,16 @@ readonly class RebuildCommand implements CommandInterface
                 $output->writeLine("  Migrated: $migration");
             }
 
-            if ($applied === []) {
+            $dataApplied = $this->dataMigrator?->migrate() ?? [];
+
+            foreach ($dataApplied as $migration) {
+                $output->writeLine("  Data migrated: $migration");
+            }
+
+            if (
+                $applied === []
+                && $dataApplied === []
+            ) {
                 $output->writeLine('  No migrations to run.');
             }
 
@@ -74,6 +91,24 @@ readonly class RebuildCommand implements CommandInterface
             $output->writeLine("Error: {$e->getMessage()}");
 
             return 1;
+        }
+    }
+
+    /**
+     * Without a DataMigrator the reset would remove the rows of recorded data migrations and never restore them.
+     *
+     * @throws MigrationException
+     */
+    private function assertNoDataMigrationWouldBeLost(): void
+    {
+        if ($this->dataMigrator !== null) {
+            return;
+        }
+
+        $dataMigrations = array_diff($this->migrator->getApplied(), $this->migrator->getMigrationNames());
+
+        if ($dataMigrations !== []) {
+            throw MigrationException::dataMigrationsWithoutDataMigrator(array_values($dataMigrations));
         }
     }
 }

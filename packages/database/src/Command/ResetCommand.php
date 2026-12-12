@@ -8,6 +8,7 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Migration\Migrator;
 
@@ -20,6 +21,9 @@ readonly class ResetCommand implements CommandInterface
         private DestructiveCommandGuard $destructiveCommandGuard,
     ) {}
 
+    /**
+     * @throws ModuleException
+     */
     public function execute(
         Input $input,
         Output $output,
