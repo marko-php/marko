@@ -10,6 +10,7 @@ use Marko\CodeIndexer\Contract\IndexCacheInterface;
 use Marko\CodeIndexer\Exceptions\IndexCacheException;
 use Marko\CodeIndexer\Module\ModuleOrder;
 use Marko\CodeIndexer\Module\ModuleWalker;
+use Marko\CodeIndexer\Translations\TranslationMerger;
 use Marko\CodeIndexer\Translations\TranslationScanner;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
 use Marko\CodeIndexer\ValueObject\ConfigFileEntry;
@@ -33,7 +34,7 @@ class IndexCache implements IndexCacheInterface
 {
     private const string CACHE_FILE = '.marko/index.cache';
 
-    /** Module name recorded on config keys that come from the project-root `config/` directory. */
+    /** Module name recorded on config keys and translations that come from the project-root `config/` and `lang/` directories. */
     public const string ROOT_CONFIG_MODULE = 'project';
 
     /**
@@ -50,7 +51,7 @@ class IndexCache implements IndexCacheInterface
      * or loses data, or when a scanner records more or less than before, so an
      * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 3;
+    private const int FORMAT = 4;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
@@ -65,6 +66,7 @@ class IndexCache implements IndexCacheInterface
         private readonly TemplateScanner $templateScanner,
         private readonly TranslationScanner $translationScanner,
         private readonly ModuleOrder $moduleOrder = new ModuleOrder(),
+        private readonly TranslationMerger $translationMerger = new TranslationMerger(),
     ) {
         $this->rootPath = $paths->base;
     }
@@ -91,13 +93,26 @@ class IndexCache implements IndexCacheInterface
             array_push($routes, ...$this->attributeParser->routes($module));
             array_push($configKeys, ...$this->configScanner->scan($module));
             array_push($configFiles, ...$this->configScanner->scanFiles($module));
+        }
+
+        $strongestFirst = $this->moduleOrder->strongestFirst($modules);
+
+        // Strongest module first, so the first template found is the one the renderer picks.
+        foreach ($strongestFirst as $module) {
+            array_push($templates, ...$this->templateScanner->scan($module));
+        }
+
+        // The project's lang/ overrides every module, then the modules from strongest to weakest.
+        array_push(
+            $translationKeys,
+            ...$this->translationScanner->scanDirectory($this->rootPath . '/lang', self::ROOT_CONFIG_MODULE),
+        );
+
+        foreach ($strongestFirst as $module) {
             array_push($translationKeys, ...$this->translationScanner->scan($module));
         }
 
-        // Strongest module first, so the first template found is the one the renderer picks.
-        foreach ($this->moduleOrder->strongestFirst($modules) as $module) {
-            array_push($templates, ...$this->templateScanner->scan($module));
-        }
+        $translationKeys = $this->translationMerger->merge($translationKeys);
 
         // The project-root config/ belongs to no module but defines app-level keys
         // and overrides, so it is indexed as well.
@@ -209,7 +224,7 @@ class IndexCache implements IndexCacheInterface
      *
      * On subsequent reads (when $this->data is already populated), re-evaluates
      * staleness so long-lived singleton servers always reflect real changes to
-     * app/, modules/, the root config/ and Composer-installed packages — without
+     * app/, modules/, the root config/ and lang/ and Composer-installed packages — without
      * constructing a fresh instance.
      *
      * @throws IndexCacheException
@@ -245,7 +260,7 @@ class IndexCache implements IndexCacheInterface
 
         $cacheMtime = filemtime($cachePath);
         $vendorPrefix = $this->rootPath . '/vendor/';
-        $dirsToCheck = [$this->rootPath . '/config'];
+        $dirsToCheck = [$this->rootPath . '/config', $this->rootPath . '/lang'];
 
         foreach ($this->moduleWalker->walk() as $module) {
             // Vendor modules are not walked file by file: Composer rewrites
@@ -266,7 +281,7 @@ class IndexCache implements IndexCacheInterface
                 }
             }
 
-            foreach (['src', 'config', 'resources/views', 'resources/translations'] as $sub) {
+            foreach (['src', 'config', 'resources/views', 'lang'] as $sub) {
                 $dirsToCheck[] = $module->path . '/' . $sub;
             }
         }
@@ -342,7 +357,7 @@ class IndexCache implements IndexCacheInterface
 
     /**
      * Collect the sorted list of tracked source-file paths under app/, modules/
-     * and the project-root config/. Vendor is not listed file by file; the
+     * and the project-root config/ and lang/. Vendor is not listed file by file; the
      * composer-state fingerprint covers it. Used by build() to persist the set
      * and by isStale() to detect added or deleted files.
      *
@@ -355,6 +370,7 @@ class IndexCache implements IndexCacheInterface
             $this->rootPath . '/app',
             $this->rootPath . '/modules',
             $this->rootPath . '/config',
+            $this->rootPath . '/lang',
         ];
 
         foreach ($dirsToScan as $baseDir) {

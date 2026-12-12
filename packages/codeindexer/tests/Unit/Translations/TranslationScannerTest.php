@@ -25,20 +25,24 @@ it('flattens nested translation arrays to dot notation', function () use ($fixtu
     $entries = $scanner->scan($module);
     $keys = array_map(fn (TranslationEntry $e): string => $e->key, $entries);
 
-    expect($keys)->toContain('messages.welcome')
-        ->and($keys)->toContain('messages.posts.title')
-        ->and($keys)->toContain('messages.posts.list.empty');
+    expect($keys)
+        ->toContain('messages.welcome')
+        ->toContain('messages.posts.title')
+        ->toContain('messages.posts.list.empty');
 });
 
-it('captures namespace when translations live under a namespaced module', function () use ($fixtures): void {
+it('returns each key plain and under the short name of the module', function () use ($fixtures): void {
     $scanner = new TranslationScanner();
-    $module = new ModuleInfo('module-blog', $fixtures . '/module-blog', 'Marko\\Blog');
+    $module = new ModuleInfo('acme/module-blog', $fixtures . '/module-blog', 'Marko\\Blog');
 
     $entries = $scanner->scan($module);
+    $references = array_map(fn (TranslationEntry $e): string => $e->reference(), $entries);
+    $namespaces = array_values(array_unique(array_map(fn (TranslationEntry $e): ?string => $e->namespace, $entries)));
 
-    foreach ($entries as $entry) {
-        expect($entry->namespace)->toBe('module-blog');
-    }
+    expect($references)
+        ->toContain('messages.welcome')
+        ->toContain('module-blog::messages.welcome')
+        ->and($namespaces)->toBe([null, 'module-blog']);
 });
 
 it('records source file and line for each top-level key', function () use ($fixtures): void {
@@ -55,7 +59,7 @@ it('records source file and line for each top-level key', function () use ($fixt
         ->and($byKey['messages.welcome:en']->line)->toBeGreaterThan(0);
 });
 
-it('returns empty for modules without resources/translations', function () use ($fixtures): void {
+it('returns empty for modules without a lang folder', function () use ($fixtures): void {
     $scanner = new TranslationScanner();
     $module = new ModuleInfo('module-noop', $fixtures . '/module-noop', 'Marko\\Noop');
 
@@ -79,7 +83,7 @@ it('groups entries by locale for fallback-aware completion', function () use ($f
 
 it('skips an unreadable translation file without raising a PHP error', function (): void {
     $root = sys_get_temp_dir() . '/codeindexer-translations-' . uniqid();
-    $localeDir = $root . '/resources/translations/en';
+    $localeDir = $root . '/lang/en';
     mkdir($localeDir, 0755, true);
     $file = $localeDir . '/messages.php';
     file_put_contents($file, "<?php\nreturn ['hello' => 'Hello'];\n");
@@ -99,8 +103,7 @@ it('skips an unreadable translation file without raising a PHP error', function 
         chmod($file, 0644);
         unlink($file);
         rmdir($localeDir);
-        rmdir($root . '/resources/translations');
-        rmdir($root . '/resources');
+        rmdir($root . '/lang');
         rmdir($root);
     }
 
