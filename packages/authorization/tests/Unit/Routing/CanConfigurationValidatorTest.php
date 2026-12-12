@@ -211,6 +211,7 @@ function validatorContainerWithRealAuthManager(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: $container,
     ));
 
     return $container;

@@ -44,6 +44,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
@@ -88,6 +89,7 @@ function authManagerContainer(
 ): Container {
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'web',
         'authentication.remember.cookie.prefix' => 'remember_',
@@ -102,6 +104,21 @@ function authManagerContainer(
     $container->instance(CookieJarInterface::class, new FakeCookieJar());
     $container->instance(ClockInterface::class, new FakeClock());
     $container->instance(LoginThrottleInterface::class, new NullLoginThrottle());
+    registerAuthenticationModule($container, require dirname(__DIR__, 2) . '/module.php');
+
+    return $container;
+}
+
+/**
+ * A container holding the authentication module's wiring and a bcrypt cost of 5.
+ */
+function bcryptHasherContainer(): Container
+{
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
+        'authentication.password.bcrypt.cost' => 5,
+    ]));
     registerAuthenticationModule($container, require dirname(__DIR__, 2) . '/module.php');
 
     return $container;
@@ -142,45 +159,25 @@ it('binds GuardInterface with factory', function () {
 });
 
 it('creates password hasher with config cost', function () {
-    $modulePath = dirname(__DIR__, 2) . '/module.php';
-    $config = require $modulePath;
-    $binding = $config['bindings'][PasswordHasherInterface::class];
+    $container = bcryptHasherContainer();
 
-    $authConfig = $this->createMock(AuthConfig::class);
-    $authConfig->expects($this->once())
-        ->method('bcryptCost')
-        ->willReturn(10);
-
-    $container = $this->createMock(ContainerInterface::class);
-    $container->expects($this->once())
-        ->method('get')
-        ->with(AuthConfig::class)
-        ->willReturn($authConfig);
-
-    $result = $binding($container);
+    $result = $container->get(PasswordHasherInterface::class);
 
     expect($result)->toBeInstanceOf(BcryptPasswordHasher::class)
-        ->and($result)->toBeInstanceOf(PasswordHasherInterface::class);
+        ->and($result->hash('secret'))->toStartWith('$2y$05$');
 });
 
 it('creates the bcrypt password hasher when marko/hashing is not loaded', function () {
-    $config = require dirname(__DIR__, 2) . '/module.php';
-    $binding = $config['bindings'][PasswordHasherInterface::class];
-
-    $authConfig = $this->createStub(AuthConfig::class);
-    $authConfig->method('bcryptCost')->willReturn(10);
-    $modules = new ModuleRepository([new ModuleManifest(name: 'marko/session', version: '1.0.0')]);
-
-    $container = $this->createStub(ContainerInterface::class);
-    $container->method('has')->willReturn(true);
-    $container->method('get')->willReturnCallback(
-        fn (string $id): object => match ($id) {
-            ModuleRepositoryInterface::class => $modules,
-            AuthConfig::class => $authConfig,
-        },
+    $container = bcryptHasherContainer();
+    $container->instance(
+        ModuleRepositoryInterface::class,
+        new ModuleRepository([new ModuleManifest(name: 'marko/session', version: '1.0.0')]),
     );
 
-    expect($binding($container))->toBeInstanceOf(BcryptPasswordHasher::class);
+    $result = $container->get(PasswordHasherInterface::class);
+
+    expect($result)->toBeInstanceOf(BcryptPasswordHasher::class)
+        ->and($result->hash('secret'))->toStartWith('$2y$05$');
 });
 
 it('delegates password hashing to marko/hashing when that module is loaded', function () {
@@ -518,6 +515,7 @@ it('builds AuthManager with a LoginChallengeResolver so guards get their configu
 
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'web',
         'authentication.remember.cookie.prefix' => 'remember_',

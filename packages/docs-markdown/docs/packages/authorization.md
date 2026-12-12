@@ -547,6 +547,8 @@ Targets classes and methods. A method-level `#[Can]` overrides a class-level one
 
 Registered as global middleware by `module.php`. It reads the matched controller and action from the request. The constructor takes factories, not instances, so the Gate and guard are built only on the first route with `#[Can]`.
 
+A `#[Preference]` on `AuthorizationMiddleware` takes effect. If your replacement has its own constructor, it must keep `$gate` and `$guard`, both closures.
+
 ```php
 class AuthorizationMiddleware implements MiddlewareInterface
 {

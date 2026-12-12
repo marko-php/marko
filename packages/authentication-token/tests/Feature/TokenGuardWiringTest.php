@@ -20,6 +20,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\GlobalMiddlewareResolver;
@@ -95,6 +96,7 @@ function bootTokenContainer(
     $packages = dirname(__DIR__, 3);
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'api',
         'authentication.guards' => [
