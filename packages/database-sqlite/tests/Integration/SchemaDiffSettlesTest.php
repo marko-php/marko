@@ -86,6 +86,32 @@ describe('SQLite schema diffs that settle', function (): void {
     )->with([SqliteTestDatabase::FILE, SqliteTestDatabase::MEMORY]);
 
     it(
+        'migrates a JSON column with an array initial value and then diffs empty',
+        function (string $kind): void {
+            SqliteTestDatabase::using($kind, function (SqliteTestDatabase $database): void {
+                $documents = SqliteMigrations::schema(new #[Table('settle_documents')] class () extends Entity
+                {
+                    /** @noinspection PhpUnused - Entity property for structural definition */
+                    #[Column(primaryKey: true, autoIncrement: true)]
+                    public int $id;
+
+                    /** @noinspection PhpUnused - Entity property for structural definition */
+                    #[Column(type: 'json')]
+                    public array $metadata = [];
+                });
+
+                $created = SqliteMigrations::migrate($database, $documents);
+                $database->connection->execute("INSERT INTO settle_documents (metadata) VALUES ('[]')");
+
+                expect($created->isEmpty())->toBeFalse()
+                    ->and(SqliteMigrations::diff($database, $documents)->isEmpty())->toBeTrue()
+                    ->and($database->connection->query('SELECT metadata FROM settle_documents'))
+                    ->toBe([['metadata' => '[]']]);
+            });
+        },
+    )->with([SqliteTestDatabase::FILE, SqliteTestDatabase::MEMORY]);
+
+    it(
         'adds and drops uniqueness through a table rebuild and the diff settles each time',
         function (string $kind): void {
             SqliteTestDatabase::using($kind, function (SqliteTestDatabase $database): void {

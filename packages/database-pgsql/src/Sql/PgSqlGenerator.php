@@ -60,6 +60,9 @@ class PgSqlGenerator implements SqlGeneratorInterface
      */
     private const array SEQUENCE_TYPES = ['SMALLINT', 'INTEGER', 'BIGINT'];
 
+    /**
+     * @throws MigrationException
+     */
     public function generateUp(
         SchemaDiff $diff,
     ): array {
@@ -91,6 +94,9 @@ class PgSqlGenerator implements SqlGeneratorInterface
         return $statements;
     }
 
+    /**
+     * @throws MigrationException
+     */
     public function generateDown(
         SchemaDiff $diff,
     ): array {
@@ -114,13 +120,28 @@ class PgSqlGenerator implements SqlGeneratorInterface
         return $statements;
     }
 
+    /**
+     * @throws MigrationException
+     */
     public function generateCreateTable(
         Table $table,
     ): string {
+        $keyColumns = array_values(array_filter(
+            $table->columns,
+            static fn (Column $column): bool => $column->primaryKey,
+        ));
+        $composite = count($keyColumns) > 1;
         $columns = [];
 
         foreach ($table->columns as $column) {
-            $columns[] = $this->generateColumnDefinition($column);
+            $columns[] = $this->generateColumnDefinition($table->name, $column, inlinePrimaryKey: !$composite);
+        }
+
+        if ($composite) {
+            $keyNames = $this->quoteIdentifiers(
+                array_map(static fn (Column $column): string => $column->name, $keyColumns),
+            );
+            $columns[] = 'PRIMARY KEY (' . implode(', ', $keyNames) . ')';
         }
 
         $columnsSql = implode(",\n    ", $columns);
@@ -136,6 +157,8 @@ class PgSqlGenerator implements SqlGeneratorInterface
 
     /**
      * A primary key column is added together with its key (see generateAddKeyColumns()).
+     *
+     * @throws MigrationException
      */
     public function generateAddColumn(
         string $table,
@@ -145,7 +168,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
             return $this->generateAddKeyColumns($table, [$column]);
         }
 
-        $definition = $this->generateColumnDefinition($column, forAlter: true);
+        $definition = $this->generateColumnDefinition($table, $column, inlinePrimaryKey: false);
 
         return 'ALTER TABLE ' . $this->quote($table) . " ADD COLUMN $definition";
     }
@@ -238,12 +261,18 @@ class PgSqlGenerator implements SqlGeneratorInterface
     /**
      * Generate column definition SQL.
      *
+     * @param string $table The table the column belongs to
      * @param Column $column The column to generate SQL for
-     * @param bool $forAlter Whether this is for an ALTER TABLE statement
+     * @param bool $inlinePrimaryKey Whether a key column carries its own PRIMARY KEY clause. False when the key is
+     *                               written separately: ADD PRIMARY KEY in an ALTER TABLE, or one table-level key
+     *                               over several columns in CREATE TABLE
+     *
+     * @throws MigrationException
      */
     private function generateColumnDefinition(
+        string $table,
         Column $column,
-        bool $forAlter = false,
+        bool $inlinePrimaryKey = true,
     ): string {
         $parts = [$this->quote($column->name)];
 
@@ -265,7 +294,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
 
         // DEFAULT value
         if ($column->default !== null) {
-            $parts[] = 'DEFAULT ' . $this->formatDefaultValue($column->default);
+            $parts[] = 'DEFAULT ' . $this->formatDefaultValue($table, $column->name, $column->default);
         }
 
         // UNIQUE constraint
@@ -276,10 +305,9 @@ class PgSqlGenerator implements SqlGeneratorInterface
             $parts[] = 'UNIQUE';
         }
 
-        // PRIMARY KEY (only in CREATE TABLE context, not ALTER)
         if (
             $column->primaryKey
-            && !$forAlter
+            && $inlinePrimaryKey
         ) {
             $parts[] = 'PRIMARY KEY';
         }
@@ -321,8 +349,12 @@ class PgSqlGenerator implements SqlGeneratorInterface
     /**
      * Format a default value for SQL: an Expression (or a shortcut string such as `gen_random_uuid()`) as
      * written, a Literal or any other string quoted.
+     *
+     * @throws MigrationException
      */
     private function formatDefaultValue(
+        string $table,
+        string $column,
         mixed $value,
     ): string {
         if ($value instanceof Expression) {
@@ -348,7 +380,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
             return Expression::isShortcut($value) ? $value : $this->quoteString($value);
         }
 
-        return 'NULL';
+        throw MigrationException::unsupportedDefaultType($table, $column, $value);
     }
 
     private function quoteString(
@@ -376,6 +408,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
      * Generate ALTER TABLE statements for a table diff.
      *
      * @return array<string>
+     * @throws MigrationException
      */
     private function generateTableAlterations(
         TableDiff $diff,
@@ -423,6 +456,8 @@ class PgSqlGenerator implements SqlGeneratorInterface
      *
      * @param array<Column> $columns
      * @return list<string>
+     *
+     * @throws MigrationException
      */
     private function addColumnStatements(
         string $table,
@@ -447,13 +482,19 @@ class PgSqlGenerator implements SqlGeneratorInterface
      * NOT NULL.
      *
      * @param non-empty-list<Column> $keyColumns
+     *
+     * @throws MigrationException
      */
     private function generateAddKeyColumns(
         string $table,
         array $keyColumns,
     ): string {
         $additions = array_map(
-            fn (Column $column): string => 'ADD COLUMN ' . $this->generateColumnDefinition($column, forAlter: true),
+            fn (Column $column): string => 'ADD COLUMN ' . $this->generateColumnDefinition(
+                $table,
+                $column,
+                inlinePrimaryKey: false,
+            ),
             $keyColumns,
         );
         $keyNames = $this->quoteIdentifiers(
@@ -481,6 +522,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
      * Generate reverse ALTER TABLE statements for a table diff.
      *
      * @return array<string>
+     * @throws MigrationException
      */
     private function generateReverseTableAlterations(
         TableDiff $diff,
@@ -556,7 +598,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
      * is one the index diff applies (uniqueness) or that needs no DDL (such as an unspecified length).
      * An auto-increment column whose integer type changes gets a DO block that changes its sequence too.
      *
-     * @throws MigrationException When the primary key or auto-increment changes
+     * @throws MigrationException When the primary key or auto-increment changes, or a default cannot be written
      */
     private function generateModifyColumnIfChanged(
         string $table,
@@ -608,7 +650,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         if ($dropsDefaultForType) {
             if ($column->default !== null) {
                 $alterations[] = "ALTER COLUMN $columnName SET DEFAULT "
-                    . $this->formatDefaultValue($column->default);
+                    . $this->formatDefaultValue($table, $column->name, $column->default);
             }
         } elseif (
             $manageDefault
@@ -616,7 +658,8 @@ class PgSqlGenerator implements SqlGeneratorInterface
         ) {
             $alterations[] = $column->default === null
                 ? "ALTER COLUMN $columnName DROP DEFAULT"
-                : "ALTER COLUMN $columnName SET DEFAULT " . $this->formatDefaultValue($column->default);
+                : "ALTER COLUMN $columnName SET DEFAULT "
+                    . $this->formatDefaultValue($table, $column->name, $column->default);
         }
 
         if ($alterations === []) {

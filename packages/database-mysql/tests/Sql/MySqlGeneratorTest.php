@@ -1404,3 +1404,35 @@ describe('MySqlGenerator with a current table', function (): void {
             ->and($generator->generateDown($with))->toBe($generator->generateDown($without));
     });
 });
+
+describe('MySqlGenerator JSON columns', function (): void {
+    it('creates a JSON column declared with an array initial value', function (): void {
+        $entity = new #[TableAttribute('documents')]
+        class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(primaryKey: true, autoIncrement: true)]
+            public int $id;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(type: 'json')]
+            public array $metadata = [];
+        };
+        $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse($entity::class));
+
+        $sql = new MySqlGenerator()->generateCreateTable($table);
+
+        expect($sql)->toContain('`metadata` JSON NOT NULL')
+            ->and($sql)->not->toContain('DEFAULT');
+    });
+
+    it('throws for a default of an unsupported type and names the column', function (): void {
+        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $generator = new MySqlGenerator();
+
+        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+            ->toThrow(MigrationException::class, 'posts.metadata')
+            ->and(fn () => $generator->generateAddColumn('posts', $column))
+            ->toThrow(MigrationException::class, 'posts.metadata');
+    });
+});

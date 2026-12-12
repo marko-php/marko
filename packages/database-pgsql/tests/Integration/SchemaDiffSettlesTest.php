@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Integration;
 
+use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Diff\DiffCalculator;
@@ -24,7 +25,7 @@ use Marko\Database\Schema\Table as SchemaTable;
 /*
  * Schema diffs that must settle against a real PostgreSQL server: uniqueness added to or removed from an existing
  * column, including the UNIQUE constraint an inline UNIQUE creates. Entities go through EntityMetadataFactory and
- * SchemaBuilder, as db:migrate builds them. The tests create and drop the settle_* tables.
+ * SchemaBuilder, as db:migrate builds them. The tests create and drop the settle_* tables and passkey_credentials.
  *
  * Settings come from tests/Fixtures/IntegrationDatabase. With MARKO_INTEGRATION_REQUIRED set (CI), a missing host
  * fails instead of skipping. Part of the integration-services group.
@@ -56,7 +57,9 @@ beforeEach(function (): void {
             'settle_teams',
             'settle_users',
             'settle_pivots',
+            'settle_memberships',
             'settle_tokens',
+            'passkey_credentials',
         ];
 
         foreach ($tables as $table) {
@@ -147,6 +150,15 @@ afterEach(function (): void {
 });
 
 describe('PostgreSQL schema diffs that settle', function (): void {
+    it('creates the passkey_credentials table and then diffs empty', function (): void {
+        $entityTable = pgsqlSettleSchema(new PasskeyCredential());
+
+        ($this->create)($entityTable);
+
+        expect($this->introspector->tableExists('passkey_credentials'))->toBeTrue()
+            ->and(($this->diffAgainst)($entityTable)->isEmpty())->toBeTrue();
+    });
+
     it('diffs a table created with a unique column as empty', function (): void {
         ($this->create)($this->uniqueUsers);
 
@@ -261,6 +273,28 @@ describe('PostgreSQL schema diffs that settle', function (): void {
                 ->toContain(IdentifierName::derive($this->longBody, suffix: '_index'));
         },
     );
+
+    it('creates a table with two primary key columns', function (): void {
+        $memberships = pgsqlSettleSchema(new #[Table('settle_memberships')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $groupId;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $memberId;
+        });
+
+        ($this->create)($memberships);
+        $this->connection->execute('INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1), (1, 2)');
+
+        expect($this->introspector->getPrimaryKey('settle_memberships'))->toBe(['group_id', 'member_id'])
+            ->and(($this->diffAgainst)($memberships)->isEmpty())->toBeTrue()
+            ->and(fn () => $this->connection->execute(
+                'INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1)',
+            ))->toThrow(UniqueConstraintViolationException::class);
+    });
 });
 
 describe('PostgreSQL primary key columns added to existing tables', function (): void {

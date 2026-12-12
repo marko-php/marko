@@ -10,6 +10,7 @@
         "ext-pdo": "*"
     },
     "require-dev": {
+        "marko/authentication-passkey": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },
