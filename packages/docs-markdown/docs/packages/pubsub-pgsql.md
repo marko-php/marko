@@ -34,6 +34,8 @@ PUBSUB_DRIVER=pgsql
 PUBSUB_PREFIX=marko_
 ```
 
+`PUBSUB_PGSQL_USER`, `PUBSUB_PGSQL_PASSWORD` and `PUBSUB_PGSQL_DATABASE` may be left unset, for example with peer or trust authentication, which needs no password. An unset or empty value is not sent to libpq, which then uses its own defaults.
+
 `PUBSUB_PGSQL_SSLMODE` (config key `pubsub-pgsql.sslmode`) is passed to libpq as `sslmode`: one of `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. Any other value throws `PubSubException`. Use `verify-full` for any server reached over a network: it encrypts the connection and checks that the server certificate is valid for the host. Left unset, libpq uses `prefer`, which falls back to plain text when the server (or an attacker in between) does not offer TLS. `require` encrypts but does not check who is on the other end. With `verify-ca` or `verify-full`, libpq reads the CA from `~/.postgresql/root.crt`, or from the `PGSSLROOTCERT` environment variable.
 
 ## Usage
@@ -167,9 +169,9 @@ return [
             return new NamedPgSqlPubSubConnection(
                 host: $config->getString(key: 'pubsub-pgsql.host'),
                 port: $config->getInt(key: 'pubsub-pgsql.port'),
-                user: $config->getString(key: 'pubsub-pgsql.user'),
-                password: $config->getString(key: 'pubsub-pgsql.password'),
-                database: $config->getString(key: 'pubsub-pgsql.database'),
+                user: $config->get(key: 'pubsub-pgsql.user'),
+                password: $config->get(key: 'pubsub-pgsql.password'),
+                database: $config->get(key: 'pubsub-pgsql.database'),
                 sslMode: $config->get(key: 'pubsub-pgsql.sslmode'),
             );
         },
