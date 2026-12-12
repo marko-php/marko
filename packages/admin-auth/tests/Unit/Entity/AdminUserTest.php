@@ -193,3 +193,41 @@ it('returns false for hasPermission when no roles loaded', function (): void {
         ->and($user->hasPermission('anything'))->toBeFalse()
         ->and($user->getRoles())->toBeEmpty();
 });
+
+it('grants a key covered by a catalog.* permission', function (): void {
+    $user = new AdminUser();
+    $user->setRoles([], ['catalog.*']);
+
+    expect($user->hasPermission('catalog.products.view'))->toBeTrue()
+        ->and($user->getPermissionKeys())->toBe(['catalog.*']);
+});
+
+it('grants every key to a user holding *', function (): void {
+    $user = new AdminUser();
+    $user->setRoles([], ['*']);
+
+    expect($user->hasPermission('catalog.products.view'))->toBeTrue()
+        ->and($user->hasPermission('orders.view'))->toBeTrue();
+});
+
+it('does not grant catalogue.view or orders.view to a user holding catalog.*', function (): void {
+    $user = new AdminUser();
+    $user->setRoles([], ['catalog.*']);
+
+    expect($user->hasPermission('catalogue.view'))->toBeFalse()
+        ->and($user->hasPermission('orders.view'))->toBeFalse();
+});
+
+it('still grants everything to a super admin role', function (): void {
+    $superAdminRole = new Role();
+    $superAdminRole->id = 1;
+    $superAdminRole->name = 'Super Admin';
+    $superAdminRole->slug = 'super-admin';
+    $superAdminRole->isSuperAdmin = '1';
+
+    $user = new AdminUser();
+    $user->setRoles([$superAdminRole], ['catalog.*']);
+
+    expect($user->hasPermission('orders.view'))->toBeTrue()
+        ->and($user->hasPermission('catalog.products.view'))->toBeTrue();
+});

@@ -37,6 +37,8 @@ interface AdminUserInterface extends AuthenticatableInterface
 
     /**
      * Check if the user has a specific permission via their loaded roles.
+     *
+     * A wildcard permission such as `catalog.*` grants every key it covers.
      */
     public function hasPermission(
         string $key,
