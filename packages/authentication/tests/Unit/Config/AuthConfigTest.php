@@ -309,6 +309,13 @@ it('config file contains all required keys with defaults', function () {
         ->and($config['password']['bcrypt'])->toHaveKey('cost');
 });
 
+it('has no password.driver key in the shipped authentication config', function () {
+    $config = require dirname(__DIR__, 3) . '/config/authentication.php';
+
+    expect($config['password'])->not->toHaveKey('driver')
+        ->and($config['password']['bcrypt']['cost'])->toBe(12);
+});
+
 describe('login throttle', function (): void {
     it('returns the three throttle windows from config as Durations', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
