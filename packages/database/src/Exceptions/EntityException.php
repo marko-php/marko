@@ -254,6 +254,20 @@ class EntityException extends MarkoException
     /**
      * @param class-string $entityClass
      */
+    public static function arrayColumnDefault(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Property '$property' in entity '$entityClass' passes an array as #[Column(default: ...)], and an array cannot be a database default",
+            context: "Parsing column '$property' in entity '$entityClass'",
+            suggestion: "Pass a database expression, e.g. default: new Expression('JSON_ARRAY()') on MySQL or default: new Expression(\"'[]'::jsonb\") on PostgreSQL, or drop default: and give the property an initial value, which PHP applies to new entities",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
     public static function jsonColumnNullableMismatch(
         string $entityClass,
         string $property,

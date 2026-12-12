@@ -170,7 +170,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         $primaryKeyColumns = [];
 
         foreach ($table->columns as $column) {
-            $columnDefinitions[] = $this->buildColumnDefinition($column);
+            $columnDefinitions[] = $this->buildColumnDefinition($table->name, $column);
 
             if ($column->primaryKey) {
                 $primaryKeyColumns[] = $this->quote($column->name);
@@ -207,6 +207,8 @@ class MySqlGenerator implements SqlGeneratorInterface
 
     /**
      * A primary key column is added together with its key (see generateAddKeyColumns()).
+     *
+     * @throws MigrationException
      */
     public function generateAddColumn(
         string $table,
@@ -219,7 +221,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         return sprintf(
             'ALTER TABLE %s ADD COLUMN %s',
             $this->quote($table),
-            $this->buildColumnDefinition($column),
+            $this->buildColumnDefinition($table, $column),
         );
     }
 
@@ -237,6 +239,8 @@ class MySqlGenerator implements SqlGeneratorInterface
     /**
      * MODIFY COLUMN restates the full definition of $column. Migrations generated from a diff pass the
      * resolved target (see generateColumnModifications()), so nothing the diff accepted is lost.
+     *
+     * @throws MigrationException
      */
     public function generateModifyColumn(
         string $table,
@@ -246,7 +250,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         return sprintf(
             'ALTER TABLE %s MODIFY COLUMN %s',
             $this->quote($table),
-            $this->buildColumnDefinition($column, inlineUnique: false),
+            $this->buildColumnDefinition($table, $column, inlineUnique: false),
         );
     }
 
@@ -336,8 +340,11 @@ class MySqlGenerator implements SqlGeneratorInterface
 
     /**
      * Build a column definition for use in CREATE TABLE or ALTER TABLE.
+     *
+     * @throws MigrationException
      */
     private function buildColumnDefinition(
+        string $table,
         Column $column,
         bool $inlineUnique = true,
     ): string {
@@ -371,7 +378,7 @@ class MySqlGenerator implements SqlGeneratorInterface
             $column->default !== null
             && !$column->autoIncrement
         ) {
-            $parts[] = 'DEFAULT ' . $this->formatDefault($column->default);
+            $parts[] = 'DEFAULT ' . $this->formatDefault($table, $column->name, $column->default);
         }
 
         if (
@@ -529,8 +536,12 @@ class MySqlGenerator implements SqlGeneratorInterface
     /**
      * Format a default value for SQL: an Expression (or a shortcut string such as `UUID()`) as an expression
      * default, a Literal or any other string quoted.
+     *
+     * @throws MigrationException
      */
     private function formatDefault(
+        string $table,
+        string $column,
         mixed $default,
     ): string {
         if ($default instanceof Expression) {
@@ -579,7 +590,7 @@ class MySqlGenerator implements SqlGeneratorInterface
             return 'NULL';
         }
 
-        return (string) $default;
+        throw MigrationException::unsupportedDefaultType($table, $column, $default);
     }
 
     private function isExpressionDefault(
@@ -831,6 +842,8 @@ class MySqlGenerator implements SqlGeneratorInterface
      *
      * @param array<Column> $columns
      * @return list<string>
+     *
+     * @throws MigrationException
      */
     private function addColumnStatements(
         string $table,
@@ -854,13 +867,15 @@ class MySqlGenerator implements SqlGeneratorInterface
      * One ALTER TABLE adding the primary key columns and the key over them.
      *
      * @param non-empty-list<Column> $keyColumns
+     *
+     * @throws MigrationException
      */
     private function generateAddKeyColumns(
         string $table,
         array $keyColumns,
     ): string {
         $additions = array_map(
-            fn (Column $column): string => 'ADD COLUMN ' . $this->buildColumnDefinition($column),
+            fn (Column $column): string => 'ADD COLUMN ' . $this->buildColumnDefinition($table, $column),
             $keyColumns,
         );
         $keyNames = array_map(fn (Column $column): string => $this->quote($column->name), $keyColumns);
@@ -924,8 +939,8 @@ class MySqlGenerator implements SqlGeneratorInterface
                 );
             }
 
-            if ($this->buildColumnDefinition($target, inlineUnique: false)
-                === $this->buildColumnDefinition($previous, inlineUnique: false)) {
+            if ($this->buildColumnDefinition($tableDiff->tableName, $target, inlineUnique: false)
+                === $this->buildColumnDefinition($tableDiff->tableName, $previous, inlineUnique: false)) {
                 continue;
             }
 

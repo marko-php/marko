@@ -674,7 +674,7 @@ class SqliteGenerator implements SqlGeneratorInterface
             is_string($value) => Expression::isShortcut($value)
                 ? $this->formatExpressionDefault($table, $column, $value)
                 : $this->quoteString($value),
-            default => 'NULL',
+            default => throw MigrationException::unsupportedDefaultType($table, $column->name, $value),
         };
     }
 
