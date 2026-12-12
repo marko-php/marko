@@ -24,7 +24,7 @@ readonly class Validator implements ValidatorInterface
      * A rules key containing `*` is expanded against the data, so errors are keyed by the
      * concrete path (`photos.1`, `items.0.name`).
      *
-     * @throws InvalidArgumentException When a rule string is invalid or a cross-field rule has more wildcards than its key
+     * @throws InvalidArgumentException When the rules of a field are invalid (the message names the field) or a cross-field rule has more wildcards than its key
      */
     public function validate(
         array $data,
@@ -34,7 +34,16 @@ readonly class Validator implements ValidatorInterface
 
         foreach ($rules as $key => $fieldRules) {
             $key = (string) $key;
-            $parsedRules = $this->parser->parse($fieldRules);
+
+            try {
+                $parsedRules = $this->parser->parse($fieldRules);
+            } catch (InvalidArgumentException $e) {
+                throw new InvalidArgumentException(
+                    "Invalid rules for the $key field: " . $e->getMessage(),
+                    previous: $e,
+                );
+            }
+
             $this->assertWildcardsResolvable($key, $parsedRules);
 
             if (!str_contains($key, '*')) {
