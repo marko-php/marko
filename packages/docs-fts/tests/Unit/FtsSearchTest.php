@@ -13,7 +13,7 @@ use Marko\DocsFts\Indexing\FtsIndexBuilder;
 use Marko\DocsMarkdown\MarkdownRepository;
 
 beforeEach(function (): void {
-    $this->tempDir = sys_get_temp_dir() . '/docs-fts-test-' . uniqid();
+    $this->tempDir = sys_get_temp_dir() . '/docs-fts-test-' . bin2hex(random_bytes(6));
     mkdir($this->tempDir, 0755, true);
 
     $docsPath = $this->tempDir . '/docs';

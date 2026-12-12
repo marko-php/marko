@@ -19,8 +19,9 @@ $fixturePackagesRoot = __DIR__ . '/Fixtures/DocsClassReference/packages';
 /**
  * @return array{exitCode: int, output: string}
  */
-function runDocsLint(string ...$arguments): array
-{
+function runDocsLint(
+    string ...$arguments,
+): array {
     $command = array_merge([PHP_BINARY, dirname(__DIR__) . '/bin/docs-lint.php'], $arguments);
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
     $output = (string) stream_get_contents($pipes[1]);
@@ -43,7 +44,7 @@ it('fails docs:lint with file and line for every unresolved Marko class', functi
 });
 
 it('fails docs:lint loudly when it finds no Markdown to scan', function (): void {
-    $base = sys_get_temp_dir() . '/marko-docs-lint-empty-' . uniqid();
+    $base = sys_get_temp_dir() . '/marko-docs-lint-empty-' . bin2hex(random_bytes(6));
     mkdir($base . '/packages', recursive: true);
 
     try {

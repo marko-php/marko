@@ -28,7 +28,7 @@ it('parses class-level Observer attributes with event class reference', function
 
 it('records syntax-error files as diagnostics without aborting the scan', function (): void {
     // Create a module that includes a broken file alongside valid ones
-    $tmpDir = sys_get_temp_dir() . '/marko-diag-test-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko-diag-test-' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0777, true);
 
     file_put_contents($tmpDir . '/src/GoodObserver.php', <<<'PHP'
@@ -71,7 +71,7 @@ it(
     'does not require target classes to be autoloadable (pure AST traversal, no class loading)',
     function (): void {
         // Create a temporary module pointing to a file that references non-autoloadable classes
-        $tmpDir = sys_get_temp_dir() . '/marko-ast-test-' . uniqid();
+        $tmpDir = sys_get_temp_dir() . '/marko-ast-test-' . bin2hex(random_bytes(6));
         mkdir($tmpDir . '/src', 0777, true);
 
         file_put_contents($tmpDir . '/src/NonAutoloadableObserver.php', <<<'PHP'
@@ -119,7 +119,7 @@ it(
 it('returns empty entries for modules with no attributes', function (): void {
     $emptyModule = new ModuleInfo(
         name: 'empty/module',
-        path: sys_get_temp_dir() . '/marko-test-empty-' . uniqid(),
+        path: sys_get_temp_dir() . '/marko-test-empty-' . bin2hex(random_bytes(6)),
         namespace: 'Empty\Module',
     );
     $parser = new AttributeParser();
@@ -271,7 +271,7 @@ it('parses method-level Before attributes with sortOrder and target method', fun
 });
 
 it('records a diagnostic and continues when a source file cannot be read', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko-unreadable-test-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko-unreadable-test-' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0777, true);
 
     file_put_contents($tmpDir . '/src/GoodObserver.php', <<<'PHP'

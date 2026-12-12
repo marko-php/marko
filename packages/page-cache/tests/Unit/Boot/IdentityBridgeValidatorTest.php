@@ -9,7 +9,7 @@ use Marko\PageCache\Contracts\IdentityInterface;
 use Marko\PageCache\Exceptions\PageCacheException;
 
 it('passes validation when no app class implements IdentityInterface', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0755, true);
 
     // Write a plain PHP class that doesn't implement IdentityInterface
@@ -44,10 +44,10 @@ class PlainClass {}
 it(
     'passes validation when an app class implements IdentityInterface and the bridge package is installed',
     function (): void {
-        $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+        $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
         mkdir($tmpDir . '/src', 0755, true);
 
-        $uniqueClass = 'IdentityImpl' . uniqid();
+        $uniqueClass = 'IdentityImpl' . bin2hex(random_bytes(6));
         file_put_contents($tmpDir . '/src/' . $uniqueClass . '.php', '<?php
 declare(strict_types=1);
 namespace TestApp;
@@ -84,10 +84,10 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 it(
     'throws PageCacheException when an app class implements IdentityInterface and the bridge package is not installed',
     function (): void {
-        $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+        $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
         mkdir($tmpDir . '/src', 0755, true);
 
-        $uniqueClass = 'IdentityImpl' . uniqid();
+        $uniqueClass = 'IdentityImpl' . bin2hex(random_bytes(6));
         file_put_contents($tmpDir . '/src/' . $uniqueClass . '.php', '<?php
 declare(strict_types=1);
 namespace TestApp;
@@ -126,10 +126,10 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 );
 
 it('names the offending class in the exception message', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0755, true);
 
-    $uniqueClass = 'OffendingClass' . uniqid();
+    $uniqueClass = 'OffendingClass' . bin2hex(random_bytes(6));
     file_put_contents($tmpDir . '/src/' . $uniqueClass . '.php', '<?php
 declare(strict_types=1);
 namespace TestApp;
@@ -168,10 +168,10 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 });
 
 it('suggests the composer require command in the exception suggestion', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0755, true);
 
-    $uniqueClass = 'SuggestionClass' . uniqid();
+    $uniqueClass = 'SuggestionClass' . bin2hex(random_bytes(6));
     file_put_contents($tmpDir . '/src/' . $uniqueClass . '.php', '<?php
 declare(strict_types=1);
 namespace TestApp;
@@ -210,10 +210,10 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 });
 
 it('ignores marko/* modules when scanning for IdentityInterface implementers', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0755, true);
 
-    $uniqueClass = 'MarkoIdentityImpl' . uniqid();
+    $uniqueClass = 'MarkoIdentityImpl' . bin2hex(random_bytes(6));
     file_put_contents($tmpDir . '/src/' . $uniqueClass . '.php', '<?php
 declare(strict_types=1);
 namespace Marko\SomePackage;
@@ -246,11 +246,11 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 });
 
 it('stops scanning after finding the first offending class (fail-fast)', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0755, true);
 
-    $uniqueClass1 = 'FirstOffender' . uniqid();
-    $uniqueClass2 = 'SecondOffender' . uniqid();
+    $uniqueClass1 = 'FirstOffender' . bin2hex(random_bytes(6));
+    $uniqueClass2 = 'SecondOffender' . bin2hex(random_bytes(6));
 
     file_put_contents($tmpDir . '/src/A' . $uniqueClass1 . '.php', '<?php
 declare(strict_types=1);

@@ -7,6 +7,7 @@ namespace Marko\AuthenticationToken\Tests\Feature;
 use DateTimeImmutable;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\UserProviderInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\AuthenticationToken\Contracts\TokenRepositoryInterface;
@@ -60,6 +61,35 @@ class TokenWiringController
 }
 
 /**
+ * Checks only hasAbility() on the api guard, with no AuthMiddleware and no #[Can].
+ */
+readonly class TokenWiringAbilityOnlyController
+{
+    public function __construct(
+        private AuthManager $authManager,
+    ) {}
+
+    /**
+     * @throws AuthException
+     *
+     * @noinspection PhpUnused - Invoked via the router
+     */
+    public function publish(): Response
+    {
+        $guard = $this->authManager->guard('api');
+
+        if (
+            !$guard instanceof TokenGuard
+            || !$guard->hasAbility('posts:write')
+        ) {
+            return new Response(body: 'forbidden', statusCode: 403);
+        }
+
+        return new Response(body: 'published');
+    }
+}
+
+/**
  * @return array<string, mixed>
  */
 function tokenModule(): array
@@ -92,6 +122,7 @@ function bootTokenContainer(
     string $now = '2026-01-01 12:00:00',
     string $databaseTimezone = 'UTC',
     bool $sessionDriver = true,
+    array $users = [1 => new FakeAuthenticatable(id: 1)],
 ): Container {
     $packages = dirname(__DIR__, 3);
     $container = new Container();
@@ -114,7 +145,7 @@ function bootTokenContainer(
         $session->start();
         $container->instance(SessionInterface::class, $session);
     }
-    $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable(id: 1)]));
+    $container->instance(UserProviderInterface::class, new FakeUserProvider($users));
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(ClockInterface::class, new FakeClock($now));
     $container->instance(DatabaseTimezoneConfig::class, DatabaseTimezoneConfig::fromName($databaseTimezone));
@@ -152,6 +183,12 @@ function tokenRouter(
         path: '/reports',
         controller: TokenWiringController::class,
         action: 'reports',
+    ));
+    $routes->add(new RouteDefinition(
+        method: 'GET',
+        path: '/publish',
+        controller: TokenWiringAbilityOnlyController::class,
+        action: 'publish',
     ));
 
     return new Router(
@@ -292,6 +329,25 @@ it('reaches the #[Can] gate check with a valid token', function (): void {
 
     expect($response->statusCode())->toBe(403);
 });
+
+it(
+    'answers 403 on a route that checks only hasAbility() when the token\'s user was deleted',
+    function (): void {
+        $tokenRepository = new InMemoryTokenRepository();
+        $token = bootTokenContainer($tokenRepository)->get(TokenManager::class)->createToken(
+            user: new FakeAuthenticatable(id: 1),
+            name: 'cli',
+            abilities: ['posts:write'],
+        )->plainTextToken;
+
+        $withUser = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/publish', $token));
+        $withoutUser = tokenRouter(bootTokenContainer($tokenRepository, users: []))
+            ->handle(bearerRequest('/publish', $token));
+
+        expect($withUser->statusCode())->toBe(200)
+            ->and($withoutUser->statusCode())->toBe(403);
+    },
+);
 
 it('accepts a token issued without an expiry until the shipped default lifetime ends', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
