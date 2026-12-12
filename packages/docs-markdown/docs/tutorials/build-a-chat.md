@@ -346,7 +346,7 @@ readonly class StreamController
 
 Key design decisions:
 
-- **`subscription` not `dataProvider`** --- The `SseStream` accepts either a `subscription` (for real-time PubSub delivery) or a `dataProvider` closure (for polling). PubSub is the right choice for chat because messages arrive with zero latency. A `dataProvider` that queries the database adds a `pollInterval` delay between checks. Step 8 does use a `dataProvider`, but one that reads the PubSub channel, so nothing polls.
+- **`subscription` not `dataProvider`** --- The `SseStream` accepts either a `subscription` (for real-time PubSub delivery) or a `dataProvider` closure (for polling). PubSub is the right choice for chat because messages arrive with zero latency. A `dataProvider` that queries the database adds a `pollInterval` delay between checks. Step 8 keeps the `subscription` and adds an `eventFactory` and a `replay`.
 - **`timeout: Duration::fromMinutes(5)`** --- The stream closes after 5 minutes. The client's `EventSource` will automatically reconnect. Messages sent while it is disconnected are missed for now; Step 8 recovers them.
 
 ## Step 7: Add the Chat View
@@ -389,8 +389,17 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
         // --- SSE connection ---
         const source = new EventSource('/chat/' + room + '/stream');
 
+        // Step 8 sends an id with each event. A message can arrive twice around a reconnect, so skip ids already shown
+        let lastId = 0;
+
         source.addEventListener('room.' + room, (event) => {
             const message = JSON.parse(event.data);
+
+            if (message.id <= lastId) {
+                return;
+            }
+
+            lastId = message.id;
             appendMessage(message.username, message.body);
         });
 
@@ -443,7 +452,7 @@ Note that `source.addEventListener` uses the event name `room.general` --- this 
 
 The streaming endpoint in Step 6 delivers raw PubSub messages. To support `Last-Event-ID` recovery, the published payload must include the database ID. The `send` method in Step 5 already includes `'id' => $message->id` in the JSON payload.
 
-In `subscription` mode, `SseStream` sends each payload without an event ID. To add one, replace the controller with a version that passes a `dataProvider` generator. It reads the subscription itself, decodes each payload and emits `SseEvent` objects with an `id`:
+By default, `SseStream` sends each subscription message without an event ID. To add one, pass an `eventFactory`. It receives each `Message` and returns the `SseEvent` to send, so it can decode the payload and set the `id`. To fill the gap after a reconnect, pass a `replay` closure too. It returns the events the client missed and runs once, after the subscription has started. Replace the controller with this version:
 
 ```php title="app/chat/src/Controller/StreamController.php"
 <?php
@@ -453,9 +462,9 @@ declare(strict_types=1);
 namespace App\Chat\Controller;
 
 use App\Chat\Repository\MessageRepository;
-use Generator;
 use JsonException;
 use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\PubSub\Message;
 use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -463,6 +472,7 @@ use Marko\Routing\Http\Request;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Middleware(AuthMiddleware::class)]
 readonly class StreamController
@@ -477,68 +487,71 @@ readonly class StreamController
         string $room,
         Request $request,
     ): StreamingResponse {
-        // 0 on a first visit: the page already rendered the history
+        // 0 on a first visit
         $lastId = (int) $request->header('Last-Event-ID');
 
         $stream = new SseStream(
-            dataProvider: function () use ($room, &$lastId): Generator {
-                yield from $this->events($room, $lastId);
-            },
+            subscription: $this->subscriber->subscribe("room.$room"),
+            timeout: Duration::fromMinutes(5),
+            eventFactory: fn (Message $message): SseEvent => $this->liveEvent($message),
+            replay: fn (): array => $this->missedEvents($room, $lastId),
         );
 
         return new StreamingResponse(stream: $stream);
     }
 
     /**
-     * @return Generator<int, SseEvent>
+     * The publisher in Step 5 puts the message id in the payload.
+     *
      * @throws JsonException
      */
-    private function events(
+    private function liveEvent(
+        Message $message,
+    ): SseEvent {
+        $payload = json_decode($message->payload, true, flags: JSON_THROW_ON_ERROR);
+
+        return new SseEvent(
+            data: $message->payload,
+            event: $message->channel,
+            id: $payload['id'],
+        );
+    }
+
+    /**
+     * @return array<int, SseEvent>
+     * @throws JsonException
+     */
+    private function missedEvents(
         string $room,
-        int &$lastId,
-    ): Generator {
-        // Subscribe before replaying, so a message sent in between is not lost
-        $subscription = $this->subscriber->subscribe("room.$room");
-
-        try {
-            $missed = $lastId > 0
-                ? $this->messageRepository->sinceId($room, $lastId)
-                : [];
-
-            foreach ($missed as $message) {
-                $lastId = (int) $message->id;
-
-                yield new SseEvent(
-                    data: json_encode($message, JSON_THROW_ON_ERROR),
-                    event: "room.$room",
-                    id: $lastId,
-                );
-            }
-
-            foreach ($subscription as $message) {
-                $payload = json_decode($message->payload, true, flags: JSON_THROW_ON_ERROR);
-
-                // Already sent by the replay above
-                if ($payload['id'] <= $lastId) {
-                    continue;
-                }
-
-                $lastId = $payload['id'];
-
-                yield new SseEvent(
-                    data: $message->payload,
-                    event: $message->channel,
-                    id: $lastId,
-                );
-            }
-        } finally {
-            $subscription->cancel();
+        int $lastId,
+    ): array {
+        // Nothing to replay on a first visit: the page already rendered the history
+        if ($lastId === 0) {
+            return [];
         }
+
+        $events = [];
+
+        foreach ($this->messageRepository->sinceId($room, $lastId) as $message) {
+            $events[] = new SseEvent(
+                data: json_encode($message, JSON_THROW_ON_ERROR),
+                event: "room.$room",
+                id: (int) $message->id,
+            );
+        }
+
+        return $events;
     }
 }
 ```
 
-Every event now carries an explicit `id`. When the browser reconnects, `EventSource` sends the last `id` it received, and the replay loop fills the gap before the live messages continue. The events still arrive instantly, because the generator waits on the PubSub channel instead of polling. `SseStream` only checks its `timeout` between `dataProvider` calls, and this one keeps running, so the stream has no five-minute limit: it stays open until the connection or the server ends it.
+Every event now carries an explicit `id`. When the browser reconnects, `EventSource` sends the last `id` it received, and `replay` sends the missed messages before the live ones continue. Events still arrive instantly, because the stream waits on the PubSub channel instead of polling. The 5-minute `timeout` and the keepalive heartbeat work as in Step 6.
+
+Delivery has limits:
+
+- It is at most once. Pub/sub keeps nothing for a client that is not connected, so `replay` is what recovers messages sent while the connection was down.
+- A message published while the subscription is being opened can be missed by the live stream.
+- A message published while the replay runs can arrive both replayed and live. The page in Step 7 skips ids it has already shown, so keep that check.
 
 ## Step 9: Add Users and a Login Page
 

@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Marko\Broadcasting\Amphp\Tests\Support;
 
+use Amp\CancelledException;
 use Amp\Pipeline\Queue;
+use Amp\TimeoutCancellation;
 use Closure;
 use Generator;
+use Marko\Core\Time\Durations;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * In-process pub/sub double: publish() delivers to every live subscription on the channel
@@ -78,10 +82,32 @@ class InMemoryPubSub implements PublisherInterface, SubscriberInterface
                 private Closure $onCancel,
             ) {}
 
-            public function getIterator(): Generator
-            {
-                foreach ($this->queue->iterate() as $message) {
-                    yield $message;
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
+                $seconds = $idleAfter === null ? null : Durations::toFloatSeconds($idleAfter);
+                $iterator = $this->queue->iterate();
+
+                try {
+                    while (true) {
+                        try {
+                            $hasMessage = $iterator->continue(
+                                $seconds === null ? null : new TimeoutCancellation($seconds),
+                            );
+                        } catch (CancelledException) {
+                            yield null;
+
+                            continue;
+                        }
+
+                        if (!$hasMessage) {
+                            return;
+                        }
+
+                        yield $iterator->getValue();
+                    }
+                } finally {
+                    $iterator->dispose();
                 }
             }
 

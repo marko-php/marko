@@ -126,6 +126,13 @@ it('installs pdo_mysql alongside pdo_pgsql in the integration job', function () 
     expect($job)->toContain('extensions: sockets, pdo_pgsql, pdo_mysql');
 });
 
+it('installs the pgsql extension for the pub/sub driver in the integration job', function () use ($ci): void {
+    $job = substr($ci, (int) strpos($ci, 'name: Integration'));
+
+    // ext-pgsql (amphp/postgres) is not pdo_pgsql, and "pgsql" alone matches inside "pdo_pgsql"
+    expect($job)->toContain('pdo_mysql, pgsql');
+});
+
 it(
     'points the pgsql driver integration tests at the postgres service with their own database',
     function () use ($ci): void {

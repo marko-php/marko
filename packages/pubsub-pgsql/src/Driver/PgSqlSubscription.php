@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Marko\PubSub\PgSql\Driver;
 
+use Amp\CancelledException;
+use Amp\Pipeline\Pipeline;
 use Amp\Postgres\PostgresListener;
+use Amp\Postgres\PostgresNotification;
+use Amp\TimeoutCancellation;
 use Generator;
-use Iterator;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
+use Time\Duration;
 
 readonly class PgSqlSubscription implements Subscription
 {
@@ -20,35 +26,45 @@ readonly class PgSqlSubscription implements Subscription
         private string $prefix,
     ) {}
 
-    public function getIterator(): Generator
-    {
-        /** @var Iterator[] $iterators */
-        $iterators = [];
+    /**
+     * Reads every listener at once, so a quiet channel never holds up a busy one.
+     *
+     * With $idleAfter, yields null each time that long passes without a message.
+     *
+     * @throws InvalidDurationException
+     */
+    public function getIterator(
+        ?Duration $idleAfter = null,
+    ): Generator {
+        $seconds = $idleAfter === null ? null : Durations::toFloatSeconds($idleAfter);
+        $iterator = Pipeline::merge($this->listeners)->getIterator();
 
-        foreach ($this->listeners as $listener) {
-            $iterator = $listener->getIterator();
-            $iterator->rewind();
-            $iterators[] = $iterator;
-        }
+        try {
+            while (true) {
+                try {
+                    $hasNotification = $iterator->continue(
+                        $seconds === null ? null : new TimeoutCancellation($seconds),
+                    );
+                } catch (CancelledException) {
+                    yield null;
 
-        $active = array_fill(0, count($iterators), true);
-
-        while (array_any($active, fn (bool $a) => $a)) {
-            foreach ($iterators as $index => $iterator) {
-                if (!$active[$index]) {
                     continue;
                 }
 
-                if (!$iterator->valid()) {
-                    $active[$index] = false;
-                    continue;
+                if (!$hasNotification) {
+                    return;
                 }
 
-                $notification = $iterator->current();
-                $channel = substr($notification->channel, strlen($this->prefix));
-                yield new Message(channel: $channel, payload: $notification->payload);
-                $iterator->next();
+                /** @var PostgresNotification $notification */
+                $notification = $iterator->getValue();
+
+                yield new Message(
+                    channel: substr($notification->channel, strlen($this->prefix)),
+                    payload: $notification->payload,
+                );
             }
+        } finally {
+            $iterator->dispose();
         }
     }
 

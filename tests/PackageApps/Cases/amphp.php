@@ -62,6 +62,7 @@ return new PackageCase(
             use Marko\PubSub\Message;
             use Marko\PubSub\SubscriberInterface;
             use Marko\PubSub\Subscription;
+            use Time\Duration;
 
             readonly class SingleMessageSubscriber implements SubscriberInterface
             {
@@ -80,8 +81,9 @@ return new PackageCase(
                             private string $channel,
                         ) {}
 
-                        public function getIterator(): Generator
-                        {
+                        public function getIterator(
+                            ?Duration $idleAfter = null,
+                        ): Generator {
                             yield new Message(channel: $this->channel, payload: '{"id":7}');
                         }
 
