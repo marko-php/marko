@@ -276,7 +276,29 @@ return [
 ];
 ```
 
-A Preference for `LineFormatter` or `JsonFormatter` has no effect, because `LogFormatterFactory` creates them directly. See [marko/log](/docs/packages/log/) for details.
+To change one of the built-in formatters instead, replace its class with a Preference. The module still passes it the `log.*` settings:
+
+```php title="app/logging/src/PrefixedLineFormatter.php"
+declare(strict_types=1);
+
+namespace App\Logging;
+
+use Marko\Core\Attributes\Preference;
+use Marko\Log\Formatter\LineFormatter;
+use Marko\Log\LogRecord;
+
+#[Preference(replaces: LineFormatter::class)]
+readonly class PrefixedLineFormatter extends LineFormatter
+{
+    public function format(
+        LogRecord $record,
+    ): string {
+        return 'app: ' . parent::format($record);
+    }
+}
+```
+
+See [marko/log](/docs/packages/log/) for details.
 
 ### Custom Log Handlers
 

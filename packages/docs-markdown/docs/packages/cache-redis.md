@@ -82,7 +82,7 @@ return [
 ];
 ```
 
-The connection opens on first use. If Redis refuses it, a `RedisConnectionException` names the host and port and points to `config/redis.php`.
+The connection opens on first use. If the connection cannot be opened (the server is unreachable, TLS fails, or the login or database selection is rejected), a `RedisConnectionException` names the host and port and points to `config/redis.php`. The Predis exception is the previous exception.
 
 ### Upgrading from 0.11
 

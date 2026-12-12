@@ -7,12 +7,14 @@ namespace Marko\Media\Service;
 use JsonException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Exceptions\FileNotFoundException as FilesystemFileNotFoundException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Media\Config\MediaConfig;
 use Marko\Media\Contracts\MediaManagerInterface;
 use Marko\Media\Contracts\MediaRepositoryInterface;
 use Marko\Media\Contracts\UploadedFileCheckerInterface;
 use Marko\Media\Entity\Media;
+use Marko\Media\Exceptions\FileNotFoundException;
 use Marko\Media\Exceptions\UploadException;
 use Marko\Media\Value\UploadedFile;
 use Psr\Clock\ClockInterface;
@@ -33,6 +35,8 @@ readonly class MediaManager implements MediaManagerInterface
     public function upload(
         UploadedFile $file,
     ): Media {
+        $extension = strtolower($file->extension);
+
         if (!$this->uploadedFileChecker->isTrusted($file->tmpPath)) {
             throw UploadException::notAnUploadedFile($file->tmpPath);
         }
@@ -52,23 +56,23 @@ readonly class MediaManager implements MediaManagerInterface
         if (
             isset($mimeExtensionMap[$derivedMimeType])
             && !in_array(
-                $file->extension,
+                $extension,
                 $mimeExtensionMap[$derivedMimeType],
                 true,
             )
         ) {
             throw UploadException::mimeExtensionMismatch(
                 $derivedMimeType,
-                $file->extension,
+                $extension,
                 $mimeExtensionMap[$derivedMimeType],
             );
         }
 
-        if (!in_array($file->extension, $this->config->allowedExtensions(), true)) {
-            throw UploadException::invalidExtension($file->extension, $this->config->allowedExtensions());
+        if (!in_array($extension, $this->config->allowedExtensions(), true)) {
+            throw UploadException::invalidExtension($extension, $this->config->allowedExtensions());
         }
 
-        $path = $this->clock->now()->format('Y/m') . '/' . uniqid() . '.' . $file->extension;
+        $path = $this->clock->now()->format('Y/m') . '/' . uniqid() . '.' . $extension;
 
         $disk = $this->config->disk();
 
@@ -107,12 +111,16 @@ readonly class MediaManager implements MediaManagerInterface
     }
 
     /**
-     * @throws FilesystemException|JsonException
+     * @throws FileNotFoundException|FilesystemException|JsonException
      */
     public function retrieve(
         Media $media,
     ): string {
-        return $this->filesystemManager->disk($media->disk)->read($media->path);
+        try {
+            return $this->filesystemManager->disk($media->disk)->read($media->path);
+        } catch (FilesystemFileNotFoundException $e) {
+            throw FileNotFoundException::forPath($media->path, $media->disk, $e);
+        }
     }
 
     /**

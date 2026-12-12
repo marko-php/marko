@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
 use Marko\Database\PgSql\Tests\Fixtures\IntegrationDatabase;
@@ -20,7 +21,7 @@ use SortDirection;
 function pgsqlJsonPathQuery(
     PgSqlConnection $connection,
 ): QueryBuilderInterface {
-    return new PgSqlQueryBuilderFactory($connection)->create()->table('json_path_posts');
+    return new PgSqlQueryBuilderFactory($connection, new Container())->create()->table('json_path_posts');
 }
 
 pest()->group('integration-services');

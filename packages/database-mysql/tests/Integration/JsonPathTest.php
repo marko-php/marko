@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
@@ -20,7 +21,7 @@ use SortDirection;
 function mysqlJsonPathQuery(
     MySqlConnection $connection,
 ): QueryBuilderInterface {
-    return new MySqlQueryBuilderFactory($connection)->create()->table('json_path_posts');
+    return new MySqlQueryBuilderFactory($connection, new Container())->create()->table('json_path_posts');
 }
 
 pest()->group('integration-services');

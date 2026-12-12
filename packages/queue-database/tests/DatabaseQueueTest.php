@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
@@ -60,7 +61,7 @@ function createTestQueue(
 ): DatabaseQueue {
     return new DatabaseQueue(
         connection: $connection,
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection),
+        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
         jobEnvelope: $envelope ?? createTestEnvelope(),
         failedJobHandler: TestFailedJobHandler::create(
             $failedJobRepository ?? new InMemoryFailedJobRepository(),
@@ -1130,7 +1131,7 @@ test('it gives a pushed job the id from the injected JobIdGenerator', function (
             createTestEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection),
+        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create(3, $clock),

@@ -4,21 +4,35 @@ declare(strict_types=1);
 
 namespace Marko\Translation;
 
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Translation\Contracts\TranslationLoaderInterface;
 use Marko\Translation\Contracts\TranslatorInterface;
 use Marko\Translation\Exceptions\MissingTranslationException;
 use Marko\Translation\Exceptions\TranslationException;
 
-class Translator implements TranslatorInterface
+class Translator implements TranslatorInterface, ResettableInterface
 {
     /** @var array<string, array<string, mixed>> */
     private array $loaded = [];
+
+    private readonly string $configuredLocale;
 
     public function __construct(
         private readonly TranslationLoaderInterface $loader,
         private string $locale,
         private readonly string $fallbackLocale,
-    ) {}
+    ) {
+        $this->configuredLocale = $locale;
+    }
+
+    /**
+     * Restore the configured locale. Loaded translation groups are kept: they
+     * are not request state.
+     */
+    public function reset(): void
+    {
+        $this->locale = $this->configuredLocale;
+    }
 
     /**
      * @throws MissingTranslationException

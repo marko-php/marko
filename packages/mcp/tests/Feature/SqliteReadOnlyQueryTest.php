@@ -6,7 +6,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Database\Connection\ConnectionFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\QueryException;
-use Marko\Database\Sqlite\Connection\SqliteConnectionFactory;
+use Marko\Database\Sqlite\Tests\Fixtures\SqliteContainer;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
 use Marko\Mcp\Server\McpServer;
 use Marko\Mcp\Tests\Fixtures\RecordingConnection;
@@ -71,7 +71,10 @@ it('reads a real sqlite database through the mcp.database.connection setting', f
         $appConnection = new RecordingConnection('sqlite');
         $container = bootMcpContainer();
         $container->instance(ConnectionInterface::class, $appConnection);
-        $container->instance(ConnectionFactoryInterface::class, new SqliteConnectionFactory());
+        $container->instance(
+            ConnectionFactoryInterface::class,
+            SqliteContainer::build(SqliteContainer::config())->get(ConnectionFactoryInterface::class),
+        );
         $container->instance(ConfigRepositoryInterface::class, mcpConfig([
             'mcp.database.connection' => ['driver' => 'sqlite', 'database' => $database->path],
         ]));

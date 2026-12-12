@@ -6,6 +6,7 @@ namespace Marko\Authentication\Database\Tests\Integration\PgSql;
 
 use DateTimeImmutable;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
+use Marko\Core\Container\Container;
 use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Introspection\PgSqlIntrospector;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
@@ -32,7 +33,7 @@ beforeEach(function (): void {
     $this->connection = new PgSqlConnection($config);
     PasswordResetTokenTable::drop($this->connection);
     PasswordResetTokenTable::create($this->connection, new PgSqlGenerator());
-    $this->queryBuilderFactory = new PgSqlQueryBuilderFactory($this->connection);
+    $this->queryBuilderFactory = new PgSqlQueryBuilderFactory($this->connection, new Container());
     $this->repository = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory);
 });
 

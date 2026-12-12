@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
@@ -22,7 +23,7 @@ function uniqueDatabaseQueue(
         failedJobHandler: $stack->failedJobHandler(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection),
+        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
         clock: $stack->clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create(3, $stack->clock),

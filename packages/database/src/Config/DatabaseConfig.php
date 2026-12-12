@@ -153,7 +153,13 @@ readonly class DatabaseConfig
         array $config,
         ?string $basePath,
     ): array {
-        self::validateConfigArray($config);
+        $isReadWrite = ($config['driver'] ?? null) === 'readwrite';
+
+        if ($isReadWrite) {
+            $config = self::writeNodeConfig($config);
+        }
+
+        self::validateConfigArray($config, $isReadWrite ? 'connections.write.' : '');
 
         $isSqlite = $config['driver'] === 'sqlite';
         $sqlite = $config['sqlite'] ?? [];
@@ -177,6 +183,40 @@ readonly class DatabaseConfig
             'sqlitePragmas' => $isSqlite ? $sqlite['pragmas'] ?? [] : [],
             'sqliteCreateIfMissing' => $isSqlite ? $sqlite['create_if_missing'] ?? true : true,
         ];
+    }
+
+    /**
+     * The settings of a readwrite connection as a single node: the write node merged over the top-level keys.
+     *
+     * Schema work (migrations, diff, introspection) runs on the primary, so the write node supplies the driver and
+     * the connection settings, and wins over a repeated top-level `host`, `port` and so on. The top level keeps
+     * `timezone` and `migrations`: they apply to every node, so the same keys inside the node are ignored.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, mixed>
+     *
+     * @throws ConfigurationException
+     */
+    private static function writeNodeConfig(
+        array $config,
+    ): array {
+        $write = $config['connections']['write'] ?? null;
+
+        if (
+            !is_array($write)
+            || $write === []
+        ) {
+            throw ConfigurationException::missingWriteConnection();
+        }
+
+        if (($write['driver'] ?? null) === 'readwrite') {
+            throw ConfigurationException::nestedReadWriteConnection();
+        }
+
+        // The top-level driver (readwrite) must not stand in for a write node that has none.
+        unset($config['driver'], $write['timezone'], $write['migrations']);
+
+        return [...$config, ...$write];
     }
 
     /**
@@ -205,14 +245,16 @@ readonly class DatabaseConfig
      * Validate a database configuration array, throwing ConfigurationException on failure.
      *
      * @param array<string, mixed> $config
+     * @param string $keyPrefix Put in front of a missing key's name, such as `connections.write.`
      *
      * @throws ConfigurationException
      */
     private static function validateConfigArray(
         array $config,
+        string $keyPrefix,
     ): void {
         if (!array_key_exists('driver', $config)) {
-            throw ConfigurationException::missingRequiredKey('driver');
+            throw ConfigurationException::missingRequiredKey($keyPrefix . 'driver');
         }
 
         $isSqlite = $config['driver'] === 'sqlite';
@@ -222,7 +264,7 @@ readonly class DatabaseConfig
 
         foreach ($requiredKeys as $key) {
             if (!array_key_exists($key, $config)) {
-                throw ConfigurationException::missingRequiredKey($key);
+                throw ConfigurationException::missingRequiredKey($keyPrefix . $key);
             }
         }
 

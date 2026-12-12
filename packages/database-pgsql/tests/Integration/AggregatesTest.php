@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
 use Marko\Database\PgSql\Tests\Fixtures\IntegrationDatabase;
@@ -27,7 +28,7 @@ function pgsqlAggregateQuery(
     PgSqlConnection $connection,
     string $table,
 ): QueryBuilderInterface {
-    return (new PgSqlQueryBuilderFactory($connection))->create()->table($table);
+    return (new PgSqlQueryBuilderFactory($connection, new Container()))->create()->table($table);
 }
 
 pest()->group('integration-services');

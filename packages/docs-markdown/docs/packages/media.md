@@ -11,29 +11,35 @@ Manage file uploads and media --- handles validation, storage via any filesystem
 composer require marko/media
 ```
 
+`marko/media` needs a [filesystem driver](/docs/packages/filesystem/) and a [database driver](/docs/packages/database/) installed next to it, for example:
+
+```bash
+composer require marko/filesystem-local marko/database-mysql
+```
+
 ### Database Tables
 
-Create the required tables in your database:
+In development, `marko db:migrate` creates the `media` and `media_attachments` tables from the `Media` and `MediaAttachment` entities. The SQL below is a reference for the resulting schema (MySQL):
 
 ```sql
 CREATE TABLE media (
-    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    filename       VARCHAR(255) NOT NULL,
-    original_filename VARCHAR(255) NOT NULL,
-    mime_type      VARCHAR(100) NOT NULL,
-    size           INT UNSIGNED NOT NULL,
-    disk           VARCHAR(50)  NOT NULL,
-    path           VARCHAR(1000) NOT NULL,
-    metadata       TEXT,
-    created_at     DATETIME,
-    updated_at     DATETIME
+    id                INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    filename          VARCHAR(255) NOT NULL DEFAULT '',
+    original_filename VARCHAR(255) NOT NULL DEFAULT '',
+    mime_type         VARCHAR(100) NOT NULL DEFAULT '',
+    size              INT NOT NULL DEFAULT 0,
+    disk              VARCHAR(50) NOT NULL DEFAULT '',
+    path              VARCHAR(1000) NOT NULL DEFAULT '',
+    metadata          TEXT NULL,
+    created_at        VARCHAR(255) NULL,
+    updated_at        VARCHAR(255) NULL
 );
 
 CREATE TABLE media_attachments (
-    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    media_id        INT UNSIGNED NOT NULL,
-    attachable_type VARCHAR(255) NOT NULL,
-    attachable_id   VARCHAR(255) NOT NULL
+    id              INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    media_id        INT NOT NULL DEFAULT 0,
+    attachable_type VARCHAR(255) NOT NULL DEFAULT '',
+    attachable_id   VARCHAR(255) NOT NULL DEFAULT '0'
 );
 ```
 
@@ -136,7 +142,7 @@ class PostController
 
 Before touching the file, `upload()` verifies that `tmpPath` really came from PHP's upload handling: under a web SAPI it must pass `is_uploaded_file()`, otherwise `UploadException` is thrown. Always build `UploadedFile` from `$_FILES[...]['tmp_name']` (or the routing request's uploaded file) --- never from request input --- so a crafted request cannot make `upload()` import an arbitrary readable file from the server. Under the command-line SAPIs (`cli`, `phpdbg`, `embed`) there is no HTTP upload to verify, so any path is accepted; this is how CLI import commands bring in local files, and the command author is responsible for the paths it passes. The check is made by `UploadedFileCheckerInterface` (default `UploadedFileChecker`), which you can replace with a [Preference](/docs/packages/core/) if your runtime delivers uploads differently.
 
-`upload()` then derives the MIME type from the file's actual binary content using `finfo` (not the client-supplied value), then validates it against `allowed_mime_types`. It also cross-checks the file extension against `mime_extension_map` to ensure the extension matches the detected MIME type. Finally it checks `allowed_extensions`, writes the file to the configured `disk` (resolved through `FilesystemManager::disk()`) under a `YYYY/MM/<unique>.<ext>` path, and returns a persisted `Media` entity. All of these checks throw `UploadException` on failure. `retrieve()`, `exists()`, and `delete()` use the disk recorded on the entity, so media stored before a `disk` change is still found.
+`upload()` then derives the MIME type from the file's actual binary content using `finfo` (not the client-supplied value), then validates it against `allowed_mime_types`. It also cross-checks the file extension against `mime_extension_map` to ensure the extension matches the detected MIME type. The extension is lower-cased before it is compared and stored, so `PHOTO.JPG` is treated as `jpg`. Finally it checks `allowed_extensions`, writes the file to the configured `disk` (resolved through `FilesystemManager::disk()`) under a `YYYY/MM/<unique>.<ext>` path, and returns a persisted `Media` entity. All of these checks throw `UploadException` on failure. `retrieve()`, `exists()`, and `delete()` use the disk recorded on the entity, so media stored before a `disk` change is still found.
 
 The `YYYY/MM` prefix comes from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that constructs `MediaManager` with a [`FakeClock`](/docs/packages/testing/#fakeclock) knows exactly where the file lands.
 
@@ -217,7 +223,7 @@ class PostService
 ```php
 use Marko\Media\Contracts\MediaManagerInterface;
 
-// Get the raw file contents
+// Get the raw file contents (throws FileNotFoundException if the file is gone from disk)
 $contents = $this->mediaManager->retrieve($media);
 
 // Check existence without fetching
@@ -388,7 +394,7 @@ use Marko\Media\Value\UploadedFile;
 // Validate, store, and persist a Media entity. Throws UploadException on failure.
 public function upload(UploadedFile $file): Media;
 
-// Read raw file contents from disk.
+// Read raw file contents from disk. Throws Marko\Media\Exceptions\FileNotFoundException when the stored file is gone.
 public function retrieve(Media $media): string;
 
 // Delete the file from disk and the Media record from the database.
@@ -453,9 +459,11 @@ public function findMany(array $ids): array;
 
 `findMany()` accepts an `array<int>` of IDs and returns all matching `Media` entities in a single query. Empty input returns an empty array without issuing a query. IDs with no matching row are silently skipped. The returned order is unspecified --- callers are responsible for reordering when a specific order is required.
 
-Consumers implementing `MediaRepositoryInterface` must add this method.
+The shipped `MediaRepository` is bound to this interface by default. Only an app that replaces it with its own implementation must implement this method.
 
 ### MediaAttachmentRepositoryInterface
+
+The shipped `MediaAttachmentRepository` is bound to this interface by default. Replace it with a [Preference](/docs/packages/core/) only if you store attachments yourself.
 
 ```php
 use Marko\Media\Contracts\MediaAttachmentRepositoryInterface;
@@ -583,7 +591,7 @@ class Media extends Entity
 | `MediaException` | Base exception for all media errors |
 | `UploadException` | Thrown by `MediaManager::upload()` for validation failures --- `tmpPath` not received through PHP upload handling (web SAPI), file too large, MIME type not in `allowed_mime_types`, extension/MIME mismatch against `mime_extension_map`, invalid extension, or `finfo` unavailable |
 | `UrlGenerationException` | Thrown by `UrlGenerator::url()` when the media's disk is not public or has no `url` configured |
-| `FileNotFoundException` | Thrown when a stored file cannot be located on disk |
+| `FileNotFoundException` | Thrown by `MediaManager::retrieve()` when the stored file is gone from its disk. The filesystem exception is available through `getPrevious()` |
 | `ImageFormatException` | Thrown by `ImageFormatSniffer` for unsafe paths (coder prefixes, stream wrappers), unreadable files, and content that is not a recognised raster image |
 
 ## Available Image Processing Drivers

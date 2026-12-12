@@ -146,7 +146,7 @@ return [
 The setting takes the same keys as `config/database.php`, and nothing is inherited from it except `timezone`. A few rules apply:
 
 - Unset (`null`, the default), `query_database` uses the app's main connection.
-- `driver` must be the driver you have installed: `pgsql`, `mysql` or `sqlite`. MariaDB uses `mysql`. `readwrite` is not accepted, because the dedicated connection is built by the underlying driver.
+- `driver` must be the driver you have installed: `pgsql`, `mysql` or `sqlite`. MariaDB uses `mysql`. Name the installed driver, not `readwrite`. Settings with `'driver' => 'readwrite'` and a `connections.write` block use that write node, as a single connection without replicas. Without a valid `connections.write`, the setting is rejected.
 - A setting that is not valid stops `mcp:serve` with an error naming `mcp.database.connection`. The tool is never dropped silently, and the server never falls back to the app connection. Error messages never contain the password.
 - Enabled writes run on this connection too, so a read-only user makes the database refuse them.
 - SQLite has no users, so a dedicated SQLite connection does not add protection.

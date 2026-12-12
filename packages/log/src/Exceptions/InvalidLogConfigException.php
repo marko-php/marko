@@ -108,7 +108,7 @@ class InvalidLogConfigException extends LogException
         return new self(
             message: 'A Logger needs at least one log handler',
             context: 'The Logger was constructed with an empty handler list, so every record would be dropped',
-            suggestion: 'Pass at least one LogHandlerInterface, or build the logger through LoggerFactory from \'log.handlers\'',
+            suggestion: 'Pass at least one LogHandlerInterface, or inject LoggerInterface, which gets its handlers from \'log.handlers\'',
         );
     }
 

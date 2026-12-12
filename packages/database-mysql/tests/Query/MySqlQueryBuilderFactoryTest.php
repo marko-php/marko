@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Query;
 
+use Marko\Core\Container\Container;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\MySql\Connection\MySqlServer;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
@@ -25,17 +27,20 @@ describe('MySqlQueryBuilderFactory', function (): void {
         $constructor = $reflection->getConstructor();
         $params = $constructor->getParameters();
 
-        expect($params)->toHaveCount(2)
+        expect($params)->toHaveCount(3)
             ->and($params[0]->getName())->toBe('connection')
             ->and($params[0]->getType()->getName())->toBe(ConnectionInterface::class)
-            ->and($params[1]->getName())->toBe('server')
-            ->and($params[1]->getType()->getName())->toBe(MySqlServer::class)
-            ->and($params[1]->isOptional())->toBeTrue();
+            ->and($params[1]->getName())->toBe('objectFactory')
+            ->and($params[1]->getType()->getName())->toBe(ObjectFactoryInterface::class)
+            ->and($params[1]->isOptional())->toBeFalse()
+            ->and($params[2]->getName())->toBe('server')
+            ->and($params[2]->getType()->getName())->toBe(MySqlServer::class)
+            ->and($params[2]->isOptional())->toBeTrue();
     });
 
     it('creates MySqlQueryBuilder instances', function (): void {
         $connection = $this->createStub(ConnectionInterface::class);
-        $factory = new MySqlQueryBuilderFactory($connection);
+        $factory = new MySqlQueryBuilderFactory($connection, new Container());
 
         $builder = $factory->create();
 
@@ -45,7 +50,7 @@ describe('MySqlQueryBuilderFactory', function (): void {
 
     it('creates a new instance on each call', function (): void {
         $connection = $this->createStub(ConnectionInterface::class);
-        $factory = new MySqlQueryBuilderFactory($connection);
+        $factory = new MySqlQueryBuilderFactory($connection, new Container());
 
         $builder1 = $factory->create();
         $builder2 = $factory->create();
@@ -56,7 +61,7 @@ describe('MySqlQueryBuilderFactory', function (): void {
     it('passes the shared MySqlServer to every query builder it creates', function (): void {
         $connection = new RecordingTransactionalConnection();
         $server = new MySqlServer($connection);
-        $factory = new MySqlQueryBuilderFactory($connection, $server);
+        $factory = new MySqlQueryBuilderFactory($connection, new Container(), $server);
 
         $first = $factory->create();
         $second = $factory->create();
@@ -67,7 +72,7 @@ describe('MySqlQueryBuilderFactory', function (): void {
 
     it('shares one server check between the builders it creates when none is given', function (): void {
         $connection = new RecordingTransactionalConnection(serverVersion: '11.8.7-MariaDB');
-        $factory = new MySqlQueryBuilderFactory($connection);
+        $factory = new MySqlQueryBuilderFactory($connection, new Container());
 
         $factory->create()->table('jobs')->sharedLock()->noWait()->get();
         $factory->create()->table('jobs')->sharedLock()->skipLocked()->get();

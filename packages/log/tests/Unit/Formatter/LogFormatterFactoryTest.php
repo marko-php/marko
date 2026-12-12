@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-use Marko\Core\Path\ProjectPaths;
-use Marko\Log\Config\LogConfig;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\PreferenceRegistry;
 use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\Formatter\LineFormatter;
@@ -15,13 +17,22 @@ use Marko\Testing\Fake\FakeConfigRepository;
 function formatterFactoryFor(
     string $formatter,
 ): LogFormatterFactory {
-    return new LogFormatterFactory(new LogConfig(new FakeConfigRepository([
+    $module = require dirname(__DIR__, 3) . '/module.php';
+    $container = new Container(new PreferenceRegistry());
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'log.formatter' => $formatter,
         'log.format' => '{level}|{message}|{context}',
         'log.date_format' => 'Y-m-d',
         'log.escape_newlines' => false,
         'log.redact_keys' => ['ssn'],
-    ]), new ProjectPaths('/project')));
+    ]));
+
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
+    return $container->get(LogFormatterFactory::class);
 }
 
 function formatterFactoryRecord(): LogRecord

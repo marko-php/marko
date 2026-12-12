@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\PgSql\Exceptions\InsertReturningException;
@@ -22,7 +23,10 @@ class PgSqlQueryBuilder extends SqlQueryBuilder
         ConnectionInterface $connection,
         ?QueryBuilderFactoryInterface $queryBuilderFactory = null,
     ) {
-        parent::__construct($connection, $queryBuilderFactory ?? new PgSqlQueryBuilderFactory($connection));
+        parent::__construct(
+            $connection,
+            $queryBuilderFactory ?? new PgSqlQueryBuilderFactory($connection, new Container()),
+        );
     }
 
     /**

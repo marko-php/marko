@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Sqlite\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Core\Exceptions\UnsupportedFeature;
 use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Connection\ConnectionInterface;
@@ -32,7 +33,10 @@ class SqliteQueryBuilder extends SqlQueryBuilder
         ConnectionInterface $connection,
         ?QueryBuilderFactoryInterface $queryBuilderFactory = null,
     ) {
-        parent::__construct($connection, $queryBuilderFactory ?? new SqliteQueryBuilderFactory($connection));
+        parent::__construct(
+            $connection,
+            $queryBuilderFactory ?? new SqliteQueryBuilderFactory($connection, new Container()),
+        );
     }
 
     /**

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Exceptions\LockTimeoutException;
 use Marko\Database\Sqlite\Connection\SqliteConnection;
@@ -42,7 +43,7 @@ function sqliteFileQueue(
             sqliteQueueEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new SqliteQueryBuilderFactory($connection),
+        queryBuilderFactory: new SqliteQueryBuilderFactory($connection, new Container()),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create(1, $clock),
