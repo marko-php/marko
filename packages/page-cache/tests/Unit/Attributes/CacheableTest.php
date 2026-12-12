@@ -61,3 +61,22 @@ it('rejects an empty query parameter name with a PageCacheException', function (
 it('rejects a non-string query parameter name with a PageCacheException', function (): void {
     new Cacheable(ttlSeconds: 60, query: [1]);
 })->throws(PageCacheException::class, 'Invalid #[Cacheable] query parameter int');
+
+it('throws for a tag that contains a route placeholder', function (array $tags, string $offender): void {
+    expect(fn () => new Cacheable(ttlSeconds: 60, tags: $tags))
+        ->toThrow(PageCacheException::class, "Invalid #[Cacheable] tag '$offender'");
+})->with([
+    'only tag' => [['product-{id}'], 'product-{id}'],
+    'second tag in the list' => [['products', '{slug}'], '{slug}'],
+    'two placeholders in one tag' => [['shop-{shop}-product-{id}'], 'shop-{shop}-product-{id}'],
+]);
+
+it('accepts plain tags', function (string $tag): void {
+    expect(new Cacheable(ttlSeconds: 60, tags: [$tag])->tags)->toBe([$tag]);
+})->with([
+    'plain word' => 'products',
+    'word with id' => 'product-7',
+    'lone opening brace' => '{',
+    'lone closing brace' => '}',
+    'empty braces' => '{}',
+]);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\PageCache\Contracts\CacheTagProviderInterface;
 use Marko\PageCache\Exceptions\PageCacheException;
 
 it('constructs a base PageCacheException with message, context, and suggestion', function (): void {
@@ -41,4 +42,14 @@ it('creates negativeDefaultTtl exception with message, context and suggestion', 
     expect($exception->getMessage())->toContain('-10')
         ->and($exception->getContext())->toContain('page-cache.default_ttl')
         ->and($exception->getSuggestion())->toContain('PAGE_CACHE_TTL');
+});
+
+it('names the tag and points to tag providers in the exception', function (): void {
+    $exception = PageCacheException::tagPlaceholder('product-{id}');
+
+    expect($exception->getMessage())->toContain("'product-{id}'")
+        ->and($exception->getContext())->toContain('#[Cacheable]')
+        ->and($exception->getSuggestion())
+        ->toContain(CacheTagProviderInterface::class)
+        ->toContain('provider');
 });
