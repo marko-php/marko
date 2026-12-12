@@ -19,12 +19,14 @@ function makeValidateIndexCache(
     array $plugins = [],
     array $preferences = [],
 ): IndexCache {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     return new class ($modules, $plugins, $preferences) extends IndexCache
     {
+        /** @noinspection PhpMissingParentConstructorInspection */
         public function __construct(
-            private array $stubbedModules,
-            private array $stubbedPlugins,
-            private array $stubbedPreferences,
+            private readonly array $stubbedModules,
+            private readonly array $stubbedPlugins,
+            private readonly array $stubbedPreferences,
         ) {
             // Skip parent constructor
         }
@@ -103,14 +105,14 @@ it('flags duplicate Before plugin sortOrders targeting the same method', functio
         class: 'Marko\\MyModule\\Plugin\\FooPlugin',
         target: 'Marko\\Core\\Service\\FooService',
         method: 'execute',
-        type: 'Before',
+        type: 'before',
         sortOrder: 10,
     );
     $plugin2 = new PluginEntry(
         class: 'Marko\\MyModule\\Plugin\\BarPlugin',
         target: 'Marko\\Core\\Service\\FooService',
         method: 'execute',
-        type: 'Before',
+        type: 'before',
         sortOrder: 10,
     );
 
@@ -120,8 +122,9 @@ it('flags duplicate Before plugin sortOrders targeting the same method', functio
     $result = $tool->handler->handle(['module' => 'marko/my-module']);
     $text = $result['content'][0]['text'];
 
-    expect($text)->toContain('Duplicate Before sortOrder');
-    expect($text)->toContain('10');
+    expect($text)->toContain(
+        "Plugins have conflicting sort order (10) for before hook on 'Marko\\Core\\Service\\FooService::execute()': Marko\\MyModule\\Plugin\\FooPlugin and Marko\\MyModule\\Plugin\\BarPlugin",
+    );
 
     unlink($tmpDir . '/composer.json');
     rmdir($tmpDir);
