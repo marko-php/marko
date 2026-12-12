@@ -198,7 +198,9 @@ describe('SqlQueryBuilder', function (): void {
                 ->and($existsSql)->toBe(
                     'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND EXISTS (SELECT * FROM [users] WHERE 1 = 1)',
                 )
-                ->and($rawSql)->toBe('SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND tenant_id = ?');
+                ->and($rawSql)->toBe(
+                    'SELECT * FROM [posts] WHERE ([status] = ? OR [owner_id] = ?) AND (tenant_id = ?)',
+                );
         },
     );
 
@@ -247,6 +249,146 @@ describe('SqlQueryBuilder', function (): void {
             ->get();
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM [posts] WHERE [status] = ? OR [owner_id] = ?');
+    });
+
+    it('keeps a whereRaw expression containing OR inside the other where conditions', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->where('tenant_id', '=', 1)
+            ->whereRaw('title = ? OR title = ?', ['one', 'other tenant'])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE [tenant_id] = ? AND (title = ? OR title = ?)',
+        )->and($connection->lastQueryBindings)->toBe([1, 'one', 'other tenant']);
+    });
+
+    it('keeps two whereRaw expressions apart when the first contains OR', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->whereRaw('title = ? OR title = ?', ['other tenant', 'one'])
+            ->whereRaw('tenant_id = ?', [1])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE (title = ? OR title = ?) AND (tenant_id = ?)',
+        )->and($connection->lastQueryBindings)->toBe(['other tenant', 'one', 1]);
+    });
+
+    it('keeps two whereRaw expressions apart when the second contains OR', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->whereRaw('tenant_id = ?', [1])
+            ->whereRaw('title = ? OR title = ?', ['one', 'other tenant'])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE (tenant_id = ?) AND (title = ? OR title = ?)',
+        )->and($connection->lastQueryBindings)->toBe([1, 'one', 'other tenant']);
+    });
+
+    it('leaves a whereRaw expression that is the only condition as written', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->whereRaw('title = ? OR title = ?', ['one', 'two'])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe('SELECT * FROM [posts] WHERE title = ? OR title = ?')
+            ->and($connection->lastQueryBindings)->toBe(['one', 'two']);
+    });
+
+    it('groups a whereRaw expression containing OR in update and delete', function (): void {
+        $connection = new RecordingQueryConnection();
+        $builder = fn (): QueryBuilderInterface => bracketBuilder($connection)
+            ->table('posts')
+            ->where('tenant_id', '=', 1)
+            ->whereRaw('title = ? OR title = ?', ['one', 'other tenant']);
+
+        $builder()->update(['title' => 'changed']);
+        $updateSql = $connection->lastExecuteSql;
+        $updateBindings = $connection->lastExecuteBindings;
+        $builder()->delete();
+
+        expect($updateSql)->toContain('WHERE [tenant_id] = ? AND (title = ? OR title = ?)')
+            ->and($updateBindings)->toBe(['changed', 1, 'one', 'other tenant'])
+            ->and($connection->lastExecuteSql)->toBe(
+                'DELETE FROM [posts] WHERE [tenant_id] = ? AND (title = ? OR title = ?)',
+            )
+            ->and($connection->lastExecuteBindings)->toBe([1, 'one', 'other tenant']);
+    });
+
+    it('groups a whereRaw expression containing OR in an aggregate', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->where('tenant_id', '=', 1)
+            ->whereRaw('title = ? OR title = ?', ['one', 'other tenant'])
+            ->count();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT COUNT(*) as aggregate FROM [posts] WHERE [tenant_id] = ? AND (title = ? OR title = ?)',
+        )->and($connection->lastQueryBindings)->toBe([1, 'one', 'other tenant']);
+    });
+
+    it('keeps a whereRaw OR inside a whereExists subquery from escaping the correlation', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->whereExists(
+                fn (QueryBuilderInterface $query) => $query
+                    ->table('posts', 'p')
+                    ->whereColumn('p.user_id', '=', 'posts.user_id')
+                    ->whereRaw('p.title = ? OR p.title = ?', ['one', 'one']),
+            )
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM [posts] WHERE EXISTS (SELECT * FROM [posts] AS [p]'
+            . ' WHERE [p.user_id] = [posts.user_id] AND (p.title = ? OR p.title = ?))',
+        )->and($connection->lastQueryBindings)->toBe(['one', 'one']);
+    });
+
+    it('combines two having calls with AND and keeps their bindings in order', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->select('tenant_id')
+            ->where('status', '=', 'active')
+            ->groupBy('tenant_id')
+            ->having('COUNT(*) > ? OR MAX(id) > ?', [1, 5])
+            ->having('tenant_id > ?', [0])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT [tenant_id] FROM [posts] WHERE [status] = ? GROUP BY [tenant_id]'
+            . ' HAVING (COUNT(*) > ? OR MAX(id) > ?) AND (tenant_id > ?)',
+        )->and($connection->lastQueryBindings)->toBe(['active', 1, 5, 0]);
+    });
+
+    it('leaves a single having expression as written', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('posts')
+            ->select('tenant_id')
+            ->groupBy('tenant_id')
+            ->having('COUNT(*) > ? OR MAX(id) > ?', [1, 5])
+            ->get();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT [tenant_id] FROM [posts] GROUP BY [tenant_id] HAVING COUNT(*) > ? OR MAX(id) > ?',
+        )->and($connection->lastQueryBindings)->toBe([1, 5]);
     });
 
     it('filters an aggregate on a column of a joined table', function (): void {

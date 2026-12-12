@@ -978,7 +978,7 @@ describe('MySqlQueryBuilder', function (): void {
                 ->whereRaw('name != ?', ['Bob'])
                 ->get();
 
-            expect($recordedSql)->toBe('SELECT * FROM `users` WHERE status = ? AND name != ?');
+            expect($recordedSql)->toBe('SELECT * FROM `users` WHERE (status = ?) AND (name != ?)');
         });
 
         it(
@@ -1014,7 +1014,7 @@ describe('MySqlQueryBuilder', function (): void {
                     ->whereRaw('name != ?', ['Bob'])
                     ->get();
 
-                expect($recordedSql)->toBe('SELECT * FROM `users` WHERE `status` = ? AND name != ?');
+                expect($recordedSql)->toBe('SELECT * FROM `users` WHERE `status` = ? AND (name != ?)');
             },
         );
 

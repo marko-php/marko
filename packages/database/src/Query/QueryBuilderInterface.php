@@ -244,7 +244,9 @@ interface QueryBuilderInterface
      *
      * The expression is AND-combined with any other where conditions, in call
      * order, after the regular where()/whereIn/whereNull/etc. conditions and
-     * after whereExists()/whereNotExists() conditions.
+     * after whereExists()/whereNotExists() conditions. Each expression is grouped
+     * in parentheses when the query has other conditions, so an OR inside it does
+     * not affect them.
      *
      * Aggregate methods (count, min, max, sum, avg) honor whereRaw conditions
      * the same way they honor where().
@@ -332,6 +334,9 @@ interface QueryBuilderInterface
      * The expression string must not contain semicolons or SQL comments (-- or /*).
      * Only use ? placeholders for user-supplied values; never interpolate user input
      * directly into the expression string.
+     *
+     * Repeated calls are combined with AND, each expression grouped in parentheses,
+     * with the bindings in call order.
      *
      * @param string $expression The raw HAVING expression (e.g. "COUNT(*) > ?")
      * @param array $bindings Positional bindings for ? placeholders
