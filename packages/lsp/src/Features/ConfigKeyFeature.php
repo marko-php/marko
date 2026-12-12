@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
 
 readonly class ConfigKeyFeature
@@ -47,6 +48,7 @@ readonly class ConfigKeyFeature
      * Returns LSP completion items.
      *
      * @return list<array{label: string, kind: int, detail: string, documentation: string, insertText: string}>
+     * @throws IndexCacheException
      */
     public function complete(
         string $partial,
@@ -75,6 +77,7 @@ readonly class ConfigKeyFeature
 
     /**
      * @return ?array{uri: string, range: array}
+     * @throws IndexCacheException
      */
     public function gotoDefinition(
         string $key,
@@ -96,6 +99,8 @@ readonly class ConfigKeyFeature
 
     /**
      * Markdown hover content for a config key, or null if the key is unknown.
+     *
+     * @throws IndexCacheException
      */
     public function hover(
         string $key,
@@ -117,6 +122,7 @@ readonly class ConfigKeyFeature
      * Returns diagnostics for unknown config keys in the document.
      *
      * @return list<array{range: array, severity: int, message: string, code: string}>
+     * @throws IndexCacheException
      */
     public function diagnostics(
         string $documentText,
@@ -161,6 +167,7 @@ readonly class ConfigKeyFeature
 
     /**
      * @return list<string>
+     * @throws IndexCacheException
      */
     public function suggestSimilar(
         string $key,

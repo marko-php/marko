@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Security\Contracts;
 
+use Random\RandomException;
+
 interface CsrfTokenManagerInterface
 {
     /**
      * Get the current CSRF token, generating one if none exists.
+     *
+     * @throws RandomException
      */
     public function get(): string;
 
@@ -22,6 +26,8 @@ interface CsrfTokenManagerInterface
 
     /**
      * Regenerate the CSRF token, replacing the previous one.
+     *
+     * @throws RandomException
      */
     public function regenerate(): string;
 }

@@ -136,17 +136,19 @@ The checks are built on the first request to `/health`, not at boot, so a missin
 
 ### Custom Health Checks
 
-Implement `HealthCheckInterface` to add your own checks:
+Implement `HealthCheckInterface` to add your own checks. This one uses the `default` connection of [`marko/redis`](/docs/packages/redis/):
 
 ```php
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
+use Marko\Redis\RedisConnectionFactoryInterface;
+use Throwable;
 
 readonly class RedisHealthCheck implements HealthCheckInterface
 {
     public function __construct(
-        private RedisClient $redisClient,
+        private RedisConnectionFactoryInterface $redisConnectionFactory,
     ) {}
 
     public function getName(): string
@@ -159,7 +161,7 @@ readonly class RedisHealthCheck implements HealthCheckInterface
         $start = microtime(true);
 
         try {
-            $this->redisClient->ping();
+            $this->redisConnectionFactory->connection('default')->client()->ping();
             $duration = microtime(true) - $start;
 
             return new HealthResult(

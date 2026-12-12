@@ -11,8 +11,10 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\StatementInterface;
 
 /**
- * The shape a plugin on ConnectionInterface gives the container: an interface
- * wrapper that implements only ConnectionInterface and PluginInterceptedInterface.
+ * A plugin wrapper on ConnectionInterface that implements none of the target's other interfaces, so a
+ * capability such as TransactionInterface is found only through getPluginTarget(). The container's own
+ * wrapper also implements the target's other interfaces, and leaves out only those it cannot reproduce
+ * exactly.
  */
 class PluginProxiedConnection implements ConnectionInterface, PluginInterceptedInterface
 {
