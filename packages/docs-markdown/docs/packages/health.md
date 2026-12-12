@@ -5,7 +5,7 @@ description: Production health monitoring --- exposes a /health endpoint with co
 
 Production health monitoring --- exposes a `/health` endpoint with configurable checks for your load balancer and monitoring tools. The package registers a `GET /health` route that runs a set of checks and returns a JSON report. Each check reports healthy, degraded, or unhealthy status along with a message and execution time. The overall response uses HTTP 200 for healthy or degraded and 503 for unhealthy, so load balancers can act on it without parsing JSON.
 
-Three built-in checks are provided: database connectivity, cache read/write, and filesystem write/delete. Add your own by implementing `HealthCheckInterface` and registering it in your module.
+Three built-in checks are provided: database connectivity, cache read/write, and filesystem write/delete. None runs by default; turn them on with the `health.checks` config key. Add your own by implementing `HealthCheckInterface` and registering it in your module.
 
 ## Installation
 
@@ -17,7 +17,23 @@ composer require marko/health
 
 ### Endpoint
 
-Once installed, `GET /health` is available automatically. The route is registered via the `#[Get('/health')]` attribute on `HealthController`. Example response:
+Once installed, `GET /health` is available automatically. The route is registered via the `#[Get('/health')]` attribute on `HealthController`. No check runs by default, so a fresh install returns an empty `checks` list. Turn on the built-in checks in `config/health.php`:
+
+```php title="config/health.php"
+use Marko\Health\Checks\CacheHealthCheck;
+use Marko\Health\Checks\DatabaseHealthCheck;
+use Marko\Health\Checks\FilesystemHealthCheck;
+
+return [
+    'checks' => [
+        DatabaseHealthCheck::class,
+        CacheHealthCheck::class,
+        FilesystemHealthCheck::class,
+    ],
+];
+```
+
+With these three on, the response looks like this:
 
 ```json
 {
@@ -100,20 +116,23 @@ Each built-in check needs a package that `marko/health` only suggests, so instal
 composer require marko/cache marko/cache-redis
 ```
 
-Resolving a check whose package is missing throws a `BindingException` from the container that names the missing interface and the `composer require` command to fix it. Register the checks you want from your module's `boot` callback:
+Building a check whose package is missing throws an exception that names the missing interface and the fix. It is a `BindingException` from the container, or the package's own `NoDriverException` when the interface is there but no driver is installed (for example, `marko/database` without a database driver). List the checks you want in the `checks` key of `config/health.php`:
 
-```php
+```php title="config/health.php"
 use Marko\Health\Checks\CacheHealthCheck;
 use Marko\Health\Checks\DatabaseHealthCheck;
 use Marko\Health\Checks\FilesystemHealthCheck;
-use Marko\Health\Registry\HealthCheckRegistry;
 
-// In your module.php boot or a service provider:
-$registry = $container->get(HealthCheckRegistry::class);
-$registry->register($container->get(DatabaseHealthCheck::class));
-$registry->register($container->get(CacheHealthCheck::class));
-$registry->register($container->get(FilesystemHealthCheck::class));
+return [
+    'checks' => [
+        DatabaseHealthCheck::class,
+        CacheHealthCheck::class,
+        FilesystemHealthCheck::class,
+    ],
+];
 ```
+
+The checks are built on the first request to `/health`, not at boot, so a missing package fails there. An entry that is not a health check (a class that does not exist or does not implement `HealthCheckInterface`) throws a `HealthException`, as does a `checks` value that is not a list of class names. Configured checks run before the ones registered in a `boot` callback.
 
 ### Custom Health Checks
 
@@ -174,9 +193,6 @@ Register it in your `module.php`:
 use Marko\Health\Registry\HealthCheckRegistry;
 
 return [
-    'bindings' => [
-        HealthCheckRegistry::class => HealthCheckRegistry::class,
-    ],
     'boot' => function (HealthCheckRegistry $healthCheckRegistry, RedisHealthCheck $redisHealthCheck): void {
         $healthCheckRegistry->register($redisHealthCheck);
     },
@@ -225,12 +241,26 @@ public function isUnhealthy(): bool;
 
 ### HealthCheckRegistry
 
+A singleton, so checks registered in a `boot` callback are the ones `GET /health` runs.
+
 ```php
 use Marko\Health\Registry\HealthCheckRegistry;
 
+public function __construct(HealthConfig $healthConfig, ContainerInterface $container);
 public function register(HealthCheckInterface $check): void;
-public function all(): array;   // Returns array<HealthCheckInterface>
+public function all(): array;   // Configured checks first, then registered ones: array<HealthCheckInterface>
 public function run(): array;   // Returns array<HealthResult>
+```
+
+`all()` and `run()` build the configured checks on first use and can throw a `HealthException`.
+
+### HealthConfig
+
+```php
+use Marko\Health\Config\HealthConfig;
+
+public function getSecret(): ?string;  // health.secret
+public function getChecks(): array;    // health.checks: list<class-string<HealthCheckInterface>>, empty by default
 ```
 
 ### HealthStatus (enum)

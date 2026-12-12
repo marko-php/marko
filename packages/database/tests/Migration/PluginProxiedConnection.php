@@ -39,6 +39,11 @@ class PluginProxiedConnection implements ConnectionInterface, PluginInterceptedI
         return $this->target;
     }
 
+    public function getPluginTargetClass(): string
+    {
+        return ConnectionInterface::class;
+    }
+
     public function execute(
         string $sql,
         array $bindings = [],

@@ -648,7 +648,7 @@ Bindings tell the container what to create when something requests an interface.
 ],
 ```
 
-**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic like calling a method, reading config, or passing specific constructor values:
+**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic, like calling a method on another service or choosing between classes:
 
 ```php
 'bindings' => [
@@ -656,17 +656,32 @@ Bindings tell the container what to create when something requests an interface.
     GuardInterface::class => function (ContainerInterface $container): GuardInterface {
         return $container->get(AuthManager::class)->guard();
     },
-
-    // Need to pass a config value to the constructor
-    PasswordHasherInterface::class => function (ContainerInterface $container): PasswordHasherInterface {
-        $config = $container->get(AuthConfig::class);
-
-        return new BcryptPasswordHasher(
-            cost: $config->bcryptCost(),
-        );
-    },
 ],
 ```
+
+**A config value for the constructor is not a reason for a closure.** Bind the interface to the class and set the value with `arguments`, so the container still builds the class and Preferences and plugins apply:
+
+```php
+'bindings' => [
+    PasswordHasherInterface::class => BcryptPasswordHasher::class,
+],
+'arguments' => [
+    BcryptPasswordHasher::class => [
+        'cost' => fn (ContainerInterface $container): int => $container->get(AuthConfig::class)->bcryptCost(),
+    ],
+],
+```
+
+**Building with `new`, `arguments` or `make()`:**
+
+| What you are building | How |
+|---|---|
+| A service: a driver, connection, formatter, guard, mailer, or anything else behind an interface, with values from config | bind the class and set the values with `arguments`; a factory calls `$container->get()` |
+| The same, with values known only at runtime | `ObjectFactoryInterface::make()` |
+| A value: an entity, message, record, paginator, config object or exception | `new`. Preferences do not apply to values |
+| Anything that must work when the container does not, such as an error handler's formatters | `new` |
+
+`ObjectFactoryInterface` (`Marko\Core\Container`) is implemented by `Container` and registered by `Application`. `make($class, $arguments)` builds a new instance with Preferences, plugins and `arguments` applied; values passed to it win. It throws for a class bound to a closure.
 
 **Prefer simple bindings, then arguments, then closures.** If a class takes only type-hinted interfaces/classes as constructor params, it's autowirable — no closure needed. If most parameters autowire and one or two need a value, bind the interface to the class and set those with `arguments` (`'arguments' => [Gate::class => ['guard' => fn (ContainerInterface $c) => ...]]`). Only use a closure binding when the construction has real branching. A closure binding that calls `new Foo(...)` bypasses `Foo`'s arguments. Once a class has arguments, its constructor parameter names are public API.
 
@@ -848,6 +863,8 @@ Plugins are discovered via the `#[Plugin]` attribute on classes. Methods with `#
 When a plugin targets an interface, the container returns a generated wrapper around the real object. The wrapper implements the plugged interface and also the other interfaces of the concrete class behind it, so `instanceof` checks on a plugged service keep working (a plugin on `ConnectionInterface` does not stop the connection being a `TransactionInterface`). Only methods of the plugged interface go through the plugin chain; methods of the other interfaces are passed straight to the real object.
 
 An interface is left out of the wrapper when it cannot be reproduced exactly: it has plugins of its own, it is a PHP built-in interface, it declares properties or static, by-reference-returning or `static`-returning methods, or its methods or constants clash with another interface's. Code that must reach the real object can still use `PluginInterceptedInterface::getPluginTarget()`.
+
+The wrapper is returned only when the requested type is one it implements. When the class itself, or an interface the wrapper leaves out, is requested, the container returns a generated subclass of the real object's class instead, so the result is an instance of what was asked for. The subclass holds a copy of the object's state and registers its plugins under the plugged interface (`PluginInterceptedInterface::getPluginTargetClass()`); `getPluginTarget()` returns the original. Calls the subclass makes to its own hooked methods go through the plugin chain, as with a plugin on a class. Readonly classes get a readonly subclass. A class that cannot be extended (final, anonymous, extending a PHP built-in class, with a final hooked method, an object default, a by-reference parameter or return, a `never` return, or a method or property name the interceptor reserves) gets the wrapper even when requested by name. `InterceptorClassGenerator::canExtend()` makes this decision. An object that is already an interceptor for the same plugins and implements the requested type is returned as it is, so a plugin runs once per service.
 
 ### The Intercepted Instance (`#[Subject]`)
 

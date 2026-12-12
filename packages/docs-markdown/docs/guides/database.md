@@ -76,8 +76,11 @@ Marko maps PHP types to database columns automatically:
 | `bool` | `BOOLEAN` | `TINYINT(1)` |
 | `float` | `DECIMAL(10,2)` | `DECIMAL(10,2)` |
 | `array` | `JSONB` | `JSON` |
+| `DateTimeImmutable` | `TIMESTAMP` | `DATETIME` |
+| Int-backed enum | `INTEGER` | `INT` |
+| String-backed enum | `VARCHAR(255)` | `VARCHAR(255)` |
 
-Set `type` on the attribute for anything else, such as `#[Column(type: 'text')]` for long text or `#[Column(type: 'double')]` for a floating-point column. A `DateTimeImmutable` property needs `#[Column(type: 'timestamp')]` or `#[Column(type: 'datetime')]`; without a `type` its column is `VARCHAR(255)`.
+Set `type` on the attribute to override the inferred column, such as `#[Column(type: 'text')]` for long text or `#[Column(type: 'double')]` for a floating-point column. A property of any other type needs a `#[Cast]`, and a `type` unless `VARCHAR(255)` fits what the cast stores. With neither, Marko throws an `EntityException`.
 
 ## Migrations
 

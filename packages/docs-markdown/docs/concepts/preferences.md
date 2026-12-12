@@ -72,6 +72,8 @@ A Preference also applies when the class is injected through an interface bound 
 
 A closure binding builds the object itself, so a Preference cannot apply to an object the closure builds with `new`. An object the closure gets with `$container->get(FileCache::class)` does get the Preference. If the replacement has its own closure binding, the container uses it. A class binding on the replacement is not followed.
 
+Preferences apply to services the container builds, not to values created with `new`. A factory that needs a runtime value for a service should ask the container with `ObjectFactoryInterface::make()`, so the Preference applies. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
+
 ## Arguments Are Inherited
 
 When a Preference replaces a class, the replacement is built with the replaced class's [`arguments`](/docs/concepts/dependency-injection/#argument-substitution). The replacement's own `arguments` override them per argument. Every parameter name the replaced class's arguments set must exist on the replacement's constructor, or boot fails with an `ArgumentException`.

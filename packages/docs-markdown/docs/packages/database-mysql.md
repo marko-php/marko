@@ -366,8 +366,8 @@ MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `T
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
 | `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |
 | `avg(string $column): int\|float\|null` | Return the average of a column, or `null` when no row matches |
-| `min(string $column): int\|float\|null` | Return the minimum value of a column, or `null` when no row matches |
-| `max(string $column): int\|float\|null` | Return the maximum value of a column, or `null` when no row matches |
+| `min(string $column): int\|float\|string\|null` | Return the minimum value of a column, or `null` when no row matches |
+| `max(string $column): int\|float\|string\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
 | `having(string $expression, array $bindings = []): static` | Add a HAVING condition |

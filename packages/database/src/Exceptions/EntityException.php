@@ -125,6 +125,23 @@ class EntityException extends MarkoException
     /**
      * @param class-string $entityClass
      */
+    public static function columnTypeNotInferable(
+        string $entityClass,
+        string $property,
+        string $phpType,
+    ): self {
+        return new self(
+            message: "Property '$property' in entity '$entityClass' has the type '$phpType', "
+                . 'from which no column type can be inferred',
+            context: "Parsing column '$property' in entity '$entityClass'",
+            suggestion: "Declare the column type together with a cast, e.g. #[Column(type: 'varchar')] with #[Cast(YourCast::class)], "
+                . 'or use a PHP type Marko maps (int, string, float, bool, array, DateTimeImmutable or a backed enum)',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
     public static function unionTypeRequiresColumnType(
         string $entityClass,
         string $property,
@@ -268,19 +285,19 @@ class EntityException extends MarkoException
     /**
      * @param class-string $entityClass
      */
-    public static function jsonColumnNullableMismatch(
+    public static function columnNullableMismatch(
         string $entityClass,
         string $property,
         bool $nullableFlag,
-        bool $nullableType,
+        string $phpType,
     ): self {
         $flagStr = $nullableFlag ? 'true' : 'false';
-        $typeStr = $nullableType ? '?array (nullable)' : 'array (not nullable)';
+        $fix = $nullableFlag ? 'make the property type nullable' : 'make the property type non-nullable';
 
         return new self(
-            message: "Property '$property' in entity '$entityClass' has nullable:$flagStr on #[Column] but is typed as $typeStr — they must agree",
+            message: "Property '$property' in entity '$entityClass' has nullable: $flagStr on #[Column] but is typed as '$phpType', they must agree",
             context: "Parsing column '$property' in entity '$entityClass'",
-            suggestion: "Either use #[Column(type: 'json', nullable: true)] with '?array' or #[Column(type: 'json')] with 'array'",
+            suggestion: "The PHP type decides whether the column is nullable. Remove nullable: $flagStr from #[Column], or $fix",
         );
     }
 

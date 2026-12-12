@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Attributes\Subject;
 use Marko\Core\Container\Container;
-use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginArgumentCountException;
 use Marko\Core\Plugin\PluginDefinition;
@@ -505,7 +504,44 @@ readonly class PIT_ReadonlyService
 
 class PIT_ReadonlyServicePlugin
 {
-    public function doWork(): ?string
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function doWork(): string
+    {
+        return 'intercepted';
+    }
+}
+
+readonly class PIT_ReadonlyParent
+{
+    public function __construct(
+        private string $parentValue,
+    ) {}
+
+    public function parentValue(): string
+    {
+        return $this->parentValue;
+    }
+}
+
+readonly class PIT_ReadonlyChild extends PIT_ReadonlyParent
+{
+    public function __construct(
+        string $parentValue,
+        private string $ownValue,
+    ) {
+        parent::__construct($parentValue);
+    }
+
+    public function values(): string
+    {
+        return $this->parentValue() . '/' . $this->ownValue;
+    }
+}
+
+class PIT_ReadonlyChildPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function values(): null
     {
         return null;
     }
@@ -1035,7 +1071,7 @@ it('exposes original target via getPluginTarget', function (): void {
         ->and($proxy->getPluginTarget())->toBe($target);
 });
 
-it('throws PluginException for readonly concrete class with direct plugins', function (): void {
+it('intercepts a readonly class with a plugin of its own', function (): void {
     $container = new Container();
     $registry = new PluginRegistry();
 
@@ -1046,15 +1082,34 @@ it('throws PluginException for readonly concrete class with direct plugins', fun
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
+    $proxy = $interceptor->createProxy(
+        PIT_ReadonlyService::class,
+        PIT_ReadonlyService::class,
+        new PIT_ReadonlyService(),
+    );
 
-    expect(
-        fn () => $interceptor->createProxy(
-            PIT_ReadonlyService::class,
-            PIT_ReadonlyService::class,
-            new PIT_ReadonlyService(),
-        ),
-    )
-        ->toThrow(PluginException::class);
+    expect($proxy)->toBeInstanceOf(PIT_ReadonlyService::class)
+        ->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->and($proxy->doWork())->toBe('intercepted');
+});
+
+it('keeps the values of readonly and private properties on the interceptor', function (): void {
+    $registry = new PluginRegistry();
+
+    $registry->register(new PluginDefinition(
+        pluginClass: PIT_ReadonlyChildPlugin::class,
+        targetClass: PIT_ReadonlyChild::class,
+        beforeMethods: ['values' => ['pluginMethod' => 'values', 'sortOrder' => 10]],
+    ));
+
+    $proxy = makePluginInterceptor(new Container(), $registry)->createProxy(
+        PIT_ReadonlyChild::class,
+        PIT_ReadonlyChild::class,
+        new PIT_ReadonlyChild('parent', 'own'),
+    );
+
+    expect($proxy)->toBeInstanceOf(PIT_ReadonlyChild::class)
+        ->and($proxy->values())->toBe('parent/own');
 });
 
 it('creates interceptor implementing PluginInterceptedInterface', function (): void {
@@ -1231,3 +1286,407 @@ it(
             ->and($other->other('x'))->toBe('other:x');
     },
 );
+
+// ---------------------------------------------------------------------------
+// Stand-in fixtures (a class is requested by name while its interface has a plugin)
+// ---------------------------------------------------------------------------
+
+interface PITS_PricedInterface
+{
+    public function price(): int;
+}
+
+interface PITS_CountablePricedInterface extends PITS_PricedInterface, Countable {}
+
+interface PITS_StoppableInterface
+{
+    public function stop(): void;
+}
+
+class PITS_Base implements PITS_PricedInterface
+{
+    public function price(): int
+    {
+        return 100;
+    }
+}
+
+class PITS_Both implements PITS_CountablePricedInterface
+{
+    public function price(): int
+    {
+        return 100;
+    }
+
+    public function count(): int
+    {
+        return 3;
+    }
+}
+
+final class PITS_FinalPriced implements PITS_PricedInterface
+{
+    public function price(): int
+    {
+        return 100;
+    }
+}
+
+class PITS_FinalMethodPriced implements PITS_PricedInterface
+{
+    final public function price(): int
+    {
+        return 100;
+    }
+}
+
+class PITS_ItemsPriced extends ArrayObject implements PITS_PricedInterface
+{
+    public function price(): int
+    {
+        return count($this);
+    }
+}
+
+class PITS_ObjectDefaultPriced implements PITS_PricedInterface
+{
+    public function price(
+        object $unit = new ArrayObject(),
+    ): int {
+        return 100 + count((array) $unit);
+    }
+}
+
+class PITS_ReferencePriced implements PITS_PricedInterface
+{
+    public function &price(): int
+    {
+        $price = 100;
+
+        return $price;
+    }
+}
+
+class PITS_ByReferenceParameterPriced implements PITS_PricedInterface
+{
+    public function price(
+        int &$extra = 0,
+    ): int {
+        return 100 + $extra;
+    }
+}
+
+class PITS_ReservedMethodPriced implements PITS_PricedInterface
+{
+    public function price(): int
+    {
+        return 100;
+    }
+
+    public function getPluginTarget(): object
+    {
+        return $this;
+    }
+}
+
+class PITS_ReservedPropertyPriced implements PITS_PricedInterface
+{
+    protected int $pluginTarget = 0;
+
+    public function price(): int
+    {
+        return 100 + $this->pluginTarget;
+    }
+}
+
+class PITS_Stopper implements PITS_StoppableInterface
+{
+    public function stop(): never
+    {
+        throw new RuntimeException('stopped');
+    }
+}
+
+class PITS_PriceAfterPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function price(
+        int $result,
+    ): int {
+        return $result - 10;
+    }
+}
+
+class PITS_PriceTakeOnePlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function price(
+        int $result,
+    ): int {
+        return $result - 1;
+    }
+}
+
+class PITS_StopBeforePlugin
+{
+    public static int $calls = 0;
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function stop(): null
+    {
+        self::$calls++;
+
+        return null;
+    }
+}
+
+/**
+ * A registry with the price plugin on PITS_PricedInterface, hooking the given methods too.
+ *
+ * @param array<string> $methods
+ */
+function pitsPricedRegistry(
+    array $methods = ['price'],
+): PluginRegistry {
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PITS_PriceAfterPlugin::class,
+        targetClass: PITS_PricedInterface::class,
+        afterMethods: array_combine($methods, array_map(
+            fn (string $method): array => ['pluginMethod' => $method, 'sortOrder' => 10],
+            $methods,
+        )),
+    ));
+
+    return $registry;
+}
+
+function pitsStoppableRegistry(): PluginRegistry
+{
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PITS_StopBeforePlugin::class,
+        targetClass: PITS_StoppableInterface::class,
+        beforeMethods: ['stop' => ['pluginMethod' => 'stop', 'sortOrder' => 10]],
+    ));
+
+    return $registry;
+}
+
+it('keeps returning a wrapper for a class that cannot be extended', function (
+    Closure $make,
+    string $requested,
+): void {
+    PITS_StopBeforePlugin::$calls = 0;
+    $target = $make();
+    $stoppable = $target instanceof PITS_StoppableInterface;
+
+    $proxy = makePluginInterceptor(
+        new Container(),
+        $stoppable ? pitsStoppableRegistry() : pitsPricedRegistry(),
+    )->createProxy($requested, $requested, $target);
+
+    expect($proxy)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->not->toBeInstanceOf($requested);
+
+    if ($stoppable) {
+        expect(fn () => $proxy->stop())->toThrow(RuntimeException::class, 'stopped')
+            ->and(PITS_StopBeforePlugin::$calls)->toBe(1);
+
+        return;
+    }
+
+    expect($proxy->price())->toBe($target->price() - 10);
+})->with([
+    'final class' => [fn (): object => new PITS_FinalPriced(), PITS_FinalPriced::class],
+    'final hooked method' => [fn (): object => new PITS_FinalMethodPriced(), PITS_FinalMethodPriced::class],
+    'anonymous class' => [fn (): object => new class () extends PITS_Base {}, PITS_Base::class],
+    'child of ArrayObject' => [
+        fn (): object => new PITS_ItemsPriced(range(1, 20)),
+        PITS_ItemsPriced::class,
+    ],
+    'object default on the hooked method' => [
+        fn (): object => new PITS_ObjectDefaultPriced(),
+        PITS_ObjectDefaultPriced::class,
+    ],
+    'hooked method that returns by reference' => [
+        fn (): object => new PITS_ReferencePriced(),
+        PITS_ReferencePriced::class,
+    ],
+    'hooked method with a by-reference parameter' => [
+        fn (): object => new PITS_ByReferenceParameterPriced(),
+        PITS_ByReferenceParameterPriced::class,
+    ],
+    'hooked method narrowed to never' => [fn (): object => new PITS_Stopper(), PITS_Stopper::class],
+    'method named like an interceptor method' => [
+        fn (): object => new PITS_ReservedMethodPriced(),
+        PITS_ReservedMethodPriced::class,
+    ],
+    'property named like an interceptor property' => [
+        fn (): object => new PITS_ReservedPropertyPriced(),
+        PITS_ReservedPropertyPriced::class,
+    ],
+]);
+
+it('ignores a hook on a method the class does not have', function (): void {
+    $proxy = makePluginInterceptor(new Container(), pitsPricedRegistry(['price', 'missing']))->createProxy(
+        PITS_Base::class,
+        PITS_Base::class,
+        new PITS_Base(),
+    );
+
+    expect($proxy->price())->toBe(90);
+});
+
+it('keeps the plugins of an interceptor that a closure binding returns', function (): void {
+    $registry = pitsPricedRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PITS_PriceTakeOnePlugin::class,
+        targetClass: PITS_Both::class,
+        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
+    ));
+    $container = new Container();
+    $container->setPluginInterceptor(makePluginInterceptor($container, $registry));
+    $container->bind(
+        PITS_CountablePricedInterface::class,
+        fn (Container $container): object => $container->get(PITS_Both::class),
+    );
+
+    $service = $container->get(PITS_CountablePricedInterface::class);
+
+    expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->and($service->price())->toBe(89);
+});
+
+it('returns a wrapper for a service requested by a name that is no class', function (): void {
+    $container = new Container();
+    $container->setPluginInterceptor(makePluginInterceptor($container, pitsPricedRegistry()));
+    $container->bind('prices', PITS_Base::class);
+
+    $service = $container->get('prices');
+
+    expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->not->toBeInstanceOf(PITS_Base::class)
+        ->and($service->price())->toBe(90);
+});
+
+// ---------------------------------------------------------------------------
+// Plugin key fixtures (an interceptor is not wrapped again for the same plugins)
+// ---------------------------------------------------------------------------
+
+interface PITK_KeyedInterface
+{
+    public function getPluginTargetClass(): string;
+}
+
+class PITK_Keyed implements PITS_PricedInterface, PITK_KeyedInterface
+{
+    public function price(): int
+    {
+        return 100;
+    }
+
+    public function getPluginTargetClass(): string
+    {
+        return 'own';
+    }
+}
+
+readonly class PITK_Decorator implements PITS_PricedInterface
+{
+    public function __construct(
+        private PITS_Base $inner,
+    ) {}
+
+    public function price(): int
+    {
+        return $this->inner->price();
+    }
+}
+
+/**
+ * A registry with a take-one plugin on PITS_Base, next to the plugin on its interface.
+ */
+function pitkClassAndInterfaceRegistry(): PluginRegistry
+{
+    $registry = pitsPricedRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PITS_PriceTakeOnePlugin::class,
+        targetClass: PITS_Base::class,
+        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
+    ));
+
+    return $registry;
+}
+
+it('returns the class or interface its plugins are registered under', function (): void {
+    $interceptor = makePluginInterceptor(new Container(), pitsPricedRegistry());
+    $wrapper = $interceptor->createProxy(PITS_PricedInterface::class, PITS_Base::class, new PITS_Base());
+    $interfaceSubclass = $interceptor->createProxy(PITS_Base::class, PITS_Base::class, new PITS_Base());
+    $classSubclass = makePluginInterceptor(
+        new Container(),
+        pitkClassAndInterfaceRegistry(),
+    )->createProxy(PITS_Base::class, PITS_Base::class, new PITS_Base());
+
+    expect($wrapper->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+        ->and($interfaceSubclass)->toBeInstanceOf(PITS_Base::class)
+        ->and($interfaceSubclass->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+        ->and($classSubclass)->toBeInstanceOf(PITS_Base::class)
+        ->and($classSubclass->getPluginTargetClass())->toBe(PITS_Base::class);
+});
+
+it('leaves out another interface that declares getPluginTargetClass', function (): void {
+    $proxy = makePluginInterceptor(new Container(), pitsPricedRegistry())->createProxy(
+        PITS_PricedInterface::class,
+        PITK_Keyed::class,
+        new PITK_Keyed(),
+    );
+
+    expect($proxy)->toBeInstanceOf(PITS_PricedInterface::class)
+        ->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->not->toBeInstanceOf(PITK_KeyedInterface::class)
+        ->and($proxy->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+        ->and($proxy->price())->toBe(90);
+});
+
+it(
+    'runs the plugins of the class and of the interface once each when a closure binding returns the class',
+    function (): void {
+        $container = new Container();
+        $container->setPluginInterceptor(makePluginInterceptor($container, pitkClassAndInterfaceRegistry()));
+        $container->bind(
+            PITS_PricedInterface::class,
+            fn (Container $container): object => $container->get(PITS_Base::class),
+        );
+
+        $service = $container->get(PITS_PricedInterface::class);
+
+        expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($service->price())->toBe(89);
+    },
+);
+
+it('runs an interface plugin once for a decorator and once for the object inside it', function (): void {
+    $container = new Container();
+    $container->setPluginInterceptor(makePluginInterceptor($container, pitsPricedRegistry()));
+
+    $decorator = $container->get(PITK_Decorator::class);
+
+    expect($decorator)->toBeInstanceOf(PITK_Decorator::class)
+        ->and($decorator->price())->toBe(80);
+});
+
+it('wraps an interceptor of the same plugins that is not an instance of the requested class', function (): void {
+    $container = new Container();
+    $container->setPluginInterceptor(makePluginInterceptor($container, pitsPricedRegistry()));
+    $container->bind(
+        PITS_Base::class,
+        fn (Container $container): object => $container->get(PITS_PricedInterface::class),
+    );
+    $container->bind(PITS_PricedInterface::class, PITS_Base::class);
+
+    $service = $container->get(PITS_Base::class);
+
+    expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->and($service->price())->toBe(80);
+});

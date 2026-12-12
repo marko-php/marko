@@ -268,7 +268,7 @@ What differs from Magento:
 - **`$subject` is opt-in.** By default a before plugin takes the target's arguments, and an after plugin takes `$result` first, then the arguments. To receive the intercepted instance, mark the first parameter `#[Subject]`; see [Receiving the Intercepted Instance](/docs/concepts/plugins/#receiving-the-intercepted-instance). For a singleton target you can instead inject the target's interface through the plugin's constructor.
 - **There are no around plugins.** A before plugin returns `null` to pass through, an `array` to replace the arguments, or any other non-null value to short-circuit the original method. That covers part of what around plugins were used for. To replace behavior outright, use a [Preference](#preferences).
 - **Equal sort orders are an error.** Two plugins on the same method and timing with the same `sortOrder` make boot fail with `PluginException`. Magento tolerates ties.
-- **Readonly and final classes cannot be targeted directly.** Target an interface they implement instead. Marko's own services are often `readonly`.
+- **Final classes cannot be targeted directly.** Target an interface they implement instead. Readonly classes can be targeted.
 - **You cannot disable another module's plugin.** There is no equivalent of `disabled="true"`.
 
 See [Plugins](/docs/concepts/plugins/).

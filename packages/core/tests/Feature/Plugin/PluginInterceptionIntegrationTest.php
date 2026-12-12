@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
-use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginInterceptedInterface;
@@ -170,9 +169,9 @@ readonly class PIIT_ReadonlyService
 class PIIT_ReadonlyPlugin
 {
     /** @noinspection PhpUnused - Invoked via plugin interception */
-    public function work(): null
+    public function work(): string
     {
-        return null;
+        return 'plugin';
     }
 }
 
@@ -398,7 +397,7 @@ it('works when plugin targets concrete class that is not readonly', function ():
         ->and($result)->toBe('result:hello');
 });
 
-it('throws PluginException when plugin targets readonly concrete class directly', function (): void {
+it('runs a plugin that targets a readonly concrete class directly', function (): void {
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
@@ -407,8 +406,10 @@ it('throws PluginException when plugin targets readonly concrete class directly'
         beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
     ));
 
-    expect(fn () => $container->get(PIIT_ReadonlyService::class))
-        ->toThrow(PluginException::class);
+    $service = $container->get(PIIT_ReadonlyService::class);
+
+    expect($service)->toBeInstanceOf(PIIT_ReadonlyService::class)
+        ->and($service->work())->toBe('plugin');
 });
 
 it('injects intercepted service into another service constructor without TypeError', function (): void {

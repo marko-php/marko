@@ -181,8 +181,8 @@ PostgreSQL has excellent support for advanced data types. Marko leverages these 
 | PHP Type | PostgreSQL Type |
 |---|---|
 | `array` | JSONB |
-| `DateTimeImmutable` with `type: 'timestamp'` or `type: 'datetime'` | TIMESTAMP (without time zone; without a declared type, VARCHAR) |
-| `BackedEnum` | VARCHAR (enum values as strings) |
+| `DateTimeImmutable` | TIMESTAMP (without time zone), with or without a declared `type` |
+| `BackedEnum` | INTEGER for an int-backed enum, VARCHAR for a string-backed one |
 
 ### JSONB Columns
 
@@ -381,8 +381,8 @@ Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Que
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
 | `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |
 | `avg(string $column): int\|float\|null` | Return the average of a column, or `null` when no row matches |
-| `min(string $column): int\|float\|null` | Return the minimum value of a column, or `null` when no row matches |
-| `max(string $column): int\|float\|null` | Return the maximum value of a column, or `null` when no row matches |
+| `min(string $column): int\|float\|string\|null` | Return the minimum value of a column, or `null` when no row matches |
+| `max(string $column): int\|float\|string\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
 | `having(string $expression, array $bindings = []): static` | Add a HAVING condition |

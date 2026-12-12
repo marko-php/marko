@@ -1,0 +1,16 @@
+{
+    "name": "app/items",
+    "description": "Fixture application module for the inferred column type integration tests",
+    "type": "marko-module",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "App\\InferredTypes\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

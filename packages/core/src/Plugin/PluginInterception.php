@@ -23,14 +23,14 @@ use ReflectionMethod;
  */
 trait PluginInterception
 {
-    private object $pluginTarget;
+    private readonly object $pluginTarget;
 
     /** @var class-string */
-    private string $pluginTargetClass;
+    private readonly string $pluginTargetClass;
 
-    private ContainerInterface $pluginContainer;
+    private readonly ContainerInterface $pluginContainer;
 
-    private PluginRegistry $pluginRegistry;
+    private readonly PluginRegistry $pluginRegistry;
 
     /**
      * Initialize the interception state. Called after object construction by
@@ -56,6 +56,16 @@ trait PluginInterception
     public function getPluginTarget(): object
     {
         return $this->pluginTarget;
+    }
+
+    /**
+     * Get the class or interface the plugins of this interceptor are registered under.
+     *
+     * @return class-string
+     */
+    public function getPluginTargetClass(): string
+    {
+        return $this->pluginTargetClass;
     }
 
     /**

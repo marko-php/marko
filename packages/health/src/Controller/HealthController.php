@@ -15,6 +15,8 @@ use Marko\Routing\Attributes\Get;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\NotFoundExceptionInterface;
 
 readonly class HealthController
 {
@@ -28,7 +30,7 @@ readonly class HealthController
     ) {}
 
     /**
-     * @throws JsonException|HttpException|ConfigNotFoundException|HealthException
+     * @throws JsonException|HttpException|ConfigNotFoundException|HealthException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     #[Get('/health')]
     public function index(

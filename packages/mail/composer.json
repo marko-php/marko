@@ -9,8 +9,15 @@
         "marko/config": "self.version"
     },
     "require-dev": {
+        "marko/log-file": "self.version",
+        "marko/mail-log": "self.version",
         "marko/testing": "self.version",
+        "marko/view": "self.version",
+        "marko/view-latte": "self.version",
         "pestphp/pest": "^5.3"
+    },
+    "suggest": {
+        "marko/view": "Required for Message::view(); install an engine such as marko/view-twig or marko/view-latte"
     },
     "autoload": {
         "psr-4": {
