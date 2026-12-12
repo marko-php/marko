@@ -897,7 +897,7 @@ $rows = $this->query()
     ->get();
 ```
 
-`whereRaw` conditions are AND-combined with all other `where*` conditions and are also honoured by aggregate methods (`count`, `min`, `max`, `sum`, `avg`).
+`whereRaw` conditions are AND-combined with all other `where*` conditions. Each expression is grouped in parentheses, so an `OR` inside it stays inside it. A single `whereRaw` that is the whole clause stays as written. Aggregate methods (`count`, `min`, `max`, `sum`, `avg`) also honour `whereRaw`.
 
 #### Aggregate functions
 
@@ -941,6 +941,8 @@ $this->query()
     ->having('COUNT(*) > ?', [5])
     ->get();
 ```
+
+Repeated `having()` calls are combined with `AND`, each expression in parentheses, with bindings in call order. A single `having()` stays as written.
 
 #### DISTINCT and UNION
 

@@ -385,7 +385,7 @@ Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Que
 | `max(string $column): int\|float\|string\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
-| `having(string $expression, array $bindings = []): static` | Add a HAVING condition |
+| `having(string $expression, array $bindings = []): static` | Add a HAVING condition, AND-combined with earlier calls |
 | `union(QueryBuilderInterface $other): static` | Append a UNION (deduplicates rows) |
 | `unionAll(QueryBuilderInterface $other): static` | Append a UNION ALL (keeps duplicates) |
 | `whereJsonContains(string $path, mixed $value): static` | WHERE JSONB column @> value (containment) |

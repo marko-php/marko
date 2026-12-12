@@ -175,7 +175,7 @@ describe('PgSqlQueryBuilder whereRaw', function (): void {
             ->whereRaw('LENGTH(name) > 3')
             ->get();
 
-        expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" WHERE "status" = ? AND LENGTH(name) > 3');
+        expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" WHERE "status" = ? AND (LENGTH(name) > 3)');
     });
 
     it('whereRaw used alone (no prior where) emits "WHERE <expression>" with no leading AND', function (): void {
@@ -200,7 +200,9 @@ describe('PgSqlQueryBuilder whereRaw', function (): void {
             ->whereRaw('LENGTH(email) > 5')
             ->get();
 
-        expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" WHERE LENGTH(name) > 3 AND LENGTH(email) > 5');
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT * FROM "users" WHERE (LENGTH(name) > 3) AND (LENGTH(email) > 5)',
+        );
     });
 
     it(
@@ -215,7 +217,7 @@ describe('PgSqlQueryBuilder whereRaw', function (): void {
                 ->whereRaw('LENGTH(name) > 3')
                 ->get();
 
-            expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" WHERE "id" = ? AND LENGTH(name) > 3');
+            expect($connection->lastQuerySql)->toBe('SELECT * FROM "users" WHERE "id" = ? AND (LENGTH(name) > 3)');
         },
     );
 
