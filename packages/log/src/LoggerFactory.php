@@ -7,14 +7,15 @@ namespace Marko\Log;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Log\Config\LogConfig;
+use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\Exceptions\InvalidLogConfigException;
-use Marko\Log\Exceptions\InvalidLogLevelException;
 use Marko\Log\Exceptions\NoDriverException;
-use Psr\Clock\ClockInterface;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\NotFoundExceptionInterface;
 
 /**
- * Builds the Logger from the handlers named in 'log.handlers'. Each handler class is resolved
+ * Resolves the handlers named in 'log.handlers' for the Logger. Each handler class is resolved
  * from the container, so a handler package wires its own construction and Preferences apply.
  */
 readonly class LoggerFactory
@@ -22,13 +23,13 @@ readonly class LoggerFactory
     public function __construct(
         private LogConfig $config,
         private ContainerInterface $container,
-        private ClockInterface $clock,
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|InsecureLogPathException|InvalidLogConfigException|InvalidLogLevelException|NoDriverException
+     * @return list<LogHandlerInterface>
+     * @throws ConfigNotFoundException|InsecureLogPathException|InvalidLogConfigException|NoDriverException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
-    public function create(): Logger
+    public function handlers(): array
     {
         $handlers = [];
 
@@ -36,11 +37,6 @@ readonly class LoggerFactory
             $handlers[] = $this->container->get($class);
         }
 
-        return new Logger(
-            handlers: $handlers,
-            channel: $this->config->channel(),
-            minimumLevel: $this->config->level(),
-            clock: $this->clock,
-        );
+        return $handlers;
     }
 }

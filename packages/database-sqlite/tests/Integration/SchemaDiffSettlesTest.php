@@ -14,6 +14,8 @@ use Marko\Database\Schema\Table as SchemaTable;
 use Marko\Database\Sqlite\Introspection\SqliteIntrospector;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteMigrations;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
+use Marko\Media\Entity\Media;
+use Marko\Media\Entity\MediaAttachment;
 
 /*
  * Entities are turned into schema tables the way db:migrate does, migrated onto a real SQLite
@@ -186,6 +188,24 @@ describe('SQLite schema diffs that settle', function (): void {
                     ->and($migrated->foreignKeys[0]->referencedColumns)->toBe(['order_id', 'line_no'])
                     ->and(SqliteMigrations::diff($database, $items)->isEmpty())->toBeTrue()
                     ->and(SqliteMigrations::diff($database, $notes)->isEmpty())->toBeTrue();
+            });
+        },
+    )->with([SqliteTestDatabase::FILE, SqliteTestDatabase::MEMORY]);
+
+    it(
+        'creates the shipped media tables and then diffs empty',
+        function (string $kind): void {
+            SqliteTestDatabase::using($kind, function (SqliteTestDatabase $database): void {
+                $media = SqliteMigrations::schema(new Media());
+                $attachments = SqliteMigrations::schema(new MediaAttachment());
+
+                $createdMedia = SqliteMigrations::migrate($database, $media);
+                $createdAttachments = SqliteMigrations::migrate($database, $attachments);
+
+                expect($createdMedia->isEmpty())->toBeFalse()
+                    ->and($createdAttachments->isEmpty())->toBeFalse()
+                    ->and(SqliteMigrations::diff($database, $media)->isEmpty())->toBeTrue()
+                    ->and(SqliteMigrations::diff($database, $attachments)->isEmpty())->toBeTrue();
             });
         },
     )->with([SqliteTestDatabase::FILE, SqliteTestDatabase::MEMORY]);
