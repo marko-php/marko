@@ -158,6 +158,10 @@ A queued notification becomes one job per channel and recipient (one job for a c
 
 If no queue implementation is available, `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
 
+### Sending Once
+
+When the code that sends a notification can run twice, for example a retried job, implement `OnceNotificationInterface` and return a key that starts with a name, such as `order-shipped:42`, from `onceKey()`. Marko then delivers the notification once per recipient and channel. It needs a claim store: `marko/notification-database` ships one, and `marko db:migrate` creates its table. See [Sending a Notification Once](/docs/packages/notification/#sending-a-notification-once) for the example and the limits.
+
 ## Database Notifications
 
 When the `database` channel is used, notifications are persisted to a `notifications` table. The `marko/notification-database` package provides a repository for querying and managing them.

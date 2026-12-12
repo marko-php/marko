@@ -10,12 +10,15 @@ use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 use Marko\Notification\Channel\DatabaseChannel;
 use Marko\Notification\Contracts\NotifiableInterface;
+use Marko\Notification\Contracts\NotificationClaimStoreInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 use Marko\Notification\Exceptions\NotificationException;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
+use Marko\Notification\Tests\Fixtures\InMemoryClaimStore;
+use Marko\Notification\Tests\Fixtures\OnceNotification;
 use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeMailer;
 use Marko\Testing\Fake\FakeNotificationSender;
@@ -289,6 +292,34 @@ it('sends a mail notification through the container-built sender', function (): 
 
     expect($mailer->sent)->toHaveCount(1)
         ->and($mailer->sent[0]->to[0]->email)->toBe('alice@example.com');
+});
+
+it('gives the sender the claim store that is bound', function (): void {
+    $app = notificationWiringBoot($this, NOTIFICATION_WIRING_MAIL_PACKAGES);
+    $mailer = new FakeMailer();
+    $app->container->instance(MailerInterface::class, $mailer);
+    $app->container->instance(NotificationClaimStoreInterface::class, new InMemoryClaimStore());
+    $sender = $app->container->get(NotificationSenderInterface::class);
+    $notification = new OnceNotification('order-shipped:42', ['mail']);
+
+    $sender->send(new NotificationWiringNotifiable(), $notification);
+    $sender->send(new NotificationWiringNotifiable(), $notification);
+
+    expect($mailer->sent)->toHaveCount(1);
+});
+
+it('throws for a once notification in a booted app without a claim store', function (): void {
+    $app = notificationWiringBoot($this, NOTIFICATION_WIRING_MAIL_PACKAGES);
+    $mailer = new FakeMailer();
+    $app->container->instance(MailerInterface::class, $mailer);
+    $sender = $app->container->get(NotificationSenderInterface::class);
+
+    expect(fn () => $sender->send(
+        new NotificationWiringNotifiable(),
+        new OnceNotification('order-shipped:42', ['mail']),
+    ))
+        ->toThrow(NotificationException::class, NotificationClaimStoreInterface::class)
+        ->and($mailer->sent)->toBeEmpty();
 });
 
 it('stores a database notification through the container-built sender', function (): void {

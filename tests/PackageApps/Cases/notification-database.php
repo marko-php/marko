@@ -8,6 +8,7 @@ use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
 use Marko\Notification\Database\Repository\ReadState;
 use Marko\Tests\PackageApps\PackageCase;
 use PackageApps\NotificationDatabase\OrderShippedNotification;
+use PackageApps\NotificationDatabase\RefundIssuedNotification;
 use PackageApps\NotificationDatabase\Shopper;
 
 return new PackageCase(
@@ -95,6 +96,44 @@ return new PackageCase(
                 }
             }
             PHP,
+        'app/package-app/src/RefundIssuedNotification.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace PackageApps\NotificationDatabase;
+
+            use Marko\Mail\Message;
+            use Marko\Notification\Contracts\NotifiableInterface;
+            use Marko\Notification\Contracts\OnceNotificationInterface;
+
+            readonly class RefundIssuedNotification implements OnceNotificationInterface
+            {
+                public function channels(
+                    NotifiableInterface $notifiable,
+                ): array {
+                    return ['database'];
+                }
+
+                public function toMail(
+                    NotifiableInterface $notifiable,
+                ): Message {
+                    return Message::create();
+                }
+
+                public function toDatabase(
+                    NotifiableInterface $notifiable,
+                ): array {
+                    return ['title' => 'Refund Issued'];
+                }
+
+                public function onceKey(
+                    NotifiableInterface $notifiable,
+                ): string {
+                    return 'refund-issued:' . $notifiable->getNotifiableId();
+                }
+            }
+            PHP,
     ],
     use: function (Application $app): void {
         migratePackageApp($app);
@@ -133,5 +172,11 @@ return new PackageCase(
             ->and($repository->unreadCount($shopper))->toBe(0)
             ->and($latest)->toHaveCount(1)
             ->and($latest[0]->readAt)->not->toBeNull();
+
+        $refundShopper = new Shopper(7);
+        $sender->send($refundShopper, new RefundIssuedNotification());
+        $sender->send($refundShopper, new RefundIssuedNotification());
+
+        expect($repository->unreadCount($refundShopper))->toBe(1);
     },
 );
