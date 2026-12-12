@@ -1,9 +1,13 @@
 ---
 title: marko/cache-array
-description: In-memory cache driver — stores data for the duration of a single request with zero I/O overhead.
+description: In-memory cache driver — stores data for the life of the PHP process with zero I/O overhead.
 ---
 
-In-memory cache driver --- stores data for the duration of a single request with zero I/O overhead. The array cache driver keeps all cached data in a PHP array. Data does not persist across requests, making it ideal for development, testing, and single-request deduplication (e.g., avoiding duplicate database queries within one request).
+In-memory cache driver --- stores data for the life of the PHP process with zero I/O overhead. The array cache driver keeps all cached data in a PHP array. The package registers `CacheInterface` as a singleton, so every service that injects it shares one cache per application. The data lives as long as the PHP process: one request under PHP-FPM, every request in a long-running worker. It is ideal for development, testing, and deduplication (e.g., avoiding duplicate database queries within one request).
+
+The cache is not cleared between requests, because features such as login lockouts and rate limits count in it. It does not implement `ResettableInterface`. Each process has its own cache, so with several workers each one counts on its own. Inject `CacheInterface`; type-hinting `ArrayCacheDriver` itself gives you a separate instance.
+
+An expired entry is removed only when it is read again, or on `clear()`. In a long-running worker, memory grows with the number of keys, so use another driver there.
 
 Implements `CacheInterface` from [marko/cache](/docs/packages/cache/).
 
@@ -58,8 +62,8 @@ class ExpensiveService
 ### When to Use
 
 - **Development** --- Fast iteration without external dependencies
-- **Testing** --- Predictable, isolated cache behavior per test
-- **Request deduplication** --- Cache expensive computations within a single request
+- **Testing** --- Predictable cache behavior, isolated per application
+- **Deduplication** --- Cache expensive computations within the process
 
 For persistent caching, use `marko/cache-file` or `marko/cache-redis`.
 

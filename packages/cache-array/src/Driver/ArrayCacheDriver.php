@@ -18,9 +18,11 @@ use Time\Duration;
 /**
  * In-memory array cache driver.
  *
- * Stores cache data in memory for the duration of the request.
- * Data does not persist across requests - use cache-file or
- * cache-redis for persistent caching.
+ * Stores cache data in memory, in one instance shared by the whole
+ * application. The data lives as long as the PHP process: one request
+ * under PHP-FPM, every request in a long-running worker. It is never
+ * shared between processes and is lost when the process ends - use
+ * cache-file or cache-redis for persistent caching.
  *
  * Ideal for:
  * - Development and testing

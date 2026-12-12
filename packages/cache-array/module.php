@@ -13,6 +13,8 @@ return [
         LockStoreInterface::class => ArrayLockStore::class,
     ],
     'singletons' => [
+        // One cache per application, so every service sees the same values.
+        CacheInterface::class,
         // One store per process, so every LockFactory sees the same locks.
         LockStoreInterface::class,
     ],
