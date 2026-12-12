@@ -62,12 +62,9 @@ A negative TTL is always a mistake and fails loudly with a `PageCacheException`:
 
 The config key and `PAGE_CACHE_TTL` stay whole seconds. The middleware turns the attribute's seconds into a `Duration` for `CachePolicy`, and `PageCacheConfig::defaultTtl()` returns a `Duration`.
 
-#### Upgrade note: `Time\Duration`
+Custom `PageCacheInterface` drivers read `CachePolicy::$ttl` as a `Duration`. Use `Marko\Core\Time\Durations::toSeconds()` to get whole seconds (a sub-second value rounds up; a negative one throws `InvalidDurationException`). `Duration::fromSeconds(0)` means "use the default".
 
-- Rename `#[Cacheable(ttl: 3600)]` to `#[Cacheable(ttlSeconds: 3600)]`. The old name is now an unknown named parameter and throws an `Error`.
-- Custom `PageCacheInterface` drivers read `CachePolicy::$ttl` as a `Duration`, not an `int`. Use `Marko\Core\Time\Durations::toSeconds()` to get whole seconds (a sub-second value rounds up; a negative one throws `InvalidDurationException`). `Duration::fromSeconds(0)` still means "use the default".
-- Code that calls `PageCacheConfig::defaultTtl()` receives a `Duration`.
-- Config, env variables and the stored page format are unchanged. Pages written before the upgrade are still served until they expire.
+Coming from 0.16? See [Cacheable Takes ttlSeconds](/docs/guides/upgrading/#cacheable-takes-ttlseconds) in the upgrade guide.
 
 ### Cookies Are Never Cached
 

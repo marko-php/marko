@@ -191,7 +191,7 @@ public function processLogin(
 
 The window length and `RateLimitResult::retryAfter()` are PHP 8.6 `Time\Duration` values, not numbers of seconds. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. The `ratelimiter.default_decay_seconds` config key and `#[RateLimit(decaySeconds: ...)]` stay integer seconds, and the `Retry-After` header stays whole seconds, rounded up.
 
-Upgrade note: a call such as `$rateLimiter->attempt($key, 5, 300)` now fails with a `TypeError`. Pass `Duration::fromSeconds(300)` or `Duration::fromMinutes(5)`, and read `retryAfter()` as a `Duration` instead of an `int`.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 ### Checking Without Incrementing
 

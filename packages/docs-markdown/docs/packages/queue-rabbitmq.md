@@ -162,7 +162,7 @@ Each delayed job goes to a delay queue for its queue and delay length, named `{q
 
 A delay queue removes itself one minute after its delay has passed since the last job was put on it. An app that uses many different delays gets that many short-lived queues.
 
-Jobs that an earlier release left in `{queue}_delay` still run. That queue does not remove itself, so delete it once it is empty.
+Coming from 0.16? See [Before You Deploy](/docs/guides/upgrading/#before-you-deploy) in the upgrade guide for the old `{queue}_delay` queues.
 
 ## API Reference
 

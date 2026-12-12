@@ -349,9 +349,9 @@ public function getIterator(): Generator;
 
 The three durations are whole seconds in effect: a sub-second `Duration` rounds up, and a negative one throws `InvalidDurationException`.
 
-#### Upgrade note: `Time\Duration`
+`SseConnectionLimiter` takes `retryAfter` as a `Duration`, and so does `acquire()` for its argument. `SSE_RETRY_AFTER`, `sse.retry_after` and the `Retry-After` header are whole seconds.
 
-`new SseStream(timeout: 300)` and the same for `heartbeatInterval` and `pollInterval` now throw a `TypeError`. Pass `Duration::fromSeconds(300)` or `Duration::fromMinutes(5)`. Code that reads `$stream->timeout()` gets a `Duration`. `new SseConnectionLimiter()` callers pass `retryAfter` as a `Duration`, and `acquire()` takes a `Duration`. `SSE_RETRY_AFTER`, `sse.retry_after` and the `Retry-After` header stay whole seconds.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 ### StreamingResponse
 

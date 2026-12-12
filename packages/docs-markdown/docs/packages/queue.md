@@ -68,21 +68,9 @@ This release changes the queue contracts once for the per-job features built on 
 6. **Code that called `Worker::backoffFor()`** calls `RetryPolicy::backoffFor()` instead. It takes the same job and returns the same delay.
 7. **A job that calls `release()` inside `handle()`** is now released by the worker after the delay it asked for instead of being deleted. See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
 
-#### Upgrading: jobs take services as parameters
+#### Upgrading from 0.16
 
-A job type-hints the services it needs on `handle()` and `failed()`, and the container passes them in for each run. See [Jobs That Need Container Services](#jobs-that-need-container-services).
-
-1. **`handle()` and `failed()` leave the interfaces.** `JobInterface` no longer declares `handle()`, and `FailableJobInterface` no longer declares `failed()`. A job with a plain `handle(): void` or `failed(Throwable $exception): void` keeps working. Code that calls `$job->handle()` through the interface uses `JobRunnerInterface::run()`, or `$container->call($job->handle(...))`.
-2. **Remove `#[\Override]` from `handle()` and `failed()`.** No parent declares them now, so the attribute is a PHP fatal error.
-3. **An optional class-typed parameter**, such as `handle(?LoggerInterface $logger = null)`, got its default before. Now the container resolves it, and it is `null` only when the type is nullable and the container does not have it.
-4. **A push checks the job.** Pushing a job with no public `handle()` throws a `QueueException`. So does pushing a `FailableJobInterface` job whose `failed()` is missing, is not public, or does not take the `Throwable` as its first parameter.
-5. **`ContainerAwareJobInterface` is removed.** Delete `setContainer()`, `setJobEnvelope()`, `releaseContainer()` and the container property from the job, and type-hint the services on `handle()` and `failed()`. Type-hint `JobEnvelope` or `ContainerInterface` if the job used them.
-6. **Jobs already queued keep running.** A job class of the app that drops its private `$container` property gets one PHP deprecation notice ("Creation of dynamic property") per old payload when it loads. Let the queue drain before the deploy, or add `#[AllowDynamicProperties]` to the class until it has drained.
-7. **Custom `ContainerInterface` implementations** add the second parameter of `call()`: `call(Closure $callable, array $arguments = []): mixed`.
-8. **Custom `JobRunnerInterface` implementations** drop `withContainer()` and add `callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void`.
-9. **Code that constructs `JobRunner` by hand** passes `(ContainerInterface $container, EventDispatcherInterface $eventDispatcher)`. The `JobEnvelope` argument is gone. Containers that autowire it need no change.
-10. **Subclasses of `DispatchWebhookJob`, `SendNotificationJob` and `AsyncObserverJob`** that override `handle()` or call the parent follow the new signatures, which take their services as parameters.
-11. **`AsyncObserverJob` always verifies the signature of its event data.** Before, a job that was run by hand without an envelope read unsigned data.
+See [Jobs Take Services in handle()](/docs/guides/upgrading/#jobs-take-services-in-handle) and [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide. The notes below are for older releases.
 
 #### Upgrade note: `handleUndecodablePayload()`
 
@@ -106,17 +94,6 @@ A job type-hints the services it needs on `handle()` and `failed()`, and the con
 #### Upgrading: `queue:restart`
 
 **Code that constructs `WorkCommand` by hand** passes a `RestartSignalInterface` last: `new WorkCommand($worker, $config, $processControl, $restartSignal)`. Containers that autowire the command need no change; `marko/queue` binds the interface to `FileRestartSignal` unless `queue.restart_signal_driver` is `cache`. See [Restarting Workers After a Deploy](#restarting-workers-after-a-deploy).
-
-#### Upgrading: `Time\Duration` replaces int seconds
-
-Every time argument in the queue API is now a `Time\Duration` instead of an int count of seconds:
-
-1. **Calls to `later()`, `release()` and `Job::release()`** pass a `Duration`: `$queue->later(Duration::fromMinutes(5), $job)` in place of `$queue->later(300, $job)`. Null or a zero `Duration` means no delay; a negative one throws.
-2. **Jobs that implement `UniqueJobInterface`** return a `Duration` from `uniqueFor()`, such as `Duration::fromHours(1)`. It must be greater than zero.
-3. **Code that calls `Worker::work()`** passes `?Duration $sleep`, and builds `WorkerOptions` with `Duration` values for `timeout` and `maxTime`.
-4. **Custom `QueueInterface`, `WorkerInterface` and `ProcessControlInterface` implementations** (and test doubles) change their signatures to match. `ProcessControlInterface::startTimer()` takes a `Duration`.
-5. **Code that reads `QueueConfig`** gets a `Duration` from `retryAfter()`, `timeout()` and each value of `queueRetryAfters()`. `RetryPolicy::backoffFor()` returns a `Duration`, and `RetryDecision::$delay` is `?Duration`.
-6. **What stays an int:** a job's own `$timeout` and `$backoff`, every config key and the `queue:work` options stay ints in seconds. A property default cannot be a `Duration`, and these properties are stored in the payload of queued jobs, so jobs queued or failed before the upgrade still load and run. Do not put a `Duration` in place of an existing int property.
 
 ## Usage
 

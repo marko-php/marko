@@ -349,7 +349,7 @@ public function stop(?Duration $timeout = null): void;
 
 `stop()` takes a `Duration`. With `null` it waits up to 30 seconds. A negative `Duration` throws `InvalidDurationException`. Subclasses that override the protected hooks `idleConnectionTimeout()` and `streamTimeout()` now return a `Duration` instead of an `int`.
 
-Upgrade note: `new AmphpBroadcastingConfig(tokenTtl: 600)` and `$server->stop(10)` now fail with a `TypeError`. Pass `Duration::fromSeconds(600)` and `Duration::fromSeconds(10)`, and read `$config->heartbeat` and the other time fields as a `Duration`. `config/broadcasting-amphp.php` and the environment variables are unchanged. Subscriber tokens issued before the upgrade stay valid, and their expiry claim is still a whole-second Unix timestamp.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

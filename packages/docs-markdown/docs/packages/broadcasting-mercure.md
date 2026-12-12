@@ -246,7 +246,7 @@ $config = new MercureConfig(
 );
 ```
 
-Upgrade note: `new MercureConfig(timeout: 10)` now fails with a `TypeError`. Pass `Duration::fromSeconds(10)`, and read `$config->subscriberJwtTtl` and `$config->timeout` as a `Duration`. A negative `Duration` throws `InvalidDurationException` when the config is used.
+A negative `Duration` throws `InvalidDurationException` when the config is used. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

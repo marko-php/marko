@@ -248,7 +248,7 @@ Top-level entries (e.g. `key`, `password`) match root config keys directly. Wild
 
 - The toolbar and `/_debugbar` routes now disappear on custom hostnames (for example `myapp.test`) until the host is listed in `debugbar.route.allowed_hosts`.
 - `options.database.with_bindings` and `options.response.preview` are now off by default. Set `DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS=true` or `DEBUGBAR_OPTIONS_RESPONSE_PREVIEW=true` to restore them.
-- Requests carrying `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via` from a peer that is not in `routing.trusted_proxies` are now denied. The app does not boot while `debugbar.route.trusted_proxies` still lists a proxy, and the error names the new key.
+- Requests carrying `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via` from a peer that is not in `routing.trusted_proxies` are now denied. For the old `debugbar.route.trusted_proxies` key, see [Trusted Proxies Have One Setting](/docs/guides/upgrading/#trusted-proxies-have-one-setting) in the upgrade guide.
 
 ## API Reference
 

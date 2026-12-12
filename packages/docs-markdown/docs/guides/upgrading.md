@@ -7,25 +7,34 @@ This page lists what to change in an existing application when you move to a new
 
 ## From 0.16 to 0.17
 
-0.17 requires PHP 8.6 and uses three of its new types in the public API. Most of the work is replacing integers and strings in your own code:
+0.17 requires PHP 8.6 and uses its new types in the public API. It also turns many silent mistakes into errors, and makes Preferences, plugins and templates work that were ignored before.
 
 | Change | Affects you if |
 |---|---|
 | [PHP 8.6 is required](#requirements) | Always |
+| [Module setup mistakes stop the boot](#module-setup-mistakes-stop-the-boot) | An `app/` folder is not registered as a module, or a `module.php` has a misspelled key |
+| [Preferences and plugins take effect](#preferences-and-plugins-take-effect) | You have a Preference or plugin on a Marko class |
+| [App templates win](#app-templates-win) | A template in `app/` or `modules/` has the same name as a package's template |
+| [Invalid validation rules throw](#invalid-validation-rules-throw) | You use `marko/validation` |
+| [Config keys are renamed or removed](#config-keys-are-renamed-or-removed) | You ship your own config for vite, inertia, the rate limiter, the debugbar, authentication, queue or mail |
+| [Jobs take services in `handle()`](#jobs-take-services-in-handle) | A job uses `ContainerAwareJobInterface` or `#[\Override]` |
+| [One rule decides who gets JSON](#one-rule-decides-who-gets-json) | Clients send JSON without an `Accept` header |
+| [Trusted proxies have one setting](#trusted-proxies-have-one-setting) | Your app runs behind a proxy or load balancer |
+| [`user()` throws outside a request](#user-throws-outside-a-request) | A job, command or boot callback asks for the current user |
 | [Time values are `Time\Duration`](#time-values-are-durations) | You set cache ttls, queue delays, rate limits, cookie ages, locks or timeouts in code |
 | [Sort directions are `SortDirection`](#sort-directions-are-an-enum) | You pass a direction to `orderBy()`, `orderByRaw()`, `sortBy()` or `withSort()` |
 | [`#[Cacheable(ttl:)]` is renamed](#cacheable-takes-ttlseconds) | You use `marko/page-cache` |
+| [Entities and queries are stricter](#database-and-entities) | You use `marko/database` |
+| [Login, sessions and the admin area](#login-sessions-and-the-admin-area) | You use `marko/authentication`, `marko/session` or the admin packages |
+| [Mail and notifications](#mail-and-notifications) | You send mail or notifications |
+| [Queues, webhooks and scheduled tasks](#queues-webhooks-and-scheduled-tasks) | You use RabbitMQ, webhooks or cron expressions |
 | [Failed file operations throw](#failed-file-operations-throw) | You check the return value of local filesystem calls |
+| [S3 and media](#s3-and-media) | You call `info()` on S3, or use `marko/media` |
 | [Malformed URLs are refused](#malformed-urls-are-refused) | You sign URLs, send webhooks, use passkeys, or have raw special characters in route paths |
-| [Contracts have new signatures](#custom-implementations) | You wrote your own driver, guard, mutex or other implementation |
-
-### What Stays the Same
-
-- **Config keys and environment variables** keep their names, units and integer values. `cache.default_ttl` is still seconds and `session.lifetime` is still minutes.
-- **Stored data** still loads: cache entries, locks, sessions, remember-me tokens, queued and failed jobs, and cached pages. There is one exception, for [queued two-factor events](#before-you-deploy).
-- **A job's own `$timeout` and `$backoff` properties** are still integer seconds. Do not change them to a `Duration`.
-- **CLI options** such as `queue:work --sleep=5` are still whole seconds.
-- **`#[RateLimit(decaySeconds: 60)]`** is unchanged, because an attribute argument cannot be a `Duration`.
+| [Vite and Inertia](#vite-and-inertia) | You use `marko/vite` or `marko/inertia` |
+| [Cache, Redis and pub/sub](#cache-redis-and-pubsub) | You use the array cache, or catch connection errors |
+| [Development tools](#development-tools) | You use `marko up`, `devai` or the MCP server |
+| [Contracts and constructors changed](#custom-implementations) | You implement a Marko interface, extend a Marko class or build one with `new` |
 
 ### Requirements
 
@@ -36,11 +45,45 @@ This page lists what to change in an existing application when you move to a new
 
 ### Before You Deploy
 
-**Queued two-factor events.** If you have an async observer for `TwoFactorLockedOutEvent`, let the queue drain before you deploy. An event queued by 0.16 fails when the observer reads its lockout time on 0.17.
+**Boot the app once in development.** Most setup problems on this page stop the boot with a message that names the file and the fix.
 
 **Discovery cache.** If you use the [discovery cache](/docs/packages/core/#discovery-cache), run `marko discovery:cache` as part of the deploy. A cache built by the old release is stale, and a stale cache stops the boot.
 
-**Long-running processes.** Restart queue workers, `schedule:work` and the SSE server, so that they run the new code on PHP 8.6.
+**Migrations.** Run `marko db:migrate` in development, review the generated migration, then commit and deploy it. These tables change:
+
+| Package or entity | Change |
+|---|---|
+| `marko/notification-database` | An index on `notifications`, and a new `notification_claims` table |
+| `marko/webhook` | `webhook_attempts.webhook_url` becomes `TEXT` |
+| `marko/media` | The default of `media_attachments.attachable_id` becomes the string `'0'` |
+| Your own entities | Date and integer enum columns without a `type:`. See [Column types](#column-types) |
+
+`db:migrate` and `db:seed` also run files in [`src/Data` and `src/Seed`](#seeders-and-data-migrations) that they ignored before. Check those folders first.
+
+**Queues.** Let the queues drain before you deploy, then restart the workers. Jobs queued by 0.16 still run, with these exceptions:
+
+- A queued `TwoFactorLockedOutEvent` fails when an async observer reads its lockout time.
+- A queued notification that fails is retried on every channel, not only on the failed one.
+- A job class that no longer has its `$container` property raises a PHP deprecation notice for each old payload. If you cannot drain the queue, add `#[AllowDynamicProperties]` to the class until the old jobs have run.
+
+**RabbitMQ delay queues.** Delayed jobs now wait in `{queue}_delay_{milliseconds}` queues, which the driver creates and the broker removes. A broker user with restricted `configure` permissions needs a pattern that allows `{queue}_delay_.*` and `failed_jobs`. Jobs in an old `{queue}_delay` queue still run. Delete that queue once it is empty.
+
+**Environment name.** `marko/roadrunner` and `marko/vite` now read `MARKO_ENV` first, then `APP_ENV`, like the rest of the framework. `local`, `dev` and `development` all mean development, and an unset name means production.
+
+- On a RoadRunner server that others can reach, set the name to `production`. With `local` or `dev`, its error pages now show the exception and its trace.
+- For local work with Vite, set `APP_ENV=local`. Before, an unset name also used the dev server.
+
+**Proxies and HSTS.** Behind a proxy that ends TLS, set [`routing.trusted_proxies`](#trusted-proxies-have-one-setting), or have the web server set `HTTPS=on`. Without either, the app no longer sends `Strict-Transport-Security`.
+
+**Session lifetime.** The session cookie of an active user is now renewed, so `session.lifetime` counts from the last activity instead of from the login. Lower it if you relied on the old limit.
+
+**Mail sender.** Set `MAIL_FROM_ADDRESS`. The shipped `hello@example.com` is gone, and a message without any sender throws.
+
+**Health checks.** Checks that you register now run, and `/health` answers `503` when one fails. Make sure they pass in production, or a load balancer can take the app out of service.
+
+**Scripts that run PHP.** A script that ends with an uncaught exception now exits with status 255 instead of 0. A cron job, deploy step or CI step whose failure went unnoticed now stops.
+
+**Long-running processes.** Restart queue workers, `schedule:work`, `pubsub:listen` and the SSE server, so that they run the new code on PHP 8.6. From 0.17, `pubsub:listen` finishes its current message before it stops, which can take up to `amphp.shutdown_timeout` seconds (30 by default). Give your process manager at least that long.
 
 **Open-file limit.** If you run the [`marko/broadcasting-amphp`](/docs/packages/broadcasting-amphp/) server, check `ulimit -n`. PHP 8.6 lifts the old cap of about 1,000 connections, so the process open-file limit is now the ceiling. The server warns at startup when `max_connections` is too high for it. See [Open-File Limit](/docs/packages/broadcasting-amphp/#open-file-limit).
 
@@ -53,6 +96,260 @@ composer update "marko/*" --with-all-dependencies
 ```
 
 Run your static analysis next, if you have it. PHPStan reports most of the type changes below. After that, run your tests.
+
+`marko/security` no longer installs `marko/encryption`, because CSRF tokens are not encrypted any more. If your own code uses `marko/encryption`, require it directly. You can remove an encryption driver that you installed only for CSRF. Keep it for `#[Encrypted]` columns and queued webhooks, and keep `ENCRYPTION_KEY` for `marko/cache-file`, `marko/cache-redis` and `marko/queue`.
+
+### What Stays the Same
+
+- **Time settings** in config files and environment variables keep their names, units and integer values. `cache.default_ttl` is still seconds and `session.lifetime` is still minutes.
+- **Stored data** still loads: cache entries, locks, sessions, remember-me tokens, broadcasting tokens, failed jobs, cached pages and password hashes. For queued jobs, see [Before You Deploy](#before-you-deploy).
+- **A job's own `$timeout` and `$backoff` properties** are still integer seconds. Do not change them to a `Duration`.
+- **CLI options** such as `queue:work --sleep=5` are still whole seconds.
+- **`#[RateLimit(decaySeconds: 60)]`** is unchanged, because an attribute argument cannot be a `Duration`.
+
+### Module Setup Mistakes Stop the Boot
+
+These mistakes were ignored. They now throw a `ModuleException` that names the file:
+
+| Mistake | What to do |
+|---|---|
+| An unknown key in `module.php`, or a value without a key | Fix the spelling or remove the entry. Valid keys are `enabled`, `sequence`, `bindings`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments` |
+| A `preferences` key in `module.php` | Move interfaces to `bindings`. To replace a class, put `#[Preference]` on the replacement |
+| A folder in `app/` with a `src/` directory or a `module.php`, but no module flag | Add the flag below. If it is not a module, set the flag to `false` or move the folder out of `app/` |
+| Invalid JSON in a `composer.json` under `app/` or `modules/` | Fix the JSON. The usual cause is a single backslash in a namespace: write `"App\\Blog\\"` |
+
+```json title="app/blog/composer.json"
+{
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
+
+### Preferences and Plugins Take Effect
+
+Many Preferences and plugins were ignored without an error. They now work. Search your code for `#[Preference` and `#[Plugin`, and remove the ones you do not want.
+
+**These Preferences now apply everywhere:**
+
+- A Preference on a class that is bound to an interface. With `PriceInterface` bound to `BasePrice` and a Preference on `BasePrice`, code that injects `PriceInterface` now gets the replacement.
+- A Preference in `app/` for a class that a package replaces too. With a discovery cache, the package's Preference could win.
+- A Preference or plugin whose attribute is written with its full class name, under an alias, or later in an attribute group.
+- A Preference on one of the classes below, which a factory or a closure used to build without looking at Preferences.
+
+**A replacement with its own constructor must keep the parameters that Marko fills in.** Otherwise an `ArgumentException` names the missing one, at boot or when the object is first built. A replacement without a constructor needs no change.
+
+| Package | Class | Constructor parameters to keep |
+|---|---|---|
+| `admin-auth` | `AdminAuthMiddleware` | `$intendedUrl` |
+| `authentication` | `AuthMiddleware` | `$redirectTo`, `$intendedUrl` |
+| | `GuestMiddleware` | `$redirectTo` |
+| | `SessionGuard` | All |
+| | `LoginThrottle` | `$cache`, `$maxAttempts`, `$decay`, `$lockout`, `$maxLockout`, `$rateLimitKeyResolver` |
+| | `BcryptPasswordHasher` | `$cost` |
+| `authentication-token` | `TokenGuard` | All |
+| `authorization` | `AuthorizationMiddleware` | `$gate`, `$guard` |
+| `database-mysql`, `database-pgsql` | `MySqlConnection`, `PgSqlConnection` | `$config`, `$charset`, `$transactionBackoff` |
+| | `MySqlQueryBuilder`, `PgSqlQueryBuilder` | `$connection`, `$queryBuilderFactory`, and `$server` on MySQL |
+| `database-sqlite` | `SqliteConnection` | `$config` |
+| | `SqliteQueryBuilder` | `$connection`, `$queryBuilderFactory` |
+| `database-readwrite` | `ReadWriteConnection` | `$write`, `$replicas`, `$replicaSelector` |
+| | `WeightedReplicaSelector` | `$weights` |
+| | `RandomReplicaSelector` | None |
+| `filesystem-local` | `LocalFilesystem` | `$basePath`, `$isPublic` |
+| `filesystem-s3` | `S3Filesystem` | `$client`, `$config` |
+| `hashing` | `BcryptHasher` | `$cost` |
+| | `Argon2Hasher` | `$memory`, `$time`, `$threads` |
+| `log` | `Logger` | `$handlers`, `$channel`, `$minimumLevel` |
+| | `LineFormatter` | `$format`, `$dateFormat`, `$escapeNewlines`, `$redactKeys` |
+| | `JsonFormatter` | `$redactKeys` |
+| `log-stream` | `StreamLogHandler` | `$stream`, `$name` |
+| `mail-smtp` | `SmtpMailer` | `$transport` |
+| | `SmtpTransport` | None |
+| `media-gd` | `GdImageProcessor` | `$maxPixels`, `$maxDimension` |
+| `notification` | `NotificationSender` | `$queue`, `$notificationClaimStore` |
+| `pubsub-pgsql` | `PgSqlPubSubConnection` | `$host`, `$port`, `$user`, `$password`, `$database`, `$sslMode` |
+| `pubsub-redis` | `RedisPubSubConnection` | `$host`, `$port`, `$password`, `$database`, `$prefix`, `$scheme` |
+| `queue-rabbitmq` | `RabbitmqConnection` | `$host`, `$port`, `$user`, `$password`, `$vhost`, `$tlsOptions` |
+| `redis` | `RedisConnection` | `$host`, `$port`, `$password`, `$database`, `$scheme` |
+| `webhook` | `CacheReplayGuard` | None |
+
+PHP does not inherit parameter attributes, so repeat `#[SensitiveParameter]` on a `$password` parameter.
+
+**Use a Preference instead of a binding for these classes.** Binding one of them to another class, or to a closure in a `boot` callback, now throws an `ArgumentException` in most cases:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Notification\NotificationSender;
+
+// Before, in module.php: NotificationSender::class => MySender::class
+
+// After
+#[Preference(replaces: NotificationSender::class)]
+readonly class MySender extends NotificationSender {}
+```
+
+A closure under `bindings` in an app module still works, except for the guards, `RedisConnection`, the two filesystems, and the MySQL, PostgreSQL and SQLite classes. Those take their values from a factory, and need a Preference.
+
+**Plugins now also run on:**
+
+- The replacement of the class they target, also when that class is requested directly.
+- The guards from `AuthManager::guard()`, the disks from `FilesystemManager::disk()`, the hashers inside `HashManager`, and the Redis connections, database connections and query builders that a factory makes.
+- The `readwrite` connection. `marko/debugbar` now records its queries.
+- Readonly classes, which threw before.
+
+Two kinds of plugin now run twice for one call: one on `FilesystemInterface` when you use the injected default filesystem, and one on `ConnectionInterface` with the `readwrite` driver. Make sure a plugin that rewrites a path or counts queries allows for that. A plugin on an interface that ran twice through a closure binding now runs once.
+
+**These plugins now throw a `PluginException`:**
+
+| Plugin | What to do |
+|---|---|
+| Plugins on two interfaces of one object, such as `ConnectionInterface` and `TransactionInterface` | Put them on one interface, or on the class |
+| A plugin whose target is replaced by a class that does not extend or implement it | Extend or implement the target, or move the plugin to the replacement |
+| A plugin on a replaced class whose replacement is `final`, or overrides the hooked method as `final` | Remove `final` |
+| A plugin on the replaced class and one on the replacement, for the same method with the same sort order | Change one sort order |
+| A hook on a method that takes a parameter by reference or returns by reference | Hook another method, or use a Preference |
+
+**Container changes:**
+
+- A type hint on `Marko\Core\Container\Container` now gives the application's container, not a new empty one. Use `new Container()` if you want a private one. A binding or Preference that replaces the container has no effect any more.
+- When both a class and its interface have plugins, requesting the class runs the class's plugins.
+- A class whose interface has a plugin is now a generated subclass when you request it by class name. Calls it makes to its own hooked methods go through the plugin too.
+- A replacement that loses to a higher-priority Preference no longer receives the `arguments` of the replaced class. Set its own if you build it directly.
+
+### App Templates Win
+
+A template in `app/` now always wins over the same template in `modules/`, and `modules/` wins over `vendor/`. Before, the package's template was usually rendered. Between two modules of the same source, the one that loads later wins.
+
+- Look for templates that share a module name with a package, such as `app/blog` and `acme/blog`, or that use `templates_for`. Delete the ones you do not want rendered.
+- A template that extends the original must name it by its full module name, `acme/blog::layout/base`. The short `blog::layout/base` now means the template itself.
+
+See [Template Search Order](/docs/packages/view/#template-search-order).
+
+### Invalid Validation Rules Throw
+
+A rule that cannot be read now throws an `InvalidArgumentException` before any rule runs. Before, it was skipped or compared against `0`:
+
+| Rules | What to do |
+|---|---|
+| `null` as the rules of a field | Use `[]` |
+| `[$condition ? 'required' : null]`, or a nested array | Wrap the list in `array_filter()`, and flatten nested arrays |
+| `min`, `max`, `between`, `regex`, `same`, `different`, `in` or `not_in` without a parameter | Add it. `'not_in:' . implode(',', $ids)` throws for an empty list, so use `new NotIn(...$ids)` |
+| `min:abc` | Use a number |
+| `['regex:/^a$/\|required']` | Write `['regex:/^a$/', 'required']` |
+| A `regex:` pattern that does not compile | Fix the pattern |
+
+Two rules now read their whole parameter:
+
+- `date:M j, Y` checks the full format. Before, the part after the comma was ignored, so `Jan 2` passed.
+- Quotes around a `regex:` or `date:` parameter are part of it. Change `date:"M j, Y"` to `date:M j, Y`.
+
+### Config Keys Are Renamed or Removed
+
+| Before | After |
+|---|---|
+| `vite.buildDirectory` | `vite.build_directory` |
+| `vite.manifestFilename` | `vite.manifest_filename` |
+| `vite.devServerUrl` | `vite.dev_server_url` |
+| `vite.devServerStylesheets` | `vite.dev_server_stylesheets` |
+| `vite.useDevServer` | `vite.use_dev_server` |
+| `inertia.assetEntry` | `inertia.asset_entry` |
+| `ratelimiter.trusted_proxies`, `debugbar.route.trusted_proxies` | `routing.trusted_proxies` |
+| `mail.from.address` is `hello@example.com` | Empty, read from `MAIL_FROM_ADDRESS` |
+| `authentication.password.driver` | Removed |
+| `queue.connection` | Removed |
+
+- An old Vite or Inertia key throws on first use and names the new key. This check is removed in 0.18. Environment variables such as `VITE_USE_DEV_SERVER` keep their names.
+- The app does not boot while an old `trusted_proxies` key lists a proxy.
+- `authentication.password.driver` never had an effect: passwords were hashed with bcrypt whatever it said. To use Argon2, install [`marko/hashing`](/docs/packages/hashing/) and set `HASH_DRIVER=argon2id`.
+- `queue.connection` was not used either. Delete the key and calls to `QueueConfig::connection()`. The Redis connection of the queue is `queue-redis.connection`.
+
+### Jobs Take Services in handle()
+
+The container now passes services to a job's `handle()` and `failed()` methods. `ContainerAwareJobInterface` is removed:
+
+```php
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Message;
+use Marko\Queue\Job;
+
+class SendReport extends Job
+{
+    public function __construct(
+        private string $email,
+    ) {}
+
+    public function handle(
+        MailerInterface $mailer,
+    ): void {
+        $mailer->send(Message::create()->to($this->email)->subject('Your report'));
+    }
+}
+```
+
+A job with a plain `handle(): void` or `failed(Throwable $exception): void` keeps working. Otherwise:
+
+- **Remove `setContainer()`, `setJobEnvelope()`, `releaseContainer()` and the container property** from your jobs, and type-hint the services. Type-hint `JobEnvelope` or `ContainerInterface` if the job used them.
+- **Remove `#[\Override]` from `handle()` and `failed()`.** No interface declares them now, so the attribute is a fatal error.
+- **Replace `$job->handle()`** on a `JobInterface` with `JobRunnerInterface::run($job, $queue)`, or `$container->call($job->handle(...))`.
+- **Check optional parameters.** `handle(?LoggerInterface $logger = null)` got `null` before. Now it gets the logger when the container has one.
+- **A push checks the job.** It throws a `QueueException` when `handle()` is missing or not public, or when the `failed()` of a `FailableJobInterface` job does not take the `Throwable` first.
+- **Subclasses of `DispatchWebhookJob`, `SendNotificationJob` and `AsyncObserverJob`** must match the new `handle()` signatures. `AsyncObserverJob` accepts only event data wrapped with `JobEnvelope::wrap()`, also when you run it by hand.
+
+See [Jobs That Need Container Services](/docs/packages/queue/#jobs-that-need-container-services).
+
+### One Rule Decides Who Gets JSON
+
+`Request::wantsJson()`, the middleware and all error handlers now use the same rule:
+
+- **A JSON body without an `Accept` preference wants JSON.** This is what `fetch()` and curl send. The auth middleware now answers `401` instead of a redirect, the email verification and two-factor middleware answer `403`, and password confirmation answers `423`. Send `Accept: text/html` to keep the redirect.
+- **`q` values count.** The higher `q` of HTML and JSON wins, and JSON wins a tie. With `marko/forms`, a failed form post that prefers HTML is now redirected back.
+- **Only `application/json` and types that end in `+json` count.** `application/json-seq` does not.
+
+`ExceptionRenderer::wantsJson()` is removed. Call `Request::wantsJson()`, and override `render()` to change the format in a subclass. See [JSON or HTML](/docs/packages/routing/#json-or-html).
+
+### Trusted Proxies Have One Setting
+
+`routing.trusted_proxies` replaces the separate lists of the rate limiter and the debugbar:
+
+```bash title=".env"
+ROUTING_TRUSTED_PROXIES=10.0.0.5,10.0.1.0/24
+```
+
+Move your list there and delete the old keys. Behind a proxy on this list:
+
+- **`Request::ip()` is the visitor's address**, not the proxy's. Use `server('REMOTE_ADDR')` for the proxy's address.
+- **The page cache uses the visitor's scheme and host.** List the public host names in `page-cache.trusted_hosts`, and clear the page cache once after you set the proxies.
+
+Some rules are new:
+
+- Only one family of headers is read: `X-Forwarded-*` by default, or `Forwarded` when `routing.trusted_proxy_headers` is `forwarded`. Have the proxy set or remove every header of that family, `X-Forwarded-Host` too.
+- `X-Forwarded-Proto` counts only from a trusted proxy, and its last value counts instead of its first. With more than one proxy, the one next to the app must pass on the first one's value.
+- `0.0.0.0/0` and `::/0` throw. Use `*`, and only when the app cannot be reached except through the proxy.
+- An invalid entry throws a `TrustedProxyException`. The debugbar ignored it before. It also accepts address ranges now.
+
+See [Behind a Proxy](/docs/packages/routing/#behind-a-proxy).
+
+### user() Throws Outside a Request
+
+Both guards now give the same answers in a command, a queue job or boot code:
+
+| Call | Token guard before | Session guard before | Now |
+|---|---|---|---|
+| `check()`, `guest()` | `false`, `true` | Threw `SessionNotStartedException` | `false`, `true` |
+| `user()`, `id()` | `null` | Threw `SessionNotStartedException` | Throw `AuthException` |
+| `Gate::allows()`, `denies()`, `authorize()` | Decided as for a guest | Threw | Throw `AuthException` |
+
+- Pass the user's id to a job instead of asking for the current user, or call `check()` first.
+- On a route without `SessionMiddleware`, every call on the session guard throws `AuthException`. Change a `catch (SessionNotStartedException)` around a guard.
+- `logoutOtherDevices()` outside a request now ends every session and remembered device of the user.
+- The token guard now finds the user everywhere in a request, also in early global middleware, on 404 and 405 pages and in streamed responses. Check code there that relied on a guest.
+
+In tests, call `$session->start()` on a `FakeSession` before you ask a `SessionGuard` for the user. After a `TestClient` request, the token guard keeps that request's user until you call `$client->resetRequestState()`.
+
+See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-jobs).
 
 ### Time Values Are Durations
 
@@ -108,7 +405,7 @@ grep -rnE "uniqueFor\(|maxAge|new (WorkerOptions|SseStream|CachePolicy|LoginThro
 | `inertia` | `new CurlSsrTransport(timeoutSeconds: 5, connectTimeoutSeconds: 1)` | `new CurlSsrTransport(timeout: Duration::fromSeconds(5), connectTimeout: Duration::fromSeconds(1))` |
 | `mail-smtp` | `$transport->connect($host, 587, 'tls', 10)` | `$transport->connect($host, 587, 'tls', Duration::fromSeconds(10))` |
 
-The time arguments of `AmphpBroadcastingConfig`, `AmphpSseServer::stop()`, `MercureConfig`, `PusherConfig`, `SseConnectionLimiter` and `DatabaseQueue` change in the same way. This matters only if you construct or call them yourself.
+The time arguments of `AmphpBroadcastingConfig`, `AmphpSseServer::stop()`, `MercureConfig`, `PusherConfig`, `SseConnectionLimiter` and `DatabaseQueue` change in the same way, and so do `pollInterval` of `SseStream`, `maxTime` of `WorkerOptions` and the sleeper closure of `ScheduleWorkCommand`. This matters only if you construct or call them yourself.
 
 #### Return values to change
 
@@ -195,6 +492,100 @@ The attribute argument in `marko/page-cache` now names its unit. The value is st
 
 The old name throws an `Error` when the attribute is read.
 
+### Database and Entities
+
+#### Column types
+
+- **Dates and integer enums.** A `DateTimeImmutable` or int-backed enum property without a `type:` was a `VARCHAR(255)` column. It is now `DATETIME` or `TIMESTAMP`, and `INT`. The next `db:migrate` in development changes existing columns, so review that migration. To keep the old column, declare `type: 'varchar'`. If `db:diff` keeps reporting a column, remove its `length:`, and write an enum default in the column's type: `default: 1` for `INT`, `default: '1'` for `varchar`.
+- **Unknown types throw.** A property type without a known column type throws an `EntityException`. Declare `type:` together with `#[Cast]`.
+- **`nullable:` must agree with the property type.** `#[Column(nullable: true)] public string $note` throws an `EntityException`. Before, the argument was ignored.
+- **Defaults that never worked throw.** Replace an array in `#[Column(default: ...)]` with an initial value on the property, `public array $tags = [];`. Replace an enum case with its stored value, such as `default: 'draft'`.
+
+#### Saving entities
+
+| What you do | Before | Now |
+|---|---|---|
+| Create a repository for an entity with two primary key columns | `save()` and `delete()` used only the last key column | Throws a `RepositoryException`. Use one auto-increment key and a unique index, or the query builder |
+| Save an entity that was loaded without its key, or whose key you set to `null` | Inserted a new row | Throws a `RepositoryException`. To copy a row, set the key of a `clone` to `null` |
+| Change a property that was not selected, or attach a companion to a loaded entity | Ignored | Saved. The companion's columns must exist |
+| Save an entity you built by hand with an existing auto-increment key | Wrote nothing | Updates that row |
+| Save an entity with an unset property | PHP `Error` | Uses the column default, or throws an `EntityException` when there is none |
+
+#### Queries
+
+- **`findBy()`, `findOneBy()` and `existsBy()`** throw a `RepositoryException` for a `null` value or an empty array. Use `query()->whereNull('column')` for rows without a value, and `findAll()` or `count()` for all rows.
+- **`count()` and the other aggregates** now include joins, so a joined query can return another number. They throw an `InvalidAggregateException` after `distinct()`, `groupBy()`, `having()`, `limit()`, `offset()` or `union()`, which were ignored. Count before you set the limit and offset.
+- **`min()` and `max()`** can return a string, for text and dates. Widen the type that receives the result.
+- **`first()`** no longer leaves `limit(1)` on the builder for a later `get()`.
+- **`orderBy()` on an invalid JSON path** throws an `InvalidJsonPathException`. On SQLite, a valid JSON path now really sorts the rows.
+- **`with()` on a repository or builder you construct yourself** throws without a `RelationshipLoader`. Before, it loaded nothing. Let the container build the repository, or pass the loader.
+- **Collections.** `EntityCollection` now renumbers its entities from 0 when you build it from an array with custom keys. `groupBy()` keys can be integers for static analysis, so cast them where you need a string.
+
+#### Seeders and data migrations
+
+- `db:seed` now runs `#[Seeder]` classes in `src/Seed` of every package and module. Remove the attribute from a class that must not run.
+- `db:migrate` now runs the data migrations in `src/Data` of every module. A file there that returns something else, such as an array, makes it fail. Move those files to another folder. Files that declare a named class, interface, trait or enum are skipped.
+- The same file name in `Data/` and `src/Data/` of one module throws a `MigrationException`. Keep the one that is already recorded.
+
+### Login, Sessions and the Admin Area
+
+**Return to the requested page.** `AuthMiddleware` and `AdminAuthMiddleware` now remember the page a guest asked for, in the session, before they redirect to the login. The admin login uses it. In your own login, redirect to `IntendedUrlInterface::pull($default)`. See [Logging In](/docs/packages/authentication/#logging-in).
+
+- To turn it off, set the middleware's `intendedUrl` argument to `null` in the `arguments` of an app module. This is needed for a custom guard that is neither stateless nor uses the session.
+- A subclass of one of these middleware that is not a Preference does not get the module's `arguments`. In an app without a session driver, set `'intendedUrl' => null` for it.
+- The redirect targets are now config: `authentication.redirects.login` and `authentication.redirects.home`, with the old defaults `/login` and `/`.
+- A package in `vendor/` that sets the same arguments for these middleware stops the boot. Set them in `app/` or `modules/`.
+
+**Sessions.** The session cookie is sent again once more than half of `session.lifetime` has passed. A proxy or CDN that caches pages for visitors with a session skips those responses. `SessionInterface::all()` also returns the time of the last cookie under `_cookie_sent_at`, so ignore that key when you compare or export session data. Nothing changes with `expire_on_close` on.
+
+**Guards.** Do not make a replacement for a guard `final`. With a plugin on `ResettableInterface` it throws a `TypeError`. A plugin on `GuardInterface` must not change the result of `getName()`.
+
+**Oversized form posts.** When a request is larger than `post_max_size`, `post()`, `input()`, `files()`, `file()` and `hasFile()` throw a `RequestBodyTooLargeException`, which renders as a `413`. Before, the form was empty and the CSRF check usually answered `419`. Move your "upload too large" message to the `413`, and do not read the form in the code that renders it.
+
+**Admin prefix.** `admin.route_prefix` now moves the whole admin area, including the panel and API routes. If you use another prefix than `/admin`:
+
+- Update bookmarks, API clients and links to `/admin/...`, which is now a 404.
+- Put `#[RoutePrefix(config: 'admin.route_prefix')]` on your own admin controllers if they should move too.
+- Run `marko discovery:cache` again after you change the prefix.
+
+The prefix must start with `/` and cannot be `/` itself, or the boot fails. A subclass of a panel or API controller now gets the prefix added in front of its routes, so shorten `#[Get('/admin/login')]` to `#[Get('/login')]`. If you render `admin-panel::auth/login` yourself, pass `loginUrl`.
+
+**Admin dashboard.** A widget now declares its id, label and sort order in `#[DashboardWidget]`, and the dashboard shows it. Remove `getId()`, `getLabel()` and `getSortOrder()`, and a heading that the widget prints itself. An overridden dashboard template must loop over `widgets` and print each `label` and the unescaped `html`. The sidebar now receives its menu items. See [Creating Dashboard Widgets](/docs/packages/admin/#creating-dashboard-widgets).
+
+**Admin permissions.** `hasPermission('catalog.products.view')` is now `true` for a role that holds `catalog.*`, as it already was on routes. Make the same change in your own `AdminUserInterface` class, for example with `PermissionPattern::matches()`. If you replaced the permission registry with a stricter `matches()`, override `hasPermission()` too.
+
+### Mail and Notifications
+
+**Mail:**
+
+- **Exceptions moved** from `Marko\Mail\Exception` to `Marko\Mail\Exceptions`. Change the `use` statements. `catch (MailException)` now also catches invalid addresses, attachment errors and a missing driver.
+- **`Message::view()` works without wiring.** `ViewMailer` and its `ViewInterface` are removed. Delete your wiring and install an engine, `marko/view-twig` or `marko/view-latte`. Without one, a message with a template throws. Before, it was sent without its HTML body.
+- **An injected `MailerInterface` is a plugin wrapper**, so `$mailer instanceof SmtpMailer` is `false`. If you must check the driver, check for `PluginInterceptedInterface` and use `getPluginTarget()`.
+- **Sort orders 0 and 100 on `MailerInterface::send()` are taken.** Give your own `#[Before]` plugin another number, or the app does not boot.
+- **Requesting `SmtpMailer` by its class name** now opens the connection. Request it only when you are about to send.
+
+**Notifications:**
+
+- **`queue()` pushes one job per channel and recipient**, so a failed channel is retried alone. Update tests that expect one job.
+- **Channels are decided when you call `queue()`**, not in the worker. A channel that is not registered throws there, so register it in the process that queues too. A custom batch channel needs `register($name, $channel, batch: true)`.
+- **Queued deliveries no longer go through `send()`.** Override or hook `NotificationSender::sendOn()` instead, which runs for direct and queued sends.
+- **`forNotifiable()` and `unread()` are removed** from `NotificationRepositoryInterface`, because they loaded every row:
+
+| Before | After |
+|---|---|
+| `$repository->forNotifiable($user)` | `$repository->paginate($user)` or `$repository->latest($user, 10)` |
+| `$repository->unread($user)` | `$repository->paginate($user, readState: ReadState::Unread)` or `$repository->latest($user, 10, ReadState::Unread)` |
+
+`marko/notification-database` now requires `marko/pagination`. Page sizes follow `pagination.per_page` and `pagination.max_per_page`.
+
+### Queues, Webhooks and Scheduled Tasks
+
+- **`RabbitmqQueue::size()`** throws when the broker cannot be reached. Before, it returned 0.
+- **Queued webhooks work without your own binding.** `marko/webhook` now ships and binds `WebhookAttemptRepositoryInterface`, which extends `RepositoryInterface`. Delete your own class and binding, or make the class extend `Repository`. A package in `vendor/` that binds the interface stops the boot: use a Preference there.
+- **An invalid cron expression throws** an `InvalidCronExpressionException` at boot, also when only one part is wrong, as in `0,99 * * * *`. Before, the invalid part never ran.
+- **`*/n` for days of the month and months counts from 1**, as cron does. `*/2` runs on days 1, 3 and 5, not on 2, 4 and 6. Write `2-31/2` to keep the old days.
+- **Weekday ranges that end in 7**, such as `1-7`, now run. Before, they never did.
+
 ### Failed File Operations Throw
 
 Several file operations used to return `false`, raise a PHP warning or skip the file. They now throw, with the operating system's reason in the message.
@@ -234,6 +625,20 @@ try {
 
 Exception messages no longer start with the PHP function name: `Failed to open stream: Is a directory` instead of `file_put_contents(): Failed to open stream: Is a directory`. Some messages about times are reworded too, for example "90 seconds" instead of "90s". Update any test or log filter that matches the old text.
 
+### S3 and Media
+
+**`info()` on S3** now reports the real visibility. Before, it was always `private`.
+
+- It needs the `s3:GetObjectAcl` permission and makes two requests. Without the permission, or on a service that refuses the request, it throws a `FilesystemException`. Use `size()`, `lastModified()` or `mimeType()` when you need only one value. They do not need the permission.
+- `FileInfo::$visibility` is `null` on a service without ACLs, such as Cloudflare R2. `isPublic()` and `isPrivate()` are then both `false`.
+- A subclass that overrides `info()` no longer changes `size()`, `lastModified()` and `mimeType()`. Override those too.
+
+**Disk config.** A `public` value that is not a boolean throws an `ArgumentException` instead of a `TypeError`. Use `true` or `false`.
+
+**Media.** `marko/media` now binds its own manager, URL generator, attachment service and repositories. Your bindings in `app/` and `modules/` still win, and you can delete repositories that the shipped ones replace. A package in `vendor/` that binds one of these interfaces stops the boot: use a Preference there.
+
+**Imagick thumbnails** keep their proportions, as with GD. `thumbnail()` with 80 turns a 200 x 100 image into 80 x 40, not a padded 80 x 80. Crop or pad them yourself if you need squares.
+
 ### Malformed URLs Are Refused
 
 Marko now parses URLs with PHP's `Uri` extension instead of `parse_url()`, which let malformed URLs through. Well-formed URLs behave as before, and generated URLs and signatures do not change.
@@ -264,8 +669,46 @@ The hyphen rule in `webhook` and the host rule in `http-guzzle` are already in 0
 
 In `marko/forms`, a malformed `Referer` or `Host` header can now lead to a different redirect after a failed submission. The target is always a local path.
 
+### Vite and Inertia
+
+The renamed keys are in [Config Keys Are Renamed or Removed](#config-keys-are-renamed-or-removed).
+
+**Dev server.** `local`, `dev` and `development` use the Vite dev server, and every other environment name reads the build manifest. Set `VITE_USE_DEV_SERVER` to `true` or `false` to choose yourself.
+
+**Inertia server-side rendering:**
+
+- Marko now posts to `/render` on `inertia.ssr.url`, which is what Inertia's own server expects. A custom server must serve `/render`, and a custom `SsrTransportInterface` must not add it again. Remove a query string from the URL.
+- An answer that cannot be used throws an `SsrException` in development. In other environments it is logged and the page falls back to client rendering. Set `INERTIA_SSR_ENABLED=false` where you do not want SSR.
+- The default `<title>` is left out when the rendered head has one.
+
+### Cache, Redis and Pub/Sub
+
+- **All services share one array cache** with `marko/cache-array`. Two services that use the same key now need their own prefix. Rate limits now work with this driver too, so a test that sends many requests to one application can get a `429`. Boot a new application for each test, or call `clear()`.
+- **A failed connection throws Marko's exception.** The original is in `getPrevious()`:
+
+| Package | Before | Now |
+|---|---|---|
+| `redis`, `cache-redis`, `queue-redis` | A Predis exception | `RedisConnectionException` |
+| `pubsub-redis`, `pubsub-pgsql` | An Amp exception | `PubSubException` |
+
+Keep catching Predis exceptions for a command that fails after the connection is open.
+
+### Development Tools
+
+- **`marko up` starts the pub/sub listener** when the app has a driver, a message handler and a channel. Remove your own `pubsub` entry from `dev.processes`, or set `'pubsub' => false` in `config/dev.php`. Otherwise two listeners handle each message twice.
+- **`devai:install` and `devai:update` exit with 1** when there is no agent to install for or a name is unknown. In CI, pass `--agents=...` or skip the command. To repair a wrong list in `.marko/devai.json`, run `marko devai:install --agents=<name,name> --force`.
+- **Junie's files moved** from `junie/` to `.junie/`. Run `marko devai:update`, move your own text and skills, and delete `junie/`.
+- **Package skills** are now copied for Claude Code, Cursor and Copilot too, so `marko devai:update` adds new folders to your project.
+- **The MCP server refuses `auth:clear-reset-tokens`** unless `MCP_ALLOW_DESTRUCTIVE=true`. That setting applies to every destructive command in your allowlist.
+
 ### Other Behavior Changes
 
+- **`setLocale()` changes the locale for every service**, for the rest of the request. To translate one string in another language, pass `$locale` to `get()` or `choice()`.
+- **Translations in a module's `lang/` folder are now read.** When two modules of the same source set one key to different text, loading that group throws a `TranslationException`. Set the key in `app/` or in the project's `lang/` folder to choose the text.
+- **Inject `SearchDriverFactoryInterface` instead of `SearchInterface`**, and call `create('posts', new Post())`. `marko/search` no longer binds `SearchInterface`, which never resolved. Your own binding still works.
+- **Pagination cursors are URL-safe base64.** Old cursors still work. Code that decodes a cursor without `Cursor::decode()` must accept `-` and `_`. During a rolling deploy, a 0.16 server throws for a new cursor with one of these characters.
+- **`HashManager::verify()` uses the bcrypt hasher for a bcrypt hash**, whatever `HASH_DRIVER` is. A value over 72 bytes never matches such a hash.
+- **An exception in a shutdown function** stops the shutdown functions after it, as in plain PHP. `get_exception_handler()` returns a closure now.
 - **Guzzle options are checked more strictly.** An option value that Guzzle 8 rejects, such as a header value that is not a string, throws `InvalidRequestOptionException`. Custom HTTP methods are sent in upper case.
 - **Queue retries wait at most 24 hours** when neither the job nor `queue.backoff` sets a backoff. This affects jobs that reach 14 attempts or more. Webhook retries have the same cap, unless `webhook.retry_delay` is longer.
 - **`max_per_page` must be at least 1** in the `pagination` and `search` config. A lower value throws `PaginationException` or `SearchException`. Before, it turned every page size into 1.
@@ -299,6 +742,16 @@ If you implement or extend one of these, change its signature to match. PHP stop
 | `BackgroundCommandLauncherInterface` | `launch()` takes `?Duration $mutexExpiresAfter` as its last argument |
 | `WebhookReplayGuardInterface` | `claim(string $webhookId, Duration $ttl): bool` |
 | `SocketInterface` (`mail-smtp`) | `connect(string $host, int $port, ?string $encryption = null, ?Duration $timeout = null): void` |
+| `ContainerInterface` (`core`) | `bind(string $interface, string\|Closure $implementation): void` is new |
+| | `call(Closure $callable, array $arguments = []): mixed` |
+| `PluginInterceptedInterface` | `getPluginTargetClass(): string` is new |
+| `JobInterface`, `FailableJobInterface` | `handle()` and `failed()` are no longer declared |
+| `JobRunnerInterface` | `callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void` replaces `withContainer()` |
+| `ValidatorInterface` | `validate()`, `validateOrFail()`, `passes()` and `fails()` take `array $messages = []` last |
+| `Subscription` (`pubsub`) | `getIterator(?Duration $idleAfter = null): Generator`. Yield `null` each time `$idleAfter` passes without a message |
+| `NotificationRepositoryInterface` | `unreadCount(NotifiableInterface $notifiable, ?string $type = null): int`, and new `paginate()` and `latest()`. See the [API reference](/docs/packages/notification-database/#notificationrepositoryinterface) |
+| `WebhookAttemptRepositoryInterface` | Extends `RepositoryInterface`, so `save()` returns `void` |
+| `DashboardWidgetInterface` | Only `render()` |
 | `QueryBuilderInterface` | `orderBy(string $column, SortDirection $direction = SortDirection::Ascending): static` |
 | | `orderByRaw(string $expression, SortDirection $direction = SortDirection::Ascending): static` |
 
@@ -309,7 +762,52 @@ If you implement or extend one of these, change its signature to match. PHP stop
 - **Query builders and search drivers** can turn the enum into `ASC` or `DESC` with `SortDirectionConverter::toSql()` from `marko/database`.
 - **Subclasses of `AmphpSseServer`** return a `Duration` from `idleConnectionTimeout()` and `streamTimeout()`. **Subclasses of `Worker`** take a `Duration` in `pause()`.
 
-In tests, `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one.
+- **Subclasses of `ValidationErrors`** add `?string $rule = null` to `add()`. **Subclasses of `NotificationManager`** add `bool $batch = false` to `register()`.
+
+In tests, `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
+
+#### Changed constructors
+
+These matter only if you build the class with `new`, or extend it with your own constructor. The container passes the new values by itself, and `Container` implements `ObjectFactoryInterface`.
+
+| Class | Constructor now |
+|---|---|
+| `AuthManager` | `$objectFactory` is new, after `$rememberTokenManager`. An optional `$activeRequest` is last |
+| `SessionGuard`, `TokenGuard`, `Router` | An optional `$activeRequest` is last |
+| `TokenGuardFactory` | `$objectFactory` and `$activeRequest` are new, at the end. `create()` returns `GuardInterface` |
+| `MySqlConnectionFactory`, `PgSqlConnectionFactory` | `$objectFactory` is new, before `$charset` |
+| `SqliteConnectionFactory` | `($objectFactory)` |
+| `MySqlQueryBuilderFactory` | `($connection, $objectFactory, $server)` |
+| `PgSqlQueryBuilderFactory`, `SqliteQueryBuilderFactory` | `($connection, $objectFactory)` |
+| `RedisConnectionFactory` | `($config, $objectFactory)` |
+| `LocalFilesystemFactory` | `($paths, $objectFactory)` |
+| `S3FilesystemFactory` | `($objectFactory)` |
+| `HasherFactory` | `($container)` |
+| `HealthCheckRegistry` | `($healthConfig, $container)` |
+| `JobRunner` | `($container, $eventDispatcher)`, without the envelope |
+| `CsrfTokenManager` | `($session, $sessionKey)`, without the encryptor |
+| `ClientIpResolver` | `()` |
+| `DatabaseNotificationRepository` | A `PaginationConfig` is fourth |
+| `NotificationSender` | An optional `$notificationClaimStore` is last |
+| `DashboardController` | A `DashboardWidgetRenderer` is last |
+| `LoginController` (`admin-panel`) | An `AdminIntendedUrl` is last |
+| `PubSubDetector` | `readonly`, and takes the container and the config repository. Override `detect()` |
+| `TestCommand` (`mail`) | `($mailer)` |
+
+A connection class that calls `ConnectionFactoryInterface::make()` in its own constructor throws a `CircularDependencyException` when it is a Preference. Build the inner connection with `new`.
+
+#### Removed and moved
+
+| Before | After |
+|---|---|
+| `SmtpMailerFactory::create()` | Inject `MailerInterface` |
+| `LoggerFactory::create()`, `StreamLogHandlerFactory::create()` | Inject `LoggerInterface` or `StreamLogHandler` |
+| `Marko\RateLimiter\Support\IpAddress` | `Marko\Routing\Http\IpAddress` |
+| `ClientIpException::invalidTrustedProxy()` | `Marko\Routing\Exceptions\TrustedProxyException` |
+| `CacheKey::schemeFromRequest()` | `Request::scheme()` |
+| `EntityException::jsonColumnNullableMismatch()` | `EntityException::columnNullableMismatch()` |
+| `PluginException::cannotInterceptReadonly()` | None. Plugins work on readonly classes |
+| `Marko\Filesystem\Exceptions\FileNotFoundException` from `MediaManager::retrieve()` | `Marko\Media\Exceptions\FileNotFoundException` |
 
 ## Related Links
 
