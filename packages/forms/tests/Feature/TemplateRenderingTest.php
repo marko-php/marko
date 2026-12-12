@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Latte\Engine;
+use Marko\Core\Application;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Discovery\CachedDiscovery;
@@ -117,6 +118,142 @@ function flashedFormsHarness(): FormsHarness
 
     return $harness;
 }
+
+/**
+ * Build a project with the real forms stack and one view driver, whose site::form template is $template.
+ * The driver's default config is used, so Twig runs with strict_variables on.
+ *
+ * @param 'twig'|'latte' $driver
+ */
+function formsBootedProject(
+    string $driver,
+    string $template,
+): string {
+    $root = dirname(__DIR__, 4);
+    $base = sys_get_temp_dir() . '/marko-forms-booted-' . bin2hex(random_bytes(6));
+    $packages = [
+        'clock',
+        'config',
+        'core',
+        'encryption',
+        'encryption-openssl',
+        'forms',
+        'routing',
+        'security',
+        'session',
+        'session-file',
+        'validation',
+        'view',
+        "view-$driver",
+    ];
+
+    mkdir("$base/vendor/marko", 0755, true);
+    mkdir("$base/config", 0755, true);
+    mkdir("$base/app/site/resources/views", 0755, true);
+
+    foreach ($packages as $package) {
+        symlink("$root/packages/$package", "$base/vendor/marko/$package");
+    }
+
+    file_put_contents(
+        "$base/config/encryption.php",
+        "<?php\n\nreturn ['key' => '" . base64_encode(str_repeat('k', 32)) . "'];\n",
+    );
+    file_put_contents(
+        "$base/app/site/composer.json",
+        json_encode(['name' => 'app/site', 'extra' => ['marko' => ['module' => true]]]),
+    );
+    file_put_contents("$base/app/site/resources/views/form.$driver", $template);
+
+    return $base;
+}
+
+function formsBootedRender(
+    string $base,
+): string {
+    $displayErrors = ini_get('display_errors');
+    $environment = $_ENV;
+
+    try {
+        $app = Application::boot($base);
+
+        return $app->container->get(ViewInterface::class)->renderToString('site::form');
+    } finally {
+        ini_set('display_errors', $displayErrors);
+        $_ENV = $environment;
+    }
+}
+
+/**
+ * Remove a project. Symlinks are unlinked, never followed into packages/.
+ */
+function formsBootedCleanup(
+    string $path,
+): void {
+    if (
+        is_link($path)
+        || is_file($path)
+    ) {
+        unlink($path);
+
+        return;
+    }
+
+    if (!is_dir($path)) {
+        return;
+    }
+
+    foreach (scandir($path) ?: [] as $item) {
+        if (
+            $item !== '.'
+            && $item !== '..'
+        ) {
+            formsBootedCleanup("$path/$item");
+        }
+    }
+
+    rmdir($path);
+}
+
+describe('marko/forms $old in a booted app', function (): void {
+    beforeEach(function (): void {
+        $this->projects = [];
+    });
+
+    afterEach(function (): void {
+        foreach ($this->projects as $project) {
+            formsBootedCleanup($project);
+        }
+    });
+
+    it('renders a missing old field as empty in twig', function (): void {
+        $base = $this->projects[] = formsBootedProject('twig', '[{{ old.email }}]');
+
+        expect(formsBootedRender($base))->toBe('[]');
+    });
+
+    it('renders a missing nested old field as empty through a dot path in twig', function (): void {
+        $base = $this->projects[] = formsBootedProject('twig', "[{{ old['address.city'] }}]");
+
+        expect(formsBootedRender($base))->toBe('[]');
+    });
+
+    it('still applies a default to a missing old field in twig', function (): void {
+        $base = $this->projects[] = formsBootedProject(
+            'twig',
+            "[{{ old.email ?? 'x' }}][{{ old.email|default('x') }}]"
+            . "[{{ old['address.city'] ?? 'x' }}][{{ old['address.city']|default('x') }}]",
+        );
+
+        expect(formsBootedRender($base))->toBe('[x][x][x][x]');
+    });
+
+    it('renders a missing old field as empty in latte', function (): void {
+        $base = $this->projects[] = formsBootedProject('latte', "[{\$old['email']}][{\$old['address.city']}]");
+
+        expect(formsBootedRender($base))->toBe('[][]');
+    });
+});
 
 describe('marko/forms template helpers', function (): void {
     it('renders csrf_field() unescaped with the token escaped inside it', function (string $engine): void {
