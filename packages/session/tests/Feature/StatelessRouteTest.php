@@ -212,7 +212,7 @@ describe('routes without the session middleware', function (): void {
 
         expect($response->body())->toBe('dashboard')
             ->and($response->cookies())->toHaveCount(1)
-            ->and(array_values($response->cookies())[0]->name())->toBe('marko_session')
+            ->and(array_first($response->cookies())->name())->toBe('marko_session')
             ->and($handler->calls)->toContain('write');
     });
 });

@@ -26,7 +26,7 @@ readonly class RoadRunnerHttpResponse
      */
     public function lastSetCookie(): ?string
     {
-        return $this->setCookies === [] ? null : $this->setCookies[array_key_last($this->setCookies)];
+        return $this->setCookies === [] ? null : array_last($this->setCookies);
     }
 
     /**

@@ -40,7 +40,7 @@ class FakeUserProvider implements UserProviderInterface
             return $this->users[$credentials['identifier']];
         }
 
-        return $this->users ? array_values($this->users)[0] : null;
+        return $this->users ? array_first($this->users) : null;
     }
 
     public function validateCredentials(

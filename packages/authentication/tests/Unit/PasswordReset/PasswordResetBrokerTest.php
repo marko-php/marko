@@ -111,7 +111,7 @@ class PasswordResetHarness
 
     public function sentToken(): string
     {
-        return $this->notifier->sent[array_key_last($this->notifier->sent)]['token'];
+        return array_last($this->notifier->sent)['token'];
     }
 }
 

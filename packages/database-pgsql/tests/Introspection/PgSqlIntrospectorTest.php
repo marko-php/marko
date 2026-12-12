@@ -103,7 +103,7 @@ describe('PgSqlIntrospector', function (): void {
         $columnQuery = array_filter($queries, fn ($q) => str_contains($q['sql'], 'information_schema.columns'));
         expect($columnQuery)->not->toBeEmpty();
 
-        $firstColumnQuery = array_values($columnQuery)[0];
+        $firstColumnQuery = array_first($columnQuery);
         expect($firstColumnQuery['bindings'])->toContain('users')
             ->and($firstColumnQuery['bindings'])->toContain('public')
             // Verify results
