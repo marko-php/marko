@@ -294,34 +294,288 @@ it(
 );
 
 it('runs pest successfully on a freshly scaffolded skeleton with no added test files', function (): void {
-    // Simulate a fresh skeleton install: create a temporary directory with the
-    // same layout (app/.gitkeep, modules/.gitkeep, tests/Pest.php) and run
-    // pest against it. Zero tests should exit 0 (green), not an error.
-    $tmpDir = sys_get_temp_dir() . '/marko-skeleton-test-' . uniqid();
-    mkdir($tmpDir . '/app', 0755, true);
-    mkdir($tmpDir . '/modules', 0755, true);
-    mkdir($tmpDir . '/tests', 0755, true);
-    file_put_contents($tmpDir . '/app/.gitkeep', '');
-    file_put_contents($tmpDir . '/modules/.gitkeep', '');
-    file_put_contents($tmpDir . '/tests/Pest.php', file_get_contents(__DIR__ . '/Pest.php'));
-    file_put_contents($tmpDir . '/phpunit.xml', file_get_contents(__DIR__ . '/../phpunit.xml'));
+    // Simulate a fresh skeleton install: copy the files a release ships into a
+    // temporary project and run pest in it. Zero tests should exit 0 (green).
+    $root = dirname(__DIR__, 3);
+    $project = sys_get_temp_dir() . '/marko-skeleton-test-' . bin2hex(random_bytes(8));
 
-    $vendorPest = __DIR__ . '/../../../vendor/bin/pest';
-    $vendorAutoload = __DIR__ . '/../../../vendor/autoload.php';
+    try {
+        foreach (releasedSkeletonFiles() as $file) {
+            if ($file === 'README.md') {
+                continue;
+            }
 
-    $command = sprintf(
-        'cd %s && %s -d memory_limit=512M %s -c %s --bootstrap %s --no-coverage 2>&1',
-        escapeshellarg($tmpDir),
-        escapeshellarg(PHP_BINARY),
-        escapeshellarg($vendorPest),
-        escapeshellarg($tmpDir . '/phpunit.xml'),
-        escapeshellarg($vendorAutoload),
+            if (!is_dir(dirname("$project/$file"))) {
+                mkdir(dirname("$project/$file"), 0755, true);
+            }
+
+            copy(dirname(__DIR__) . "/$file", "$project/$file");
+        }
+
+        mkdir("$project/vendor/bin", 0755, true);
+        file_put_contents(
+            "$project/vendor/autoload.php",
+            '<?php return require ' . var_export("$root/vendor/autoload.php", true) . ';' . "\n",
+        );
+        file_put_contents(
+            "$project/vendor/bin/pest",
+            "#!/usr/bin/env php\n<?php\n"
+            . '$GLOBALS[\'_composer_bin_dir\'] = __DIR__;' . "\n"
+            . '$GLOBALS[\'_composer_autoload_path\'] = dirname(__DIR__) . \'/autoload.php\';' . "\n"
+            . 'include ' . var_export("$root/vendor/pestphp/pest/bin/pest", true) . ';' . "\n",
+        );
+        chmod("$project/vendor/bin/pest", 0755);
+        copy("$root/vendor/pest-plugins.json", "$project/vendor/pest-plugins.json");
+
+        $result = runSkeletonProcess(
+            [PHP_BINARY, '-d', 'memory_limit=512M', "$project/vendor/bin/pest"],
+            $project,
+            skeletonChildEnvironment(),
+        );
+
+        expect($result['exitCode'])->toBe(0, $result['output']);
+    } finally {
+        removeSkeletonDirectory($project);
+    }
+});
+
+it('ships tests/Pest.php in the released package', function (): void {
+    expect(releasedSkeletonFiles())->toContain('tests/Pest.php');
+});
+
+it('ships every directory phpunit.xml lists', function (): void {
+    $xml = simplexml_load_string(file_get_contents(dirname(__DIR__) . '/phpunit.xml'));
+    $directories = array_map(
+        strval(...),
+        [
+            ...$xml->xpath('/phpunit/testsuites/testsuite/directory'),
+            ...$xml->xpath('/phpunit/source/include/directory'),
+        ],
+    );
+    $released = releasedSkeletonFiles();
+
+    expect($directories)->not->toBeEmpty();
+
+    foreach ($directories as $directory) {
+        expect(array_any(
+            $released,
+            fn (string $file): bool => str_starts_with($file, "$directory/"),
+        ))->toBeTrue("No released file is inside the directory $directory that phpunit.xml lists");
+    }
+});
+
+it('leaves the repository\'s own tests out of the released package', function (): void {
+    $testsDirectory = dirname(__DIR__) . '/tests';
+    $repositoryTests = [];
+
+    foreach (
+        new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($testsDirectory, FilesystemIterator::SKIP_DOTS),
+        ) as $file
+    ) {
+        if (str_ends_with($file->getFilename(), 'Test.php')) {
+            $repositoryTests[] = 'tests' . substr($file->getPathname(), strlen($testsDirectory));
+        }
+    }
+
+    expect($repositoryTests)->not->toBeEmpty()
+        ->and(array_intersect($repositoryTests, releasedSkeletonFiles()))->toBeEmpty();
+});
+
+it('has a composer test script that runs pest', function (): void {
+    $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['scripts']['test'] ?? null)->toBe('pest');
+});
+
+it('ignores the cache folder a test run leaves behind', function (): void {
+    // Git decides, using only the skeleton's own .gitignore: the repository root
+    // may ignore the same folder, and a new project has no such root.
+    $xml = simplexml_load_string(file_get_contents(dirname(__DIR__) . '/phpunit.xml'));
+    $cacheDirectory = (string) $xml['cacheDirectory'] ?: '.phpunit.cache';
+    $repository = sys_get_temp_dir() . '/marko-skeleton-ignore-' . bin2hex(random_bytes(8));
+
+    mkdir($repository, 0755, true);
+
+    try {
+        copy(dirname(__DIR__) . '/.gitignore', "$repository/.gitignore");
+
+        $init = runSkeletonProcess(['git', 'init', '--quiet'], $repository, skeletonChildEnvironment());
+        $check = runSkeletonProcess(
+            ['git', '-c', 'core.excludesFile=/dev/null', 'check-ignore', '--quiet', "$cacheDirectory/test-results"],
+            $repository,
+            skeletonChildEnvironment(),
+        );
+
+        expect($init['exitCode'])->toBe(0, $init['output'])
+            ->and($check['exitCode'])->toBe(0, "git does not ignore $cacheDirectory: " . $check['output']);
+    } finally {
+        removeSkeletonDirectory($repository);
+    }
+});
+
+/**
+ * Lists the files of the skeleton that a release ships, the way git decides it:
+ * every tracked or new file with no `export-ignore` on it or on a parent folder.
+ * Git runs once and every test in this file reads the same list.
+ *
+ * @return list<string> paths relative to the skeleton
+ * @throws RuntimeException when git fails or nothing is released
+ */
+function releasedSkeletonFiles(): array
+{
+    static $released = [];
+
+    if ($released !== []) {
+        return $released;
+    }
+
+    $skeleton = dirname(__DIR__);
+    $listing = runSkeletonProcess(
+        ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+        $skeleton,
+        skeletonChildEnvironment(),
     );
 
-    exec($command, $output, $exitCode);
+    if ($listing['exitCode'] !== 0) {
+        throw new RuntimeException("git ls-files failed in $skeleton: " . $listing['output']);
+    }
 
-    // Clean up temporary directory recursively
-    exec('rm -rf ' . escapeshellarg($tmpDir));
+    $files = array_values(array_unique(array_filter(
+        explode("\0", $listing['output']),
+        fn (string $path): bool => $path !== ''
+            && file_exists("$skeleton/$path"),
+    )));
 
-    expect($exitCode)->toBe(0);
-});
+    $paths = [];
+
+    foreach ($files as $file) {
+        $folders = explode('/', $file);
+
+        while ($folders !== []) {
+            $paths[implode('/', $folders)] = true;
+            array_pop($folders);
+        }
+    }
+
+    $attributes = runSkeletonProcess(
+        ['git', 'check-attr', '-z', '--stdin', 'export-ignore'],
+        $skeleton,
+        skeletonChildEnvironment(),
+        implode("\0", array_keys($paths)) . "\0",
+    );
+
+    if ($attributes['exitCode'] !== 0) {
+        throw new RuntimeException("git check-attr failed in $skeleton: " . $attributes['output']);
+    }
+
+    $ignored = [];
+
+    foreach (array_chunk(explode("\0", $attributes['output']), 3) as $result) {
+        if (($result[2] ?? null) === 'set') {
+            $ignored[$result[0]] = true;
+        }
+    }
+
+    $released = array_values(array_filter(
+        $files,
+        function (string $file) use ($ignored): bool {
+            $folders = explode('/', $file);
+
+            while ($folders !== []) {
+                if (isset($ignored[implode('/', $folders)])) {
+                    return false;
+                }
+
+                array_pop($folders);
+            }
+
+            return true;
+        },
+    ));
+
+    if ($released === []) {
+        throw new RuntimeException("git lists no released files in $skeleton");
+    }
+
+    return $released;
+}
+
+/**
+ * @param list<string> $command
+ * @param array<string, string> $environment
+ * @return array{exitCode: int, output: string}
+ * @throws RuntimeException
+ */
+function runSkeletonProcess(
+    array $command,
+    string $directory,
+    array $environment,
+    string $input = '',
+): array {
+    $process = proc_open(
+        $command,
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+        $pipes,
+        $directory,
+        $environment,
+    );
+
+    if (!is_resource($process)) {
+        throw new RuntimeException('Could not start ' . implode(' ', $command));
+    }
+
+    fwrite($pipes[0], $input);
+    fclose($pipes[0]);
+    $output = (string) stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+
+    return [
+        'exitCode' => proc_close($process),
+        'output' => $output,
+    ];
+}
+
+/**
+ * The parent environment minus the paratest variables (the child must not act as a
+ * worker of the parent run) and the git variables (an inherited GIT_DIR makes git
+ * treat the skeleton as the top of the repository).
+ *
+ * @return array<string, string>
+ */
+function skeletonChildEnvironment(): array
+{
+    return array_filter(
+        getenv(),
+        fn (string $name): bool => !in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+            && !str_starts_with($name, 'PEST_PARALLEL')
+            && !str_starts_with($name, 'GIT_'),
+        ARRAY_FILTER_USE_KEY,
+    );
+}
+
+function removeSkeletonDirectory(
+    string $directory,
+): void {
+    if (!is_dir($directory)) {
+        return;
+    }
+
+    $items = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+
+    foreach ($items as $item) {
+        if (
+            $item->isDir()
+            && !$item->isLink()
+        ) {
+            rmdir($item->getPathname());
+        } else {
+            unlink($item->getPathname());
+        }
+    }
+
+    rmdir($directory);
+}

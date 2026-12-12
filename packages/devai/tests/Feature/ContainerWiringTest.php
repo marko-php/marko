@@ -15,14 +15,19 @@ use Marko\Core\Module\ManifestParser;
 use Marko\Core\Path\ProjectPaths;
 use Marko\DevAi\Commands\InstallCommand;
 use Marko\DevAi\Commands\UpdateCommand;
+use Marko\DevAi\Installation\InstallationContext;
+use Marko\DevAi\Installation\InstallationOrchestrator;
 use Marko\DevAi\Process\CommandRunner;
 use Marko\DevAi\Process\CommandRunnerInterface;
+use Marko\DevAi\Skills\SkillsDistributor;
 
-function bootDevAiContainer(): Container
-{
+function bootDevAiContainer(
+    ?string $projectRoot = null,
+    ?CommandRunnerInterface $runner = null,
+): Container {
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
-    $container->instance(ProjectPaths::class, new ProjectPaths(sys_get_temp_dir()));
+    $container->instance(ProjectPaths::class, new ProjectPaths($projectRoot ?? sys_get_temp_dir()));
     // What Application binds and CommandRunner registers for a running command
     $container->bind(ConfirmationPrompterInterface::class, StdinConfirmationPrompter::class);
     $container->instance(Input::class, new Input(['marko', 'devai:install']));
@@ -38,6 +43,11 @@ function bootDevAiContainer(): Container
 
     $registry->registerModule($parser->parse(dirname(__DIR__, 3) . '/codeindexer'));
     $registry->registerModule($parser->parse(dirname(__DIR__, 2)));
+
+    if ($runner !== null) {
+        // module.php binds the real runner
+        $container->instance(CommandRunnerInterface::class, $runner);
+    }
 
     return $container;
 }
@@ -62,3 +72,90 @@ it('binds CommandRunnerInterface to CommandRunner', function (): void {
     expect($container->get(CommandRunnerInterface::class))
         ->toBeInstanceOf(CommandRunner::class);
 });
+
+/**
+ * A project with one module that ships one skill.
+ */
+function devaiProjectWithModuleSkill(): string
+{
+    $root = devaiTempDir();
+    mkdir($root . '/app/web/resources/ai/skills/web-skill', 0755, true);
+    file_put_contents(
+        $root . '/app/web/composer.json',
+        json_encode(['name' => 'acme/web', 'extra' => ['marko' => ['module' => true]]]),
+    );
+    file_put_contents(
+        $root . '/app/web/resources/ai/skills/web-skill/SKILL.md',
+        "---\nname: web-skill\ndescription: A skill of the web module\n---\n# Web\n",
+    );
+
+    return $root;
+}
+
+it('installs a module\'s skill for every skill-capable agent', function (array $agents, array $folders): void {
+    $root = devaiProjectWithModuleSkill();
+
+    try {
+        SkillsDistributor::takeNotices();
+        $container = bootDevAiContainer($root, devaiRunner());
+        $orchestrator = $container->get(InstallationOrchestrator::class);
+
+        $result = $orchestrator->install(new InstallationContext(selectedAgents: $agents, skipLspDeps: true), $root);
+
+        foreach ($folders as $folder) {
+            expect(is_file("$root/$folder/web-skill/SKILL.md"))->toBeTrue("$folder has web-skill")
+                ->and(is_file("$root/$folder/create-module/SKILL.md"))->toBe($folder !== '.claude/skills');
+        }
+        expect(is_dir($root . '/.cursor/skills'))->toBeFalse()
+            ->and(implode("\n", $result['log'] ?? []))->not->toContain('web-skill');
+    } finally {
+        devaiRemoveDir($root);
+    }
+})->with([
+    'claude-code' => [['claude-code'], ['.claude/skills']],
+    'codex' => [['codex'], ['.agents/skills']],
+    'cursor' => [['cursor'], ['.agents/skills']],
+    'copilot' => [['copilot'], ['.github/skills']],
+    'gemini-cli' => [['gemini-cli'], ['.gemini/skills']],
+    'junie' => [['junie'], ['junie/skills']],
+    'all six' => [
+        ['claude-code', 'codex', 'cursor', 'copilot', 'gemini-cli', 'junie'],
+        ['.claude/skills', '.agents/skills', '.github/skills', '.gemini/skills', 'junie/skills'],
+    ],
+]);
+
+it(
+    'keeps folders a developer made under a shipped name on the first run after an upgrade',
+    function (string $agent, string $folder, array $markerAgents): void {
+        $root = devaiProjectWithModuleSkill();
+
+        try {
+            foreach (['web-skill', 'old-skill'] as $name) {
+                mkdir("$root/$folder/$name", 0755, true);
+                file_put_contents("$root/$folder/$name/SKILL.md", "# Mine $name");
+            }
+            mkdir($root . '/.marko', 0755, true);
+            file_put_contents($root . '/.marko/devai.json', json_encode([
+                'agents' => $markerAgents,
+                'shippedSkills' => ['web-skill', 'old-skill', 'create-module'],
+            ]));
+            SkillsDistributor::takeNotices();
+            $container = bootDevAiContainer($root, devaiRunner());
+
+            $result = $container->get(InstallationOrchestrator::class)->install(
+                new InstallationContext(selectedAgents: [$agent], force: true, skipLspDeps: true),
+                $root,
+            );
+
+            expect(file_get_contents("$root/$folder/web-skill/SKILL.md"))->toBe('# Mine web-skill')
+                ->and(file_get_contents("$root/$folder/old-skill/SKILL.md"))->toBe('# Mine old-skill')
+                ->and(implode("\n", $result['log'] ?? []))->toContain("Did not write skill 'web-skill'");
+        } finally {
+            devaiRemoveDir($root);
+        }
+    },
+)->with([
+    'claude-code' => ['claude-code', '.claude/skills', ['codex', 'claude-code']],
+    'cursor' => ['cursor', '.agents/skills', ['cursor']],
+    'copilot' => ['copilot', '.github/skills', ['codex', 'copilot']],
+]);

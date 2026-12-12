@@ -23,11 +23,6 @@ readonly class QueueConfig
         return $this->config->getString('queue.driver');
     }
 
-    public function connection(): string
-    {
-        return $this->config->getString('queue.connection');
-    }
-
     public function queue(): string
     {
         return $this->config->getString('queue.queue');

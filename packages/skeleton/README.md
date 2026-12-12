@@ -17,6 +17,7 @@ cd my-app
 - `modules/` — Third-party modules
 - `config/` — Root configuration
 - `storage/` — Logs, cache, sessions
+- `tests/` — Your tests, with `tests/Pest.php` as the Pest bootstrap
 - `.env.example` — Environment template
 
 ## Getting Started
@@ -26,22 +27,12 @@ cd my-app
 3. Start the dev server: `marko up` (or `vendor/bin/marko up` without the global `marko/cli`)
 4. Visit http://localhost:8000 to see `Hello from Marko!`, served by `app/hello/src/Controller/HelloController.php`
 
-The skeleton installs Pest and `marko/testing`, and its `phpunit.xml` covers `app/`, `modules/` and `tests/`. Create `tests/Pest.php` to bind `Marko\Testing\TestCase` as the base, which registers PSR-4 autoloaders for `app/*` and `modules/*` automatically:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use Marko\Testing\TestCase;
-
-uses(TestCase::class)->in(__DIR__);
-```
+The skeleton installs Pest and `marko/testing`, and its `phpunit.xml` covers `app/`, `modules/` and `tests/`. The shipped `tests/Pest.php` binds `Marko\Testing\TestCase` as the base test case, which registers PSR-4 autoloaders for `app/*` and `modules/*` automatically.
 
 Run tests with:
 
 ```bash
-vendor/bin/pest
+composer test
 ```
 
 ## Next Steps

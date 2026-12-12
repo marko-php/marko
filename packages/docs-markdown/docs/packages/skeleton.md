@@ -25,9 +25,11 @@ my-app/
 ├── public/
 │   └── index.php       # Web entry point
 ├── storage/            # Logs, cache, sessions
+├── tests/
+│   └── Pest.php        # Pest bootstrap: binds Marko\Testing\TestCase
 ├── .env.example        # Environment variable template
 ├── composer.json
-└── phpunit.xml         # Test suites: app/, modules/ and tests/ (create tests/ yourself)
+└── phpunit.xml         # Test suites: app/, modules/ and tests/
 ```
 
 ## Entry Point

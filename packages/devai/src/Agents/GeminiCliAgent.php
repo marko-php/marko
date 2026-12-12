@@ -15,6 +15,8 @@ use Marko\DevAi\Writing\GuidelinesWriter;
 
 readonly class GeminiCliAgent implements AgentInterface
 {
+    private const string SKILLS_FOLDER = '.gemini/skills';
+
     public function __construct(
         private CommandRunnerInterface $commandRunner,
     ) {}
@@ -40,7 +42,7 @@ readonly class GeminiCliAgent implements AgentInterface
     ): void {
         $this->writeGuidelines($ctx->guidelines, $projectRoot);
         $this->registerMcpServer($ctx->mcpRegistration);
-        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShipped);
+        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShippedTo(self::SKILLS_FOLDER));
     }
 
     private function writeGuidelines(
@@ -67,6 +69,6 @@ readonly class GeminiCliAgent implements AgentInterface
         string $projectRoot,
         array $previouslyShipped,
     ): void {
-        SkillsDistributor::syncBundles($bundles, $projectRoot . '/.gemini/skills', $previouslyShipped);
+        SkillsDistributor::syncBundles($bundles, $projectRoot . '/' . self::SKILLS_FOLDER, $previouslyShipped);
     }
 }

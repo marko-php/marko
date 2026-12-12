@@ -62,7 +62,6 @@ function createIntegrationQueueConfig(
     // Provide default config values (simulating what config/queue.php provides)
     $defaults = [
         'queue.driver' => 'sync',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,

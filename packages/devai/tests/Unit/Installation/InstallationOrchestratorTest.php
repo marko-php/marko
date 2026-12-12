@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
+use Marko\DevAi\Agents\CodexAgent;
+use Marko\DevAi\Agents\GeminiCliAgent;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
@@ -192,7 +194,7 @@ it('passes previously-shipped skills from the prior marker to each agent on upda
         $this->tempRoot . '/.marko/devai.json',
         json_encode([
             'agents' => ['test-agent'],
-            'shippedSkills' => ['old-skill', 'still-here'],
+            'shippedSkills' => ['.agents/skills' => ['old-skill', 'still-here']],
             'installedAt' => '2026-01-01T00:00:00+00:00',
         ]),
     );
@@ -205,11 +207,11 @@ it('passes previously-shipped skills from the prior marker to each agent on upda
         $this->tempRoot,
     );
 
-    expect($agent->installedCtx->previouslyShipped)->toBe(['old-skill', 'still-here']);
+    expect($agent->installedCtx->previouslyShipped)->toBe(['.agents/skills' => ['old-skill', 'still-here']]);
 
     $newMarker = json_decode((string) file_get_contents($this->tempRoot . '/.marko/devai.json'), true);
     expect($newMarker)->toHaveKey('shippedSkills')
-        ->and($newMarker['shippedSkills'])->toBeArray();
+        ->and($newMarker['shippedSkills'])->toBe(['.agents/skills' => ['old-skill', 'still-here']]);
 });
 
 it('treats first install as having no previously-shipped skills', function (): void {
@@ -389,8 +391,6 @@ it('records a helpful log line when the docs index build fails', function (): vo
 it('surfaces a loud notice in the install log when a guideline file has its markers stripped', function (): void {
     // Create a guideline file with markers stripped (no markers)
     file_put_contents($this->tempRoot . '/AGENTS.md', "# My custom AGENTS\n\nNo markers here.\n");
-
-    $agent = makeInstallSpyAgent(installed: true);
 
     // Use a spy agent that writes to AGENTS.md via the real GuidelinesWriter path
     // We simulate the stripped-markers scenario by having a pre-existing file without markers
@@ -695,7 +695,7 @@ it('drops unsafe shippedSkills names from the marker and warns loudly in the log
         $this->tempRoot . '/.marko/devai.json',
         json_encode([
             'agents' => ['test-agent'],
-            'shippedSkills' => ['old-skill', '../../outside', '.hidden'],
+            'shippedSkills' => ['.agents/skills' => ['old-skill', '../../outside', '.hidden']],
             'installedAt' => '2026-01-01T00:00:00+00:00',
         ]),
     );
@@ -713,7 +713,7 @@ it('drops unsafe shippedSkills names from the marker and warns loudly in the log
         static fn (string $line): bool => str_contains($line, 'shippedSkills'),
     ));
 
-    expect($agent->installedCtx->previouslyShipped)->toBe(['old-skill'])
+    expect($agent->installedCtx->previouslyShipped)->toBe(['.agents/skills' => ['old-skill']])
         ->and($warnings)->toHaveCount(2)
         ->and($warnings[0])->toContain('../../outside')
         ->and($warnings[1])->toContain('.hidden');
@@ -917,4 +917,185 @@ it('logs no skill warnings when no skill was skipped', function (): void {
     $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     expect(skillWarningLines($result['log']))->toBeEmpty();
+});
+
+/**
+ * An orchestrator with the real Codex and Gemini CLI agents, over a package that ships the
+ * given skills. Every call builds a fresh package folder under $root, so a
+ * later call can ship fewer skills.
+ *
+ * @param list<string> $skillNames
+ */
+function makeShippingOrchestrator(
+    string $root,
+    array $skillNames,
+): InstallationOrchestrator {
+    $modulePath = $root . '/' . uniqid('package-', true);
+    foreach ($skillNames as $name) {
+        mkdir($modulePath . '/resources/ai/skills/' . $name, 0755, true);
+        file_put_contents(
+            $modulePath . '/resources/ai/skills/' . $name . '/SKILL.md',
+            "---\nname: $name\ndescription: Test\n---\n\n# $name\n",
+        );
+    }
+    $walker = devaiWalker([new ModuleInfo(name: 'acme/web', path: $modulePath, namespace: '')]);
+    $runner = devaiRunner();
+
+    return new InstallationOrchestrator(
+        registry: makeInstallRegistry(
+            ['codex' => new CodexAgent($runner), 'gemini-cli' => new GeminiCliAgent($runner)],
+        ),
+        agentsRenderer: new AgentsMdRenderer(),
+        guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
+        skillsDistributor: new SkillsDistributor($walker, '/dev/null'),
+        runner: $runner,
+    );
+}
+
+/** @return array<string, mixed> */
+function readInstallMarker(
+    string $root,
+): array {
+    return json_decode((string) file_get_contents($root . '/.marko/devai.json'), true);
+}
+
+it('records the written skills per folder in the marker', function (): void {
+    $orchestrator = makeShippingOrchestrator($this->tempRoot, ['web-skill', '2024']);
+
+    $orchestrator->install(new InstallationContext(selectedAgents: ['codex']), $this->tempRoot);
+
+    $raw = (string) file_get_contents($this->tempRoot . '/.marko/devai.json');
+    expect(readInstallMarker($this->tempRoot)['shippedSkills'])->toBe(['.agents/skills' => ['2024', 'web-skill']])
+        ->and($raw)->toContain('"2024"')
+        ->and(fn () => $orchestrator->install(
+            new InstallationContext(selectedAgents: ['codex'], force: true),
+            $this->tempRoot,
+        ))->not->toThrow(Throwable::class)
+        ->and(readInstallMarker($this->tempRoot)['shippedSkills'])->toBe(['.agents/skills' => ['2024', 'web-skill']]);
+});
+
+it('does not record a folder it kept', function (): void {
+    mkdir($this->tempRoot . '/.agents/skills/web-skill', 0755, true);
+    file_put_contents($this->tempRoot . '/.agents/skills/web-skill/SKILL.md', 'my own skill');
+    $orchestrator = makeShippingOrchestrator($this->tempRoot, ['web-skill', 'other-skill']);
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['codex']), $this->tempRoot);
+
+    expect(readInstallMarker($this->tempRoot)['shippedSkills'])->toBe(['.agents/skills' => ['other-skill']])
+        ->and(file_get_contents($this->tempRoot . '/.agents/skills/web-skill/SKILL.md'))->toBe('my own skill')
+        ->and(implode("\n", $result['log']))->toContain('no record of writing this folder');
+});
+
+it('reads an old marker only for the folders its agents wrote to', function (): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents(
+        $this->tempRoot . '/.marko/devai.json',
+        json_encode([
+            'agents' => ['codex', 'gemini-cli'],
+            'shippedSkills' => ['old-skill', '../../outside'],
+            'installedAt' => '2026-01-01T00:00:00+00:00',
+        ]),
+    );
+    $codex = makeInstallSpyAgent(installed: true);
+    $gemini = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['codex' => $codex, 'gemini-cli' => $gemini]));
+
+    $result = $orchestrator->install(
+        new InstallationContext(selectedAgents: ['codex', 'gemini-cli'], force: true),
+        $this->tempRoot,
+    );
+
+    $warnings = array_values(array_filter(
+        $result['log'],
+        static fn (string $line): bool => str_contains($line, 'shippedSkills'),
+    ));
+    $expected = ['.agents/skills' => ['old-skill'], '.gemini/skills' => ['old-skill']];
+    expect($codex->installedCtx->previouslyShipped)->toBe($expected)
+        ->and($gemini->installedCtx->previouslyShipped)->toBe($expected)
+        ->and($warnings)->toHaveCount(1)
+        ->and($warnings[0])->toContain('../../outside');
+});
+
+it('refreshes a stale skill copy on the first run after an upgrade', function (
+    ?array $shipped,
+    string $skill,
+): void {
+    $marker = ['agents' => ['codex'], 'installedAt' => '2026-01-01T00:00:00+00:00'];
+    if ($shipped !== null) {
+        $marker['shippedSkills'] = $shipped;
+    }
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode($marker));
+    mkdir($this->tempRoot . '/.agents/skills/' . $skill, 0755, true);
+    file_put_contents($this->tempRoot . '/.agents/skills/' . $skill . '/SKILL.md', 'a stale copy');
+    $orchestrator = makeShippingOrchestrator($this->tempRoot, [$skill]);
+
+    $orchestrator->install(new InstallationContext(selectedAgents: ['codex'], force: true), $this->tempRoot);
+
+    expect(file_get_contents($this->tempRoot . '/.agents/skills/' . $skill . '/SKILL.md'))
+        ->toContain('description: Test')
+        ->and(readInstallMarker($this->tempRoot)['shippedSkills'])->toBe(['.agents/skills' => [$skill]]);
+})->with([
+    'list without the name' => [['other-skill'], 'web-skill'],
+    'empty list' => [[], 'web-skill'],
+    'no shippedSkills key' => [null, 'web-skill'],
+    'new marker with a refused name' => [['.agents/skills' => ['MySkill']], 'MySkill'],
+]);
+
+it('keeps the record of folders that were not synced in this run', function (): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents(
+        $this->tempRoot . '/.marko/devai.json',
+        json_encode([
+            'agents' => ['codex'],
+            'shippedSkills' => ['.agents/skills' => ['web-skill']],
+            'installedAt' => '2026-01-01T00:00:00+00:00',
+        ]),
+    );
+    $orchestrator = makeShippingOrchestrator($this->tempRoot, ['web-skill']);
+
+    $orchestrator->install(new InstallationContext(selectedAgents: ['gemini-cli'], force: true), $this->tempRoot);
+
+    expect(readInstallMarker($this->tempRoot)['shippedSkills'])->toBe([
+        '.agents/skills' => ['web-skill'],
+        '.gemini/skills' => ['web-skill'],
+    ]);
+});
+
+it('ignores malformed shippedSkills entries in the marker', function (
+    array $marker,
+): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode($marker));
+    $codex = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['codex' => $codex]));
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['codex'], force: true), $this->tempRoot);
+
+    $handed = $codex->installedCtx->previouslyShipped;
+    expect($result['status'])->toBe('installed')
+        ->and(array_keys($handed))->each->toBeString()
+        ->and(array_merge(...array_values($handed) ?: [[]]))->each->toBeString()
+        ->and(readInstallMarker($this->tempRoot)['shippedSkills'])->toBeArray();
+})->with([
+    'a number as folder value' => [['agents' => ['codex'], 'shippedSkills' => ['.agents/skills' => 5]]],
+    'a nested list as a name' => [['agents' => ['codex'], 'shippedSkills' => ['.agents/skills' => [['x'], 'ok-skill']]]],
+    'a string as the whole value' => [['agents' => ['codex'], 'shippedSkills' => 'old-skill']],
+    'a number as folder key' => [['agents' => ['codex'], 'shippedSkills' => [5 => ['old-skill']]]],
+    'an old list without agents' => [['shippedSkills' => ['old-skill']]],
+    'an old list with a string as agents' => [['agents' => 'codex', 'shippedSkills' => ['old-skill']]],
+    'an old list with a nested list in agents' => [['agents' => [['codex'], 'codex'], 'shippedSkills' => ['old-skill']]],
+]);
+
+it('keeps a folder the developer makes under the name of a skill devai removed earlier', function (): void {
+    $codex = new InstallationContext(selectedAgents: ['codex'], force: true);
+    makeShippingOrchestrator($this->tempRoot, ['web-skill'])->install($codex, $this->tempRoot);
+    makeShippingOrchestrator($this->tempRoot, [])->install($codex, $this->tempRoot);
+    expect(file_exists($this->tempRoot . '/.agents/skills/web-skill'))->toBeFalse();
+    mkdir($this->tempRoot . '/.agents/skills/web-skill', 0755, true);
+    file_put_contents($this->tempRoot . '/.agents/skills/web-skill/SKILL.md', 'my own skill');
+
+    makeShippingOrchestrator($this->tempRoot, [])->install($codex, $this->tempRoot);
+
+    expect(file_get_contents($this->tempRoot . '/.agents/skills/web-skill/SKILL.md'))->toBe('my own skill');
 });

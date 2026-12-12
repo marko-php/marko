@@ -10,7 +10,9 @@ use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\IntelephenseEnsurerInterface;
 use Marko\DevAi\Process\CommandRunnerInterface;
+use Marko\DevAi\Skills\SkillsDistributor;
 use Marko\DevAi\ValueObject\GuidelinesContent;
+use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
 
 class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
@@ -27,6 +29,8 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
      * The Claude Code plugins devai enables and installs, as `name@marketplace` ids.
      */
     public const array PLUGINS = ['marko-skills@marko', 'marko-lsp@marko', 'marko-mcp@marko'];
+
+    private const string SKILLS_FOLDER = '.claude/skills';
 
     /** @var list<string> */
     private array $notices = [];
@@ -61,8 +65,35 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
     ): void {
         $this->writeGuidelines($ctx->guidelines, $projectRoot);
         $settings = $this->writeSettings($projectRoot, $ctx->force);
+        $this->distributeSkills($ctx, $projectRoot);
         $this->ensureLspDeps($ctx->skipLspDeps);
         $this->installPlugins($projectRoot, $settings);
+    }
+
+    /**
+     * Claude Code gets Marko's own skills from its marko-skills plugin, so a copy
+     * is left out. Its names are also removed from the previously shipped ones:
+     * syncBundles() deletes a recorded folder that is not in the bundles, and a
+     * project's own folder under such a name must stay.
+     */
+    private function distributeSkills(
+        InstallationContext $ctx,
+        string $projectRoot,
+    ): void {
+        $isPluginSkill = fn (SkillBundle $bundle): bool => str_starts_with(
+            $bundle->bundleName,
+            SkillsDistributor::CORE_SKILLS_PACKAGE . ':',
+        );
+        $pluginNames = array_map(
+            fn (SkillBundle $bundle): string => explode('/', (string) array_key_first($bundle->skills), 2)[0],
+            array_filter($ctx->skills, $isPluginSkill),
+        );
+
+        SkillsDistributor::syncBundles(
+            array_values(array_filter($ctx->skills, fn (SkillBundle $bundle): bool => !$isPluginSkill($bundle))),
+            $projectRoot . '/' . self::SKILLS_FOLDER,
+            array_values(array_diff($ctx->previouslyShippedTo(self::SKILLS_FOLDER), $pluginNames)),
+        );
     }
 
     /**
