@@ -154,6 +154,8 @@ $this->notificationSender->queue(
 );
 ```
 
+A queued notification becomes one job per channel and recipient (one job for a channel that sends in batches), so a failed channel retries alone and the others are not sent again. Restart your queue workers when you deploy.
+
 If no queue implementation is available, `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
 
 ## Database Notifications
@@ -351,9 +353,10 @@ test('it sends order shipped notification via mail', function (): void {
 });
 ```
 
-To test queued notifications, mock `QueueInterface` and verify the job is pushed:
+To test queued notifications, mock `QueueInterface` and verify the jobs are pushed:
 
 ```php
+use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
@@ -363,16 +366,20 @@ test('it queues notification for background delivery', function (): void {
     $notifiable = $this->createMock(NotifiableInterface::class);
 
     $queue = $this->createMock(QueueInterface::class);
-    $queue->expects($this->once())
+    $queue->expects($this->exactly(2))
         ->method('push')
         ->with($this->isInstanceOf(SendNotificationJob::class));
 
     $manager = new NotificationManager();
+    $manager->register('mail', $this->createMock(ChannelInterface::class));
+    $manager->register('database', $this->createMock(ChannelInterface::class));
     $sender = new NotificationSender($manager, $queue);
 
     $sender->queue($notifiable, new OrderShippedNotification('TRACK-456'));
 });
 ```
+
+`OrderShippedNotification` uses two channels, so the sender pushes two jobs. Queueing throws a `NotificationException` for a channel that is not registered, which is why the test registers both.
 
 ## Related Links
 

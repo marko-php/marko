@@ -21,10 +21,13 @@ interface NotificationSenderInterface
     ): void;
 
     /**
-     * Queue a notification for later sending.
+     * Queue a notification for later sending, as one job per channel and recipient (one job per
+     * recipients list for a channel that sends in batches), so a failed job retries alone.
+     *
+     * The channels are decided now, not when the worker runs.
      *
      * @param NotifiableInterface|array<NotifiableInterface> $notifiables
-     * @throws NotificationException When no queue is available
+     * @throws NotificationException When no queue is available, or a channel is not registered
      */
     public function queue(
         NotifiableInterface|array $notifiables,

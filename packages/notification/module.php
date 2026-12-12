@@ -48,7 +48,11 @@ return [
 
         // Register database channel if connection is available
         if ($container->has(ConnectionInterface::class)) {
-            $manager->register('database', static fn (): ChannelInterface => $container->get(DatabaseChannel::class));
+            $manager->register(
+                'database',
+                static fn (): ChannelInterface => $container->get(DatabaseChannel::class),
+                batch: true,
+            );
         }
     },
 ];

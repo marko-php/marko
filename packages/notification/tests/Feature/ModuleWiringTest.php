@@ -18,6 +18,7 @@ use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
 use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeMailer;
+use Marko\Testing\Fake\FakeNotificationSender;
 use Marko\Testing\Fake\FakeQueue;
 use RuntimeException;
 
@@ -123,6 +124,12 @@ function notificationWiringBoot(
     $test->base = notificationWiringProject($packages);
 
     foreach ($files as $path => $contents) {
+        $directory = dirname($test->base . '/' . $path);
+
+        if (!is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+
         file_put_contents($test->base . '/' . $path, $contents);
     }
 
@@ -135,8 +142,12 @@ function notificationWiringBoot(
     return $test->app;
 }
 
-class NotificationWiringNotifiable implements NotifiableInterface
+readonly class NotificationWiringNotifiable implements NotifiableInterface
 {
+    public function __construct(
+        private int $id = 7,
+    ) {}
+
     public function routeNotificationFor(
         string $channel,
     ): string {
@@ -145,7 +156,7 @@ class NotificationWiringNotifiable implements NotifiableInterface
 
     public function getNotifiableId(): int
     {
-        return 7;
+        return $this->id;
     }
 
     public function getNotifiableType(): string
@@ -327,4 +338,91 @@ it('queues a SendNotificationJob when a queue driver is bound', function (): voi
 
     $queue->assertPushed(SendNotificationJob::class);
     expect($queue->pushed)->toHaveCount(1);
+});
+
+it('queues one mail job per recipient and one database job without resolving the mailer', function (): void {
+    $app = notificationWiringBoot(
+        $this,
+        [...NOTIFICATION_WIRING_DATABASE_PACKAGES, 'mail', 'log', 'log-file', 'encryption', 'queue'],
+        MailerInterface::class,
+        NOTIFICATION_WIRING_SQLITE_CONFIG,
+    );
+    $queue = new FakeQueue();
+    $app->container->instance(QueueInterface::class, $queue);
+    $first = new NotificationWiringNotifiable();
+    $second = new NotificationWiringNotifiable(8);
+
+    $app->container->get(NotificationSenderInterface::class)->queue(
+        [$first, $second],
+        new NotificationWiringNotification(['mail', 'database']),
+    );
+    $jobs = array_map(fn (array $entry): SendNotificationJob => $entry['job'], $queue->pushed);
+
+    expect($jobs)->toHaveCount(3)
+        ->and(array_map(fn (SendNotificationJob $job): ?string => $job->channel, $jobs))
+        ->toBe(['mail', 'mail', 'database'])
+        ->and($jobs[0]->notifiables)->toBe($first)
+        ->and($jobs[1]->notifiables)->toBe($second)
+        ->and($jobs[2]->notifiables)->toBe([$first, $second]);
+});
+
+it('applies a ChannelResolver Preference to the real sender and the container-built fake', function (): void {
+    $namespace = 'ChannelPreference' . bin2hex(random_bytes(6));
+    $app = notificationWiringBoot(
+        $this,
+        [...NOTIFICATION_WIRING_MAIL_PACKAGES, 'encryption', 'queue'],
+        files: [
+            'app/switches/composer.json' => json_encode([
+                'name' => 'app/switches',
+                'require' => ['marko/notification' => '*'],
+                'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+                'extra' => ['marko' => ['module' => true]],
+            ], JSON_THROW_ON_ERROR),
+            'app/switches/src/NoDatabaseChannelResolver.php' => <<<PHP
+                <?php
+
+                declare(strict_types=1);
+
+                namespace $namespace;
+
+                use Marko\\Core\\Attributes\\Preference;
+                use Marko\\Notification\\ChannelResolver;
+                use Marko\\Notification\\Contracts\\NotificationInterface;
+
+                #[Preference(replaces: ChannelResolver::class)]
+                class NoDatabaseChannelResolver extends ChannelResolver
+                {
+                    public function resolve(
+                        array \$notifiables,
+                        NotificationInterface \$notification,
+                    ): array {
+                        \$channelRecipients = parent::resolve(\$notifiables, \$notification);
+                        unset(\$channelRecipients['database']);
+
+                        return \$channelRecipients;
+                    }
+                }
+                PHP,
+        ],
+    );
+    $mailer = new FakeMailer();
+    $queue = new FakeQueue();
+    $app->container->instance(MailerInterface::class, $mailer);
+    $app->container->instance(QueueInterface::class, $queue);
+    $sender = $app->container->get(NotificationSenderInterface::class);
+    $notifiable = new NotificationWiringNotifiable();
+    $notification = new NotificationWiringNotification(['mail', 'database']);
+
+    $sender->queue($notifiable, $notification);
+    $jobs = array_map(fn (array $entry): SendNotificationJob => $entry['job'], $queue->pushed);
+
+    expect($jobs)->toHaveCount(1)
+        ->and($jobs[0]->channel)->toBe('mail');
+
+    $sender->send($notifiable, $notification);
+    $fake = $app->container->get(FakeNotificationSender::class);
+    $fake->send($notifiable, $notification);
+
+    expect($mailer->sent)->toHaveCount(1)
+        ->and($fake->notifications[0]['channels'])->toBe(['mail']);
 });

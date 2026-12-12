@@ -6,6 +6,7 @@ namespace Marko\Notification\Channel;
 
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\TransactionInterface;
 use Marko\Notification\Contracts\BatchChannelInterface;
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -76,8 +77,8 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
     ): void {
         $chunks = array_chunk($notifiables, self::ROWS_PER_CHUNK);
 
-        foreach ($chunks as $chunk) {
-            try {
+        $insertChunks = function () use ($chunks, $notification): void {
+            foreach ($chunks as $chunk) {
                 $placeholderRow = '(?, ?, ?, ?, ?, ?, ?)';
                 $placeholders = implode(', ', array_fill(0, count($chunk), $placeholderRow));
 
@@ -96,9 +97,25 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
                 }
 
                 $this->connection->execute($sql, $bindings);
-            } catch (Throwable $e) {
-                throw ChannelException::deliveryFailed('database', $e->getMessage());
             }
+        };
+
+        try {
+            // One chunk is one statement, atomic by itself. Several chunks run in a transaction so a failed
+            // batch leaves no rows behind for the retry of the job to store a second time. A connection
+            // without transactions (only test doubles) runs the statements directly.
+            if (
+                count($chunks) > 1
+                && $this->connection instanceof TransactionInterface
+            ) {
+                $this->connection->transaction($insertChunks);
+            } else {
+                $insertChunks();
+            }
+        } catch (ChannelException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            throw ChannelException::deliveryFailed('database', $e->getMessage());
         }
     }
 

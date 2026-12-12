@@ -140,7 +140,15 @@ $this->notificationSender->queue(
 );
 ```
 
-`queue()` pushes a `SendNotificationJob` onto the queue. The job takes the concrete `NotificationSender` (never whatever is bound to `NotificationSenderInterface`) as a parameter of `handle()`, which the container resolves for each run, so a queued notification is always delivered for real and no services are serialized into the payload. Nothing is stored on the job, so a job that fails for the last time is still recorded in the failed-job store. If no queue implementation is available, calling `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
+`queue()` pushes one `SendNotificationJob` for each channel and recipient. A channel that sends in batches (see [`BatchChannelInterface`](#batchchannelinterface)) gets one job for all its recipients. Each job retries alone, so when the `database` job fails, the queue does not send the `mail` job again.
+
+The channels are decided when the notification is queued, not when the worker runs. `channels()` and any `ChannelResolver` Preference run in `queue()`, so a change made after that does not affect jobs already queued. `queue()` checks every channel name and builds no channel. It throws a `NotificationException` for a channel that is not registered, before it pushes anything. A notification with no channels pushes no job.
+
+`queue()` builds all the jobs first, then pushes them one by one. If the queue itself fails partway, the jobs pushed before the failure stay queued.
+
+Restart your queue workers when you deploy. A worker that still runs older code ignores the channel of a new job and sends on every channel.
+
+The job takes the concrete `NotificationSender` (never whatever is bound to `NotificationSenderInterface`) as a parameter of `handle()`, which the container resolves for each run, so a queued notification is always delivered for real and no services are serialized into the payload. Nothing is stored on the job, so a job that fails for the last time is still recorded in the failed-job store. If no queue implementation is available, calling `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
 
 ### Channel Resolution
 
@@ -152,6 +160,46 @@ use Marko\Notification\ChannelResolver;
 $byChannel = new ChannelResolver()->resolve([$user1, $user2], $notification);
 // ['mail' => [$user1], 'database' => [$user1, $user2]]
 ```
+
+A `#[Preference]` on `ChannelResolver` is the hook for user preferences. This one drops the channels a user switched off. `ChannelPreferences` stands for your own service:
+
+```php
+use App\Notification\ChannelPreferences;
+use Marko\Core\Attributes\Preference;
+use Marko\Notification\ChannelResolver;
+use Marko\Notification\Contracts\NotifiableInterface;
+use Marko\Notification\Contracts\NotificationInterface;
+
+#[Preference(replaces: ChannelResolver::class)]
+class PreferenceAwareChannelResolver extends ChannelResolver
+{
+    public function __construct(
+        private ChannelPreferences $preferences,
+    ) {}
+
+    public function resolve(
+        array $notifiables,
+        NotificationInterface $notification,
+    ): array {
+        $resolved = [];
+
+        foreach (parent::resolve($notifiables, $notification) as $channel => $recipients) {
+            $enabled = array_values(array_filter(
+                $recipients,
+                fn (NotifiableInterface $notifiable): bool => $this->preferences->isEnabled($notifiable, $channel),
+            ));
+
+            if ($enabled !== []) {
+                $resolved[$channel] = $enabled;
+            }
+        }
+
+        return $resolved;
+    }
+}
+```
+
+The Preference applies to `send()`, `queue()` and `FakeNotificationSender`. The fake only gets it when the container builds the fake. `new FakeNotificationSender()` uses the plain resolver.
 
 ### Registering Custom Channels
 
@@ -185,9 +233,21 @@ return [
 
 Resolve the client inside the closure, as above. A client injected into `boot` is built while the app boots.
 
+A queued notification must know which channels send in batches without building them. An object that implements `BatchChannelInterface` is known as one. For a closure, pass `batch: true` when it builds a `BatchChannelInterface`. Without it, `queue()` pushes one job per recipient:
+
+```php
+$notificationManager->register(
+    'sms',
+    fn (): SmsChannel => $container->get(SmsChannel::class),
+    batch: true,
+);
+```
+
+`channel()` throws a `NotificationException` when a channel registered with `batch: true` does not implement `BatchChannelInterface`.
+
 ## Customization
 
-Bind your own `NotificationSenderInterface` implementation, or replace `NotificationSender` via [Preference](/docs/packages/core/) to add custom behavior like logging or rate limiting:
+Bind your own `NotificationSenderInterface` implementation, or replace `NotificationSender` via [Preference](/docs/packages/core/) to add custom behavior like logging or rate limiting. Override `sendOn()`: every delivery goes through it, direct or queued. `send()` runs only for direct sends, because a queued job calls `sendOn()` on the worker.
 
 ```php
 use Marko\Core\Attributes\Preference;
@@ -198,15 +258,18 @@ use Marko\Notification\Contracts\NotificationInterface;
 #[Preference(replaces: NotificationSender::class)]
 readonly class LoggingNotificationSender extends NotificationSender
 {
-    public function send(
+    public function sendOn(
         NotifiableInterface|array $notifiables,
         NotificationInterface $notification,
+        string $channel,
     ): void {
         // Custom pre-send logic
-        parent::send($notifiables, $notification);
+        parent::sendOn($notifiables, $notification, $channel);
     }
 }
 ```
+
+A plugin works the same way: put it on `NotificationSender::sendOn()` to cover direct and queued sends.
 
 ## API Reference
 
@@ -254,8 +317,10 @@ use Marko\Notification\Contracts\ChannelInterface;
 public function register(
     string $name,
     ChannelInterface|Closure $channel,
+    bool $batch = false,
 ): void;
 public function channel(string $name): ChannelInterface;
+public function isBatchChannel(string $name): bool;
 public function hasChannel(string $name): bool;
 public function getRegisteredChannels(): array;
 ```
@@ -308,6 +373,8 @@ interface ChannelInterface
 
 Channels may opt into batch delivery by implementing `BatchChannelInterface` in addition to `ChannelInterface`. When `NotificationSender` fans out a notification to more than one recipient on the same channel and that channel implements `BatchChannelInterface`, it calls `sendMany()` instead of per-recipient `send()` calls. For non-batch channels the fallback per-recipient path is always used.
 
+A queued batch is one job that retries as a whole. `sendMany()` should deliver to all recipients or to none. A failure that leaves part of the batch delivered would deliver that part again on the retry.
+
 ```php
 use Marko\Notification\Contracts\BatchChannelInterface;
 use Marko\Notification\Contracts\ChannelInterface;
@@ -332,7 +399,7 @@ class SmsChannel implements ChannelInterface, BatchChannelInterface
 }
 ```
 
-The built-in `DatabaseChannel` implements `BatchChannelInterface` and persists multiple recipients via a single chunked multi-row INSERT. It stamps `created_at` from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that passes a [`FakeClock`](/docs/packages/testing/#fakeclock) gets a known timestamp. The time is converted to the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default) before it is written, whatever timezone the clock is in.
+The built-in `DatabaseChannel` implements `BatchChannelInterface` and persists multiple recipients via chunked multi-row INSERTs inside one transaction, so a batch is stored whole or not at all. It stamps `created_at` from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that passes a [`FakeClock`](/docs/packages/testing/#fakeclock) gets a known timestamp. The time is converted to the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default) before it is written, whatever timezone the clock is in.
 
 ```php
 use Marko\Notification\Contracts\BatchChannelInterface;
