@@ -7,6 +7,7 @@ namespace Marko\Queue\Tests\Fixtures;
 use Marko\Queue\JobInterface;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 /**
  * A queue that keeps job objects in memory, with no uniqueness code of its own.
@@ -30,7 +31,7 @@ class InMemoryQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -69,7 +70,7 @@ class InMemoryQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $this->jobs[] = $job;
 

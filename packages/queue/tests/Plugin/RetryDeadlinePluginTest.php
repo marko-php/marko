@@ -11,10 +11,12 @@ use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
 use Marko\Queue\Job;
 use Marko\Queue\Plugin\RetryDeadlinePlugin;
+use Marko\Queue\Plugin\UniqueJobPushPlugin;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryUntilInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeQueue;
+use Time\Duration;
 
 class RetryDeadlinePluginTestJob extends Job implements RetryUntilInterface
 {
@@ -80,7 +82,7 @@ describe('RetryDeadlinePlugin', function (): void {
         $clock = new FakeClock('2026-10-31 12:00:00');
         $job = new RetryDeadlinePluginTestJob($clock);
 
-        createRetryDeadlineInterceptedQueue()->later(60, $job);
+        createRetryDeadlineInterceptedQueue()->later(Duration::fromSeconds(60), $job);
 
         expect($job->retryDeadline?->format('Y-m-d H:i:s'))->toBe('2026-10-31 18:00:00');
     });
@@ -119,10 +121,18 @@ describe('RetryDeadlinePlugin', function (): void {
         expect($job->retryDeadline)->toBeNull();
     });
 
+    it('passes the Duration delay to the unique-job and retry-deadline plugins on later', function (): void {
+        $retryDeadline = new ReflectionMethod(RetryDeadlinePlugin::class, 'beforeLater')->getParameters()[0];
+        $uniqueJob = new ReflectionMethod(UniqueJobPushPlugin::class, 'beforeLater')->getParameters()[0];
+
+        expect((string) $retryDeadline->getType())->toBe(Duration::class)
+            ->and((string) $uniqueJob->getType())->toBe(Duration::class);
+    });
+
     it('passes the push through to the queue', function (): void {
         $plugin = new RetryDeadlinePlugin();
 
         expect($plugin->beforePush(new RetryDeadlinePluginPlainJob()))->toBeNull()
-            ->and($plugin->beforeLater(5, new RetryDeadlinePluginPlainJob()))->toBeNull();
+            ->and($plugin->beforeLater(Duration::fromSeconds(5), new RetryDeadlinePluginPlainJob()))->toBeNull();
     });
 });

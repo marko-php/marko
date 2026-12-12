@@ -14,6 +14,7 @@ use Marko\Queue\UniqueUntil;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeQueue;
+use Time\Duration;
 
 it('implements QueueInterface', function () {
     $queue = new FakeQueue();
@@ -21,7 +22,7 @@ it('implements QueueInterface', function () {
     expect($queue)->toBeInstanceOf(QueueInterface::class);
 });
 
-it('captures pushed jobs with queue name', function () {
+it('records a zero Duration for a job pushed without delay', function () {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -35,28 +36,28 @@ it('captures pushed jobs with queue name', function () {
         ->and($queue->pushed)->toHaveCount(1)
         ->and($queue->pushed[0]['job'])->toBe($job)
         ->and($queue->pushed[0]['queue'])->toBe('default')
-        ->and($queue->pushed[0]['delay'])->toBe(0)
+        ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(0))
         ->and($queue->pushed[0]['id'])->toBe($result->id);
 });
 
-it('captures delayed jobs with delay and queue name', function () {
+it('records the Duration a job was pushed later with', function () {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
         public function handle(): void {}
     };
 
-    $result = $queue->later(60, $job, 'deferred');
+    $result = $queue->later(Duration::fromSeconds(60), $job, 'deferred');
 
     expect($result->pushed)->toBeTrue()
         ->and($queue->pushed)->toHaveCount(1)
         ->and($queue->pushed[0]['job'])->toBe($job)
         ->and($queue->pushed[0]['queue'])->toBe('deferred')
-        ->and($queue->pushed[0]['delay'])->toBe(60)
+        ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(60))
         ->and($queue->pushed[0]['id'])->toBe($result->id);
 });
 
-it('stores the released job with its current state and the new delay', function () {
+it('records the new delay Duration when a job is released', function () {
     $queue = new FakeQueue();
     $job = new class () extends Job
     {
@@ -66,13 +67,25 @@ it('stores the released job with its current state and the new delay', function 
     $job->incrementAttempts();
     $job->incrementExceptions();
 
-    $released = $queue->release($job, 30);
+    $released = $queue->release($job, Duration::fromSeconds(30));
 
     expect($released)->toBeTrue()
         ->and($queue->pushed[0]['job'])->toBe($job)
         ->and($queue->pushed[0]['job']->attempts)->toBe(1)
         ->and($queue->pushed[0]['job']->exceptions)->toBe(1)
-        ->and($queue->pushed[0]['delay'])->toBe(30);
+        ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(30));
+});
+
+it('releases with no delay when the delay is omitted', function () {
+    $queue = new FakeQueue();
+    $job = new class () extends Job
+    {
+        public function handle(): void {}
+    };
+    $queue->later(Duration::fromSeconds(60), $job);
+
+    expect($queue->release($job))->toBeTrue()
+        ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(0));
 });
 
 it('returns false when releasing a job it does not hold', function () {
@@ -266,9 +279,9 @@ class FakeQueueUniqueJob extends Job implements UniqueJobInterface
         return $this->key;
     }
 
-    public function uniqueFor(): int
+    public function uniqueFor(): Duration
     {
-        return 60;
+        return Duration::fromSeconds(60);
     }
 
     public function uniqueUntil(): UniqueUntil
@@ -289,7 +302,7 @@ it('skips a duplicate unique job through the unique-job push plugin', function (
 
     $first = $queue->push(new FakeQueueUniqueJob());
     $second = $queue->push(new FakeQueueUniqueJob());
-    $later = $queue->later(30, new FakeQueueUniqueJob());
+    $later = $queue->later(Duration::fromSeconds(30), new FakeQueueUniqueJob());
 
     expect($first->pushed)->toBeTrue()
         ->and($second->pushed)->toBeFalse()

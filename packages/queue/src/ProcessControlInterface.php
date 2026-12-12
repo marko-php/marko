@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Closure;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * The process-level hooks the queue worker needs: signals, a per-job timer, memory and exit.
@@ -33,10 +35,12 @@ interface ProcessControlInterface
     public function stopListening(): void;
 
     /**
-     * Call $onTimeout if the timer is still running after $seconds.
+     * Call $onTimeout if the timer is still running after $after.
+     *
+     * @throws InvalidDurationException When $after is negative
      */
     public function startTimer(
-        int $seconds,
+        Duration $after,
         Closure $onTimeout,
     ): void;
 

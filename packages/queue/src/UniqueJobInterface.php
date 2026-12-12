@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Time\Duration;
+
 /**
  * A job that is queued at most once per unique id while it is pending (and, with
  * UniqueUntil::Processed, while it runs).
@@ -27,10 +29,13 @@ interface UniqueJobInterface extends JobInterface
     public function uniqueId(): string;
 
     /**
-     * Seconds the lock lives at most. It must be greater than 0: a lock that never expires
-     * would block the job forever after a crash.
+     * How long the lock lives at most, counted from the push. It must be greater than zero: a
+     * lock that never expires would block the job forever after a crash, so a zero or negative
+     * Duration is rejected with a QueueException when the job is pushed. Build it where it is
+     * returned, for example Duration::fromHours(1); the job's properties stay scalar, because
+     * they are serialized into the payload.
      */
-    public function uniqueFor(): int;
+    public function uniqueFor(): Duration;
 
     /**
      * When the lock is released.

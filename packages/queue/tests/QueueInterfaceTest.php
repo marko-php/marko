@@ -5,8 +5,20 @@ declare(strict_types=1);
 use Marko\Queue\JobInterface;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 describe('QueueInterface', function (): void {
+    it('types the delay of later and release as Time\\Duration', function (): void {
+        $later = new ReflectionMethod(QueueInterface::class, 'later')->getParameters()[0];
+        $release = new ReflectionMethod(QueueInterface::class, 'release')->getParameters()[1];
+
+        expect($later->getName())->toBe('delay')
+            ->and((string) $later->getType())->toBe(Duration::class)
+            ->and($release->getName())->toBe('delay')
+            ->and((string) $release->getType())->toBe('?' . Duration::class)
+            ->and($release->getDefaultValue())->toBeNull();
+    });
+
     it('defines push method', function (): void {
         $reflection = new ReflectionClass(QueueInterface::class);
 
@@ -47,7 +59,7 @@ describe('QueueInterface', function (): void {
         $delayParam = $method->getParameters()[0];
 
         expect($delayParam->getName())->toBe('delay')
-            ->and($delayParam->getType()?->getName())->toBe('int');
+            ->and($delayParam->getType()?->getName())->toBe(Duration::class);
 
         $jobParam = $method->getParameters()[1];
 
@@ -163,8 +175,9 @@ describe('QueueInterface', function (): void {
         $delayParam = $method->getParameters()[1];
 
         expect($delayParam->getName())->toBe('delay')
-            ->and($delayParam->getType()?->getName())->toBe('int')
+            ->and($delayParam->getType()?->getName())->toBe(Duration::class)
+            ->and($delayParam->allowsNull())->toBeTrue()
             ->and($delayParam->isDefaultValueAvailable())->toBeTrue()
-            ->and($delayParam->getDefaultValue())->toBe(0);
+            ->and($delayParam->getDefaultValue())->toBeNull();
     });
 });

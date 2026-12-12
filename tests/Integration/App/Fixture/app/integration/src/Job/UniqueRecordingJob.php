@@ -7,6 +7,7 @@ namespace Marko\Integration\Fixture\Job;
 use Marko\Queue\Job;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
+use Time\Duration;
 
 /**
  * A unique job keyed by $key that leaves a marker file behind, so a test can
@@ -29,9 +30,9 @@ class UniqueRecordingJob extends Job implements UniqueJobInterface
         return $this->key;
     }
 
-    public function uniqueFor(): int
+    public function uniqueFor(): Duration
     {
-        return 60;
+        return Duration::fromSeconds(60);
     }
 
     public function uniqueUntil(): UniqueUntil

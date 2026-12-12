@@ -18,6 +18,7 @@ use Marko\Queue\WorkerOptions;
 use Marko\Queue\WorkerRunState;
 use Marko\Queue\WorkerStopReason;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /**
  * Worker stub that records the arguments queue:work passes to it.
@@ -31,7 +32,7 @@ class CapturingWorker implements WorkerInterface
 
     public ?bool $once = null;
 
-    public ?int $sleep = null;
+    public ?Duration $sleep = null;
 
     public ?WorkerOptions $options = null;
 
@@ -42,7 +43,7 @@ class CapturingWorker implements WorkerInterface
     public function work(
         ?array $queues = null,
         bool $once = false,
-        int $sleep = 3,
+        ?Duration $sleep = null,
         WorkerOptions $options = new WorkerOptions(),
     ): WorkerStopReason {
         $this->called = true;
@@ -131,7 +132,7 @@ it('processes jobs continuously', function (): void {
         public function work(
             ?array $queues = null,
             bool $once = false,
-            int $sleep = 3,
+            ?Duration $sleep = null,
             WorkerOptions $options = new WorkerOptions(),
         ): WorkerStopReason {
             // Simulate processing multiple jobs
@@ -181,7 +182,7 @@ it('works the emails queue for queue:work --queue emails', function (): void {
 
     expect($worker->queues)->toBe(['emails'])
         ->and($worker->once)->toBeTrue()
-        ->and($worker->sleep)->toBe(5);
+        ->and($worker->sleep)->toEqual(Duration::fromSeconds(5));
 });
 
 it('parses --queue=a,b --sleep=1 into a queue list and sleep', function (): void {
@@ -193,7 +194,7 @@ it('parses --queue=a,b --sleep=1 into a queue list and sleep', function (): void
     );
 
     expect($worker->queues)->toBe(['a', 'b'])
-        ->and($worker->sleep)->toBe(1);
+        ->and($worker->sleep)->toEqual(Duration::fromSeconds(1));
 });
 
 it('keeps the priority order of --queue=high,default,low', function (): void {
@@ -262,7 +263,7 @@ it('supports sleep option', function (): void {
 
     executeWorkCommand(createWorkCommand($worker, createWorkCommandConfig()), ['marko', 'queue:work', '--sleep=5']);
 
-    expect($worker->sleep)->toBe(5);
+    expect($worker->sleep)->toEqual(Duration::fromSeconds(5));
 });
 
 it('displays processing status', function (): void {
@@ -360,7 +361,7 @@ describe('queue:work limits', function (): void {
 
         executeWorkCommand(createWorkCommand($worker, createWorkCommandConfig(['queue.timeout' => 45])));
 
-        expect($worker->options?->timeout)->toBe(45)
+        expect($worker->options?->timeout)->toEqual(Duration::fromSeconds(45))
             ->and($worker->options?->memory)->toBe(0)
             ->and($worker->options?->maxJobs)->toBe(0);
     });
@@ -373,7 +374,7 @@ describe('queue:work limits', function (): void {
             ['marko', 'queue:work', '--timeout=30', '--memory=256', '--max-jobs', '500'],
         );
 
-        expect($worker->options?->timeout)->toBe(30)
+        expect($worker->options?->timeout)->toEqual(Duration::fromSeconds(30))
             ->and($worker->options?->memory)->toBe(256)
             ->and($worker->options?->maxJobs)->toBe(500);
     });
@@ -386,7 +387,7 @@ describe('queue:work limits', function (): void {
             ['marko', 'queue:work', '--timeout=0'],
         );
 
-        expect($worker->options?->timeout)->toBe(0);
+        expect($worker->options?->timeout)->toEqual(Duration::fromSeconds(0));
     });
 
     it('refuses a limit that is not a non-negative whole number', function (string $arg, string $message): void {
@@ -408,6 +409,19 @@ describe('queue:work limits', function (): void {
         'text max-time' => ['--max-time=hour', "--max-time must be a whole number of zero or more; got 'hour'."],
     ]);
 
+    it('turns the --timeout, --max-time and --sleep options from seconds into Durations', function (): void {
+        $worker = new CapturingWorker();
+
+        executeWorkCommand(
+            createWorkCommand($worker, createWorkCommandConfig()),
+            ['marko', 'queue:work', '--timeout=30', '--max-time=3600', '--sleep=5'],
+        );
+
+        expect($worker->options?->timeout)->toEqual(Duration::fromSeconds(30))
+            ->and($worker->options?->maxTime)->toEqual(Duration::fromSeconds(3600))
+            ->and($worker->sleep)->toEqual(Duration::fromSeconds(5));
+    });
+
     it('passes --max-time to the worker, off by default', function (): void {
         $default = new CapturingWorker();
         $limited = new CapturingWorker();
@@ -418,8 +432,8 @@ describe('queue:work limits', function (): void {
             ['marko', 'queue:work', '--max-time=3600'],
         );
 
-        expect($default->options?->maxTime)->toBe(0)
-            ->and($limited->options?->maxTime)->toBe(3600);
+        expect($default->options?->maxTime)->toEqual(Duration::fromSeconds(0))
+            ->and($limited->options?->maxTime)->toEqual(Duration::fromSeconds(3600));
     });
 
     it('refuses a timeout that is not below queue.retry_after, so a job cannot run twice', function (): void {
@@ -432,7 +446,8 @@ describe('queue:work limits', function (): void {
 
         expect($exitCode)->toBe(1)
             ->and($output)->toContain(
-                "The queue worker timeout (90s) must be shorter than queue.retry_after (90s) on queue 'default'.",
+                'The queue worker timeout (90 seconds) must be shorter than queue.retry_after (90 seconds)'
+                . " on queue 'default'.",
             )
             ->and($output)->toContain('so it would run twice at once')
             ->and($worker->called)->toBeFalse();
@@ -450,7 +465,7 @@ describe('queue:work limits', function (): void {
         );
 
         expect($exitCode)->toBe(0)
-            ->and($worker->options?->timeout)->toBe(3600);
+            ->and($worker->options?->timeout)->toEqual(Duration::fromSeconds(3600));
     });
 
     it('accepts a timeout below the retry_after of every queue in --queue', function (): void {
@@ -481,7 +496,8 @@ describe('queue:work limits', function (): void {
 
         expect($exitCode)->toBe(1)
             ->and($output)->toContain(
-                "The queue worker timeout (3600s) must be shorter than queue.retry_after (90s) on queue 'default'.",
+                'The queue worker timeout (3600 seconds) must be shorter than queue.retry_after (90 seconds)'
+                . " on queue 'default'.",
             )
             ->and($output)->toContain('queue.queues.default.retry_after')
             ->and($worker->called)->toBeFalse();
@@ -500,7 +516,7 @@ describe('queue:work limits', function (): void {
 
         expect($exitCode)->toBe(1)
             ->and($output)->toContain(
-                'The queue worker timeout (600s) must be shorter than queue.queues.mail.retry_after (60s)'
+                'The queue worker timeout (600 seconds) must be shorter than queue.queues.mail.retry_after (60 seconds)'
                 . " on queue 'mail'.",
             )
             ->and($worker->called)->toBeFalse();

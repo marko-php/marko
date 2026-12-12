@@ -37,6 +37,7 @@ use Marko\Queue\Worker;
 use Marko\Queue\WorkerOptions;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * A job that is not unique.
@@ -69,7 +70,7 @@ class LockCheckingProcessControl extends FakeProcessControl
 class UniqueTestWorker extends Worker
 {
     protected function pause(
-        int $seconds,
+        Duration $duration,
     ): void {
         $this->stop();
     }
@@ -195,9 +196,9 @@ describe('unique job push gate', function (): void {
     it('skips a duplicate later() the same way', function (): void {
         $stack = new UniqueJobStack();
         $queue = $stack->wrap(new InMemoryQueue());
-        $queue->later(30, new UniqueTestJob());
+        $queue->later(Duration::fromSeconds(30), new UniqueTestJob());
 
-        $result = $queue->later(30, new UniqueTestJob());
+        $result = $queue->later(Duration::fromSeconds(30), new UniqueTestJob());
 
         expect($result->pushed)->toBeFalse()
             ->and($queue->size())->toBe(1);
@@ -226,6 +227,21 @@ describe('unique job push gate', function (): void {
             ->and($afterExpiry->pushed)->toBeTrue();
     });
 
+    it('holds the unique lock for the Duration the job returns from uniqueFor', function (): void {
+        $stack = new UniqueJobStack();
+        $queue = $stack->wrap(new InMemoryQueue());
+        $queue->push(new UniqueTestJob(for: 90));
+
+        $stack->clock->travel('+89 seconds');
+        $beforeExpiry = $queue->push(new UniqueTestJob(for: 90));
+        $stack->clock->travel('+2 seconds');
+        $afterExpiry = $queue->push(new UniqueTestJob(for: 90));
+
+        expect(new UniqueTestJob(for: 90)->uniqueFor())->toEqual(Duration::fromSeconds(90))
+            ->and($beforeExpiry->pushed)->toBeFalse()
+            ->and($afterExpiry->pushed)->toBeTrue();
+    });
+
     it('rejects a uniqueFor() that is not positive', function (int $seconds): void {
         $stack = new UniqueJobStack();
         $queue = $stack->wrap(new InMemoryQueue());
@@ -233,6 +249,39 @@ describe('unique job push gate', function (): void {
         expect(fn () => $queue->push(new UniqueTestJob(for: $seconds)))
             ->toThrow(QueueException::class, 'Invalid uniqueFor() for unique job ' . UniqueTestJob::class);
     })->with([0, -1]);
+
+    it('rejects a zero uniqueFor Duration with QueueException', function (): void {
+        $stack = new UniqueJobStack();
+        $queue = $stack->wrap(new InMemoryQueue());
+        $job = new UniqueTestJob(for: 0);
+
+        expect(fn () => $queue->push($job))->toThrow(QueueException::class)
+            ->and($job->uniqueLockOwner)->toBeNull()
+            ->and($queue->size())->toBe(0);
+    });
+
+    it('rejects a negative uniqueFor Duration with QueueException', function (): void {
+        $stack = new UniqueJobStack();
+        $queue = $stack->wrap(new InMemoryQueue());
+        $job = new UniqueTestJob(for: -5);
+
+        expect(fn () => $queue->push($job))->toThrow(QueueException::class)
+            ->and($job->uniqueLockOwner)->toBeNull()
+            ->and($queue->size())->toBe(0);
+    });
+
+    it('names the job class and the Duration in the invalid uniqueFor message', function (): void {
+        $stack = new UniqueJobStack();
+        $queue = $stack->wrap(new InMemoryQueue());
+
+        try {
+            $queue->push(new UniqueTestJob(for: -5));
+            $this->fail('A negative uniqueFor Duration must throw.');
+        } catch (QueueException $e) {
+            expect($e->getMessage())->toContain(UniqueTestJob::class)
+                ->and($e->getContext())->toContain('uniqueFor() returned -5 seconds');
+        }
+    });
 
     it('throws a clear exception naming LockFactoryInterface when no lock driver is bound', function (): void {
         $stack = new UniqueJobStack(withLockDriver: false);
@@ -332,7 +381,9 @@ describe('unique job lock release', function (): void {
         $processControl->checkLock = fn (): bool => $stack->lockIsFree($job);
         $queue->push($job);
 
-        uniqueWorker($stack, $queue, $processControl)->work(options: new WorkerOptions(timeout: 5));
+        uniqueWorker($stack, $queue, $processControl)->work(
+            options: new WorkerOptions(timeout: Duration::fromSeconds(5)),
+        );
 
         expect($processControl->terminatedWith)->toBe(Worker::EXIT_TIMED_OUT)
             ->and($processControl->lockFreeAtExit)->toBeTrue();
@@ -343,7 +394,7 @@ describe('unique job lock release', function (): void {
         $queue = $stack->wrap(new InMemoryQueue());
         $job = new UniqueTestJob();
         $queue->push($job);
-        $job->release(10);
+        $job->release(Duration::fromSeconds(10));
 
         $stack->eventDispatcher->dispatch(new JobProcessedEvent($job, 'default'));
 

@@ -1054,12 +1054,14 @@ Filters receive `(NotificationInterface $notification, array $channels)` and ret
 ### FakeQueue
 
 ```php
+use Time\Duration;
+
 public function push(
     JobInterface $job,
     ?string $queue = null,
 ): PushResult;
 public function later(
-    int $delay,
+    Duration $delay,
     JobInterface $job,
     ?string $queue = null,
 ): PushResult;
@@ -1072,7 +1074,7 @@ public function clear(?string $queue = null): int;
 public function delete(string $jobId): bool;
 public function release(
     JobInterface $job,
-    int $delay = 0,
+    ?Duration $delay = null,
 ): bool; // stores the given job and delay on its pushed entry
 public static function withLockFactory(LockFactoryInterface $lockFactory): FakeQueue; // needed only to push unique jobs
 public function assertPushed(
@@ -1089,7 +1091,7 @@ public function assertPushedCount(int $expected): void;
 public function assertNothingPushed(): void;
 ```
 
-`$pushed` lists the queued jobs (`job`, `queue`, `delay`, `id`) and `$skipped` the skipped ones (`job`, `queue`, `delay`, `reason`).
+`$pushed` lists the queued jobs (`job`, `queue`, `delay`, `id`) and `$skipped` the skipped ones (`job`, `queue`, `delay`, `reason`). Each `delay` is a `Duration`, and a job pushed with `push()` (or released with a null delay) records a zero `Duration`.
 
 ### FakeSession
 

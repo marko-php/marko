@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Queue\PcntlProcessControl;
 use Marko\Queue\ProcessControlInterface;
+use Time\Duration;
 
 describe('PcntlProcessControl', function (): void {
     it('implements ProcessControlInterface', function (): void {
@@ -42,5 +43,21 @@ describe('PcntlProcessControl', function (): void {
         expect($during)->toBeTrue()
             ->and(pcntl_async_signals())->toBe($before)
             ->and(pcntl_signal_get_handler(SIGTERM))->toBe(SIG_DFL);
+    });
+
+    it('rounds a sub-second timeout up to a one second alarm', function (): void {
+        $control = new PcntlProcessControl();
+
+        if (!$control->isSupported()) {
+            expect($control->isSupported())->toBeFalse();
+
+            return;
+        }
+
+        $control->startTimer(Duration::fromMilliseconds(500), fn () => null);
+        $remaining = pcntl_alarm(0);
+        $control->stopListening();
+
+        expect($remaining)->toBe(1);
     });
 });

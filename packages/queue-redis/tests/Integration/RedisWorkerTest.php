@@ -19,6 +19,7 @@ use Marko\Queue\Redis\Tests\Fixtures\QueueHarness;
 use Marko\Queue\Redis\Tests\Fixtures\RestartingJob;
 use Marko\Queue\Redis\Tests\Fixtures\TestJob;
 use Marko\Queue\WorkerInterface;
+use Time\Duration;
 
 /*
  * Runs the marko/queue worker, commands and retry limits on RedisQueue and RedisFailedJobRepository against a
@@ -226,7 +227,7 @@ describe('queue commands on Redis', function (): void {
         $harness = ($this->harness)();
         $harness->queue()->push(new TestJob());
         $harness->queue()->push(new TestJob());
-        $harness->queue()->later(60, new TestJob());
+        $harness->queue()->later(Duration::fromSeconds(60), new TestJob());
         storeRedisFailedJob($harness, 'failed-1', '2026-10-31 12:00:00');
 
         [, $output] = runRedisQueueCommand($harness, StatusCommand::class, 'queue:status');
@@ -239,7 +240,7 @@ describe('queue commands on Redis', function (): void {
     it('clears a queue with queue:clear', function (): void {
         $harness = ($this->harness)();
         $harness->queue()->push(new TestJob(), 'emails');
-        $harness->queue()->later(60, new TestJob(), 'emails');
+        $harness->queue()->later(Duration::fromSeconds(60), new TestJob(), 'emails');
 
         [, $output] = runRedisQueueCommand($harness, QueueClearCommand::class, 'queue:clear', ['--queue=emails']);
 

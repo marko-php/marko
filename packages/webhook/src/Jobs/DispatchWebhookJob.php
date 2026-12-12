@@ -24,6 +24,8 @@ use Psr\Container\NotFoundExceptionInterface;
 use Random\RandomException;
 use RuntimeException;
 use Throwable;
+use Time\Duration;
+use Time\TimeException;
 
 /**
  * Sends one webhook delivery from the queue. The job carries a SealedWebhookPayload, so the signing
@@ -57,7 +59,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
     }
 
     /**
-     * @throws RuntimeException|ContainerExceptionInterface|NotFoundExceptionInterface|DecryptionException|InvalidWebhookPayloadException|RandomException
+     * @throws RuntimeException|ContainerExceptionInterface|NotFoundExceptionInterface|DecryptionException|InvalidWebhookPayloadException|RandomException|TimeException
      */
     public function handle(): void
     {
@@ -112,7 +114,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
      * Re-queue the next attempt with exponential backoff, unless retries are exhausted or not configured.
      * The retry carries the same sealed payload, so it keeps the delivery ID (X-Webhook-Id).
      *
-     * @throws ContainerExceptionInterface|NotFoundExceptionInterface
+     * @throws ContainerExceptionInterface|NotFoundExceptionInterface|TimeException
      */
     private function scheduleRetry(
         ContainerInterface $container,
@@ -133,6 +135,9 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
 
         /** @var QueueInterface $queue */
         $queue = $container->get(QueueInterface::class);
-        $queue->later($retryDelay * (2 ** $this->attemptNumber), new self($this->payload, $this->attemptNumber + 1));
+        $queue->later(
+            Duration::fromSeconds($retryDelay * (2 ** $this->attemptNumber)),
+            new self($this->payload, $this->attemptNumber + 1),
+        );
     }
 }

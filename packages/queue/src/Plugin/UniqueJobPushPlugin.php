@@ -13,6 +13,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
+use Time\Duration;
 
 /**
  * Skips pushing a UniqueJobInterface job while another push of it holds its lock.
@@ -50,7 +51,7 @@ readonly class UniqueJobPushPlugin
      */
     #[Before(sortOrder: self::SORT_ORDER, method: 'later')]
     public function beforeLater(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): ?PushResult {

@@ -7,7 +7,9 @@ namespace Marko\Queue\Exceptions;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Time\Durations;
 use Throwable;
+use Time\Duration;
 
 class QueueException extends MarkoException
 {
@@ -56,13 +58,14 @@ class QueueException extends MarkoException
      * @param string $retryAfterKey The config key the queue's retry_after comes from
      */
     public static function timeoutNotBelowRetryAfter(
-        int $timeout,
-        int $retryAfter,
+        Duration $timeout,
+        Duration $retryAfter,
         string $queue,
         string $retryAfterKey,
     ): self {
         return new self(
-            message: "The queue worker timeout ({$timeout}s) must be shorter than $retryAfterKey ({$retryAfter}s)"
+            message: 'The queue worker timeout (' . Durations::describe($timeout) . ') must be shorter than '
+                . "$retryAfterKey (" . Durations::describe($retryAfter) . ')'
                 . " on queue '$queue'.",
             context: 'A job still running when retry_after expires is reclaimed and handed to another worker,'
                 . ' so it would run twice at once.',
@@ -77,17 +80,18 @@ class QueueException extends MarkoException
      */
     public static function jobTimeoutNotBelowRetryAfter(
         string $jobClass,
-        int $timeout,
-        int $retryAfter,
+        int $timeoutSeconds,
+        Duration $retryAfter,
         string $queue,
         string $retryAfterKey,
     ): self {
         return new self(
-            message: "Job '$jobClass' has a {$timeout}s timeout, which is not below $retryAfterKey"
-                . " ({$retryAfter}s) on queue '$queue', so the worker failed it without running it.",
+            message: "Job '$jobClass' has a $timeoutSeconds-second timeout, which is not below $retryAfterKey"
+                . ' (' . Durations::describe($retryAfter) . ')'
+                . " on queue '$queue', so the worker failed it without running it.",
             context: 'A job still running when retry_after expires is reclaimed and handed to another worker,'
                 . ' so it would run twice at once.',
-            suggestion: "Raise $retryAfterKey above $timeout seconds (leave a few seconds of margin)"
+            suggestion: "Raise $retryAfterKey above $timeoutSeconds seconds (leave a few seconds of margin)"
                 . self::perQueueHint($queue, $retryAfterKey)
                 . ", or lower the job's \$timeout, then queue:retry the job.",
         );
@@ -157,34 +161,50 @@ class QueueException extends MarkoException
 
     public static function invalidReleaseDelay(
         string $jobClass,
-        int $delaySeconds,
+        Duration $delay,
+    ): self {
+        $described = Durations::describe($delay);
+
+        return new self(
+            message: "Invalid release delay for job $jobClass.",
+            context: "release() was called with $described; the delay cannot be negative.",
+            suggestion: 'Call release() without a delay for an immediate retry, or pass a positive Duration.',
+        );
+    }
+
+    public static function invalidStoredReleaseDelay(
+        string $jobClass,
+        string $reason,
     ): self {
         return new self(
             message: "Invalid release delay for job $jobClass.",
-            context: "release() was called with $delaySeconds seconds; the delay cannot be negative.",
-            suggestion: 'Pass 0 to release the job for an immediate retry, or a positive number of seconds.',
+            context: $reason,
+            suggestion: 'A job asks to be released with release(), which stores a non-negative number of seconds;'
+                . ' check the stored job payload.',
         );
     }
 
     public static function invalidRetryDelay(
-        int $delaySeconds,
+        Duration $delay,
     ): self {
+        $described = Durations::describe($delay);
+
         return new self(
             message: 'Invalid retry delay.',
-            context: "A job cannot be released after $delaySeconds seconds; the delay cannot be negative.",
-            suggestion: 'Release with 0 for an immediate retry, or a positive number of seconds.',
+            context: "A job cannot be released after $described; the delay cannot be negative.",
+            suggestion: 'Release with a zero Duration for an immediate retry, or a positive Duration.',
         );
     }
 
     public static function invalidUniqueFor(
         string $jobClass,
-        int $seconds,
+        Duration $lifetime,
     ): self {
         return new self(
             message: "Invalid uniqueFor() for unique job $jobClass.",
-            context: "uniqueFor() returned $seconds; the unique-job lock must expire after at least 1 second,"
-                . ' or a crashed job would block every later push of it forever.',
-            suggestion: 'Return the most seconds the job may stay queued and running, e.g. 3600 for one hour.',
+            context: 'uniqueFor() returned ' . Durations::describe($lifetime) . '; the unique-job lock must expire'
+                . ' after more than zero, or a crashed job would block every later push of it forever.',
+            suggestion: 'Return the longest the job may stay queued and running, e.g. Duration::fromHours(1).',
         );
     }
 

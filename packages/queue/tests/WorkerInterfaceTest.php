@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Queue\WorkerInterface;
 use Marko\Queue\WorkerOptions;
 use Marko\Queue\WorkerStopReason;
+use Time\Duration;
 
 describe('WorkerInterface', function () {
     test('defines work method', function () {
@@ -25,7 +26,8 @@ describe('WorkerInterface', function () {
             ->and($parameters[1]->getName())->toBe('once')
             ->and($parameters[1]->getType()?->getName())->toBe('bool')
             ->and($parameters[2]->getName())->toBe('sleep')
-            ->and($parameters[2]->getType()?->getName())->toBe('int')
+            ->and($parameters[2]->getType()?->getName())->toBe(Duration::class)
+            ->and($parameters[2]->allowsNull())->toBeTrue()
             ->and($parameters[3]->getName())->toBe('options')
             ->and($parameters[3]->getType()?->getName())->toBe(WorkerOptions::class)
             ->and($parameters[3]->isDefaultValueAvailable())->toBeTrue();

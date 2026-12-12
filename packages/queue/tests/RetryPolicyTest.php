@@ -12,6 +12,7 @@ use Marko\Queue\RetryDecision;
 use Marko\Queue\RetryPolicy;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 class RetryPolicyTestJob extends Job
 {
@@ -29,6 +30,18 @@ class RetryPolicyTestJob extends Job
     }
 
     public function handle(): void {}
+}
+
+/**
+ * A job whose stored releaseDelay is $delay, as an old or hand-edited payload would hold it.
+ */
+function storedReleaseDelayJob(
+    int $delay,
+): Job {
+    $job = new RetryPolicyTestJob();
+    new ReflectionProperty(Job::class, 'releaseDelay')->setValue($job, $delay);
+
+    return $job;
 }
 
 /**
@@ -64,6 +77,101 @@ function attemptRetryPolicyJob(
 }
 
 describe('RetryPolicy', function (): void {
+    it('releases a failed job after the job\'s own backoff as a Duration', function (): void {
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, failing: true);
+
+        $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
+
+        expect($decision->delay)->toEqual(Duration::fromSeconds(15));
+    });
+
+    it(
+        'picks the backoff for the attempt from a job\'s list and repeats the last one, as a Duration',
+        function (): void {
+            $policy = createRetryPolicy();
+            $backoffs = array_map(
+                fn (int $attempts): Duration => $policy->backoffFor(
+                    attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: [5, 30, 120]), $attempts),
+                ),
+                [1, 2, 3, 4, 7],
+            );
+
+            expect($backoffs)->toEqual(array_map(Duration::fromSeconds(...), [5, 30, 120, 120, 120]));
+        },
+    );
+
+    it('backs off by the queue.backoff seconds as a Duration when the job sets none', function (): void {
+        $fixed = createRetryPolicy(values: ['queue.backoff' => 15]);
+        $list = createRetryPolicy(values: ['queue.backoff' => [10, 60]]);
+
+        expect($fixed->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 2)))
+            ->toEqual(Duration::fromSeconds(15))
+            ->and($list->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 1)))
+            ->toEqual(Duration::fromSeconds(10))
+            ->and($list->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 3)))
+            ->toEqual(Duration::fromSeconds(60));
+    });
+
+    it('backs off exponentially as a Duration when no backoff is set', function (): void {
+        $policy = createRetryPolicy();
+        $backoffs = array_map(
+            fn (int $attempts): Duration => $policy->backoffFor(
+                attemptRetryPolicyJob(new RetryPolicyTestJob(), $attempts),
+            ),
+            [1, 2, 3, 6],
+        );
+
+        expect($backoffs)->toEqual(array_map(Duration::fromSeconds(...), [20, 40, 80, 640]));
+    });
+
+    it('stops growing the exponential backoff instead of overflowing for a job with many attempts', function (): void {
+        $policy = createRetryPolicy();
+        $backoffs = array_map(
+            fn (int $attempts): Duration => $policy->backoffFor(
+                attemptRetryPolicyJob(new RetryPolicyTestJob(), $attempts),
+            ),
+            [24, 25, 64, 5000],
+        );
+
+        expect($backoffs)->toEqual(array_fill(0, 4, Duration::fromSeconds(2 ** 24 * 10)));
+    });
+
+    it(
+        'fails the job with an invalid backoff error when its backoff is beyond the representable range',
+        function (): void {
+            $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: PHP_INT_MAX), 1, failing: true);
+            $configJob = attemptRetryPolicyJob(new RetryPolicyTestJob(), 1, failing: true);
+
+            $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
+            $configDecision = createRetryPolicy(values: ['queue.backoff' => [PHP_INT_MAX]])
+                ->decide($configJob, new RuntimeException('boom'));
+
+            expect($decision->shouldRelease())->toBeFalse()
+                ->and($decision->failure)->toBeInstanceOf(QueueException::class)
+                ->and($decision->failure?->getMessage())->toContain('Invalid queue backoff in job ')
+                ->and($configDecision->failure)->toBeInstanceOf(QueueException::class)
+                ->and($configDecision->failure?->getMessage())->toContain(
+                    'Invalid queue backoff in config queue.backoff',
+                );
+        },
+    );
+
+    it(
+        'fails the job with a QueueException when its stored release delay is out of range',
+        function (int $delay): void {
+            $job = attemptRetryPolicyJob(storedReleaseDelayJob($delay), 1);
+
+            $decision = createRetryPolicy()->decide($job);
+
+            expect($decision->shouldRelease())->toBeFalse()
+                ->and($decision->failure)->toBeInstanceOf(QueueException::class)
+                ->and($decision->failure?->getMessage())->toContain('Invalid release delay');
+        },
+    )->with([
+        'beyond the range' => [PHP_INT_MAX],
+        'negative' => [-1],
+    ]);
+
     it('releases a job with attempts left after its backoff', function (): void {
         $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, failing: true);
 
@@ -71,18 +179,18 @@ describe('RetryPolicy', function (): void {
 
         expect($decision)->toBeInstanceOf(RetryDecision::class)
             ->and($decision->shouldRelease())->toBeTrue()
-            ->and($decision->delay)->toBe(15)
+            ->and($decision->delay)->toEqual(Duration::fromSeconds(15))
             ->and($decision->failure)->toBeNull();
     });
 
     it('releases a self-released job after the delay it asked for, not its backoff', function (): void {
         $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1);
-        $job->release(42);
+        $job->release(Duration::fromSeconds(42));
 
         $decision = createRetryPolicy()->decide($job);
 
         expect($decision->shouldRelease())->toBeTrue()
-            ->and($decision->delay)->toBe(42);
+            ->and($decision->delay)->toEqual(Duration::fromSeconds(42));
     });
 
     it('fails a job once its attempts reach maxAttempts', function (): void {
@@ -109,12 +217,12 @@ describe('RetryPolicy', function (): void {
         $clock = new FakeClock('2026-10-31 12:00:00');
         $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxAttempts: 3), 500);
         $job->setRetryDeadline(new DateTimeImmutable('2026-10-31 18:00:00'));
-        $job->release(30);
+        $job->release(Duration::fromSeconds(30));
 
         $decision = createRetryPolicy($clock)->decide($job);
 
         expect($decision->shouldRelease())->toBeTrue()
-            ->and($decision->delay)->toBe(30)
+            ->and($decision->delay)->toEqual(Duration::fromSeconds(30))
             ->and(createRetryPolicy($clock)->limitReached($job))->toBeNull();
     });
 
@@ -122,7 +230,7 @@ describe('RetryPolicy', function (): void {
         $clock = new FakeClock('2026-10-31 12:00:00');
         $job = attemptRetryPolicyJob(new RetryPolicyTestJob(), 1);
         $job->setRetryDeadline(new DateTimeImmutable('2026-10-31 18:00:00'));
-        $job->release(30);
+        $job->release(Duration::fromSeconds(30));
         $policy = createRetryPolicy($clock);
 
         expect($policy->decide($job)->shouldRelease())->toBeTrue();
@@ -197,12 +305,15 @@ describe('RetryPolicy', function (): void {
         function (): void {
             $policy = createRetryPolicy(values: ['queue.backoff' => [5, 10]]);
 
-            expect($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 7), 1)))->toBe(7)
-                ->and($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: [1, 2, 3]), 2)))->toBe(
-                    2,
-                )
-                ->and($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 3)))->toBe(10)
-                ->and(createRetryPolicy()->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 2)))->toBe(40);
+            expect($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 7), 1)))->toEqual(
+                Duration::fromSeconds(7),
+            )
+                ->and($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: [1, 2, 3]), 2)))
+                ->toEqual(Duration::fromSeconds(2))
+                ->and($policy->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 3)))
+                ->toEqual(Duration::fromSeconds(10))
+                ->and(createRetryPolicy()->backoffFor(attemptRetryPolicyJob(new RetryPolicyTestJob(), 2)))
+                ->toEqual(Duration::fromSeconds(40));
         },
     );
 });
@@ -236,7 +347,12 @@ describe('RetryPolicy at reservation', function (): void {
 });
 
 describe('RetryDecision', function (): void {
+    it('rejects a negative retry decision Duration with QueueException', function (): void {
+        expect(fn () => RetryDecision::release(Duration::fromSeconds(5)->negate()))
+            ->toThrow(QueueException::class, 'Invalid retry delay');
+    });
+
     it('rejects a negative release delay', function (): void {
-        RetryDecision::release(-1);
+        RetryDecision::release(Duration::fromSeconds(1)->negate());
     })->throws(QueueException::class);
 });

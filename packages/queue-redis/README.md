@@ -12,6 +12,7 @@ composer require marko/queue-redis
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 public function __construct(
     private readonly QueueInterface $queue,
@@ -22,7 +23,7 @@ public function enqueue(): void
     $this->queue->push(new ProcessOrder($orderId));
 
     // Delay by 5 minutes
-    $this->queue->later(300, new SendFollowUp($orderId));
+    $this->queue->later(Duration::fromMinutes(5), new SendFollowUp($orderId));
 }
 ```
 

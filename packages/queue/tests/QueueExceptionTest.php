@@ -6,6 +6,7 @@ use Marko\Queue\Exceptions\JobFailedException;
 use Marko\Queue\Exceptions\JobTimedOutException;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
+use Time\Duration;
 
 describe('QueueException', function (): void {
     it('QueueException::noDriverInstalled() method is removed', function (): void {
@@ -19,6 +20,20 @@ describe('QueueException', function (): void {
             ->and($exception->getMessage())->toContain('queue.php')
             ->and($exception->getContext())->toContain('/path/to/config/queue.php')
             ->and($exception->getSuggestion())->toContain('config');
+    });
+
+    it('names both spans in seconds when the worker timeout is not below retry_after', function (): void {
+        $exception = QueueException::timeoutNotBelowRetryAfter(
+            Duration::fromSeconds(90),
+            Duration::fromSeconds(60),
+            'mail',
+            'queue.queues.mail.retry_after',
+        );
+
+        expect($exception->getMessage())->toBe(
+            'The queue worker timeout (90 seconds) must be shorter than queue.queues.mail.retry_after (60 seconds)'
+            . " on queue 'mail'.",
+        );
     });
 });
 

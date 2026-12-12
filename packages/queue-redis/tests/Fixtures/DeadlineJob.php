@@ -7,6 +7,7 @@ namespace Marko\Queue\Redis\Tests\Fixtures;
 use DateTimeImmutable;
 use Marko\Queue\Job;
 use Marko\Queue\RetryUntilInterface;
+use Time\Duration;
 
 /**
  * Releases itself on every attempt until its retry deadline, like a job polling an external API.
@@ -27,6 +28,6 @@ class DeadlineJob extends Job implements RetryUntilInterface
     public function handle(): void
     {
         self::$handled++;
-        $this->release(60);
+        $this->release(Duration::fromSeconds(60));
     }
 }

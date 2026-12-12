@@ -58,6 +58,7 @@ Use `QueueInterface` as usual --- the database driver handles persistence:
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 public function __construct(
     private readonly QueueInterface $queue,
@@ -69,11 +70,13 @@ public function enqueue(): void
 
     // Delay by 5 minutes
     $this->queue->later(
-        300,
+        Duration::fromMinutes(5),
         new SendFollowUp($orderId),
     );
 }
 ```
+
+Delays are a `Duration`. A zero `Duration` means no delay and a negative one throws. The database stores whole seconds, so a fraction of a second rounds up.
 
 Process jobs with the worker:
 
@@ -113,6 +116,7 @@ use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Queue\Database\DatabaseQueue;
 use Marko\Queue\RetryPolicy;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 it('holds a delayed job until it is due', function (): void {
     $clock = new FakeClock('2026-10-05 12:00:00');
@@ -125,7 +129,7 @@ it('holds a delayed job until it is due', function (): void {
         DatabaseTimezoneConfig::fromName('UTC'),
         new RetryPolicy($queueConfig, $clock),
     );
-    $queue->later(60, new SendReport());
+    $queue->later(Duration::fromSeconds(60), new SendReport());
 
     $clock->travel('+59 seconds');
     expect($queue->pop())->toBeNull();
@@ -197,8 +201,8 @@ Implements `QueueInterface`. The constructor accepts:
 - a `RetryPolicy`, which decides at pop time whether a reclaimed job has reached its retry deadline or used its attempts (the default `maxAttempts` comes from `queue.max_attempts`)
 - an optional table name (`jobs`)
 - an optional default queue name
-- an optional `retryAfter` timeout in seconds
-- an optional `queueRetryAfters` map of queue name to seconds, which overrides `retryAfter` for those queues
+- an optional `retryAfter` timeout as a `Duration` (default 90 seconds)
+- an optional `queueRetryAfters` map of queue name to `Duration`, which overrides `retryAfter` for those queues
 - an optional `JobIdGenerator`, which gives each pushed job its id (see [`marko/queue`](/docs/packages/queue/#jobidgenerator))
 
 The container autowires the bound clock, `DatabaseTimezoneConfig`, `RetryPolicy` and `JobIdGenerator`, and the module's `arguments` entry sets the default queue, `retryAfter` and `queueRetryAfters` from `queue.queue`, `queue.retry_after` and `QueueConfig::queueRetryAfters()` (the queues in `queue.queues` that set a `retry_after`).
@@ -208,12 +212,12 @@ The container autowires the bound clock, `DatabaseTimezoneConfig`, `RetryPolicy`
 | Method | Description |
 |---|---|
 | `push(JobInterface $job, ?string $queue = null): PushResult` | Insert a job for immediate processing. Returns a pushed `PushResult` with the job ID. |
-| `later(int $delay, JobInterface $job, ?string $queue = null): PushResult` | Insert a job with a delay in seconds. Returns a pushed `PushResult` with the job ID. |
+| `later(Duration $delay, JobInterface $job, ?string $queue = null): PushResult` | Insert a job with a delay. A fraction of a second rounds up to a whole second; a negative delay throws. Returns a pushed `PushResult` with the job ID. |
 | `pop(?string $queue = null, bool $block = false): ?JobInterface` | Retrieve and reserve the next available job, or `null` if empty. Increments the `attempts` column, syncs the job's attempt count with earlier unreleased reservations, and fails crash-exhausted jobs through the failed-job handler. Runs in a transaction (a savepoint inside a caller's transaction). Throws `LockException` on a connection without transactions. Never blocks: `$block` is ignored. |
 | `size(?string $queue = null): int` | Count pending (unreserved, available) jobs. |
 | `clear(?string $queue = null): int` | Delete all jobs in a queue. Returns the number of deleted rows. |
 | `delete(string $jobId): bool` | Delete a specific job by ID. |
-| `release(JobInterface $job, int $delay = 0): bool` | Release a reserved job back to the queue with an optional delay. Stores the given job (attempts, exceptions, retry deadline) as the new payload and its attempts in the `attempts` column. Returns `false` when no row has the job's ID. |
+| `release(JobInterface $job, ?Duration $delay = null): bool` | Release a reserved job back to the queue with an optional delay (null or zero means none; a negative delay throws). Stores the given job (attempts, exceptions, retry deadline) as the new payload and its attempts in the `attempts` column. Returns `false` when no row has the job's ID. |
 
 ### DatabaseFailedJobRepository
 

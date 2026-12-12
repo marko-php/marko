@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Marko\Queue\Redis;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Redis\Exceptions\RedisQueueException;
+use Time\Duration;
 
 /**
  * The queue-redis.* config. The reservation timeout is not here: the driver uses the queue's
@@ -34,11 +37,11 @@ readonly class RedisQueueConfig
     }
 
     /**
-     * Seconds a blocking pop waits for a job to arrive; 0 turns blocking pops off.
+     * How long a blocking pop waits for a job to arrive; zero turns blocking pops off. The config value is in seconds.
      *
-     * @throws RedisQueueException When the value is negative
+     * @throws InvalidDurationException|RedisQueueException
      */
-    public function blockFor(): int
+    public function blockFor(): Duration
     {
         $blockFor = $this->config->getInt('queue-redis.block_for');
 
@@ -46,6 +49,6 @@ readonly class RedisQueueConfig
             throw RedisQueueException::invalidBlockFor($blockFor);
         }
 
-        return $blockFor;
+        return Durations::ofSeconds($blockFor, 'queue-redis.block_for');
     }
 }

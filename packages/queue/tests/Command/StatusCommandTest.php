@@ -14,6 +14,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /**
  * Helper to capture command output for StatusCommand tests.
@@ -76,7 +77,7 @@ function createStatusQueue(
         }
 
         public function later(
-            int $delay,
+            Duration $delay,
             JobInterface $job,
             ?string $queue = null,
         ): PushResult {
@@ -110,7 +111,7 @@ function createStatusQueue(
 
         public function release(
             JobInterface $job,
-            int $delay = 0,
+            ?Duration $delay = null,
         ): bool {
             return false;
         }

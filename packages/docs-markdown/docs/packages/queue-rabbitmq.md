@@ -93,6 +93,7 @@ Use `QueueInterface` as usual --- the RabbitMQ driver handles persistent message
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 readonly class OrderProcessor
 {
@@ -106,12 +107,14 @@ readonly class OrderProcessor
 
         // Delay by 30 seconds using dead-letter exchange
         $this->queue->later(
-            30,
+            Duration::fromSeconds(30),
             new SendReceipt($orderId),
         );
     }
 }
 ```
+
+Delays are a `Duration`. RabbitMQ keeps milliseconds, so unlike the database and Redis drivers it does not round up to whole seconds. A zero `Duration` means no delay and a negative one throws.
 
 ## API Reference
 
@@ -122,12 +125,12 @@ Job ids come from the injected [`JobIdGenerator`](/docs/packages/queue/#jobidgen
 | Method | Description |
 |---|---|
 | `push(JobInterface $job, ?string $queue = null): PushResult` | Publish a job as a persistent AMQP message, returning a pushed `PushResult` with the job ID |
-| `later(int $delay, JobInterface $job, ?string $queue = null): PushResult` | Publish a delayed job via a dead-letter exchange --- `$delay` is in seconds |
+| `later(Duration $delay, JobInterface $job, ?string $queue = null): PushResult` | Publish a delayed job via a dead-letter exchange --- `$delay` is kept in milliseconds |
 | `pop(?string $queue = null, bool $block = false): ?JobInterface` | Consume the next valid message from the queue, or `null` if empty (never blocks; `$block` is ignored) --- rejects messages it can't decode (see [Malformed Messages](#malformed-messages)) |
 | `size(?string $queue = null): int` | Return the number of messages in the queue |
 | `clear(?string $queue = null): int` | Purge all messages from the queue, returning the count removed |
 | `delete(string $jobId): bool` | Acknowledge a consumed message by job ID |
-| `release(JobInterface $job, int $delay = 0): bool` | Republish the given job with its current state (attempts, exceptions, retry deadline), optionally delayed via dead-letter exchange, wait for the broker to confirm it, then acknowledge the original message. Returns `false` when the job was not popped by this queue |
+| `release(JobInterface $job, ?Duration $delay = null): bool` | Republish the given job with its current state (attempts, exceptions, retry deadline), optionally delayed via dead-letter exchange, wait for the broker to confirm it, then acknowledge the original message. Returns `false` when the job was not popped by this queue |
 
 #### Malformed Messages
 

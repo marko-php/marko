@@ -12,6 +12,7 @@ composer require marko/queue-rabbitmq
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 public function __construct(
     private readonly QueueInterface $queue,
@@ -22,7 +23,7 @@ public function dispatch(): void
     $this->queue->push(new ProcessPayment($orderId));
 
     // Delay by 30 seconds using dead-letter exchange
-    $this->queue->later(30, new SendReceipt($orderId));
+    $this->queue->later(Duration::fromSeconds(30), new SendReceipt($orderId));
 }
 ```
 

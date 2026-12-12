@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use DateTimeImmutable;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\QueueException;
+use Time\Duration;
 
 abstract class Job implements JobInterface
 {
@@ -75,16 +78,18 @@ abstract class Job implements JobInterface
     /**
      * Record a release request. Nothing is thrown: the worker acts on the request after handle() returns.
      *
-     * @throws QueueException When the delay is negative
+     * The delay is stored as whole seconds, rounded up, because a job's own state stays an integer.
+     *
+     * @throws QueueException|InvalidDurationException
      */
     public function release(
-        int $delaySeconds = 0,
+        ?Duration $delay = null,
     ): void {
-        if ($delaySeconds < 0) {
-            throw QueueException::invalidReleaseDelay(static::class, $delaySeconds);
+        if ($delay?->negative) {
+            throw QueueException::invalidReleaseDelay(static::class, $delay);
         }
 
-        $this->releaseDelay = $delaySeconds;
+        $this->releaseDelay = $delay === null ? 0 : Durations::toSeconds($delay);
     }
 
     public function clearRelease(): void

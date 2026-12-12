@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Time\Durations;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\JobTimedOutException;
@@ -12,11 +15,15 @@ use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
 use Psr\Clock\ClockInterface;
 use Throwable;
+use Time\Duration;
 
 class Worker implements WorkerInterface
 {
     /** Exit status of a worker process that ended because a job exceeded its timeout. */
     public const int EXIT_TIMED_OUT = 1;
+
+    /** Seconds the worker pauses once every queue is empty, when work() gets no sleep. */
+    public const int DEFAULT_SLEEP_SECONDS = 3;
 
     private bool $running = false;
 
@@ -54,7 +61,7 @@ class Worker implements WorkerInterface
     public function work(
         ?array $queues = null,
         bool $once = false,
-        int $sleep = 3,
+        ?Duration $sleep = null,
         WorkerOptions $options = new WorkerOptions(),
     ): WorkerStopReason {
         $queueNames = $this->resolveQueueNames($queues);
@@ -93,7 +100,7 @@ class Worker implements WorkerInterface
                         return $this->stopWith(WorkerStopReason::Once);
                     }
 
-                    $this->pause($sleep);
+                    $this->pause($sleep ?? Duration::fromSeconds(self::DEFAULT_SLEEP_SECONDS));
                 } else {
                     $this->process($job, $queue ?? $this->config->queue(), $options->timeout);
                     $jobsProcessed++;
@@ -147,21 +154,29 @@ class Worker implements WorkerInterface
     private function process(
         JobInterface $job,
         string $queue,
-        int $workerTimeout,
+        ?Duration $workerTimeout,
     ): void {
         $this->timedOut = false;
         $error = null;
-        $timeout = $job->timeout ?? $workerTimeout;
+        $timeout = $workerTimeout;
 
-        if (
-            $job->timeout !== null
-            && $job->timeout > 0
-            && !$this->guardJobTimeout($job, $job->timeout, $queue)
-        ) {
-            return;
+        if ($job->timeout !== null) {
+            $timeout = null;
+
+            if ($job->timeout > 0) {
+                if (!$this->guardJobTimeout($job, $job->timeout, $queue)) {
+                    return;
+                }
+
+                $timeout = Durations::ofSeconds($job->timeout, "timeout of job $job->id");
+            }
         }
 
-        if ($timeout > 0) {
+        if ($timeout == Duration::fromSeconds(0)) {
+            $timeout = null;
+        }
+
+        if ($timeout !== null) {
             $this->processControl->startTimer(
                 $timeout,
                 fn () => $this->handleTimeout($job, $queue, $timeout),
@@ -173,7 +188,7 @@ class Worker implements WorkerInterface
         } catch (Throwable $e) {
             $error = $e;
         } finally {
-            if ($timeout > 0) {
+            if ($timeout !== null) {
                 $this->processControl->cancelTimer();
             }
         }
@@ -210,11 +225,13 @@ class Worker implements WorkerInterface
      *
      * A FailedJobNotStoredException is logged at critical level rather than thrown: an exception thrown
      * from the signal handler would surface inside the interrupted job. The process exits either way.
+     *
+     * @throws InvalidDurationException
      */
     private function handleTimeout(
         JobInterface $job,
         string $queue,
-        int $timeout,
+        Duration $timeout,
     ): void {
         $this->timedOut = true;
         $this->running = false;
@@ -225,7 +242,7 @@ class Worker implements WorkerInterface
 
         // A timed-out attempt ended in an exception, so it counts toward maxExceptions like one that threw
         $job->incrementExceptions();
-        $exception = JobTimedOutException::exceeded($job::class, $timeout);
+        $exception = JobTimedOutException::exceeded($job::class, Durations::toSeconds($timeout));
 
         try {
             $this->handleFailedJob($job, $exception, $queue);
@@ -256,7 +273,7 @@ class Worker implements WorkerInterface
      * once, so it is failed for good with an error that says to raise retry_after. A timeout that cannot
      * be enforced because ext-pcntl is missing is logged as a warning, and the job runs unprotected.
      *
-     * @throws SerializationException
+     * @throws QueueException|SerializationException|ConfigNotFoundException|InvalidDurationException
      */
     private function guardJobTimeout(
         JobInterface $job,
@@ -265,7 +282,7 @@ class Worker implements WorkerInterface
     ): bool {
         $retryAfter = $this->config->retryAfter($queue);
 
-        if ($timeout >= $retryAfter) {
+        if ($timeout >= Durations::toSeconds($retryAfter)) {
             $this->failJob(
                 $job,
                 QueueException::jobTimeoutNotBelowRetryAfter(
@@ -330,11 +347,13 @@ class Worker implements WorkerInterface
 
     /**
      * Wait before polling again once every queue is empty.
+     *
+     * @throws InvalidDurationException
      */
     protected function pause(
-        int $seconds,
+        Duration $duration,
     ): void {
-        sleep($seconds);
+        sleep(Durations::toSeconds($duration));
     }
 
     /**
@@ -502,7 +521,7 @@ class Worker implements WorkerInterface
             return;
         }
 
-        $this->queue->release($job, (int) $decision->delay);
+        $this->queue->release($job, $decision->delay);
     }
 
     /**
@@ -525,7 +544,7 @@ class Worker implements WorkerInterface
             return;
         }
 
-        $this->queue->release($job, (int) $decision->delay);
+        $this->queue->release($job, $decision->delay);
     }
 
     /**

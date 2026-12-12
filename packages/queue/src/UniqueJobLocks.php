@@ -45,13 +45,16 @@ class UniqueJobLocks
     public function acquire(
         UniqueJobInterface $job,
     ): bool {
-        $seconds = $job->uniqueFor();
+        $lifetime = $job->uniqueFor();
 
-        if ($seconds <= 0) {
-            throw QueueException::invalidUniqueFor($job::class, $seconds);
+        if (
+            $lifetime->negative
+            || $lifetime == Duration::fromSeconds(0)
+        ) {
+            throw QueueException::invalidUniqueFor($job::class, $lifetime);
         }
 
-        $lock = $this->lockFactory($job)->create($this->lockName($job), Duration::fromSeconds($seconds));
+        $lock = $this->lockFactory($job)->create($this->lockName($job), $lifetime);
 
         if (!$lock->acquire()) {
             return false;

@@ -10,6 +10,7 @@ use Marko\Queue\Command\QueueClearCommand;
 use Marko\Queue\JobInterface;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 /**
  * Create a stub Queue for testing.
@@ -35,7 +36,7 @@ function createQueueStub(
         }
 
         public function later(
-            int $delay,
+            Duration $delay,
             JobInterface $job,
             ?string $queue = null,
         ): PushResult {
@@ -72,7 +73,7 @@ function createQueueStub(
 
         public function release(
             JobInterface $job,
-            int $delay = 0,
+            ?Duration $delay = null,
         ): bool {
             return true;
         }

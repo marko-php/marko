@@ -27,6 +27,7 @@ use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use RuntimeException;
+use Time\Duration;
 
 describe('DispatchWebhookJob retry', function (): void {
     it('retries failed deliveries with exponential backoff', function (): void {
@@ -180,7 +181,7 @@ describe('DispatchWebhookJob retry', function (): void {
 
         // Should have re-queued with delay
         expect($fakeQueue->pushed)->toHaveCount(1)
-            ->and($fakeQueue->pushed[0]['delay'])->toBe(120)
+            ->and($fakeQueue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(120))
             ->and($fakeQueue->pushed[0]['job'])->toBeInstanceOf(DispatchWebhookJob::class);
 
         // Failure should have been recorded

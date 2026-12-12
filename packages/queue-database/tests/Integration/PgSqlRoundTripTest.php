@@ -33,6 +33,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /*
  * These tests run against a real PostgreSQL server. They are skipped (with the reason)
@@ -196,7 +197,7 @@ describe('database queue on PostgreSQL', function (): void {
             $job->incrementAttempts();
             $job->incrementExceptions();
             $job->setRetryDeadline(new DateTimeImmutable('2026-11-01T06:00:00Z'));
-            $released = $queue->release($job, 0);
+            $released = $queue->release($job, Duration::fromSeconds(0));
 
             /** @var PrivateStateJob $retried */
             $retried = $queue->pop();
@@ -244,7 +245,7 @@ describe('database queue on PostgreSQL', function (): void {
                 ->and($popped->exceptions)->toBe(1);
 
             $popped->incrementAttempts();
-            $queue->release($popped, 7 * 3600);
+            $queue->release($popped, Duration::fromSeconds(7 * 3600));
             $clock->travel('+7 hours');
 
             expect($queue->pop())->toBeNull()
@@ -413,7 +414,7 @@ describe('database queue timestamps on PostgreSQL with a non-UTC PHP default tim
         }
 
         $id = pgsqlQueue($connection, pgsqlZonedClock('2026-03-14T16:00:00Z', 'America/New_York'))
-            ->later(3600, new PrivateStateJob('secret', 'shared'))->id;
+            ->later(Duration::fromSeconds(3600), new PrivateStateJob('secret', 'shared'))->id;
 
         $early = pgsqlQueue($connection, pgsqlZonedClock('2026-03-14T16:59:59Z', 'UTC'))->pop();
         $due = pgsqlQueue($connection, pgsqlZonedClock('2026-03-14T17:00:00Z', 'UTC'))->pop();

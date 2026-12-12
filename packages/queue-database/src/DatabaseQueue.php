@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Queue\Database;
 
 use DateTimeImmutable;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
@@ -22,6 +24,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use Time\Duration;
 
 /**
  * Database-backed queue.
@@ -72,9 +75,11 @@ use Random\RandomException;
  */
 readonly class DatabaseQueue implements QueueInterface
 {
+    private const int DEFAULT_RETRY_AFTER_SECONDS = 90;
+
     /**
-     * @param int $retryAfter Seconds before a reservation that was neither deleted nor released is reclaimed
-     * @param array<string, int> $queueRetryAfters Per-queue overrides of $retryAfter, keyed by queue name
+     * @param ?Duration $retryAfter Time before a reservation that was neither deleted nor released is reclaimed (null: 90 seconds)
+     * @param array<string, Duration> $queueRetryAfters Per-queue overrides of $retryAfter, keyed by queue name
      */
     public function __construct(
         private ConnectionInterface $connection,
@@ -86,26 +91,26 @@ readonly class DatabaseQueue implements QueueInterface
         private RetryPolicy $retryPolicy,
         private string $table = 'jobs',
         private string $defaultQueue = 'default',
-        private int $retryAfter = 90,
+        private ?Duration $retryAfter = null,
         private JobIdGenerator $jobIdGenerator = new JobIdGenerator(),
         private array $queueRetryAfters = [],
     ) {}
 
     /**
-     * @throws RandomException|SerializationException
+     * @throws InvalidDurationException|QueueException|RandomException|SerializationException
      */
     public function push(
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
-        return PushResult::pushed($this->insertJob($job, $queue, 0));
+        return PushResult::pushed($this->insertJob($job, $queue, Duration::fromSeconds(0)));
     }
 
     /**
-     * @throws RandomException|SerializationException
+     * @throws InvalidDurationException|QueueException|RandomException|SerializationException
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -113,18 +118,18 @@ readonly class DatabaseQueue implements QueueInterface
     }
 
     /**
-     * @throws RandomException|SerializationException
+     * @throws InvalidDurationException|RandomException|SerializationException
      */
     private function insertJob(
         JobInterface $job,
         ?string $queue,
-        int $delay,
+        Duration $delay,
     ): string {
         $id = $this->jobIdGenerator->generate();
         $job->setId($id);
 
         $now = $this->clock->now();
-        $availableAt = $this->secondsAfter($now, $delay);
+        $availableAt = $this->availableAfter($now, $delay);
 
         $this->connection->execute(
             "INSERT INTO {$this->table()} (id, queue, payload, attempts, reserved_at, available_at, created_at) VALUES (:id, :queue, :payload, :attempts, :reserved_at, :available_at, :created_at)",
@@ -143,16 +148,16 @@ readonly class DatabaseQueue implements QueueInterface
     }
 
     /**
-     * The instant the given number of elapsed seconds after (or, when negative, before) $instant.
+     * The instant a job with the given delay becomes available. The column holds whole seconds, so a fractional
+     * delay rounds up: a job never becomes available before its delay has passed.
      *
-     * Works on the Unix timestamp, not the wall clock: modify('-90 seconds') on a DST
-     * zone's wall time across a fall-back transition lands an hour off.
+     * @throws InvalidDurationException
      */
-    private function secondsAfter(
-        DateTimeImmutable $instant,
-        int $seconds,
+    private function availableAfter(
+        DateTimeImmutable $now,
+        Duration $delay,
     ): DateTimeImmutable {
-        return $instant->setTimestamp($instant->getTimestamp() + $seconds);
+        return Durations::after($now, Durations::ofSeconds(Durations::toSeconds($delay), 'delay'));
     }
 
     /**
@@ -165,7 +170,7 @@ readonly class DatabaseQueue implements QueueInterface
     }
 
     /**
-     * @throws FailedJobNotStoredException|LockException|SerializationException
+     * @throws FailedJobNotStoredException|InvalidDurationException|LockException|SerializationException
      */
     public function pop(
         ?string $queue = null,
@@ -205,7 +210,7 @@ readonly class DatabaseQueue implements QueueInterface
     /**
      * Reserve the next available job, or return null when none is available.
      *
-     * @throws LockException|SerializationException
+     * @throws InvalidDurationException|LockException|SerializationException
      */
     private function reserveNext(
         string $queueName,
@@ -215,7 +220,12 @@ readonly class DatabaseQueue implements QueueInterface
         $this->jobEnvelope->wrap('');
 
         $now = $this->clock->now();
-        $reclaimCutoff = $this->secondsAfter($now, -($this->queueRetryAfters[$queueName] ?? $this->retryAfter));
+        $reclaimCutoff = Durations::before(
+            $now,
+            $this->queueRetryAfters[$queueName] ?? $this->retryAfter ?? Duration::fromSeconds(
+                self::DEFAULT_RETRY_AFTER_SECONDS,
+            ),
+        );
 
         $row = $this->queryBuilderFactory->create()
             ->table($this->table)
@@ -347,17 +357,17 @@ readonly class DatabaseQueue implements QueueInterface
      * Release a reserved job back to the queue, storing the given job (attempts, exceptions, retry deadline)
      * in place of the payload it was reserved with.
      *
-     * @throws SerializationException
+     * @throws InvalidDurationException|SerializationException
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         if ($job->id === null) {
             return false;
         }
 
-        $availableAt = $this->secondsAfter($this->clock->now(), $delay);
+        $availableAt = $this->availableAfter($this->clock->now(), $delay ?? Duration::fromSeconds(0));
 
         $affectedRows = $this->connection->execute(
             "UPDATE {$this->table()} SET payload = :payload, attempts = :attempts, reserved_at = :reserved_at, available_at = :available_at WHERE id = :id",

@@ -8,6 +8,8 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\ProcessControlInterface;
 use Marko\Queue\QueueConfig;
@@ -15,6 +17,7 @@ use Marko\Queue\RestartSignalInterface;
 use Marko\Queue\StopCondition\RestartSignalStopCondition;
 use Marko\Queue\WorkerInterface;
 use Marko\Queue\WorkerOptions;
+use Time\Duration;
 
 /** @noinspection PhpUnused */
 #[Command(
@@ -25,8 +28,6 @@ use Marko\Queue\WorkerOptions;
 )]
 class WorkCommand implements CommandInterface
 {
-    private const int DEFAULT_SLEEP = 3;
-
     public function __construct(
         private readonly WorkerInterface $worker,
         private readonly QueueConfig $config,
@@ -40,7 +41,7 @@ class WorkCommand implements CommandInterface
     ): int {
         $once = $input->hasOption('once');
         $queueOption = $input->getOption('queue');
-        $sleep = (int) ($input->getOption('sleep') ?? self::DEFAULT_SLEEP);
+        $sleepOption = $input->getOption('sleep');
         $queues = $queueOption === null ? null : $this->parseQueues($queueOption);
 
         if ($queues === []) {
@@ -52,8 +53,9 @@ class WorkCommand implements CommandInterface
         try {
             // A bad queue.backoff would otherwise surface only when the first job fails, maybe days later
             $this->config->backoff();
+            $sleep = $sleepOption === null ? null : Durations::ofSeconds((int) $sleepOption, '--sleep');
             $options = $this->resolveOptions($input, $queues ?? [$this->config->queue()]);
-        } catch (QueueException $e) {
+        } catch (QueueException|InvalidDurationException $e) {
             $output->writeLine('Error: ' . $e->getMessage());
             $output->writeLine($e->getContext());
             $output->writeLine($e->getSuggestion());
@@ -87,8 +89,8 @@ class WorkCommand implements CommandInterface
      * a short reservation window cannot be paired with a timeout that outlives it.
      *
      * @param list<string> $queues The queues this worker pops from
-     * @throws QueueException When a value is not a non-negative integer, a queue's retry_after is invalid,
-     *     or the timeout is not below the retry_after of one of the queues
+     * @throws QueueException|InvalidDurationException When a value is not a non-negative integer, a duration is out
+     *     of range, a retry_after is invalid, or the timeout is not below the retry_after of one of the queues
      */
     private function resolveOptions(
         Input $input,
@@ -96,10 +98,15 @@ class WorkCommand implements CommandInterface
     ): WorkerOptions {
         $timeout = $input->getOption('timeout');
         $options = new WorkerOptions(
-            timeout: $timeout === null ? $this->config->timeout() : $this->parseLimit('timeout', $timeout),
+            timeout: $timeout === null
+                ? $this->config->timeout()
+                : Durations::ofSeconds($this->parseLimit('timeout', $timeout), '--timeout'),
             memory: $this->parseLimit('memory', $input->getOption('memory') ?? '0'),
             maxJobs: $this->parseLimit('max-jobs', $input->getOption('max-jobs') ?? '0'),
-            maxTime: $this->parseLimit('max-time', $input->getOption('max-time') ?? '0'),
+            maxTime: Durations::ofSeconds(
+                $this->parseLimit('max-time', $input->getOption('max-time') ?? '0'),
+                '--max-time',
+            ),
             stopConditions: [new RestartSignalStopCondition($this->restartSignal)],
         );
 
@@ -108,7 +115,8 @@ class WorkCommand implements CommandInterface
             $retryAfter = $this->config->retryAfter($queue);
 
             if (
-                $options->timeout > 0
+                $options->timeout !== null
+                && $options->timeout > Duration::fromSeconds(0)
                 && $options->timeout >= $retryAfter
             ) {
                 throw QueueException::timeoutNotBelowRetryAfter(

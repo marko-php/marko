@@ -31,6 +31,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 function createIntegrationJobEnvelope(
     string $key = 'test-key-for-integration',
@@ -177,7 +178,7 @@ function createInMemoryQueue(): QueueInterface
         }
 
         public function later(
-            int $delay,
+            Duration $delay,
             JobInterface $job,
             ?string $queue = null,
         ): PushResult {
@@ -187,7 +188,7 @@ function createInMemoryQueue(): QueueInterface
             $this->jobs[$id] = [
                 'job' => $job,
                 'queue' => $queue ?? 'default',
-                'availableAt' => time() + $delay,
+                'availableAt' => time() + $delay->seconds,
             ];
 
             return PushResult::pushed($id);
@@ -263,7 +264,7 @@ function createInMemoryQueue(): QueueInterface
 
         public function release(
             JobInterface $job,
-            int $delay = 0,
+            ?Duration $delay = null,
         ): bool {
             // For released jobs, we need to find them in our storage
             // Since pop removes them, we need a different approach

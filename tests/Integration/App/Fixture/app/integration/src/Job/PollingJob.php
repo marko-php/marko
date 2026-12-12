@@ -33,6 +33,6 @@ class PollingJob extends Job implements RetryUntilInterface
             throw new RuntimeException("PollingJob failed on attempt $this->attempts");
         }
 
-        $this->release(0);
+        $this->release();
     }
 }

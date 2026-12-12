@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Time\Duration;
+
 interface QueueInterface
 {
     /**
@@ -15,10 +17,10 @@ interface QueueInterface
     ): PushResult;
 
     /**
-     * Queue the job to run once the given number of seconds has passed.
+     * Queue the job to run once the given delay has passed.
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult;
@@ -42,13 +44,13 @@ interface QueueInterface
     public function delete(string $jobId): bool;
 
     /**
-     * Put a reserved job back on the queue for another attempt after the given delay.
+     * Put a reserved job back on the queue for another attempt after the given delay. Null or a zero Duration means no delay.
      *
      * The driver stores the job it is given (its attempts, exceptions, retry deadline and other state),
      * not the payload it originally stored. Returns false when the queue holds no reserved job with the job's id.
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool;
 }
