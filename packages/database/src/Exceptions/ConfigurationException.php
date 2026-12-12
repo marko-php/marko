@@ -31,6 +31,24 @@ class ConfigurationException extends MarkoException
         );
     }
 
+    public static function missingWriteConnection(): self
+    {
+        return new self(
+            message: "Database configuration key 'connections.write' is missing or not an array of connection settings",
+            context: 'While reading the write node of a readwrite database configuration',
+            suggestion: "Set 'connections' => ['write' => [...connection settings...], 'read' => [[...]]] in config/database.php",
+        );
+    }
+
+    public static function nestedReadWriteConnection(): self
+    {
+        return new self(
+            message: "Database configuration key 'connections.write' cannot use the 'readwrite' driver itself",
+            context: 'While reading the write node of a readwrite database configuration',
+            suggestion: "Set the driver of the write node to the database driver, such as 'pgsql', 'mysql' or 'sqlite'",
+        );
+    }
+
     public static function invalidIgnoreIndexes(): self
     {
         return new self(
