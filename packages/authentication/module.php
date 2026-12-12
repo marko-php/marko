@@ -27,6 +27,8 @@ use Marko\Authentication\Hashing\HashManagerPasswordHasher;
 use Marko\Authentication\Hashing\PasswordVerifier;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Http\IntendedUrl;
+use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Authentication\Middleware\QueuedCookiesMiddleware;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
 use Marko\Authentication\PasswordReset\CachePasswordResetTokenRepository;
@@ -160,6 +162,24 @@ return [
 
                 return null;
             },
+        ],
+        // A guest is sent to the configured login page. The URL is remembered only when a session driver is
+        // installed: IntendedUrlInterface is always bound, but needs a SessionInterface, so a token-only app
+        // gets null instead of a "No session driver installed" error.
+        AuthMiddleware::class => [
+            'redirectTo' => fn (ContainerInterface $container): string => $container
+                ->get(AuthConfig::class)
+                ->loginRedirect(),
+            'intendedUrl' => fn (ContainerInterface $container): ?IntendedUrlInterface => $container->has(
+                SessionInterface::class,
+            )
+                ? $container->get(IntendedUrlInterface::class)
+                : null,
+        ],
+        GuestMiddleware::class => [
+            'redirectTo' => fn (ContainerInterface $container): string => $container
+                ->get(AuthConfig::class)
+                ->homeRedirect(),
         ],
         // Only the session driver packages bind a SessionInterface. Without one there are no sessions for a reset
         // to end, and the broker would otherwise build its session guards and fail.

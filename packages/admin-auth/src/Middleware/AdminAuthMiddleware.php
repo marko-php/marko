@@ -9,6 +9,7 @@ use Marko\AdminAuth\AdminGuardResolver;
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 use Marko\AdminAuth\Entity\AdminUserInterface;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
@@ -34,14 +35,17 @@ use ReflectionException;
  *
  * An unauthenticated request gets a 401 UnauthenticatedException. The one
  * exception is a browser request on a stateful guard: it is redirected to
- * `{prefix}/login`. A stateless guard (StatelessGuardInterface, e.g. the token
- * guard) never redirects, since its API clients cannot follow a login
- * redirect, and its 401 carries the guard's WWW-Authenticate challenge. A
- * request that wants JSON (Request::wantsJson()) never redirects either,
- * whatever the guard. A user without the required permission gets a 403
- * HttpException. The routing pipeline renders both through ExceptionRenderer.
- * The required permission is only put in the exception's context for logs,
- * never in the client-facing message.
+ * `{prefix}/login`, after the requested path and query are remembered in
+ * AdminIntendedUrl (a `GET` or `HEAD` stores them, another method forgets an
+ * earlier one) so the login can return the admin there. The service is null
+ * when no session driver is installed. A stateless guard
+ * (StatelessGuardInterface, e.g. the token guard) never redirects, since its
+ * API clients cannot follow a login redirect, and its 401 carries the guard's
+ * WWW-Authenticate challenge. A request that wants JSON (Request::wantsJson())
+ * never redirects either, whatever the guard. A user without the required
+ * permission gets a 403 HttpException. The routing pipeline renders both
+ * through ExceptionRenderer. The required permission is only put in the
+ * exception's context for logs, never in the client-facing message.
  */
 readonly class AdminAuthMiddleware implements MiddlewareInterface
 {
@@ -50,6 +54,7 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
         private AdminConfigInterface $adminConfig,
         private PermissionRegistryInterface $permissionRegistry,
         private ControllerAttributeReader $controllerAttributeReader = new ControllerAttributeReader(),
+        private ?AdminIntendedUrl $intendedUrl = null,
     ) {}
 
     /**
@@ -66,6 +71,8 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
                 !$guard instanceof StatelessGuardInterface
                 && !$request->wantsJson()
             ) {
+                $this->intendedUrl?->remember($request);
+
                 return Response::redirect($this->adminConfig->getRoutePrefix() . '/login');
             }
 

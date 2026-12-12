@@ -55,3 +55,20 @@ it('collapses leading slashes and backslashes so the URL stays on this host', fu
     '/\\evil.example/path',
     '///evil.example/path',
 ]);
+
+it(
+    'removes control characters so a browser cannot read the URL as another host',
+    function (string $uri, string $expected): void {
+        $intendedUrl = new IntendedUrl(intendedUrlTestSession());
+
+        $intendedUrl->remember(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
+
+        expect($intendedUrl->pull('/home'))->toBe($expected);
+    },
+)->with([
+    'tab after the first slash' => ["/\t/evil.example/x", '/evil.example/x'],
+    'tab before the slashes' => ["\t//evil.example/x", '/evil.example/x'],
+    'carriage return and line feed' => ["/orders\r\nSet-Cookie: a=b", '/ordersSet-Cookie: a=b'],
+    'delete character' => ["/\x7F/evil.example/x", '/evil.example/x'],
+    'encoded tab stays' => ['/%09/evil.example/x', '/%09/evil.example/x'],
+]);

@@ -6,6 +6,7 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
@@ -13,6 +14,7 @@ use Marko\Authentication\Cookie\RequestCookieJar;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Http\CurrentRequest;
+use Marko\Authentication\Http\IntendedUrl;
 use Marko\Authentication\Middleware\QueuedCookiesMiddleware;
 use Marko\Authentication\Throttle\LoginThrottle;
 use Marko\Authentication\Throttle\NullLoginThrottle;
@@ -66,6 +68,7 @@ return [
                 currentRequest: $container->get(CurrentRequest::class),
             );
         },
+        IntendedUrlInterface::class => IntendedUrl::class,
         GuardInterface::class => function (ContainerInterface $container): GuardInterface {
             return $container->get(AuthManager::class)->guard();
         },

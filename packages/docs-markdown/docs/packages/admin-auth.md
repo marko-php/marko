@@ -136,7 +136,7 @@ class CatalogController
 
 When no admin is logged in, `AdminAuthMiddleware` does one of two things:
 
-- **Redirects** to `{prefix}/login` (`/admin/login` by default) when the guard is stateful (the session guard) and the request does not want JSON.
+- **Redirects** to `{prefix}/login` (`/admin/login` by default) when the guard is stateful (the session guard) and the request does not want JSON. Before it redirects, the middleware remembers the requested path and query under its own session key, `auth.admin_intended_url`, so a frontend login never returns to an admin page and the other way round. The [admin login](/docs/packages/admin-panel/#built-in-routes) returns the admin there. Only `GET` and `HEAD` requests are remembered; any other method forgets an earlier URL.
 - **Throws a `401` `UnauthenticatedException`** (an `HttpException` from `marko/authentication`) in every other case: when the request wants JSON (`Request::wantsJson()`, see [JSON or HTML](/docs/packages/routing/#json-or-html)), and always when the guard is stateless (`StatelessGuardInterface`, such as the token guard), whatever the `Accept` header, because an API client can't follow a login redirect. On a stateless guard the `401` carries the guard's `WWW-Authenticate` challenge (`Bearer` for the token guard), the same response [`AuthMiddleware`](/docs/packages/authentication/) sends.
 
 `AdminAuthMiddleware` uses the [admin guard](#the-admin-guard) (`admin-auth.guard`), so when that guard is a token guard, such as a headless admin served through [`marko/admin-api`](/docs/packages/admin-api/), it never redirects.
@@ -544,6 +544,14 @@ Targets classes and methods. A method-level attribute replaces a class-level one
 ```php
 class AdminAuthMiddleware implements MiddlewareInterface
 {
+    public function __construct(
+        AdminGuardResolver $adminGuard,
+        AdminConfigInterface $adminConfig,
+        PermissionRegistryInterface $permissionRegistry,
+        ControllerAttributeReader $controllerAttributeReader = new ControllerAttributeReader(),
+        ?AdminIntendedUrl $intendedUrl = null,
+    );
+
     public function handle(
         Request $request,
         callable $next,
@@ -551,9 +559,39 @@ class AdminAuthMiddleware implements MiddlewareInterface
 }
 ```
 
+The module sets `intendedUrl` to the `AdminIntendedUrl` service when a session driver is installed, and to `null` otherwise. Set it to `null` in an `arguments` entry to turn remembering off, for example for a custom admin guard that does not use the session on a route without `SessionMiddleware`. A `#[Preference]` that replaces the middleware with its own constructor must accept `$intendedUrl` and pass it on. A subclass that is not a Preference gets no module `arguments`, so give it its own entry.
+
 Throws `Marko\Authentication\Exceptions\UnauthenticatedException` with status `401` for an unauthenticated request that wants JSON or whose guard is stateless (with the guard's `WWW-Authenticate` challenge when the guard is stateless), or `Marko\Routing\Exceptions\HttpException` with status `403` for a user that is not an `AdminUserInterface` or lacks the required permission. An unauthenticated request on a stateful guard that doesn't want JSON gets a redirect response to `{prefix}/login`; a stateless guard never redirects.
 
 Permission enforcement relies on the router attaching route context to the request before middleware runs (see [`marko/routing`](/docs/packages/routing/) --- `Request::withRoute()`). If no route context is present, `#[RequiresPermission]` is not evaluated and the request passes through authenticated.
+
+### AdminIntendedUrl
+
+```php
+readonly class AdminIntendedUrl extends IntendedUrl // implements IntendedUrlInterface
+{
+    public const string SESSION_KEY = 'auth.admin_intended_url';
+}
+```
+
+The same service as [`IntendedUrlInterface`](/docs/packages/authentication/#intendedurlinterface), kept under the admin session key. An app with its own admin login page injects `AdminIntendedUrl`, not the interface, and redirects to `pull($default)` after a successful login:
+
+```php
+use Marko\AdminAuth\Http\AdminIntendedUrl;
+use Marko\Routing\Http\Response;
+
+class AdminLoginController
+{
+    public function __construct(
+        private AdminIntendedUrl $intendedUrl,
+    ) {}
+
+    public function redirectAfterLogin(): Response
+    {
+        return Response::redirect($this->intendedUrl->pull('/admin'));
+    }
+}
+```
 
 ### Repository Interfaces
 

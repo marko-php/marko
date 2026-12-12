@@ -7,6 +7,7 @@ namespace Marko\AdminPanel\Controller;
 use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Exceptions\InvalidAdminConfigException;
 use Marko\AdminAuth\AdminGuardResolver;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
@@ -47,6 +48,7 @@ readonly class LoginController
         private AdminGuardResolver $adminGuard,
         private AdminConfigInterface $adminConfig,
         private CsrfTokenManagerInterface $csrfTokenManager,
+        private AdminIntendedUrl $intendedUrl,
     ) {}
 
     /**
@@ -83,7 +85,7 @@ readonly class LoginController
 
         try {
             if ($this->adminGuard->guard()->attempt($credentials)) {
-                return Response::redirect($this->adminConfig->getRoutePrefix());
+                return Response::redirect($this->intendedUrl->pull($this->adminConfig->getRoutePrefix()));
             }
         } catch (TooManyLoginAttemptsException $exception) {
             return $this->view->render('admin-panel::auth/login', [
