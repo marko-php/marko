@@ -7,6 +7,7 @@ namespace Marko\PageCache\File\Driver;
 use FilesystemIterator;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Support\StreamContext;
 use Marko\PageCache\CacheKey;
 use Marko\PageCache\CachePolicy;
 use Marko\PageCache\Config\PageCacheConfig;
@@ -57,7 +58,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             return null;
         }
 
-        $content = file_get_contents($path);
+        $content = file_get_contents($path, context: StreamContext::silent());
 
         if ($content === false) {
             return null;
@@ -85,7 +86,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             $data['expires_at'] !== null
             && $data['expires_at'] < $this->clock->now()->getTimestamp()
         ) {
-            @unlink($path);
+            unlink($path, StreamContext::silent());
 
             return null;
         }
@@ -233,7 +234,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             preg_match(self::HASH_PATTERN, $hash) !== 1
             || !file_exists($pagePath)
         ) {
-            @unlink($marker->getPathname());
+            unlink($marker->getPathname(), StreamContext::silent());
 
             return false;
         }
@@ -258,8 +259,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             return true;
         }
 
-        @unlink($pagePath);
-        @unlink($marker->getPathname());
+        unlink($pagePath, StreamContext::silent());
+        unlink($marker->getPathname(), StreamContext::silent());
 
         return false;
     }
@@ -271,7 +272,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
     private function readExpiry(
         string $pagePath,
     ): int|false|null {
-        $content = @file_get_contents($pagePath);
+        $content = file_get_contents($pagePath, context: StreamContext::silent());
         $data = $content === false
             ? false
             : unserialize($content, ['allowed_classes' => false]);
@@ -325,7 +326,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
 
                 if (
                     file_exists($filePath)
-                    && !unlink($filePath)
+                    && !unlink($filePath, StreamContext::silent())
                 ) {
                     $success = false;
                 }
@@ -383,14 +384,14 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             $this->deletePage($marker->getFilename());
 
             if (
-                !@unlink($marker->getPathname())
+                !unlink($marker->getPathname(), StreamContext::silent())
                 && file_exists($marker->getPathname())
             ) {
                 $success = false;
             }
         }
 
-        @rmdir($tagDir);
+        rmdir($tagDir, StreamContext::silent());
 
         return $success;
     }
@@ -410,7 +411,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             return true;
         }
 
-        $content = file_get_contents($indexPath);
+        $content = file_get_contents($indexPath, context: StreamContext::silent());
         $decoded = (is_string($content) && $content !== '')
             ? unserialize($content, ['allowed_classes' => false])
             : [];
@@ -421,7 +422,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
             }
         }
 
-        return @unlink($indexPath)
+        return unlink($indexPath, StreamContext::silent())
             || !file_exists($indexPath);
     }
 
@@ -438,7 +439,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         $pagePath = $this->pagePath($hash);
 
         if (file_exists($pagePath)) {
-            @unlink($pagePath);
+            unlink($pagePath, StreamContext::silent());
         }
     }
 
@@ -451,7 +452,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
 
         if (is_dir($pagesDir)) {
             foreach (glob($pagesDir . '/*.cache') ?: [] as $file) {
-                @unlink($file);
+                unlink($file, StreamContext::silent());
             }
         }
 
@@ -474,17 +475,17 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         foreach (new FilesystemIterator($dir) as $entry) {
             /** @var SplFileInfo $entry */
             if (!$entry->isDir()) {
-                @unlink($entry->getPathname());
+                unlink($entry->getPathname(), StreamContext::silent());
 
                 continue;
             }
 
             foreach (new FilesystemIterator($entry->getPathname()) as $marker) {
                 /** @var SplFileInfo $marker */
-                @unlink($marker->getPathname());
+                unlink($marker->getPathname(), StreamContext::silent());
             }
 
-            @rmdir($entry->getPathname());
+            rmdir($entry->getPathname(), StreamContext::silent());
         }
     }
 
@@ -554,7 +555,17 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         string $content,
     ): void {
         $tmp = $path . '.tmp.' . bin2hex(random_bytes(8));
-        file_put_contents($tmp, $content);
-        rename($tmp, $path);
+
+        // Default error mode on purpose: a failed write must not break serving the page, so PHP's
+        // warning stays. A partial page is never renamed into place.
+        if (file_put_contents($tmp, $content) !== strlen($content)) {
+            unlink($tmp, StreamContext::silent());
+
+            return;
+        }
+
+        if (!rename($tmp, $path)) {
+            unlink($tmp, StreamContext::silent());
+        }
     }
 }

@@ -8,6 +8,7 @@ use Marko\Authorization\Discovery\GateHookDefinition;
 use Marko\Authorization\Discovery\GateHookDiscovery;
 use Marko\Authorization\Exceptions\GateHookException;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 
 /**
@@ -173,3 +174,18 @@ describe('GateHookCacheContributor', function (): void {
         'priority is not an int' => [[['className' => 'App\\Hook', 'priority' => '1']], 'gate hook 0.priority must be an int'],
     ]);
 });
+
+it('throws ModuleException when gate hook discovery meets an unreadable source file', function (): void {
+    $module = gateHookTestModule('acme/unreadable', ['Locked.php' => "<?php\n\nclass Locked {}\n"]);
+    $file = $module->path . '/src/Locked.php';
+    chmod($file, 0000);
+
+    try {
+        expect(fn () => new GateHookDiscovery()->discoverInModule($module))
+            ->toThrow(ModuleException::class, $file);
+    } finally {
+        chmod($file, 0644);
+        removeGateHookTestModule($module);
+    }
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

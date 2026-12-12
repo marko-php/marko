@@ -7,6 +7,7 @@ namespace Marko\Database\Sqlite\Exceptions;
 use JsonException;
 use Marko\Core\Exceptions\MarkoException;
 use PDOException;
+use Throwable;
 
 /**
  * Exception thrown when a SQLite connection cannot be set up.
@@ -38,6 +39,7 @@ class ConnectionException extends MarkoException
     public static function directoryCreationFailed(
         string $directory,
         ?string $reason,
+        ?Throwable $previous = null,
     ): self {
         $reason ??= 'unknown reason';
 
@@ -45,6 +47,7 @@ class ConnectionException extends MarkoException
             message: "Failed to create the directory '$directory' for the SQLite database file",
             context: "While creating the database directory: $reason",
             suggestion: 'Create the directory yourself or make its parent writable by the PHP process',
+            previous: $previous,
         );
     }
 

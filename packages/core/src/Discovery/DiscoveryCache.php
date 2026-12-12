@@ -8,12 +8,15 @@ use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\CachedModule;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Random\RandomException;
+use StreamException;
 
 /**
  * Reads and writes the compiled discovery cache file.
@@ -77,12 +80,23 @@ class DiscoveryCache
 
     /**
      * Removes the cache file if it exists. Idempotent — safe to call when absent.
+     *
+     * @throws DiscoveryCacheException When the file exists and cannot be removed
      */
     public function clear(): void
     {
         $path = $this->resolveCachePath();
         if (file_exists($path)) {
-            unlink($path);
+            try {
+                unlink($path, StreamContext::throwing());
+            } catch (StreamException $e) {
+                // Another process may have removed it first
+                clearstatcache(true, $path);
+
+                if (file_exists($path)) {
+                    throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+                }
+            }
         }
     }
 
@@ -97,7 +111,7 @@ class DiscoveryCache
      *
      * @param CachePayload $payload
      *
-     * @throws DiscoveryCacheException|RandomException
+     * @throws DiscoveryCacheException|ModuleException|RandomException
      */
     public function write(
         array $payload,
@@ -106,11 +120,13 @@ class DiscoveryCache
         $dir = dirname($path);
 
         if (!is_dir($dir)) {
-            if (
-                !ErrorCapture::run($reason, fn (): bool => mkdir($dir, 0755, true))
-                && !is_dir($dir)
-            ) {
-                throw DiscoveryCacheException::notWritable($path, $reason);
+            try {
+                mkdir($dir, 0755, true, StreamContext::throwing());
+            } catch (StreamException $e) {
+                // Another process may have created it first
+                if (!is_dir($dir)) {
+                    throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+                }
             }
         }
 
@@ -172,26 +188,31 @@ class DiscoveryCache
         $previousUmask = umask(0077);
 
         try {
+            // ErrorCapture stays because a full disk raises a plain warning no stream context stops
             $written = ErrorCapture::run($reason, fn (): int|false => $this->writeTempFile($tmp, $content));
+        } catch (StreamException $e) {
+            throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
         } finally {
             umask($previousUmask);
         }
 
         if ($written === false) {
-            throw DiscoveryCacheException::notWritable($path, $reason);
+            throw DiscoveryCacheException::notWritable($path, StreamContext::lastReason() ?? $reason);
         }
 
         // Sections can hold resolved secrets (the config section holds database passwords and app keys)
         if (!ErrorCapture::run($reason, fn (): bool => chmod($tmp, 0600))) {
-            @unlink($tmp);
+            unlink($tmp, StreamContext::silent());
 
             throw DiscoveryCacheException::notWritable($path, $reason);
         }
 
-        if (!ErrorCapture::run($reason, fn (): bool => rename($tmp, $path))) {
-            @unlink($tmp);
+        try {
+            rename($tmp, $path, StreamContext::throwing());
+        } catch (StreamException $e) {
+            unlink($tmp, StreamContext::silent());
 
-            throw DiscoveryCacheException::notWritable($path, $reason);
+            throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
         }
     }
 
@@ -208,7 +229,7 @@ class DiscoveryCache
      *
      * @return LoadedCache
      *
-     * @throws DiscoveryCacheException
+     * @throws DiscoveryCacheException|ModuleException
      */
     public function load(): array
     {
@@ -276,12 +297,14 @@ class DiscoveryCache
     /**
      * Writes the temp file. `write()` calls this under a 0077 umask so the file
      * is never readable by anyone but its owner, even for an instant.
+     *
+     * @throws StreamException
      */
     protected function writeTempFile(
         string $tmp,
         string $content,
     ): int|false {
-        return file_put_contents($tmp, $content);
+        return file_put_contents($tmp, $content, context: StreamContext::throwing());
     }
 
     /**

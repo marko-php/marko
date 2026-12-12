@@ -8,6 +8,7 @@ use Error;
 use Marko\Core\Attributes\Preference;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\Route;
 use Marko\Routing\Exceptions\RouteConflictException;
@@ -41,7 +42,7 @@ readonly class RouteCollector
      * Collect the routes of every module, in module load order.
      *
      * @param array<ModuleManifest> $modules
-     * @throws RouteException|RouteConflictException|ReflectionException
+     * @throws RouteException|RouteConflictException|ReflectionException|ModuleException
      */
     public function collect(
         array $modules,
@@ -80,7 +81,7 @@ readonly class RouteCollector
      * Find controller classes in a module's src directory.
      *
      * @return array<string>
-     * @throws ReflectionException
+     * @throws ReflectionException|ModuleException
      */
     private function findControllerClasses(
         ModuleManifest $module,

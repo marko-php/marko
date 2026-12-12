@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\View\Discovery\ViewProviderDiscovery;
 use Marko\View\Exceptions\ViewProviderException;
@@ -178,3 +179,20 @@ PHP,
             ->and($classes->viewDataProviders)->toBe([]);
     });
 });
+
+it('throws ModuleException when view provider discovery meets an unreadable source file', function (): void {
+    $module = viewProviderDiscoveryModule(['Locked.php' => "<?php\n\nclass Locked {}\n"]);
+    $file = $module->path . '/src/Locked.php';
+    chmod($file, 0000);
+
+    try {
+        expect(fn () => new ViewProviderDiscovery()->discover([$module]))
+            ->toThrow(ModuleException::class, $file);
+    } finally {
+        chmod($file, 0644);
+        unlink($file);
+        rmdir($module->path . '/src');
+        rmdir($module->path);
+    }
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

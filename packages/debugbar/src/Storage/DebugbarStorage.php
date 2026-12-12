@@ -7,7 +7,10 @@ namespace Marko\Debugbar\Storage;
 use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Debugbar\Exceptions\DebugbarStorageException;
+use StreamException;
 
 class DebugbarStorage
 {
@@ -36,11 +39,19 @@ class DebugbarStorage
         $directory = $this->directory();
 
         if (! is_dir($directory)) {
-            if (
-                ! $this->privately(static fn (): bool => mkdir($directory, 0700, true))
-                && ! is_dir($directory)
-            ) {
-                throw DebugbarStorageException::directoryNotCreatable($directory);
+            try {
+                $this->privately(
+                    static fn (): bool => mkdir($directory, 0700, true, StreamContext::throwing()),
+                );
+            } catch (StreamException $e) {
+                // Another request may have created the directory first.
+                if (! is_dir($directory)) {
+                    throw DebugbarStorageException::directoryNotCreatable(
+                        $directory,
+                        StreamContext::reason($e),
+                        $e,
+                    );
+                }
             }
 
             chmod($directory, 0700);
@@ -96,7 +107,11 @@ class DebugbarStorage
         }
 
         try {
-            $decoded = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+            $decoded = json_decode(
+                (string) file_get_contents($file, context: StreamContext::silent()),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
         } catch (JsonException) {
             return null;
         }
@@ -124,7 +139,11 @@ class DebugbarStorage
             }
 
             try {
-                $meta = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+                $meta = json_decode(
+                    (string) file_get_contents($file, context: StreamContext::silent()),
+                    true,
+                    flags: JSON_THROW_ON_ERROR,
+                );
             } catch (JsonException) {
                 continue;
             }
@@ -166,7 +185,7 @@ class DebugbarStorage
 
         foreach (glob($directory.'/*.summary.json') ?: [] as $file) {
             if (is_file($file)) {
-                unlink($file);
+                unlink($file, StreamContext::silent());
             }
         }
 
@@ -177,7 +196,7 @@ class DebugbarStorage
 
             if (
                 is_file($file)
-                && unlink($file)
+                && unlink($file, StreamContext::silent())
             ) {
                 $deleted++;
             }
@@ -202,8 +221,25 @@ class DebugbarStorage
         string $file,
         string $contents,
     ): void {
-        if ($this->privately(static fn (): int|false => file_put_contents($file, $contents, LOCK_EX)) === false) {
-            throw DebugbarStorageException::fileNotWritable($file);
+        try {
+            // A short write (full disk) also raises a plain warning no stream context stops.
+            $written = ErrorCapture::run(
+                $warning,
+                fn (): int|false => $this->privately(
+                    static fn (): int|false => file_put_contents(
+                        $file,
+                        $contents,
+                        LOCK_EX,
+                        StreamContext::throwing(),
+                    ),
+                ),
+            );
+        } catch (StreamException $e) {
+            throw DebugbarStorageException::fileNotWritable($file, StreamContext::reason($e), $e);
+        }
+
+        if ($written === false) {
+            throw DebugbarStorageException::fileNotWritable($file, StreamContext::lastReason() ?? $warning);
         }
 
         chmod($file, 0600);
@@ -252,13 +288,13 @@ class DebugbarStorage
 
         foreach (array_slice($files, $maxFiles) as $file) {
             if (is_file($file)) {
-                unlink($file);
+                unlink($file, StreamContext::silent());
             }
 
             $summaryFile = $directory.'/'.basename($file, '.json').'.summary.json';
 
             if (is_file($summaryFile)) {
-                unlink($summaryFile);
+                unlink($summaryFile, StreamContext::silent());
             }
         }
     }

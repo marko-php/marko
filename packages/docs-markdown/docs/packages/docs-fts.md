@@ -23,7 +23,7 @@ Requires `ext-pdo_sqlite`.
 marko docs-fts:build
 ```
 
-Reads every page from `marko/docs-markdown` and writes a `docs.sqlite` FTS5 index (a `docs_fts` virtual table with `porter unicode61` tokenizer, plus a `docs_meta` companion table). Rebuilds idempotently.
+Reads every page from `marko/docs-markdown` and writes a `docs.sqlite` FTS5 index (a `docs_fts` virtual table with `porter unicode61` tokenizer, plus a `docs_meta` companion table). Rebuilds idempotently. If the index directory cannot be created, the build throws a `DocsException` that names the operating system's reason.
 
 ### Search
 

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\DocsFts\Indexing;
 
+use Marko\Core\Support\StreamContext;
 use Marko\Docs\Exceptions\DocsException;
 use Marko\DocsMarkdown\MarkdownRepository;
 use PDO;
+use StreamException;
 
 class FtsIndexBuilder
 {
@@ -27,13 +29,20 @@ class FtsIndexBuilder
         }
 
         if (is_file($outputPath)) {
-            @unlink($outputPath);
+            unlink($outputPath, StreamContext::silent());
         }
 
         $dir = dirname($outputPath);
 
         if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
+            try {
+                mkdir($dir, 0755, true, StreamContext::throwing());
+            } catch (StreamException $e) {
+                // Another process may have created the directory first.
+                if (!is_dir($dir)) {
+                    throw DocsException::indexNotWritable($dir, StreamContext::reason($e), $e);
+                }
+            }
         }
 
         $pdo = new PDO('sqlite:' . $outputPath);

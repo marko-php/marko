@@ -625,7 +625,7 @@ public function upload(Request $request): Response
 }
 ```
 
-The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. Calling `file()` on a multi-file input also throws --- use `files()` there.
+The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. A move or read that the operating system refuses throws the same exception with that reason in its context. Calling `file()` on a multi-file input also throws --- use `files()` there.
 
 To check type and size with 422 errors in the same shape as the rest of the form, use the file rules in [`marko/validation`](/docs/packages/validation/#validating-file-uploads) (`file`, `image`, `mimes`, `mimetypes`, `max_size`, `min_size`) instead of hand-written checks. `UploadedFile` implements `Marko\Core\Contracts\UploadedFileInterface`, the contract those rules depend on.
 
@@ -687,7 +687,7 @@ Files whose detected type is active content (`text/html`, `application/xhtml+xml
 
 > **Upgrading:** HTML, SVG, XML and JavaScript files served through `FileResponse` now download instead of rendering. Opt in to inline display with `withDisposition(ContentDisposition::inline())`.
 
-Always build a request-derived path with [`SafePath::join()`](#parameter-values-and-filesystem-paths). `LocalFileSource` throws `FileResponseException` when the file is missing, is a directory or is unreadable; check `is_file()` first and throw `HttpException::notFound()` when a missing file is the client's problem.
+Always build a request-derived path with [`SafePath::join()`](#parameter-values-and-filesystem-paths). `LocalFileSource` throws `FileResponseException` when the file is missing, is a directory or is unreadable, or when the operating system refuses to open it (the reason is in the context); check `is_file()` first and throw `HttpException::notFound()` when a missing file is the client's problem.
 
 | Request | Response |
 | --- | --- |

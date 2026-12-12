@@ -251,3 +251,33 @@ it('does not index packages inside a module\'s own vendor directory', function (
         walkerRemoveTree($root);
     }
 });
+
+it('skips an unlistable module directory without raising a PHP error', function (): void {
+    $root = sys_get_temp_dir() . '/codeindexer-walker-' . uniqid();
+    $locked = $root . '/modules/locked';
+    mkdir($locked, 0755, true);
+    walkerWritePackage($root . '/modules/open', 'acme/open', true);
+    chmod($locked, 0000);
+
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $names = array_map(
+            fn (ModuleInfo $m): string => $m->name,
+            (new ModuleWalker(new ProjectPaths($root)))->walk(),
+        );
+    } finally {
+        restore_error_handler();
+        chmod($locked, 0755);
+        walkerRemoveTree($root);
+    }
+
+    expect($names)->toBe(['acme/open'])
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can list any directory');

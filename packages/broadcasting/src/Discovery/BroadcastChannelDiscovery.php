@@ -10,6 +10,7 @@ use Marko\Broadcasting\ChannelDefinition;
 use Marko\Broadcasting\Exceptions\ChannelAuthorizationException;
 use Marko\Broadcasting\PresenceChannelAuthorizerInterface;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use ReflectionClass;
 use ReflectionException;
@@ -26,7 +27,7 @@ readonly class BroadcastChannelDiscovery
 
     /**
      * @return list<ChannelDefinition>
-     * @throws ChannelAuthorizationException|ReflectionException
+     * @throws ChannelAuthorizationException|ReflectionException|ModuleException
      */
     public function discover(): array
     {
@@ -67,7 +68,7 @@ readonly class BroadcastChannelDiscovery
     }
 
     /**
-     * @throws ChannelAuthorizationException|ReflectionException
+     * @throws ChannelAuthorizationException|ReflectionException|ModuleException
      */
     private function discoverFromFile(
         string $filePath,

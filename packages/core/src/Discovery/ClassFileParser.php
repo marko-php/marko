@@ -7,9 +7,12 @@ namespace Marko\Core\Discovery;
 use Error;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Support\StreamContext;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use StreamException;
 
 /**
  * Utility for parsing PHP files to extract class information.
@@ -27,9 +30,48 @@ class ClassFileParser
     ) {}
 
     /**
+     * Read a PHP source file.
+     *
+     * A file that is gone returns an empty source, which declares nothing, so callers skip it.
+     * Discovery lists files first and reads them later, so a deploy can remove a file in between,
+     * and a dangling symlink (an editor lock file such as `.#Foo.php`) is listed every time.
+     * Neither may stop the boot. A file that exists but cannot be read throws.
+     *
+     * @throws ModuleException
+     */
+    public function readSource(
+        string $filePath,
+    ): string {
+        try {
+            $contents = file_get_contents($filePath, false, StreamContext::throwing());
+            $reason = StreamContext::lastReason();
+        } catch (StreamException $e) {
+            clearstatcache(true, $filePath);
+
+            if (!is_file($filePath)) {
+                return '';
+            }
+
+            throw ModuleException::unreadablePath($filePath, StreamContext::reason($e), $e);
+        }
+
+        // An I/O error after the open returns a short string without throwing
+        if (
+            $contents === false
+            || $reason !== null
+        ) {
+            throw ModuleException::unreadablePath($filePath, $reason ?? 'the file could not be read');
+        }
+
+        return $contents;
+    }
+
+    /**
      * Extract the fully qualified class name from a PHP file.
      *
      * Returns the first class, interface, trait or enum the file declares.
+     *
+     * @throws ModuleException
      */
     public function extractClassName(
         string $filePath,
@@ -44,6 +86,7 @@ class ClassFileParser
      * several (bracketed) namespaces is handled. Anonymous classes and ::class references are skipped.
      *
      * @return array<int, string>
+     * @throws ModuleException
      */
     public function extractClassNames(
         string $filePath,
@@ -52,13 +95,7 @@ class ClassFileParser
             return [];
         }
 
-        $contents = file_get_contents($filePath);
-
-        if ($contents === false) {
-            return [];
-        }
-
-        $tokens = token_get_all($contents);
+        $tokens = token_get_all($this->readSource($filePath));
         $namespace = '';
         $classNames = [];
         $prevSignificant = null;

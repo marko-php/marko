@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\View\Exceptions;
 
+use Throwable;
+
 class InsecureCacheDirectoryException extends ViewException
 {
     public static function cannotCreate(
         string $directory,
         ?string $reason,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Unable to create the compiled-template cache directory '$directory'",
@@ -16,6 +19,7 @@ class InsecureCacheDirectoryException extends ViewException
                 . ($reason !== null ? " mkdir() reported: $reason" : ''),
             suggestion: 'Create the directory yourself (mode 0700, owned by the web server user) '
                 . "or point view.cache_directory at a writable location such as 'storage/views'",
+            previous: $previous,
         );
     }
 

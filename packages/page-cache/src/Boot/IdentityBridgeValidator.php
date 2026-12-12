@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\PageCache\Boot;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\PageCache\Contracts\IdentityInterface;
 use Marko\PageCache\Entity\IdentityPurger;
@@ -27,7 +28,7 @@ readonly class IdentityBridgeValidator
      * Validate that any app class implementing IdentityInterface has the bridge package installed.
      *
      * @param array<ModuleManifest> $modules
-     * @throws PageCacheException|ReflectionException When an app class implements IdentityInterface and the bridge is missing
+     * @throws PageCacheException|ReflectionException|ModuleException When an app class implements IdentityInterface and the bridge is missing
      */
     public function validate(
         array $modules,

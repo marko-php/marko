@@ -120,7 +120,7 @@ Implements all methods from `CacheInterface`. See `marko/cache` for the full con
 
 ### Errors
 
-`set()`, `setMultiple()`, `increment()` and `add()` throw `Marko\Cache\File\Exceptions\FileCacheException` (a `CacheException`) when the disk refuses the write. They don't return `false`, and `increment()` never fails open by returning `1`: a rate limiter on a full or unwritable cache directory rejects requests loudly instead of allowing all of them. The exception context includes the operating system's reason, such as `Permission denied`, `No space left on device` or `Not a directory`.
+`set()`, `setMultiple()`, `increment()` and `add()` throw `Marko\Cache\File\Exceptions\FileCacheException` (a `CacheException`) when the disk refuses the write. They don't return `false`, and `increment()` never fails open by returning `1`: a rate limiter on a full or unwritable cache directory rejects requests loudly instead of allowing all of them. The exception context includes the operating system's reason, such as `Permission denied`, `No space left on device` or `Not a directory`. The `StreamException` from PHP is the exception's `previous`. `delete()` and `clear()` report a failure by returning `false` and raise no PHP warning.
 
 | Method | When thrown |
 |---|---|

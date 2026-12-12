@@ -33,3 +33,18 @@ it('creates cannot delete exception', function () {
     expect($exception->getMessage())->toBe("Cannot delete: 'protected.txt'")
         ->and($exception->getContext())->toBe('Insufficient permissions to delete');
 });
+
+it('includes the reason and previous exception in a PermissionException when given', function () {
+    $previous = new RuntimeException('stream failed');
+
+    $read = PermissionException::cannotRead('a.txt', 'Permission denied', $previous);
+    $write = PermissionException::cannotWrite('b.txt', 'Disk full', $previous);
+    $delete = PermissionException::cannotDelete('c.txt', 'Is a directory', $previous);
+
+    expect($read->getContext())->toBe('File is not readable: Permission denied')
+        ->and($write->getContext())->toBe('Directory or file is not writable: Disk full')
+        ->and($delete->getContext())->toBe('Insufficient permissions to delete: Is a directory')
+        ->and($read->getPrevious())->toBe($previous)
+        ->and($write->getPrevious())->toBe($previous)
+        ->and($delete->getPrevious())->toBe($previous);
+});

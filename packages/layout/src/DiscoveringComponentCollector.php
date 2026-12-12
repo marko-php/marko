@@ -6,6 +6,7 @@ namespace Marko\Layout;
 
 use Error;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Layout\Attributes\Component;
 use Marko\Layout\Exceptions\DuplicateComponentException;
@@ -25,7 +26,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
      * merging with any explicitly passed $classNames, then delegating to inner collector.
      *
      * @param array<int, class-string> $classNames
-     * @throws DuplicateComponentException|Error|ReflectionException
+     * @throws DuplicateComponentException|Error|ReflectionException|ModuleException
      */
     public function collect(
         array $classNames,
@@ -53,7 +54,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
      * Scan all modules for classes with the #[Component] attribute.
      *
      * @return array<int, string>
-     * @throws ReflectionException
+     * @throws ReflectionException|ModuleException
      */
     private function discoverComponentClasses(): array
     {

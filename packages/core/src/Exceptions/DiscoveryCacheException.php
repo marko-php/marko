@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Core\Exceptions;
 
 use Marko\Core\Discovery\DiscoveryCacheContributorInterface;
+use Throwable;
 
 class DiscoveryCacheException extends MarkoException
 {
@@ -134,6 +135,7 @@ class DiscoveryCacheException extends MarkoException
     public static function notWritable(
         string $path,
         ?string $reason = null,
+        ?Throwable $previous = null,
     ): self {
         $context = "While writing the discovery cache to '$path'";
 
@@ -145,6 +147,7 @@ class DiscoveryCacheException extends MarkoException
             message: "Discovery cache file '$path' could not be written",
             context: $context,
             suggestion: "Ensure the directory containing '$path' is writable by the web server or CLI user",
+            previous: $previous,
         );
     }
 }

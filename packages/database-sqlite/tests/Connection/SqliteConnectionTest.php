@@ -14,6 +14,7 @@ use Pdo\Sqlite;
 use PDOException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use StreamException;
 
 /**
  * @param array<string, mixed> $sqlite
@@ -106,6 +107,26 @@ describe('SqliteConnection setup', function (): void {
         expect(is_dir($this->dir . '/nested/deeper'))->toBeTrue()
             ->and(file_exists($path))->toBeTrue();
     });
+
+    it(
+        'keeps the StreamException as previous when the sqlite database directory cannot be created',
+        function (): void {
+            mkdir($this->dir);
+            file_put_contents($this->dir . '/regular-file', '');
+            $connection = sqliteTestConnection($this->dir . '/regular-file/nested/app.sqlite');
+
+            try {
+                $connection->connect();
+                $caught = null;
+            } catch (ConnectionException $e) {
+                $caught = $e;
+            }
+
+            expect($caught)->toBeInstanceOf(ConnectionException::class)
+                ->and($caught->getMessage())->toContain('Failed to create the directory')
+                ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class);
+        },
+    );
 
     it('throws a connection exception when the file is missing and create_if_missing is false', function (): void {
         $path = $this->dir . '/app.sqlite';

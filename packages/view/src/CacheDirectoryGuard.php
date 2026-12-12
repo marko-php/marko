@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Marko\View;
 
 use Marko\Core\Path\ProjectPaths;
-use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\View\Exceptions\InsecureCacheDirectoryException;
+use StreamException;
 
 /**
  * Resolves and secures the compiled-template cache directory.
@@ -44,12 +45,15 @@ readonly class CacheDirectoryGuard
             throw InsecureCacheDirectoryException::notADirectory($directory);
         }
 
-        if (
-            !is_dir($directory)
-            && !ErrorCapture::run($reason, fn (): bool => mkdir($directory, 0o700, recursive: true))
-            && !is_dir($directory)
-        ) {
-            throw InsecureCacheDirectoryException::cannotCreate($directory, $reason);
+        if (!is_dir($directory)) {
+            // A concurrent creator winning the race is fine: mkdir() throws but the directory then exists
+            try {
+                mkdir($directory, 0o700, true, StreamContext::throwing());
+            } catch (StreamException $e) {
+                if (!is_dir($directory)) {
+                    throw InsecureCacheDirectoryException::cannotCreate($directory, StreamContext::reason($e), $e);
+                }
+            }
         }
 
         if ($this->isWindows()) {

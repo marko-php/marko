@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Scheduler\Mutex;
 
+use Marko\Core\Support\StreamContext;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Psr\Clock\ClockInterface;
+use StreamException;
 
 /**
  * Local file mutex for scheduled tasks.
@@ -76,7 +78,7 @@ class FileTaskMutex implements TaskMutexInterface
             // path so the next attempt locks a fresh file.
             clearstatcache(true, $path);
             if (is_file($path)) {
-                unlink($path);
+                unlink($path, StreamContext::silent());
             }
         }
 
@@ -118,7 +120,18 @@ class FileTaskMutex implements TaskMutexInterface
             return false;
         }
 
-        $handle = $this->open($path, 'r');
+        try {
+            $handle = $this->open($path, 'r');
+        } catch (SchedulerException $exception) {
+            // Another process may have removed the file since the is_file() check.
+            clearstatcache(true, $path);
+
+            if (!is_file($path)) {
+                return false;
+            }
+
+            throw $exception;
+        }
 
         if (flock($handle, LOCK_SH | LOCK_NB)) {
             flock($handle, LOCK_UN);
@@ -161,11 +174,17 @@ class FileTaskMutex implements TaskMutexInterface
             return;
         }
 
-        if (
-            !mkdir($this->directory, 0755, true)
-            && !is_dir($this->directory)
-        ) {
-            throw SchedulerException::mutexDirectoryNotWritable($this->directory);
+        try {
+            mkdir($this->directory, 0755, true, StreamContext::throwing());
+        } catch (StreamException $exception) {
+            // Another process may have created the directory first.
+            if (!is_dir($this->directory)) {
+                throw SchedulerException::mutexDirectoryNotWritable(
+                    $this->directory,
+                    StreamContext::reason($exception),
+                    $exception,
+                );
+            }
         }
     }
 
@@ -177,10 +196,18 @@ class FileTaskMutex implements TaskMutexInterface
         string $path,
         string $mode,
     ): mixed {
-        $handle = fopen($path, $mode);
+        try {
+            $handle = fopen($path, $mode, context: StreamContext::throwing());
+        } catch (StreamException $exception) {
+            throw SchedulerException::mutexFileNotOpenable(
+                $path,
+                StreamContext::reason($exception),
+                $exception,
+            );
+        }
 
         if ($handle === false) {
-            throw SchedulerException::mutexFileNotOpenable($path);
+            throw SchedulerException::mutexFileNotOpenable($path, StreamContext::lastReason());
         }
 
         return $handle;

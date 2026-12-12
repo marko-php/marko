@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
+use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
+use Marko\Filesystem\Exceptions\PermissionException;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 use Marko\Filesystem\Values\FileInfo;
 
@@ -492,3 +494,267 @@ it('writes from stream', function () {
 
     expect(file_get_contents($this->basePath . '/file.txt'))->toBe('Hello World');
 });
+
+// stream error handling
+it('keeps the StreamException as previous and raises no PHP error when a file cannot be written', function () {
+    $locked = $this->basePath . '/locked';
+    mkdir($locked, 0755);
+    chmod($locked, 0555);
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+
+    try {
+        $this->filesystem->write('locked/file.txt', 'content');
+        $caught = null;
+    } catch (PermissionException $e) {
+        $caught = $e;
+    } finally {
+        restore_error_handler();
+        chmod($locked, 0755);
+    }
+
+    expect($caught)->toBeInstanceOf(PermissionException::class)
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($caught->getContext())->toContain('Permission denied')
+        ->and($raised)->toBeEmpty();
+})->skip(fn () => PHP_OS_FAMILY === 'Windows'
+    || (
+        function_exists('posix_geteuid')
+        && posix_geteuid() === 0
+    ), 'permissions are not enforced here');
+
+it('keeps the StreamException as previous when a written file cannot be moved into place', function () {
+    mkdir($this->basePath . '/occupied');
+    file_put_contents($this->basePath . '/occupied/inner.txt', 'inner');
+
+    try {
+        $this->filesystem->write('occupied', 'content');
+        $caught = null;
+    } catch (FilesystemException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(FilesystemException::class)
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($caught->getContext())->toContain('Is a directory')
+        ->and(glob($this->basePath . '/occupied.tmp.*'))->toBe([]);
+});
+
+it('keeps the StreamException as previous when a file cannot be appended to', function () {
+    mkdir($this->basePath . '/occupied');
+
+    try {
+        $this->filesystem->append('occupied', 'content');
+        $caught = null;
+    } catch (PermissionException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(PermissionException::class)
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($caught->getContext())->toContain('Is a directory');
+});
+
+it('keeps the StreamException as previous when a directory cannot be listed', function () {
+    $locked = $this->basePath . '/locked';
+    mkdir($locked, 0755);
+    chmod($locked, 0000);
+
+    try {
+        $this->filesystem->listDirectory('locked');
+        $caught = null;
+    } catch (FilesystemException $e) {
+        $caught = $e;
+    } finally {
+        chmod($locked, 0755);
+    }
+
+    expect($caught)->toBeInstanceOf(FilesystemException::class)
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($caught->getContext())->toContain('Permission denied');
+})->skip(fn () => PHP_OS_FAMILY === 'Windows'
+    || (
+        function_exists('posix_geteuid')
+        && posix_geteuid() === 0
+    ), 'permissions are not enforced here');
+
+it('throws FilesystemException when the path to read is a directory', function () {
+    mkdir($this->basePath . '/folder');
+
+    $this->filesystem->read('folder');
+})->throws(FilesystemException::class);
+
+// mutating methods
+it('throws PermissionException with the StreamException as previous when a file cannot be deleted', function () {
+    mkdir($this->basePath . '/folder');
+
+    try {
+        $this->filesystem->delete('folder');
+        $caught = null;
+    } catch (PermissionException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(PermissionException::class)
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($caught->getContext())->toMatch('/Is a directory|Operation not permitted/');
+});
+
+it(
+    'throws PermissionException naming the source with the StreamException as previous when an unreadable file is copied',
+    function () {
+        $source = $this->basePath . '/source.txt';
+        file_put_contents($source, 'content');
+        chmod($source, 0000);
+
+        try {
+            $this->filesystem->copy('source.txt', 'target.txt');
+            $caught = null;
+        } catch (PermissionException $e) {
+            $caught = $e;
+        } finally {
+            chmod($source, 0644);
+        }
+
+        expect($caught)->toBeInstanceOf(PermissionException::class)
+            ->and($caught->getMessage())->toContain("'source.txt'")
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($caught->getContext())->toContain('Permission denied');
+    },
+)->skip(fn () => PHP_OS_FAMILY === 'Windows'
+    || (
+        function_exists('posix_geteuid')
+        && posix_geteuid() === 0
+    ), 'permissions are not enforced here');
+
+it('throws PermissionException without a PHP error when the copy destination is a directory', function () {
+    file_put_contents($this->basePath . '/source.txt', 'content');
+    mkdir($this->basePath . '/folder');
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+
+    try {
+        $this->filesystem->copy('source.txt', 'folder');
+        $caught = null;
+    } catch (PermissionException $e) {
+        $caught = $e;
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($caught)->toBeInstanceOf(PermissionException::class)
+        ->and($caught->getMessage())->toContain("'folder'")
+        ->and($caught->getContext())->toContain('the destination is a directory')
+        ->and($caught->getPrevious())->toBeNull()
+        ->and($raised)->toBeEmpty();
+});
+
+it('throws PermissionException without a PHP error when the copy source is a directory', function () {
+    mkdir($this->basePath . '/folder');
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+
+    try {
+        $this->filesystem->copy('folder', 'target.txt');
+        $caught = null;
+    } catch (PermissionException $e) {
+        $caught = $e;
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($caught)->toBeInstanceOf(PermissionException::class)
+        ->and($caught->getMessage())->toContain("'folder'")
+        ->and($caught->getContext())->toContain('the source is a directory')
+        ->and($caught->getPrevious())->toBeNull()
+        ->and($raised)->toBeEmpty();
+});
+
+it(
+    'throws PermissionException naming the reason with the StreamException as previous when a file cannot be moved',
+    function () {
+        file_put_contents($this->basePath . '/source.txt', 'content');
+        mkdir($this->basePath . '/occupied');
+        file_put_contents($this->basePath . '/occupied/inner.txt', 'inner');
+
+        try {
+            $this->filesystem->move('source.txt', 'occupied');
+            $caught = null;
+        } catch (PermissionException $e) {
+            $caught = $e;
+        }
+
+        expect($caught)->toBeInstanceOf(PermissionException::class)
+            ->and($caught->getMessage())->toContain("'occupied'")
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($caught->getContext())->toContain('Is a directory')
+            ->and(file_get_contents($this->basePath . '/source.txt'))->toBe('content');
+    },
+);
+
+it(
+    'throws PermissionException with the StreamException as previous and no PHP error when a directory cannot be created',
+    function () {
+        file_put_contents($this->basePath . '/plain.txt', 'content');
+        $raised = [];
+        set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+            $raised[] = $message;
+
+            return true;
+        });
+
+        try {
+            $this->filesystem->makeDirectory('plain.txt/child');
+            $caught = null;
+        } catch (PermissionException $e) {
+            $caught = $e;
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($caught)->toBeInstanceOf(PermissionException::class)
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($caught->getContext())->toContain('Not a directory')
+            ->and($raised)->toBeEmpty();
+    },
+);
+
+it(
+    'throws PermissionException with the StreamException as previous when a directory\'s contents cannot be deleted',
+    function () {
+        $locked = $this->basePath . '/tree/locked';
+        mkdir($locked, 0755, true);
+        file_put_contents($locked . '/inner.txt', 'inner');
+        chmod($locked, 0555);
+
+        try {
+            $this->filesystem->deleteDirectory('tree');
+            $caught = null;
+        } catch (PermissionException $e) {
+            $caught = $e;
+        } finally {
+            chmod($locked, 0755);
+        }
+
+        expect($caught)->toBeInstanceOf(PermissionException::class)
+            ->and($caught->getMessage())->toContain('locked/inner.txt')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($caught->getContext())->toContain('Permission denied');
+    },
+)->skip(fn () => PHP_OS_FAMILY === 'Windows'
+    || (
+        function_exists('posix_geteuid')
+        && posix_geteuid() === 0
+    ), 'permissions are not enforced here');

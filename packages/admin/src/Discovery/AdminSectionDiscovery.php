@@ -9,6 +9,7 @@ use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Exceptions\AdminException;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 use ReflectionException;
@@ -24,7 +25,7 @@ readonly class AdminSectionDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<int, AdminSectionDefinition>
-     * @throws AdminException|ReflectionException
+     * @throws AdminException|ModuleException|ReflectionException
      */
     public function discoverAll(
         array $modules,
@@ -60,6 +61,7 @@ readonly class AdminSectionDiscovery
      * invalid, so parseAdminSectionClass() can fail loudly on it.
      *
      * @return array<int, class-string> Admin section class names, in file order
+     * @throws ModuleException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -68,11 +70,10 @@ readonly class AdminSectionDiscovery
 
         foreach ($this->classFileParser->findPhpFiles($manifest->path . '/src') as $file) {
             $filePath = $file->getPathname();
-            $content = file_get_contents($filePath);
+            $content = $this->classFileParser->readSource($filePath);
 
             if (
-                $content === false
-                || !str_contains($content, '#[')
+                !str_contains($content, '#[')
                 || stripos($content, 'AdminSection') === false
             ) {
                 continue;

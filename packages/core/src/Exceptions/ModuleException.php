@@ -5,17 +5,33 @@ declare(strict_types=1);
 namespace Marko\Core\Exceptions;
 
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Throwable;
 
 class ModuleException extends MarkoException
 {
     public static function invalidManifest(
         string $moduleName,
         string $reason,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Invalid module manifest for '$moduleName': $reason",
             context: "While loading module '$moduleName'",
             suggestion: 'Check your module.php file for proper structure and required keys',
+            previous: $previous,
+        );
+    }
+
+    public static function unreadablePath(
+        string $path,
+        string $reason,
+        ?Throwable $previous = null,
+    ): self {
+        return new self(
+            message: "Cannot read '$path'",
+            context: $reason,
+            suggestion: "Check that the PHP user can read '$path'",
+            previous: $previous,
         );
     }
 

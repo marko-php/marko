@@ -110,6 +110,22 @@ it('throws loudly when the cache directory cannot be created', function (): void
         ->toThrow(InsecureCacheDirectoryException::class, 'Unable to create');
 });
 
+it('keeps the StreamException as previous when the view cache directory cannot be created', function (): void {
+    $file = $this->base . '/regular-file';
+    file_put_contents($file, '');
+
+    try {
+        $this->guard->prepare($file . '/views');
+        $caught = null;
+    } catch (InsecureCacheDirectoryException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(InsecureCacheDirectoryException::class)
+        ->and($caught->getMessage())->toContain('Unable to create')
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class);
+});
+
 it('leaves a Windows drive cache directory path unchanged instead of prefixing the project root', function (): void {
     // On a non-Windows host 'C:/cache/views' is created relative to the
     // working directory, so point it at the temp base to keep the test contained.

@@ -9,6 +9,7 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Discovery\DiscoveryCache;
+use Marko\Core\Exceptions\DiscoveryCacheException;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'discovery:clear', description: 'Remove the discovery cache', destructive: true)]
@@ -18,6 +19,9 @@ readonly class DiscoveryClearCommand implements CommandInterface
         private DiscoveryCache $discoveryCache,
     ) {}
 
+    /**
+     * @throws DiscoveryCacheException
+     */
     public function execute(
         Input $input,
         Output $output,

@@ -6,7 +6,9 @@ namespace Marko\Queue;
 
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Queue\Exceptions\QueueException;
+use StreamException;
 
 /**
  * Restart signal kept in the file named by queue.restart_signal.
@@ -42,16 +44,32 @@ class FileRestartSignal implements RestartSignalInterface
         $temp = $this->path . '.' . bin2hex(random_bytes(6)) . '.tmp';
         $token = bin2hex(random_bytes(16));
 
-        if (ErrorCapture::run($reason, fn (): int|false => file_put_contents($temp, $token)) !== strlen($token)) {
+        try {
+            // The wrapper stays: a short write (full disk) raises a plain warning no stream context stops
+            $written = ErrorCapture::run(
+                $warning,
+                fn (): int|false => file_put_contents($temp, $token, context: StreamContext::throwing()),
+            );
+        } catch (StreamException $e) {
             $this->removeTemp($temp);
 
-            throw QueueException::restartSignalNotWritable($this->path, $reason ?? 'The temp file was not written.');
+            throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
         }
 
-        if (!ErrorCapture::run($reason, fn (): bool => rename($temp, $this->path))) {
+        if ($written !== strlen($token)) {
+            // Read the reason before removeTemp(), whose silent context clears it
+            $reason = StreamContext::lastReason() ?? $warning ?? 'The temp file was not written.';
             $this->removeTemp($temp);
 
-            throw QueueException::restartSignalNotWritable($this->path, $reason ?? 'The temp file was not renamed.');
+            throw QueueException::restartSignalNotWritable($this->path, $reason);
+        }
+
+        try {
+            rename($temp, $this->path, StreamContext::throwing());
+        } catch (StreamException $e) {
+            $this->removeTemp($temp);
+
+            throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
         }
     }
 
@@ -64,10 +82,24 @@ class FileRestartSignal implements RestartSignalInterface
             return null;
         }
 
-        $token = ErrorCapture::run($reason, fn (): string|false => file_get_contents($this->path));
+        try {
+            $token = file_get_contents($this->path, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            // A signal file that vanished after the guard is the same as no signal
+            clearstatcache(true, $this->path);
+
+            if (!is_file($this->path)) {
+                return null;
+            }
+
+            throw QueueException::restartSignalNotReadable($this->path, StreamContext::reason($e), $e);
+        }
 
         if ($token === false) {
-            throw QueueException::restartSignalNotReadable($this->path, $reason ?? 'The file could not be read.');
+            throw QueueException::restartSignalNotReadable(
+                $this->path,
+                StreamContext::lastReason() ?? 'The file could not be read.',
+            );
         }
 
         $token = trim($token);
@@ -86,16 +118,13 @@ class FileRestartSignal implements RestartSignalInterface
             return;
         }
 
-        // A concurrent creator winning the race is fine: mkdir() fails but the directory then exists
-        if (
-            !ErrorCapture::run($reason, fn (): bool => mkdir($directory, 0755, recursive: true))
-            && !is_dir($directory)
-
-        ) {
-            throw QueueException::restartSignalNotWritable(
-                $this->path,
-                $reason ?? "The directory '$directory' could not be created.",
-            );
+        // A concurrent creator winning the race is fine: mkdir() throws but the directory then exists
+        try {
+            mkdir($directory, 0755, true, StreamContext::throwing());
+        } catch (StreamException $e) {
+            if (!is_dir($directory)) {
+                throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
+            }
         }
     }
 
@@ -103,7 +132,7 @@ class FileRestartSignal implements RestartSignalInterface
         string $temp,
     ): void {
         if (is_file($temp)) {
-            unlink($temp);
+            unlink($temp, StreamContext::silent());
         }
     }
 }

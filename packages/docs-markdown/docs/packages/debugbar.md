@@ -233,7 +233,7 @@ The response collector stores an HTML body preview only when `options.response.p
 
 The `Cookie` request header and `Set-Cookie` response headers keep cookie names and attributes but every value is replaced with `[masked]`, so session IDs never appear in the toolbar or in stored snapshots.
 
-Snapshots are written with mode `0600` inside a storage directory created with mode `0700`, so other local users cannot read them. A directory created by an older version keeps its existing mode; tighten it with `chmod 700 storage/debugbar` if needed.
+Snapshots are written with mode `0600` inside a storage directory created with mode `0700`, so other local users cannot read them. A directory created by an older version keeps its existing mode; tighten it with `chmod 700 storage/debugbar` if needed. If the storage directory cannot be created or a snapshot cannot be written, `DebugbarStorage` throws a `DebugbarStorageException` that names the operating system's reason. Reading, pruning and clearing old snapshots never throw: a file that cannot be read or removed is skipped.
 
 The config collector default mask list covers both top-level and nested keys:
 

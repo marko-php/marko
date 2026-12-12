@@ -6,6 +6,7 @@ namespace Marko\Core\Container;
 
 use Marko\Core\Attributes\Preference;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 
@@ -18,6 +19,7 @@ class PreferenceDiscovery
      * structured records ready for registration in PreferenceRegistry.
      *
      * @return array<PreferenceRecord>
+     * @throws ModuleException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -36,11 +38,7 @@ class PreferenceDiscovery
 
             // Cheap pre-filter: skip files that obviously don't declare a preference
             // before paying for class extraction, autoload, and reflection.
-            $contents = file_get_contents($filepath);
-            if (
-                $contents === false
-                || !str_contains($contents, '#[Preference')
-            ) {
+            if (!str_contains($parser->readSource($filepath), '#[Preference')) {
                 continue;
             }
 

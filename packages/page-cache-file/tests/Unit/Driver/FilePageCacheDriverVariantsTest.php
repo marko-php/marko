@@ -202,3 +202,58 @@ it('does not limit variants when max_variants_per_path is zero', function (): vo
     expect(glob($this->tmpDir . '/pages/*.cache'))->toHaveCount(5)
         ->and(is_dir($this->tmpDir . '/variants'))->toBeFalse();
 });
+
+it('raises no PHP error when a variant\'s page file cannot be read for its expiry', function (): void {
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
+    $policy = new CachePolicy(ttl: 10, tags: [], queryParams: ['page']);
+    $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'one'), $policy);
+    $pageFiles = glob($this->tmpDir . '/pages/*.cache');
+    $clock->travel('+100 seconds');
+    $errors = [];
+    chmod($pageFiles[0], 0000);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $driver->store(createTestRequest('GET', '/blog', ['page' => '2']), new Response(body: 'two'), $policy);
+    } finally {
+        restore_error_handler();
+        if (file_exists($pageFiles[0])) {
+            chmod($pageFiles[0], 0644);
+        }
+    }
+
+    expect($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');
+
+it('raises no PHP error when a dead variant\'s page file cannot be removed', function (): void {
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
+    $policy = new CachePolicy(ttl: 10, tags: [], queryParams: ['page']);
+    $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'one'), $policy);
+    $clock->travel('+100 seconds');
+    $pagesDir = $this->tmpDir . '/pages';
+    $errors = [];
+    chmod($pagesDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $driver->store(createTestRequest('GET', '/blog', ['page' => '2']), new Response(body: 'two'), $policy);
+    } finally {
+        restore_error_handler();
+        chmod($pagesDir, 0755);
+    }
+
+    $unlinkErrors = array_filter($errors, fn (string $message): bool => str_starts_with($message, 'unlink('));
+    expect($unlinkErrors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');

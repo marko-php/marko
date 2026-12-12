@@ -509,3 +509,87 @@ it('does not change the mode of an existing log file', function () {
     expect($mode)->toBe(0644)
         ->and($content)->toContain('Appended');
 });
+
+it(
+    'names the reason and keeps the StreamException as previous without a PHP error when the log file cannot be appended to',
+    function () {
+        $dir = createTempLogDir();
+        $file = $dir . '/app-' . date('Y-m-d') . '.log';
+        touch($file);
+        chmod($file, 0400);
+        $handler = new FileLogHandler(
+            path: $dir,
+            formatter: new LineFormatter(),
+            rotation: new DailyRotation(new FakeClock(date('Y-m-d H:i:s'))),
+        );
+        $record = new LogRecord(
+            level: LogLevel::Info,
+            message: 'Denied',
+            context: [],
+            datetime: new DateTimeImmutable(),
+            channel: 'app',
+        );
+        $raised = [];
+        set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+            $raised[] = $message;
+
+            return true;
+        });
+        $caught = null;
+
+        try {
+            $handler->handle($record);
+        } catch (LogWriteException $exception) {
+            $caught = $exception;
+        } finally {
+            restore_error_handler();
+            chmod($file, 0600);
+            cleanupLogDir($dir);
+        }
+
+        expect($caught)->toBeInstanceOf(LogWriteException::class)
+            ->and($caught->getContext())->toContain('Permission denied')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($raised)->toBeEmpty();
+    },
+)->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any file');
+
+it('keeps the StreamException as previous when the log directory cannot be created', function () {
+    $dir = createTempLogDir();
+    $blocker = $dir . '/blocker';
+    touch($blocker);
+    $handler = new FileLogHandler(
+        path: $blocker . '/logs',
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation(new FakeClock()),
+    );
+    $record = new LogRecord(
+        level: LogLevel::Info,
+        message: 'Blocked',
+        context: [],
+        datetime: new DateTimeImmutable(),
+        channel: 'app',
+    );
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+    $caught = null;
+
+    try {
+        $handler->handle($record);
+    } catch (LogWriteException $exception) {
+        $caught = $exception;
+    } finally {
+        restore_error_handler();
+        cleanupLogDir($dir);
+    }
+
+    expect($caught)->toBeInstanceOf(LogWriteException::class)
+        ->and($caught->getContext())->toContain('Not a directory')
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($raised)->toBeEmpty();
+});

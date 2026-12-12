@@ -674,3 +674,143 @@ describe('session path resolution', function (): void {
         throw new RuntimeException('Expected InsecureSessionPathException');
     });
 });
+
+describe('stream errors', function (): void {
+    beforeEach(function (): void {
+        $this->workDir = sys_get_temp_dir() . '/marko-session-stream-' . bin2hex(random_bytes(8));
+        mkdir($this->workDir, 0755, true);
+        $this->errors = [];
+        set_error_handler(function (int $errno, string $errstr): bool {
+            $this->errors[] = $errstr;
+
+            return true;
+        });
+    });
+
+    afterEach(function (): void {
+        restore_error_handler();
+        exec('chmod -R u+rwx ' . escapeshellarg($this->workDir) . ' && rm -rf ' . escapeshellarg($this->workDir));
+    });
+
+    it(
+        'throws SessionWriteException with the StreamException as previous when the session directory cannot be created',
+        function (): void {
+            $blocker = $this->workDir . '/blocker';
+            file_put_contents($blocker, 'x');
+            $handler = new FileSessionHandler(
+                createSessionConfig($blocker . '/sessions'),
+                new FakeClock(),
+                new ProjectPaths(sys_get_temp_dir()),
+                new SessionIdGenerator(),
+            );
+
+            try {
+                $handler->open($this->workDir, 'PHPSESSID');
+            } catch (SessionWriteException $e) {
+                expect($e->getPrevious())->toBeInstanceOf(StreamException::class)
+                    ->and($e->getMessage())->toContain('Not a directory')
+                    ->and($e->getContext())->toContain($blocker . '/sessions')
+                    ->and($this->errors)->toBeEmpty();
+
+                return;
+            }
+
+            throw new RuntimeException('Expected SessionWriteException');
+        },
+    );
+
+    it(
+        'returns false without raising a PHP error when a session file cannot be opened for reading',
+        function (): void {
+            $handler = new FileSessionHandler(
+                createSessionConfig($this->workDir),
+                new FakeClock(),
+                new ProjectPaths(sys_get_temp_dir()),
+                new SessionIdGenerator(),
+            );
+            $file = $this->workDir . '/sess_locked';
+            file_put_contents($file, 'data');
+            chmod($file, 0000);
+
+            try {
+                $result = $handler->read('locked');
+            } finally {
+                chmod($file, 0600);
+            }
+
+            expect($result)->toBeFalse()
+                ->and($this->errors)->toBeEmpty();
+        },
+    )->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can open any file');
+
+    it(
+        'returns false without raising a PHP error when a session file cannot be opened for writing',
+        function (): void {
+            $handler = new FileSessionHandler(
+                createSessionConfig($this->workDir),
+                new FakeClock(),
+                new ProjectPaths(sys_get_temp_dir()),
+                new SessionIdGenerator(),
+            );
+            $file = $this->workDir . '/sess_locked';
+            file_put_contents($file, 'data');
+            chmod($file, 0000);
+
+            try {
+                $result = $handler->write('locked', 'new');
+            } finally {
+                chmod($file, 0600);
+            }
+
+            expect($result)->toBeFalse()
+                ->and($this->errors)->toBeEmpty();
+        },
+    )->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can open any file');
+
+    it('returns false without raising a PHP error when a session file cannot be destroyed', function (): void {
+        $handler = new FileSessionHandler(
+            createSessionConfig($this->workDir),
+            new FakeClock(),
+            new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
+        );
+        file_put_contents($this->workDir . '/sess_kept', 'data');
+        chmod($this->workDir, 0555);
+
+        try {
+            $result = $handler->destroy('kept');
+        } finally {
+            chmod($this->workDir, 0755);
+        }
+
+        expect($result)->toBeFalse()
+            ->and($this->errors)->toBeEmpty();
+    })->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can delete from any directory');
+
+    it('raises no PHP error when garbage collection cannot remove an expired session file', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $handler = new FileSessionHandler(
+            createSessionConfig($this->workDir),
+            $clock,
+            new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
+        );
+        $file = $this->workDir . '/sess_old';
+        file_put_contents($file, 'data');
+        touch($file, $clock->now()->getTimestamp() - 1000);
+        chmod($this->workDir, 0555);
+
+        try {
+            $result = $handler->gc(60);
+        } finally {
+            chmod($this->workDir, 0755);
+        }
+
+        expect($result)->toBe(0)
+            ->and($this->errors)->toBeEmpty();
+    })->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can delete from any directory');
+});
