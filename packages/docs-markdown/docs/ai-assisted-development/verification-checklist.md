@@ -48,8 +48,8 @@ Choose one agent and verify its guidelines file:
 - [ ] `.gemini/skills/` contains skill files
 
 **Junie:**
-- [ ] `junie/guidelines.md` exists (under `junie/`, not `.junie/`)
-- [ ] `junie/skills/` contains skill files
+- [ ] `.junie/guidelines.md` exists
+- [ ] `.junie/skills/` contains skill files
 
 ## 4. MCP server
 
@@ -97,7 +97,7 @@ Perform one real agentic task to confirm the full integration:
 ## 8. Skills (if applicable)
 
 devai copies skill files to `.claude/skills/` (Claude Code), `.agents/skills/` (Codex and
-Cursor), `.github/skills/` (Copilot), `.gemini/skills/` (Gemini CLI) and `junie/skills/`
+Cursor), `.github/skills/` (Copilot), `.gemini/skills/` (Gemini CLI) and `.junie/skills/`
 (Junie). Claude Code gets Marko's own skills from the `marko-skills@marko` plugin, so
 `.claude/skills/` only holds skills from your modules:
 

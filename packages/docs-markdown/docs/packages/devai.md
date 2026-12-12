@@ -121,7 +121,7 @@ Each agent gets the skills in its own folder:
 | Cursor | `.agents/skills/` |
 | GitHub Copilot | `.github/skills/` |
 | Gemini CLI | `.gemini/skills/` |
-| Junie | `junie/skills/` |
+| Junie | `.junie/skills/` |
 
 Codex and Cursor share one folder. Claude Code gets Marko's own skills from the `marko-skills` plugin, so only package skills are copied to `.claude/skills/`.
 
@@ -133,7 +133,7 @@ Each supported agent implements a single `AgentInterface::install()` method. The
 
 ## Override model
 
-Every guideline file devai writes --- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `junie/guidelines.md`, `.cursor/rules/marko.mdc` --- contains a single managed region delimited by HTML comments:
+Every guideline file devai writes --- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.junie/guidelines.md`, `.cursor/rules/marko.mdc` --- contains a single managed region delimited by HTML comments:
 
 ```
 <!-- BEGIN marko:devai -->
