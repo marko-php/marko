@@ -112,6 +112,32 @@ If a template is not found, `TemplateNotFoundException` is thrown with all searc
 
 `all()` lists every template name across modules (for example `blog::post/show`), once each, in the form `resolve()` accepts. A template supplied by a `templates_for` module is listed under the module it supplies templates for. Files whose path is not a valid template name are left out.
 
+### Template Search Order
+
+A short module name (`blog::post/show`) matches every module with that short name, and every module that supplies its templates with `templates_for`. The first match in this order is rendered:
+
+| Order | Rule |
+|---|---|
+| 1 | By source: `app/`, then `modules/`, then `vendor/` |
+| 2 | Within one source: the module itself, then modules that supply its templates with `templates_for` |
+| 3 | Still equal: the module that loads later |
+
+A template in `app/` therefore wins over the same template in `modules/` and `vendor/`, whatever the app module requires.
+
+A full module name (`acme/blog::post/show`) names one package: the module with exactly that name is searched first, then the rest in the order above. An override extends the original by its full module name, so it does not extend itself:
+
+```latte
+{layout 'acme/blog::layout/base'}
+```
+
+```twig
+{% extends 'acme/blog::layout/base' %}
+```
+
+`blog::layout/base` in the override would resolve to the override itself and never end.
+
+A module you add is only seen after `marko discovery:cache` runs again when the discovery cache is in use.
+
 ### Configuration
 
 The `ViewConfig` class provides typed access to view configuration values:

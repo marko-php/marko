@@ -88,6 +88,8 @@ app/admin-panel/
         index.latte      # Overrides the default dashboard
 ```
 
+Both ways are searched by the [template search order](/docs/packages/view/#template-search-order). An override that extends the original must name the package that holds the file: `marko/admin-panel-latte::layout/base` or `marko/admin-panel-twig::layout/base`. `marko/admin-panel` ships no templates, so `marko/admin-panel::layout/base` from a `templates_for` module would extend itself.
+
 ### Configuration
 
 `config/admin-panel.php` sets the browser title of the dashboard. `DashboardController` passes it to the template as `pageTitle`:
