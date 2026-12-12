@@ -332,7 +332,7 @@ return [
 ];
 ```
 
-Type-hint `ContainerInterface`, which is the application's container. The concrete `Container` class is autowired as a new, separate container, so binding on it changes nothing.
+Type-hint `ContainerInterface`, which is the application's container.
 
 Because this is an explicit call inside your own `module.php`, the intent is clear and visible — there is no hidden conflict.
 

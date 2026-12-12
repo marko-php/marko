@@ -64,6 +64,11 @@ function createWorkerStubContainer(
             return true;
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(string $id): void {}
 
         public function instance(
@@ -100,6 +105,11 @@ function createNullWorkerContainer(): ContainerInterface
         ): bool {
             return false;
         }
+
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
 
         public function singleton(string $id): void {}
 

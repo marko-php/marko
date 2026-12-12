@@ -265,7 +265,7 @@ The errors module's boot callback removes the bootstrap handler before registeri
 When different environments need different implementations (e.g., a mock service in development vs the real one in production), use the `boot` callback to conditionally override bindings:
 
 ```php title="module.php"
-use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Environment\AppEnvironment;
 
 return [
@@ -273,7 +273,7 @@ return [
         // Default binding — used in all environments
         PaymentGatewayInterface::class => StripePaymentGateway::class,
     ],
-    'boot' => function (Container $container, AppEnvironment $appEnvironment): void {
+    'boot' => function (ContainerInterface $container, AppEnvironment $appEnvironment): void {
         if ($appEnvironment->isDevelopment()) {
             $container->bind(
                 PaymentGatewayInterface::class,
@@ -869,6 +869,10 @@ interface ContainerInterface extends PsrContainerInterface
 {
     public function get(string $id): mixed;
     public function has(string $id): bool;
+    public function bind(
+        string $interface,
+        string|Closure $implementation,
+    ): void;
     public function singleton(string $id): void;
     public function instance(
         string $id,

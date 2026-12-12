@@ -10,6 +10,14 @@ use Psr\Container\ContainerInterface as PsrContainerInterface;
 interface ContainerInterface extends PsrContainerInterface
 {
     /**
+     * Bind an interface or class to an implementation class or factory closure.
+     */
+    public function bind(
+        string $interface,
+        string|Closure $implementation,
+    ): void;
+
+    /**
      * Register a class as a singleton (shared instance).
      */
     public function singleton(string $id): void;

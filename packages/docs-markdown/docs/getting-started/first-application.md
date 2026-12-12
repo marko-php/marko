@@ -15,7 +15,7 @@ cp .env.example .env
 
 ## 2. Register Your Module
 
-Create an `app/foo` directory for your local module. It needs a `composer.json` to be recognized as a module:
+The project already ships a starter module, `app/hello`, which answers `/`. Your module uses a different path. Create an `app/foo` directory for your local module. It needs a `composer.json` to be recognized as a module:
 
 ```json title="app/foo/composer.json"
 {
@@ -50,10 +50,10 @@ use Marko\Routing\Http\Response;
 
 class HelloController
 {
-    #[Get('/')]
+    #[Get('/foo')]
     public function index(): Response
     {
-        return new Response('Hello from Marko!');
+        return new Response('Hello from Foo!');
     }
 }
 ```
@@ -66,10 +66,10 @@ marko up
 
 > If `marko` isn't installed yet, run `composer global require marko/cli` first. See [Installation](/docs/getting-started/installation/#install-the-cli) for details.
 
-Open `http://localhost:8000` in your browser and you'll see:
+Open `http://localhost:8000/foo` in your browser and you'll see:
 
 ```
-Hello from Marko!
+Hello from Foo!
 ```
 
 ## 5. Add a JSON Endpoint
