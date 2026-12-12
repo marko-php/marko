@@ -19,7 +19,7 @@ Install the matching frontend dependencies in your app:
 npm install @inertiajs/vue3 vue @vue/server-renderer @vitejs/plugin-vue vite
 ```
 
-With `APP_ENV=local`, [`marko/vite`](/docs/packages/vite/#configuration) loads assets from the Vite dev server and throws until you set its URL in `.env`, for example `VITE_DEV_SERVER_URL=http://localhost:5173`.
+In a development environment, [`marko/vite`](/docs/packages/vite/#configuration) loads assets from the Vite dev server and throws until you set its URL in `.env`, for example `VITE_DEV_SERVER_URL=http://localhost:5173`.
 
 Refer to the [Inertia.js docs](https://inertiajs.com/) for currently supported versions of each frontend adapter.
 
