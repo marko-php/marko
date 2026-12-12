@@ -9,6 +9,7 @@ use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\RelationshipLoader;
+use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\EntityQueryBuilderInterface;
@@ -362,30 +363,45 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this->queryBuilder->delete();
     }
 
+    /**
+     * @throws InvalidAggregateException|InvalidColumnException
+     */
     public function count(
         ?string $column = null,
     ): int {
         return $this->queryBuilder->count($column);
     }
 
+    /**
+     * @throws InvalidAggregateException|InvalidColumnException
+     */
     public function min(
         string $column,
-    ): int|float|null {
+    ): int|float|string|null {
         return $this->queryBuilder->min($column);
     }
 
+    /**
+     * @throws InvalidAggregateException|InvalidColumnException
+     */
     public function max(
         string $column,
-    ): int|float|null {
+    ): int|float|string|null {
         return $this->queryBuilder->max($column);
     }
 
+    /**
+     * @throws InvalidAggregateException|InvalidColumnException
+     */
     public function sum(
         string $column,
     ): int|float|null {
         return $this->queryBuilder->sum($column);
     }
 
+    /**
+     * @throws InvalidAggregateException|InvalidColumnException
+     */
     public function avg(
         string $column,
     ): int|float|null {
