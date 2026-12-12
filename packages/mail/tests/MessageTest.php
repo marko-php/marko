@@ -8,6 +8,19 @@ use Marko\Mail\Exceptions\MessageException;
 use Marko\Mail\Message;
 
 describe('Message', function (): void {
+    beforeEach(function (): void {
+        $this->directory = sys_get_temp_dir() . '/marko-mail-message-' . bin2hex(random_bytes(6));
+        mkdir($this->directory);
+    });
+
+    afterEach(function (): void {
+        foreach (array_diff(scandir($this->directory), ['.', '..']) as $file) {
+            unlink($this->directory . '/' . $file);
+        }
+
+        rmdir($this->directory);
+    });
+
     it('create returns new instance', function (): void {
         $message = Message::create();
 
@@ -158,73 +171,59 @@ describe('Message', function (): void {
     });
 
     it('attach adds attachment', function (): void {
-        $testFile = sys_get_temp_dir() . '/test-attachment.txt';
+        $testFile = $this->directory . '/test-attachment.txt';
         file_put_contents($testFile, 'Test content');
 
-        try {
-            $message = Message::create()
-                ->attach($testFile);
+        $message = Message::create()
+            ->attach($testFile);
 
-            $attachments = $message->attachments;
+        $attachments = $message->attachments;
 
-            expect($attachments)->toHaveCount(1)
-                ->and($attachments[0])->toBeInstanceOf(Attachment::class)
-                ->and($attachments[0]->name)->toBe('test-attachment.txt');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachments)->toHaveCount(1)
+            ->and($attachments[0])->toBeInstanceOf(Attachment::class)
+            ->and($attachments[0]->name)->toBe('test-attachment.txt');
     });
 
     it('supports multiple attachments', function (): void {
-        $testFile1 = sys_get_temp_dir() . '/attachment1.txt';
-        $testFile2 = sys_get_temp_dir() . '/attachment2.pdf';
-        $testFile3 = sys_get_temp_dir() . '/attachment3.csv';
+        $testFile1 = $this->directory . '/attachment1.txt';
+        $testFile2 = $this->directory . '/attachment2.pdf';
+        $testFile3 = $this->directory . '/attachment3.csv';
 
         file_put_contents($testFile1, 'First attachment');
         file_put_contents($testFile2, 'Second attachment');
         file_put_contents($testFile3, 'Third attachment');
 
-        try {
-            $message = Message::create()
-                ->attach($testFile1)
-                ->attach($testFile2, 'custom-name.pdf')
-                ->attach($testFile3);
+        $message = Message::create()
+            ->attach($testFile1)
+            ->attach($testFile2, 'custom-name.pdf')
+            ->attach($testFile3);
 
-            $attachments = $message->attachments;
+        $attachments = $message->attachments;
 
-            expect($attachments)->toHaveCount(3)
-                ->and($attachments[0])->toBeInstanceOf(Attachment::class)
-                ->and($attachments[0]->name)->toBe('attachment1.txt')
-                ->and($attachments[1])->toBeInstanceOf(Attachment::class)
-                ->and($attachments[1]->name)->toBe('custom-name.pdf')
-                ->and($attachments[2])->toBeInstanceOf(Attachment::class)
-                ->and($attachments[2]->name)->toBe('attachment3.csv');
-        } finally {
-            @unlink($testFile1);
-            @unlink($testFile2);
-            @unlink($testFile3);
-        }
+        expect($attachments)->toHaveCount(3)
+            ->and($attachments[0])->toBeInstanceOf(Attachment::class)
+            ->and($attachments[0]->name)->toBe('attachment1.txt')
+            ->and($attachments[1])->toBeInstanceOf(Attachment::class)
+            ->and($attachments[1]->name)->toBe('custom-name.pdf')
+            ->and($attachments[2])->toBeInstanceOf(Attachment::class)
+            ->and($attachments[2]->name)->toBe('attachment3.csv');
     });
 
     it('embed adds inline attachment', function (): void {
-        $testFile = sys_get_temp_dir() . '/inline-image.png';
+        $testFile = $this->directory . '/inline-image.png';
         $pngData = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADklEQVQI12P4////GQYJAAAFRgF+O+bnIwAAAABJRU5ErkJggg==',
         );
         file_put_contents($testFile, $pngData);
 
-        try {
-            $message = Message::create()
-                ->embed($testFile, 'logo');
+        $message = Message::create()
+            ->embed($testFile, 'logo');
 
-            $attachments = $message->attachments;
+        $attachments = $message->attachments;
 
-            expect($attachments)->toHaveCount(1)
-                ->and($attachments[0])->toBeInstanceOf(Attachment::class)
-                ->and($attachments[0]->contentId)->toBe('logo');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachments)->toHaveCount(1)
+            ->and($attachments[0])->toBeInstanceOf(Attachment::class)
+            ->and($attachments[0]->contentId)->toBe('logo');
     });
 
     it('rejects a carriage return or line feed in a custom header name', function (string $name): void {
@@ -300,38 +299,34 @@ describe('Message', function (): void {
     });
 
     it('methods return self for chaining', function (): void {
-        $testFile = sys_get_temp_dir() . '/chain-test.txt';
+        $testFile = $this->directory . '/chain-test.txt';
         file_put_contents($testFile, 'Test content');
 
-        try {
-            $message = Message::create()
-                ->to('user@example.com', 'John Doe')
-                ->cc('manager@example.com')
-                ->bcc('secret@example.com')
-                ->from('noreply@example.com', 'My App')
-                ->replyTo('support@example.com')
-                ->subject('Welcome!')
-                ->html('<h1>Welcome!</h1>')
-                ->text('Welcome!')
-                ->attach($testFile)
-                ->header('X-Custom', 'value')
-                ->priority(1);
+        $message = Message::create()
+            ->to('user@example.com', 'John Doe')
+            ->cc('manager@example.com')
+            ->bcc('secret@example.com')
+            ->from('noreply@example.com', 'My App')
+            ->replyTo('support@example.com')
+            ->subject('Welcome!')
+            ->html('<h1>Welcome!</h1>')
+            ->text('Welcome!')
+            ->attach($testFile)
+            ->header('X-Custom', 'value')
+            ->priority(1);
 
-            expect($message)->toBeInstanceOf(Message::class)
-                ->and($message->to)->toHaveCount(1)
-                ->and($message->cc)->toHaveCount(1)
-                ->and($message->bcc)->toHaveCount(1)
-                ->and($message->from)->not->toBeNull()
-                ->and($message->replyTo)->not->toBeNull()
-                ->and($message->subject)->toBe('Welcome!')
-                ->and($message->html)->toBe('<h1>Welcome!</h1>')
-                ->and($message->text)->toBe('Welcome!')
-                ->and($message->attachments)->toHaveCount(1)
-                ->and($message->headers)->toHaveKey('X-Custom')
-                ->and($message->priority)->toBe(1);
-        } finally {
-            unlink($testFile);
-        }
+        expect($message)->toBeInstanceOf(Message::class)
+            ->and($message->to)->toHaveCount(1)
+            ->and($message->cc)->toHaveCount(1)
+            ->and($message->bcc)->toHaveCount(1)
+            ->and($message->from)->not->toBeNull()
+            ->and($message->replyTo)->not->toBeNull()
+            ->and($message->subject)->toBe('Welcome!')
+            ->and($message->html)->toBe('<h1>Welcome!</h1>')
+            ->and($message->text)->toBe('Welcome!')
+            ->and($message->attachments)->toHaveCount(1)
+            ->and($message->headers)->toHaveKey('X-Custom')
+            ->and($message->priority)->toBe(1);
     });
 
     it('view method sets template', function (): void {

@@ -66,6 +66,9 @@ final class StatusTestContext
             array_map('unlink', $files);
         }
         rmdir($this->migrationsPath);
+        $databasePath = dirname($this->migrationsPath);
+        rmdir($databasePath);
+        rmdir(dirname($databasePath));
     }
 }
 
@@ -121,7 +124,8 @@ function setupStatusTest(
     array $dataPending = [],
     array $dataApplied = [],
 ): StatusTestContext {
-    $migrationsPath = sys_get_temp_dir() . '/marko_status_test_' . bin2hex(random_bytes(8));
+    $basePath = sys_get_temp_dir() . '/marko_status_test_' . bin2hex(random_bytes(8));
+    $migrationsPath = $basePath . '/database/migrations';
     mkdir($migrationsPath, 0777, true);
 
     $content = getStatusMigrationContent();
@@ -136,15 +140,6 @@ function setupStatusTest(
     $repository->method('getApplied')->willReturn($applied);
 
     $connection = Helpers::createStubConnection();
-    // Create a temp directory structure with database/migrations for ProjectPaths
-    $basePath = dirname($migrationsPath);
-    $databasePath = $basePath . '/database';
-    if (!is_dir($databasePath)) {
-        mkdir($databasePath, 0777, true);
-    }
-    rename($migrationsPath, $databasePath . '/migrations');
-    $migrationsPath = $databasePath . '/migrations';
-
     $paths = new ProjectPaths($basePath);
     $migrator = new Migrator($connection, $repository, $paths);
     $dataMigrator = createStatusDataMigratorStub($dataPending, $dataApplied);
