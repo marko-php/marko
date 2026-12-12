@@ -13,6 +13,7 @@ use Marko\ErrorsSimple\CodeSnippetExtractor;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use ReflectionClass;
+use RuntimeException;
 
 describe('BasicHtmlFormatter', function (): void {
     it('returns valid HTML document', function (): void {
@@ -72,6 +73,31 @@ describe('BasicHtmlFormatter', function (): void {
 
         expect($html)->toContain($report->file);
         expect($html)->toContain((string) $report->line);
+    });
+
+    it('displays file and line number when the source file cannot be read', function (): void {
+        $path = sys_get_temp_dir() . '/marko-unreadable-' . bin2hex(random_bytes(8)) . '.php';
+        file_put_contents($path, "<?php\n\nthrow new RuntimeException('Gone');\n");
+
+        try {
+            try {
+                require $path;
+            } catch (RuntimeException $exception) {
+                $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
+            }
+        } finally {
+            unlink($path);
+        }
+
+        $environment = new Environment(envVars: ['MARKO_ENV' => 'development']);
+        $formatter = new BasicHtmlFormatter($environment, new CodeSnippetExtractor());
+        $html = $formatter->format($report);
+
+        expect($html)
+            ->toContain('<div class="callout-label">Where it happens</div>')
+            ->toContain('<div class="code-header">' . $report->file . ':3</div>')
+            ->not->toContain('class="line-number"')
+            ->not->toContain('</div><div class="code-block">');
     });
 
     it('displays formatted stack trace', function (): void {
