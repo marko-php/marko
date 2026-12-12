@@ -8,19 +8,18 @@ use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\RateLimiter;
+use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 function createKeyResolver(
-    array $trustedProxies = [],
     int $ipv6Prefix = 64,
 ): ClientIpKeyResolver {
     $config = new FakeConfigRepository([
-        'ratelimiter.trusted_proxies' => $trustedProxies,
         'ratelimiter.ipv6_prefix' => $ipv6Prefix,
     ]);
 
-    return new ClientIpKeyResolver(new ClientIpResolver($config), new RateLimiterConfig($config));
+    return new ClientIpKeyResolver(new ClientIpResolver(), new RateLimiterConfig($config));
 }
 
 describe('ClientIpKeyResolver', function (): void {
@@ -29,21 +28,31 @@ describe('ClientIpKeyResolver', function (): void {
     });
 
     it('resolves the rate limit identity from the client ip', function (): void {
-        $request = new Request(server: [
-            'REMOTE_ADDR' => '10.0.0.1',
-            'HTTP_X_FORWARDED_FOR' => '203.0.113.50',
-        ]);
+        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])
+            ->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.50'));
 
-        expect(createKeyResolver(['10.0.0.1'])->resolve($request))->toBe('203.0.113.50');
+        expect(createKeyResolver()->resolve($request))->toBe('203.0.113.50');
     });
 
     it('buckets IPv6 clients by their /64 network by default', function (): void {
-        $request = new Request(server: [
-            'REMOTE_ADDR' => '10.0.0.1',
-            'HTTP_X_FORWARDED_FOR' => '2001:db8::1',
-        ]);
+        $request = new Request(server: ['REMOTE_ADDR' => '2001:db8::1']);
 
-        expect(createKeyResolver(['10.0.0.1'])->resolve($request))->toBe('2001:db8::/64');
+        expect(createKeyResolver()->resolve($request))->toBe('2001:db8::/64');
+    });
+
+    it('groups forwarded IPv6 visitors by network', function (): void {
+        $resolver = createKeyResolver();
+        $proxy = ['REMOTE_ADDR' => '10.0.0.1'];
+        $first = new Request(server: $proxy)
+            ->withForwardedOrigin(new ForwardedOrigin(ip: '2001:db8:aa:bb::1'));
+        $rotated = new Request(server: $proxy)
+            ->withForwardedOrigin(new ForwardedOrigin(ip: '2001:db8:aa:bb:dead:beef:cafe:f00d'));
+        $otherNetwork = new Request(server: $proxy)
+            ->withForwardedOrigin(new ForwardedOrigin(ip: '2001:db8:aa:bc::1'));
+
+        expect($resolver->resolve($first))->toBe('2001:db8:aa:bb::/64')
+            ->and($resolver->resolve($rotated))->toBe('2001:db8:aa:bb::/64')
+            ->and($resolver->resolve($otherNetwork))->toBe('2001:db8:aa:bc::/64');
     });
 
     it('gives every address in one IPv6 /64 the same key so rotation cannot bypass the limit', function (): void {

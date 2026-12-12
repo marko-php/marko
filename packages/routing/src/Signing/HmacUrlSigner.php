@@ -27,8 +27,11 @@ use Uri\Rfc3986\Uri;
  * parameters removed. Signatures compare with hash_equals, against the
  * current key and then each of `routing.signing.previous_keys`.
  *
- * The request's scheme comes from the server's HTTPS / REQUEST_SCHEME
- * variables and its host from HTTP_HOST; forwarded headers are ignored.
+ * The request's scheme and host are the visitor's: {@see Request::scheme()}
+ * and {@see Request::host()}. Behind a trusted proxy
+ * (`routing.trusted_proxies`) they come from its forwarded headers;
+ * otherwise from the server's HTTPS / REQUEST_SCHEME variables and HTTP_HOST
+ * (SERVER_NAME when it is missing), and forwarded headers are ignored.
  *
  * A request whose JSON or form body repeats a signed query parameter (by
  * key, or by a dot-notation key whose first segment is signed) is rejected,
@@ -161,8 +164,8 @@ readonly class HmacUrlSigner implements UrlSignerInterface
         }
 
         $payload = $this->payload(
-            $this->requestScheme($request),
-            $request->server('HTTP_HOST') ?? $request->server('SERVER_NAME') ?? '',
+            $request->scheme(),
+            $request->host() ?? '',
             $request->path(),
             $query,
         );
@@ -369,22 +372,6 @@ readonly class HmacUrlSigner implements UrlSignerInterface
                 $this->sortRecursive($value);
             }
         }
-    }
-
-    private function requestScheme(
-        Request $request,
-    ): string {
-        $https = $request->server('HTTPS');
-
-        if (
-            $https !== null
-            && $https !== ''
-            && strtolower($https) !== 'off'
-        ) {
-            return 'https';
-        }
-
-        return strtolower($request->server('REQUEST_SCHEME') ?? '') === 'https' ? 'https' : 'http';
     }
 
     private function appendQuery(
