@@ -150,3 +150,18 @@ it('returns directory correctly', function () {
 
     expect($info->directory())->toBe('uploads/documents');
 });
+
+it('is neither public nor private when the visibility is not known', function () {
+    $info = new FileInfo(
+        path: 'file.txt',
+        size: 1024,
+        lastModified: 1234567890,
+        mimeType: 'text/plain',
+        isDirectory: false,
+        visibility: null,
+    );
+
+    expect($info->visibility)->toBeNull()
+        ->and($info->isPublic())->toBeFalse()
+        ->and($info->isPrivate())->toBeFalse();
+});

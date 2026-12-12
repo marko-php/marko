@@ -4,33 +4,29 @@ declare(strict_types=1);
 
 namespace Marko\Hashing\Factory;
 
-use Marko\Hashing\Config\HashConfig;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Exceptions\HasherNotFoundException;
 use Marko\Hashing\Hash\Argon2Hasher;
 use Marko\Hashing\Hash\BcryptHasher;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\NotFoundExceptionInterface;
 
 readonly class HasherFactory
 {
     public function __construct(
-        private HashConfig $config,
+        private ContainerInterface $container,
     ) {}
 
     /**
-     * @throws HasherNotFoundException
+     * @throws HasherNotFoundException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function make(
         string $name,
     ): HasherInterface {
         return match ($name) {
-            'bcrypt' => new BcryptHasher(
-                cost: $this->config->getBcryptCost(),
-            ),
-            'argon2id' => new Argon2Hasher(
-                memory: $this->config->getArgon2Memory(),
-                time: $this->config->getArgon2Time(),
-                threads: $this->config->getArgon2Threads(),
-            ),
+            'bcrypt' => $this->container->get(BcryptHasher::class),
+            'argon2id' => $this->container->get(Argon2Hasher::class),
             default => throw HasherNotFoundException::forName($name),
         };
     }

@@ -12,7 +12,10 @@ readonly class FileInfo
         public int $lastModified,
         public string $mimeType,
         public bool $isDirectory,
-        public string $visibility,
+        /**
+         * 'public' or 'private'. null means the driver cannot tell.
+         */
+        public ?string $visibility,
     ) {}
 
     public function isFile(): bool

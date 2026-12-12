@@ -19,10 +19,13 @@ use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
 use Marko\Authentication\Hashing\PasswordVerifier;
+use Marko\Core\Container\Container;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Hashing\Config\HashConfig;
 use Marko\Hashing\Factory\HasherFactory;
+use Marko\Hashing\Hash\Argon2Hasher;
+use Marko\Hashing\Hash\BcryptHasher;
 use Marko\Hashing\HashManager;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -666,7 +669,10 @@ it('upgrades a bcrypt user to argon2id on login when marko/hashing uses the argo
         'hashing.hashers.argon2id.time' => 1,
         'hashing.hashers.argon2id.threads' => 1,
     ]));
-    $hasher = new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($config)));
+    $container = new Container();
+    $container->instance(BcryptHasher::class, new BcryptHasher(cost: 4));
+    $container->instance(Argon2Hasher::class, new Argon2Hasher(memory: 1024, time: 1, threads: 1));
+    $hasher = new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($container)));
     $provider = new AdminUserProvider($userRepo, createMockRoleRepo(), $hasher, new PasswordVerifier($hasher));
     $session = new FakeSession();
     $session->start();

@@ -162,6 +162,10 @@ $s3->setVisibility('images/photo.jpg', 'private');
 $visibility = $s3->visibility('images/photo.jpg'); // 'public' or 'private'
 ```
 
+`info()` also reports the real visibility. It makes two requests, `HeadObject` and `GetObjectAcl`, and needs the `s3:GetObjectAcl` permission. `size()`, `lastModified()` and `mimeType()` make one request and do not need it.
+
+On a service without ACL support, such as Cloudflare R2, `info()->visibility` is `null` (not known), while `visibility()` throws.
+
 ## Customization
 
 Replace the S3 filesystem with a Preference for custom behavior:
@@ -202,7 +206,7 @@ Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/doc
 | `exists(string $path): bool` | Check if a file exists |
 | `isFile(string $path): bool` | Check if the path is a file |
 | `isDirectory(string $path): bool` | Check if the path is a directory |
-| `info(string $path): FileInfo` | Get file metadata (size, last modified, MIME type) |
+| `info(string $path): FileInfo` | Get file metadata (size, last modified, MIME type, visibility). Makes two requests and needs `s3:GetObjectAcl` |
 | `read(string $path): string` | Read file contents as a string |
 | `readStream(string $path): mixed` | Read file contents as a stream resource |
 | `write(string $path, string $contents, array $options = []): bool` | Write contents to a file |

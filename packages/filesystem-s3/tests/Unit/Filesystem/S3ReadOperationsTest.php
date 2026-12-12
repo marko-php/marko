@@ -5,8 +5,42 @@ declare(strict_types=1);
 use Aws\Result;
 use GuzzleHttp\Psr7\Stream;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
+use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
+
+function infoHeadObjectResult(): Result
+{
+    return new Result([
+        'ContentLength' => 2048,
+        'LastModified' => new DateTimeImmutable('2024-01-15 10:30:00'),
+        'ContentType' => 'text/plain',
+    ]);
+}
+
+function publicReadAcl(): Result
+{
+    return new Result([
+        'Grants' => [
+            [
+                'Grantee' => ['Type' => 'Group', 'URI' => 'http://acs.amazonaws.com/groups/global/AllUsers'],
+                'Permission' => 'READ',
+            ],
+        ],
+    ]);
+}
+
+function ownerOnlyAcl(): Result
+{
+    return new Result([
+        'Grants' => [
+            [
+                'Grantee' => ['Type' => 'CanonicalUser', 'ID' => 'owner-id'],
+                'Permission' => 'FULL_CONTROL',
+            ],
+        ],
+    ]);
+}
 
 it('reads file contents from S3 using GetObject', function () {
     $bodyStream = fopen('php://memory', 'r+');
@@ -268,4 +302,78 @@ it('lists directory contents with prefix stripping', function () {
     $files = $listing->files();
     expect($files)->toHaveCount(1)
         ->and($files[0]->path)->toBe('docs/file.txt');
+});
+
+it('reports a publicly readable object as public in info', function () {
+    $client = MockS3Client::create([
+        'headObject' => fn (array $args) => infoHeadObjectResult(),
+        'getObjectAcl' => fn (array $args) => publicReadAcl(),
+    ]);
+
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+    $info = $filesystem->info('a.txt');
+
+    expect($info->visibility)->toBe('public')
+        ->and($info->isPublic())->toBeTrue()
+        ->and($filesystem->visibility('a.txt'))->toBe('public');
+});
+
+it('reports an object without a public grant as private in info', function () {
+    $client = MockS3Client::create([
+        'headObject' => fn (array $args) => infoHeadObjectResult(),
+        'getObjectAcl' => fn (array $args) => ownerOnlyAcl(),
+    ]);
+
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+    $info = $filesystem->info('a.txt');
+
+    $methods = array_column($client->calls, 'method');
+
+    expect($info->visibility)->toBe('private')
+        ->and($info->isPrivate())->toBeTrue()
+        ->and($methods)->toBe(['headObject', 'getObjectAcl'])
+        ->and($filesystem->visibility('a.txt'))->toBe('private');
+});
+
+it('throws from info when reading the ACL is denied', function () {
+    $client = MockS3Client::create([
+        'headObject' => fn (array $args) => infoHeadObjectResult(),
+        'getObjectAcl' => MockS3Client::createException('AccessDenied', 403),
+    ]);
+
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+    $filesystem->info('a.txt');
+})->throws(FilesystemException::class, "Failed to get visibility of: 'a.txt'");
+
+it('reports an unknown visibility when the service does not support ACLs', function (string $code) {
+    $client = MockS3Client::create([
+        'headObject' => fn (array $args) => infoHeadObjectResult(),
+        'getObjectAcl' => MockS3Client::createException($code, 501),
+    ]);
+
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+    $info = $filesystem->info('a.txt');
+
+    expect($info->visibility)->toBeNull()
+        ->and($info->isPublic())->toBeFalse()
+        ->and($info->isPrivate())->toBeFalse()
+        ->and($info->size)->toBe(2048);
+})->with([
+    'R2' => ['NotImplemented'],
+    'MinIO' => ['NotSupported'],
+    'no code' => [''],
+]);
+
+it('does not request the ACL for size, lastModified or mimeType', function () {
+    $client = MockS3Client::create([
+        'headObject' => fn (array $args) => infoHeadObjectResult(),
+        'getObjectAcl' => fn (array $args) => publicReadAcl(),
+    ]);
+
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+    $filesystem->size('a.txt');
+    $filesystem->lastModified('a.txt');
+    $filesystem->mimeType('a.txt');
+
+    expect(array_column($client->calls, 'method'))->toBe(['headObject', 'headObject', 'headObject']);
 });

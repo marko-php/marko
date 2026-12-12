@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use Marko\Hashing\Config\HashConfig;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\Container;
 use Marko\Hashing\Exceptions\HasherNotFoundException;
 use Marko\Hashing\Factory\HasherFactory;
 use Marko\Hashing\Hash\Argon2Hasher;
@@ -18,7 +19,14 @@ it('uses FakeConfigRepository in HasherFactoryTest', function (): void {
 function createFactoryWithConfig(
     array $configData = [],
 ): HasherFactory {
-    return new HasherFactory(new HashConfig(new FakeConfigRepository($configData)));
+    $container = new Container();
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($configData));
+
+    foreach ((require dirname(__DIR__, 3) . '/module.php')['arguments'] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
+    return new HasherFactory($container);
 }
 
 it('creates bcrypt hasher', function (): void {
