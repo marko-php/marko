@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Application;
+use Marko\Core\Module\ManifestParser;
+use Marko\Core\Module\ModuleDiscovery;
+use Marko\Routing\Http\Request;
+
 it('has a valid composer.json with type project', function (): void {
     $composerPath = __DIR__ . '/../composer.json';
 
@@ -101,7 +106,49 @@ it('lists an empty URL_SIGNING_KEY in .env.example with a generation hint', func
         ->toContain('random_bytes(32)');
 });
 
-it('has empty app/ directory with .gitkeep', function (): void {
+it('ships app/hello as a discoverable Marko module', function (): void {
+    $modules = new ModuleDiscovery(new ManifestParser())->discoverInApp(__DIR__ . '/../app');
+
+    expect($modules)->toHaveCount(1)
+        ->and($modules[0]->name)->toBe('app/hello')
+        ->and($modules[0]->autoload)->toBe(['App\\Hello\\' => 'src/']);
+});
+
+it('serves Hello from Marko on GET / from the starter module', function (): void {
+    $root = dirname(__DIR__, 3);
+    $base = sys_get_temp_dir() . '/marko-skeleton-starter-' . bin2hex(random_bytes(8));
+    $vendor = "$base/vendor";
+
+    mkdir("$vendor/marko", 0755, true);
+    mkdir("$base/modules");
+    symlink("$root/packages/core", "$vendor/marko/core");
+    symlink("$root/packages/routing", "$vendor/marko/routing");
+
+    try {
+        $app = new Application(
+            vendorPath: $vendor,
+            modulesPath: "$base/modules",
+            appPath: dirname(__DIR__) . '/app',
+        );
+        $app->initialize();
+
+        $response = $app->router->handle(
+            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+        );
+
+        expect($response->statusCode())->toBe(200)
+            ->and($response->body())->toBe('Hello from Marko!');
+    } finally {
+        unlink("$vendor/marko/core");
+        unlink("$vendor/marko/routing");
+        rmdir("$vendor/marko");
+        rmdir($vendor);
+        rmdir("$base/modules");
+        rmdir($base);
+    }
+});
+
+it('keeps app/.gitkeep so the folder survives deleting the starter module', function (): void {
     $gitkeepPath = __DIR__ . '/../app/.gitkeep';
 
     expect(file_exists($gitkeepPath))->toBeTrue();
