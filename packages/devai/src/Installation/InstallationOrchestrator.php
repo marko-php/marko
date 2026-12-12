@@ -40,7 +40,7 @@ class InstallationOrchestrator
 
     /**
      * @return array{status: string, message?: string, log?: list<string>}
-     * @throws DevAiInstallException when an agent rejects the install (e.g. already-registered settings without --force)
+     * @throws DevAiInstallException when there is no agent or a name is unknown, or an agent rejects the install (e.g. already-registered settings without --force)
      */
     public function install(
         InstallationContext $ctx,
@@ -51,7 +51,7 @@ class InstallationOrchestrator
         $progress = $onProgress ?? static function (string $message): void {};
         $marker = $projectRoot . '/.marko/devai.json';
         if (
-            is_file($marker)
+            $this->hasPriorInstall($marker)
             && !$ctx->force
         ) {
             return [
@@ -59,6 +59,8 @@ class InstallationOrchestrator
                 'message' => 'Prior install detected at .marko/devai.json. Use `marko devai:update` to update, or pass --force to re-run.',
             ];
         }
+
+        $this->assertInstallable($ctx, $projectRoot);
 
         $guidelines = $this->guidelinesAggregator->aggregate();
         foreach ($this->guidelinesAggregator->warnings() as $warning) {
@@ -86,10 +88,6 @@ class InstallationOrchestrator
         SkillsDistributor::takeShipped();
 
         foreach ($ctx->selectedAgents as $agentName) {
-            if (!isset($agents[$agentName])) {
-                continue;
-            }
-
             $progress('Configuring agent: ' . $agentName . '…');
             $agent = $agents[$agentName];
             $agent->install($installCtx, $projectRoot);
@@ -133,6 +131,57 @@ class InstallationOrchestrator
         $this->buildDocsIndex($projectRoot, $markoBin, $progress);
 
         return ['status' => 'installed', 'log' => $this->log];
+    }
+
+    /**
+     * Fail before anything is written or asked when there is nothing to
+     * install: no agent, or a name that is not an agent. Returns without
+     * checking when a prior install makes install() skip.
+     *
+     * @throws DevAiInstallException
+     */
+    public function assertInstallable(
+        InstallationContext $ctx,
+        string $projectRoot,
+    ): void {
+        if (
+            $this->hasPriorInstall($projectRoot . '/.marko/devai.json')
+            && !$ctx->force
+        ) {
+            return;
+        }
+
+        $valid = array_keys($this->registry->all($projectRoot));
+
+        if ($ctx->selectedAgents === []) {
+            throw DevAiInstallException::noAgentsSelected($valid);
+        }
+
+        $unknown = array_values(array_diff($ctx->selectedAgents, $valid));
+
+        if ($unknown !== []) {
+            throw DevAiInstallException::unknownAgents($unknown, $valid);
+        }
+    }
+
+    /**
+     * A marker with an empty agents list is what an install that configured
+     * nothing left behind, so it is not a prior install. A marker that cannot
+     * be read or has no agents key still is.
+     */
+    private function hasPriorInstall(
+        string $marker,
+    ): bool {
+        if (!is_file($marker)) {
+            return false;
+        }
+
+        $decoded = json_decode((string) file_get_contents($marker), true);
+
+        return !(
+            is_array($decoded)
+            && ($decoded['agents'] ?? null) === []
+        );
     }
 
     /**

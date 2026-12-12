@@ -8,6 +8,7 @@ use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\DevAi\Commands\InstallCommand;
+use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
 use Marko\DevAi\Installation\DocsDriverResolver;
@@ -99,10 +100,11 @@ function makeInstallCmd(
     DocsDriverResolver $resolver,
     ConfirmationPrompterInterface $prompter,
     CommandRunnerInterface $runner,
+    ?AgentRegistry $registry = null,
 ): InstallCommand {
     return new InstallCommand(
         orchestrator: $orchestrator,
-        registry: new AgentRegistry(devaiRunner()),
+        registry: $registry ?? new AgentRegistry(devaiRunner()),
         docsDriverResolver: $resolver,
         confirmationPrompter: $prompter,
         commandRunner: $runner,
@@ -203,7 +205,7 @@ it('offers to install the recommended driver and runs composer require on yes', 
     ]);
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: true);
+    $runner = makeInstallCmdRunner();
     $prompter = new FakeConfirmationPrompter(answers: [true]);
     $cmd = makeInstallCmd(
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
@@ -213,7 +215,7 @@ it('offers to install the recommended driver and runs composer require on yes', 
     );
 
     ['output' => $output] = makeInstallCmdOutput();
-    $cmd->execute(new Input(['marko', 'devai:install']), $output);
+    $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), $output);
 
     expect($runner->calls)->toContain(
         ['composer', ['require', '--dev', '--no-interaction', '--no-progress', 'marko/docs-fts']],
@@ -228,7 +230,7 @@ it('does not install anything when the user answers no', function (): void {
     ]);
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: true);
+    $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
@@ -236,7 +238,7 @@ it('does not install anything when the user answers no', function (): void {
         runner: $runner,
     );
 
-    $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
+    $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
 
     $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
@@ -248,7 +250,7 @@ it('does not prompt or install when the session is not interactive', function ()
     ]);
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: true);
+    $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
@@ -256,7 +258,7 @@ it('does not prompt or install when the session is not interactive', function ()
         runner: $runner,
     );
 
-    $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
+    $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
 
     $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
@@ -269,7 +271,7 @@ it('does not prompt when a docs driver is already installed', function (): void 
     makeInstallCmdVendorDir($this->tempRoot, 'marko/docs-fts');
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: true);
+    $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
@@ -277,7 +279,7 @@ it('does not prompt when a docs driver is already installed', function (): void 
         runner: $runner,
     );
 
-    $cmd->execute(new Input(['marko', 'devai:install']), new Output(fopen('php://memory', 'r+')));
+    $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
 
     $composerCalls = array_filter($runner->calls, fn ($c) => $c[0] === 'composer');
     expect($composerCalls)->toBeEmpty();
@@ -298,7 +300,7 @@ it('writes a helpful message when composer is not on PATH', function (): void {
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
-    $cmd->execute(new Input(['marko', 'devai:install']), $output);
+    $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), $output);
 
     $text = readInstallCmdOutput($stream);
     expect($text)->toContain('composer not found')
@@ -311,7 +313,7 @@ it('writes a helpful message and does not throw when composer require exits non-
     ]);
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: true, requireExitCode: 1);
+    $runner = makeInstallCmdRunner(requireExitCode: 1);
     $cmd = makeInstallCmd(
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
@@ -320,7 +322,7 @@ it('writes a helpful message and does not throw when composer require exits non-
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
-    $exitCode = $cmd->execute(new Input(['marko', 'devai:install']), $output);
+    $exitCode = $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), $output);
 
     $text = readInstallCmdOutput($stream);
     expect($exitCode)->toBe(0)
@@ -434,6 +436,7 @@ it('honours --skip-lsp-deps when agents are auto-detected', function (): void {
         resolver: new DocsDriverResolver(),
         prompter: $prompter,
         runner: $runner,
+        registry: new AgentRegistry(devaiRunner(onPath: true)),
     );
 
     $cmd->execute(
@@ -443,6 +446,103 @@ it('honours --skip-lsp-deps when agents are auto-detected', function (): void {
 
     expect($prompter->asked)->toBeEmpty()
         ->and(installCmdNpmCalls($runner))->toBeEmpty();
+});
+
+// ---------------------------------------------------------------------------
+// Nothing to install
+// ---------------------------------------------------------------------------
+
+/**
+ * Execute `devai:install` in the temporary project and return what it threw.
+ *
+ * @param list<string> $arguments
+ */
+function installCmdFailure(
+    string $tempRoot,
+    array $arguments,
+    ?FakeConfirmationPrompter $prompter = null,
+    ?CommandRunnerInterface $runner = null,
+): DevAiInstallException {
+    chdir($tempRoot);
+    $runner ??= makeInstallCmdRunner();
+    $cmd = makeInstallCmd(
+        orchestrator: makeInstallCmdOrchestrator($tempRoot, $runner),
+        resolver: new DocsDriverResolver(),
+        prompter: $prompter ?? new FakeConfirmationPrompter(),
+        runner: $runner,
+    );
+
+    try {
+        $cmd->execute(new Input(['marko', 'devai:install', ...$arguments]), new Output(fopen('php://memory', 'r+')));
+    } catch (DevAiInstallException $e) {
+        return $e;
+    }
+
+    throw new LogicException('devai:install did not fail');
+}
+
+it('fails and writes no marker when no agent is detected', function (): void {
+    $exception = installCmdFailure($this->tempRoot, []);
+
+    expect($exception->getMessage())->toBe('No AI agents to configure.')
+        ->and($exception->getSuggestion())->toContain('--agents=')
+        ->toContain('claude-code')
+        ->and(file_exists($this->tempRoot . '/.marko'))->toBeFalse();
+});
+
+it('fails and writes no marker for an unknown agent name, and lists the valid names', function (): void {
+    $exception = installCmdFailure($this->tempRoot, ['--agents=claud']);
+
+    expect($exception->getMessage())->toContain('claud')
+        ->and($exception->getSuggestion())->toContain('claude-code')
+        ->toContain('gemini-cli')
+        ->and(file_exists($this->tempRoot . '/.marko'))->toBeFalse()
+        ->and(file_exists($this->tempRoot . '/AGENTS.md'))->toBeFalse();
+});
+
+it('does not offer to install a docs driver when there is nothing to install', function (array $arguments): void {
+    writeInstallCmdKnownDrivers($this->tempRoot, [
+        'marko/docs-fts' => 'Full-text search driver (recommended)',
+    ]);
+    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $runner = makeInstallCmdRunner();
+
+    installCmdFailure($this->tempRoot, $arguments, $prompter, $runner);
+
+    expect($prompter->asked)->toBeEmpty()
+        ->and(array_filter($runner->calls, fn (array $call): bool => $call[0] === 'composer'))->toBeEmpty();
+})->with([
+    'no agent found' => [[]],
+    'an unknown name' => [['--agents=claud']],
+]);
+
+it('does not ask to install intelephense when an agent name is unknown', function (): void {
+    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $runner = makeInstallCmdRunner(composerOnPath: false, npmOnPath: true);
+
+    installCmdFailure($this->tempRoot, ['--agents=claude-code,claud'], $prompter, $runner);
+
+    expect($prompter->asked)->toBeEmpty()
+        ->and(array_filter($runner->calls, fn (array $call): bool => $call[0] === 'npm'))->toBeEmpty();
+});
+
+it('trims spaces in --agents', function (): void {
+    chdir($this->tempRoot);
+    $runner = makeInstallCmdRunner(composerOnPath: false);
+    $cmd = makeInstallCmd(
+        orchestrator: makeInstallCmdOrchestrator($this->tempRoot, $runner),
+        resolver: new DocsDriverResolver(),
+        prompter: new FakeConfirmationPrompter(interactive: false),
+        runner: $runner,
+    );
+
+    $cmd->execute(
+        new Input(['marko', 'devai:install', '--agents=codex, cursor,']),
+        new Output(fopen('php://memory', 'r+')),
+    );
+
+    $marker = json_decode((string) file_get_contents($this->tempRoot . '/.marko/devai.json'), true);
+    expect($marker['agents'])->toBe(['codex', 'cursor']);
 });
 
 // ---------------------------------------------------------------------------
@@ -456,7 +556,7 @@ it('prints a multi-instance config-isolation tip when Claude Code is installed',
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
         prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: makeInstallCmdRunner(composerOnPath: true),
+        runner: makeInstallCmdRunner(),
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -477,7 +577,7 @@ it('does not print the Claude Code tip when only non-Claude agents are installed
         orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
         resolver: new DocsDriverResolver(),
         prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: makeInstallCmdRunner(composerOnPath: true),
+        runner: makeInstallCmdRunner(),
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();

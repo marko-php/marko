@@ -51,6 +51,38 @@ class DevAiInstallException extends MarkoException
         );
     }
 
+    /**
+     * @param list<string> $unknown
+     * @param list<string> $valid
+     */
+    public static function unknownAgents(
+        array $unknown,
+        array $valid,
+    ): static {
+        return new static(
+            message: 'Unknown AI agent: ' . implode(', ', $unknown),
+            context: 'While selecting the agents to configure',
+            suggestion: 'Valid agents: ' . implode(', ', $valid)
+                . ". Run `marko devai:install --agents=<name,name>`, for example `marko devai:install --agents=$valid[0]`."
+                . ' If .marko/devai.json records the wrong name, add --force.',
+        );
+    }
+
+    /**
+     * @param list<string> $valid
+     */
+    public static function noAgentsSelected(
+        array $valid,
+    ): static {
+        return new static(
+            message: 'No AI agents to configure.',
+            context: 'While selecting the agents to configure',
+            suggestion: 'Run `marko devai:install --agents=<name,name>` with a name from: ' . implode(', ', $valid)
+                . '. Without --agents, claude-code, codex, cursor and gemini-cli are detected by the commands claude, codex, cursor and gemini on PATH;'
+                . ' copilot by a .github/ folder; junie by an .idea/ or .junie/ folder.',
+        );
+    }
+
     public static function npmRequiredForLspDeps(): static
     {
         return new static(
