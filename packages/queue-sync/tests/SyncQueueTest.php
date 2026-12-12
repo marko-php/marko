@@ -7,7 +7,6 @@ namespace Marko\Queue\Sync\Tests;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Encryption\Config\EncryptionConfig;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
@@ -49,7 +48,7 @@ function createSyncQueue(
     ?FailedJobHandlerInterface $failedJobHandler = null,
 ): SyncQueue {
     $jobEnvelope ??= createSyncQueueJobEnvelope();
-    $runner = new JobRunner($container ?? new Container(), $jobEnvelope, $events);
+    $runner = new JobRunner($container ?? new Container(), $events);
 
     return new SyncQueue(
         $runner,
@@ -107,73 +106,36 @@ class RecordingSyncFailedJobHandler implements FailedJobHandlerInterface
     ): void {}
 }
 
-class ContainerAwareCaptureJob extends Job implements ContainerAwareJobInterface
+/**
+ * Service that SyncServiceJob gets as a parameter of handle().
+ */
+class SyncRecordingService
 {
-    public ?ContainerInterface $receivedContainer = null;
+    /** @var list<string> */
+    public array $received = [];
+}
 
-    public ?JobEnvelope $receivedJobEnvelope = null;
+class SyncServiceJob extends Job
+{
+    public function __construct(
+        public readonly string $data,
+    ) {}
 
-    public bool $hadBothWhenHandled = false;
-
-    public function setContainer(
-        ContainerInterface $container,
+    public function handle(
+        SyncRecordingService $service,
     ): void {
-        $this->receivedContainer = $container;
-    }
-
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
-    ): void {
-        $this->receivedJobEnvelope = $jobEnvelope;
-    }
-
-    public int $releaseCount = 0;
-
-    public bool $throwOnHandle = false;
-
-    public function releaseContainer(): void
-    {
-        $this->releaseCount++;
-    }
-
-    public function handle(): void
-    {
-        $this->hadBothWhenHandled = $this->receivedContainer !== null
-            && $this->receivedJobEnvelope !== null
-            && $this->releaseCount === 0;
-
-        if ($this->throwOnHandle) {
-            throw new RuntimeException('Capture job failed');
-        }
+        $service->received[] = $this->data;
     }
 }
 
-it('gives container-aware jobs the container and job envelope before handling them', function (): void {
+it('gives a job the services its handle() type-hints when it is pushed', function (): void {
+    $service = new SyncRecordingService();
     $container = new Container();
-    $jobEnvelope = createSyncQueueJobEnvelope();
-    $job = new ContainerAwareCaptureJob();
+    $container->instance(SyncRecordingService::class, $service);
 
-    createSyncQueue($container, $jobEnvelope)->push($job);
+    createSyncQueue($container)->push(new SyncServiceJob('order-17'));
 
-    expect($job->receivedContainer)->toBe($container)
-        ->and($job->receivedJobEnvelope)->toBe($jobEnvelope)
-        ->and($job->hadBothWhenHandled)->toBeTrue();
-});
-
-it('releases the container from a container-aware job after SyncQueue runs it', function (): void {
-    $job = new ContainerAwareCaptureJob();
-
-    createSyncQueue()->push($job);
-
-    expect($job->releaseCount)->toBe(1);
-});
-
-it('releases the container from a container-aware job when it fails under SyncQueue', function (): void {
-    $job = new ContainerAwareCaptureJob();
-    $job->throwOnHandle = true;
-
-    expect(fn () => createSyncQueue()->push($job))->toThrow(JobFailedException::class)
-        ->and($job->releaseCount)->toBe(1);
+    expect($service->received)->toBe(['order-17']);
 });
 
 it('implements QueueInterface', function (): void {
@@ -233,12 +195,10 @@ it('runs the job through the JobRunner it is given', function (): void {
             $this->ran[] = $job;
         }
 
-        public function withContainer(
-            JobInterface $job,
-            callable $callback,
-        ): mixed {
-            return $callback();
-        }
+        public function callFailed(
+            FailableJobInterface&JobInterface $job,
+            Throwable $exception,
+        ): void {}
     };
     $job = new class () extends Job
     {
@@ -482,7 +442,7 @@ it(
             failedJobHandler: new FailedJobHandler(
                 new SyncUnwritableFailedJobRepository($storageError),
                 $jobEnvelope,
-                new JobRunner(new Container(), $jobEnvelope, $events),
+                new JobRunner(new Container(), $events),
                 $events,
                 new FakeClock(),
                 logger: new FakeLogger(),

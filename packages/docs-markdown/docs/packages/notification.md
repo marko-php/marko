@@ -140,7 +140,7 @@ $this->notificationSender->queue(
 );
 ```
 
-`queue()` pushes a `SendNotificationJob` onto the queue. The job implements `ContainerAwareJobInterface` and resolves the concrete `NotificationSender` (never whatever is bound to `NotificationSenderInterface`) from the container at handle-time, so a queued notification is always delivered for real and no services are serialized into the payload. The worker releases the container once `handle()` returns or throws, so a job that fails for the last time is still recorded in the failed-job store. If no queue implementation is available, calling `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
+`queue()` pushes a `SendNotificationJob` onto the queue. The job takes the concrete `NotificationSender` (never whatever is bound to `NotificationSenderInterface`) as a parameter of `handle()`, which the container resolves for each run, so a queued notification is always delivered for real and no services are serialized into the payload. Nothing is stored on the job, so a job that fails for the last time is still recorded in the failed-job store. If no queue implementation is available, calling `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
 
 ### Channel Resolution
 

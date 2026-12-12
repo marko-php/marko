@@ -32,6 +32,8 @@ declare(strict_types=1);
 
 namespace App\Blog\Job;
 
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Message;
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -41,12 +43,21 @@ class SendWelcomeEmail extends Job
         private readonly string $name,
     ) {}
 
-    public function handle(): void
+    public function handle(MailerInterface $mailer): void
     {
         // Send the email — this runs in the background
+        $mailer->send(
+            Message::create()
+                ->to($this->email)
+                ->from('hello@example.com')
+                ->subject("Welcome, $this->name")
+                ->text('Thanks for signing up.'),
+        );
     }
 }
 ```
+
+The job holds only its own data. Type-hint the services it needs, such as `MailerInterface`, on `handle()` and the container passes them in for each run. See [Jobs That Need Container Services](/docs/packages/queue/#jobs-that-need-container-services).
 
 ## Dispatching Jobs
 

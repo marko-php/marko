@@ -42,6 +42,7 @@ class NullContainer implements ContainerInterface
 
     public function call(
         Closure $callable,
+        array $arguments = [],
     ): never {
         throw new RuntimeException('Unexpected container call() in test.');
     }

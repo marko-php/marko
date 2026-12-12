@@ -7,6 +7,13 @@ namespace Marko\Queue;
 use DateTimeImmutable;
 use Time\Duration;
 
+/**
+ * A unit of work for the queue.
+ *
+ * A job has a public handle() method that does the work. The interface does not declare it, so each job
+ * type-hints the services it needs as handle() parameters: the container resolves them for every run
+ * and nothing is stored on the job. Pushing a job checks that handle() exists and is public.
+ */
 interface JobInterface
 {
     public ?string $id { get; }
@@ -57,8 +64,6 @@ interface JobInterface
      * or null when the job did not ask to be released.
      */
     public ?int $releaseDelay { get; }
-
-    public function handle(): void;
 
     public function setId(string $id): void;
 

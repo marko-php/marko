@@ -46,9 +46,9 @@ public function process(): void
 }
 ```
 
-### Container-Aware Jobs and Async Observers
+### Jobs With Services and Async Observers
 
-`SyncQueue` is constructed with the `JobRunnerInterface` from [`marko/queue`](/docs/packages/queue/#running-one-attempt), which the container autowires. It runs each job through that runner, exactly as the worker does: the attempt is counted, a job that implements `ContainerAwareJobInterface` gets `setContainer()` and `setJobEnvelope()` before it runs and `releaseContainer()` once `handle()` returns or throws, and an exception is counted on the job before `JobFailedException` wraps it. `JobProcessingEvent` and `JobProcessedEvent` are dispatched around `handle()` as they are under the worker.
+`SyncQueue` is constructed with the `JobRunnerInterface` from [`marko/queue`](/docs/packages/queue/#running-one-attempt), which the container autowires. It runs each job through that runner, exactly as the worker does: the attempt is counted, `handle()` is called through the container, which resolves the services it type-hints for that run, and an exception is counted on the job before `JobFailedException` wraps it. `JobProcessingEvent` and `JobProcessedEvent` are dispatched around `handle()` as they are under the worker.
 
 A job that throws has no further attempts, so `SyncQueue` hands it to the [failed-job handler](/docs/packages/queue/#when-a-job-fails-for-good) before throwing `JobFailedException`: the job's `failed()` hook runs (if it implements `FailableJobInterface`) and `JobFailedEvent` is dispatched with the queue passed to `push()`, or `queue.queue` when none was given. This is how `#[Observer(async: true)]` observers run under the sync driver. The observer is queued as an `AsyncObserverJob`, and `push()` runs it straight away against a copy of the event unwrapped from the signed envelope. If the observer throws, `dispatch()` throws a `JobFailedException`.
 
@@ -76,7 +76,7 @@ Implements all methods from `QueueInterface`. See [marko/queue](/docs/packages/q
 | Method | Description |
 |---|---|
 | `__construct(JobRunnerInterface $jobRunner, FailedJobHandlerInterface $failedJobHandler, QueueConfig $config)` | Autowired. Every job runs through the runner, and a job that throws goes through the failed-job handler. |
-| `push(JobInterface $job, ?string $queue = null): PushResult` | Execute the job immediately through the `JobRunner` and return a pushed `PushResult` with its ID. Container-aware jobs get the container and job envelope first, and release them afterwards. On failure, hands the job to the failed-job handler, then throws `JobFailedException`, or the handler's `FailedJobNotStoredException` when a bound repository can't store the job. |
+| `push(JobInterface $job, ?string $queue = null): PushResult` | Execute the job immediately through the `JobRunner` and return a pushed `PushResult` with its ID. The container resolves the services `handle()` type-hints. On failure, hands the job to the failed-job handler, then throws `JobFailedException`, or the handler's `FailedJobNotStoredException` when a bound repository can't store the job. |
 | `later(Duration $delay, JobInterface $job, ?string $queue = null): PushResult` | Ignores the delay and executes immediately via `push()`. The sync driver stores nothing and runs every job at push time, so there is nothing to delay. This is the one documented exception to "throw when you can't do it": a development driver whose purpose is inline execution. |
 | `pop(?string $queue = null, bool $block = false): ?JobInterface` | Always returns `null` --- no jobs are ever queued. |
 | `size(?string $queue = null): int` | Always returns `0`. |

@@ -829,7 +829,7 @@ In Laravel, a job uses the `Dispatchable` and `Queueable` traits and dispatches 
 SendWelcomeEmail::dispatch($user->id);
 ```
 
-In Marko, a job extends `Marko\Queue\Job` and implements `handle()`. Inject `QueueInterface` and push it:
+In Marko, a job extends `Marko\Queue\Job` and implements `handle()`. As in Laravel, `handle()` type-hints the services it needs and the container passes them in. Inject `QueueInterface` and push it:
 
 ```php title="app/blog/src/Job/SendWelcomeEmail.php"
 <?php
@@ -838,6 +838,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Job;
 
+use Marko\Mail\Contracts\MailerInterface;
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -846,9 +847,9 @@ class SendWelcomeEmail extends Job
         private int $userId,
     ) {}
 
-    public function handle(): void
+    public function handle(MailerInterface $mailer): void
     {
-        // ...
+        // Send the email with $mailer...
     }
 }
 ```

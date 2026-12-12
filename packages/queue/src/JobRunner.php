@@ -8,13 +8,13 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
+use ReflectionFunction;
 use Throwable;
 
 class JobRunner implements JobRunnerInterface
 {
     public function __construct(
         private readonly ContainerInterface $container,
-        private readonly JobEnvelope $jobEnvelope,
         private readonly EventDispatcherInterface $eventDispatcher,
     ) {}
 
@@ -22,9 +22,11 @@ class JobRunner implements JobRunnerInterface
      * Any release request left on the job from an earlier attempt is cleared first, so release()
      * inside handle() is the only thing that sets releaseDelay for this attempt.
      *
+     * handle() is called through the container, which resolves its parameters for this call only. A service that
+     * cannot be built, or a job without a public handle(), is an exception of the attempt like any other.
+     *
      * JobProcessingEvent is dispatched once the attempt is counted, just before handle(), and
-     * JobProcessedEvent once handle() returns without throwing. Both run while a container-aware
-     * job still holds its container. Both carry the queue the job was taken from.
+     * JobProcessedEvent once handle() returns without throwing. Both carry the queue the job was taken from.
      *
      * @throws Throwable
      */
@@ -32,47 +34,34 @@ class JobRunner implements JobRunnerInterface
         JobInterface $job,
         string $queue,
     ): void {
-        $this->withContainer($job, function () use ($job, $queue): void {
-            $job->clearRelease();
-            $job->incrementAttempts();
-            $this->eventDispatcher->dispatch(new JobProcessingEvent($job, $queue));
+        $job->clearRelease();
+        $job->incrementAttempts();
+        $this->eventDispatcher->dispatch(new JobProcessingEvent($job, $queue));
 
-            try {
-                $job->handle();
-            } catch (Throwable $e) {
-                $job->incrementExceptions();
+        try {
+            $this->container->call(JobMethods::handle($job));
+        } catch (Throwable $e) {
+            $job->incrementExceptions();
 
-                throw $e;
-            }
+            throw $e;
+        }
 
-            $this->eventDispatcher->dispatch(new JobProcessedEvent($job, $queue));
-        });
+        $this->eventDispatcher->dispatch(new JobProcessedEvent($job, $queue));
     }
 
     /**
-     * A container-aware job releases its runtime services afterwards because a job that fails
-     * for the last time is serialized into failed_jobs, and the container cannot be serialized.
+     * The exception goes in by the name of failed()'s first parameter, so the hook can call it what it likes.
+     * Every other parameter comes from the container.
      *
-     * @template T
-     * @param callable(): T $callback
-     * @return T
      * @throws Throwable
      */
-    public function withContainer(
-        JobInterface $job,
-        callable $callback,
-    ): mixed {
-        if (!$job instanceof ContainerAwareJobInterface) {
-            return $callback();
-        }
+    public function callFailed(
+        FailableJobInterface&JobInterface $job,
+        Throwable $exception,
+    ): void {
+        $failed = JobMethods::failed($job);
+        $exceptionParameter = new ReflectionFunction($failed)->getParameters()[0]->getName();
 
-        try {
-            $job->setContainer($this->container);
-            $job->setJobEnvelope($this->jobEnvelope);
-
-            return $callback();
-        } finally {
-            $job->releaseContainer();
-        }
+        $this->container->call($failed, [$exceptionParameter => $exception]);
     }
 }

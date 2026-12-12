@@ -270,7 +270,7 @@ describe('database queue on PostgreSQL', function (): void {
             new FailedJobHandler(
                 $failedJobRepository,
                 pgsqlEnvelope(),
-                new JobRunner(new Container(), pgsqlEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
@@ -279,7 +279,7 @@ describe('database queue on PostgreSQL', function (): void {
                 'queue.queue' => 'default',
                 'queue.max_attempts' => 1,
             ])),
-            new JobRunner(new Container(), pgsqlEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy(new QueueConfig(new FakeConfigRepository([
                 'queue.queue' => 'default',
                 'queue.max_attempts' => 1,

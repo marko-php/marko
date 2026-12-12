@@ -16,6 +16,7 @@ use ReflectionException;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionParameter;
 use SensitiveParameter;
 
 class Container implements ContainerInterface, ObjectFactoryInterface
@@ -221,12 +222,20 @@ class Container implements ContainerInterface, ObjectFactoryInterface
      */
     public function call(
         Closure $callable,
+        #[SensitiveParameter] array $arguments = [],
     ): mixed {
         $reflection = new ReflectionFunction($callable);
         $parameters = $reflection->getParameters();
         $dependencies = [];
 
+        $this->assertArgumentsAreParameters($reflection, $arguments);
+
         foreach ($parameters as $parameter) {
+            if (array_key_exists($parameter->getName(), $arguments)) {
+                $dependencies[] = $arguments[$parameter->getName()];
+                continue;
+            }
+
             $type = $parameter->getType();
 
             if (
@@ -237,7 +246,10 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                     $dependencies[] = $parameter->getDefaultValue();
                     continue;
                 }
-                throw BindingException::unresolvableCallableParameter($parameter->getName());
+                throw BindingException::unresolvableCallableParameter(
+                    $parameter->getName(),
+                    $this->callableName($reflection),
+                );
             }
 
             $typeName = $type->getName();
@@ -254,6 +266,44 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         }
 
         return $callable(...$dependencies);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @throws BindingException
+     */
+    private function assertArgumentsAreParameters(
+        ReflectionFunction $reflection,
+        #[SensitiveParameter] array $arguments,
+    ): void {
+        $parameterNames = array_map(
+            fn (ReflectionParameter $parameter): string => $parameter->getName(),
+            $reflection->getParameters(),
+        );
+
+        foreach (array_keys($arguments) as $name) {
+            if (!in_array($name, $parameterNames, true)) {
+                throw BindingException::unknownCallableArgument(
+                    (string) $name,
+                    $this->callableName($reflection),
+                    $parameterNames,
+                );
+            }
+        }
+    }
+
+    private function callableName(
+        ReflectionFunction $reflection,
+    ): string {
+        if ($reflection->isAnonymous()) {
+            return $reflection->getName();
+        }
+
+        $class = $reflection->getClosureCalledClass();
+
+        return $class !== null
+            ? $class->getName() . '::' . $reflection->getName() . '()'
+            : $reflection->getName() . '()';
     }
 
     /**

@@ -10,7 +10,6 @@ use Marko\Core\Time\Durations;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\AsyncObserverJob;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
@@ -43,93 +42,16 @@ function createWorkerTestEnvelope(
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
 }
 
-function createWorkerStubContainer(
+function createWorkerObserverContainer(
     object $observer,
-): ContainerInterface {
-    return new readonly class ($observer) implements ContainerInterface
-    {
-        public function __construct(
-            private object $observer,
-        ) {}
+    JobEnvelope $envelope,
+): Container {
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(JobEnvelope::class, $envelope);
+    $container->instance($observer::class, $observer);
 
-        public function get(
-            string $id,
-        ): object {
-            return $this->observer;
-        }
-
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
-}
-
-function createNullWorkerContainer(): ContainerInterface
-{
-    return new class () implements ContainerInterface
-    {
-        public function get(
-            string $id,
-        ): never {
-            throw new RuntimeException("No container binding for: $id");
-        }
-
-        public function has(
-            string $id,
-        ): bool {
-            return false;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 function createTestQueueConfig(
@@ -371,13 +293,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -481,13 +403,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -585,13 +507,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -629,13 +551,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -730,13 +652,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -817,13 +739,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -928,13 +850,13 @@ describe('Worker', function (): void {
             new FailedJobHandler(
                 $failedRepository,
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -954,7 +876,7 @@ describe('Worker', function (): void {
     });
 
     test(
-        'constructs a Worker with a ContainerInterface dependency (added after the existing JobEnvelope dep) and the worker injects both the container and the JobEnvelope into a popped AsyncObserverJob before calling handle()',
+        'runs a popped AsyncObserverJob and the observer gets the event',
         function (): void {
             $capture = (object) ['called' => false, 'event' => null];
 
@@ -977,7 +899,7 @@ describe('Worker', function (): void {
             $event->payload = 'worker-injects-container';
 
             $envelope = createWorkerTestEnvelope();
-            $container = createWorkerStubContainer($observer);
+            $container = createWorkerObserverContainer($observer, $envelope);
 
             $job = new AsyncObserverJob(
                 observerClass: $observer::class,
@@ -1054,13 +976,13 @@ describe('Worker', function (): void {
                 new FailedJobHandler(
                     $failedRepository,
                     $envelope,
-                    new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                    new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
                     logger: new FakeLogger(),
                 ),
                 $config,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
                 clock: new FakeClock(),
                 logger: new FakeLogger(),
@@ -1182,13 +1104,13 @@ function runFailingJobOnce(
         new FailedJobHandler(
             $failedRepository,
             createWorkerTestEnvelope(),
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             $clock,
             logger: new FakeLogger(),
         ),
         createTestQueueConfig(['queue.max_attempts' => $configMaxAttempts]),
-        new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+        new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig(['queue.max_attempts' => $configMaxAttempts]), new FakeClock()),
         clock: new FakeClock(),
         logger: new FakeLogger(),
@@ -1464,7 +1386,7 @@ class PauseRecordingWorker extends Worker
         FakeLogger $logger = new FakeLogger(),
         ?RequestStateResetter $requestStateResetter = null,
     ) {
-        $runner = new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher());
+        $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 
         parent::__construct(
             $queue,
@@ -1777,48 +1699,37 @@ class SequenceRecordingQueue implements QueueInterface
 }
 
 /**
- * Container-aware job that keeps the injected container until releaseContainer() runs.
+ * Service that RecordingServiceJob gets as a parameter of handle().
  */
-class RecordingContainerAwareJob extends Job implements ContainerAwareJobInterface
+class WorkerRecordingService
 {
-    public private(set) ?ContainerInterface $container = null;
+    public int $handled = 0;
+}
 
-    public private(set) ?JobEnvelope $jobEnvelope = null;
+function createWorkerServiceContainer(): Container
+{
+    $container = new Container();
+    $container->instance(WorkerRecordingService::class, new WorkerRecordingService());
 
-    public private(set) int $releaseCount = 0;
+    return $container;
+}
 
-    public private(set) bool $hadContainerWhenHandled = false;
-
+/**
+ * Job that takes a service as a parameter of handle().
+ */
+class RecordingServiceJob extends Job
+{
     public function __construct(
         public readonly bool $fails = false,
     ) {}
 
-    public function setContainer(
-        ContainerInterface $container,
+    public function handle(
+        WorkerRecordingService $service,
     ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
-    ): void {
-        $this->jobEnvelope = $jobEnvelope;
-    }
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-        $this->jobEnvelope = null;
-        $this->releaseCount++;
-    }
-
-    public function handle(): void
-    {
-        $this->hadContainerWhenHandled = $this->container !== null
-            && $this->jobEnvelope !== null;
+        $service->handled++;
 
         if ($this->fails) {
-            throw new RuntimeException('Container-aware job always fails');
+            throw new RuntimeException('Service job always fails');
         }
     }
 }
@@ -1857,10 +1768,12 @@ class StopWorkerJob extends Job
  * Every job is put on its last attempt first (queue.max_attempts is 3).
  *
  * @param list<JobInterface> $jobs
+ * @param ContainerInterface $container The container that resolves the services of handle() and failed()
  * @return array{queue: SequenceRecordingQueue, failed: FailedJobRepositoryInterface}
  */
 function runJobsOnLastAttempt(
     array $jobs,
+    ContainerInterface $container = new Container(),
 ): array {
     foreach ($jobs as $index => $job) {
         $job->setId("job-$index");
@@ -1879,13 +1792,13 @@ function runJobsOnLastAttempt(
         new FailedJobHandler(
             $failedRepository,
             createWorkerTestEnvelope(),
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner($container, new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
             logger: new FakeLogger(),
         ),
         createTestQueueConfig(),
-        new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+        new JobRunner($container, new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig(), new FakeClock()),
         clock: new FakeClock(),
         logger: new FakeLogger(),
@@ -1900,44 +1813,24 @@ function runJobsOnLastAttempt(
 
 describe('Worker failed job serialization', function (): void {
     it(
-        'stores a container-aware job that always fails in the failed-job repository once it reaches maxAttempts',
+        'stores a job with a service parameter that always fails in the failed-job repository at maxAttempts',
         function (): void {
-            $result = runJobsOnLastAttempt([new RecordingContainerAwareJob(fails: true)]);
+            $result = runJobsOnLastAttempt([new RecordingServiceJob(fails: true)], createWorkerServiceContainer());
 
             $failedJob = $result['failed']->find('job-0');
             $stored = unserialize(createWorkerTestEnvelope()->verifyAndUnwrap($failedJob->payload));
 
-            expect($failedJob->exception)->toContain('Container-aware job always fails')
-                ->and($stored)->toBeInstanceOf(RecordingContainerAwareJob::class)
-                ->and($stored->container)->toBeNull();
+            expect($failedJob->exception)->toContain('Service job always fails')
+                ->and($stored)->toBeInstanceOf(RecordingServiceJob::class)
+                ->and(array_filter(get_object_vars($stored), is_object(?)))->toBeEmpty();
         },
     );
 
-    it('keeps working after a container-aware job fails for the last time', function (): void {
-        $result = runJobsOnLastAttempt([new RecordingContainerAwareJob(fails: true)]);
+    it('keeps working after a job with a service parameter fails for the last time', function (): void {
+        $result = runJobsOnLastAttempt([new RecordingServiceJob(fails: true)], createWorkerServiceContainer());
 
         expect($result['queue']->deleted)->toBe(['job-0', 'stop-worker'])
             ->and($result['queue']->released)->toBeEmpty();
-    });
-
-    it('releases the container from a container-aware job after handle succeeds', function (): void {
-        $job = new RecordingContainerAwareJob();
-
-        runJobsOnLastAttempt([$job]);
-
-        expect($job->hadContainerWhenHandled)->toBeTrue()
-            ->and($job->releaseCount)->toBe(1)
-            ->and($job->container)->toBeNull();
-    });
-
-    it('releases the container from a container-aware job after handle throws', function (): void {
-        $job = new RecordingContainerAwareJob(fails: true);
-
-        runJobsOnLastAttempt([$job]);
-
-        expect($job->hadContainerWhenHandled)->toBeTrue()
-            ->and($job->releaseCount)->toBe(1)
-            ->and($job->container)->toBeNull();
     });
 
     it('records a job whose payload cannot be serialized as failed with the serialization error', function (): void {
@@ -1968,8 +1861,8 @@ describe('Worker failed job serialization', function (): void {
     it('deletes a job that cannot be serialized from the queue and keeps working', function (): void {
         $result = runJobsOnLastAttempt([
             new ClosureHoldingFailingJob(fn (): null => null),
-            new RecordingContainerAwareJob(fails: true),
-        ]);
+            new RecordingServiceJob(fails: true),
+        ], createWorkerServiceContainer());
 
         expect($result['queue']->deleted)->toBe(['job-0', 'job-1', 'stop-worker'])
             ->and($result['failed']->count())->toBe(2);
@@ -2005,13 +1898,13 @@ function runJobsOnFirstAttempt(
         new FailedJobHandler(
             $failedRepository,
             createWorkerTestEnvelope(),
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
             logger: new FakeLogger(),
         ),
         createTestQueueConfig($configValues),
-        new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+        new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig($configValues), new FakeClock()),
         clock: new FakeClock(),
         logger: new FakeLogger(),
@@ -2245,12 +2138,10 @@ class RecordingJobRunner implements JobRunnerInterface
         }
     }
 
-    public function withContainer(
-        JobInterface $job,
-        callable $callback,
-    ): mixed {
-        return $callback();
-    }
+    public function callFailed(
+        FailableJobInterface&JobInterface $job,
+        Throwable $exception,
+    ): void {}
 }
 
 describe('Worker and JobRunner', function (): void {
@@ -2289,7 +2180,7 @@ describe('Worker and JobRunner', function (): void {
         $defaultJob = namedJob('default-job', $log);
         $queue = new MultiQueueRecordingQueue(['default' => [], 'engine' => [$engineJob]], $log);
         $events = new FakeEventDispatcher();
-        $runner = new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), $events);
+        $runner = new JobRunner(new Container(), $events);
         $worker = new Worker(
             $queue,
             new FailedJobHandler(
@@ -2331,13 +2222,13 @@ describe('Worker and JobRunner', function (): void {
             new FailedJobHandler(
                 createTestFailedJobRepository(),
                 createWorkerTestEnvelope(),
-                new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+                new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             createTestQueueConfig(['queue.max_attempts' => 3]),
-            new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy(createTestQueueConfig(['queue.max_attempts' => 3]), new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -2399,7 +2290,7 @@ function runFailableJobs(
     $stopJob->setId('stop-worker');
     $queue = new SequenceRecordingQueue([...$jobs, $stopJob]);
     $events = new FakeEventDispatcher();
-    $runner = new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher());
+    $runner = new JobRunner(new Container(), new FakeEventDispatcher());
     $logger = new FakeLogger();
 
     $worker = new Worker(
@@ -2688,7 +2579,7 @@ function runOrderRecordedJob(
         new OrderRecordingQueue(['default' => [$job]], $log),
         new OrderRecordingFailedJobHandler($log),
         $config,
-        new JobRunner(createNullWorkerContainer(), createWorkerTestEnvelope(), new FakeEventDispatcher()),
+        new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy($config, new FakeClock()),
         clock: new FakeClock(),
         logger: $logger,
