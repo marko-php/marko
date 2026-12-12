@@ -19,9 +19,16 @@ Running `marko devai:install` with Copilot detected produces the following files
 .github/copilot-instructions.md    # Workspace-level guidelines for Copilot Chat
 .vscode/mcp.json                   # MCP server registration (marko mcp:serve)
 AGENTS.md                          # Shared guidelines file (devai-managed marker block)
+.github/skills/<skill-name>/       # Skills shipped by your installed packages
 ```
 
-Copilot does not implement LSP registration and no skills are distributed for Copilot.
+Copilot does not implement LSP registration.
+
+### Skills
+
+Skills that your installed packages ship in `resources/ai/skills/` are copied to `.github/skills/`.
+
+devai keeps a record of what it wrote in `.marko/devai.json`. A folder it has no record of is never overwritten or deleted. It prints a notice instead.
 
 ### copilot-instructions.md
 

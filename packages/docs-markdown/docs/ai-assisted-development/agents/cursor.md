@@ -18,9 +18,18 @@ Running `marko devai:install` with Cursor detected produces the following files:
 .cursor/rules/marko.mdc            # Project guidelines and conventions (alwaysApply: true)
 .cursor/mcp.json                   # MCP server registration (marko mcp:serve)
 AGENTS.md                          # Shared guidelines file (devai-managed marker block)
+.agents/skills/<skill-name>/       # Skills shipped by your installed packages
 ```
 
-Cursor does not implement LSP registration and no skills are distributed for Cursor.
+Cursor does not implement LSP registration.
+
+### Skills
+
+Skills that your installed packages ship in `resources/ai/skills/` are copied to `.agents/skills/`. Codex uses the same folder, so the two agents share one copy.
+
+Cursor also reads `.claude/skills/` for compatibility. When Claude Code is installed too, Cursor can list a skill twice.
+
+devai keeps a record of what it wrote in `.marko/devai.json`. A folder it has no record of is never overwritten or deleted. It prints a notice instead.
 
 ### .cursor/rules/marko.mdc
 

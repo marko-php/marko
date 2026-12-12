@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\DevAi\Skills\SkillsDistributor;
+use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 function removeDirRecursive(
@@ -712,4 +713,134 @@ it('does not repeat skill warnings when collect() runs twice on one distributor'
     $distributor->collect();
 
     expect($distributor->warnings())->toHaveCount(1);
+});
+
+function webSkillBundle(): SkillBundle
+{
+    return new SkillBundle(
+        bundleName: 'acme/web:web-skill',
+        skills: ['web-skill/SKILL.md' => skillFrontmatter('web-skill')],
+    );
+}
+
+/**
+ * Create `$targetDir/web-skill` the way a developer could have left it, so that
+ * devai has no record of writing it. Returns the path whose content must stay as it is.
+ */
+function makeUnrecordedFolder(
+    string $kind,
+    string $targetDir,
+    string $root,
+): string {
+    $folder = $targetDir . '/web-skill';
+    if ($kind === 'other content') {
+        mkdir($folder, 0755, true);
+        file_put_contents($folder . '/SKILL.md', 'my own skill');
+
+        return $folder;
+    }
+    if ($kind === 'extra file') {
+        mkdir($folder, 0755, true);
+        file_put_contents($folder . '/SKILL.md', skillFrontmatter('web-skill'));
+        file_put_contents($folder . '/notes.md', 'my own notes');
+
+        return $folder;
+    }
+    mkdir($targetDir, 0755, true);
+    $linked = $root . '/linked-skill';
+    if ($kind === 'symlink') {
+        mkdir($linked, 0755, true);
+        file_put_contents($linked . '/SKILL.md', 'my own skill');
+    }
+    symlink($linked, $folder);
+
+    return $linked;
+}
+
+it('keeps an existing folder that devai did not write and prints a notice', function (string $kind): void {
+    SkillsDistributor::takeNotices();
+    SkillsDistributor::takeShipped();
+    $targetDir = $this->tempRoot . '/target-kept/skills';
+    $kept = makeUnrecordedFolder($kind, $targetDir, $this->tempRoot);
+    $before = is_dir($kept) ? hash_file('sha256', $kept . '/SKILL.md') : null;
+
+    SkillsDistributor::syncBundles([webSkillBundle()], $targetDir, []);
+
+    $notices = SkillsDistributor::takeNotices();
+    expect(is_dir($kept) ? hash_file('sha256', $kept . '/SKILL.md') : null)->toBe($before)
+        ->and(file_exists($kept))->toBe($kind !== 'broken symlink')
+        ->and($notices)->toHaveCount(1)
+        ->and($notices[0])->toContain($targetDir . '/web-skill')
+        ->and($notices[0])->toContain('acme/web')
+        ->and($notices[0])->toContain('no record of writing this folder')
+        ->and($notices[0])->toContain('marko devai:update')
+        ->and(SkillsDistributor::takeShipped())->toBe([$targetDir => []]);
+})->with([
+    'other content' => ['other content'],
+    'extra file' => ['extra file'],
+    'symlink' => ['symlink'],
+    'broken symlink' => ['broken symlink'],
+]);
+
+it('takes over an existing folder whose files are the same as the skill', function (string $kind): void {
+    SkillsDistributor::takeNotices();
+    SkillsDistributor::takeShipped();
+    $targetDir = $this->tempRoot . '/target-same/skills';
+    $folder = $targetDir . '/web-skill';
+    if ($kind === 'folder') {
+        mkdir($folder, 0755, true);
+        file_put_contents($folder . '/SKILL.md', skillFrontmatter('web-skill'));
+    } else {
+        mkdir($targetDir, 0755, true);
+        mkdir($this->tempRoot . '/linked-skill');
+        file_put_contents($this->tempRoot . '/linked-skill/SKILL.md', skillFrontmatter('web-skill'));
+        symlink($this->tempRoot . '/linked-skill', $folder);
+    }
+
+    SkillsDistributor::syncBundles([webSkillBundle()], $targetDir, []);
+
+    expect(SkillsDistributor::takeNotices())->toBeEmpty()
+        ->and(is_link($folder))->toBe($kind === 'symlink')
+        ->and(SkillsDistributor::takeShipped())->toBe([$targetDir => $kind === 'folder' ? ['web-skill'] : []]);
+})->with([
+    'folder' => ['folder'],
+    'symlink' => ['symlink'],
+]);
+
+it('overwrites a skill that devai wrote before', function (): void {
+    SkillsDistributor::takeNotices();
+    SkillsDistributor::takeShipped();
+    $targetDir = $this->tempRoot . '/target-recorded/skills';
+    mkdir($targetDir . '/web-skill', 0755, true);
+    file_put_contents($targetDir . '/web-skill/SKILL.md', 'an older version');
+
+    SkillsDistributor::syncBundles([webSkillBundle()], $targetDir, ['web-skill']);
+
+    expect(file_get_contents($targetDir . '/web-skill/SKILL.md'))->toBe(skillFrontmatter('web-skill'))
+        ->and(SkillsDistributor::takeNotices())->toBeEmpty()
+        ->and(SkillsDistributor::takeShipped())->toBe([$targetDir => ['web-skill']]);
+});
+
+it('reports a kept folder once when two agents sync it', function (): void {
+    SkillsDistributor::takeNotices();
+    SkillsDistributor::takeShipped();
+    $targetDir = $this->tempRoot . '/target-twice/skills';
+    mkdir($targetDir . '/web-skill', 0755, true);
+    file_put_contents($targetDir . '/web-skill/SKILL.md', 'my own skill');
+
+    SkillsDistributor::syncBundles([webSkillBundle()], $targetDir, []);
+    SkillsDistributor::syncBundles([webSkillBundle()], $targetDir, []);
+
+    expect(SkillsDistributor::takeNotices())->toHaveCount(1);
+});
+
+it('creates no skills folder when there is nothing to write', function (): void {
+    SkillsDistributor::takeNotices();
+    SkillsDistributor::takeShipped();
+    $targetDir = $this->tempRoot . '/target-empty/skills';
+
+    SkillsDistributor::syncBundles([], $targetDir, []);
+
+    expect(file_exists($targetDir))->toBeFalse()
+        ->and(SkillsDistributor::takeShipped())->toBe([$targetDir => []]);
 });

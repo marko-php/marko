@@ -14,6 +14,11 @@ use RecursiveIteratorIterator;
 
 class SkillsDistributor
 {
+    /**
+     * The package whose skills Marko's own Claude Code plugin ships.
+     */
+    public const string CORE_SKILLS_PACKAGE = 'marko/claude-plugins';
+
     private const string MODULE_SKILLS_REL_PATH = '/resources/ai/skills';
 
     private const string CANONICAL_SKILLS_REL_PATH = '/packages/claude-plugins/plugins/marko-skills/skills';
@@ -38,12 +43,20 @@ class SkillsDistributor
      */
     private static array $notices = [];
 
+    /**
+     * Names written per synced target folder, drained by the installation
+     * orchestrator into the install marker.
+     *
+     * @var array<string, list<string>>
+     */
+    private static array $shipped = [];
+
     private readonly string $projectRoot;
 
     private readonly PackageAllowlist $allowlist;
 
     public function __construct(
-        private ModuleWalker $walker,
+        private readonly ModuleWalker $walker,
         ?string $projectRoot = null,
         ?ConfigRepositoryInterface $config = null,
     ) {
@@ -70,7 +83,7 @@ class SkillsDistributor
             $coreSkillsDir !== null
             && is_dir($coreSkillsDir)
         ) {
-            foreach ($this->collectFromDir($coreSkillsDir, 'marko/claude-plugins', $seenSkillNames) as $b) {
+            foreach ($this->collectFromDir($coreSkillsDir, self::CORE_SKILLS_PACKAGE, $seenSkillNames) as $b) {
                 $bundles[] = $b;
             }
         }
@@ -126,10 +139,6 @@ class SkillsDistributor
         array $bundles,
         string $targetDir,
     ): array {
-        if (!is_dir($targetDir)) {
-            mkdir($targetDir, 0755, true);
-        }
-
         $written = [];
 
         foreach ($bundles as $bundle) {
@@ -169,7 +178,35 @@ class SkillsDistributor
         string $targetDir,
         array $previouslyShipped,
     ): void {
-        $written = self::writeBundles($bundles, $targetDir);
+        $writable = [];
+        foreach ($bundles as $bundle) {
+            $name = (string) explode('/', (string) array_key_first($bundle->skills), 2)[0];
+            $folder = $targetDir . '/' . $name;
+            if (
+                (
+                    is_link($folder)
+                    || file_exists($folder)
+                )
+                && !in_array($name, $previouslyShipped, true)
+            ) {
+                if (!self::folderHoldsExactly($folder, $bundle->skills)) {
+                    $notice = "Did not write skill '$name' from " . explode(':', $bundle->bundleName, 2)[0]
+                        . " to $folder: devai has no record of writing this folder. Rename it to keep it,"
+                        . " or delete it and run `marko devai:update` to get the package's skill.";
+                    if (!in_array($notice, self::$notices, true)) {
+                        self::$notices[] = $notice;
+                    }
+                    continue;
+                }
+                if (is_link($folder)) {
+                    continue;
+                }
+            }
+            $writable[] = $bundle;
+        }
+
+        $written = self::writeBundles($writable, $targetDir);
+        self::$shipped[$targetDir] = array_map(strval(...), array_keys($written));
 
         foreach ($previouslyShipped as $priorName) {
             if (isset($written[$priorName])) {
@@ -219,6 +256,20 @@ class SkillsDistributor
         self::$notices = [];
 
         return $notices;
+    }
+
+    /**
+     * Drain the skill names syncBundles() wrote, per target folder. A folder
+     * that was synced but got no skill has an entry with no names.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function takeShipped(): array
+    {
+        $shipped = self::$shipped;
+        self::$shipped = [];
+
+        return $shipped;
     }
 
     /**
@@ -349,6 +400,40 @@ class SkillsDistributor
         }
 
         return $files;
+    }
+
+    /**
+     * Whether the files in $folder are exactly the bundle's files, with the same
+     * content. A symlink or a file that is not in the bundle makes it differ.
+     *
+     * @param array<string, string> $files relativePath => content
+     */
+    private static function folderHoldsExactly(
+        string $folder,
+        array $files,
+    ): bool {
+        if (!is_dir($folder)) {
+            return false;
+        }
+
+        $found = [];
+        $skillName = (string) explode('/', (string) array_key_first($files), 2)[0];
+        $iter = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($folder, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+        foreach ($iter as $file) {
+            if ($file->isLink()) {
+                return false;
+            }
+            $found[$skillName . '/' . substr($file->getPathname(), strlen($folder) + 1)] = (string) file_get_contents(
+                $file->getPathname(),
+            );
+        }
+
+        ksort($found);
+        ksort($files);
+
+        return $found === $files;
     }
 
     private static function removeDir(

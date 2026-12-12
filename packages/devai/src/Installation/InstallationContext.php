@@ -22,7 +22,7 @@ readonly class InstallationContext
     /**
      * @param list<string> $selectedAgents
      * @param list<SkillBundle> $skills
-     * @param list<string> $previouslyShipped
+     * @param array<string, list<string>> $previouslyShipped project-relative skills folder => skill names devai wrote there
      */
     public function __construct(
         public array $selectedAgents,
@@ -36,11 +36,22 @@ readonly class InstallationContext
     ) {}
 
     /**
+     * The skill names devai recorded for a project-relative skills folder.
+     *
+     * @return list<string>
+     */
+    public function previouslyShippedTo(
+        string $folder,
+    ): array {
+        return $this->previouslyShipped[$folder] ?? [];
+    }
+
+    /**
      * Return an enriched copy carrying the shared install data the orchestrator
      * computes once. User options are preserved unchanged.
      *
      * @param list<SkillBundle> $skills
-     * @param list<string> $previouslyShipped
+     * @param array<string, list<string>> $previouslyShipped project-relative skills folder => skill names devai wrote there
      */
     public function withInstallData(
         GuidelinesContent $guidelines,

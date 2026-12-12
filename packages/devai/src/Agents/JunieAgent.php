@@ -13,6 +13,8 @@ use Marko\DevAi\Writing\GuidelinesWriter;
 
 readonly class JunieAgent implements AgentInterface
 {
+    private const string SKILLS_FOLDER = 'junie/skills';
+
     public function __construct(
         private string $projectRoot,
     ) {}
@@ -38,7 +40,7 @@ readonly class JunieAgent implements AgentInterface
         string $projectRoot,
     ): void {
         $this->writeGuidelines($ctx->guidelines, $projectRoot);
-        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShipped);
+        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShippedTo(self::SKILLS_FOLDER));
     }
 
     private function writeGuidelines(
@@ -64,6 +66,6 @@ readonly class JunieAgent implements AgentInterface
         string $projectRoot,
         array $previouslyShipped,
     ): void {
-        SkillsDistributor::syncBundles($bundles, $projectRoot . '/junie/skills', $previouslyShipped);
+        SkillsDistributor::syncBundles($bundles, $projectRoot . '/' . self::SKILLS_FOLDER, $previouslyShipped);
     }
 }

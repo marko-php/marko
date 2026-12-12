@@ -33,7 +33,7 @@ The installer does the following in order:
 1. **Detects agents** — Scans your environment and project directory for known agent configuration files and binaries.
 2. **Writes agent files** — For each detected agent, writes the appropriate configuration files (guidelines, MCP registration, skill files).
 3. **Merges package guidelines** — Reads every installed Marko module's `resources/ai/guidelines.md` and merges the content into the agent guidelines files.
-4. **Distributes skills** — Writes Marko's own skills and those in each module's `resources/ai/skills/` to the skills directory of Codex, Gemini CLI and Junie. Claude Code gets Marko's skills through the `marko-skills` plugin instead.
+4. **Distributes skills** — Writes Marko's own skills and those in each module's `resources/ai/skills/` to the skills directory of every selected agent. Claude Code gets Marko's own skills through the `marko-skills` plugin instead, so only the skills from your modules are copied to `.claude/skills/`.
 5. **Warms framework caches** — Runs `marko discovery:cache` then `marko indexer:rebuild` so the MCP server's first session does not incur a cold-compile delay. Failures are non-fatal and logged.
 6. **Builds the docs search index** — If a docs driver (e.g., `marko/docs-fts`) is installed, runs its index-build command so `search_docs` is queryable immediately.
 

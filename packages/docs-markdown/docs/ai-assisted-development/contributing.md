@@ -53,7 +53,7 @@ A skill is a **step-by-step workflow** the agent can follow for a specific, boun
 
 Every `SKILL.md` **must start with YAML frontmatter** containing at least `name` and `description`. The `description` is what the agent matches against to decide whether to load the skill, so it must name the trigger conditions concretely. Skills that ship without frontmatter are skipped by `marko/devai` with a warning — they cannot be auto-discovered.
 
-**Naming convention.** The skill directory name and the `name` field must match. For Claude Code distribution via the `marko-skills` plugin, skills use simple names (e.g. `create-module`) and Claude Code namespaces them automatically by plugin (`/marko-skills:create-module`). For Codex, Gemini CLI and Junie the skill content is copied from the same canonical home — no per-agent renaming required. Skills shipped by your own package reach those three agents; devai does not copy them for Claude Code, Cursor or Copilot.
+**Naming convention.** The skill directory name and the `name` field must match. For Claude Code distribution via the `marko-skills` plugin, skills use simple names (e.g. `create-module`) and Claude Code namespaces them automatically by plugin (`/marko-skills:create-module`). For the other agents the skill content is copied from the same canonical home — no per-agent renaming required. Skills shipped by your own package reach every selected agent, including Claude Code (in `.claude/skills/`), Cursor and Copilot.
 
 ```markdown
 ---
@@ -134,7 +134,7 @@ The installer runs the following logic for every Marko module in `vendor/`, `mod
 1. Checks for `resources/ai/guidelines.md` in the module
 2. If found, appends the content (with a heading) to the active agent's guidelines file
 3. Scans `resources/ai/skills/` in the module for subdirectories
-4. Copies each skill to the skills directory of Codex, Gemini CLI and Junie so they can load it on demand
+4. Copies each skill to the skills directory of every selected agent so it can load the skill on demand
 
 A package without the `extra.marko.module` flag is skipped. Beyond that flag, no configuration is needed in your `composer.json` or `module.php`; the path convention is the only contract. A project can limit which third-party packages contribute with [`devai.guidelines.allow_packages`](/docs/packages/devai/#configuration).
 
@@ -145,7 +145,18 @@ To verify your `resources/ai/` files are picked up correctly:
 1. Install your package in a test Marko project
 2. Run `marko devai:install`
 3. Inspect the generated agent guidelines file (e.g., `AGENTS.md`) — your package should have its own subsection under `## Package Guidelines`
-4. Confirm your skills appear under the chosen agent's skills directory (`.agents/skills/` for Codex, `.gemini/skills/` for Gemini CLI, `junie/skills/` for Junie)
+4. Confirm your skills appear under the chosen agent's skills directory:
+
+| Agent | Skills directory |
+|---|---|
+| Claude Code | `.claude/skills/` |
+| Codex | `.agents/skills/` |
+| Cursor | `.agents/skills/` |
+| Copilot | `.github/skills/` |
+| Gemini CLI | `.gemini/skills/` |
+| Junie | `junie/skills/` |
+
+Codex and Cursor share one folder. Claude Code gets Marko's own skills from the `marko-skills` plugin, so only package skills are copied to `.claude/skills/`.
 
 ## Best practices
 

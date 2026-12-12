@@ -7,12 +7,16 @@ namespace Marko\DevAi\Agents;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Process\CommandRunnerInterface;
+use Marko\DevAi\Skills\SkillsDistributor;
 use Marko\DevAi\ValueObject\GuidelinesContent;
 use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\Writing\GuidelinesWriter;
+use stdClass;
 
 readonly class CursorAgent implements AgentInterface
 {
+    private const string SKILLS_FOLDER = '.agents/skills';
+
     public function __construct(
         private CommandRunnerInterface $commandRunner,
     ) {}
@@ -38,6 +42,11 @@ readonly class CursorAgent implements AgentInterface
     ): void {
         $this->writeGuidelines($ctx->guidelines, $projectRoot);
         $this->registerMcpServer($ctx->mcpRegistration, $projectRoot);
+        SkillsDistributor::syncBundles(
+            $ctx->skills,
+            $projectRoot . '/' . self::SKILLS_FOLDER,
+            $ctx->previouslyShippedTo(self::SKILLS_FOLDER),
+        );
     }
 
     private function writeGuidelines(
@@ -82,15 +91,34 @@ readonly class CursorAgent implements AgentInterface
 
         $mcpPath = $cursorDir . '/mcp.json';
         $config = is_file($mcpPath)
-            ? (json_decode((string) file_get_contents($mcpPath), true) ?: [])
-            : [];
+            ? json_decode((string) file_get_contents($mcpPath))
+            : null;
 
-        $config['mcpServers'] ??= [];
-        $config['mcpServers'][$registration->serverName] = [
+        if (!$config instanceof stdClass) {
+            $config = new stdClass();
+        }
+
+        $servers = $config->mcpServers ?? null;
+
+        if (is_array($servers)) {
+            $servers = (object) $servers;
+        }
+
+        if (!$servers instanceof stdClass) {
+            $servers = new stdClass();
+        }
+
+        $config->mcpServers = $servers;
+        $server = [
             'command' => $registration->command,
             'args' => $registration->args,
-            'env' => $registration->env,
         ];
+
+        if ($registration->env !== []) {
+            $server['env'] = $registration->env;
+        }
+
+        $servers->{$registration->serverName} = $server;
 
         file_put_contents($mcpPath, json_encode($config, JSON_PRETTY_PRINT));
     }

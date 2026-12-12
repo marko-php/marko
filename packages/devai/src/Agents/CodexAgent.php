@@ -15,6 +15,8 @@ use Marko\DevAi\Writing\GuidelinesWriter;
 
 readonly class CodexAgent implements AgentInterface
 {
+    private const string SKILLS_FOLDER = '.agents/skills';
+
     public function __construct(
         private CommandRunnerInterface $commandRunner,
     ) {}
@@ -40,7 +42,7 @@ readonly class CodexAgent implements AgentInterface
     ): void {
         $this->writeGuidelines($ctx->guidelines, $projectRoot);
         $this->registerMcpServer($ctx->mcpRegistration);
-        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShipped);
+        $this->distributeSkills($ctx->skills, $projectRoot, $ctx->previouslyShippedTo(self::SKILLS_FOLDER));
     }
 
     private function writeGuidelines(
@@ -66,6 +68,6 @@ readonly class CodexAgent implements AgentInterface
         string $projectRoot,
         array $previouslyShipped,
     ): void {
-        SkillsDistributor::syncBundles($bundles, $projectRoot . '/.agents/skills', $previouslyShipped);
+        SkillsDistributor::syncBundles($bundles, $projectRoot . '/' . self::SKILLS_FOLDER, $previouslyShipped);
     }
 }

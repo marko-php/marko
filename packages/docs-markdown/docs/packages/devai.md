@@ -112,6 +112,21 @@ The token is new, so the generated `AGENTS.md` shows a one-time diff on the next
 
 Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning. A skill is also skipped with a warning when its name conflicts with an earlier skill, it has no `SKILL.md`, its frontmatter lacks `name` or `description`, or its frontmatter `name` does not match its directory. `devai:install` and `devai:update` print each of these as a `[skills] WARNING:` line in the install output.
 
+Each agent gets the skills in its own folder:
+
+| Agent | Skills folder |
+|---|---|
+| Claude Code | `.claude/skills/` |
+| Codex | `.agents/skills/` |
+| Cursor | `.agents/skills/` |
+| GitHub Copilot | `.github/skills/` |
+| Gemini CLI | `.gemini/skills/` |
+| Junie | `junie/skills/` |
+
+Codex and Cursor share one folder. Claude Code gets Marko's own skills from the `marko-skills` plugin, so only package skills are copied to `.claude/skills/`.
+
+`.marko/devai.json` records the skills devai wrote per folder, and `devai:update` keeps that record. A skill a package no longer ships is removed from the folder. A folder devai has no record of writing is kept as it is, and a `[skills]` notice is printed. If its files are exactly the package's files, devai takes it over silently.
+
 ## How agents are installed
 
 Each supported agent implements a single `AgentInterface::install()` method. The orchestrator renders the shared install data once (guidelines, skills, MCP registration) and hands it to every selected agent through an `InstallationContext` — so adding a new agent means implementing one method, with no capability-flag plumbing.

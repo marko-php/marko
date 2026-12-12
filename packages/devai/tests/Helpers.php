@@ -62,8 +62,8 @@ if (!function_exists('devaiTempDir')) {
             public array $calls = [];
 
             public function __construct(
-                public bool $onPath,
-                public string $listOutput,
+                public readonly bool $onPath,
+                public readonly string $listOutput,
             ) {}
 
             public function run(
@@ -95,7 +95,7 @@ if (!function_exists('devaiTempDir')) {
      * install().
      *
      * @param list<SkillBundle> $skills
-     * @param list<string> $previouslyShipped
+     * @param array<string, list<string>> $previouslyShipped project-relative skills folder => skill names devai wrote there
      */
     function devaiContext(
         string $guidelinesBody = '# Marko Guidelines',
@@ -126,10 +126,16 @@ if (!function_exists('devaiTempDir')) {
     function devaiWalker(
         array $modules = [],
     ): ModuleWalker {
+        /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
         return new class ($modules) extends ModuleWalker
         {
-            /** @param list<ModuleInfo> $modules */
-            public function __construct(private array $modules) {}
+            /**
+             * @noinspection PhpMissingParentConstructorInspection
+             * @param list<ModuleInfo> $modules
+             */
+            public function __construct(
+                private readonly array $modules,
+            ) {}
 
             public function walk(): array
             {

@@ -84,6 +84,8 @@ Skills live under `marko-skills/skills/{skill-name}/SKILL.md` inside the plugin.
 
 Skills also load automatically when Claude judges the user's request matches the skill's `description` frontmatter. The skill file is the canonical specification — do not infer module/plugin structure from sibling code in the project.
 
+Skills that your installed packages ship in `resources/ai/skills/` are copied to `.claude/skills/`. Marko's own skills come from the `marko-skills` plugin and are not copied there. devai keeps a record of what it wrote in `.marko/devai.json`. A folder it has no record of is never overwritten or deleted. It prints a notice instead.
+
 ### Legacy artifact cleanup
 
 If a previous install left a `.claude/plugins/marko/.lsp.json` file or a `claude mcp add` registration named `marko-mcp`, `devai:install` removes them automatically before writing the new settings.
