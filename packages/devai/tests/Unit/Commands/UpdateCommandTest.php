@@ -441,3 +441,68 @@ it('keeps the agents, guidelines and original install date in the marker on upda
         ->and($marker)->toHaveKey('updatedAt')
         ->and($marker)->toHaveKey('shippedSkills');
 });
+
+/**
+ * An UpdateCommand over a real orchestrator, with a fake command runner.
+ */
+function makeRealUpdateTestCommand(): UpdateCommand
+{
+    $runner = devaiRunner();
+    $walker = new UpdateCommandTestNullWalker();
+
+    return new UpdateCommand(
+        new InstallationOrchestrator(
+            registry: new AgentRegistry($runner),
+            agentsRenderer: new AgentsMdRenderer(),
+            guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
+            skillsDistributor: new SkillsDistributor($walker, '/dev/null'),
+            runner: $runner,
+        ),
+        makeUpdateTestAggregator(),
+        new GlobalLspInstallConsent(new FakeConfirmationPrompter(interactive: false), $runner),
+    );
+}
+
+function writeUpdateTestCursorMarker(
+    string $root,
+): void {
+    mkdir($root . '/.marko', 0755, true);
+    file_put_contents($root . '/.marko/devai.json', json_encode([
+        'agents' => ['cursor'],
+        'installedAt' => '2020-01-01T00:00:00+00:00',
+    ]));
+    mkdir($root . '/.cursor', 0755, true);
+    file_put_contents($root . '/.cursor/mcp.json', "{\n  // my servers\n}\n");
+}
+
+it('reports the failed agent and exits with 1 when its mcp.json cannot be read', function (): void {
+    writeUpdateTestCursorMarker($this->tempRoot);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    $printed = readUpdateTestStream($stream);
+    $marker = json_decode((string) file_get_contents($this->tempRoot . '/.marko/devai.json'), true);
+    expect($exitCode)->toBe(1)
+        ->and($printed)->toContain('Update summary:')
+        ->toContain('Error: [cursor] Cannot read .cursor/mcp.json')
+        ->toContain('  Suggestion: ')
+        ->and($marker['agents'])->toBe(['cursor'])
+        ->and($marker['installedAt'])->toBe('2020-01-01T00:00:00+00:00');
+});
+
+it('configures the failed agent on the next update once its mcp.json is fixed', function (): void {
+    writeUpdateTestCursorMarker($this->tempRoot);
+    ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+    makeRealUpdateTestCommand()->execute($input, $output);
+    file_put_contents($this->tempRoot . '/.cursor/mcp.json', '{"mcpServers":{"mine":{"command":"x"}}}');
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    $servers = json_decode((string) file_get_contents($this->tempRoot . '/.cursor/mcp.json'))->mcpServers;
+    expect($exitCode)->toBe(0)
+        ->and(readUpdateTestStream($stream))->toContain('[cursor] configured')
+        ->and($servers->mine->command)->toBe('x')
+        ->and($servers->{'marko-mcp'}->type)->toBe('stdio');
+});

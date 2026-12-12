@@ -7,6 +7,7 @@ use Marko\Log\Config\LogConfig;
 use Marko\Log\File\Handler\FileLogHandler;
 use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\RotationStrategyInterface;
+use Marko\Log\File\Rotation\SizeRotation;
 
 return [
     'bindings' => [
@@ -21,6 +22,9 @@ return [
             'path' => fn (ContainerInterface $container): string => $container->get(LogConfig::class)->path(),
             'fileMode' => fn (ContainerInterface $container): int => $container->get(LogConfig::class)->fileMode(),
             'dirMode' => fn (ContainerInterface $container): int => $container->get(LogConfig::class)->dirMode(),
+        ],
+        SizeRotation::class => [
+            'maxSize' => fn (ContainerInterface $container): int => $container->get(LogConfig::class)->maxFileSize(),
         ],
     ],
 ];
