@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Exceptions;
 
-use Marko\Core\Exceptions\MarkoException;
-
-class MessageException extends MarkoException
+class MessageException extends MailException
 {
     public static function invalidEmailAddress(
         string $email,
@@ -58,6 +56,24 @@ class MessageException extends MarkoException
             message: "Invalid attachment content ID: '$contentId'",
             context: "While creating an inline attachment with content ID '$contentId'",
             suggestion: "Use only letters, digits, '.', '@' and the RFC 5322 atext symbols (!#$%&'*+-/=?^_`{|}~), without angle brackets or spaces",
+        );
+    }
+
+    public static function noSender(): self
+    {
+        return new self(
+            message: 'No sender specified.',
+            context: 'Message has no From address and no default sender is configured.',
+            suggestion: 'Call from() on the message, or set MAIL_FROM_ADDRESS (from.address in config/mail.php).',
+        );
+    }
+
+    public static function noRecipients(): self
+    {
+        return new self(
+            message: 'No recipients specified.',
+            context: 'Message has no To, Cc, or Bcc recipients.',
+            suggestion: 'Add at least one recipient using to(), cc(), or bcc().',
         );
     }
 }

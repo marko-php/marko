@@ -8,6 +8,7 @@ use PackageApps\Mail\WelcomeSender;
 
 return new PackageCase(
     with: ['mail-log', 'log-file'],
+    env: ['MAIL_FROM_ADDRESS' => 'noreply@example.com'],
     files: [
         ...packageAppModule('PackageApps\\Mail\\'),
         'app/package-app/src/WelcomeSender.php' => <<<'PHP'

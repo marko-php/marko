@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Log\Exceptions;
 
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Mail\Exceptions\MailException;
 
-class MailLogException extends MarkoException
+class MailLogException extends MailException
 {
     public static function productionNotAllowed(
         string $environment,

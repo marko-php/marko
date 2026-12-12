@@ -3,9 +3,22 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Mail\Exceptions\NoDriverException;
 
 describe('NoDriverException', function (): void {
+    it('lets a catch of MailException handle a missing mail driver', function (): void {
+        $caught = null;
+
+        try {
+            throw NoDriverException::noDriverInstalled();
+        } catch (MailException $e) {
+            $caught = $e;
+        }
+
+        expect($caught)->toBeInstanceOf(NoDriverException::class);
+    });
+
     it('mail NoDriverException reads from known-drivers.php and includes docs URLs', function (): void {
         $knownDrivers = require __DIR__ . '/../../../known-drivers.php';
         $exception = NoDriverException::noDriverInstalled();

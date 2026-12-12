@@ -5,16 +5,13 @@ declare(strict_types=1);
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Mail\Command\TestCommand;
-use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 
 it('mail:test command requires email argument', function (): void {
     $mailer = $this->createStub(MailerInterface::class);
-    $config = $this->createStub(MailConfig::class);
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
@@ -34,11 +31,7 @@ it('mail:test command sends test email', function (): void {
         ->method('send')
         ->willReturn(true);
 
-    $config = $this->createStub(MailConfig::class);
-    $config->method('fromAddress')->willReturn('sender@example.com');
-    $config->method('fromName')->willReturn('Test Sender');
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', 'recipient@example.com']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
@@ -60,11 +53,7 @@ it('mail:test command supports subject option', function (): void {
             return true;
         });
 
-    $config = $this->createStub(MailConfig::class);
-    $config->method('fromAddress')->willReturn('sender@example.com');
-    $config->method('fromName')->willReturn('Test Sender');
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', 'recipient@example.com', '--subject=Custom Subject']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
@@ -87,11 +76,7 @@ it('reads the email argument after --subject for mail:test', function (): void {
             return true;
         });
 
-    $config = $this->createStub(MailConfig::class);
-    $config->method('fromAddress')->willReturn('sender@example.com');
-    $config->method('fromName')->willReturn('Test Sender');
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', '--subject', 'Custom Subject', 'recipient@example.com']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
@@ -106,11 +91,7 @@ it('mail:test command shows success message', function (): void {
     $mailer = $this->createStub(MailerInterface::class);
     $mailer->method('send')->willReturn(true);
 
-    $config = $this->createStub(MailConfig::class);
-    $config->method('fromAddress')->willReturn('sender@example.com');
-    $config->method('fromName')->willReturn('Test Sender');
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', 'recipient@example.com']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
@@ -129,11 +110,7 @@ it('mail:test command shows failure message on error', function (): void {
     $mailer->method('send')
         ->willThrowException(TransportException::connectionFailed('smtp.example.com', 587));
 
-    $config = $this->createStub(MailConfig::class);
-    $config->method('fromAddress')->willReturn('sender@example.com');
-    $config->method('fromName')->willReturn('Test Sender');
-
-    $command = new TestCommand($mailer, $config);
+    $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', 'recipient@example.com']);
     $stream = fopen('php://memory', 'r+');
     $output = new Output($stream);
