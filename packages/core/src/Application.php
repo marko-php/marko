@@ -47,6 +47,7 @@ use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleAutoloader;
 use Marko\Core\Module\ModuleDiscovery;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Module\ModulePriority;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
@@ -218,7 +219,7 @@ class Application
         $this->container->bind(SleeperInterface::class, UsleepSleeper::class);
 
         // Register bindings from all modules
-        foreach ($this->modules as $module) {
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
             $bindingRegistry->registerModule($module);
         }
 
@@ -390,13 +391,24 @@ class Application
     }
 
     /**
+     * The modules in the order their bindings and preferences are registered: app, then modules/, then
+     * vendor, each in load order, so a lower-priority module is always compared with the winner.
+     *
+     * @return list<ModuleManifest>
+     */
+    private function modulesHighestPriorityFirst(): array
+    {
+        return new ModulePriority()->highestFirst($this->modules);
+    }
+
+    /**
      * @throws PreferenceConflictException
      */
     private function discoverPreferences(): void
     {
         $preferenceDiscovery = new PreferenceDiscovery();
 
-        foreach ($this->modules as $module) {
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
             $records = $preferenceDiscovery->discoverInModule($module);
 
             foreach ($records as $record) {
