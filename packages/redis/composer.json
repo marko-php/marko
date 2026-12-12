@@ -7,7 +7,7 @@
         "php": "^8.5.13",
         "marko/core": "self.version",
         "marko/config": "self.version",
-        "predis/predis": "^2.0"
+        "predis/predis": "^3.7.1"
     },
     "require-dev": {
         "pestphp/pest": "^5.3",
