@@ -50,6 +50,27 @@ class WelcomeMailer
 }
 ```
 
+### Default Sender
+
+`from()` is optional once `mail.from` is configured. Set `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` (or `from.address` and `from.name` in `config/mail.php`), and a message with no `from()` is sent from that address:
+
+```php
+use Marko\Mail\Message;
+
+$message = Message::create()
+    ->to('user@example.com')
+    ->subject('Welcome!')
+    ->text('Welcome aboard.');
+```
+
+An explicit `from()` always wins over the configured sender. A message with neither a `from()` nor a configured address throws `MessageException` when it is sent.
+
+The package default for `from.address` is empty. An empty `MAIL_FROM_NAME=` gives the default name, "Marko Application". To send without a name, set `from.name` to `''` in `config/mail.php`.
+
+The default sender is applied by a `before` plugin on `MailerInterface::send()` at sort order 100. The template plugin runs at sort order 0, so an app's own `before` plugin on `send` needs another number.
+
+The default sender is applied on mailers the container builds. A mailer made with `new`, or registered with `$container->instance()`, does not get it.
+
 ### Attachments
 
 Attach files from disk or embed inline images:
@@ -115,6 +136,8 @@ class MyService
 | `marko mail:test <email>` | Send a test email to verify mail configuration |
 | `marko mail:test <email> --subject="Custom Subject"` | Send a test email with a custom subject |
 
+`mail:test` needs a configured sender (`mail.from`), because the test message has no `from()` of its own.
+
 ## API Reference
 
 ### MailerInterface
@@ -130,7 +153,7 @@ public function sendRaw(
 ): bool;
 ```
 
-Both methods throw `TransportException` on delivery failure.
+Both methods throw `TransportException` on delivery failure. `send()` also throws `MessageException` when the message has no sender and `mail.from` is not configured.
 
 ### Message
 
@@ -248,9 +271,12 @@ public function driverConfig(string $driver): array;
 
 ### Exceptions
 
+All exceptions live in `Marko\Mail\Exceptions` and extend `MailException`.
+
 | Exception | Description |
 |-----------|-------------|
 | `MailException` | Base exception for all mail errors --- includes `getContext()` and `getSuggestion()` methods |
-| `MessageException` | Thrown for invalid email addresses, missing or invalid attachments, or no recipients |
+| `MessageException` | Thrown for invalid email addresses, missing or invalid attachments, no recipients, or no sender |
+| `NoDriverException` | Thrown when a mail interface is resolved and no driver package is installed |
 | `TransportException` | Thrown on delivery failures --- connection errors, TLS failures, authentication failures, unexpected SMTP responses |
 | `ViewNotInstalledException` | Thrown when sending a message built with `view()` while `marko/view` is not installed |

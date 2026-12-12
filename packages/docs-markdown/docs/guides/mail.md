@@ -22,8 +22,8 @@ use Marko\Config\Env;
 
 return [
     'from' => [
-        'address' => 'hello@example.com',
-        'name' => 'My App',
+        'address' => Env::string('MAIL_FROM_ADDRESS', ''),
+        'name' => Env::string('MAIL_FROM_NAME', 'My App'),
     ],
     'smtp' => [
         'host' => Env::string('MAIL_HOST', 'localhost'),

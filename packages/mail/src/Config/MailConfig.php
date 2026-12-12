@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mail\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 
 readonly class MailConfig
 {

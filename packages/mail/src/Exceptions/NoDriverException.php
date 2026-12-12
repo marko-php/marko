@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Exceptions;
 
-use Marko\Core\Exceptions\MarkoException;
-
-class NoDriverException extends MarkoException
+class NoDriverException extends MailException
 {
     public static function noDriverInstalled(): self
     {

@@ -7,7 +7,7 @@ namespace Marko\Mail\Smtp;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Core\Time\Durations;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Time\Duration;
 
 class StreamSocket implements SocketInterface

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Marko\Mail\Exception;
+namespace Marko\Mail\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Application;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 use Marko\Tests\PackageApps\PackageCase;
 

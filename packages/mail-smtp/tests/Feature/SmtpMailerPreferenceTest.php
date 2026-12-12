@@ -222,6 +222,37 @@ describe('SMTP mailer resolution', function (): void {
         expect($socket->written)->toContain("MAIL FROM:<bounce@example.com>\r\n");
     });
 
+    it('uses mail.from over SMTP when a message has no sender', function (): void {
+        $project = smtpPreferenceProject([]);
+        file_put_contents(
+            $project['base'] . '/config/mail.php',
+            "<?php\n\nreturn [\n"
+            . "    'from' => ['address' => 'shop@example.com', 'name' => 'The Shop'],\n"
+            . "    'smtp' => ['host' => 'smtp.example.com', 'encryption' => 'none'],\n"
+            . "];\n",
+        );
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+        $socket = Helpers::createMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            "250-smtp.example.com\r\n250 OK",
+            '250 OK',
+            '250 OK',
+            '354 Go ahead',
+            '250 Queued',
+        ]);
+        $this->app->container->instance(SocketInterface::class, $socket);
+
+        $this->app->container->get(MailerInterface::class)->send(
+            Message::create()
+                ->to('rcpt@example.com')
+                ->subject('Hello')
+                ->text('Body'),
+        );
+
+        expect($socket->written)->toContain("MAIL FROM:<shop@example.com>\r\n");
+    });
+
     it('gives a directly resolved SmtpMailer a connected transport', function (): void {
         $project = smtpPreferenceProject([]);
         $this->base = $project['base'];
