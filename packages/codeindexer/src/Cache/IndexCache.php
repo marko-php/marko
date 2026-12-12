@@ -50,7 +50,7 @@ class IndexCache implements IndexCacheInterface
      * or loses data, or when a scanner records more or less than before, so an
      * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 2;
+    private const int FORMAT = 3;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
