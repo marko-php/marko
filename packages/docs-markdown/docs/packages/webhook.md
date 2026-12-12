@@ -99,7 +99,7 @@ Webhook URLs usually come from your users, so a URL like `http://169.254.169.254
 The default `WebhookUrlPolicy` throws `UnsafeWebhookUrlException` unless:
 
 - the scheme is `https` (or `http` when `allow_http` is `true`),
-- the host is a hostname or a canonical IP address (numeric shorthand such as `2130706433`, `0x7f.1` or `127.1`, a label starting with a hyphen, and URLs containing backslashes or whitespace, are rejected because HTTP clients may read them differently),
+- the host is a hostname or a canonical IP address (numeric shorthand such as `2130706433`, `0x7f.1` or `127.1`, a label starting with a hyphen, an empty label such as `a..b`, an IPv4 address with a trailing dot, two `@` signs, and URLs containing backslashes, whitespace or any control character, are rejected because HTTP clients may read them differently),
 - the host resolves, and **every** address it resolves to is public.
 
 These ranges are rejected, including when an IPv4 address is embedded in IPv6 (IPv4-mapped `::ffff:0:0/96`, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`):

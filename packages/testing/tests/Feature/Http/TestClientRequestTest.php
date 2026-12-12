@@ -212,6 +212,73 @@ describe('TestClient verbs', function (): void {
     });
 });
 
+describe('TestClient URL reading', function (): void {
+    it('sends dot segments as written', function (): void {
+        TestClient::boot(httpAppPath())
+            ->get('/x/../echo')
+            ->assertNotFound();
+    });
+
+    it('keeps raw square brackets in the query string as nested input', function (): void {
+        TestClient::boot(httpAppPath())
+            ->get('/echo?filter[status]=draft')
+            ->assertJsonPath('query', ['filter' => ['status' => 'draft']]);
+    });
+
+    it('accepts a raw space in the query string', function (): void {
+        TestClient::boot(httpAppPath())
+            ->get('/echo?q=hello world')
+            ->assertJsonPath('query', ['q' => 'hello world']);
+    });
+
+    it('keeps an explicit port in the Host header', function (): void {
+        TestClient::boot(httpAppPath())
+            ->get('https://example.test:443/echo')
+            ->assertJsonPath('server.HTTP_HOST', 'example.test:443')
+            ->assertJsonPath('server.SERVER_PORT', '443');
+    });
+
+    it('throws when the URL cannot be read or is not http or https', function (string $url): void {
+        TestClient::boot(httpAppPath())->get($url);
+    })->with([
+        'port too large' => 'https://example.com:99999/echo',
+        'space in host' => 'http://exa mple.com/echo',
+        'empty host' => 'https:///echo',
+        'other scheme' => 'mailto:a@b.c',
+    ])->throws(TestClientException::class, 'cannot request');
+
+    it('tells the developer to add the scheme to a URL written as host:port/path', function (): void {
+        try {
+            TestClient::boot(httpAppPath())->get('localhost:8000/echo');
+        } catch (TestClientException $exception) {
+            expect($exception->getSuggestion())->toContain('http://localhost:8000');
+
+            return;
+        }
+
+        $this->fail('Expected a TestClientException.');
+    });
+
+    it('percent-encodes a raw space or non-ASCII byte in the path', function (string $path, string $sent): void {
+        TestClient::boot(httpAppPath())
+            ->get($path)
+            ->assertJsonPath('path', $sent);
+    })->with([
+        'space' => ['/jar/a b', '/jar/a%20b'],
+        'non-ASCII' => ['/jar/é', '/jar/%C3%A9'],
+        'double quote' => ['/jar/a"b', '/jar/a%22b'],
+        'angle brackets' => ['/jar/<a>', '/jar/%3Ca%3E'],
+        'caret and backtick' => ['/jar/a^b`c', '/jar/a%5Eb%60c'],
+        'braces' => ['/jar/{a}', '/jar/%7Ba%7D'],
+    ]);
+
+    it('sends raw brackets, a pipe and a stray percent sign in the path as written', function (string $path): void {
+        TestClient::boot(httpAppPath())
+            ->get("/jar/$path")
+            ->assertJsonPath('path', "/jar/$path");
+    })->with(['a[b]', 'a|b', '100%', 'a]b']);
+});
+
 describe('TestClient router method handling', function (): void {
     it('serves HEAD from the GET route with the body stripped, like production', function (): void {
         $response = TestClient::boot(httpAppPath())

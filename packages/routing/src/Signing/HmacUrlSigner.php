@@ -6,6 +6,7 @@ namespace Marko\Routing\Signing;
 
 use DateTimeImmutable;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Support\UriReader;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
@@ -15,6 +16,7 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\RoutingConfig;
 use Marko\Routing\UrlGeneratorInterface;
 use Psr\Clock\ClockInterface;
+use Uri\Rfc3986\Uri;
 
 /**
  * HMAC-SHA256 URL signer keyed by `routing.signing.key`.
@@ -70,25 +72,29 @@ readonly class HmacUrlSigner implements UrlSignerInterface
         ?DateTimeImmutable $expiresAt = null,
     ): string {
         $key = $this->signingKeys()[0];
-        $parts = parse_url($url);
+        $uri = UriReader::read($url);
 
         if (
-            $parts === false
+            $uri === null
             || (
-                isset($parts['host'])
-                && !isset($parts['scheme'])
+                $uri->getRawScheme() !== null
+                && ($uri->getRawHost() ?? '') === ''
             )
-            || !isset($parts['path'])
+            || (
+                $uri->getRawHost() !== null
+                && $uri->getRawScheme() === null
+            )
+            || $uri->getRawPath() === ''
         ) {
             throw UrlSigningException::unparseableUrl($url);
         }
 
-        if (isset($parts['fragment'])) {
+        if ($uri->getRawFragment() !== null) {
             throw UrlSigningException::fragment($url);
         }
 
         $query = [];
-        parse_str($parts['query'] ?? '', $query);
+        parse_str($uri->getRawQuery() ?? '', $query);
 
         foreach ([self::SIGNATURE, self::EXPIRES] as $reserved) {
             if (array_key_exists($reserved, $query)) {
@@ -102,11 +108,11 @@ readonly class HmacUrlSigner implements UrlSignerInterface
             $query[self::EXPIRES] = $expires;
         }
 
-        [$scheme, $host] = isset($parts['host'])
-            ? [$parts['scheme'] ?? '', $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '')]
+        [$scheme, $host] = $uri->getRawHost() !== null
+            ? [$uri->getRawScheme() ?? '', $this->hostWithPort($uri)]
             : $this->baseOrigin($url);
 
-        $signature = hash_hmac('sha256', $this->payload($scheme, $host, $parts['path'], $query), $key);
+        $signature = hash_hmac('sha256', $this->payload($scheme, $host, $uri->getRawPath(), $query), $key);
 
         return $this->appendQuery($url, self::SIGNATURE . '=' . $signature);
     }
@@ -274,16 +280,23 @@ readonly class HmacUrlSigner implements UrlSignerInterface
     private function baseOrigin(
         string $url,
     ): array {
-        $base = parse_url($this->routingConfig->url());
+        $base = UriReader::read($this->routingConfig->url());
 
         if (
-            $base === false
-            || !isset($base['scheme'], $base['host'])
+            $base === null
+            || $base->getRawScheme() === null
+            || ($base->getRawHost() ?? '') === ''
         ) {
             throw UrlSigningException::missingBaseUrl($url);
         }
 
-        return [$base['scheme'], $base['host'] . (isset($base['port']) ? ':' . $base['port'] : '')];
+        return [$base->getRawScheme(), $this->hostWithPort($base)];
+    }
+
+    private function hostWithPort(
+        Uri $uri,
+    ): string {
+        return $uri->getRawHost() . ($uri->getPort() !== null ? ':' . $uri->getPort() : '');
     }
 
     /**

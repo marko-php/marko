@@ -93,6 +93,7 @@ class CookieScopeController
         return Response::json([
             'cookies' => $request->cookie(),
             'header' => $request->server('HTTP_COOKIE'),
+            'path' => $request->path(),
         ]);
     }
 

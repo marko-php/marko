@@ -13,6 +13,22 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Validation\Exceptions\ValidationException;
 use Marko\Validation\Validation\ValidationErrors;
 
+/**
+ * A redirect Location that cannot leave the request's own origin.
+ */
+function expectLocalLocation(
+    ?string $location,
+): void {
+    $beforeQuery = explode('?', (string) $location, 2)[0];
+    $startsLocally = $location === '/'
+        || preg_match('/\A\/[^\/\\\\]/', (string) $location) === 1;
+
+    expect($location)->not->toBeNull()
+        ->and($startsLocally)->toBeTrue()
+        ->and(preg_match('/[\x00-\x20\x7F]/', (string) $location))->toBe(0)
+        ->and(str_contains($beforeQuery, '\\'))->toBeFalse();
+}
+
 describe('ValidationErrorResponder', function (): void {
     it('is a discoverable HTTP exception responder', function (): void {
         $attributes = new ReflectionClass(ValidationErrorResponder::class)->getAttributes(
@@ -191,4 +207,163 @@ describe('ValidationErrorResponder', function (): void {
 
         expect($response?->statusCode())->toBe(303);
     });
+
+    it('keeps raw square brackets in the Referer query', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            headers: ['HTTP_REFERER' => 'https://example.com/products?filter[color]=red'],
+        ));
+        $location = $response?->headers()['Location'];
+
+        expectLocalLocation($location);
+        expect($location)->toBe('/products?filter[color]=red');
+    });
+
+    it(
+        'ignores ports 80 and 443 on either side whatever the scheme',
+        function (string $referer, string $host): void {
+            $harness = new FormsHarness();
+
+            $response = $harness->failValidation(FormsHarness::post(
+                headers: ['HTTP_REFERER' => $referer, 'HTTP_HOST' => $host],
+            ));
+            $location = $response?->headers()['Location'];
+
+            expectLocalLocation($location);
+            expect($location)->toBe('/register');
+        },
+    )->with([
+        'http referer on 443' => ['http://example.com:443/register', 'example.com'],
+        'host on 443' => ['http://example.com/register', 'example.com:443'],
+        'https referer on 80' => ['https://example.com:80/register', 'example.com'],
+    ]);
+
+    it(
+        'keeps encoded slashes and backslashes encoded in the redirect',
+        function (string $referer, string $path): void {
+            $harness = new FormsHarness();
+
+            $response = $harness->failValidation(FormsHarness::post(headers: ['HTTP_REFERER' => $referer]));
+            $location = $response?->headers()['Location'];
+
+            expectLocalLocation($location);
+            expect($location)->toBe($path);
+        },
+    )->with([
+        'encoded slashes' => ['https://example.com/%2F%2Fevil.test/x', '/%2F%2Fevil.test/x'],
+        'encoded backslashes' => ['https://example.com/%5C%5Cevil.test/x', '/%5C%5Cevil.test/x'],
+        'encoded tab' => ['https://example.com/%09/evil.test/x', '/%09/evil.test/x'],
+    ]);
+
+    it('strips mixed leading slashes and backslashes from the Referer path', function (string $referer): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(headers: ['HTTP_REFERER' => $referer]));
+        $location = $response?->headers()['Location'];
+
+        expectLocalLocation($location);
+        expect($location)->toBe('/evil.test/x');
+    })->with([
+        'backslash' => 'https://example.com/\evil.test/x',
+        'slash backslash mix' => 'https://example.com/\/\evil.test/x',
+        'many slashes' => 'https://example.com////evil.test/x',
+    ]);
+
+    it('falls back for a malformed Referer that names another host', function (string $referer): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(headers: ['HTTP_REFERER' => $referer]));
+
+        expect($response?->headers()['Location'])->toBe('/home');
+    })->with([
+        'leading space' => ' https://evil.test/x',
+        'no slashes' => 'https:evil.test/x',
+        'one slash' => 'https:/evil.test/x',
+        'two backslashes' => 'https:\\\\evil.test/x',
+        'backslash before at' => 'https://evil.test\@example.org/x',
+    ]);
+
+    it('falls back when a backslash hides another host in front of the request host', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            headers: ['HTTP_REFERER' => 'https://evil.example\@example.com/register'],
+        ));
+
+        expect($response?->headers()['Location'])->toBe('/home');
+    });
+
+    it(
+        'redirects only to a local path for a malformed Referer a browser repairs',
+        function (string $referer, string $path): void {
+            $harness = new FormsHarness();
+
+            $response = $harness->failValidation(FormsHarness::post(headers: ['HTTP_REFERER' => $referer]));
+            $location = $response?->headers()['Location'];
+
+            expectLocalLocation($location);
+            expect($location)->toBe($path);
+        },
+    )->with([
+        'backslash after the host' => ['https://example.com\@evil.example/x', '/@evil.example/x'],
+        'leading space' => [' https://example.com/x', '/x'],
+        'no slashes' => ['https:example.com/x', '/x'],
+        'one slash' => ['https:/example.com/x', '/x'],
+        'two backslashes' => ['https:\\\\example.com/x', '/x'],
+    ]);
+
+    it('stays local when a repaired Referer puts another host in the path', function (string $referer): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(headers: ['HTTP_REFERER' => $referer]));
+        $location = $response?->headers()['Location'];
+
+        expectLocalLocation($location);
+        expect($location)->toBe('/evil.test/x');
+    })->with([
+        'double backslash' => 'https://example.com\\\\evil.test/x',
+        'tab between slashes' => "https://example.com/\t/evil.test/x",
+        'newline between slashes' => "https://example.com/\r\n/evil.test/x",
+        'dot segment' => 'https://example.com/.//evil.test/x',
+        'parent segment' => 'https://example.com/a/..//evil.test/x',
+        'encoded dot segment' => 'https://example.com/%2e//evil.test/x',
+    ]);
+
+    it('redirects to the path a browser would request for the Referer', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            headers: ['HTTP_REFERER' => 'https://example.com/a/../register?x=1'],
+        ));
+        $location = $response?->headers()['Location'];
+
+        expectLocalLocation($location);
+        expect($location)->toBe('/register?x=1');
+    });
+
+    it('matches an internationalised Referer host against its punycode Host header', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            headers: ['HTTP_REFERER' => 'https://exämple.com/register', 'HTTP_HOST' => 'xn--exmple-cua.com'],
+        ));
+        $location = $response?->headers()['Location'];
+
+        expectLocalLocation($location);
+        expect($location)->toBe('/register');
+    });
+
+    it('falls back when the Host header is more than a host and port', function (string $host): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            headers: ['HTTP_REFERER' => 'https://example.com/register', 'HTTP_HOST' => $host],
+        ));
+
+        expect($response?->headers()['Location'])->toBe('/home');
+    })->with([
+        'userinfo' => 'user@example.com',
+        'path' => 'example.com/x',
+    ]);
 });

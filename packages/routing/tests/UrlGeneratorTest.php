@@ -11,6 +11,7 @@ use Marko\Routing\RoutingConfig;
 use Marko\Routing\UrlGenerator;
 use Marko\Routing\UrlGeneratorInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Uri\InvalidUriException;
 
 function urlGeneratorRoutes(): RouteCollection
 {
@@ -51,6 +52,21 @@ function urlGenerator(
         routeCollection: urlGeneratorRoutes(),
         routingConfig: new RoutingConfig(new FakeConfigRepository(['routing.url' => $baseUrl])),
     );
+}
+
+/**
+ * @return array{UrlGenerator, RouteMatcher}
+ */
+function urlGeneratorForPath(
+    string $path,
+): array {
+    $collection = new RouteCollection();
+    $collection->add(new RouteDefinition(method: 'GET', path: $path, controller: 'C', action: 'a', name: 'custom'));
+
+    return [
+        new UrlGenerator($collection, new RoutingConfig(new FakeConfigRepository(['routing.url' => '']))),
+        new RouteMatcher($collection),
+    ];
 }
 
 describe('UrlGenerator', function (): void {
@@ -148,6 +164,75 @@ describe('UrlGenerator', function (): void {
                 ->and($exception->getSuggestion())->toContain("'shows.show'");
         }
     });
+
+    it('keeps reserved characters and nested query arrays byte-identical', function (): void {
+        expect(urlGenerator()->route('tags.show', [
+            'tag' => 'a b?d#e&f=g%h~é+:@',
+            'filter' => ['color' => 'red', 'sizes' => ['s', 'm']],
+            'q' => 'x y+z&=/?#[]',
+        ]))->toBe(
+            '/tags/a%20b%3Fd%23e%26f%3Dg%25h~%C3%A9%2B%3A%40?filter%5Bcolor%5D=red&filter%5Bsizes%5D%5B0%5D=s&filter%5Bsizes%5D%5B1%5D=m&q=x%20y%2Bz%26%3D%2F%3F%23%5B%5D',
+        );
+    });
+
+    it('keeps a catch-all value with a query byte-identical', function (): void {
+        expect(urlGenerator()->route('docs', ['path' => 'guide/a b/c~d', 'page' => 2]))
+            ->toBe('/docs/guide/a%20b/c~d?page=2');
+    });
+
+    it('adds no question mark when the only extra parameter is an empty array', function (): void {
+        expect(urlGenerator()->route('home', ['filter' => []]))->toBe('/');
+    });
+
+    it('prepends an IPv6 base URL without rewriting the host', function (): void {
+        expect(urlGenerator('http://[::1]:8000/app/')->route('shows.show', ['id' => 5], absolute: true))
+            ->toBe('http://[::1]:8000/app/shows/5');
+    });
+
+    it('keeps static route text that browsers send unencoded', function (string $path): void {
+        [$generator, $matcher] = urlGeneratorForPath($path);
+        $expected = str_replace('{id}', '5', $path);
+
+        $url = $generator->route('custom', ['id' => 5]);
+        $withQuery = $generator->route('custom', ['id' => 5, 'q' => 'x y']);
+
+        expect($url)->toBe($expected)
+            ->and($withQuery)->toBe($expected . '?q=x%20y')
+            ->and($matcher->match('GET', $url)->parameters)->toBe(['id' => '5']);
+    })->with([
+        'square brackets' => ['/a[b]/{id}'],
+        'pipe' => ['/a|b/{id}'],
+        'bare percent' => ['/100%/{id}'],
+        'broken escape' => ['/a%zz/{id}'],
+        'valid escape' => ['/a%20b/{id}'],
+    ]);
+
+    it('throws when a route path is not a valid URL path', function (string $path): void {
+        [$generator] = urlGeneratorForPath($path);
+
+        try {
+            $generator->route('custom', ['id' => 5]);
+            $this->fail('Expected a UrlGenerationException');
+        } catch (UrlGenerationException $exception) {
+            expect($exception->getMessage())
+                ->toContain("'custom'")
+                ->toContain($path)
+                ->and($exception->getSuggestion())
+                ->toContain('single slash')
+                ->toContain('percent-encode')
+                ->toContain('/caf%C3%A9')
+                ->and($exception->getPrevious())->toBeInstanceOf(InvalidUriException::class);
+        }
+    })->with([
+        'space' => ['/a b/{id}'],
+        'non-ASCII' => ['/café/{id}'],
+        'caret' => ['/a^b/{id}'],
+        'double quote' => ['/a"b/{id}'],
+        'backtick' => ['/a`b/{id}'],
+        'angle brackets' => ['/a<b>/{id}'],
+        'protocol-relative' => ['//a/{id}'],
+        'fragment' => ['/a#b/{id}'],
+    ]);
 
     it('generates URLs that the route matcher resolves back to the same parameters', function (): void {
         $routes = urlGeneratorRoutes();

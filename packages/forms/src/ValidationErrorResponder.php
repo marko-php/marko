@@ -14,6 +14,7 @@ use Marko\Routing\Http\Response;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Exceptions\InvalidFlashDataException;
 use Marko\Validation\Exceptions\ValidationException;
+use Uri\WhatWg\Url;
 
 /**
  * Turns a ValidationException into the server-rendered form round trip: flash
@@ -66,43 +67,65 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
     private function redirectTarget(
         Request $request,
     ): string {
-        $referer = parse_url($request->header('Referer') ?? '');
-        $requestHost = $request->server('HTTP_HOST');
+        $referer = Url::parse($request->header('Referer') ?? '');
+        $requestAuthority = $this->requestAuthority($request->server('HTTP_HOST'));
 
         if (
-            $referer === false
-            || $requestHost === null
-            || !isset($referer['host'])
-            || !in_array(strtolower($referer['scheme'] ?? ''), ['http', 'https'], true)
-            || $this->authority($referer['host'], $referer['port'] ?? null) !== $this->requestAuthority($requestHost)
+            $referer === null
+            || $requestAuthority === null
+            || !in_array($referer->getScheme(), ['http', 'https'], true)
+            || $this->authority($referer) !== $requestAuthority
         ) {
             return $this->config->fallbackRedirect();
         }
 
         // Collapse leading slashes: '//evil.example' in the path would be a protocol-relative URL
-        $path = '/' . ltrim($referer['path'] ?? '', '/\\');
+        $path = '/' . ltrim($referer->getPath(), '/\\');
+        $query = $referer->getQuery();
 
-        return isset($referer['query']) ? "$path?{$referer['query']}" : $path;
-    }
-
-    private function requestAuthority(
-        string $hostHeader,
-    ): string {
-        $parsed = parse_url("http://$hostHeader");
-
-        return $this->authority($parsed['host'] ?? '', $parsed['port'] ?? null);
+        return $query === null ? $path : "$path?$query";
     }
 
     /**
-     * Host and port, lowercased, with the default HTTP/HTTPS ports left out. The
-     * scheme is not compared: behind a TLS-terminating proxy the application
-     * often sees http while the browser's Referer says https.
+     * The authority of the Host header, or null when it is missing or holds
+     * more than a host and an optional port.
+     */
+    private function requestAuthority(
+        ?string $hostHeader,
+    ): ?string {
+        $parsed = $hostHeader === null ? null : Url::parse("http://$hostHeader");
+
+        if (
+            $parsed === null
+            || $parsed->getUsername() !== null
+            || $parsed->getPassword() !== null
+            || $parsed->getPath() !== '/'
+            || $parsed->getQuery() !== null
+            || $parsed->getFragment() !== null
+        ) {
+            return null;
+        }
+
+        return $this->authority($parsed);
+    }
+
+    /**
+     * Host and port, with the default HTTP/HTTPS ports left out. The scheme is
+     * not compared: behind a TLS-terminating proxy the application often sees
+     * http while the browser's Referer says https.
      */
     private function authority(
-        string $host,
-        ?int $port,
-    ): string {
-        $host = strtolower($host);
+        Url $url,
+    ): ?string {
+        $host = $url->getAsciiHost();
+        $port = $url->getPort();
+
+        if (
+            $host === null
+            || $host === ''
+        ) {
+            return null;
+        }
 
         return ($port === null || in_array($port, self::DEFAULT_PORTS, true))
             ? $host

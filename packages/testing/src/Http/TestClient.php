@@ -25,6 +25,7 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Support\UriReader;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Cookie;
@@ -71,6 +72,11 @@ use RuntimeException;
 class TestClient
 {
     private const string MULTIPART_BOUNDARY = 'MarkoTestClientBoundary';
+
+    // The path as written: after any scheme and authority, up to the query or fragment.
+    private const string PATH_PATTERN = '/\A(?:(?:[A-Za-z][A-Za-z0-9+.\-]*:)?\/\/[^\/?#]*)?([^?#]*)/';
+
+    private const string UNENCODED_PATH_BYTES = '/[\x00-\x20"<>\\\\^`{}\x7F-\xFF]/';
 
     private readonly RequestStateResetter $resetter;
 
@@ -732,7 +738,7 @@ class TestClient
     /**
      * @param array<string, mixed> $data
      * @param array<string, string> $headers
-     * @throws TestClientException
+     * @throws TestClientException|ContainerExceptionInterface
      */
     private function buildRequest(
         string $method,
@@ -741,15 +747,36 @@ class TestClient
         array $headers,
         ?string $body,
     ): Request {
-        $parts = parse_url($uri);
-        $parts = $parts === false ? [] : $parts;
-        $path = ($parts['path'] ?? '') === '' ? '/' : $parts['path'];
-        parse_str($parts['query'] ?? '', $query);
-        $host = $parts['host'] ?? 'localhost';
+        $url = UriReader::read($uri);
+        $scheme = $url?->getScheme();
+
+        if (
+            $url === null
+            || (
+                $scheme !== null
+                && !in_array($scheme, ['http', 'https'], true)
+            )
+            || (
+                $scheme !== null
+                && $url->getRawHost() === null
+            )
+            || $url->getRawHost() === ''
+        ) {
+            throw TestClientException::invalidUrl($method, $uri);
+        }
+
+        // The path goes out as written (a traversal test must reach the app with its dot
+        // segments), and so do [, ] and | (a browser sends them raw). Only the bytes a
+        // browser percent-encodes change.
+        preg_match(self::PATH_PATTERN, $uri, $matches);
+        $path = $matches[1] === '' ? '/' : self::encodePath($matches[1]);
+        parse_str($url->getRawQuery() ?? '', $query);
+        $host = $url->getRawHost() ?? 'localhost';
+        $port = $url->getPort();
         // A relative path goes to https://localhost, as a production app is served over
         // HTTPS: Secure cookies such as the default session cookie round-trip. Only an
         // explicit http:// URL is plain HTTP.
-        $secure = strtolower($parts['scheme'] ?? 'https') === 'https';
+        $secure = $scheme !== 'http';
 
         $post = [];
         $files = [];
@@ -782,8 +809,8 @@ class TestClient
         $server = [
             'SERVER_PROTOCOL' => 'HTTP/1.1',
             'SERVER_NAME' => $host,
-            'SERVER_PORT' => (string) ($parts['port'] ?? ($secure ? 443 : 80)),
-            'HTTP_HOST' => isset($parts['port']) ? "$host:{$parts['port']}" : $host,
+            'SERVER_PORT' => (string) ($port ?? ($secure ? 443 : 80)),
+            'HTTP_HOST' => $port === null ? $host : "$host:$port",
             'REMOTE_ADDR' => '127.0.0.1',
             'REQUEST_TIME' => $this->now(),
             'REQUEST_METHOD' => $method,
@@ -840,6 +867,16 @@ class TestClient
             body: $body,
             cookies: $requestCookies,
             files: $files,
+        );
+    }
+
+    private static function encodePath(
+        string $path,
+    ): string {
+        return preg_replace_callback(
+            self::UNENCODED_PATH_BYTES,
+            static fn (array $match): string => rawurlencode($match[0]),
+            $path,
         );
     }
 
@@ -908,10 +945,10 @@ class TestClient
             return false;
         }
 
-        $originHost = parse_url((string) $server['HTTP_ORIGIN'], PHP_URL_HOST);
+        $originHost = UriReader::read((string) $server['HTTP_ORIGIN'])?->getRawHost();
 
         if (
-            !is_string($originHost)
+            $originHost === null
             || $originHost === ''
         ) {
             return true;

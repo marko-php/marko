@@ -22,6 +22,7 @@ function mercureSubscriberToken(
     string $cookieDomain = '',
     ?FakeClock $clock = null,
     string $topicPrefix = 'https://example.com/',
+    string $publicUrl = 'https://example.com/.well-known/mercure',
 ): MercureSubscriberToken {
     /** @noinspection PhpMissingParentConstructorInspection - Test stub replaces discovery-backed authorization */
     $channelRegistry = new class () extends ChannelRegistry
@@ -45,7 +46,7 @@ function mercureSubscriberToken(
         mercureJwt: new MercureJwt(),
         mercureConfig: new MercureConfig(
             hubUrl: 'http://caddy/.well-known/mercure',
-            publicUrl: 'https://example.com/.well-known/mercure',
+            publicUrl: $publicUrl,
             subscriberJwtKey: $subscriberJwtKey,
             subscriberJwtTtl: 600,
             topicPrefix: $topicPrefix,
@@ -161,6 +162,55 @@ describe('MercureSubscriberToken', function (): void {
             ->and($cookieLine)->toContain('HttpOnly')
             ->toContain('Secure')
             ->toContain('SameSite=Strict');
+    });
+
+    it('reads the cookie path from a hub URL given as a path', function (): void {
+        $response = mercureSubscriberToken(publicUrl: '/.well-known/mercure')->withAuthorizationCookie(
+            new Response('ok'),
+            [],
+            null,
+        );
+
+        expect($response->cookies()[0]->path())->toBe('/.well-known/mercure');
+    });
+
+    it('scopes the cookie to the root when the hub URL has no path', function (): void {
+        $response = mercureSubscriberToken(publicUrl: 'https://hub.example.com')->withAuthorizationCookie(
+            new Response('ok'),
+            [],
+            null,
+        );
+
+        expect($response->cookies()[0]->path())->toBe('/');
+    });
+
+    it('throws when the hub public URL cannot be parsed', function (): void {
+        expect(fn () => mercureSubscriberToken(publicUrl: 'https://exa mple.com/hub')->withAuthorizationCookie(
+            new Response('ok'),
+            [],
+            null,
+        ))->toThrow(MercureException::class, 'not a valid URL');
+    });
+
+    it('throws when the hub public URL has no http or https scheme', function (): void {
+        expect(
+            fn () => mercureSubscriberToken(publicUrl: 'localhost:8080/.well-known/mercure')->withAuthorizationCookie(
+                new Response('ok'),
+                [],
+                null,
+            ),
+        )->toThrow(MercureException::class, 'not a valid URL');
+    });
+
+    it('scopes the cookie to the path a browser requests for the hub URL', function (): void {
+        $response = mercureSubscriberToken(publicUrl: 'https://example.com/hub/../.well-known/mercure')
+            ->withAuthorizationCookie(
+                new Response('ok'),
+                [],
+                null,
+            );
+
+        expect($response->cookies()[0]->path())->toBe('/.well-known/mercure');
     });
 
     it('builds the subscribe url with one topic parameter per channel', function (): void {

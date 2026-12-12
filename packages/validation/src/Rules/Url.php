@@ -6,6 +6,7 @@ namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
 use Marko\Validation\Contracts\RuleInterface;
+use Uri\WhatWg\Url as WhatWgUrl;
 
 /**
  * A well-formed URL with a host, whose scheme is in the allow-list (http and https by default).
@@ -67,13 +68,12 @@ class Url implements RuleInterface
             return false;
         }
 
-        $scheme = parse_url($value, PHP_URL_SCHEME);
-        $host = parse_url($value, PHP_URL_HOST);
+        $url = WhatWgUrl::parse($value);
 
-        return is_string($scheme)
-            && in_array(strtolower($scheme), $this->schemes, true)
-            && is_string($host)
-            && $host !== '';
+        return $url !== null
+            && in_array($url->getScheme(), $this->schemes, true)
+            && $url->getAsciiHost() !== null
+            && $url->getAsciiHost() !== '';
     }
 
     public function message(
