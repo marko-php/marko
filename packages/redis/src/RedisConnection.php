@@ -7,7 +7,7 @@ namespace Marko\Redis;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Predis\Client;
 use Predis\ClientInterface;
-use Predis\CommunicationException;
+use Predis\PredisException;
 use SensitiveParameter;
 
 class RedisConnection implements RedisConnectionInterface
@@ -111,7 +111,7 @@ class RedisConnection implements RedisConnectionInterface
     ): void {
         try {
             $client->connect();
-        } catch (CommunicationException $e) {
+        } catch (PredisException $e) {
             throw RedisConnectionException::connectionFailed($this->host, $this->port, $e);
         }
     }

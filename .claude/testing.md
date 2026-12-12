@@ -143,7 +143,7 @@ Unit tests build classes by hand with fakes. They cannot catch wiring bugs in `m
 
 - **The fixture app** (`tests/Integration/App`): boots a real application through `Application::boot()`, with the real module discovery and `module.php` wiring, against real Postgres and Redis.
 - **Driver integration tests** (`packages/database-pgsql/tests/Integration`, `packages/database-mysql/tests/Integration`): savepoints, row locks, upsert, constraint violations, concurrency errors and migrations against a real PostgreSQL or MySQL server.
-- **Live Redis tests** (`packages/pubsub-redis/tests/Integration/SharedConnectionLiveTest.php`, `packages/broadcasting-amphp/tests/Feature/RedisLiveTest.php`).
+- **Live Redis tests** (`packages/pubsub-redis/tests/Integration/SharedConnectionLiveTest.php`, `packages/broadcasting-amphp/tests/Feature/RedisLiveTest.php`, `packages/cache-redis/tests/Integration/RedisCacheDriverIntegrationTest.php`, `packages/ratelimiter/tests/Integration/RedisRateLimiterTest.php`).
 - **RoadRunner end-to-end suite** (`packages/roadrunner/tests/Integration/EndToEndTest.php`): serves a fixture app through a real `rr serve` and checks session and auth isolation across requests. It needs the `rr` binary, not a database or Redis. Without `rr` it skips; with `MARKO_INTEGRATION_REQUIRED=1` it fails with the binary-not-found reason.
 
 ### Layout
@@ -165,8 +165,9 @@ Each fixture test copies the fixture into a fresh temporary directory and links 
 
 | Variable | Used by | Default |
 |----------|---------|---------|
-| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Fixture app (Postgres) | unset (skip), `5432`, `marko`, `marko`, `marko_integration` |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Fixture app (Postgres); also `packages/queue-database/tests/Integration/PgSqlRoundTripTest.php`, which has other defaults when they are unset (`marko_test`, `postgres`, empty password), so it needs `DB_USERNAME=marko DB_PASSWORD=marko` against the compose service | unset (skip), `5432`, `marko`, `marko`, `marko_integration` |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Fixture app, pubsub-redis and broadcasting-amphp live tests | unset (skip), `6379`, none |
+| `MARKO_TEST_REDIS_HOST`, `MARKO_TEST_REDIS_PORT` | The cache-redis, queue-redis, queue, ratelimiter and scheduler Redis tests. Unlike the other host variables, these tests try the default address when the variable is unset, and skip if nothing answers there. `REDIS_HOST`/`REDIS_PORT` do not affect them | `127.0.0.1`, `6379` |
 | `MARKO_TEST_PGSQL_HOST`, `_PORT`, `_DATABASE`, `_USERNAME`, `_PASSWORD` | `database-pgsql` driver tests | unset (skip), `5432`, `marko_test`, `postgres`, empty |
 | `MARKO_TEST_MYSQL_HOST`, `_PORT`, `_DATABASE`, `_USERNAME`, `_PASSWORD` | `database-mysql` driver tests | unset (skip), `3306`, `marko_test`, `root`, empty |
 | `MARKO_TEST_MYSQL_SERVER` | `database-mysql` driver tests | unset: no check. `mysql` or `mariadb`: a run that reached the other server fails |
@@ -177,13 +178,14 @@ Each fixture test copies the fixture into a fresh temporary directory and links 
 ```bash
 docker compose -f tests/Integration/compose.yml up -d --wait
 
-DB_HOST=127.0.0.1 REDIS_HOST=127.0.0.1 \
+DB_HOST=127.0.0.1 DB_USERNAME=marko DB_PASSWORD=marko REDIS_HOST=127.0.0.1 \
+MARKO_TEST_REDIS_HOST=127.0.0.1 MARKO_TEST_REDIS_PORT=6379 \
 MARKO_TEST_PGSQL_HOST=127.0.0.1 MARKO_TEST_PGSQL_USERNAME=marko MARKO_TEST_PGSQL_PASSWORD=marko \
 MARKO_TEST_MYSQL_HOST=127.0.0.1 MARKO_TEST_MYSQL_PASSWORD=marko \
 composer test:integration
 ```
 
-Export only the variables for the services you need: a suite whose host variable is unset skips. To run one part of the group:
+Export only the variables for the services you need: a suite whose host variable is unset skips. The exception is the `MARKO_TEST_REDIS_*` suites, which try `127.0.0.1:6379` when unset and skip only if nothing answers. To run one part of the group:
 
 ```bash
 # Fixture app only
@@ -211,7 +213,7 @@ MARKO_TEST_MYSQL_SERVER=mariadb \
   ./vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration
 ```
 
-If port 5432, 6379 or 3306 is already taken, start the services with `DB_PORT=55432 REDIS_PORT=56379 MYSQL_PORT=53306 docker compose -f tests/Integration/compose.yml up -d --wait` and export the same ports when running the suite (`DB_PORT`, `REDIS_PORT`, `MARKO_TEST_PGSQL_PORT=55432`, `MARKO_TEST_MYSQL_PORT=53306`).
+If port 5432, 6379 or 3306 is already taken, start the services with `DB_PORT=55432 REDIS_PORT=56379 MYSQL_PORT=53306 docker compose -f tests/Integration/compose.yml up -d --wait` and export the same ports when running the suite (`DB_PORT`, `REDIS_PORT`, `MARKO_TEST_REDIS_PORT=56379`, `MARKO_TEST_PGSQL_PORT=55432`, `MARKO_TEST_MYSQL_PORT=53306`).
 
 ### Skipping and required mode
 
