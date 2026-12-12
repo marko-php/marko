@@ -2,13 +2,24 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
+use Marko\Health\Config\HealthConfig;
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Registry\HealthCheckRegistry;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
+use Marko\Testing\Fake\FakeConfigRepository;
+
+function registryTestRegistry(): HealthCheckRegistry
+{
+    return new HealthCheckRegistry(
+        new HealthConfig(new FakeConfigRepository(['health.checks' => []])),
+        new Container(),
+    );
+}
 
 it('registers health checks in HealthCheckRegistry and retrieves them', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = registryTestRegistry();
 
     $check = new class () implements HealthCheckInterface
     {
@@ -36,7 +47,7 @@ it('registers health checks in HealthCheckRegistry and retrieves them', function
 });
 
 it('runs all registered checks and returns HealthResult array', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = registryTestRegistry();
 
     $check = new class () implements HealthCheckInterface
     {

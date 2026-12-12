@@ -15,13 +15,13 @@ it('creates valid package scaffolding with composer.json, module.php, and config
     $config = require $packageRoot . '/config/health.php';
 
     // The route path is fixed by the #[Get('/health')] attribute, so there is no
-    // 'path' key; 'secret' is the only setting.
-    expect(array_keys($config))->toBe(['secret']);
+    // 'path' key; the settings are 'secret' and 'checks'.
+    expect(array_keys($config))->toBe(['secret', 'checks']);
 
     $module = require $packageRoot . '/module.php';
 
     expect($module)->toBeArray()
-        ->and($module)->toHaveKey('bindings');
+        ->and($module)->toHaveKey('singletons');
 });
 
 it('declares every Marko package its source imports, optional ones in suggest and require-dev', function (): void {
