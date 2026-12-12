@@ -887,6 +887,28 @@ interface ContainerInterface extends PsrContainerInterface
 
 `resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
+### ObjectFactoryInterface
+
+```php
+use Marko\Core\Container\ObjectFactoryInterface;
+
+interface ObjectFactoryInterface
+{
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @param array<string, mixed> $arguments
+     * @return T
+     */
+    public function make(
+        string $class,
+        array $arguments = [],
+    ): object;
+}
+```
+
+`make()` builds a new instance of `$class` with constructor values you pass by parameter name. Preferences, plugins and `arguments` apply as for `get()`, so a factory that knows a value only at runtime can use it instead of `new`. `Container` implements it and the application registers the container under it, so inject it like any service. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
+
 ### Console
 
 ```php
@@ -1052,6 +1074,8 @@ use Marko\Core\Exceptions\ArgumentException;
 ```
 
 Thrown when a module's `arguments` entry is invalid: the wrong shape, a key that is an interface or a class bound to another class, an unknown or variadic constructor parameter, a value that doesn't fit the parameter's type, or a union, `mixed` or untyped parameter given a non-closure value. Every message names the module or class and the parameter, with a suggestion. Validated at the end of boot and again when the class is resolved. See [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution).
+
+Also thrown by `ObjectFactoryInterface::make()` for the same problems in the values you pass: an unknown parameter, a value of the wrong type, a value for a class without a constructor, a scalar or array for a union-typed parameter, or a class bound to a closure. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
 
 Implements `Psr\Container\ContainerExceptionInterface`.
 

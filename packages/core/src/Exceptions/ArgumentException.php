@@ -60,9 +60,10 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
         $boundBy = $modules === [] ? '' : ' by ' . implode(', ', $modules);
 
         return new self(
-            message: "Class '$class' is bound to a closure$boundBy, so its constructor never receives 'arguments'",
-            context: "While applying the 'arguments' entry for '$class'",
-            suggestion: "Remove the 'arguments' entry for '$class' and pass the values inside the closure."
+            message: "Class '$class' is bound to a closure$boundBy, so its constructor never receives 'arguments' or the values passed to make()",
+            context: self::valuesContext($class),
+            suggestion: "Remove the 'arguments' entry for '$class' and pass the values inside the closure,"
+                . ' or bind the class to a class so make() can build it.'
                 . ' A higher-priority module may closure-bind the class to take over construction',
         );
     }
@@ -71,9 +72,9 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
         string $class,
     ): self {
         return new self(
-            message: "Class '$class' has no constructor, so 'arguments' cannot be applied to it",
-            context: "While applying the 'arguments' entry for '$class'",
-            suggestion: "Remove the 'arguments' entry for '$class', or add a constructor that takes the values",
+            message: "Class '$class' has no constructor, so 'arguments' or the values passed to make() cannot be applied to it",
+            context: self::valuesContext($class),
+            suggestion: "Remove the 'arguments' entry or the values passed to make() for '$class', or add a constructor that takes the values",
         );
     }
 
@@ -98,9 +99,10 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
         string $parameter,
     ): self {
         return new self(
-            message: "Cannot set the variadic parameter '\$$parameter' of '$class' through 'arguments'",
-            context: "While applying the 'arguments' entry for '$class'",
-            suggestion: "Bind '$class' to a closure that passes the variadic values explicitly",
+            message: "Cannot set the variadic parameter '\$$parameter' of '$class' through 'arguments' or make()",
+            context: self::valuesContext($class),
+            suggestion: "Bind '$class' to a closure that passes the variadic values explicitly."
+                . ' This works only for a class resolved with get(): a class built with make() needs an array parameter instead of a variadic one',
         );
     }
 
@@ -111,7 +113,7 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
     ): self {
         return new self(
             message: "Cannot tell how to check the argument for '\$$parameter' of '$class': its type '$type' is ambiguous",
-            context: "While applying the 'arguments' entry for '$class'",
+            context: self::valuesContext($class),
             suggestion: "Use a closure factory for '\$$parameter', e.g. `fn () => ...`, so the value is built explicitly",
         );
     }
@@ -124,7 +126,7 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
     ): self {
         return new self(
             message: "Argument for '\$$parameter' of '$class' must be of type '$expectedType', '$actualType' given",
-            context: "While applying the 'arguments' entry for '$class'",
+            context: self::valuesContext($class),
             suggestion: "Change the value to a '$expectedType'",
         );
     }
@@ -137,7 +139,7 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
     ): self {
         return new self(
             message: "Argument for '\$$parameter' of '$class' must satisfy '$expectedType', but '$givenClass' does not",
-            context: "While applying the 'arguments' entry for '$class'",
+            context: self::valuesContext($class),
             suggestion: "Give a class that is or implements '$expectedType'",
         );
     }
@@ -172,8 +174,17 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
 
         return new self(
             message: "Class '$class' has no constructor parameter named '\$$parameter'",
-            context: "While applying the 'arguments' entry for '$class'",
+            context: self::valuesContext($class),
             suggestion: "Use one of the constructor parameter names: $available",
         );
+    }
+
+    /**
+     * Where the values of a class are applied: its 'arguments' entry, or the values given to make().
+     */
+    private static function valuesContext(
+        string $class,
+    ): string {
+        return "While applying the 'arguments' entry for '$class', or the values passed to make() for it";
     }
 }
