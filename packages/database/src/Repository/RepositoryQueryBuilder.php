@@ -452,11 +452,15 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
      * Validates each relationship name against entity metadata, then merges
      * with any previously declared relationships, deduplicating names.
      *
-     * @throws RepositoryException When the relationship name is unknown
+     * @throws RepositoryException When no RelationshipLoader is configured or the relationship name is unknown
      */
     public function with(
         string ...$relationships,
     ): static {
+        if ($this->relationshipLoader === null) {
+            throw RepositoryException::relationshipLoaderNotConfigured($this->entityClass);
+        }
+
         foreach ($relationships as $name) {
             $topLevel = explode('.', $name, 2)[0];
 
@@ -589,7 +593,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
                     $this->hydrator,
                     $relatedMetadata,
                     $relatedMetadata->entityClass,
-                    null,
+                    $this->relationshipLoader,
                     $compiler,
                 );
                 $scoped->tableReference = $relatedAlias;

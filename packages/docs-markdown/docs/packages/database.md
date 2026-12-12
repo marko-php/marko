@@ -943,6 +943,8 @@ Every segment of a dotted path is validated. An unknown relationship throws `Rep
 
 `whereHas()` and `whereDoesntHave()` need the `RelationshipExistsCompiler` that `query()` and `matching()` pass to the `RepositoryQueryBuilder`. A `RepositoryQueryBuilder` you construct yourself without one throws `RepositoryException` when either method is called.
 
+`with()` needs a `RelationshipLoader`, which the container supplies. A repository or `RepositoryQueryBuilder` you construct yourself without one throws `RepositoryException` when `with()` is called.
+
 #### Upgrading query builder implementations
 
 Queries that mix `orWhere()` with other condition types (`whereIn`, `whereNull`, `whereNotNull`, `whereColumn`, `whereExists`, `whereRaw`, JSON wheres) now return fewer rows than before: the `OR` used to escape those constraints (`a OR b AND tenant_id IN (...)`) and is now grouped (`(a OR b) AND tenant_id IN (...)`). Review any such query that relied on the old behaviour.

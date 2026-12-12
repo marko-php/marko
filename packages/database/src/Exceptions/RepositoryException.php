@@ -86,15 +86,15 @@ class RepositoryException extends MarkoException
     }
 
     /**
-     * @param class-string $repositoryClass
+     * @param class-string $class The repository or entity class that has no RelationshipLoader
      */
     public static function relationshipLoaderNotConfigured(
-        string $repositoryClass,
+        string $class,
     ): self {
         return new self(
-            message: "Repository '$repositoryClass' does not have a RelationshipLoader configured",
+            message: "No RelationshipLoader is configured for '$class'",
             context: 'Calling with() to eager-load relationships',
-            suggestion: 'Pass a RelationshipLoader instance as the sixth constructor argument, or ensure the DI container has a RelationshipLoader binding',
+            suggestion: 'Pass a RelationshipLoader to the Repository constructor (sixth argument) or the RepositoryQueryBuilder constructor (fifth argument), or let the DI container build the repository',
         );
     }
 

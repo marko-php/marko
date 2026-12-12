@@ -1697,3 +1697,36 @@ describe('Without RelationshipLoader', function (): void {
         expect(fn () => $repo->with('profile'))->toThrow(RepositoryException::class);
     });
 });
+
+describe('query() Without with()', function (): void {
+    it('runs a single statement when query is used without with', function (): void {
+        $statements = 0;
+        $row = ['id' => 1, 'name' => 'Alice', 'country_id' => null, 'user_id' => 1, 'title' => 'First'];
+
+        $builder = $this->createStub(QueryBuilderInterface::class);
+        $builder->method('table')->willReturnSelf();
+        $builder->method('whereIn')->willReturnSelf();
+        $builder->method('get')->willReturnCallback(function () use (&$statements, $row): array {
+            $statements++;
+
+            return [$row];
+        });
+
+        $factory = $this->createStub(QueryBuilderFactoryInterface::class);
+        $factory->method('create')->willReturn($builder);
+
+        $repo = makeWithRepository(
+            loader: new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory),
+            qbFactory: $factory,
+        );
+
+        $repo->query()->getEntities();
+        $withoutWith = $statements;
+
+        $statements = 0;
+        $repo->query()->with('posts')->getEntities();
+
+        expect($withoutWith)->toBe(1)
+            ->and($statements)->toBe(2);
+    });
+});
