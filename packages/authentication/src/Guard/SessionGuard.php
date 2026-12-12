@@ -827,15 +827,22 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
     /**
      * Revoke this device's remember token and delete its cookie. With per-device
-     * storage the user's other devices stay remembered.
+     * storage the user's other devices stay remembered. A token still in the user
+     * column from before the storage was installed is cleared too when this device's
+     * cookie holds it; when another device holds it, the column is left alone.
      */
     private function forgetRememberToken(
         AuthenticatableInterface $user,
         CookieJarInterface $cookieJar,
     ): void {
-        if ($this->rememberTokenStorage === null) {
+        if (
+            $this->rememberTokenStorage === null
+            || $this->holdsUserToken($user)
+        ) {
             $this->provider->updateRememberToken($user, null, null);
-        } else {
+        }
+
+        if ($this->rememberTokenStorage !== null) {
             $this->deleteDeviceToken($user, $cookieJar, $this->rememberTokenStorage);
         }
 
@@ -898,9 +905,12 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * is moved to the new version when it belongs to this user.
      *
      * Remember-me: with per-device storage, every device token of the user except this
-     * device's is deleted. Without it, the user's single column token is rotated when
-     * this device holds it (keeping its expiry), or cleared otherwise, so no other
-     * device's cookie matches it again.
+     * device's is deleted. A token still in the user column from before the storage was
+     * installed is ended too: when this device holds it, the device gets a device token
+     * with the same expiry first; the column is then cleared (nothing is written when the
+     * user has no column token). Without per-device storage, the user's single column
+     * token is rotated when this device holds it (keeping its expiry), or cleared
+     * otherwise, so no other device's cookie matches it again.
      *
      * @throws AuthException|ConfigNotFoundException|InvalidDurationException|RandomException|UserPersisterException
      */
@@ -924,7 +934,12 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
                     ? null
                     : $this->ownDeviceSelector($user, $this->cookieJar, $this->rememberTokenStorage),
             );
-        } else {
+        }
+
+        if (
+            $this->rememberTokenStorage === null
+            || $user->getRememberToken() !== null
+        ) {
             $this->replaceUserToken($user);
         }
 
@@ -958,7 +973,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
 
     /**
      * Invalidate the single-column remember token on every other device: rotate it when
-     * this device's "id|token" cookie holds it, otherwise clear it.
+     * this device's "id|token" cookie holds it, otherwise clear it. With per-device
+     * storage, the device that holds it gets a device token with the same expiry instead
+     * of a rotated column token, and the column is cleared in both cases.
      *
      * @throws AuthException|InvalidDurationException|RandomException
      */
@@ -973,7 +990,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         ) {
             $this->createRememberToken($user, $expiresAt);
 
-            return;
+            if ($this->rememberTokenStorage === null) {
+                return;
+            }
         }
 
         $this->provider->updateRememberToken($user, null, null);

@@ -413,3 +413,50 @@ it('throws from logoutOtherDevices inside a request without a session', function
         ->toThrow(AuthException::class, SessionMiddleware::class)
         ->and($world->persister->persisted())->toBeEmpty();
 });
+
+it('rejects an old single-column cookie after logging out other devices with device storage', function (): void {
+    $world = new OtherDeviceWorld();
+    $world->user->setRememberToken($world->tokenManager->hash('old-token'));
+    $world->user->setRememberTokenExpiresAt($world->clock->now()->modify('+30 minutes'));
+    $laptop = $world->browser();
+    $phoneLater = $world->browser();
+    $phoneLater['cookies']->set('remember_web', '42|old-token');
+
+    $world->guardFor($laptop)->logoutOtherDevices($world->user);
+
+    expect($world->guardFor($phoneLater)->user())->toBeNull();
+});
+
+it('does not write the remember token column when the user has none and device storage is bound', function (): void {
+    $world = new OtherDeviceWorld();
+    $laptop = $world->browser();
+    $world->guardFor($laptop)->login($world->user, remember: true);
+
+    $world->guardFor($laptop)->logoutOtherDevices($world->user);
+
+    expect($world->provider->lastRememberTokenUpdate)->toBeNull();
+});
+
+it(
+    'moves the current device from the column token to a device row with the same expiry when it logs out other devices',
+    function (): void {
+        $world = new OtherDeviceWorld();
+        $laptop = $world->browser();
+        $world->guardFor($laptop)->login($world->user);
+        $expiresAt = $world->clock->now()->modify('+30 minutes');
+        $world->user->setRememberToken($world->tokenManager->hash('old-token'));
+        $world->user->setRememberTokenExpiresAt($expiresAt);
+        $laptop['cookies']->set('remember_web', '42|old-token');
+
+        $world->guardFor($laptop)->logoutOtherDevices($world->user);
+
+        $laptopLater = ['session' => $world->browser()['session'], 'cookies' => $laptop['cookies']];
+        $tokens = $world->storage->tokensFor('web', 42);
+
+        expect($world->user->getRememberToken())->toBeNull()
+            ->and($tokens)->toHaveCount(1)
+            ->and($tokens[0]->expiresAt)->toEqual($expiresAt)
+            ->and($laptop['cookies']->get('remember_web'))->toStartWith($tokens[0]->selector . ':')
+            ->and($world->guardFor($laptopLater)->user())->toBe($world->user);
+    },
+);
