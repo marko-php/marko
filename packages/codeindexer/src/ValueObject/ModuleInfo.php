@@ -6,11 +6,17 @@ namespace Marko\CodeIndexer\ValueObject;
 
 readonly class ModuleInfo
 {
-    /** @param array<string, mixed> $manifest */
+    /**
+     * @param array<string, mixed> $manifest
+     * @param array<string, string> $require Composer require map
+     */
     public function __construct(
         public string $name,
         public string $path,
         public string $namespace,
         public array $manifest = [],
+        public string $source = '',
+        public ?string $templatesFor = null,
+        public array $require = [],
     ) {}
 }
