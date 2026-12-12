@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Core\Application;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Log\Exceptions\MailLogException;
-use Marko\Mail\Log\LogMailer;
 use Marko\Mail\Log\ProductionGuard;
 use Marko\Mail\Message;
 use Marko\Tests\PackageApps\PackageCase;
@@ -27,8 +26,8 @@ return new PackageCase(
         $files = glob(getcwd() . '/storage/logs/*.log') ?: [];
         $log = $files === [] ? '' : (string) file_get_contents($files[0]);
 
-        expect($mailer)->toBeInstanceOf(LogMailer::class)
-            ->and($sent)->toBeTrue()
+        // The interface resolves to an interceptor, so the driver shows in what it does: the log line
+        expect($sent)->toBeTrue()
             ->and($log)->toContain('app.INFO: Email sent')
             ->toContain('"to":["ada@example.com"]')
             ->toContain('"subject":"Your receipt"')
