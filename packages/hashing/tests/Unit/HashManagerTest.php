@@ -313,3 +313,22 @@ it('still reports an old bcrypt hash as needing a rehash when the default is arg
 
     expect($manager->needsRehash($hash))->toBeTrue();
 });
+
+it('verifies a value over 72 bytes against an argon2 hash when bcrypt is the default', function () {
+    $manager = createHashManager();
+    $value = str_repeat('a', 100);
+    $hash = $manager->hasher('argon2id')->hash($value);
+
+    expect($manager->verify($value, $hash))->toBeTrue()
+        ->and($manager->verify($value . 'x', $hash))->toBeFalse();
+})->skip(!defined('PASSWORD_ARGON2ID'), 'PHP has no Argon2');
+
+it('still refuses a value over 72 bytes against a bcrypt hash', function (string $prefix) {
+    $manager = createHashManager();
+    $value = str_repeat('a', 72);
+    $hash = $prefix . substr(password_hash($value, PASSWORD_BCRYPT, ['cost' => 4]), 4);
+
+    expect($manager->verify($value, $hash))->toBeTrue()
+        ->and($manager->verify($value . 'EXTRA', $hash))->toBeFalse()
+        ->and($manager->verify("secret\0tail", $hash))->toBeFalse();
+})->with(['$2a$', '$2b$', '$2x$', '$2y$']);
