@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\CachedModule;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleDiscovery;
@@ -98,6 +99,28 @@ describe('ManifestParser cached modules', function (): void {
             ->and($manifest->shutdown)->toBeInstanceOf(Closure::class)
             ->and(($manifest->shutdown)())->toBe('shut down')
             ->and($manifest->bindings['A'])->toBeInstanceOf(Closure::class);
+    });
+
+    it('throws for an unknown key when the manifest is rebuilt from the discovery cache', function (): void {
+        $dir = cachedManifestModule("<?php return ['binding' => []];");
+
+        try {
+            (new ManifestParser())->parseCached(new CachedModule(
+                name: 'acme/blog',
+                version: '2.1.0',
+                path: $dir,
+                source: 'vendor',
+            ));
+            $caught = null;
+        } catch (ModuleException $e) {
+            $caught = $e;
+        } finally {
+            cachedManifestCleanup($dir);
+        }
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain("'binding'")
+            ->and($caught->getMessage())->toContain($dir . '/module.php');
     });
 
     it('keeps the discovery list when ModuleDiscovery sets path and source', function (): void {

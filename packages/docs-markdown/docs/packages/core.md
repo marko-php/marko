@@ -126,7 +126,13 @@ app/
 }
 ```
 
-Modules are discovered automatically. A directory is a module only when its `composer.json` sets `extra.marko.module` to `true`. Use `module.php` for bindings:
+Modules are discovered automatically. A directory is a module only when its `composer.json` sets `extra.marko.module` to `true`.
+
+A folder in `app/` that has a `src/` directory or a `module.php` but is not registered throws a `ModuleException` that names the folder, instead of being skipped. Either set `extra.marko.module` to `true`, or set it to `false` to say the folder is not a module. A folder with a `package.json` and no `composer.json` or `module.php` is treated as a JavaScript project and left alone. This check covers `app/` only, not `modules/` or `vendor/`, and it runs on live discovery, so a boot from the [discovery cache](#discovery-cache) does not repeat it.
+
+A `composer.json` under `app/` or `modules/` that holds invalid JSON, or JSON that is not an object, also throws a `ModuleException` naming the file and the problem. `vendor/` packages, and `vendor/` or `node_modules/` folders nested in `modules/`, still skip it silently.
+
+Use `module.php` for bindings:
 
 ```php title="module.php"
 return [
@@ -161,6 +167,8 @@ return [
     },
 ];
 ```
+
+`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments`. An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
 
 Boot callbacks run in module load order. A callback can't see what a module that boots later sets up in its own `boot` callback. To check the finished setup, observe `Marko\Core\Event\ApplicationBooted`. `Application` dispatches it once per boot, on live and cached boots, after every `boot` callback has run:
 
@@ -546,7 +554,7 @@ The cache stores a fingerprint of:
 - every directory holding a `composer.json` under `modules/` (recursively, stopping at a module) and `app/` (one level), with a hash of that `composer.json`
 - every `config/*.php` file in the project root, with a hash of its contents
 
-Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence` or `globalMiddleware`, is also reported as stale.
+Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence` or `globalMiddleware`, is also reported as stale. An unknown key in a `module.php` throws on a cached boot as well, but the check for an unregistered `app/` folder only runs on live discovery.
 
 The fingerprint does not cover the PHP files inside a module: a new route, plugin, observer, preference, command, entity or config file in an existing module under `modules/` or `app/` is only picked up by recompiling. Enabling a module that was disabled when the cache was compiled is not detected either.
 
@@ -749,7 +757,7 @@ if ($written === false) {
 
 ### Unreadable Source Files
 
-Discovery reads every module source file, `composer.json` and the modules directory. If one of these exists but can't be read, discovery throws a `ModuleException` that names the path and the reason, with the `StreamException` as `previous`. Skipping it would hide a plugin, observer or preference that is never registered.
+Discovery reads every module source file, `composer.json` and the modules directory. If one of these exists but can't be read, discovery throws a `ModuleException` that names the path and the reason, with the `StreamException` as `previous`. Skipping it would hide a plugin, observer or preference that is never registered. A `composer.json` with invalid JSON under `app/` or `modules/` throws too (see [Creating Modules](#creating-modules)).
 
 A file that is gone is not an error. A dangling symlink, such as an editor lock file in `src/`, or a file removed by a deploy after the directory was listed, is still skipped.
 
