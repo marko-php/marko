@@ -60,6 +60,22 @@ it('uses bun when bun.lockb exists', function (): void {
     rmdir($tmpDir);
 });
 
+it('uses bun when bun.lock exists', function (): void {
+    $tmpDir = sys_get_temp_dir() . '/frontend-detector-test-' . bin2hex(random_bytes(6));
+    mkdir($tmpDir, 0755, true);
+    file_put_contents($tmpDir . '/package.json', json_encode(['scripts' => ['dev' => 'node build.js']]));
+    file_put_contents($tmpDir . '/bun.lock', '');
+
+    $detector = new FrontendDetector($tmpDir);
+    $result = $detector->detect();
+
+    expect($result)->toBe('bun run dev');
+
+    unlink($tmpDir . '/package.json');
+    unlink($tmpDir . '/bun.lock');
+    rmdir($tmpDir);
+});
+
 it('uses pnpm when pnpm-lock.yaml exists', function (): void {
     $tmpDir = sys_get_temp_dir() . '/frontend-detector-test-' . uniqid();
     mkdir($tmpDir, 0755, true);
