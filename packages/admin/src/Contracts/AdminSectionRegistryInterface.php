@@ -6,6 +6,7 @@ namespace Marko\Admin\Contracts;
 
 use Marko\Admin\Discovery\AdminSectionDefinition;
 use Marko\Admin\Exceptions\AdminException;
+use Marko\Admin\Exceptions\AdminSectionNotFoundException;
 
 interface AdminSectionRegistryInterface
 {
@@ -32,7 +33,10 @@ interface AdminSectionRegistryInterface
     public function all(): array;
 
     /**
-     * @throws AdminException
+     * An implementation must tell the two failures apart: callers answer an
+     * unknown id differently from a section that cannot be built.
+     *
+     * @throws AdminSectionNotFoundException|AdminException
      */
     public function get(string $id): AdminSectionInterface;
 }

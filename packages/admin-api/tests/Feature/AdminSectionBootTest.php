@@ -7,6 +7,7 @@ namespace Marko\AdminApi\Tests\Feature;
 use Marko\Admin\AdminSectionRegistry;
 use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Discovery\AdminSectionCacheContributor;
+use Marko\Admin\Exceptions\AdminException;
 use Marko\AdminApi\Controller\SectionController;
 use Marko\AdminApi\Tests\Fixtures\FixedAdminGuardResolver;
 use Marko\AdminAuth\AdminGuardResolver;
@@ -127,6 +128,93 @@ PHP);
     );
 }
 
+/**
+ * A fresh app module whose src/ declares a catalog section with two menu items and
+ * a section whose constructor throws, both only by attribute.
+ */
+function sectionBootDetailAppModule(): ModuleManifest
+{
+    $path = sys_get_temp_dir() . '/marko-admin-section-detail-' . bin2hex(random_bytes(8));
+    mkdir($path . '/src', 0755, true);
+    file_put_contents($path . '/src/CatalogSection.php', <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\SectionDetail;
+
+use Marko\Admin\Attributes\AdminPermission;
+use Marko\Admin\Attributes\AdminSection;
+use Marko\Admin\Contracts\AdminSectionInterface;
+use Marko\Admin\MenuItem;
+
+#[AdminSection(id: 'catalog', label: 'Catalog', icon: 'box', sortOrder: 10)]
+#[AdminPermission(id: 'catalog.orders.view', label: 'View Orders')]
+#[AdminPermission(id: 'catalog.products.view', label: 'View Products')]
+class CatalogSection implements AdminSectionInterface
+{
+    public function getId(): string { return 'catalog'; }
+    public function getLabel(): string { return 'Catalog'; }
+    public function getIcon(): string { return 'box'; }
+    public function getSortOrder(): int { return 10; }
+
+    public function getMenuItems(): array
+    {
+        return [
+            new MenuItem(
+                id: 'orders',
+                label: 'Orders',
+                url: '/admin/catalog/orders',
+                permission: 'catalog.orders.view',
+            ),
+            new MenuItem(
+                id: 'products',
+                label: 'Products',
+                url: '/admin/catalog/products',
+                permission: 'catalog.products.view',
+            ),
+        ];
+    }
+}
+PHP);
+    file_put_contents($path . '/src/BrokenSection.php', <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\SectionDetail;
+
+use Marko\Admin\Attributes\AdminSection;
+use Marko\Admin\Contracts\AdminSectionInterface;
+use RuntimeException;
+
+#[AdminSection(id: 'broken', label: 'Broken', icon: 'bug', sortOrder: 20)]
+class BrokenSection implements AdminSectionInterface
+{
+    public function __construct()
+    {
+        throw new RuntimeException('database is down');
+    }
+
+    public function getId(): string { return 'broken'; }
+    public function getLabel(): string { return 'Broken'; }
+    public function getIcon(): string { return 'bug'; }
+    public function getSortOrder(): int { return 20; }
+
+    public function getMenuItems(): array
+    {
+        return [];
+    }
+}
+PHP);
+
+    return new ModuleManifest(
+        name: 'app/section-detail',
+        version: '1.0.0',
+        path: $path,
+    );
+}
+
 function removeSectionBootDirectory(
     string $path,
 ): void {
@@ -149,25 +237,17 @@ function removeSectionBootDirectory(
     rmdir($path);
 }
 
-function sectionBootWarehouseUser(): AdminUser
-{
-    $role = new Role();
-    $role->id = 1;
-    $role->name = 'Warehouse Manager';
-    $role->slug = 'warehouse-manager';
-
-    $user = new AdminUser();
-    $user->id = 1;
-    $user->email = 'admin@example.com';
-    $user->password = 'hashed';
-    $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: ['warehouse.stock.view']);
-
-    return $user;
-}
-
-it('returns a section declared only by attribute from GET /admin/api/v1/sections', function (): void {
-    $appModule = sectionBootAppModule();
+/**
+ * Boots the real marko/admin and marko/admin-auth modules with the given app module,
+ * signs in the user and returns the container with a router for the section routes.
+ * The app module's directory is removed once the boot has read it.
+ *
+ * @return array{container: Container, router: Router}
+ */
+function sectionBootRouter(
+    ModuleManifest $appModule,
+    AdminUser $user,
+): array {
     $modules = [
         sectionBootPackageModule('marko/admin', AdminSectionRegistry::class),
         sectionBootPackageModule('marko/admin-auth', PermissionRegistry::class),
@@ -175,7 +255,7 @@ it('returns a section declared only by attribute from GET /admin/api/v1/sections
     ];
 
     $guard = new FakeGuard(name: 'admin');
-    $guard->setUser(sectionBootWarehouseUser());
+    $guard->setUser($user);
 
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
@@ -208,7 +288,46 @@ it('returns a section declared only by attribute from GET /admin/api/v1/sections
         action: 'index',
         middleware: [AdminAuthMiddleware::class],
     ));
-    $router = new Router(matcher: new RouteMatcher($routes), container: $container);
+    $routes->add(new RouteDefinition(
+        method: 'GET',
+        path: '/admin/api/v1/sections/{id}',
+        controller: SectionController::class,
+        action: 'show',
+        middleware: [AdminAuthMiddleware::class],
+    ));
+
+    return [
+        'container' => $container,
+        'router' => new Router(matcher: new RouteMatcher($routes), container: $container),
+    ];
+}
+
+/**
+ * @param array<string> $permissionKeys
+ */
+function sectionBootWarehouseUser(
+    array $permissionKeys = ['warehouse.stock.view'],
+): AdminUser {
+    $role = new Role();
+    $role->id = 1;
+    $role->name = 'Warehouse Manager';
+    $role->slug = 'warehouse-manager';
+
+    $user = new AdminUser();
+    $user->id = 1;
+    $user->email = 'admin@example.com';
+    $user->password = 'hashed';
+    $user->name = 'Admin User';
+    $user->setRoles(roles: [$role], permissionKeys: $permissionKeys);
+
+    return $user;
+}
+
+it('returns a section declared only by attribute from GET /admin/api/v1/sections', function (): void {
+    ['container' => $container, 'router' => $router] = sectionBootRouter(
+        sectionBootAppModule(),
+        sectionBootWarehouseUser(),
+    );
 
     $response = $router->handle(new Request(server: [
         'REQUEST_METHOD' => 'GET',
@@ -227,6 +346,46 @@ it('returns a section declared only by attribute from GET /admin/api/v1/sections
         ])
         ->and($permissionKeys)->toBe(['warehouse.stock.view']);
 })->issue(314);
+
+it('returns the filtered section detail through the router', function (): void {
+    ['router' => $router] = sectionBootRouter(
+        sectionBootDetailAppModule(),
+        sectionBootWarehouseUser(['catalog.products.view']),
+    );
+
+    $response = $router->handle(new Request(server: [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/admin/api/v1/sections/catalog',
+        'HTTP_ACCEPT' => 'application/json',
+    ]));
+
+    expect($response->statusCode())->toBe(200)
+        ->and(json_decode($response->body(), true)['data']['menu_items'])->toBe([
+            [
+                'id' => 'products',
+                'label' => 'Products',
+                'url' => '/admin/catalog/products',
+                'icon' => '',
+                'sort_order' => 0,
+                'permission' => 'catalog.products.view',
+            ],
+        ]);
+});
+
+it('passes on the error of a section that cannot be built, through the router', function (): void {
+    ['router' => $router] = sectionBootRouter(
+        sectionBootDetailAppModule(),
+        sectionBootWarehouseUser(['catalog.products.view']),
+    );
+
+    $request = new Request(server: [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/admin/api/v1/sections/broken',
+        'HTTP_ACCEPT' => 'application/json',
+    ]);
+
+    expect(fn () => $router->handle($request))->toThrow(AdminException::class, 'database is down');
+});
 
 it('lists the admin sections section in the discovery:cache output', function (): void {
     $project = sys_get_temp_dir() . '/marko-admin-section-cache-' . bin2hex(random_bytes(8));

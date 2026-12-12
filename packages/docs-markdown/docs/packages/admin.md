@@ -299,7 +299,7 @@ interface AdminSectionRegistryInterface
 }
 ```
 
-`register()` takes a section you have already built. `registerDefinition()` takes an `AdminSectionDefinition` and builds the section through the container on first use; marko/admin's boot callback uses it for every `#[AdminSection]` class. Both throw `AdminException` for a duplicate section id, and `registerDefinition()` also throws when the class does not exist or does not implement `AdminSectionInterface`. `get()` and `all()` throw `AdminException` when a section fails to build, and `get()` throws it for an unknown id.
+`register()` takes a section you have already built. `registerDefinition()` takes an `AdminSectionDefinition` and builds the section through the container on first use; marko/admin's boot callback uses it for every `#[AdminSection]` class. Both throw `AdminException` for a duplicate section id, and `registerDefinition()` also throws when the class does not exist or does not implement `AdminSectionInterface`. `all()` throws `AdminException` when a section fails to build. `get()` throws `AdminSectionNotFoundException`, a subclass of `AdminException`, for an unknown id, and `AdminException` when the section fails to build. A custom registry does the same.
 
 `AdminSectionRegistry`, the default implementation, takes `ContainerInterface` in its constructor to build sections.
 
@@ -421,7 +421,7 @@ Section and widget registry and discovery errors are thrown as `AdminException`,
 | `AdminException::sectionIdMismatch()` | When a section is first built, its `getId()` differs from its `#[AdminSection]` id |
 | `AdminException::sectionBuildFailed()` | When a section is first built, its constructor or one of its dependencies throws. The message names the section id and class |
 | `AdminException::sectionClassNotFound()` | At boot, the discovery cache names a section class that no longer exists |
-| `AdminException::sectionNotFound()` | `AdminSectionRegistry::get()` is called with an unknown id |
+| `AdminException::sectionNotFound()` | `AdminSectionRegistry::get()` is called with an unknown id. It returns an `AdminSectionNotFoundException`, a subclass of `AdminException` |
 | `AdminException::missingSectionAttribute()` | `parseAdminSectionClass()` is given a class that is not marked with `#[AdminSection]` |
 | `AdminException::sectionMustImplementInterface()` | `parseAdminSectionClass()` is given a class marked with `#[AdminSection]` that does not implement `AdminSectionInterface`, or `registerDefinition()` is given a class (at boot, from the discovery cache) that does not |
 | `AdminException::duplicateWidget()` | Two widgets share an id, in `discoverAll()` or `registerDefinition()`. The message names both classes when known |

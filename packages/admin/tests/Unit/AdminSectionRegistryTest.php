@@ -7,6 +7,7 @@ use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Discovery\AdminSectionDefinition;
 use Marko\Admin\Exceptions\AdminException;
+use Marko\Admin\Exceptions\AdminSectionNotFoundException;
 use Marko\Core\Container\Container;
 
 class LazyRegistryBuildCounter
@@ -85,6 +86,20 @@ class LazyRegistryFlakySection extends LazyRegistrySection
     public function getId(): string
     {
         return 'flaky';
+    }
+}
+
+class LazyRegistryLookupSection extends LazyRegistrySection
+{
+    public function __construct(
+        AdminSectionRegistryInterface $adminSectionRegistry,
+    ) {
+        $adminSectionRegistry->get('missing');
+    }
+
+    public function getId(): string
+    {
+        return 'lookup';
     }
 }
 
@@ -344,3 +359,30 @@ function createMockSection(
         }
     };
 }
+
+it('throws the not-found exception only for an unknown ID', function (): void {
+    $container = new Container();
+    $registry = new AdminSectionRegistry($container);
+    $container->instance(AdminSectionRegistryInterface::class, $registry);
+    $registry->registerDefinition(lazyRegistryDefinition(LazyRegistryThrowingSection::class, 'broken'));
+    $registry->registerDefinition(lazyRegistryDefinition(LazyRegistryCatalogSection::class, 'products'));
+    $registry->registerDefinition(lazyRegistryDefinition(LazyRegistryLookupSection::class, 'lookup'));
+
+    $thrownFor = function (string $id) use ($registry): AdminException {
+        try {
+            $registry->get($id);
+        } catch (AdminException $e) {
+            return $e;
+        }
+
+        throw new RuntimeException("Expected get('$id') to throw an AdminException.");
+    };
+
+    $lookupFailure = $thrownFor('lookup');
+
+    expect($thrownFor('missing')::class)->toBe(AdminSectionNotFoundException::class)
+        ->and($thrownFor('broken')::class)->toBe(AdminException::class)
+        ->and($thrownFor('products')::class)->toBe(AdminException::class)
+        ->and($lookupFailure::class)->toBe(AdminException::class)
+        ->and($lookupFailure->getPrevious()::class)->toBe(AdminSectionNotFoundException::class);
+});

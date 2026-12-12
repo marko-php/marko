@@ -69,8 +69,8 @@ class AdminException extends MarkoException
 
     public static function sectionNotFound(
         string $id,
-    ): self {
-        return new self(
+    ): AdminSectionNotFoundException {
+        return new AdminSectionNotFoundException(
             message: "Admin section '$id' not found",
             context: "While retrieving admin section '$id'",
             suggestion: 'Ensure the admin section is registered before accessing it',
