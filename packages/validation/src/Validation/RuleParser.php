@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Validation;
 
 use InvalidArgumentException;
+use Marko\Core\Support\ErrorCapture;
 use Marko\Validation\Contracts\NumericAwareRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Rules\Accepted;
@@ -58,8 +59,14 @@ use Marko\Validation\Rules\Uuid;
 
 class RuleParser
 {
+    private const string SPLIT_PATTERN_HINT = ". A pattern containing | must be its own entry in an array of rules, e.g. ['required', 'regex:/^(a|b)$/']";
+
+    private const string ENTRY_PATTERN_HINT = ". A regex entry in an array is one pattern, so other rules go in their own entries, e.g. ['regex:/^a$/', 'required']";
+
     /**
      * @return array<RuleInterface>
+     *
+     * @throws InvalidArgumentException When the rules are not a string, an array or a RuleInterface, or a rule is invalid
      */
     public function parse(
         mixed $rules,
@@ -76,7 +83,11 @@ class RuleParser
             return $this->applyNumericMode($this->parseArray($rules));
         }
 
-        return [];
+        throw new InvalidArgumentException(
+            'Rules must be a rule string, an array of rules or a RuleInterface, got '
+            . get_debug_type($rules)
+            . ': use [] for a field without rules',
+        );
     }
 
     /**
@@ -110,15 +121,20 @@ class RuleParser
 
     /**
      * @return array<RuleInterface>
+     *
+     * @throws InvalidArgumentException
      */
     private function parseString(
         string $rules,
     ): array {
         $parsed = [];
         $ruleStrings = explode('|', $rules);
+        $hint = count($ruleStrings) > 1
+            ? self::SPLIT_PATTERN_HINT
+            : '';
 
         foreach ($ruleStrings as $rule) {
-            $parsed[] = $this->parseRule(trim($rule));
+            $parsed[] = $this->parseRule(trim($rule), $hint);
         }
 
         return $parsed;
@@ -128,6 +144,8 @@ class RuleParser
      * @param array<mixed> $rules
      *
      * @return array<RuleInterface>
+     *
+     * @throws InvalidArgumentException When an entry is not a rule string or a RuleInterface, or a rule is invalid
      */
     private function parseArray(
         array $rules,
@@ -138,7 +156,18 @@ class RuleParser
             if ($rule instanceof RuleInterface) {
                 $parsed[] = $rule;
             } elseif (is_string($rule)) {
-                $parsed = [...$parsed, ...$this->parseString($rule)];
+                $parsed = [
+                    ...$parsed,
+                    ...(str_starts_with(ltrim($rule), 'regex:')
+                        ? [$this->parseRule(trim($rule), str_contains($rule, '|') ? self::ENTRY_PATTERN_HINT : '')]
+                        : $this->parseString($rule)),
+                ];
+            } else {
+                throw new InvalidArgumentException(
+                    'A list of rules may hold rule strings and RuleInterface objects, got '
+                    . get_debug_type($rule)
+                    . ($rule === null ? ': remove it with array_filter() when a condition leaves it out' : ''),
+                );
             }
         }
 
@@ -146,7 +175,7 @@ class RuleParser
     }
 
     /**
-     * Unlike min/max, a file size limit never defaults: a missing limit is a bug in the rule string.
+     * Like min and max, a file size limit never defaults: a missing limit is a bug in the rule string.
      *
      * @param array<?string> $params
      *
@@ -174,6 +203,62 @@ class RuleParser
         }
 
         return (float) $parameter;
+    }
+
+    /**
+     * @param array<?string> $params
+     *
+     * @throws InvalidArgumentException
+     */
+    private function between(
+        array $params,
+    ): Between {
+        $message = 'The between rule needs a minimum and maximum number, e.g. between:1,100';
+
+        return new Between(
+            $this->number($params[0] ?? null, $message),
+            $this->number($params[1] ?? null, $message),
+        );
+    }
+
+    /**
+     * @throws InvalidArgumentException With $message when the parameter is missing or empty
+     */
+    private function text(
+        ?string $parameter,
+        string $message,
+    ): string {
+        if (
+            $parameter === null
+            || $parameter === ''
+        ) {
+            throw new InvalidArgumentException($message);
+        }
+
+        return $parameter;
+    }
+
+    /**
+     * `in:` has no values, `in:""` lists one empty string.
+     *
+     * @param array<?string> $params
+     *
+     * @return list<string>
+     *
+     * @throws InvalidArgumentException With $message when no value is given
+     */
+    private function values(
+        array $params,
+        string $message,
+    ): array {
+        if (
+            $params === []
+            || $params === [null]
+        ) {
+            throw new InvalidArgumentException($message);
+        }
+
+        return $this->strings($params);
     }
 
     /**
@@ -263,14 +348,37 @@ class RuleParser
     }
 
     /**
+     * @throws InvalidArgumentException When the pattern does not compile
+     */
+    private function regex(
+        string $pattern,
+        string $hint,
+    ): Regex {
+        $reason = null;
+
+        if (ErrorCapture::run($reason, fn (): int|false => preg_match($pattern, '')) === false) {
+            throw new InvalidArgumentException(
+                "The regex rule's pattern $pattern does not compile: " . ($reason ?? preg_last_error_msg()) . $hint,
+            );
+        }
+
+        return new Regex($pattern);
+    }
+
+    /**
+     * @param string $hint Appended to the message of a regex pattern that does not compile
+     *
      * @throws InvalidArgumentException
      */
     private function parseRule(
         string $rule,
+        string $hint,
     ): RuleInterface {
         if (str_contains($rule, ':')) {
             [$name, $parameters] = explode(':', $rule, 2);
-            $params = str_getcsv($parameters, ',', '"', '');
+            $params = in_array($name, ['regex', 'date'], true)
+                ? [$parameters]
+                : str_getcsv($parameters, ',', '"', '');
         } else {
             $name = $rule;
             $params = [];
@@ -304,18 +412,22 @@ class RuleParser
             ),
             'required_with' => new RequiredWith(...$this->strings($params)),
             'required_without' => new RequiredWithout(...$this->strings($params)),
-            'min' => new Min((float) ($params[0] ?? 0)),
-            'max' => new Max((float) ($params[0] ?? 0)),
-            'between' => new Between(
-                (float) ($params[0] ?? 0),
-                (float) ($params[1] ?? 0),
+            'min' => new Min($this->number($params[0] ?? null, 'The min rule needs a number, e.g. min:5')),
+            'max' => new Max($this->number($params[0] ?? null, 'The max rule needs a number, e.g. max:255')),
+            'between' => $this->between($params),
+            'in' => new In(...$this->values($params, 'The in rule needs at least one value, e.g. in:draft,published')),
+            'not_in' => new NotIn(
+                ...$this->values($params, 'The not_in rule needs at least one value, e.g. not_in:admin,root'),
             ),
-            'in' => new In(...$params),
-            'not_in' => new NotIn(...$params),
-            'same' => new Same($params[0] ?? ''),
-            'different' => new Different($params[0] ?? ''),
-            'regex' => new Regex($params[0] ?? '//'),
-            'date' => new Date($params[0] ?? null),
+            'same' => new Same($this->text($params[0] ?? null, 'The same rule needs a field, e.g. same:other_field')),
+            'different' => new Different(
+                $this->text($params[0] ?? null, 'The different rule needs a field, e.g. different:other_field'),
+            ),
+            'regex' => $this->regex(
+                $this->text($params[0] ?? null, 'The regex rule needs a pattern, e.g. regex:/^\d{3}$/'),
+                $hint,
+            ),
+            'date' => new Date(($params[0] ?? '') === '' ? null : $params[0]),
             'file' => new File(),
             'image' => new Image(),
             'mimes' => new Mimes(...array_map(strval(...), $params)),
