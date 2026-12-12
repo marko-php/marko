@@ -154,7 +154,7 @@ To verify your `resources/ai/` files are picked up correctly:
 | Cursor | `.agents/skills/` |
 | Copilot | `.github/skills/` |
 | Gemini CLI | `.gemini/skills/` |
-| Junie | `junie/skills/` |
+| Junie | `.junie/skills/` |
 
 Codex and Cursor share one folder. Claude Code gets Marko's own skills from the `marko-skills` plugin, so only package skills are copied to `.claude/skills/`.
 

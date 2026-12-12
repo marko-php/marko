@@ -275,6 +275,19 @@ class MigrationException extends MarkoException
         );
     }
 
+    public static function duplicateDataMigration(
+        string $migrationName,
+        string $firstPath,
+        string $secondPath,
+    ): self {
+        return new self(
+            message: "Data migration '$migrationName' exists twice in one module: $firstPath and $secondPath",
+            context: 'While discovering data migrations in the Data and src/Data folders of one module',
+            suggestion: 'Only one of them could be recorded under this name. Rename or remove one of the files, and '
+                . 'keep the one that is already recorded under its name.',
+        );
+    }
+
     public static function unsupportedIndexType(
         string $indexName,
         string $type,

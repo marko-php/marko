@@ -68,9 +68,9 @@ my-module/
 │   ├── Model/            # Domain models / entities
 │   ├── Repository/       # Data access
 │   ├── Observer/         # Event observers
-│   └── Plugin/           # Method plugins
+│   ├── Plugin/           # Method plugins
+│   └── Seed/             # Data seeders
 ├── config/               # Module configuration files
-├── Seed/                 # Data seeders
 ├── resources/
 │   └── views/            # View templates
 ├── tests/                # Module tests

@@ -150,6 +150,71 @@ Restart your queue workers when you deploy. A worker that still runs older code 
 
 The job takes the concrete `NotificationSender` (never whatever is bound to `NotificationSenderInterface`) as a parameter of `handle()`, which the container resolves for each run, so a queued notification is always delivered for real and no services are serialized into the payload. Nothing is stored on the job, so a job that fails for the last time is still recorded in the failed-job store. If no queue implementation is available, calling `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
 
+### Sending a Notification Once
+
+Implement `OnceNotificationInterface` instead of `NotificationInterface` when the same notification must not reach a recipient twice, also when the code that sends it runs twice. `onceKey()` names what makes it the same notification:
+
+```php
+use Marko\Mail\Message;
+use Marko\Notification\Contracts\NotifiableInterface;
+use Marko\Notification\Contracts\OnceNotificationInterface;
+
+class OrderShippedNotification implements OnceNotificationInterface
+{
+    public function __construct(
+        private int $orderId,
+        private string $trackingNumber,
+    ) {}
+
+    public function onceKey(
+        NotifiableInterface $notifiable,
+    ): string {
+        return "order-shipped:$this->orderId";
+    }
+
+    public function channels(
+        NotifiableInterface $notifiable,
+    ): array {
+        return ['mail', 'database'];
+    }
+
+    public function toMail(
+        NotifiableInterface $notifiable,
+    ): Message {
+        return Message::create()
+            ->from('orders@example.com', 'Store')
+            ->subject('Your order has shipped')
+            ->html("<p>Tracking: $this->trackingNumber</p>");
+    }
+
+    public function toDatabase(
+        NotifiableInterface $notifiable,
+    ): array {
+        return [
+            'title' => 'Order Shipped',
+            'tracking_number' => $this->trackingNumber,
+        ];
+    }
+}
+```
+
+Start the key with a name, as in `order-shipped:42`. The key must give the same value every time it is called for the same notification and recipient. An empty key throws a `NotificationException`.
+
+Before it sends on a channel, `NotificationSender` makes a claim: the key, the recipient (`getNotifiableType()` plus `getNotifiableId()`) and the channel. If the claim already exists, the sender skips that recipient on that channel. The notification class is not part of a claim, so two notification classes that return the same key block each other.
+
+Claims are made in the process that delivers. `queue()` does not claim, so queueing the same notification twice gives two jobs, and the second job finds the claim and sends nothing.
+
+A claim needs a store that remembers it. [`marko/notification-database`](/docs/packages/notification-database/) ships one, or bind your own `NotificationClaimStoreInterface`. When no store is bound, `send()` and `queue()` throw a `NotificationException` that names the interface, before anything is sent or pushed.
+
+When a send fails, the sender releases the claim, so a retry delivers. If the release itself fails, a `NotificationException` names the claim and carries the original error, because that claim would block the retry.
+
+Know these limits:
+
+- The claim is kept for a time the store decides. After that the same notification can be sent again. The database store keeps claims 30 days by default.
+- A process that dies during a send keeps its claim. A crash or a job timeout, which ends the worker, leaves no chance to release it. The notification may not have gone out, and it is not sent again until the claim expires. Set the mailer's timeout below the job's.
+- A claim made inside a database transaction disappears when the transaction rolls back, although the email is out. Send after the commit.
+- A custom batch channel must deliver to all recipients or to none. When `sendMany()` throws, the sender releases all claims of the batch, so a partial delivery is sent again.
+
 ### Channel Resolution
 
 `ChannelResolver::resolve()` maps each channel name to the notifiables whose `channels()` declared it. `NotificationSender` uses it to deliver; `FakeNotificationSender` uses it to record the channels a real send would use. Use it yourself when you need the same mapping:
@@ -271,6 +336,8 @@ readonly class LoggingNotificationSender extends NotificationSender
 
 A plugin works the same way: put it on `NotificationSender::sendOn()` to cover direct and queued sends.
 
+`NotificationSender` takes `?NotificationClaimStoreInterface $notificationClaimStore = null` as its last constructor parameter. A subclass with its own constructor must pass it on to the parent to send once notifications.
+
 ## API Reference
 
 ### NotificationSenderInterface
@@ -340,6 +407,62 @@ interface NotificationInterface
 }
 ```
 
+### OnceNotificationInterface
+
+Extends `NotificationInterface`. See [Sending a Notification Once](#sending-a-notification-once).
+
+```php
+use Marko\Notification\Contracts\NotifiableInterface;
+use Marko\Notification\Contracts\NotificationInterface;
+
+interface OnceNotificationInterface extends NotificationInterface
+{
+    public function onceKey(
+        NotifiableInterface $notifiable,
+    ): string;
+}
+```
+
+### NotificationClaimStoreInterface
+
+Remembers which once notifications were sent. The store decides how long it keeps a claim.
+
+```php
+use Marko\Notification\Contracts\NotifiableInterface;
+
+interface NotificationClaimStoreInterface
+{
+    public function claim(
+        string $onceKey,
+        NotifiableInterface $notifiable,
+        string $channel,
+    ): bool;
+    public function release(
+        string $onceKey,
+        NotifiableInterface $notifiable,
+        string $channel,
+    ): void;
+}
+```
+
+`claim()` must be atomic: of two processes that claim the same thing at once, one gets `true`. It returns `false` when the claim already exists. When it throws, it must leave no claim behind. `release()` gives a claim up after a failed send, and does nothing when the claim is not there.
+
+### NotificationSender
+
+```php
+use Marko\Notification\Contracts\NotificationClaimStoreInterface;
+use Marko\Notification\ChannelResolver;
+use Marko\Notification\NotificationManager;
+use Marko\Queue\QueueInterface;
+
+public function __construct(
+    NotificationManager $manager,
+    ?QueueInterface $queue = null,
+    ChannelResolver $channelResolver = new ChannelResolver(),
+    ?NotificationClaimStoreInterface $notificationClaimStore = null,
+);
+```
+
 ### NotifiableInterface
 
 ```php
@@ -373,7 +496,7 @@ interface ChannelInterface
 
 Channels may opt into batch delivery by implementing `BatchChannelInterface` in addition to `ChannelInterface`. When `NotificationSender` fans out a notification to more than one recipient on the same channel and that channel implements `BatchChannelInterface`, it calls `sendMany()` instead of per-recipient `send()` calls. For non-batch channels the fallback per-recipient path is always used.
 
-A queued batch is one job that retries as a whole. `sendMany()` should deliver to all recipients or to none. A failure that leaves part of the batch delivered would deliver that part again on the retry.
+A queued batch is one job that retries as a whole. `sendMany()` should deliver to all recipients or to none. A failure that leaves part of the batch delivered would deliver that part again on the retry. For a [once notification](#sending-a-notification-once), the sender releases all claims of the batch when `sendMany()` throws, so a partial delivery is sent again.
 
 ```php
 use Marko\Notification\Contracts\BatchChannelInterface;
@@ -422,3 +545,5 @@ interface BatchChannelInterface
 |-----------|-------------|
 | `NotificationException` | Base exception for all notification errors --- includes `getContext()` and `getSuggestion()` methods |
 | `ChannelException` | Thrown when a channel cannot route or deliver a notification |
+
+`NotificationException` is also thrown when a once notification has no claim store, when its `onceKey()` is empty, and when a claim cannot be released after a failed send.

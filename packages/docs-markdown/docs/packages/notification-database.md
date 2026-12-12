@@ -3,7 +3,7 @@ title: marko/notification-database
 description: Database notification storage — persist, query, and manage notification read state in the database.
 ---
 
-Database notification storage --- persist, query, and manage notification read state in the database. Provides the `DatabaseNotification` entity, `NotificationRepositoryInterface`, and a `DatabaseNotificationRepository` implementation. Query a user's notifications, mark them as read, count unread notifications, and clean up old ones.
+Database notification storage --- persist, query, and manage notification read state in the database. Provides the `DatabaseNotification` entity, `NotificationRepositoryInterface`, and a `DatabaseNotificationRepository` implementation. Query a user's notifications, mark them as read, count unread notifications, and clean up old ones. It also ships `DatabaseNotificationClaimStore`, which remembers what was sent so a [once notification](/docs/packages/notification/#sending-a-notification-once) is delivered once.
 
 Works with the database channel from [`marko/notification`](/docs/packages/notification/) and requires [`marko/database`](/docs/packages/database/) for the database connection.
 
@@ -13,7 +13,7 @@ Works with the database channel from [`marko/notification`](/docs/packages/notif
 composer require marko/notification-database
 ```
 
-Install a database driver too, such as [`marko/database-pgsql`](/docs/packages/database-pgsql/) or [`marko/database-mysql`](/docs/packages/database-mysql/). Then create the `notifications` table from the entity the package ships:
+Install a database driver too, such as [`marko/database-pgsql`](/docs/packages/database-pgsql/) or [`marko/database-mysql`](/docs/packages/database-mysql/). Then create the `notifications` and `notification_claims` tables from the entities the package ships:
 
 ```bash
 marko db:migrate
@@ -120,6 +120,32 @@ $this->notificationRepository->deleteAll($user);
 
 As with marking as read, `deleteFor()` is the default for request-driven code: it deletes only a notification the notifiable owns and returns `false` otherwise. `delete(string $notificationId)` deletes by ID alone and is for admin and internal use.
 
+### Sending a Notification Once
+
+The package binds `NotificationClaimStoreInterface` to `DatabaseNotificationClaimStore`, so a notification that implements `OnceNotificationInterface` works as soon as this package is installed and migrated. See [Sending a Notification Once](/docs/packages/notification/#sending-a-notification-once) for how to write one.
+
+The store keeps one row per claim in the `notification_claims` table. `claim()` inserts the row and skips a duplicate, so of two processes that claim the same thing at once, only one wins. It does not rely on a caught duplicate-key error, which would abort an open transaction on PostgreSQL. `release()` deletes the row.
+
+`config/notification-database.php` sets how long claims are kept:
+
+```php title="config/notification-database.php"
+return [
+    'claim_retention_days' => 30,
+];
+```
+
+| Value | Meaning |
+|---|---|
+| `30` (default) | Claims are kept 30 days. |
+| Any positive integer | Claims are kept that many days. |
+| `null` | Claims are kept forever. |
+
+Any other value throws a `ConfigException`. After the retention period the claim is deleted and the same notification can be sent again.
+
+No scheduled command is needed to clean up. Each new claim first deletes a small batch of expired ones, oldest first.
+
+A claim made inside a database transaction is part of that transaction. It disappears when the transaction rolls back, although the email is out, and it holds its rows until the transaction ends. Send after the commit.
+
 ## Customization
 
 Replace the repository via Preference to add custom query logic:
@@ -167,6 +193,36 @@ The package now requires `marko/pagination`, and the `notifications` table has a
 | `unreadCount(NotifiableInterface $notifiable, ?string $type = null): int` | Count unread notifications for a notifiable. `$type` is the exact notification class name. With `null` it counts every type. |
 
 `$type` in `paginate()`, `latest()` and `unreadCount()` is the exact class name stored in the `type` column. `null` matches every type.
+
+### DatabaseNotificationClaimStore
+
+Implements `Marko\Notification\Contracts\NotificationClaimStoreInterface`. Claim times are written in the [database timezone](/docs/packages/database/#datetimes-and-timezones).
+
+| Method | Description |
+|---|---|
+| `claim(string $onceKey, NotifiableInterface $notifiable, string $channel): bool` | Claim a once notification for a recipient on a channel. Returns `true` when this call made the claim, `false` when it already existed. |
+| `release(string $onceKey, NotifiableInterface $notifiable, string $channel): void` | Delete a claim. Does nothing when it is not there. |
+
+### NotificationClaim
+
+Entity mapped to the `notification_claims` table. The store uses its own SQL and never hydrates the entity. It exists so `marko db:migrate` creates the table.
+
+| Property | Type | Description |
+|---|---|---|
+| `$id` | `string` | Primary key (varchar 64): the SHA-256 hash of the key, the notifiable type, the notifiable id and the channel. |
+| `$onceKey` | `string` | The key from `onceKey()` (text). |
+| `$notifiableType` | `string` | Notifiable entity class name. |
+| `$notifiableId` | `string` | Notifiable entity ID. |
+| `$channel` | `string` | Channel name. |
+| `$claimedAt` | `string` | Timestamp of the claim (database timezone). The column has an index. |
+
+The primary key is a hash, so MySQL's index size limit does not apply and its case-insensitive collation does not treat `A-1` and `a-1` as one key. The other columns are there so a person can find and delete a claim.
+
+### NotificationDatabaseConfig
+
+| Method | Description |
+|---|---|
+| `claimRetentionDays(): ?int` | Days a claim is kept, from `notification-database.claim_retention_days`. `null` keeps claims forever. |
 
 ### ReadState
 

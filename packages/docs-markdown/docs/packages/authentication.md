@@ -114,7 +114,7 @@ The built-in hasher only knows bcrypt. To use another algorithm, install `marko/
 
 The container builds `BcryptPasswordHasher`, so a `#[Preference]` on it applies when marko/hashing is not installed. If your replacement has its own constructor, it must keep the `$cost` parameter. Without it, boot fails with an `ArgumentException`.
 
-After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::rehashPasswordIfNeeded()`, which rehashes and saves the password when `needsRehash()` says the stored hash is out of date. Raising the bcrypt cost, or switching `HASH_DRIVER` from `bcrypt` to `argon2id`, therefore upgrades each account on its next login. Under any driver, existing bcrypt hashes keep verifying, with the same 72-byte and NUL-byte rejection as `BcryptPasswordHasher`.
+After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::rehashPasswordIfNeeded()`, which rehashes and saves the password when `needsRehash()` says the stored hash is out of date. Raising the bcrypt cost, or switching `HASH_DRIVER` from `bcrypt` to `argon2id`, therefore upgrades each account on its next login. Under any driver, existing bcrypt hashes keep verifying, with the same 72-byte and NUL-byte rejection as `BcryptPasswordHasher`. Under the bcrypt driver with marko/hashing, a correct password that bcrypt cannot hash (over 72 bytes or with a NUL byte) still logs in against its Argon2 hash and keeps that hash, because `SessionGuard` catches the `InvalidPasswordException` from the rehash.
 
 ## Usage
 
@@ -2082,7 +2082,7 @@ PHP attributes are not inherited, so repeat `#[SensitiveParameter]` on the crede
 
 `retrieveByCredentials()` and `validateCredentials()` receive request input as-is, so a provider must treat non-string `email` or `password` values (such as `email[]=x`) as a failed login rather than passing them to typed methods. When `retrieveByCredentials()` finds no usable account (unknown or inactive), it should call `PasswordHasherInterface::verifyDummy()` before returning `null`, so a failed login costs one password check either way and response timing does not reveal which accounts exist. `AdminUserProvider` in [admin-auth](/docs/packages/admin-auth/) does both.
 
-`SessionGuard` calls `rehashPasswordIfNeeded()` only after `validateCredentials()` accepted the same credentials. Check `PasswordHasherInterface::needsRehash()` against the stored hash and, when it returns `true`, hash the plain password and save it:
+`SessionGuard` calls `rehashPasswordIfNeeded()` only after `validateCredentials()` accepted the same credentials. The provider need not catch `InvalidPasswordException` from `hash()`: when the configured hasher cannot hash a correct password, `SessionGuard` logs the user in with the old hash kept. Check `PasswordHasherInterface::needsRehash()` against the stored hash and, when it returns `true`, hash the plain password and save it:
 
 ```php
 public function rehashPasswordIfNeeded(

@@ -26,7 +26,7 @@ marko devai:install
 
 ## Editing generated files
 
-Every guideline file devai generates — `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `junie/guidelines.md`, `.cursor/rules/marko.mdc` — is **yours to edit**. devai only owns the content inside a marker block:
+Every guideline file devai generates — `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.junie/guidelines.md`, `.cursor/rules/marko.mdc` — is **yours to edit**. devai only owns the content inside a marker block:
 
 ```
 <!-- BEGIN marko:devai -->
@@ -45,7 +45,7 @@ This behaves identically for every agent. (`.cursor/rules/marko.mdc` keeps its Y
 ### marko/devai
 
 - Single `devai:install` command that auto-detects Claude Code, Codex, Cursor, Copilot, Gemini CLI, and Junie
-- Writes agent-specific configuration files as editable marker blocks (`CLAUDE.md`, `.cursor/rules/marko.mdc`, `.github/copilot-instructions.md`, `GEMINI.md`, `junie/guidelines.md`, etc.) — see [Editing generated files](#editing-generated-files)
+- Writes agent-specific configuration files as editable marker blocks (`CLAUDE.md`, `.cursor/rules/marko.mdc`, `.github/copilot-instructions.md`, `GEMINI.md`, `.junie/guidelines.md`, etc.) — see [Editing generated files](#editing-generated-files)
 - Registers the MCP server with each agent that supports it (via config file or CLI command depending on the agent)
 - Distributes per-package guidelines and skills from `resources/ai/` directories across your installed packages
 

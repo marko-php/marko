@@ -19,6 +19,7 @@ use Marko\Authentication\Event\LoginEvent;
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Authentication\Event\OtherDevicesLoggedOutEvent;
 use Marko\Authentication\Exceptions\AuthException;
+use Marko\Authentication\Exceptions\InvalidPasswordException;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Authentication\Exceptions\UserPersisterException;
 use Marko\Authentication\HasSessionVersionInterface;
@@ -420,7 +421,12 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         }
 
         // Upgrade the stored hash while the plain password is at hand (cost or algorithm changed)
-        $this->provider->rehashPasswordIfNeeded($user, $credentials);
+        try {
+            $this->provider->rehashPasswordIfNeeded($user, $credentials);
+        } catch (InvalidPasswordException) {
+            // The password was correct, but the configured hasher cannot hash it (bcrypt, over 72 bytes):
+            // the old hash is kept and goes on verifying
+        }
 
         $this->loginThrottle?->clear($this->name, $credentials, $user);
 

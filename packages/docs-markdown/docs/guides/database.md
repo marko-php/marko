@@ -219,9 +219,9 @@ See the [Database package reference](/docs/packages/database/) for the full Rela
 
 ## Seeders
 
-Populate your database with test or default data. Seeders live in a `Seed/` directory at the module root, next to `src/`, and are discovered by their `#[Seeder]` attribute:
+Populate your database with test or default data. Seeders live in a `src/Seed/` directory of the module and are discovered by their `#[Seeder]` attribute. A `Seed/` directory next to `src/` also works:
 
-```php title="app/blog/Seed/PostSeeder.php"
+```php title="app/blog/src/Seed/PostSeeder.php"
 <?php
 
 declare(strict_types=1);
@@ -255,6 +255,8 @@ readonly class PostSeeder implements SeederInterface
 ```bash
 marko db:seed
 ```
+
+Data migrations live in a `Data/` directory next to `src/`, or in `src/Data/` of a Marko module. A named class in `src/Data/` is an ordinary class and is skipped. See [Data Migration Location](/docs/packages/database/#data-migration-location) for the full rule.
 
 ## Switching Database Drivers
 

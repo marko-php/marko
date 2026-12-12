@@ -19,7 +19,7 @@ Or invoke the binary by its project-local path: `./vendor/bin/marko ...`.
 
 ### devai:install prints "No agent CLIs detected on PATH"
 
-The installer detects Claude Code, Codex, Cursor and Gemini CLI by their `claude`, `codex`, `cursor` and `gemini` binaries, Copilot by a `.github/` directory, and Junie by an `.idea/` or `junie/` directory. If no agents are found:
+The installer detects Claude Code, Codex, Cursor and Gemini CLI by their `claude`, `codex`, `cursor` and `gemini` binaries, Copilot by a `.github/` directory, and Junie by an `.idea/` or `.junie/` directory. If no agents are found:
 
 1. Confirm the agent's CLI is on your `PATH`, or the directory exists in the project root.
 2. Bypass detection and force a specific agent set with the `--agents` flag (comma-separated, no space). Add `--force`, because the run that found no agents already created `.marko/devai.json`:

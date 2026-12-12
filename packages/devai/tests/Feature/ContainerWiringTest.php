@@ -20,6 +20,7 @@ use Marko\DevAi\Installation\InstallationOrchestrator;
 use Marko\DevAi\Process\CommandRunner;
 use Marko\DevAi\Process\CommandRunnerInterface;
 use Marko\DevAi\Skills\SkillsDistributor;
+use Marko\DevAi\Writing\GuidelinesWriter;
 
 function bootDevAiContainer(
     ?string $projectRoot = null,
@@ -117,12 +118,67 @@ it('installs a module\'s skill for every skill-capable agent', function (array $
     'cursor' => [['cursor'], ['.agents/skills']],
     'copilot' => [['copilot'], ['.github/skills']],
     'gemini-cli' => [['gemini-cli'], ['.gemini/skills']],
-    'junie' => [['junie'], ['junie/skills']],
+    'junie' => [['junie'], ['.junie/skills']],
     'all six' => [
         ['claude-code', 'codex', 'cursor', 'copilot', 'gemini-cli', 'junie'],
-        ['.claude/skills', '.agents/skills', '.github/skills', '.gemini/skills', 'junie/skills'],
+        ['.claude/skills', '.agents/skills', '.github/skills', '.gemini/skills', '.junie/skills'],
     ],
 ]);
+
+it('installs Junie through InstallationOrchestrator into .junie', function (): void {
+    $root = devaiProjectWithModuleSkill();
+
+    try {
+        SkillsDistributor::takeNotices();
+        $container = bootDevAiContainer($root, devaiRunner());
+
+        $container->get(InstallationOrchestrator::class)->install(
+            new InstallationContext(selectedAgents: ['junie'], skipLspDeps: true),
+            $root,
+        );
+
+        expect(is_file($root . '/.junie/guidelines.md'))->toBeTrue()
+            ->and(is_file($root . '/.junie/skills/web-skill/SKILL.md'))->toBeTrue()
+            ->and(is_file($root . '/AGENTS.md'))->toBeTrue()
+            ->and(is_dir($root . '/junie'))->toBeFalse();
+    } finally {
+        devaiRemoveDir($root);
+    }
+});
+
+it('keeps a developer\'s own .junie/skills folder when upgrading from junie/', function (): void {
+    $root = devaiProjectWithModuleSkill();
+
+    try {
+        foreach (['web-skill', 'old-skill'] as $name) {
+            mkdir("$root/.junie/skills/$name", 0755, true);
+            file_put_contents("$root/.junie/skills/$name/SKILL.md", "# Mine $name");
+        }
+        mkdir($root . '/junie', 0755, true);
+        file_put_contents(
+            $root . '/junie/guidelines.md',
+            GuidelinesWriter::MARKER_BEGIN . "\nOld\n" . GuidelinesWriter::MARKER_END . "\n",
+        );
+        mkdir($root . '/.marko', 0755, true);
+        file_put_contents($root . '/.marko/devai.json', json_encode([
+            'agents' => ['junie'],
+            'shippedSkills' => ['web-skill', 'old-skill'],
+        ]));
+        SkillsDistributor::takeNotices();
+        $container = bootDevAiContainer($root, devaiRunner());
+
+        $result = $container->get(InstallationOrchestrator::class)->install(
+            new InstallationContext(selectedAgents: ['junie'], force: true, skipLspDeps: true),
+            $root,
+        );
+
+        expect(file_get_contents($root . '/.junie/skills/web-skill/SKILL.md'))->toBe('# Mine web-skill')
+            ->and(file_get_contents($root . '/.junie/skills/old-skill/SKILL.md'))->toBe('# Mine old-skill')
+            ->and(implode("\n", $result['log'] ?? []))->toContain('[junie] WARNING:');
+    } finally {
+        devaiRemoveDir($root);
+    }
+});
 
 it(
     'keeps folders a developer made under a shipped name on the first run after an upgrade',
