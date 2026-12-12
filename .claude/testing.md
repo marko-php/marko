@@ -30,11 +30,14 @@ composer test:all
 # Run tests matching a filter
 ./vendor/bin/pest --filter="resolves dependencies"
 
+# Run the package app suite (a real app per package, see below)
+composer test:packages
+
 # Run with coverage
-./vendor/bin/pest -c phpunit.xml --parallel --exclude-group=integration-destructive --coverage
+./vendor/bin/pest -c phpunit.xml --parallel --exclude-group=integration-destructive --exclude-group=package-apps --coverage
 
 # Run with coverage and minimum threshold
-./vendor/bin/pest -c phpunit.xml --parallel --exclude-group=integration-destructive --coverage --min=80
+./vendor/bin/pest -c phpunit.xml --parallel --exclude-group=integration-destructive --exclude-group=package-apps --coverage --min=80
 
 # Run in parallel (faster) — equivalent to composer test:all
 ./vendor/bin/pest --parallel
@@ -74,6 +77,65 @@ Because they mutate the working directory, they're excluded from `composer test`
 ### Side effect to be aware of
 
 Running the destructive group updates your working directory's `composer.lock` (whatever `composer update` currently resolves). Commit any intended lock changes, or `git checkout composer.lock vendor/` to restore if you didn't mean to bump.
+
+## Package App Suite (`package-apps` Group)
+
+Unit tests cannot see a package that breaks once it is installed. The `package-apps` group builds a real temporary app for every package in `packages/` and boots it through `Application::boot()` with the real module discovery. Each package has three checks:
+
+1. **Boots alone**: the package with only its Composer requirements boots.
+2. **Works with its companions**: the package with the packages its docs say to install next to it does its main job, and the case asserts on the result.
+3. **Works from the discovery cache**: the same, after a second boot that reads the cache built by the first.
+
+It needs no database server or other service. A package that talks to a server (Redis, RabbitMQ, Postgres, S3) is checked without it: the case proves the wiring and the loud error when the server is missing, not the server.
+
+### When it runs
+
+Nightly and before a release (`composer test:all` includes it), and by hand with `composer test:packages`. It does not run on pull requests, and `composer test` excludes it. The one exception is the package list check (`tests/PackageApps/PackageListTest.php`), which is outside the group and runs in `composer test`: every package in `packages/` needs a case, or an exception with a reason.
+
+### Running one package
+
+```bash
+# All three checks of cache-array
+composer test:packages -- --filter=cache-array
+
+# `cache`, without `cache-array`: the name is quoted in the test id
+composer test:packages -- --filter='dataset "cache"'
+```
+
+`--filter=cache` alone also matches `cache-array` and the harness tests, and `--filter='"cache"'` loses the quotes. Check the exit code as well as the summary: a risky test or a PHP warning fails the run even when every test passed.
+
+### What is always linked
+
+Checks 2 and 3 link `core`, `cli` and `routing` next to the package and what its case lists in `with`. The temporary apps borrow the repository's autoloader, so `Application` finds `RoutingBootstrapper` there even when the routing module is not linked, and a discovery cache built without that module has no `routes` section, so the second boot would throw. Known limit of the borrowed autoloader: a class from a package that is not linked can still be loaded, so the suite finds a missing module, not every missing Composer requirement.
+
+### Layout
+
+| Path | Purpose |
+|------|---------|
+| `tests/PackageApps/Cases/<package>.php` | The case of one package. It only returns a `PackageCase` |
+| `tests/PackageApps/Exceptions/<package>.php` | Why a package has no case: one file, one `PackageException` (reason, and the issue that fixes it). A package that is a module needs the issue. A package that is not a module may have a permanent exception with no issue |
+| `tests/PackageApps/Fixtures/` | Small fake packages the harness tests link (for example a module conflict or a missing requirement) |
+| `tests/PackageApps/Support/` | `PackageApp` (the three checks), `PackageCase`, `PackageException`, `PackageList` (the rules of the list check) |
+| `tests/PackageApps/support.php` | Helper functions for the checks and cases |
+
+### Writing a case
+
+- A case file only returns a `PackageCase`. The three checks load it several times in one process, so no top-level function, class or constant.
+- Classes the app needs go into `files`, one class per file.
+- Do not import a global class such as `Closure` or `Imagick` with `use` at the top of a case file. The file is in the global namespace, PHP raises a compile warning, and the run exits 1 although every test passed.
+- Use `TestClient` when a case sends more than one request.
+- If the package cannot work without a PHP extension, set `requiresExtension`. Without the extension the case is skipped locally and fails when `CI` is set.
+- Assert on what the package did, not only that it resolves or answers 200.
+
+### Replacing an exception with its case
+
+Do this in the pull request that fixes the package.
+
+1. Delete `tests/PackageApps/Exceptions/<package>.php`. `composer test` now fails and names the package.
+2. Add `tests/PackageApps/Cases/<package>.php`. Cover what the issue says was broken, through the router, a command or the public interface. Do not build the package's services with `new`.
+3. Run the case without your fix and see it fail. Then run it with the fix.
+4. Run `composer test:packages`. Pull request checks do not run it, so paste the result into the pull request.
+5. If the issue fixes several packages, do this for each exception that names it: `grep -rn "issue: <number>" tests/PackageApps/Exceptions`.
 
 ## Integration Tests (`integration-services` Group)
 

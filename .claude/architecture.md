@@ -1150,6 +1150,7 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware          |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[Command]`              | Class        | Registers CLI command                     |
+| `#[DashboardWidget]`      | Class        | Adds a widget to the admin dashboard      |
 
 ### PHP Built-in Attributes to Use
 

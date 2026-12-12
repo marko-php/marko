@@ -566,9 +566,10 @@
         "squizlabs/php_codesniffer": "^4.0"
     },
     "scripts": {
-        "test": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\" --exclude-group=integration-destructive",
+        "test": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\" --exclude-group=integration-destructive --exclude-group=package-apps",
         "test:all": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\"",
         "test:integration": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services",
+        "test:packages": "php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --parallel --passthru-php=\"-d memory_limit=2G\" --group=package-apps",
         "cs:check": "phpcs --standard=phpcs.xml",
         "cs:fix": [
             "php-cs-fixer fix --config=.php-cs-fixer.php",

@@ -37,7 +37,8 @@
     },
     "suggest": {
         "marko/admin-panel-twig": "Twig templates for the admin panel (recommended for broader ecosystem familiarity)",
-        "marko/admin-panel-latte": "Latte templates for the admin panel"
+        "marko/admin-panel-latte": "Latte templates for the admin panel",
+        "marko/log": "Failed dashboard widgets are written to the application's log instead of PHP's error log"
     },
     "extra": {
         "marko": {

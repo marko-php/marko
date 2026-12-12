@@ -1,11 +1,21 @@
 {% extends 'admin-panel::layout/base' %}
 
 {% set sections = sections|default([]) %}
+{% set widgets = widgets|default([]) %}
 
 {% block content %}
     <h1>Dashboard</h1>
 
     <p>Welcome to the admin panel.</p>
+
+    {% if widgets %}<section class="admin-widgets">
+        {% for widget in widgets %}
+            <div class="admin-widget">
+                <h2>{{ widget.label }}</h2>
+                {{ widget.html|raw }}
+            </div>
+        {% endfor %}
+    </section>{% endif %}
 
     {% if sections %}<section class="admin-sections">
         <h2>Registered Sections</h2>
