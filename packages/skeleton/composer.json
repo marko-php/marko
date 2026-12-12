@@ -48,7 +48,7 @@
         "marko/mail-log": "Log-based mail driver (writes emails to LoggerInterface; for development and testing)",
         "marko/session-file": "File-based session driver (recommended; single-server apps)",
         "marko/session-database": "Database-backed session driver (distributed deployments and queryable session data)",
-        "marko/authentication-token": "Token-based authentication driver (signed token sessions)",
+        "marko/authentication-token": "Token-based authentication driver (random API tokens stored as hashes)",
         "marko/encryption-openssl": "OpenSSL-based encryption driver (AES-256-GCM)",
         "marko/http-guzzle": "Guzzle-based HTTP client driver",
         "marko/translation-file": "File-based translation driver (PHP array files per locale)",
