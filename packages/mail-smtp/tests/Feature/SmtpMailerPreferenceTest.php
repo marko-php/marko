@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mail\Smtp\Tests\Feature;
 
 use Marko\Core\Application;
+use Marko\Core\Plugin\PluginInterceptedInterface;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 use Marko\Mail\Smtp\SmtpMailer;
@@ -175,8 +176,10 @@ describe('SMTP mailer resolution', function (): void {
             "250-smtp.example.com\r\n250 OK",
         ]));
 
-        expect($this->app->container->get(MailerInterface::class))
-            ->toBeInstanceOf($project['namespace'] . '\AuditedMailer');
+        $mailer = $this->app->container->get(MailerInterface::class);
+
+        expect($mailer)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($mailer->getPluginTarget())->toBeInstanceOf($project['namespace'] . '\AuditedMailer');
     });
 
     it('uses the Preference of SmtpTransport inside the mailer', function (): void {
