@@ -12,7 +12,7 @@ use Marko\Validation\Contracts\FlashedFormStateInterface;
  * The $old template variable: read-only array access to the flashed input.
  *
  *     Latte: {$old['email']}  {$old['address.city']}
- *     Twig:  {{ old.email }}  {{ old.address.city }}
+ *     Twig:  {{ old.email }}  {{ old['address.city'] }}
  *
  * A missing field reads as null.
  *
@@ -27,7 +27,9 @@ readonly class OldInput implements ArrayAccess
     public function offsetExists(
         mixed $offset,
     ): bool {
-        return $this->formState->old((string) $offset) !== null;
+        // Any field can be read and a missing one reads as null. Twig's strict mode asks
+        // isset() before it reads, so a false here would make it throw for a missing field.
+        return true;
     }
 
     public function offsetGet(

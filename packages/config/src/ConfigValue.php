@@ -7,7 +7,7 @@ namespace Marko\Config;
 use Marko\Config\Exceptions\ConfigException;
 
 /**
- * Strict conversion of a stored config value to int or bool.
+ * Strict conversion of a stored config value to string, int, float, bool or array.
  *
  * Shared by ConfigRepository and test doubles so every implementation of
  * ConfigRepositoryInterface accepts the same values: an unrecognised string
@@ -15,6 +15,66 @@ use Marko\Config\Exceptions\ConfigException;
  */
 class ConfigValue
 {
+    /**
+     * Accepts any scalar and casts it to a string (42 gives '42', false gives '').
+     *
+     * @throws ConfigException
+     */
+    public static function toString(
+        string $key,
+        mixed $value,
+    ): string {
+        if (!is_scalar($value)) {
+            throw new ConfigException(
+                message: sprintf('Configuration key "%s" is not a string', $key),
+                context: sprintf('Expected string, got %s', get_debug_type($value)),
+                suggestion: 'Ensure your config file returns a string for this key.',
+            );
+        }
+
+        return (string) $value;
+    }
+
+    /**
+     * Accepts a float, an int, or a numeric string ('1.5' gives 1.5).
+     *
+     * @throws ConfigException
+     */
+    public static function toFloat(
+        string $key,
+        mixed $value,
+    ): float {
+        if (!is_numeric($value)) {
+            throw new ConfigException(
+                message: sprintf('Configuration key "%s" is not a float', $key),
+                context: sprintf('Expected float, got %s', get_debug_type($value)),
+                suggestion: 'Ensure your config file returns a float for this key.',
+            );
+        }
+
+        return (float) $value;
+    }
+
+    /**
+     * Accepts an array and returns it unchanged.
+     *
+     * @throws ConfigException
+     */
+    public static function toArray(
+        string $key,
+        mixed $value,
+    ): array {
+        if (!is_array($value)) {
+            throw new ConfigException(
+                message: sprintf('Configuration key "%s" is not an array', $key),
+                context: sprintf('Expected array, got %s', get_debug_type($value)),
+                suggestion: 'Ensure your config file returns an array for this key.',
+            );
+        }
+
+        return $value;
+    }
+
     /**
      * Accepts an int, or a string that is a whole number ("8080", "-5").
      *

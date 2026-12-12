@@ -224,6 +224,8 @@ $config->set('app.debug', true);
 expect($config->getBool('app.debug'))->toBeTrue();
 ```
 
+The typed getters accept the same values as the real repository and throw a `ConfigException` for any other, such as `null`.
+
 ### FakeGuard
 
 ```php

@@ -61,11 +61,14 @@ class FakeConfigRepository implements ConfigRepositoryInterface
         return array_key_exists($key, $this->config);
     }
 
+    /**
+     * @throws ConfigException|ConfigNotFoundException
+     */
     public function getString(
         string $key,
         ?string $scope = null,
     ): string {
-        return (string) $this->get($key, $scope);
+        return ConfigValue::toString($key, $this->get($key, $scope));
     }
 
     /**
@@ -88,18 +91,24 @@ class FakeConfigRepository implements ConfigRepositoryInterface
         return ConfigValue::toBool($key, $this->get($key, $scope));
     }
 
+    /**
+     * @throws ConfigException|ConfigNotFoundException
+     */
     public function getFloat(
         string $key,
         ?string $scope = null,
     ): float {
-        return (float) $this->get($key, $scope);
+        return ConfigValue::toFloat($key, $this->get($key, $scope));
     }
 
+    /**
+     * @throws ConfigException|ConfigNotFoundException
+     */
     public function getArray(
         string $key,
         ?string $scope = null,
     ): array {
-        return (array) $this->get($key, $scope);
+        return ConfigValue::toArray($key, $this->get($key, $scope));
     }
 
     public function all(

@@ -42,7 +42,7 @@ marko devai:update
 
 `devai:install` fails with exit code 1, a clear error and no marker when it finds no agent, or when a name in `--agents` is unknown. Names in `--agents` are trimmed. `devai:update` fails the same way when the marker's agents list is empty or names an unknown agent.
 
-Neither command replaces a `.cursor/mcp.json`, `.vscode/mcp.json` or `.claude/settings.json` that it cannot read (comments, trailing commas, or not a JSON object). The file stays as it is, the other agents are still installed, the error is printed, and the command exits with code 1. `devai:update` tries the failed agent again. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
+Neither command replaces a `.cursor/mcp.json`, `.vscode/mcp.json` or `.claude/settings.json` that it cannot read (comments, trailing commas, or not a JSON object). The file stays as it is, the other agents are still installed, the error is printed, and the command exits with code 1. `devai:update` tries the failed agent again. The exception is a `.cursor/mcp.json` or `.vscode/mcp.json` that is not valid JSON but already has the `marko-mcp` entry: devai accepts it, prints a notice that it did not check the entry, and does not fail. A file that is valid JSON but not an object, a file that may not be read, and `.claude/settings.json` still fail. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
 
 ## Commands
 

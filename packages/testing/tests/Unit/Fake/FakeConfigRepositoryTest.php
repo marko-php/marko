@@ -26,6 +26,36 @@ it('applies the ConfigRepository integer rules in getInt', function () {
         ->toThrow(ConfigException::class, 'Configuration key "size" is not an integer');
 });
 
+it('applies the ConfigRepository string rules in getString', function () {
+    $config = new FakeConfigRepository(['name' => null, 'tags' => ['php'], 'port' => 42]);
+
+    expect($config->getString('port'))->toBe('42')
+        ->and(fn () => $config->getString('name'))
+        ->toThrow(ConfigException::class, 'Configuration key "name" is not a string')
+        ->and(fn () => $config->getString('tags'))
+        ->toThrow(ConfigException::class, 'Configuration key "tags" is not a string');
+});
+
+it('applies the ConfigRepository float rules in getFloat', function () {
+    $config = new FakeConfigRepository(['rate' => '1.5', 'missing' => null, 'word' => 'abc']);
+
+    expect($config->getFloat('rate'))->toBe(1.5)
+        ->and(fn () => $config->getFloat('missing'))
+        ->toThrow(ConfigException::class, 'Configuration key "missing" is not a float')
+        ->and(fn () => $config->getFloat('word'))
+        ->toThrow(ConfigException::class, 'Configuration key "word" is not a float');
+});
+
+it('applies the ConfigRepository array rules in getArray', function () {
+    $config = new FakeConfigRepository(['tags' => ['php', 'marko'], 'missing' => null, 'word' => 'php']);
+
+    expect($config->getArray('tags'))->toBe(['php', 'marko'])
+        ->and(fn () => $config->getArray('missing'))
+        ->toThrow(ConfigException::class, 'Configuration key "missing" is not an array')
+        ->and(fn () => $config->getArray('word'))
+        ->toThrow(ConfigException::class, 'Configuration key "word" is not an array');
+});
+
 it('implements ConfigRepositoryInterface', function () {
     $config = new FakeConfigRepository();
 

@@ -245,6 +245,59 @@ describe('settings', function (): void {
             ->and($data['extraKnownMarketplaces'])->toHaveKey('marko');
     });
 
+    it('keeps empty objects in the claude settings file', function (): void {
+        mkdir($this->root . '/.claude', 0755, true);
+        file_put_contents(
+            $this->root . '/.claude/settings.json',
+            '{"env": {}, "hooks": {"PreToolUse": {}}, "permissions": {"allow": []}}',
+        );
+
+        $this->agent->install(devaiContext(), $this->root);
+
+        $written = json_decode((string) file_get_contents($this->root . '/.claude/settings.json'));
+        expect($written->env)->toEqual(new stdClass())
+            ->and($written->hooks->PreToolUse)->toEqual(new stdClass())
+            ->and($written->permissions->allow)->toBeArray()->toBeEmpty();
+    });
+
+    it('changes only its own entries in the claude settings file', function (): void {
+        mkdir($this->root . '/.claude', 0755, true);
+        file_put_contents(
+            $this->root . '/.claude/settings.json',
+            '{"theme":"dark","env":{"A":"1"},"enabledPlugins":{"a@b":true,"marko-lsp@marko":false,"z@y":false},'
+            . '"permissions":{"allow":["Bash(ls)"],"deny":[]},'
+            . '"extraKnownMarketplaces":{"other":{"source":{"source":"github","repo":"o/o"}}},"model":"x"}',
+        );
+        $expected = json_decode(
+            '{"theme":"dark","env":{"A":"1"},"enabledPlugins":{"a@b":true,"z@y":false,'
+            . '"marko-skills@marko":true,"marko-lsp@marko":true,"marko-mcp@marko":true},'
+            . '"permissions":{"allow":["Bash(ls)"],"deny":[]},'
+            . '"extraKnownMarketplaces":{"other":{"source":{"source":"github","repo":"o/o"}},'
+            . '"marko":{"source":{"source":"github","repo":"marko-php/marko","ref":"'
+            . ClaudeCodeAgent::DEFAULT_MARKETPLACE_REF . '"}}},"model":"x"}',
+        );
+
+        $this->agent->install(devaiContext(force: true), $this->root);
+
+        $written = json_decode((string) file_get_contents($this->root . '/.claude/settings.json'));
+        expect(json_encode($written))->toBe(json_encode($expected));
+    });
+
+    it('adds its entries when the claude settings hold an empty list', function (): void {
+        mkdir($this->root . '/.claude', 0755, true);
+        file_put_contents(
+            $this->root . '/.claude/settings.json',
+            '{"enabledPlugins":[],"extraKnownMarketplaces":[]}',
+        );
+
+        $this->agent->install(devaiContext(), $this->root);
+
+        $written = json_decode((string) file_get_contents($this->root . '/.claude/settings.json'));
+        expect(array_keys(get_object_vars($written->enabledPlugins)))
+            ->toBe(['marko-skills@marko', 'marko-lsp@marko', 'marko-mcp@marko'])
+            ->and(array_keys(get_object_vars($written->extraKnownMarketplaces)))->toBe(['marko']);
+    });
+
     it('runs no claude command when settings.json cannot be read', function (): void {
         $unreadable = "{\n  // my settings\n  \"theme\": \"dark\"\n}\n";
         mkdir($this->root . '/.claude/plugins/marko', 0755, true);
