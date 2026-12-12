@@ -60,6 +60,7 @@ test('it resolves default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -90,6 +91,7 @@ test('it resolves named guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -120,6 +122,7 @@ test('it caches guard instances', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -150,6 +153,7 @@ test('it proxies check to default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -178,6 +182,7 @@ test('it proxies user to default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -206,6 +211,7 @@ test('it proxies id to default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -235,6 +241,7 @@ test('it proxies attempt to default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -258,6 +265,7 @@ test('it forwards the remember flag of attempt to the guard', function (): void 
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
     $guard = new FakeGuard(name: 'web');
@@ -291,6 +299,7 @@ test('it proxies logout to default guard', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -325,6 +334,7 @@ test('it creates session guard for session driver', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -355,6 +365,7 @@ test('it creates the guard registered for the token driver', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -384,6 +395,7 @@ test('it throws for unknown guard driver', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -410,6 +422,7 @@ describe('undefined guards', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
             guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
@@ -466,6 +479,7 @@ describe('undefined guards', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
         );
 
         expect(fn () => $manager->guard())
@@ -511,6 +525,7 @@ test('it handles multiple guards', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -562,6 +577,7 @@ describe('session guard collaborators', function (): void {
             eventDispatcher: $dispatcher,
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
             guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
         );
 
@@ -588,6 +604,7 @@ describe('session guard collaborators', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: $cookieJar,
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
             guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
         );
 
@@ -618,6 +635,7 @@ describe('useGuard', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
             guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
@@ -678,6 +696,7 @@ describe('reset', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
         );
     });
 
@@ -733,6 +752,7 @@ describe('reset', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
             guardDriverRegistry: $registry,
         );
 
@@ -779,6 +799,7 @@ describe('per-guard user providers', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: $container,
         );
     });
 
@@ -837,6 +858,7 @@ describe('logoutOtherDevices', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: $container,
             guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
             userPersisterResolver: new UserPersisterResolver($config, $container),
         );
@@ -892,6 +914,7 @@ it('passes the primary read scope to the session guards it creates', function ()
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         primaryReadScope: $scope,
     );
 

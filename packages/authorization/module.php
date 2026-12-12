@@ -20,18 +20,18 @@ return [
     ],
     'bindings' => [
         GateInterface::class => Gate::class,
-        // Lazy: the Gate and guard are built only when a route with #[Can] is matched.
-        // Authentication is checked against the same guard the Gate authorizes with.
-        AuthorizationMiddleware::class => function (ContainerInterface $container): AuthorizationMiddleware {
-            return new AuthorizationMiddleware(
-                gate: fn (): GateInterface => $container->get(GateInterface::class),
-                guard: fn (): GuardInterface => $container->get(AuthManager::class)->guard(
-                    $container->get(AuthorizationConfig::class)->defaultGuard(),
-                ),
-            );
-        },
     ],
     'arguments' => [
+        // Lazy: each value is itself a closure, so the Gate and guard are built only when a route with
+        // #[Can] is matched. Authentication is checked against the same guard the Gate authorizes with.
+        AuthorizationMiddleware::class => [
+            'gate' => fn (ContainerInterface $container): Closure => fn (): GateInterface => $container->get(
+                GateInterface::class,
+            ),
+            'guard' => fn (ContainerInterface $container): Closure => fn (): GuardInterface => $container
+                ->get(AuthManager::class)
+                ->guard($container->get(AuthorizationConfig::class)->defaultGuard()),
+        ],
         Gate::class => [
             'guard' => fn (ContainerInterface $container): GuardInterface => $container->get(
                 AuthManager::class,

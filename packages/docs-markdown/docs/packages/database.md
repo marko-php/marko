@@ -165,6 +165,10 @@ public string $placeholder;
 | `new Expression("lower('ABC')")` | `DEFAULT lower('ABC')` | `DEFAULT (lower('ABC'))` |
 | `new Literal('todo()')` | `DEFAULT 'todo()'` | `DEFAULT 'todo()'` |
 
+An unset property whose column has a default is left out of the `INSERT` by `save()`, `insertBatch()` and `upsert()`, so the database fills it. The value is not read back: the property stays unset until the entity is loaded again. An unset property without a column default throws an `EntityException` naming the entity and the property. In a batch, set the property on every entity or on none.
+
+An unset `#[Encrypted]` property always throws an `EntityException`, also when its column has a default. The database would store the default as plain text, and the next load could not decrypt it.
+
 The SQL is not checked against the database: a function the database doesn't have (`UUID()` on PostgreSQL, `gen_random_uuid()` on MySQL) fails when the migration runs. MySQL needs 8.0.13 or later for any expression default except the `CURRENT_TIMESTAMP` family; the generator adds the parentheses MySQL requires.
 
 A property's initial value becomes the column default too, but an array can't be one. `public array $metadata = [];` gives a JSON column no database default, and PHP applies the array to new entities. An array in `default:` throws an `EntityException`. To give a JSON column a real default, pass an `Expression`: `new Expression('JSON_ARRAY()')` on MySQL or `new Expression("'[]'::jsonb")` on PostgreSQL. A backed enum's initial value is stored as its backing value. For any other default the generators can't write as SQL, such as an enum case in `default:`, they throw a `MigrationException` naming the column. Declare the stored value instead, `#[Column(default: 'draft')]`.
@@ -192,7 +196,9 @@ Without an explicit `type:`, metadata parsing throws `EntityException` — Marko
 
 Primary keys are not limited to integers. Any property marked `#[Column(primaryKey: true)]` serves as the primary key. `find()` and `findOrFail()` accept `int|string`.
 
-> **Every entity must declare exactly one `#[Column(primaryKey: true)]` property.** Marko validates this at metadata-parse time and throws `MissingPrimaryKeyException` if none is found. There is no silent `id` fallback.
+> **Every entity must declare at least one `#[Column(primaryKey: true)]` property, and an entity with a repository exactly one.** An entity with none throws `MissingPrimaryKeyException` when its metadata is parsed. There is no silent `id` fallback.
+
+An entity with two key columns is fine for the schema, for example a pivot table. Building a repository for it throws a `RepositoryException`. Give the table its own auto-increment key and a unique index on the two columns, or read and write it with the query builder.
 
 UUID primary keys work on every driver. A `uuid` column is `UUID` on PostgreSQL and SQLite, and `CHAR(36)` on MySQL. The key comes from one of two places: you set it in PHP, or the database generates it through an [expression default](#column-defaults).
 
@@ -589,6 +595,7 @@ composer require marko/encryption-openssl
 - **Loud setup errors.** `#[Encrypted]` without `marko/encryption` installed, or without an `EncryptorInterface` binding, throws `EntityException` when the entity metadata is parsed --- not on the first save.
 - **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
 - **Bound to its column.** Each value is encrypted with `table.column` as associated data, so ciphertext copied into another encrypted column or table fails to decrypt. Renaming the table or column changes the associated data, so existing values stop decrypting: decrypt them under the old name and re-encrypt them under the new one as part of the rename. Values written before this binding existed carry empty associated data and still decrypt while `encryption.aad_fallback` is `true`; re-save them, then turn the fallback off. See [Binding Ciphertext with Associated Data](/docs/packages/encryption/#binding-ciphertext-with-associated-data).
+- **Always set.** An unset `#[Encrypted]` property throws `EntityException` on save, also when its column has a default. The database would store the default as plain text, and the next load could not decrypt it. See [Column Defaults](#column-defaults).
 - **`NULL` is not encrypted.** A nullable encrypted column reveals whether a value is set.
 - **Decryption failures** (wrong key, a row written before encryption was enabled) throw `EntityException` naming the entity, property and column.
 
@@ -641,7 +648,19 @@ echo $billing?->plan;
 $loaded->email = 'new@b.com';
 $loaded->companion(UserBilling::class)->plan = 'enterprise';
 $userRepo->save($loaded);
+
+// Attach a companion to a loaded entity
+$loaded = $userRepo->find(2);
+$billing = new UserBilling();
+$billing->stripeCustomerId = 'cus_def';
+$billing->plan = null;
+$loaded->attachCompanion($billing);
+$userRepo->save($loaded); // UPDATE writes stripe_customer_id and plan, which is set to NULL
 ```
+
+A companion you attach to a loaded entity writes every property that is set on it, including `null`. To change one property of a companion that is already there, load the entity with all its columns and change that companion, as in the update above.
+
+After a `select()` without the extender's columns, `companion()` is `null` although the row has values. Attach a new companion or a clone, never one that was loaded with another entity: only its changes would be written.
 
 ### Rules
 
@@ -660,6 +679,8 @@ $userRepo->save($loaded);
 ### Rolling-deploy safety
 
 If an extender's columns are not yet present in the database (the deploy that adds the module has shipped but its migration hasn't run yet), hydration silently skips that extender. No exception, no companion attached. Once the migration runs, hydration begins populating the companion automatically.
+
+Attaching a companion before its columns exist is different. Saving the entity fails with the database's error, on insert and on update.
 
 ### Entity discovery cache
 
@@ -769,6 +790,11 @@ PHP throws `UnhandledMatchError` for any other value.
 | `count()`         | `int`                                   |
 
 Use `getEntities()` / `firstEntity()` for typed domain objects. Drop to `get()` / `first()` only for reports or aggregates where building entities adds no value.
+
+When you use `select()` with `getEntities()` or `firstEntity()`, keep in mind how `save()` treats the result:
+
+- An entity loaded without its key can't be saved. `save()` throws a `RepositoryException`, because it can't tell which row the entity is. Include the key column in `select()`. To insert a copy, save a clone with its key set to `null`, and attach clones of the companions, because a clone has none.
+- A property that was not selected is written when it differs from its declared initial value. Setting it to exactly that value is not seen as a change.
 
 #### Available filters
 
@@ -1703,7 +1729,6 @@ for ($i = 1; $i <= 1000; $i++) {
     $post->title = "Post {$i}";
     $post->slug  = "post-{$i}";
     $post->authorId = 1; // an existing user
-    $post->createdAt = new DateTimeImmutable();
     $posts[] = $post;
 }
 
@@ -1740,7 +1765,6 @@ namespace App\Blog\Seed;
 
 use App\Blog\Entity\Post;
 use App\Blog\Repository\PostRepository;
-use DateTimeImmutable;
 use Marko\Database\Seed\Seeder;
 use Marko\Database\Seed\SeederInterface;
 
@@ -1758,7 +1782,6 @@ readonly class PostSeeder implements SeederInterface
         $post->slug = 'hello-world';
         $post->content = 'Welcome to my blog!';
         $post->authorId = 1; // an existing user
-        $post->createdAt = new DateTimeImmutable();
 
         $this->postRepository->save($post);
     }
@@ -1785,7 +1808,6 @@ namespace Tests\Factory;
 use App\Blog\Entity\Post;
 use App\Blog\Entity\PostStatus;
 use App\Blog\Repository\PostRepository;
-use DateTimeImmutable;
 use Marko\Database\Testing\EntityFactory;
 
 /**
@@ -1806,7 +1828,6 @@ class PostFactory extends EntityFactory
         $post->slug = "post-$number";
         $post->status = PostStatus::Draft;
         $post->authorId = 1;
-        $post->createdAt = new DateTimeImmutable();
 
         return $post;
     }

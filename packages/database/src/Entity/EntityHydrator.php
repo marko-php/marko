@@ -17,6 +17,7 @@ use Marko\Database\Entity\Cast\ScalarCast;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Encryption\Exceptions\EncryptionException;
 use ReflectionClass;
+use ReflectionProperty;
 use WeakMap;
 
 /**
@@ -169,6 +170,11 @@ class EntityHydrator
      * An uninitialized primary key is left out of the row, so the caller can
      * let the database generate it or report that it was never set.
      *
+     * Any other property that is not initialized is left out when its column has a default,
+     * so the database fills it. It stays unset after the insert, until the entity is loaded
+     * again. Without a column default, or when the property is #[Encrypted] (the database
+     * would store the default as plain text), it throws.
+     *
      * @return array<string, mixed> Column name => value
      *
      * @throws EntityException
@@ -183,11 +189,20 @@ class EntityHydrator
         foreach ($metadata->properties as $propName => $propMeta) {
             $property = $reflection->getProperty($propName);
 
-            if (
-                $propMeta->isPrimaryKey
-                && !$property->isInitialized($entity)
-            ) {
-                continue;
+            if (!$property->isInitialized($entity)) {
+                if ($propMeta->isPrimaryKey) {
+                    continue;
+                }
+
+                if ($propMeta->encrypted) {
+                    throw EntityException::encryptedPropertyNotSet($metadata->entityClass, $propName);
+                }
+
+                if ($propMeta->default !== null) {
+                    continue;
+                }
+
+                throw EntityException::propertyNotSet($metadata->entityClass, $propName);
             }
 
             $value = $property->getValue($entity);
@@ -321,6 +336,15 @@ class EntityHydrator
     }
 
     /**
+     * Whether the entity has a snapshot, which an empty one also counts as.
+     */
+    public function hasOriginalValues(
+        Entity $entity,
+    ): bool {
+        return isset($this->originalValues[$entity]);
+    }
+
+    /**
      * Check if the entity has any changed properties.
      *
      * @throws EntityException
@@ -334,6 +358,13 @@ class EntityHydrator
 
     /**
      * Get the list of property names that have changed.
+     *
+     * A property in the snapshot is compared with its snapshot value. An initialised property
+     * missing from the snapshot (not selected, a companion column that was NULL, or an entity
+     * with no snapshot at all) has changed unless it still holds exactly the value declared on
+     * the property. Hydration skips the constructor, so an untouched property holds that value.
+     * A primary key missing from the snapshot never counts: it names the row, it is not a
+     * value to write. Uninitialised properties are skipped.
      *
      * @return array<string>
      *
@@ -349,13 +380,17 @@ class EntityHydrator
         $dirty = [];
 
         foreach ($metadata->properties as $propName => $propMeta) {
-            if (!array_key_exists($propName, $originalValues)) {
-                continue;
-            }
-
             $property = $reflection->getProperty($propName);
 
             if (!$property->isInitialized($entity)) {
+                continue;
+            }
+
+            if (!array_key_exists($propName, $originalValues)) {
+                if ($this->changedWithoutSnapshot($property, $propMeta, $entity)) {
+                    $dirty[] = $propName;
+                }
+
                 continue;
             }
 
@@ -377,6 +412,24 @@ class EntityHydrator
         }
 
         return $dirty;
+    }
+
+    /**
+     * Whether an initialised property that is missing from the snapshot holds a value of its own.
+     *
+     * @throws EntityException
+     */
+    private function changedWithoutSnapshot(
+        ReflectionProperty $property,
+        PropertyMetadata $propMeta,
+        Entity $entity,
+    ): bool {
+        if ($propMeta->isPrimaryKey) {
+            return false;
+        }
+
+        return !$property->hasDefaultValue()
+            || !$this->valuesEqual($propMeta, $property->getValue($entity), $property->getDefaultValue());
     }
 
     /**

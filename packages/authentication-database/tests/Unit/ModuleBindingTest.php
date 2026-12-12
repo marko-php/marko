@@ -16,6 +16,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
@@ -83,6 +84,7 @@ it('loads the session user from the primary through the module wiring', function
 
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([
         new ModuleManifest(name: 'marko/authentication', version: '1.0.0'),
         new ModuleManifest(name: 'marko/authentication-database', version: '1.0.0'),

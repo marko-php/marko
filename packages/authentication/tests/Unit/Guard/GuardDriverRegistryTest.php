@@ -11,6 +11,7 @@ use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Tests\Fixtures\BoundProviderResolver;
 use Marko\Authentication\Token\RememberTokenManager;
+use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
@@ -41,6 +42,7 @@ function managerWithDrivers(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: $guardDriverRegistry,
     );
 }

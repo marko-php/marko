@@ -8,6 +8,7 @@ use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Authentication\Tests\Fixtures\BoundProviderResolver;
 use Marko\Authentication\Tests\Fixtures\StatelessFakeGuard;
 use Marko\Authentication\Token\RememberTokenManager;
+use Marko\Core\Container\Container;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Testing\Fake\FakeAuthenticatable;
@@ -45,6 +46,7 @@ function createGuestAuthManagerWithUser(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -147,6 +149,7 @@ test('it supports specifying guard via parameter', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 

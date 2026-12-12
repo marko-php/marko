@@ -49,6 +49,7 @@ function createAuthManagerWithUser(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 
@@ -271,6 +272,7 @@ test('it supports specifying guard via parameter', function (): void {
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
     );
 

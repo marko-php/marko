@@ -41,7 +41,6 @@ use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Session\Contracts\SessionInterface;
-use Psr\Clock\ClockInterface;
 use Time\Duration;
 
 // Whether a module is installed, for defaults a sibling package replaces when present.
@@ -65,11 +64,7 @@ return [
                 return $container->get(HashManagerPasswordHasher::class);
             }
 
-            $config = $container->get(AuthConfig::class);
-
-            return new BcryptPasswordHasher(
-                cost: $config->bcryptCost(),
-            );
+            return $container->get(BcryptPasswordHasher::class);
         },
         // The guard and QueuedCookiesMiddleware must share one jar so queued cookies reach the response.
         CookieJarInterface::class => function (ContainerInterface $container): CookieJarInterface {
@@ -101,27 +96,38 @@ return [
         // login is attempted, so guards that never call attempt() keep working. The
         // client identity comes from marko/ratelimiter when it is installed.
         LoginThrottleInterface::class => function (ContainerInterface $container): LoginThrottleInterface {
-            $config = $container->get(AuthConfig::class);
-
-            if (!$config->throttleEnabled()) {
+            if (!$container->get(AuthConfig::class)->throttleEnabled()) {
                 return new NullLoginThrottle();
             }
 
-            return new LoginThrottle(
-                cache: $container->has(CacheInterface::class) ? $container->get(CacheInterface::class) : null,
-                clock: $container->get(ClockInterface::class),
-                currentRequest: $container->get(CurrentRequest::class),
-                maxAttempts: $config->throttleMaxAttempts(),
-                decay: $config->throttleDecay(),
-                lockout: $config->throttleLockout(),
-                maxLockout: $config->throttleMaxLockout(),
-                rateLimitKeyResolver: $container->has(RateLimitKeyResolverInterface::class)
-                    ? $container->get(RateLimitKeyResolverInterface::class)
-                    : null,
-            );
+            return $container->get(LoginThrottle::class);
         },
     ],
     'arguments' => [
+        BcryptPasswordHasher::class => [
+            'cost' => fn (ContainerInterface $container): int => $container->get(AuthConfig::class)->bcryptCost(),
+        ],
+        LoginThrottle::class => [
+            'cache' => fn (ContainerInterface $container): ?CacheInterface => $container->has(CacheInterface::class)
+                ? $container->get(CacheInterface::class)
+                : null,
+            'maxAttempts' => fn (ContainerInterface $container): int => $container
+                ->get(AuthConfig::class)
+                ->throttleMaxAttempts(),
+            'decay' => fn (ContainerInterface $container): Duration => $container
+                ->get(AuthConfig::class)
+                ->throttleDecay(),
+            'lockout' => fn (ContainerInterface $container): Duration => $container
+                ->get(AuthConfig::class)
+                ->throttleLockout(),
+            'maxLockout' => fn (ContainerInterface $container): Duration => $container
+                ->get(AuthConfig::class)
+                ->throttleMaxLockout(),
+            'rateLimitKeyResolver' => fn (ContainerInterface $container): ?RateLimitKeyResolverInterface => $container
+                ->has(RateLimitKeyResolverInterface::class)
+                ? $container->get(RateLimitKeyResolverInterface::class)
+                : null,
+        ],
         // Per-device remember-me tokens are used when a module (e.g. marko/admin-auth) binds
         // RememberTokenStorageInterface; without one, session guards fall back to the user
         // provider's single remember_token column. The session is optional because only session

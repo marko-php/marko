@@ -738,6 +738,7 @@ describe('admin guard resolution through AuthManager', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: $container,
         );
 
         $this->middleware = new AdminAuthMiddleware(

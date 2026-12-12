@@ -131,6 +131,7 @@ class ResetSessionsWorld
             eventDispatcher: $this->events,
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager($this->clock),
+            objectFactory: $this->container,
             guardDriverRegistry: $guardDriverRegistry,
             rememberTokenStorage: $this->rememberTokens,
             userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),

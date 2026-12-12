@@ -10,6 +10,7 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
 use Marko\Authorization\Exceptions\AuthorizationConfigurationException;
+use Marko\Authorization\Middleware\AuthorizationMiddleware;
 use Marko\Core\Application;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeGuard;
@@ -74,7 +75,9 @@ class CanBootUser implements AuthorizableInterface
  * `defaultGuard` sets authentication.default.guard, overriding the guard the
  * other options pick, for example to a name missing from authentication.guards.
  *
- * @param array{can?: bool, excluded?: bool, token?: bool, customDriver?: bool, defaultGuard?: string} $options
+ * `preference` adds app/shop's AuditedAuthorizationMiddleware, a #[Preference] replacing AuthorizationMiddleware.
+ *
+ * @param array{can?: bool, excluded?: bool, token?: bool, customDriver?: bool, defaultGuard?: string, preference?: bool} $options
  * @return array{base: string, namespace: string}
  */
 function canBootProject(
@@ -191,6 +194,22 @@ function canBootProject(
                 $exclusion
                 public function dashboard(): Response { return new Response('admin'); }
             }
+            PHP);
+    }
+
+    if ($options['preference'] ?? false) {
+        file_put_contents("$src/AuditedAuthorizationMiddleware.php", <<<PHP
+            <?php
+
+            declare(strict_types=1);
+
+            namespace $namespace;
+
+            use Marko\\Authorization\\Middleware\\AuthorizationMiddleware;
+            use Marko\\Core\\Attributes\\Preference;
+
+            #[Preference(replaces: AuthorizationMiddleware::class)]
+            class AuditedAuthorizationMiddleware extends AuthorizationMiddleware {}
             PHP);
     }
 
@@ -437,5 +456,41 @@ describe('#[Can] boot validation', function (): void {
 
         expect($response->statusCode())->toBe(200)
             ->and($response->body())->toBe('admin');
+    });
+
+    it('uses the Preference of AuthorizationMiddleware on a route with Can', function (): void {
+        $project = $this->projects[] = canBootProject(['can' => true, 'preference' => true]);
+
+        $app = canBootApplication($project['base']);
+        $app->initialize();
+
+        $middleware = $app->container->get(AuthorizationMiddleware::class);
+
+        // The middleware and the Gate each keep the guard they got first, so useGuard() comes before the Gate.
+        $guard = new FakeGuard(name: 'session');
+        $guard->setUser(new CanBootUser());
+        $app->container->get(AuthManager::class)->useGuard('session', $guard);
+        $app->container->get(GateInterface::class)->define(
+            'admin.access',
+            fn (?AuthorizableInterface $user): bool => $user !== null,
+        );
+
+        $response = $app->router->handle(canBootRequest('/admin'));
+
+        expect($middleware)->toBeInstanceOf($project['namespace'] . '\\AuditedAuthorizationMiddleware')
+            ->and($app->container->get(AuthorizationMiddleware::class))->toBe($middleware)
+            ->and($response->statusCode())->toBe(200)
+            ->and($response->body())->toBe('admin');
+    });
+
+    it('does not build the guard for a route without Can', function (): void {
+        $project = $this->projects[] = canBootProject();
+
+        $app = canBootApplication($project['base']);
+        $app->initialize();
+
+        expect($app->router->handle(canBootRequest('/'))->body())->toBe('home')
+            ->and($app->container->resolvedInstances(AuthManager::class))->toBeEmpty()
+            ->and($app->container->resolvedInstances(GateInterface::class))->toBeEmpty();
     });
 });

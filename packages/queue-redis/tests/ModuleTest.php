@@ -33,7 +33,7 @@ describe('queue-redis module', function (): void {
         $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
         $container->instance(ClockInterface::class, new FakeClock());
         $container->instance(LoggerInterface::class, new FakeLogger());
-        $container->instance(RedisConnectionFactoryInterface::class, new RedisConnectionFactory($config));
+        $container->instance(RedisConnectionFactoryInterface::class, new RedisConnectionFactory($config, $container));
 
         foreach (['queue', 'queue-redis'] as $package) {
             $module = require dirname(__DIR__, 2) . "/$package/module.php";

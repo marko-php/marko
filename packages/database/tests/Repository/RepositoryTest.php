@@ -2224,39 +2224,40 @@ describe('companion insert and update', function (): void {
             ->and($sqlLog[0]['sql'])->not->toContain('website');
     });
 
-    it('skips a companion update entirely when the companion was never hydrated (rolling deploy)', function (): void {
+    it('writes the columns of a companion attached to a saved entity in the same UPDATE', function (): void {
         $sqlLog = [];
         $connection = createAccountSpyConnection($sqlLog);
         $metadataFactory = new EntityMetadataFactory();
         $hydrator = new EntityHydrator($metadataFactory);
         $repository = new AccountRepository($connection, $metadataFactory, $hydrator);
 
-        // Simulate a hydrated account with no companion (rolling deploy: extension
-        // columns not yet in the row)
+        // A loaded account without a companion (the extension columns were not in the row)
         $account = new RepositoryTestAccount();
         $account->username = 'ivan';
         $hydrator->registerOriginalValues($account, $metadataFactory->parse(RepositoryTestAccount::class));
-        // Manually set id so it's treated as existing (non-new)
         $reflection = new ReflectionClass($account);
         $reflection->getProperty('id')->setValue($account, 5);
 
         $sqlLog = [];
 
-        // Attach a never-hydrated companion (no originalValues)
         $profile = new RepositoryTestAccountProfile();
         $profile->bio = 'Bio';
         $profile->website = 'https://ivan.io';
         $account->attachCompanion($profile);
 
-        // Change only parent
         $account->username = 'ivan-updated';
         $repository->save($account);
+        $afterFirstSave = $sqlLog;
 
-        // Should only update the parent field; companion has no originalValues → skipped
-        expect($sqlLog)->toHaveCount(1)
-            ->and($sqlLog[0]['sql'])->toContain('UPDATE "accounts"')
-            ->and($sqlLog[0]['sql'])->toContain('username')
-            ->and($sqlLog[0]['sql'])->not->toContain('bio');
+        $sqlLog = [];
+        $repository->save($account);
+
+        expect($afterFirstSave)->toHaveCount(1)
+            ->and($afterFirstSave[0]['sql'])->toContain('UPDATE "accounts"')
+            ->and($afterFirstSave[0]['sql'])->toContain('username')
+            ->and($afterFirstSave[0]['sql'])->toContain('bio')
+            ->and($afterFirstSave[0]['sql'])->toContain('website')
+            ->and($sqlLog)->toBeEmpty();
     });
 
     it('preserves WHERE clause using parent primary key when companions are present', function (): void {

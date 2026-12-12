@@ -112,6 +112,23 @@ class RepositoryException extends MarkoException
     }
 
     /**
+     * @param class-string $entityClass
+     * @param list<string> $properties The properties marked as primary key
+     */
+    public static function multiplePrimaryKeys(
+        string $entityClass,
+        array $properties,
+    ): self {
+        $names = implode(', ', $properties);
+
+        return new self(
+            message: "Entity '$entityClass' has more than one primary key column ($names), and a repository needs exactly one",
+            context: "Constructing a Repository whose ENTITY_CLASS is '$entityClass'",
+            suggestion: 'Give the table its own auto-increment key and a unique index on these columns, or read and write it with the query builder',
+        );
+    }
+
+    /**
      * @param class-string $entityClass The entity that was expected to declare the relationship
      * @param list<string> $availableRelationships The relationship names the entity does declare
      * @param string $call The call that named it, e.g. "with('comments') on repository 'App\PostRepository'"
@@ -174,6 +191,20 @@ class RepositoryException extends MarkoException
             message: "Primary key '$property' of entity '$entityClass' is not set",
             context: "Inserting a new '$entityClass'",
             suggestion: "Set '$property' before saving, or let the database generate it: give the column a default and mark it generated, e.g. #[Column(primaryKey: true, type: 'uuid', default: 'gen_random_uuid()', generated: true)]",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function persistedWithoutPrimaryKey(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Entity '$entityClass' was loaded or saved before, but its primary key '$property' is not set",
+            context: "Saving an existing '$entityClass'",
+            suggestion: "Include the key column in select() when the entity will be saved. To insert a copy, save a clone with '$property' set to null, and attach clones of its companions, because a clone has none",
         );
     }
 

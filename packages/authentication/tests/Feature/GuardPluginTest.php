@@ -8,6 +8,8 @@ use Marko\Authentication\Contracts\ChallengeableGuardInterface;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Core\Application;
 use Marko\Core\Plugin\PluginInterceptedInterface;
+use Marko\Session\Contracts\SessionInterface;
+use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeUserProvider;
 
 /**
@@ -144,14 +146,16 @@ describe('A plugin on GuardInterface', function (): void {
 
     it('runs a plugin on GuardInterface', function (): void {
         $this->base = guardPluginProject();
-        $guard = Application::boot($this->base)->container->get(GuardInterface::class);
-        $provider = new FakeUserProvider();
+        $container = Application::boot($this->base)->container;
+        $container->get(SessionInterface::class)->start();
+        $guard = $container->get(GuardInterface::class);
+        $user = new FakeAuthenticatable(id: 7);
 
-        $guard->provider = $provider;
+        $guard->provider = new FakeUserProvider([7 => $user]);
 
         expect($guard)->toBeInstanceOf(PluginInterceptedInterface::class)
             ->and($guard->getName())->toBe('session+plugin')
-            ->and($guard->getPluginTarget()->provider)->toBe($provider);
+            ->and($guard->loginById(7))->toBe($user);
     });
 
     it('keeps the other interfaces of a plugged guard', function (): void {
