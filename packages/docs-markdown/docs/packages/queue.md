@@ -148,7 +148,7 @@ The backoff is how many seconds the worker waits before a failed job runs again.
 |-------|---------|
 | `int` | A fixed delay for every retry, e.g. `30` |
 | `list<int>` | The delay per attempt: the first entry after attempt 1 fails, the second after attempt 2, and so on. The last value repeats once the list runs out |
-| `null` | Fall through: a job with `null` uses `queue.backoff`, and `queue.backoff => null` uses `2^attempts * 10` seconds (20, 40, 80, ...). The curve stops growing after 24 attempts (2^24 * 10 seconds, about 5.3 years) |
+| `null` | Fall through: a job with `null` uses `queue.backoff`, and `queue.backoff => null` uses `2^attempts * 10` seconds (20, 40, 80, ...). The built-in curve is capped at 24 hours (86400 seconds): attempt 13 waits 81920 seconds, and attempt 14 and above wait 24 hours. Values you set yourself are not capped |
 
 ```php
 use Marko\Queue\Job;
@@ -925,7 +925,7 @@ return [
     'queues'       => [],           // per-queue settings, e.g. ['engine' => ['retry_after' => 3900]]
     'timeout'      => 60,           // seconds one job may run under queue:work; 0 = off
     'max_attempts' => 3,
-    'backoff'      => null,         // int, list<int>, or null for 2^attempts * 10 seconds
+    'backoff'      => null,         // int, list<int>, or null for 2^attempts * 10 seconds, capped at 24 hours
     'restart_signal_driver' => 'file', // QUEUE_RESTART_SIGNAL_DRIVER; 'file' or 'cache'
     'restart_signal' => 'storage/queue/restart', // QUEUE_RESTART_SIGNAL; the file the file driver writes to
 ];
@@ -940,7 +940,7 @@ return [
 | `queues` | `[]` | Per-queue settings, keyed by queue name. A queue's `retry_after` replaces the global `retry_after` for that queue only; it must be a positive integer. See [Per-Queue Retry After](#per-queue-retry-after) |
 | `timeout` | `60` | Seconds one job may run under `queue:work` before it is failed and the worker exits; `0` turns it off. Must be below the `retry_after` of every queue the worker pops from, and needs `ext-pcntl`. Overridden by `--timeout`. See [Worker Limits and Shutdown](#worker-limits-and-shutdown) |
 | `max_attempts` | `3` | How many times a job is attempted before it is moved to the failed-job store. A job's own `maxAttempts`, when set, takes precedence |
-| `backoff` | `null` | Seconds to wait before retrying a failed job that sets no `backoff` of its own: an `int` (fixed), a `list<int>` (per attempt; the last value repeats), or `null` for `2^attempts * 10` seconds. See [Retry Backoff](#retry-backoff) |
+| `backoff` | `null` | Seconds to wait before retrying a failed job that sets no `backoff` of its own: an `int` (fixed), a `list<int>` (per attempt; the last value repeats), or `null` for `2^attempts * 10` seconds, capped at 24 hours (your own values are not capped). See [Retry Backoff](#retry-backoff) |
 | `restart_signal_driver` | `file` | Where `queue:restart` stores its token: `file` (`FileRestartSignal`, the `restart_signal` file) or `cache` (`CacheRestartSignal`, needs `marko/cache`). Set with `QUEUE_RESTART_SIGNAL_DRIVER`. Any other value throws. See [Workers on several hosts](#workers-on-several-hosts) |
 | `restart_signal` | `storage/queue/restart` | File the `file` restart signal driver writes its token to, relative to the project root (an absolute path is used as given). Set with `QUEUE_RESTART_SIGNAL`. Every worker that should restart must see the same file. See [Restarting Workers After a Deploy](#restarting-workers-after-a-deploy) |
 

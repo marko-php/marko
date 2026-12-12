@@ -23,7 +23,7 @@ return [
     // Seconds to wait before retrying a failed job, used when the job sets no $backoff.
     // - int: fixed delay for every retry, e.g. 30
     // - list<int>: delay per attempt, e.g. [10, 60, 300]; the last value repeats
-    // - null: exponential curve of 2^attempts * 10 seconds (20, 40, 80, ...)
+    // - null: exponential curve of 2^attempts * 10 seconds (20, 40, 80, ...), stopping at 24 hours
     'backoff' => null,
 
     // Where queue:restart stores the token every queue:work watches: 'file' or 'cache'.

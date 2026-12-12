@@ -124,6 +124,27 @@ describe('RetryPolicy', function (): void {
         expect($backoffs)->toEqual(array_map(Duration::fromSeconds(...), [20, 40, 80, 640]));
     });
 
+    it('caps the built-in backoff at 24 hours', function (int $attempts, int $seconds): void {
+        $job = new RetryPolicyTestJob();
+        new ReflectionProperty(Job::class, 'attempts')->setValue($job, $attempts);
+
+        expect(createRetryPolicy()->backoffFor($job))->toEqual(Duration::fromSeconds($seconds));
+    })->with([
+        'attempt 13 stays under the cap' => [13, 81920],
+        'attempt 14 reaches the cap' => [14, 86400],
+        'attempt 25' => [25, 86400],
+        'PHP_INT_MAX attempts' => [PHP_INT_MAX, 86400],
+    ]);
+
+    it('does not cap a configured backoff above 24 hours', function (): void {
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: [172800]), 1);
+
+        expect(createRetryPolicy(values: ['queue.backoff' => 259200])->backoffFor(
+            attemptRetryPolicyJob(new RetryPolicyTestJob(), 1),
+        ))->toEqual(Duration::fromSeconds(259200))
+            ->and(createRetryPolicy()->backoffFor($job))->toEqual(Duration::fromSeconds(172800));
+    });
+
     it('stops growing the exponential backoff instead of overflowing for a job with many attempts', function (): void {
         $policy = createRetryPolicy();
         $backoffs = array_map(
@@ -133,7 +154,7 @@ describe('RetryPolicy', function (): void {
             [24, 25, 64, 5000],
         );
 
-        expect($backoffs)->toEqual(array_fill(0, 4, Duration::fromSeconds(2 ** 24 * 10)));
+        expect($backoffs)->toEqual(array_fill(0, 4, Duration::fromSeconds(86400)));
     });
 
     it(
