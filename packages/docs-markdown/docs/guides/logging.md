@@ -236,7 +236,7 @@ use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\SizeRotation;
 
 #[Preference(replaces: DailyRotation::class)]
-class LargeFileRotation extends SizeRotation
+readonly class LargeFileRotation extends SizeRotation
 {
     public function __construct()
     {

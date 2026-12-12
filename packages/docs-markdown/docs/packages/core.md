@@ -104,13 +104,29 @@ Create a directory in `app/` with a `composer.json`:
 ```
 app/
   mymodule/
-    composer.json    # Required: name, autoload
+    composer.json    # Required: name, autoload, and extra.marko.module set to true
     module.php       # Optional: enabled, sequence, bindings, arguments, singletons, boot, shutdown, globalMiddleware, discovery
     src/
       MyService.php
 ```
 
-Modules are discovered automatically. Use `module.php` for bindings:
+```json title="app/mymodule/composer.json"
+{
+    "name": "app/mymodule",
+    "autoload": {
+        "psr-4": {
+            "App\\MyModule\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
+
+Modules are discovered automatically. A directory is a module only when its `composer.json` sets `extra.marko.module` to `true`. Use `module.php` for bindings:
 
 ```php title="module.php"
 return [
@@ -318,7 +334,7 @@ foreach ($container->resolvedInstances(ResettableInterface::class) as $resettabl
 
 `resolvedInstances()` is declared on `ContainerInterface` and implemented by `Container`.
 
-Current implementors: `Session` ([marko/session](/docs/packages/session/)), `SessionGuard` ([marko/authentication](/docs/packages/authentication/)), and `ReadWriteConnection` ([marko/database-readwrite](/docs/packages/database-readwrite/)).
+Implementors include `Session` ([marko/session](/docs/packages/session/)), `SessionGuard` and `AuthManager` ([marko/authentication](/docs/packages/authentication/)), `CsrfTokenManager` ([marko/security](/docs/packages/security/)), and `ReadWriteConnection` ([marko/database-readwrite](/docs/packages/database-readwrite/)) and the other database connections.
 
 ### Registering Console Commands
 
@@ -543,7 +559,7 @@ composer install --no-dev --optimize-autoloader
 marko discovery:cache
 ```
 
-With [`marko/config`](/docs/packages/config/#config-caching) installed, this also compiles your config, so a cached boot reads no config files. Config values, including those read from environment variables through `Env`, are fixed when the cache is built: change an environment variable and boot throws `DiscoveryCacheException` naming it until you run `discovery:cache` again. That includes the variables behind `config/discovery.php` (`MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED`, `DISCOVERY_CACHE_PATH`), so a changed `APP_ENV` fails loudly instead of leaving `discovery.environment` stale. `.env` is still loaded on every boot, because the boot gate reads `APP_ENV` and `DISCOVERY_CACHE_ENABLED` from it before the cache is loaded.
+With [`marko/config`](/docs/packages/config/#config-caching) installed, this also compiles your config, so a cached boot reads no config files. Config values, including those read from environment variables through `Env`, are fixed when the cache is built: change an environment variable and the first config read throws a `DiscoveryCacheException` naming it until you run `discovery:cache` again. That includes the variables behind `config/discovery.php` (`MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED`, `DISCOVERY_CACHE_PATH`), so a changed `APP_ENV` fails loudly instead of leaving `discovery.environment` stale. `.env` is still loaded on every boot, because the boot gate reads `APP_ENV` and `DISCOVERY_CACHE_ENABLED` from it before the cache is loaded.
 
 The cache file holds resolved config, including secrets, so `discovery:cache` writes it with mode `0600` (readable and writable by its owner only).
 
@@ -614,7 +630,7 @@ return [
 ];
 ```
 
-The core-owned `config/discovery.php` is shipped with `marko/core` and mirrors the boot gate by delegating to `DiscoveryEnvironment`, the single parser for these variables. `enabled` follows `DISCOVERY_CACHE_ENABLED` with the strict values above, `environment` follows `MARKO_ENV` then `APP_ENV` (lowercased, default `production`), and `cache_path` follows `DISCOVERY_CACHE_PATH`. An invalid `DISCOVERY_CACHE_ENABLED` value fails here the same way it fails at boot. The boot gate reads `DiscoveryEnvironment` directly and does not depend on `marko/config`. `DiscoveryEnvironment` reads through [`EnvironmentVariables`](#environmentvariables), so when `discovery:cache` compiles your config, the variables it read are recorded with the rest and changing one afterwards fails the next cached boot, naming the variable (never its value).
+The core-owned `config/discovery.php` is shipped with `marko/core` and mirrors the boot gate by delegating to `DiscoveryEnvironment`, the single parser for these variables. `enabled` follows `DISCOVERY_CACHE_ENABLED` with the strict values above, `environment` follows `MARKO_ENV` then `APP_ENV` (lowercased, default `production`), and `cache_path` follows `DISCOVERY_CACHE_PATH`. An invalid `DISCOVERY_CACHE_ENABLED` value fails here the same way it fails at boot. The boot gate reads `DiscoveryEnvironment` directly and does not depend on `marko/config`. `DiscoveryEnvironment` reads through [`EnvironmentVariables`](#environmentvariables), so when `discovery:cache` compiles your config, the variables it read are recorded with the rest and changing one afterwards makes the next config read on a cached boot fail, naming the variable (never its value).
 
 #### Not the same as the code index
 
@@ -705,6 +721,8 @@ use Marko\Core\Support\StreamContext;
 
 unlink($tempPath, StreamContext::silent());
 ```
+
+`scandir()` is an exception: with `silent()` it still raises a plain warning of its own when the directory can't be opened, so use `throwing()` for it.
 
 Always create a fresh context for each call. Some failures that happen after the file is open, such as a full disk, return `false` without throwing, so keep the `=== false` check after the call and use `StreamContext::lastReason()` for the message. Read `lastReason()` before the next `throwing()` or `silent()` call, because both clear the stored errors.
 
@@ -849,12 +867,13 @@ interface ContainerInterface extends PsrContainerInterface
         object $instance,
     ): void;
     public function call(Closure $callable): mixed;
+    public function resolvedInstances(?string $interface = null): array;
 }
 ```
 
 `has()` returns `true` for existing classes, interface bindings and instances registered with `instance()`, so it works for an interface that only has a pre-built instance and no binding.
 
-The concrete `Container` class additionally provides `resolvedInstances(?string $interface = null): array` --- not part of `ContainerInterface`. It returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
+`resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
 ### Console
 
@@ -940,7 +959,7 @@ class EnvironmentVariables
 }
 ```
 
-The single raw reader for environment variables: `read()` returns the `$_ENV` value (when scalar), then the `getenv()` value, or `null` when the variable is unset. `AppEnvironment` and `DiscoveryEnvironment` read through it, and [`Env`](/docs/packages/config/#environment-variables) reports its reads with `record()`. Between `startRecording()` and `stopRecording()` every name read is recorded; `stopRecording()` returns them once each, in first-read order. Starting twice, or stopping without starting, throws `EnvironmentException`. `valueHashes()` returns a hash of each variable's current value keyed by name (an empty value hashes differently from an unset one) and is not recorded. The [config cache](/docs/packages/config/#config-caching) uses these to detect environment changes on a cached boot. The methods are static because the readers are created inside config files, before the container exists.
+The single raw reader for environment variables: `read()` returns the `$_ENV` value (when scalar), then the `getenv()` value, or `null` when the variable is unset or its name starts with `HTTP_` (a request header can set such a name). `AppEnvironment` and `DiscoveryEnvironment` read through it, and [`Env`](/docs/packages/config/#environment-variables) reports its reads with `record()`. Between `startRecording()` and `stopRecording()` every name read is recorded; `stopRecording()` returns them once each, in first-read order. Starting twice, or stopping without starting, throws `EnvironmentException`. `valueHashes()` returns a hash of each variable's current value keyed by name (an empty value hashes differently from an unset one) and is not recorded. The [config cache](/docs/packages/config/#config-caching) uses these to detect environment changes on a cached boot. The methods are static because the readers are created inside config files, before the container exists.
 
 ### Contracts
 
@@ -1001,6 +1020,8 @@ class MarkoException extends Exception
         string $message,
         string $context = '',
         string $suggestion = '',
+        int $code = 0,
+        ?Throwable $previous = null,
     );
 
     public function getContext(): string;
@@ -1062,16 +1083,18 @@ Named constructors:
 
 | Method | When thrown |
 |---|---|
+| `DiscoveryCacheException::invalidEnabledValue($value)` | `DISCOVERY_CACHE_ENABLED` holds something other than an accepted boolean |
+| `DiscoveryCacheException::untrusted($path, $reason)` | The cache file or its directory is world-writable or owned by another user (see [Cache file security](#cache-file-security)) |
 | `DiscoveryCacheException::unreadable($path)` | Cache file exists but cannot be read |
 | `DiscoveryCacheException::malformed($path, $reason)` | Cache file structure is invalid or missing required keys |
 | `DiscoveryCacheException::versionMismatch($path, $found, $expected)` | Cache was compiled by a different core version |
-| `DiscoveryCacheException::stale($path, $reason)` | Installed packages, module directories or a module's `module.php` changed since the cache was compiled |
+| `DiscoveryCacheException::stale($path, $reason)` | Installed packages, module directories, root `config/*.php` files or a module's `module.php` changed since the cache was compiled |
 | `DiscoveryCacheException::missingSection($path, $key)` | A cached boot asked for a contributor section the cache does not hold |
 | `DiscoveryCacheException::malformedSection($key, $reason)` | A contributor section has the wrong shape when hydrated |
 | `DiscoveryCacheException::invalidContributor($module, $class, $reason)` | A `discovery` entry in `module.php` is not an existing `DiscoveryCacheContributorInterface` (thrown by `discovery:cache`) |
 | `DiscoveryCacheException::duplicateContributorKey($key, $first, $second)` | Two contributors use the same `key()` (thrown by `discovery:cache`) |
 | `DiscoveryCacheException::unexportableSection($key, $class, $reason)` | A contributor returned objects or closures (thrown by `discovery:cache`) |
-| `DiscoveryCacheException::notWritable($path, $reason)` | Cache directory or file is not writable (thrown by `discovery:cache`); the context carries the operating system's reason, such as `Permission denied` |
+| `DiscoveryCacheException::notWritable($path, $reason)` | Cache directory or file is not writable (thrown by `discovery:cache` and `discovery:clear`); the context carries the operating system's reason, such as `Permission denied` |
 
 Fix for a bad cache file: `marko discovery:cache` (or `marko discovery:clear` to fall back to live discovery). Both commands boot without the cache, so they work while it is broken.
 

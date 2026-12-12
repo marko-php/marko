@@ -87,13 +87,17 @@ $dispatcher->assertNotDispatched(OrderShipped::class);
 ### FakeMailer
 
 ```php
+use Marko\Mail\Message;
 use Marko\Testing\Fake\FakeMailer;
 
 $mailer = new FakeMailer();
 $mailer->send($message);
 
-$mailer->assertSent(WelcomeEmail::class);
-$mailer->assertSentCount(WelcomeEmail::class, 1);
+$mailer->assertSent();
+$mailer->assertSent(fn (Message $m) => $m->subject === 'Welcome');
+$mailer->assertSentCount(1);
+
+$mailer->clear();
 $mailer->assertNothingSent();
 ```
 
@@ -106,8 +110,10 @@ $queue = new FakeQueue();
 $queue->push(new ProcessOrder($order));
 
 $queue->assertPushed(ProcessOrder::class);
-$queue->assertPushedCount(ProcessOrder::class, 1);
+$queue->assertPushedCount(1);
 $queue->assertNotPushed(SendInvoice::class);
+
+$queue->clear();
 $queue->assertNothingPushed();
 ```
 
@@ -117,10 +123,11 @@ $queue->assertNothingPushed();
 use Marko\Testing\Fake\FakeSession;
 
 $session = new FakeSession();
-$session->put('user_id', 42);
+$session->start();
+$session->set('user_id', 42);
 
 $value = $session->get('user_id'); // 42
-$session->forget('user_id');
+$session->remove('user_id');
 ```
 
 ### FakeCookieJar
@@ -144,6 +151,8 @@ $logger->info('User logged in');
 $logger->error('Something failed');
 
 $logger->assertLogged('User logged in');
+
+$logger->clear();
 $logger->assertNothingLogged();
 ```
 
@@ -178,7 +187,7 @@ use Marko\Testing\Fake\FakeUserProvider;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 $user = new FakeAuthenticatable(id: 1);
-$provider = new FakeUserProvider($user);
+$provider = new FakeUserProvider([1 => $user]);
 
 $found = $provider->retrieveById(1); // returns $user
 ```
@@ -263,38 +272,38 @@ KnownDriversValidator::assertSkeletonSuggestContainsAll(
 
 ### FakeEventDispatcher
 
-- `dispatch($event): void` — Record a dispatched event
-- `dispatched(string $class): array` — Return all dispatched events of a class
-- `assertDispatched(string $class): void` — Assert an event was dispatched
-- `assertNotDispatched(string $class): void` — Assert an event was not dispatched
-- `assertDispatchedCount(string $class, int $count): void` — Assert exact dispatch count
+- `dispatch(Event $event): void` — Record a dispatched event
+- `dispatched(string $eventClass): array` — Return all dispatched events of a class
+- `assertDispatched(string $eventClass): void` — Assert an event was dispatched
+- `assertNotDispatched(string $eventClass): void` — Assert an event was not dispatched
+- `assertDispatchedCount(string $eventClass, int $expected): void` — Assert exact dispatch count
 
 ### FakeMailer
 
-- `send($message): void` — Record a sent message
-- `assertSent(string $class): void` — Assert a message was sent
+- `send(Message $message): bool` — Record a sent message
+- `assertSent(?callable $callback = null): void` — Assert a message was sent, optionally one matching the callback
 - `assertNothingSent(): void` — Assert no messages were sent
-- `assertSentCount(string $class, int $count): void` — Assert exact sent count
+- `assertSentCount(int $expected): void` — Assert exact sent count
 
 ### FakeQueue
 
-- `push($job): PushResult` — Record a pushed job and return a pushed `PushResult` with its ID
-- `assertPushed(string $class): void` — Assert a job was pushed
-- `assertNotPushed(string $class): void` — Assert a job was not pushed
-- `assertPushedCount(string $class, int $count): void` — Assert exact pushed count
+- `push(JobInterface $job, ?string $queue = null): PushResult` — Record a pushed job and return a pushed `PushResult` with its ID
+- `assertPushed(string $jobClass, ?callable $callback = null): void` — Assert a job was pushed
+- `assertNotPushed(string $jobClass): void` — Assert a job was not pushed
+- `assertPushedCount(int $expected): void` — Assert exact pushed count
 - `assertNothingPushed(): void` — Assert no jobs were pushed
 
 ### FakeLogger
 
-- `info(string $message): void`, `error()`, `warning()`, etc. — Record log entries
-- `assertLogged(string $message): void` — Assert a message was logged
+- `info(string $message, array $context = []): void`, `error()`, `warning()`, etc. — Record log entries
+- `assertLogged(string $message, ?LogLevel $level = null): void` — Assert a message was logged
 - `assertNothingLogged(): void` — Assert nothing was logged
 
 ### FakeGuard
 
 - `new FakeGuard(string $name, bool $attemptResult)` — Create guard; `$attemptResult` controls what `attempt()` returns
 - `setUser(?AuthenticatableInterface $user): void` — Set the current authenticated user
-- `attempt(array $credentials): bool` — Record credentials attempt and return configured result
+- `attempt(array $credentials, bool $remember = false): bool` — Record credentials attempt and return configured result
 - `login(AuthenticatableInterface $user): void` — Log in a user directly
 - `logout(): void` — Clear current user and record logout
 - `assertAuthenticated(): void` — Assert a user is currently authenticated
@@ -335,7 +344,7 @@ KnownDriversValidator::assertSkeletonSuggestContainsAll(
 ### KnownDriversValidator
 
 - `assertDocsUrlsResolveToValidPattern(string $knownDriversPath): void` — Assert every key in `known-drivers.php` follows the `marko/*` prefix pattern
-- `assertSkeletonSuggestContainsAll(string $knownDriversPath, string $skeletonComposerPath): void` — Assert the skeleton's `suggest` block contains every entry from `known-drivers.php` with matching descriptions
+- `assertSkeletonSuggestContainsAll(string $knownDriversPath, string $skeletonComposerPath): void` — Assert the skeleton's `suggest` block contains every entry from `known-drivers.php` with matching descriptions, except drivers the skeleton requires
 
 ## Pest Expectations
 
@@ -353,7 +362,7 @@ expect($dispatcher)->toHaveDispatched(OrderPlaced::class);
 
 // FakeMailer
 expect($mailer)->toHaveSent();
-expect($mailer)->toHaveSent(fn ($msg) => $msg instanceof WelcomeEmail);
+expect($mailer)->toHaveSent(fn ($message) => $message->subject === 'Welcome');
 
 // FakeQueue
 expect($queue)->toHavePushed(ProcessOrder::class);

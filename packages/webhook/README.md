@@ -8,6 +8,8 @@ Send and receive webhooks with HMAC-SHA256 signature verification, automatic ret
 composer require marko/webhook
 ```
 
+You also need an HTTP client driver such as `marko/http-guzzle` to send webhooks.
+
 ## Quick Example
 
 ```php

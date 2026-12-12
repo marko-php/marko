@@ -133,7 +133,7 @@ In production, run `view:cache` on every deploy, on the server at the path the a
 
 ### Template Organization
 
-All templates must live within at least one directory. No top-level template files.
+By convention, templates live within at least one directory rather than at the top level of `views/`. The resolver does not enforce this.
 
 #### Standard Structure
 
@@ -197,7 +197,7 @@ views/
 | `signedRoute(string $name, array $parameters = [], ?DateTimeImmutable $expiresAt = null, bool $absolute = true): string` | Signed URL for a named route (`Marko\View\Functions\SignedRouteFunctionProvider` in `marko/view`) |
 | `slot(string $name): string` | The rendered HTML of a [layout](/docs/guides/layout/) slot, printed unescaped (`Marko\View\Twig\SlotExtension`) |
 
-`slot()` reads the reserved `markoSlotNonce` variable that layout rendering passes in. In a partial included with `only` (or `include(..., {}, false)`), pass it explicitly, or sub-slots in that partial are not filled: `{% include 'partial.twig' with {markoSlotNonce: markoSlotNonce} only %}`.
+`slot()` reads the reserved `markoSlotNonce` variable that layout rendering passes in. In a partial included with `only` (or `include(..., {}, false)`), pass it explicitly, or sub-slots in that partial are not filled: `{% include 'blog::partials/card' with {markoSlotNonce: markoSlotNonce} only %}`.
 
 Functions from every other discovered `#[TemplateFunctions]` provider are available the same way.
 

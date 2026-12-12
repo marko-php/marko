@@ -76,6 +76,7 @@ use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Encrypted;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
+use SensitiveParameter;
 
 #[Table('users')]
 class User extends Entity implements TwoFactorAuthenticatableInterface
@@ -246,7 +247,7 @@ Every method takes an optional `guard` argument for guards other than `authentic
 
 ### Lockout
 
-The throttle only slows guessing within a window. The lockout stops it: `verify()` counts wrong codes per guard and user in the cache. After `lockout.max_failed_attempts` of them, the pending login is cancelled and every `verify()` throws `TooManyTwoFactorAttemptsException` (429, `Retry-After` set to the time left) for `lockout.lockout_seconds`, even after the password step is repeated. Each further lockout doubles the time, up to `lockout.max_lockout_seconds`. Only a correct code resets the failure count and the doubling, so the lockout outlasts the throttle window. Only someone who knows the password can reach the code step, so a lockout means the password is probably compromised: listen for `TwoFactorLockedOutEvent` to tell the user.
+The throttle only slows guessing within a window. The lockout stops it: `verify()` counts wrong codes per guard and user in the cache. After `lockout.max_failed_attempts` of them, the pending login is cancelled and every `verify()` throws `TooManyTwoFactorAttemptsException` (429, `Retry-After` set to the time left) for `lockout.lockout_seconds`, even after the password step is repeated. Each further lockout doubles the time, up to `lockout.max_lockout_seconds`. A correct code resets the failure count and the doubling; otherwise each count expires twice `lockout.max_lockout_seconds` after its first entry (two days by default), so the lockout outlasts the throttle window. Only someone who knows the password can reach the code step, so a lockout means the password is probably compromised: listen for `TwoFactorLockedOutEvent` to tell the user.
 
 > **Upgrade note:** `TwoFactorChallenge` now takes `CacheInterface $cache` and `ClockInterface $clock` as its last two constructor arguments, and the package requires `marko/cache`. If you construct `TwoFactorChallenge` yourself or extend it, add them. The `lockout` block has defaults in the package config; publish it only to change them. Users who previously could guess codes indefinitely across throttle windows are now locked out after 5 wrong codes.
 
@@ -268,7 +269,7 @@ $this->twoFactorManager->isEnabled($user); // confirmed secret present?
 
 Every manager method takes an optional `guard` argument too. Changes are saved through the persister of that guard's user provider (`authentication.providers.<provider>.persister`, or your `UserPersisterInterface` binding), so a user from an `admins` provider is saved by the admins' persister.
 
-When `confirm()` activates two-factor, it also ends the user's other sessions and remember-me devices on the guard through `AuthManager::logoutOtherDevices()` (see [marko/authentication](/docs/packages/authentication/)), because none of them passed a two-factor challenge. The device that confirmed stays logged in.
+When `confirm()` activates two-factor, it also ends the user's other sessions and remember-me devices on the guard through `AuthManager::logoutOtherDevices()` (see [marko/authentication](/docs/packages/authentication/)), because none of them passed a two-factor challenge. Sessions are ended only when the user entity also implements [`HasSessionVersionInterface`](/docs/packages/authentication/#logging-out-other-devices); without it, other sessions stay logged in until they expire. The device that confirmed stays logged in.
 
 ### Requiring Two-Factor on Routes
 
@@ -281,8 +282,7 @@ use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Http\Response;
 
-#[Middleware(AuthMiddleware::class)]
-#[Middleware(RequireTwoFactorMiddleware::class)]
+#[Middleware([AuthMiddleware::class, RequireTwoFactorMiddleware::class])]
 class BillingController
 {
     #[Get('/billing')]

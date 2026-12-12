@@ -7,7 +7,7 @@ CORS middleware for Marko --- enables browser-based frontends and mobile apps to
 
 Cross-Origin Resource Sharing (CORS) headers tell browsers which origins, methods, and headers are permitted when making cross-domain requests. Without them, your API is inaccessible to JavaScript running on a different domain.
 
-Installing the package is enough: `CorsMiddleware` registers itself as **global middleware** and runs on every request, matched or not (it is marked `#[RunsOnUnmatched]`), before every other framework global middleware (page cache, sessions, authentication, authorization, layout). It does nothing unless the request carries an `Origin` header from an allowed origin and its path matches `paths`. A browser preflight is answered with a `204` before any controller, session or auth code runs, and every other cross-origin response --- including cached pages, `401`/`403` and `404`/`405` responses --- gets the CORS headers.
+Installing the package is enough: `CorsMiddleware` registers itself as **global middleware** and runs on every request, matched or not (it is marked `#[RunsOnUnmatched]`), before every other framework global middleware (page cache, sessions, authentication, authorization, layout). It does nothing unless the request carries an `Origin` header from an allowed origin and its path matches `paths`. A browser preflight is answered with a `204` before any controller, session or auth code runs, and every other cross-origin response --- including cached pages, `401`/`403` and `404`/`405` responses --- gets the CORS headers. Only a `500` from an uncaught exception that is not an HTTP exception goes out without them, because it bypasses the middleware.
 
 ## Installation
 
@@ -40,7 +40,7 @@ return [
 | `CORS_ALLOWED_METHODS`      | `GET,POST,PUT,PATCH,DELETE,OPTIONS` | Comma-separated HTTP methods allowed in CORS requests     |
 | `CORS_ALLOWED_HEADERS`      | `Content-Type,Authorization`        | Comma-separated request headers the browser may send      |
 | `CORS_EXPOSE_HEADERS`       | _(empty)_                           | Comma-separated response headers the browser may read     |
-| `CORS_SUPPORTS_CREDENTIALS` | `false`                             | Whether cookies and auth headers are allowed (`true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`) |
+| `CORS_SUPPORTS_CREDENTIALS` | `false`                             | Whether cookies and browser-managed HTTP authentication are allowed (`true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`) |
 | `CORS_MAX_AGE`              | `0`                                 | Preflight cache duration in seconds (`0` disables caching)|
 
 To override defaults, publish `config/cors.php` into your application and modify it directly, or set the corresponding environment variables.
@@ -103,7 +103,7 @@ For any other request from an allowed origin, the response from the rest of the 
 
 ### Sending Cookies and Auth Headers
 
-To allow browsers to send credentials (cookies, `Authorization` headers), restrict `CORS_ALLOWED_ORIGINS` to explicit origins first, then enable:
+A bearer token your JavaScript sets in an `Authorization` header does not need this: `Authorization` is in `allowed_headers` by default, so leave `CORS_SUPPORTS_CREDENTIALS` off. To let browsers send cookies or HTTP authentication they manage themselves, restrict `CORS_ALLOWED_ORIGINS` to explicit origins first, then enable:
 
 ```bash
 CORS_ALLOWED_ORIGINS=https://app.example.com

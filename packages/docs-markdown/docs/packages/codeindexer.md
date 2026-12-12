@@ -67,7 +67,7 @@ The running MCP/LSP server re-checks staleness on **every read** — there is no
 marko indexer:rebuild
 ```
 
-This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, commands, routes, config keys, templates, and translations indexed.
+This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, preferences, commands, routes, config keys, templates, and translations indexed.
 
 :::note[What the on-read staleness check covers]
 - **`app/`, `modules/`, and the project-root `config/`**: every file is tracked. A file newer than the cache, or a file added or deleted since the last build, marks the index stale.

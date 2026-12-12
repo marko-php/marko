@@ -5,6 +5,18 @@ description: Build component-based page layouts with PHP attributes, nested slot
 
 Marko uses PHP attributes to compose page layouts from components. Every piece of a page — the layout shell, header, sidebar, content blocks — is a component. No layout inheritance, no template extends chains.
 
+## Setup
+
+Install the layout package with one view driver:
+
+```bash
+# Latte templates
+composer require marko/layout marko/view-latte
+
+# Twig templates
+composer require marko/layout marko/view-twig
+```
+
 ## Creating a Layout
 
 A layout is just a component with slots. Define it with `#[Component]` and list the slots it provides:
@@ -79,7 +91,7 @@ class PostController
 }
 ```
 
-Controllers with `#[Layout]` don't return responses — the layout system assembles the page from components. The controller action still runs (for side effects like authorization), but its return value is ignored.
+Controllers with `#[Layout]` don't return responses — the layout system assembles the page from components. The controller action still runs first (for side effects like authorization). If it returns a redirect or an error response, that response is sent as is; otherwise the rendered layout replaces the body.
 
 ### Method-Level Override
 
@@ -109,6 +121,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Component;
 
+use App\Blog\Controller\PostController;
 use Marko\Layout\Attributes\Component;
 
 #[Component(
@@ -159,16 +172,18 @@ A trailing `_*` enables prefix matching — `'posts_*'` catches `posts_post_inde
 
 ## Sorting Components
 
-Multiple components in the same slot are sorted by `sortOrder` (lower renders first). The default is `0`, and negative values are supported:
+Multiple components in the same slot are sorted by `sortOrder` (lower renders first). The default is `0`, and negative values are supported. Two components in the same slot with the same `sortOrder` throw an `AmbiguousSortOrderException`, unless one of them sets `before` or `after`:
 
 ```php
 #[Component(
+    template: 'blog::components/search-widget',
     slot: 'sidebar',
     sortOrder: 10,
 )]  // Renders first
 class SearchWidget {}
 
 #[Component(
+    template: 'blog::components/recent-posts',
     slot: 'sidebar',
     sortOrder: 20,
 )]  // Renders second
@@ -179,6 +194,7 @@ For explicit ordering, use `before` and `after` — they take priority over `sor
 
 ```php
 #[Component(
+    template: 'blog::components/ad-widget',
     slot: 'sidebar',
     sortOrder: 50,
     before: RecentPosts::class,
@@ -196,6 +212,7 @@ Components can define their own sub-slots for deeper composition:
     handle: [PostController::class, 'show'],
     slot: 'content',
     slots: ['tab.details', 'tab.reviews'],
+    sortOrder: 10,
 )]
 class PostTabs {}
 ```
@@ -216,12 +233,12 @@ The same template in Twig:
 </div>
 ```
 
-Other components target the sub-slots using dot-notation:
+Other components target the sub-slots using dot-notation. Use a handle that matches only pages where the parent component appears, because filling a slot that does not exist on the page throws a `SlotNotFoundException`:
 
 ```php
 #[Component(
     template: 'blog::components/reviews',
-    handle: 'default',
+    handle: [PostController::class, 'show'],
     slot: 'tab.reviews',
 )]
 class ReviewsList
@@ -268,7 +285,10 @@ class RemoveVendorWidgetPlugin
     #[After]
     public function collect(ComponentCollection $result): ComponentCollection
     {
-        $result->remove(VendorWidget::class);
+        // collect() runs for every page, and remove() throws if the component isn't on this one
+        if (isset($result->all()[VendorWidget::class])) {
+            $result->remove(VendorWidget::class);
+        }
 
         return $result;
     }

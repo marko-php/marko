@@ -8,7 +8,7 @@ Database session driver — stores session data in a SQL table for shared access
 composer require marko/session-database
 ```
 
-Requires `marko/database` for the database connection. Then run `marko db:migrate` to create the `sessions` table from the entity the package ships.
+Requires `marko/database` and one of its drivers (such as `marko/database-mysql`) for the database connection. Then run `marko db:migrate` to create the `sessions` table from the entity the package ships.
 
 ## Quick Example
 

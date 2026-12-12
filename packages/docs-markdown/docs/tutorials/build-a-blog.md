@@ -18,20 +18,24 @@ This tutorial walks you through building a blog from scratch using Marko's core 
 - PHP 8.6.0+
 - Composer 2.x
 - PostgreSQL (or MySQL)
+- The `marko` command (see [Install the CLI](/docs/getting-started/installation/#install-the-cli))
 
 ## Step 1: Create the Project
 
 ```bash
 composer create-project marko/skeleton my-blog
 cd my-blog
+composer require marko/database-pgsql marko/view-latte
+cp .env.example .env
 ```
+
+The skeleton ships without a database or view driver, so this installs the PostgreSQL driver and the Latte view driver. For MySQL, install `marko/database-mysql` instead.
 
 ## Step 2: Configure the Database
 
-Edit your `.env`:
+Create an empty `my_blog` database on your server, then add its connection settings to the end of your `.env`:
 
 ```bash title=".env"
-DB_CONNECTION=pgsql
 DB_HOST=localhost
 DB_PORT=5432
 DB_DATABASE=my_blog
@@ -39,7 +43,49 @@ DB_USERNAME=marko
 DB_PASSWORD=secret
 ```
 
+Keep the `APP_ENV=local` line that came from `.env.example`: `marko db:migrate` only generates migrations in a development environment.
+
+Marko reads the connection from `config/database.php`:
+
+```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
+return [
+    'driver' => 'pgsql',
+    'host' => Env::string('DB_HOST', 'localhost'),
+    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'database' => Env::string('DB_DATABASE', 'my_blog'),
+    'username' => Env::string('DB_USERNAME', 'marko'),
+    'password' => Env::string('DB_PASSWORD', ''),
+];
+```
+
+For MySQL, set `driver` to `mysql` and `DB_PORT` to `3306`.
+
 ## Step 3: Define the Post Entity
+
+The blog lives in its own module, `app/blog`. Marko only discovers a module whose `composer.json` sets `extra.marko.module` to `true`:
+
+```json title="app/blog/composer.json"
+{
+    "name": "app/blog",
+    "type": "marko-module",
+    "autoload": {
+        "psr-4": {
+            "App\\Blog\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
 
 Create an entity with database attributes. Marko reads `#[Table]`, `#[Column]`, and `#[Index]` to auto-generate migrations --- no SQL by hand.
 
@@ -123,12 +169,13 @@ class PostRepository extends Repository
             ->whereNotNull('published_at')
             ->where('published', '=', true)
             ->orderBy('published_at', SortDirection::Descending)
-            ->getEntities();
+            ->getEntities()
+            ->toArray();
     }
 }
 ```
 
-The base `Repository` gives you `find()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` out of the box. The `query()` method returns a fluent query builder with automatic entity hydration via `getEntities()`.
+The base `Repository` gives you `find()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` out of the box. The `query()` method returns a fluent query builder with automatic entity hydration via `getEntities()`, which returns an `EntityCollection`; `toArray()` turns it into a plain array for the template.
 
 ## Step 5: Add Routes and Controllers
 
@@ -208,11 +255,24 @@ class PostController
 marko up
 ```
 
-Visit `http://localhost:8000/blog` to see your blog.
+Visit `http://localhost:8000/blog` to see your blog. It has no posts yet, so add one with your database client:
+
+```sql
+INSERT INTO posts (slug, title, content, published, published_at)
+VALUES ('hello-marko', 'Hello, Marko', 'My first post.', TRUE, '2026-01-01 09:00:00');
+```
+
+Reload the page, then follow the link to `/blog/hello-marko`.
 
 ## Step 8: Extend with a Plugin
 
-Add reading time to every post without modifying the repository:
+Add reading time to a post without modifying the repository. First give `Post` a property to hold it. Without a `#[Column]` attribute it is not stored in the database, so there is nothing to migrate:
+
+```php
+    public int $readingTimeMinutes = 0;
+```
+
+Then set it in a plugin that runs after `findBySlug()`:
 
 ```php title="app/blog/src/Plugin/AddReadingTimePlugin.php"
 <?php
@@ -244,7 +304,7 @@ class AddReadingTimePlugin
 }
 ```
 
-Now `$post->readingTimeMinutes` is available in your templates.
+Now `$post->readingTimeMinutes` is available in the `blog::post/show` template, for example `<p>{$post->readingTimeMinutes} min read</p>`.
 
 ## What You've Learned
 

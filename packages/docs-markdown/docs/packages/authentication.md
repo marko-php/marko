@@ -11,6 +11,8 @@ Session and token-based authentication — guards protect routes, events track a
 composer require marko/authentication
 ```
 
+You also need a session driver, such as [marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/): `AuthManager` can't be built without one, even when you only use token guards. [Login throttling](#login-throttling) is on by default and needs a cache driver, such as [marko/cache-file](/docs/packages/cache-file/).
+
 ## Configuration
 
 The package reads configuration from `config/authentication.php`:
@@ -114,6 +116,7 @@ Inject `AuthManager` to check if a user is authenticated:
 
 ```php title="DashboardController.php"
 use Marko\Authentication\AuthManager;
+use Marko\Routing\Http\Response;
 
 class DashboardController
 {
@@ -142,8 +145,8 @@ public function login(
     Request $request,
 ): Response {
     $credentials = [
-        'email' => $request->get('email'),
-        'password' => $request->get('password'),
+        'email' => $request->post('email'),
+        'password' => $request->post('password'),
     ];
 
     if ($this->authManager->attempt($credentials)) {
@@ -167,7 +170,7 @@ public function login(
 
 When the credentials resolve to a user, failures and lockouts are counted per user (and client), so every spelling of the identifier that your database treats as the same account shares one counter. For example, on a MySQL collation that ignores accents, `ádmin@example.com` and `admin@example.com` cannot each get their own set of guesses. A locked user's password is not checked, and the same `TooManyLoginAttemptsException` is thrown either way. Identifiers that match no user keep the credential-based key described next.
 
-The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
+The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. The client IP comes from the `RateLimitKeyResolverInterface` binding of [marko/ratelimiter](/docs/packages/ratelimiter/), which this package requires. It honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Behind a reverse proxy, set `ratelimiter.trusted_proxies`: without it every visitor has the proxy's address, so an attacker can lock an account out for everyone. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
 
 Counters live in the cache, so login throttling needs a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or, across several servers, [marko/cache-redis](/docs/packages/cache-redis/). Without one, `attempt()` throws an `AuthException` that says which driver to install. Cache errors propagate, so the throttle fails closed. Set `authentication.throttle.enabled` to `false` to turn throttling off, for example when you throttle logins yourself from a [`FailedLoginEvent`](#failedloginevent) observer or at a reverse proxy.
 
@@ -225,6 +228,7 @@ Each entry is a class implementing `LoginChallengeInterface`, resolved from the 
 ```php
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
+use Marko\Routing\Http\Response;
 
 if ($this->authManager->attempt($credentials)) {
     return Response::redirect('/dashboard');
@@ -298,7 +302,7 @@ class User implements HasSessionVersionInterface
 }
 ```
 
-An empty version means it was never changed, so sessions started before you added the column stay valid until other devices are first logged out. A user without the interface only has its remember-me devices ended: its other sessions stay logged in until they expire.
+An empty version means it was never changed, so sessions started before you added the column stay valid until other devices are first logged out. A user without the interface only has its remember-me devices ended: its other sessions stay logged in until they expire. That includes `AdminUser` from [marko/admin-auth](/docs/packages/admin-auth/), which does not implement it.
 
 ### Making Users Authenticatable
 
@@ -480,6 +484,7 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Exceptions\AuthException;
+use SensitiveParameter;
 
 class JwtGuard implements StatelessGuardInterface
 {
@@ -787,7 +792,7 @@ The broker:
 - throttles link requests to one per `throttle_seconds` through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`. It throttles per credentials first, before looking the user up, so `Throttled` is returned whether or not a user exists. The credentials are normalised for this (strings are trimmed and lowercased, keys are sorted), so `Ada@Example.com ` and `ada@example.com` share one counter. A per-user limit still applies after that, but it answers `Sent` without storing a token or sending mail;
 - returns `ResetStatus::InvalidToken` from `reset()` for an unknown user, the same as for a wrong or expired token, so the response doesn't reveal which emails are registered;
 - hashes the new password with `PasswordHasherInterface`, saves the user through [`UserPersisterInterface`](#saving-changed-users), and dispatches [`PasswordResetEvent`](#passwordresetevent);
-- after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
+- after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Sessions are ended only when the user entity implements `HasSessionVersionInterface` (see [Logging Out Other Devices](#logging-out-other-devices)); without it, a session opened before the reset stays logged in. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
 
 Under read/write splitting, the session guard validates an existing session against the primary database, so another session can't stay valid for the replica-lag window after a reset. Every read that decides whether a request is logged in runs there: the user a session points at (and its session version), the user behind a remember-me cookie (the remember token, or the per-device token storage and its user), the user a pending login challenge points at, whose last used TOTP step stops a code being replayed, and the lookups behind `attempt()` (the user matching the credentials, so a just-reset password is checked against the new hash), `loginById()` (the user lookup) and `logout()` and `logoutOtherDevices()` (this device's token, so a just-issued remember token is revoked, or kept, correctly). Writes and events stay where they were.
 
@@ -1453,6 +1458,7 @@ Protects routes by requiring authentication:
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class DashboardController
 {
@@ -1498,6 +1504,9 @@ Restricts routes to unauthenticated users (e.g., login pages):
 
 ```php title="LoginController.php"
 use Marko\Authentication\Middleware\GuestMiddleware;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class LoginController
 {
@@ -1522,7 +1531,7 @@ Keeps users without a verified email out of a route. See [Email Verification](#r
 
 ## Events
 
-The auth package dispatches [events](/docs/packages/events/) during the authentication lifecycle. Create observers to react to these events.
+The auth package dispatches [events](/docs/concepts/events/) during the authentication lifecycle. Create observers to react to these events.
 
 `SessionGuard` dispatches `LoginEvent`, `LogoutEvent` and `FailedLoginEvent` through core's `EventDispatcherInterface`, which `AuthManager` passes to every session guard it builds. Any guard you get from `AuthManager::guard()` or by injecting `GuardInterface` fires them. Stateless guards have no login or logout, so they never fire these events. The token guard has its own token lifecycle events instead; see [marko/authentication-token events](/docs/packages/authentication-token/#events).
 
@@ -1613,7 +1622,7 @@ class NotifyPasswordResetObserver
     ): void {
         $user = $event->getUser();
 
-        // Send confirmation email, invalidate other sessions, etc.
+        // Send confirmation email, revoke API tokens, etc.
     }
 }
 ```

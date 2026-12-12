@@ -22,9 +22,9 @@ my-app/
 ├── public/
 │   └── index.php       # Web entry point
 ├── storage/            # Logs, cache, sessions
-├── tests/
 ├── .env.example        # Environment variable template
-└── composer.json
+├── composer.json
+└── phpunit.xml         # Test suites: app/, modules/ and tests/ (create tests/ yourself)
 ```
 
 ## Entry Point
@@ -60,6 +60,8 @@ cp .env.example .env
 marko up
 ```
 
+The global `marko` command comes from [`marko/cli`](/docs/packages/cli/#installation). Without it, run `vendor/bin/marko up`.
+
 3. Visit [http://localhost:8000](http://localhost:8000)
 
 ## Included Dependencies
@@ -77,6 +79,7 @@ marko up
 | Package | Description |
 |---|---|
 | [`marko/devserver`](/docs/packages/devserver/) | `marko up` / `marko down` development environment |
+| [`marko/testing`](/docs/packages/testing/) | Fakes, HTTP test client and Pest expectations |
 | `pestphp/pest` | Testing framework |
 
 ## Environment Configuration

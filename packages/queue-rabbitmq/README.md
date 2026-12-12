@@ -18,7 +18,7 @@ public function __construct(
     private readonly QueueInterface $queue,
 ) {}
 
-public function dispatch(): void
+public function dispatch(int $orderId): void
 {
     $this->queue->push(new ProcessPayment($orderId));
 

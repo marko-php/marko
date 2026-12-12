@@ -9,7 +9,7 @@ description: Set up Marko's AI tooling with JetBrains Junie — guidelines and s
 
 - PhpStorm 2024.1+ or IntelliJ IDEA 2024.1+ with Junie enabled
 - Junie plugin activated in your IDE
-- `marko/devai` installed (see [Installation](../installation/))
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -27,9 +27,8 @@ Junie does not implement MCP registration or LSP registration.
 
 The `junie/guidelines.md` file (under a `junie/` directory in the project root, not `.junie/`) is Junie's primary source of project context. The installer writes merged Marko guidelines:
 
-- Module structure and naming conventions
-- Available tools and their descriptions
-- Project-specific guidelines from every installed package's `resources/ai/guidelines.md`
+- Marko's core coding conventions
+- Package guidelines from every installed Marko module's `resources/ai/guidelines.md`
 
 ### Skills
 
@@ -37,7 +36,7 @@ Marko skill bundles are written to `junie/skills/` so Junie can reference them d
 
 ### AGENTS.md
 
-`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](../#editing-generated-files).
+`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](/docs/ai-assisted-development/#editing-generated-files).
 
 ## Manual verification
 
@@ -52,4 +51,4 @@ Marko skill bundles are written to `junie/skills/` so Junie can reference them d
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)

@@ -277,7 +277,7 @@ class ThumbnailService
 
 ### Custom Storage Backend
 
-Switch to a different [filesystem](/docs/packages/filesystem/) disk (S3, SFTP, etc.) by defining the disk in `config/filesystem.php` (with its driver package installed) and pointing `disk` in `config/media.php` at it. Give the disk `'public' => true` and a `url` so `UrlGenerator` can build links to it:
+Switch to a different [filesystem](/docs/packages/filesystem/) disk (S3, or a disk with your own driver) by defining the disk in `config/filesystem.php` (with its driver package installed) and pointing `disk` in `config/media.php` at it. Give the disk `'public' => true` and a `url` so `UrlGenerator` can build links to it:
 
 ```php title="config/filesystem.php"
 return [
@@ -310,7 +310,7 @@ use Marko\Media\Entity\Media;
 use Marko\Media\Service\UrlGenerator;
 
 #[Preference(replaces: UrlGenerator::class)]
-class CdnUrlGenerator extends UrlGenerator implements UrlGeneratorInterface
+readonly class CdnUrlGenerator extends UrlGenerator implements UrlGeneratorInterface
 {
     public function url(
         Media $media,

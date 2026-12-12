@@ -22,7 +22,7 @@ composer require --dev marko/devai
 marko devai:install
 ```
 
-`devai:install` inspects your environment, detects which agents are present, and writes the necessary configuration files for each one. See the [Installation guide](./installation/) for the full walkthrough.
+`devai:install` inspects your environment, detects which agents are present, and writes the necessary configuration files for each one. See the [Installation guide](/docs/ai-assisted-development/installation/) for the full walkthrough.
 
 ## Editing generated files
 
@@ -58,20 +58,20 @@ Provides callable tools over the Model Context Protocol so agents can query your
 | `check_config_key` | Verify a config key exists in the index |
 | `find_event_observers` | List observers registered for a given event |
 | `find_plugins_targeting` | List plugins targeting a given class |
-| `get_config_schema` | Return the schema for a config namespace |
+| `get_config_schema` | List every indexed config key with its type, default and source location |
 | `list_commands` | List all registered console commands |
 | `list_modules` | List all installed Marko modules |
 | `list_routes` | List all registered routes |
-| `resolve_preference` | Resolve the concrete class bound to an interface |
+| `resolve_preference` | Find the `#[Preference]` that replaces a class or interface |
 | `resolve_template` | Resolve the file path for a template name |
 | `validate_module` | Check a module for structural errors |
-| `app_info` | Return application name and installed package versions |
-| `read_log_entries` | Read recent log entries; `read_log_entries(level: 'error', limit: 1)` returns the most recent error |
-| `run_console_command` | Run a console command and return its output |
-| `query_database` | Conditional — requires `marko/database` |
+| `app_info` | Return the PHP version, available PDO drivers and installed Marko package versions |
+| `read_log_entries` | Read the last `count` lines (default 50) of the most recent log file |
+| `run_console_command` | Run an allowlisted console command and return its output |
+| `query_database` | Conditional — requires a `marko/database` driver |
 | `search_docs` | Conditional — requires a `DocsSearchInterface` binding |
 
-See the [MCP reference](./mcp/) for the full list with return types and parameters, and the [LSP reference](./lsp/) for editor-side code intel.
+See the [MCP reference](/docs/ai-assisted-development/mcp/) for what each tool returns, and the [LSP reference](/docs/ai-assisted-development/lsp/) for editor-side code intel.
 
 ### marko/lsp
 
@@ -80,10 +80,10 @@ Provides IDE-style completions, hover, go-to-definition, diagnostics, and code l
 - Config key completions, hover documentation, and go-to-definition
 - Template name completions and go-to-definition
 - Translation key completions and go-to-definition
-- Attribute parameter completions
-- Inline diagnostics for invalid config keys, templates, and translation keys
+- Class completions inside `#[Observer(event: ...)]` and `#[Plugin(target: ...)]`
+- Inline diagnostics for invalid config keys, templates, translation keys, and command names
 
-See the [`marko/lsp` README](https://github.com/markshust/marko/tree/develop/packages/lsp) for the full feature list.
+See the [LSP reference](/docs/ai-assisted-development/lsp/) for the full feature list.
 
 ## Skills, MCP, LSP — when does each kick in?
 
@@ -91,7 +91,7 @@ The three primitives sit at different layers of "what does the agent need from y
 
 | Layer | Purpose | Triggered by | Example |
 |---|---|---|---|
-| **LSP** | What's in the code right now | Editor request (cursor position, completion trigger) | `config('cache.` → completions for valid cache config keys |
+| **LSP** | What's in the code right now | Editor request (cursor position, completion trigger) | `$config->get('cache.` → completions for valid cache config keys |
 | **MCP** | A capability or non-trivial lookup the agent should be able to invoke | The agent decides it needs the result | Agent calls `find_plugins_targeting` to see what intercepts a class |
 | **Skill** | The Marko-specific workflow for a multi-step task | The agent matches the user's request against the skill's `description` frontmatter | User says "create a Marko module" → agent loads `/marko-skills:create-module` (Claude Code plugin invocation) and follows it |
 
@@ -116,10 +116,10 @@ Skill descriptions matter: Claude (and other agents that auto-load skills) decid
 
 ## Where to next
 
-- [Installation guide](./installation/) — detailed setup steps
-- [Per-agent setup](./agents/claude-code/) — Claude Code, Codex, Cursor, Copilot, Gemini CLI, Junie
-- [MCP tools](./mcp/) — including `search_docs`, enabled by installing the `marko/docs-fts` docs search driver
-- [Verification checklist](./verification-checklist/) — confirm everything works end-to-end
-- [Contributing](./contributing/) — package authors: add your own skills and guidelines
-- [Troubleshooting](./troubleshooting/) — common issues and fixes
-- [Architecture](./architecture/) — how codeindexer, MCP, and LSP fit together
+- [Installation guide](/docs/ai-assisted-development/installation/) — detailed setup steps
+- [Per-agent setup](/docs/ai-assisted-development/agents/claude-code/) — Claude Code, Codex, Cursor, Copilot, Gemini CLI, Junie
+- [MCP tools](/docs/ai-assisted-development/mcp/) — including `search_docs`, enabled by installing the `marko/docs-fts` docs search driver
+- [Verification checklist](/docs/ai-assisted-development/verification-checklist/) — confirm everything works end-to-end
+- [Contributing](/docs/ai-assisted-development/contributing/) — package authors: add your own skills and guidelines
+- [Troubleshooting](/docs/ai-assisted-development/troubleshooting/) — common issues and fixes
+- [Architecture](/docs/ai-assisted-development/architecture/) — how codeindexer, MCP, and LSP fit together

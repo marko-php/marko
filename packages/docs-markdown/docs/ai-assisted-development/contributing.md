@@ -3,7 +3,7 @@ title: Contributing Guidelines and Skills
 description: How third-party package authors can ship AI guidelines and agent skills using the resources/ai/ convention.
 ---
 
-Every Marko package can ship its own AI guidelines and agent skills. When a project runs `marko devai:install`, the installer discovers and merges these files from every installed package automatically — no registration required.
+Every Marko module can ship its own AI guidelines and agent skills. When a project runs `marko devai:install`, the installer discovers and merges these files from every installed module automatically — no registration required.
 
 ## The resources/ai/ convention
 
@@ -45,7 +45,7 @@ Keep it short and focused — this file is injected into every session regardles
 
 ## skills/
 
-Each skill lives in its own directory under `resources/ai/skills/{skill-name}/` and contains a single `SKILL.md` file.
+Each skill lives in its own directory under `resources/ai/skills/{skill-name}/` and contains a `SKILL.md` file. Any other files in the directory, such as templates, are copied along with it.
 
 A skill is a **step-by-step workflow** the agent can follow for a specific, bounded task. Unlike guidelines, skills are loaded on demand — the agent requests a skill by name when the developer asks for something task-specific.
 
@@ -53,7 +53,7 @@ A skill is a **step-by-step workflow** the agent can follow for a specific, boun
 
 Every `SKILL.md` **must start with YAML frontmatter** containing at least `name` and `description`. The `description` is what the agent matches against to decide whether to load the skill, so it must name the trigger conditions concretely. Skills that ship without frontmatter are skipped by `marko/devai` with a warning — they cannot be auto-discovered.
 
-**Naming convention.** The skill directory name and the `name` field must match. For Claude Code distribution via the `marko-skills` plugin, skills use simple names (e.g. `create-module`) and Claude Code namespaces them automatically by plugin (`/marko-skills:create-module`). For non-Claude agents (Codex, Cursor, etc.) the skill content is copied from the same canonical home — no per-agent renaming required.
+**Naming convention.** The skill directory name and the `name` field must match. For Claude Code distribution via the `marko-skills` plugin, skills use simple names (e.g. `create-module`) and Claude Code namespaces them automatically by plugin (`/marko-skills:create-module`). For Codex, Gemini CLI and Junie the skill content is copied from the same canonical home — no per-agent renaming required. Skills shipped by your own package reach those three agents; devai does not copy them for Claude Code, Cursor or Copilot.
 
 ```markdown
 ---
@@ -79,7 +79,7 @@ Imperative instructions. Show real code examples grounded in the package's actua
 
 ## Verification
 
-How to confirm the task completed successfully (e.g. "ask the agent to call `validate_module` against the new module").
+How to confirm the task completed successfully (e.g. "ask the agent to call `validate_module` with the new module's Composer name").
 
 ## See also
 
@@ -101,7 +101,7 @@ Create a new gateway class implementing `GatewayInterface`, register it in
 
 ## Step 1 — Create the gateway class
 
-Create `app/{Module}/Gateway/{Provider}Gateway.php` implementing
+Create `app/{module}/src/Gateway/{Provider}Gateway.php` implementing
 `Acme\Payment\Contracts\GatewayInterface`. Implement `charge()`, `refund()`,
 and `tokenize()`.
 
@@ -119,8 +119,8 @@ GatewayInterface::class => fn ($c) => new {Provider}Gateway(/* … */),
 
 ## Verification
 
-Ask the agent to call `validate_module` against `app/{Module}` — it should
-pass with no errors.
+Ask the agent to call `validate_module` with the module's Composer name
+(e.g. `app/shop`) — it should pass with no errors.
 
 ## See also
 
@@ -129,14 +129,14 @@ pass with no errors.
 
 ## How devai:install discovers your assets
 
-The installer runs the following logic for every package in `vendor/`:
+The installer runs the following logic for every Marko module in `vendor/`, `modules/` and `app/`, that is, every package whose `composer.json` sets `extra.marko.module` to `true`:
 
-1. Checks for `vendor/{vendor}/{package}/resources/ai/guidelines.md`
+1. Checks for `resources/ai/guidelines.md` in the module
 2. If found, appends the content (with a heading) to the active agent's guidelines file
-3. Scans `vendor/{vendor}/{package}/resources/ai/skills/` for subdirectories
-4. Registers each skill by name so agents can load them on demand
+3. Scans `resources/ai/skills/` in the module for subdirectories
+4. Copies each skill to the skills directory of Codex, Gemini CLI and Junie so they can load it on demand
 
-No additional configuration is needed in your `composer.json` or `module.php`. The path convention is the only contract.
+A package without the `extra.marko.module` flag is skipped. Beyond that flag, no configuration is needed in your `composer.json` or `module.php`; the path convention is the only contract. A project can limit which third-party packages contribute with [`devai.guidelines.allow_packages`](/docs/packages/devai/#configuration).
 
 ## Testing your assets
 
@@ -145,7 +145,7 @@ To verify your `resources/ai/` files are picked up correctly:
 1. Install your package in a test Marko project
 2. Run `marko devai:install`
 3. Inspect the generated agent guidelines file (e.g., `AGENTS.md`) — your package should have its own subsection under `## Package Guidelines`
-4. Confirm your skills appear under the chosen agent's skills directory (e.g., `.claude/skills/`, `.agents/skills/`, `.gemini/skills/`, `junie/skills/`)
+4. Confirm your skills appear under the chosen agent's skills directory (`.agents/skills/` for Codex, `.gemini/skills/` for Gemini CLI, `junie/skills/` for Junie)
 
 ## Best practices
 
@@ -153,8 +153,8 @@ To verify your `resources/ai/` files are picked up correctly:
 - **One skill per task** — Skills work best when they are tightly scoped. "Add a payment gateway" is a good skill; "build a full e-commerce module" is not.
 - **Link to docs** — Include a link back to your package's documentation page in every skill. Agents follow links when they need more detail.
 - **Use imperative language** — Write steps as commands ("Create a class", "Implement the interface"), not descriptions ("A class should be created").
-- **Test with at least one agent** — Run through the [Verification checklist](./verification-checklist/) with your package installed to confirm the integration works end-to-end.
+- **Test with at least one agent** — Run through the [Verification checklist](/docs/ai-assisted-development/verification-checklist/) with your package installed to confirm the integration works end-to-end.
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai) — installer that discovers resources/ai/ files
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai) — installer that discovers resources/ai/ files

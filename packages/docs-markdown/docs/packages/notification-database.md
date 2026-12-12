@@ -13,6 +13,12 @@ Works with the database channel from [`marko/notification`](/docs/packages/notif
 composer require marko/notification-database
 ```
 
+Install a database driver too, such as [`marko/database-pgsql`](/docs/packages/database-pgsql/) or [`marko/database-mysql`](/docs/packages/database-mysql/). Then create the `notifications` table from the entity the package ships:
+
+```bash
+marko db:migrate
+```
+
 ## Usage
 
 ### Querying Notifications

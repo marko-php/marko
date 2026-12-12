@@ -80,7 +80,7 @@ The method name is the target method name. The attribute determines timing:
 For `before` plugins, parameters match the original method's signature. There are three possible return behaviors:
 
 - Return `null` — pass through and continue to the original method unchanged
-- Return an `array` — replace the method's arguments with the array values before calling the original method
+- Return an `array` — replace the method's arguments with the array values before calling the original method. It must hold one value for every parameter of the method, including optional ones, or a `PluginArgumentCountException` is thrown
 - Return any other non-null value — short-circuit: the original method is skipped and this value becomes the result
 
 **Argument modification example** — return an array to replace the arguments:
@@ -120,11 +120,11 @@ For `after` plugins, the first parameter is the result from the original method,
 
 ### Sort Order
 
-Use the `sortOrder` parameter to control the order when multiple plugins target the same method. The default is `0`, and negative values are supported:
+Use the `sortOrder` parameter to control the order when multiple plugins target the same method. Lower values run first. The default is `0`, and negative values are supported:
 
 ```php
-#[Before(sortOrder: 10)]
-public function getPost(int $id): null { /* runs first */ }
+#[Before(sortOrder: -10)]
+public function getPost(int $id): null { /* runs before plugins with the default 0 */ }
 ```
 
 ### Sort Order Conflicts
@@ -190,6 +190,8 @@ When multiple plugins target the same method:
 1. All `before` plugins run (in sort order)
 2. The original method runs (unless a before plugin short-circuited)
 3. All `after` plugins run (in sort order)
+
+When a `before` plugin short-circuits, its value is returned straight away: the remaining `before` plugins, the original method and every `after` plugin are skipped.
 
 ### After Plugin Result Chaining
 

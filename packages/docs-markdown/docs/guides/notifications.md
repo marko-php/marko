@@ -13,10 +13,17 @@ Install the core notification package:
 composer require marko/notification
 ```
 
-To persist notifications in the database, also install the database storage package:
+The `mail` channel needs the [mail package](/docs/guides/mail/) with a driver:
+
+```bash
+composer require marko/mail marko/mail-smtp
+```
+
+To persist notifications in the database, also install the database storage package. It needs a [database driver and connection](/docs/guides/database/#setup). Run `marko db:migrate` afterwards to create the `notifications` table:
 
 ```bash
 composer require marko/notification-database
+marko db:migrate
 ```
 
 For background delivery, install a queue driver such as [marko/queue-database](/docs/packages/queue-database/) or [marko/queue-sync](/docs/packages/queue-sync/).

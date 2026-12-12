@@ -49,8 +49,8 @@ Configuration keys used by driver packages:
 ```php
 // config/pubsub.php
 return [
-    'driver' => 'redis',   // active driver
-    'prefix' => '',        // optional channel prefix applied by all drivers
+    'driver' => 'redis',   // driver name (PUBSUB_DRIVER); the installed driver package is what runs
+    'prefix' => 'marko:',  // channel prefix applied by all drivers (PUBSUB_PREFIX)
 ];
 ```
 

@@ -17,7 +17,7 @@ Pattern subscriptions are not supported by the PostgreSQL driver. Use `marko/pub
 composer require marko/pubsub-pgsql
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/postgres`. To use the `pubsub:listen` command, also install [`marko/amphp`](/docs/packages/amphp/).
 
 ## Configuration
 
@@ -69,7 +69,7 @@ class OrderService
 
 ### Subscribing
 
-Inject `SubscriberInterface` and iterate the `Subscription`. Run the subscriber loop via the `pubsub:listen` command:
+Inject `SubscriberInterface` and iterate the `Subscription`:
 
 ```php
 use Marko\PubSub\SubscriberInterface;
@@ -92,10 +92,10 @@ class OrderListener
 }
 ```
 
-Start the listener process:
+Or let [`marko/amphp`](/docs/packages/amphp/#starting-the-subscriber-process) run the loop. Its `pubsub:listen` command subscribes to the channels in `AMPHP_CHANNELS` and passes each message to the `MessageHandlerInterface` you bind:
 
 ```bash
-marko pubsub:listen
+AMPHP_CHANNELS=orders marko pubsub:listen
 ```
 
 ### Subscribing to Multiple Channels
@@ -137,7 +137,7 @@ public function stream(): StreamingResponse
 
 ## Customization
 
-Override the PostgreSQL connection by extending `PgSqlPubSubConnection` via a Preference, for example to set an application name:
+Override the PostgreSQL connection by extending `PgSqlPubSubConnection`, for example to set an application name:
 
 ```php
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;
@@ -152,12 +152,27 @@ class NamedPgSqlPubSubConnection extends PgSqlPubSubConnection
 }
 ```
 
-Register it in your module:
+Bind it in your app module with the same config keys the package binding reads. Binding the class name alone would skip the config and connect with the constructor defaults:
 
-```php title="module.php"
+```php title="app/mymodule/module.php"
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\ContainerInterface;
+use Marko\PubSub\PgSql\PgSqlPubSubConnection;
+
 return [
     'bindings' => [
-        \Marko\PubSub\PgSql\PgSqlPubSubConnection::class => NamedPgSqlPubSubConnection::class,
+        PgSqlPubSubConnection::class => static function (ContainerInterface $container): PgSqlPubSubConnection {
+            $config = $container->get(ConfigRepositoryInterface::class);
+
+            return new NamedPgSqlPubSubConnection(
+                host: $config->getString(key: 'pubsub-pgsql.host'),
+                port: $config->getInt(key: 'pubsub-pgsql.port'),
+                user: $config->getString(key: 'pubsub-pgsql.user'),
+                password: $config->getString(key: 'pubsub-pgsql.password'),
+                database: $config->getString(key: 'pubsub-pgsql.database'),
+                sslMode: $config->get(key: 'pubsub-pgsql.sslmode'),
+            );
+        },
     ],
 ];
 ```
@@ -170,7 +185,7 @@ Implements `PublisherInterface`. Sends messages via PostgreSQL `NOTIFY`.
 
 | Method | Description |
 |---|---|
-| `__construct(PgSqlPubSubConnection $pgSqlPubSubConnection, PubSubConfig $pubSubConfig)` | Create a publisher with a PostgreSQL connection and pub/sub configuration |
+| `__construct(PgSqlPubSubConnection $connection, PubSubConfig $config)` | Create a publisher with a PostgreSQL connection and pub/sub configuration |
 | `publish(string $channel, Message $message): void` | Publish a message to the given channel --- issues a `NOTIFY` on the prefixed channel |
 
 ### PgSqlSubscriber
@@ -179,7 +194,7 @@ Implements `SubscriberInterface`. Listens for messages via PostgreSQL `LISTEN`.
 
 | Method | Description |
 |---|---|
-| `__construct(PgSqlPubSubConnection $pgSqlPubSubConnection, PubSubConfig $pubSubConfig)` | Create a subscriber with a PostgreSQL connection and pub/sub configuration |
+| `__construct(PgSqlPubSubConnection $connection, PubSubConfig $config)` | Create a subscriber with a PostgreSQL connection and pub/sub configuration |
 | `subscribe(string ...$channels): Subscription` | Subscribe to one or more channels --- issues a `LISTEN` for each prefixed channel |
 | `psubscribe(string ...$patterns): Subscription` | Always throws `PubSubException` (an `UnsupportedPubSubFeatureException`, which also implements `UnsupportedFeatureExceptionInterface`) --- pattern subscriptions are not supported by PostgreSQL |
 

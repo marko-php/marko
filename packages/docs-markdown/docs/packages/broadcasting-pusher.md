@@ -71,7 +71,7 @@ PUSHER_SCHEME=http
 
 Use `BroadcasterInterface` as described in [`marko/broadcasting`](/docs/packages/broadcasting/). Each broadcast is a signed `POST {scheme}://{host}:{port}/apps/{app_id}/events` with the body `{"name": event, "channels": [channel], "data": "<JSON data>"}`. A `PrivateChannel` is sent with the `private-` prefix (`orders.7` → `private-orders.7`) and a `PresenceChannel` with the `presence-` prefix (`rooms.3` → `presence-rooms.3`).
 
-Channel names may only contain letters, digits and `_ - = @ , . ;`, up to 164 characters including the `private-` or `presence-` prefix; other names throw `BroadcastException` before any request is made. The Pusher protocol has no event ids, so the `$id` argument is not transmitted.
+Channel names may only contain letters, digits and `_ - = @ . ;`, up to 164 characters including the `private-` or `presence-` prefix; other names throw `BroadcastException` before any request is made. The Pusher protocol has no event ids, so the `$id` argument is not transmitted.
 
 ### Failed Publishes
 

@@ -10,6 +10,7 @@ This guide walks you through building a simple "Hello World" web application wit
 ```bash
 composer create-project marko/skeleton hello-marko
 cd hello-marko
+cp .env.example .env
 ```
 
 ## 2. Register Your Module
@@ -53,22 +54,23 @@ class GreetingController
     public function greet(string $name): Response
     {
         return new Response(
-            body: "Hello, {$name}! Welcome to Marko.",
+            body: 'Hello, ' . htmlspecialchars($name) . '! Welcome to Marko.',
         );
     }
 }
 ```
 
+The name comes from the URL, so `htmlspecialchars()` escapes it before it goes into the page. Templates do this for you.
+
 ## 4. Start and Test
 
 ```bash
 marko up
-marko open
 ```
 
 > If `marko` isn't installed yet, run `composer global require marko/cli` first. See [Installation](/docs/getting-started/installation/#install-the-cli) for details.
 
-This opens the site up in your browser. Then, just navigate to `http://localhost:8000/hello/World` and you'll see:
+Open `http://localhost:8000/hello/World` in your browser. You'll see the text below. The home page (`/`) answers 404, because no route uses that path yet.
 
 ```
 Hello, World! Welcome to Marko.
@@ -93,10 +95,7 @@ class ApiController
     #[Get('/api/hello/{name}')]
     public function greet(string $name): Response
     {
-        return new Response(
-            body: json_encode(['message' => "Hello, {$name}!", 'framework' => 'Marko']),
-            headers: ['Content-Type' => 'application/json'],
-        );
+        return Response::json(['message' => "Hello, {$name}!", 'framework' => 'Marko']);
     }
 }
 ```

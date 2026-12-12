@@ -182,7 +182,7 @@ return [
 
 ### The `true | string | false` Pattern
 
-The `docker` and `frontend` keys accept three forms:
+The `docker`, `frontend` and `pubsub` keys accept three forms:
 
 ```php
 // Auto-detect (default): scan for compose file / package.json

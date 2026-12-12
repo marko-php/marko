@@ -23,7 +23,7 @@ Requires `ext-pdo_sqlite`.
 marko docs-fts:build
 ```
 
-Reads every page from `marko/docs-markdown` and writes a `docs.sqlite` FTS5 index (a `docs_fts` virtual table with `porter unicode61` tokenizer, plus a `docs_meta` companion table). Rebuilds idempotently. If the index directory cannot be created, the build throws a `DocsException` that names the operating system's reason.
+Reads every page from `marko/docs-markdown` and writes an FTS5 index to `resources/docs.sqlite` inside the installed `marko/docs-fts` package (a `docs_fts` virtual table with `porter unicode61` tokenizer, plus a `docs_meta` companion table). Rebuilds idempotently. If the index directory cannot be created, the build throws a `DocsException` that names the operating system's reason.
 
 ### Search
 
@@ -38,7 +38,7 @@ $results = $search->search(new DocsQuery('routing middleware', limit: 10));
 
 ## API
 
-Implements the full `DocsSearchInterface`: `search()` (BM25-ranked `DocsResult` list with highlighted excerpts), `getPage()`, `listNav()`, and `driverName()` (`fts`). `search()` clamps the query limit to `DocsQuery::MIN_LIMIT` (1) through `DocsQuery::MAX_LIMIT` (50), and `FtsQueryBuilder::MAX_TERMS` (32) caps the number of OR terms built from a query. Throws `DocsException` when the SQLite file is missing or the source has zero pages.
+Implements the full `DocsSearchInterface`: `search()` (BM25-ranked `DocsResult` list with highlighted excerpts), `getPage()`, `listNav()`, and `driverName()` (`docs-fts`). `search()` clamps the query limit to `DocsQuery::MIN_LIMIT` (1) through `DocsQuery::MAX_LIMIT` (50), and `FtsQueryBuilder::MAX_TERMS` (32) caps the number of OR terms built from a query. Throws `DocsException` when the SQLite file is missing or the source has zero pages.
 
 ## Related Packages
 

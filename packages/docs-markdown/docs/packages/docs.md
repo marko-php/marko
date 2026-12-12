@@ -52,7 +52,12 @@ class DocsController
 Implement `DocsSearchInterface` and register your implementation as a `#[Preference]`:
 
 ```php
-#[Preference(DocsSearchInterface::class)]
+use Marko\Core\Attributes\Preference;
+use Marko\Docs\Contract\DocsSearchInterface;
+use Marko\Docs\ValueObject\DocsPage;
+use Marko\Docs\ValueObject\DocsQuery;
+
+#[Preference(replaces: DocsSearchInterface::class)]
 class MyDocsSearch implements DocsSearchInterface
 {
     public function search(DocsQuery $query): array { /* ... */ }
@@ -71,7 +76,7 @@ class MyDocsSearch implements DocsSearchInterface
 | `search(DocsQuery $query)` | `list<DocsResult>` | Run a search; throws `DocsException` on failure |
 | `getPage(string $id)` | `DocsPage` | Fetch a single page by id |
 | `listNav()` | `list<DocsNavEntry>` | The documentation navigation tree |
-| `driverName()` | `string` | Identifier of the active driver (e.g. `fts`, `vec`) |
+| `driverName()` | `string` | Identifier of the active driver (e.g. `docs-fts`) |
 
 ### Value objects
 

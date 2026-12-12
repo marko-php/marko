@@ -15,26 +15,21 @@ composer require marko/authorization
 
 ### Defining Abilities
 
-Register abilities as closures on the Gate:
+Register abilities as closures on the Gate, from your module's `boot` callback:
 
-```php
+```php title="app/web/module.php"
+use App\Web\Entity\User;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
 
-readonly class AuthorizationBootstrap
-{
-    public function __construct(
-        private GateInterface $gate,
-    ) {}
-
-    public function boot(): void
-    {
-        $this->gate->define(
+return [
+    'boot' => function (GateInterface $gate): void {
+        $gate->define(
             'edit-settings',
-            fn (?AuthorizableInterface $user) => $user?->can('admin', true) ?? false,
+            fn (?AuthorizableInterface $user): bool => $user instanceof User && $user->isAdmin(),
         );
-    }
-}
+    },
+];
 ```
 
 ### Checking Abilities
@@ -95,10 +90,10 @@ class PostPolicy
 }
 ```
 
-Register the policy:
+Register the policy in the same `boot` callback:
 
 ```php
-$this->gate->policy(
+$gate->policy(
     Post::class,
     PostPolicy::class,
 );
@@ -438,6 +433,8 @@ class User implements AuthorizableInterface
     {
         return $this->passwordHash;
     }
+
+    // ...the other AuthenticatableInterface methods
 }
 ```
 

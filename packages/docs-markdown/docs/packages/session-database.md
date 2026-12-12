@@ -13,7 +13,7 @@ Implements `SessionHandlerInterface` from [`marko/session`](/docs/packages/sessi
 composer require marko/session-database
 ```
 
-Requires [`marko/database`](/docs/packages/database/) for the database connection.
+Requires [`marko/database`](/docs/packages/database/) and one of its drivers, such as [`marko/database-mysql`](/docs/packages/database-mysql/) or [`marko/database-pgsql`](/docs/packages/database-pgsql/), for the database connection.
 
 ## Usage
 

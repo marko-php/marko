@@ -8,6 +8,8 @@ Database notification storage — persist, query, and manage notification read s
 composer require marko/notification-database
 ```
 
+You also need a database driver, such as `marko/database-pgsql` or `marko/database-mysql`. Then run `marko db:migrate` to create the `notifications` table.
+
 ## Quick Example
 
 ```php

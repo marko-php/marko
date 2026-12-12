@@ -14,7 +14,7 @@ Note: PostgreSQL does not support pattern-based subscriptions. Calling `psubscri
 composer require marko/pubsub-pgsql
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/postgres`. To use the `pubsub:listen` command, also install `marko/amphp`.
 
 ## Usage
 

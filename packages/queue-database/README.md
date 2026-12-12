@@ -8,7 +8,7 @@ Database queue driver — stores and processes jobs in SQL tables with transacti
 composer require marko/queue-database
 ```
 
-Then run `marko db:migrate` to create the `jobs` and `failed_jobs` tables from the entities the package ships.
+You also need a database driver, such as `marko/database-pgsql` or `marko/database-mysql`, and a log handler, such as `marko/log-file`. Then run `marko db:migrate` to create the `jobs` and `failed_jobs` tables from the entities the package ships.
 
 ## Quick Example
 
@@ -20,7 +20,7 @@ public function __construct(
     private readonly QueueInterface $queue,
 ) {}
 
-public function enqueue(): void
+public function enqueue(int $orderId): void
 {
     $this->queue->push(new ProcessOrder($orderId));
 

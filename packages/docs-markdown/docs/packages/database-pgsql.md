@@ -181,7 +181,7 @@ PostgreSQL has excellent support for advanced data types. Marko leverages these 
 | PHP Type | PostgreSQL Type |
 |---|---|
 | `array` | JSONB |
-| `DateTimeImmutable` | TIMESTAMPTZ |
+| `DateTimeImmutable` with `type: 'timestamp'` or `type: 'datetime'` | TIMESTAMP (without time zone; without a declared type, VARCHAR) |
 | `BackedEnum` | VARCHAR (enum values as strings) |
 
 ### JSONB Columns
@@ -379,16 +379,16 @@ Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Que
 | `update(array $data): int` | Update matching rows and return affected count |
 | `delete(): int` | Delete matching rows and return affected count |
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
-| `sum(string $column): int\|float` | Return the sum of a column |
-| `avg(string $column): int\|float` | Return the average of a column |
-| `min(string $column): int\|float` | Return the minimum value of a column |
-| `max(string $column): int\|float` | Return the maximum value of a column |
+| `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |
+| `avg(string $column): int\|float\|null` | Return the average of a column, or `null` when no row matches |
+| `min(string $column): int\|float\|null` | Return the minimum value of a column, or `null` when no row matches |
+| `max(string $column): int\|float\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
 | `having(string $expression, array $bindings = []): static` | Add a HAVING condition |
-| `union(QueryBuilderInterface $query): static` | Append a UNION (deduplicates rows) |
-| `unionAll(QueryBuilderInterface $query): static` | Append a UNION ALL (keeps duplicates) |
-| `whereJsonContains(string $column, mixed $value): static` | WHERE JSONB column @> value (containment) |
+| `union(QueryBuilderInterface $other): static` | Append a UNION (deduplicates rows) |
+| `unionAll(QueryBuilderInterface $other): static` | Append a UNION ALL (keeps duplicates) |
+| `whereJsonContains(string $path, mixed $value): static` | WHERE JSONB column @> value (containment) |
 | `whereJsonExists(string $path): static` | WHERE JSON key/path exists |
 | `whereJsonMissing(string $path): static` | WHERE JSON key/path does not exist |
 | `raw(string $sql, array $bindings = []): array` | Execute a raw SQL query |

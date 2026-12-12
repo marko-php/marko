@@ -41,7 +41,7 @@ vendor/     → Composer packages (base defaults)
 
 Discovery is automatic. Drop a module in `app/` or `modules/`, and Marko picks it up on the next request.
 
-No rebuild step is needed for the **application** to see a new module --- discovery runs live on every request. The [code index](/docs/packages/codeindexer/) used by AI tooling (the [MCP](/docs/packages/mcp/) or [LSP](/docs/packages/lsp/) server) is equally hands-free for `app/` and `modules/`: the running server re-checks staleness on every read, so a freshly created module appears in tooling on the very next tool call with no `indexer:rebuild` required. The only case still needing an explicit `marko indexer:rebuild` is a vendor change — a new or removed package installed via `composer require` or `composer update`.
+In development, no rebuild step is needed for the **application** to see a new module --- discovery runs live on every request. In production, run `marko discovery:cache` on each deploy if you use the [discovery cache](/docs/packages/core/#discovery-cache). The [code index](/docs/packages/codeindexer/) used by AI tooling (the [MCP](/docs/packages/mcp/) or [LSP](/docs/packages/lsp/) server) is equally hands-free for `app/` and `modules/`: the running server re-checks staleness on every read, so a freshly created module appears in tooling on the very next tool call with no `indexer:rebuild` required. The only case still needing an explicit `marko indexer:rebuild` is a vendor change — a new or removed package installed via `composer require` or `composer update`.
 
 ## The `module.php` File
 
@@ -63,7 +63,7 @@ return [
 
     // Register shared instances (created once, reused)
     'singletons' => [
-        PostRepository::class,
+        PostRepositoryInterface::class,
     ],
 ];
 ```
@@ -74,7 +74,13 @@ return [
 |---|---|
 | `bindings` | Map interfaces to concrete implementations |
 | `arguments` | Set individual constructor arguments by parameter name; the rest autowire (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)) |
-| `singletons` | Classes that should only be instantiated once |
+| `singletons` | Interfaces or classes that should only be instantiated once |
+| `enabled` | Set to `false` to turn the module off (default `true`) |
+| `sequence` | Load `after` or `before` other modules when there is no `composer.json` `require` between them |
+| `boot` | Closure run once every module's bindings are registered, with its parameters injected |
+| `shutdown` | Closure run when the application shuts down, with its parameters injected |
+| `globalMiddleware` | Middleware classes that run on every route |
+| `discovery` | Classes that add their own section to the discovery cache |
 
 ## Interface/Implementation Split
 
@@ -131,9 +137,15 @@ Modules can build on each other. An `acme/blog` module might depend on `marko/ro
 {
     "name": "acme/blog",
     "require": {
-        "marko/core": "^1.0",
-        "marko/routing": "^1.0",
-        "marko/database": "^1.0"
+        "marko/core": "*",
+        "marko/routing": "*",
+        "marko/database": "*",
+        "marko/view": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Acme\\Blog\\": "src/"
+        }
     },
     "extra": {
         "marko": {
@@ -147,7 +159,7 @@ Modules can build on each other. An `acme/blog` module might depend on `marko/ro
 
 The priority system means your `app/` modules always win. But Marko provides structured ways to customize vendor behavior:
 
-- **[Preferences](/docs/concepts/preferences/)** — Swap an interface's implementation entirely
+- **[Preferences](/docs/concepts/preferences/)** — Replace a concrete class entirely
 - **[Plugins](/docs/concepts/plugins/)** — Modify a method's input or output without replacing the class
 - **[Events & Observers](/docs/concepts/events/)** — React to things happening in the system
 

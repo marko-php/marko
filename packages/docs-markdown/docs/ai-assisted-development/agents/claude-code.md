@@ -15,7 +15,7 @@ description: Set up Marko's AI tooling with Anthropic Claude Code — CLAUDE.md 
 
   This covers macOS, Linux, and WSL; see the [Claude Code setup docs](https://docs.claude.com/en/docs/claude-code/setup) for Windows and other options. The legacy `npm install -g @anthropic-ai/claude-code` still works, but the native installer is now the preferred path.
 - **Authenticated.** Run `claude` in your terminal and complete the browser sign-in on first launch (there is no separate `auth login` command — use `/login` inside a session to switch or manage credentials). Run `claude doctor` to confirm the installation type.
-- `marko/devai` installed (see [Installation](../installation/))
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -31,7 +31,7 @@ CLAUDE.md                          # Includes @AGENTS.md and Claude-specific not
 
 The installer writes merged Marko guidelines to `AGENTS.md`. The `CLAUDE.md` file references it via `@AGENTS.md` and adds a short Marko tooling section that describes the three plugins and the skill authority directive (skills are canonical spec — do not infer from sibling code).
 
-Both files are written inside a `<!-- BEGIN/END marko:devai -->` marker block: each is created if absent, and on later runs only the marked region is refreshed — so anything you add outside the markers (your own project instructions in `CLAUDE.md`, extra guidelines in `AGENTS.md`) is preserved. Remove the markers to take full ownership and devai leaves the file alone. See [Editing generated files](../#editing-generated-files). This is separate from the `.marko/devai.json` install marker described below, which only tracks whether devai has run.
+Both files are written inside a `<!-- BEGIN/END marko:devai -->` marker block: each is created if absent, and on later runs only the marked region is refreshed — so anything you add outside the markers (your own project instructions in `CLAUDE.md`, extra guidelines in `AGENTS.md`) is preserved. Remove the markers to take full ownership and devai leaves the file alone. See [Editing generated files](/docs/ai-assisted-development/#editing-generated-files). This is separate from the `.marko/devai.json` install marker described below, which only tracks whether devai has run.
 
 ### .claude/settings.json
 
@@ -39,7 +39,7 @@ Both files are written inside a `<!-- BEGIN/END marko:devai -->` marker block: e
 
 - `extraKnownMarketplaces.marko` — registers the Marko plugin marketplace so Claude Code can fetch plugin metadata.
 
-  This is a named entry under Claude Code's `extraKnownMarketplaces` map. Its `source` tells Claude Code where to read the marketplace manifest (`.claude-plugin/marketplace.json`) from: when run inside the Marko monorepo the source is the local `packages/claude-plugins/plugins` path, and for external projects it is the `marko-php/marko` GitHub repo pinned with a `ref` to a release tag (the installed `marko/devai` version, or `devai.claude_code.marketplace_ref` — see [marko/devai configuration](/docs/packages/devai/#configuration)). Because these plugins get installed on your machine and on every teammate's, the source never tracks a moving branch. Registering the marketplace does not install anything on its own — it only makes the `@marko` plugins discoverable.
+  This is a named entry under Claude Code's `extraKnownMarketplaces` map. Its `source` tells Claude Code where to read the marketplace manifest (`.claude-plugin/marketplace.json`) from: when run inside the Marko monorepo the source is the local checkout (`path: "."`), and for external projects it is the `marko-php/marko` GitHub repo pinned with a `ref` to a release tag (the installed `marko/devai` version, or `devai.claude_code.marketplace_ref` — see [marko/devai configuration](/docs/packages/devai/#configuration)). Because these plugins get installed on your machine and on every teammate's, the source never tracks a moving branch. Registering the marketplace does not install anything on its own — it only makes the `@marko` plugins discoverable.
 
 - `enabledPlugins` — activates `marko-skills@marko`, `marko-lsp@marko`, and `marko-mcp@marko`.
 
@@ -63,15 +63,15 @@ If `claude plugin list` does not show all three as enabled for the project, the 
 
 If the `claude` CLI is not on your `PATH`, `devai:install` skips this step and prints a warning with the same commands. Run them once Claude Code is installed, then restart Claude Code.
 
-Teammates who clone the repo get the plugins from the committed `.claude/settings.json` at Claude Code's folder-trust prompt. That prompt appears once and can be skipped, so if the Marko tools are missing for them, they run the three install commands above (see [Troubleshooting](../troubleshooting/#marko-mcp-lsp-or-skills-missing-even-though-settings-enable-them)). Inside the Marko monorepo, where the marketplace is the local checkout, `devai:install` leaves installation to the folder-trust prompt.
+Teammates who clone the repo get the plugins from the committed `.claude/settings.json` at Claude Code's folder-trust prompt. That prompt appears once and can be skipped, so if the Marko tools are missing for them, they run the three install commands above (see [Troubleshooting](/docs/ai-assisted-development/troubleshooting/#marko-mcp-lsp-or-skills-missing-even-though-settings-enable-them)). Inside the Marko monorepo, where the marketplace is the local checkout, `devai:install` leaves installation to the folder-trust prompt.
 
 ### Plugins
 
-The three Claude Code plugins ship from `packages/claude-plugins/plugins/` (or `vendor/marko-php/marko/packages/claude-plugins/plugins/` in external projects):
+The three Claude Code plugins ship from `packages/claude-plugins/plugins/` in the `marko-php/marko` repository (also installed at `vendor/marko/claude-plugins/plugins/` in external projects):
 
 | Plugin | What it provides |
 |---|---|
-| `marko-skills@marko` | Scaffolding skills invokable as `/marko-skills:create-module`, `/marko-skills:create-plugin`, etc. |
+| `marko-skills@marko` | Scaffolding skills invokable as `/marko-skills:create-module` and `/marko-skills:create-plugin` |
 | `marko-lsp@marko` | Marko-aware language server — real-time diagnostics, completions, and hover in PHP files |
 | `marko-mcp@marko` | MCP server exposing codebase introspection tools (`search_docs`, `find_event_observers`, `validate_module`, etc.) |
 
@@ -102,9 +102,9 @@ marko devai:install --force
 2. Confirm `.claude/settings.json` contains `extraKnownMarketplaces.marko` and `enabledPlugins` with all three `@marko` plugins.
 3. Run `/mcp` in Claude Code — the `plugin:marko-mcp:marko` server should appear in the list. (Outside a session, `claude plugin list` should show all three `@marko` plugins and `claude mcp list` should show `plugin:marko-mcp:marko` as connected.)
 4. Ask Claude: `What MCP tools are available from marko-mcp?` — it should enumerate tools like `search_docs`, `find_event_observers`, `validate_module`, `read_log_entries`.
-5. Ask: `Search the Marko docs for routing.` — Claude should call `search_docs` and return results.
+5. Ask: `Search the Marko docs for routing.` — Claude should call `search_docs` and return results if a docs driver is installed.
 6. Invoke a skill explicitly: `/marko-skills:create-module` — Claude should load the skill and follow the contained workflow.
-7. Open a PHP file and type `config('` — the `marko-lsp` plugin should surface Marko config key completions.
+7. Ask Claude to add `$config->get('no.such.key')` to a PHP file — the `marko-lsp` plugin should report `Unknown config key: no.such.key`.
 
 ## Agent-specific tips
 
@@ -115,6 +115,6 @@ marko devai:install --force
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
-- [`marko/lsp`](https://github.com/markshust/marko/tree/develop/packages/lsp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)
+- [`marko/lsp`](https://github.com/marko-php/marko/tree/develop/packages/lsp)

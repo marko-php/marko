@@ -11,7 +11,11 @@ Inertia.js protocol integration for the Marko Framework. It renders Inertia page
 composer require marko/inertia
 ```
 
-`marko/inertia` depends on `marko/vite`, `marko/session`, `marko/routing`, and `marko/config`.
+`marko/inertia` depends on `marko/vite`, `marko/session`, `marko/routing`, `marko/validation`, and `marko/config`. `marko/session` has no driver of its own, so also install one, such as [`marko/session-file`](/docs/packages/session-file/):
+
+```bash
+composer require marko/session-file
+```
 
 ## Configuration
 
@@ -68,11 +72,16 @@ For an Inertia request (`X-Inertia: true`), `render()` returns JSON:
 {
     "component": "Dashboard",
     "props": {
+        "errors": {},
+        "flash": [],
         "user": {
             "name": "Paulo"
+        },
+        "stats": {
+            "orders": 12
         }
     },
-    "url": "/",
+    "url": "/dashboard",
     "version": null
 }
 ```
@@ -212,7 +221,7 @@ class DashboardController
 }
 ```
 
-The middleware adds `Vary: X-Inertia`, converts non-GET Inertia redirects from `302` to `303`, and returns `409` with `X-Inertia-Location` when a GET request sends a stale `X-Inertia-Version`.
+The middleware adds `Vary: X-Inertia`, converts Inertia redirects from `302` to `303` on `PUT`, `PATCH` and `DELETE` requests, and returns `409` with `X-Inertia-Location` when a GET request sends a stale `X-Inertia-Version`.
 
 ### Server-Side Rendering
 

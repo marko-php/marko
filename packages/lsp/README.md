@@ -17,9 +17,14 @@ marko lsp:serve
 Configure your editor (example for Neovim with `nvim-lspconfig`):
 
 ```lua
-require('lspconfig').marko.setup({
-  cmd = { 'marko', 'lsp:serve' },
-})
+require('lspconfig.configs').marko_lsp = {
+  default_config = {
+    cmd = { 'marko', 'lsp:serve' },
+    filetypes = { 'php' },
+    root_dir = require('lspconfig.util').root_pattern('composer.json'),
+  },
+}
+require('lspconfig').marko_lsp.setup{}
 ```
 
 ## Documentation

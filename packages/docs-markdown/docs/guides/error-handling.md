@@ -11,7 +11,7 @@ Marko follows a **loud errors** philosophy. No silent failures. Every error incl
 
 ## MarkoException
 
-All framework exceptions extend `MarkoException`, which enforces helpful error messages:
+Most framework exceptions extend `MarkoException`, which carries a context and a suggestion alongside the message:
 
 ```php
 <?php
@@ -67,9 +67,19 @@ Marko provides two error display packages:
 | `marko/errors-simple` | Production — minimal, safe output |
 | `marko/errors-advanced` | Development — full stack trace, context, suggestions |
 
-Swap them with a Preference:
+`marko/errors-simple` comes with `marko/framework`. To use the advanced handler, install it:
 
-```php title="module.php"
+```bash
+composer require marko/errors-advanced
+```
+
+Both packages bind `ErrorHandlerInterface`, so choose one with a binding in an `app/` module. Without it, the application refuses to boot with a `BindingConflictException`:
+
+```php title="app/my-app/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 
@@ -85,7 +95,7 @@ return [
 A loud error is one that:
 
 - **Never returns null when it should throw** — if something is wrong, you hear about it immediately
-- **Fails at boot time, not request time** — route conflicts, missing bindings, and invalid config are caught when the app starts
+- **Fails at boot time, not request time** — route conflicts, binding conflicts, and invalid constructor arguments are caught when the app starts
 - **Includes enough context to debug without a stack trace** — the error message alone should tell you what to fix
 
 ## Next Steps

@@ -11,6 +11,8 @@ Everything is a component. Layouts, page sections, and widgets are composed via 
 composer require marko/layout
 ```
 
+Note: You also need a view driver, [`marko/view-latte`](/docs/packages/view-latte/) or [`marko/view-twig`](/docs/packages/view-twig/).
+
 ## Usage
 
 ### Define a Layout Component
@@ -21,7 +23,7 @@ A layout component is the page root. It declares the top-level slots that other 
 use Marko\Layout\Attributes\Component;
 
 #[Component(
-    template: 'layouts/default',
+    template: 'catalog::layouts/default',
     slots: ['header', 'content', 'footer'],
 )]
 class DefaultLayout {}
@@ -76,7 +78,7 @@ Components declare which slot they render into and which routes they appear on:
 use Marko\Layout\Attributes\Component;
 
 #[Component(
-    template: 'components/product-content',
+    template: 'catalog::components/product-content',
     handle: 'products_*',
     slot: 'content',   // matches all products_* routes
 )]
@@ -97,24 +99,29 @@ Components can define their own sub-slots for deeper composition:
 
 ```php
 #[Component(
-    template: 'components/tabs',
+    template: 'catalog::components/tabs',
     handle: 'products_product_show',
     slot: 'content',
     slots: ['tab.details', 'tab.reviews'],
+    sortOrder: 10,
 )]
 class ProductTabs {}
 ```
+
+`sortOrder` places the tabs after `ProductContent`. Two components in one slot with the same `sortOrder` (default `0`) and no `before` or `after` throw an `AmbiguousSortOrderException`.
 
 Child components target these sub-slots using dot-notation:
 
 ```php
 #[Component(
-    template: 'components/reviews',
-    handle: 'default',
+    template: 'catalog::components/reviews',
+    handle: 'products_product_show',
     slot: 'tab.reviews',
 )]
 class ReviewsTab {}
 ```
+
+Give a child component a handle that matches only pages where its parent appears. On a page whose layout and components do not define its slot, it throws a `SlotNotFoundException`.
 
 Sub-slot placeholders carry a random per-render nonce, so user text that merely looks like `{slot name}{/slot}` is never replaced with sub-slot HTML. Component templates receive the nonce in the reserved variable `markoSlotNonce`.
 
@@ -139,12 +146,14 @@ class CustomizeLayoutPlugin
     public function collect(ComponentCollection $result): ComponentCollection
     {
         $result->remove(OtherComponent::class);
-        $result->move(MyComponent::class, 'sidebar', sortOrder: 5);
+        $result->move(MyComponent::class, 'sidebar', newSortOrder: 5);
 
         return $result;
     }
 }
 ```
+
+The collection holds only the components that match the current page. `remove()`, `move()` and `get()` throw a `ComponentNotFoundException` for a component that is not in it.
 
 ### Handle Matching
 
@@ -167,6 +176,10 @@ Handles control which pages a component appears on:
 - **Headers and cookies survive.** Route middleware wraps the rendered layout response, so a `Set-Cookie`, a `Cache-Control` or any custom header it adds on the way out reaches the client. Headers and cookies the controller put on its own response are copied onto the layout response too. Where both set the same header or cookie, the layout's wins, and `Content-Type` and `Content-Length` always describe the rendered layout.
 
 ```php title="app/web/src/Http/Middleware/NoStoreMiddleware.php"
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\Routing\Middleware\MiddlewareInterface;
+
 class NoStoreMiddleware implements MiddlewareInterface
 {
     public function handle(
@@ -204,7 +217,7 @@ Override any component via [Preferences](/docs/packages/core/) to swap implement
 $componentCollection->add(ComponentDefinition $definition): void
 $componentCollection->remove(string $className): void
 $componentCollection->get(string $className): ComponentDefinition
-$componentCollection->move(string $className, string $slot, ?int $sortOrder = null): void
+$componentCollection->move(string $className, string $newSlot, ?int $newSortOrder = null): void
 $componentCollection->forSlot(string $slot): array
 $componentCollection->count(): int
 

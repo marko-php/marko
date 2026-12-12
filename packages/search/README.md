@@ -1,12 +1,14 @@
 # marko/search
 
-Generic search abstraction--add full-text search to any entity with a database driver included and support for Elasticsearch, Meilisearch, and Typesense drivers.
+Generic search abstraction--add text search to any entity with a database driver included, and write your own driver for an engine such as Elasticsearch, Meilisearch, or Typesense.
 
 ## Installation
 
 ```bash
 composer require marko/search
 ```
+
+The included driver needs a Marko database driver, such as `marko/database-pgsql`.
 
 ## Quick Example
 

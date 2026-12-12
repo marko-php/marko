@@ -15,7 +15,7 @@ Install it as a development dependency so it is never deployed:
 composer require --dev marko/mail-log
 ```
 
-This automatically installs [`marko/mail`](/docs/packages/mail/) and [`marko/log`](/docs/packages/log/).
+This automatically installs [`marko/mail`](/docs/packages/mail/) and [`marko/log`](/docs/packages/log/). You also need a log handler, such as [`marko/log-file`](/docs/packages/log-file/).
 
 ## Usage
 

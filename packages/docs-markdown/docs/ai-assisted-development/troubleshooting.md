@@ -17,15 +17,15 @@ export PATH="vendor/bin:$PATH"
 
 Or invoke the binary by its project-local path: `./vendor/bin/marko ...`.
 
-### devai:install exits with "No agents detected"
+### devai:install prints "No agent CLIs detected on PATH"
 
-The installer detects agents by looking for known configuration files and binaries. If no agents are found:
+The installer detects Claude Code, Codex, Cursor and Gemini CLI by their `claude`, `codex`, `cursor` and `gemini` binaries, Copilot by a `.github/` directory, and Junie by an `.idea/` or `junie/` directory. If no agents are found:
 
-1. Confirm the agent's CLI is on your `PATH` (e.g., `claude`, `codex`, `gemini` for the agents that gate detection on a binary).
-2. Bypass detection and force a specific agent set with the `--agents` flag (comma-separated, no space):
+1. Confirm the agent's CLI is on your `PATH`, or the directory exists in the project root.
+2. Bypass detection and force a specific agent set with the `--agents` flag (comma-separated, no space). Add `--force`, because the run that found no agents already created `.marko/devai.json`:
 
 ```bash
-marko devai:install --agents=claude-code,codex
+marko devai:install --agents=claude-code,codex --force
 ```
 
 Supported agent identifiers: `claude-code`, `codex`, `cursor`, `copilot`, `gemini-cli`, `junie`.
@@ -86,16 +86,11 @@ marko mcp:serve
 # Should block waiting for stdin — press Ctrl+C to exit
 ```
 
-2. Check the agent's MCP configuration file references the correct command:
+If it prints `Refusing to start the MCP server in the 'production' environment`, set `APP_ENV=local` in the project's `.env`. An unset `APP_ENV` counts as production.
 
-```json
-{
-  "command": "marko",
-  "args": ["mcp:serve"]
-}
-```
+2. Check the agent's MCP configuration file references the correct command. `devai:install` registers the absolute path of the project's own binary, so a project that was moved or copied points at the old location. Run `marko devai:update` to rewrite it.
 
-3. Ensure the `marko` binary is on the `PATH` the agent uses. Some agents (e.g., Claude Code) launch their MCP servers in a restricted environment. If `marko` is not on the agent's `PATH`, point the registration at the absolute path of the binary:
+3. If you registered the server by hand as plain `marko`, ensure the `marko` binary is on the `PATH` the agent uses. Some agents launch their MCP servers in a restricted environment. If `marko` is not on the agent's `PATH`, point the registration at the absolute path of the binary:
 
 ```json
 {
@@ -108,17 +103,17 @@ marko mcp:serve
 
 The `search_docs` tool is only registered when a `DocsSearchInterface` binding is present. This requires installing a docs driver package such as `marko/docs-fts`. If no driver is installed, the tool will not appear in the MCP tool list regardless of the index state.
 
-If the tool is listed but returns no results, the index may be stale. Trigger a rebuild:
+If the tool is listed but reports that the FTS5 index was not found, or returns outdated results after an update, rebuild the docs index. It is separate from the code index:
 
 ```bash
-marko indexer:rebuild
+marko docs-fts:build
 ```
 
-The running MCP/LSP server re-checks staleness on every read for `app/`, `modules/`, the project-root `config/`, and Composer installs — changes there, including `composer require`, `update`, and `remove`, are visible on the next tool call with no manual rebuild needed. Hand edits to files inside `vendor/` are not tracked; run `marko indexer:rebuild` after making one.
+For the tools backed by the code index, the running MCP/LSP server re-checks staleness on every read for `app/`, `modules/`, the project-root `config/`, and Composer installs — changes there, including `composer require`, `update`, and `remove`, are visible on the next tool call with no manual rebuild needed. Hand edits to files inside `vendor/` are not tracked; run `marko indexer:rebuild` after making one.
 
 ### "Tool not found" when calling query_database
 
-The `query_database` tool is only registered when `marko/database` is bound in the container. Install the database package and ensure it is configured before expecting this tool to appear.
+The `query_database` tool is only registered when a `marko/database` driver can be built. Install a driver such as `marko/database-pgsql` and create `config/database.php` before expecting this tool to appear.
 
 ### Multiple Claude Code instances disconnect MCP servers
 
@@ -194,17 +189,17 @@ This regenerates the Marko section in every agent guidelines file based on the c
 
 ### Guidelines from a newly installed package are not appearing
 
-After adding a new package, re-run the installer:
+After adding a new package, run the updater:
 
 ```bash
 composer require my-vendor/my-package
-marko devai:install
+marko devai:update
 ```
 
-The installer reads `resources/ai/guidelines.md` from every package in `vendor/` each time it runs.
+It reads `resources/ai/guidelines.md` from every installed Marko module each time it runs. A package whose `composer.json` does not set `extra.marko.module` to `true` is skipped.
 
 ## Getting more help
 
-- [Verification checklist](./verification-checklist/) — step-by-step smoke test to isolate where the problem is
-- [Architecture](./architecture/) — understand how the components connect
-- [GitHub Issues](https://github.com/markshust/marko/issues) — search for known issues or file a new one
+- [Verification checklist](/docs/ai-assisted-development/verification-checklist/) — step-by-step smoke test to isolate where the problem is
+- [Architecture](/docs/ai-assisted-development/architecture/) — understand how the components connect
+- [GitHub Issues](https://github.com/marko-php/marko/issues) — search for known issues or file a new one

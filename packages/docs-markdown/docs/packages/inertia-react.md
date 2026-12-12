@@ -8,14 +8,18 @@ React companion for [`marko/inertia`](/docs/packages/inertia/) and [`marko/vite`
 ## Installation
 
 ```bash
-composer require marko/inertia-react
+composer require marko/inertia-react marko/session-file
 ```
+
+`marko/inertia` reads the session, so a session driver must be installed. `marko/session-file` is the simplest one.
 
 Install the matching frontend dependencies in your app:
 
 ```bash
 npm install @inertiajs/react react react-dom @vitejs/plugin-react vite
 ```
+
+With `APP_ENV=local`, [`marko/vite`](/docs/packages/vite/#configuration) loads assets from the Vite dev server and throws until you set its URL in `.env`, for example `VITE_DEV_SERVER_URL=http://localhost:5173`.
 
 Refer to the [Inertia.js docs](https://inertiajs.com/) for currently supported versions of each frontend adapter.
 

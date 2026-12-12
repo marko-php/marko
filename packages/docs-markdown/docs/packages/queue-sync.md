@@ -17,7 +17,7 @@ composer require marko/queue-sync
 
 ### Automatic Operation
 
-Bind `SyncQueue` as the `QueueInterface` implementation in your module:
+Installing the package is enough. Its `module.php` binds `SyncQueue` as the `QueueInterface` implementation for you:
 
 ```php title="module.php"
 use Marko\Queue\QueueInterface;
@@ -30,7 +30,7 @@ return [
 ];
 ```
 
-Then dispatch jobs normally --- they execute synchronously:
+Dispatch jobs normally --- they execute synchronously:
 
 ```php
 use Marko\Queue\QueueInterface;

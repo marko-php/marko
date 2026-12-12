@@ -17,7 +17,7 @@ For automatic cache invalidation when entities change, install [marko/page-cache
 composer require marko/page-cache marko/page-cache-file
 ```
 
-Note: Installing a driver package does not automatically install this package. Require both explicitly.
+Note: This package does not install a driver. `marko/page-cache-file` requires this package, so installing the driver alone also works.
 
 ## Usage
 
@@ -33,14 +33,16 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
         // This response will be cached for 1 hour
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 ```
+
+`tags` are stored exactly as written; route placeholders such as `{id}` are not replaced. For a per-product tag, use a [tag provider](#dynamic-tags-from-the-request).
 
 `PageCacheMiddleware` is automatically registered as global middleware. On the first request the response is served from the controller and stored. Subsequent requests return the stored response without executing the controller.
 
@@ -89,7 +91,7 @@ A request that carries credentials is never served from the cache and its respon
 - the session cookie --- when `marko/session` is installed, the name in `session.cookie.name` is always included, even if you rename it
 - any cookie matching `page-cache.bypass_cookies` (fnmatch patterns; default `['marko_session', 'remember_*']`, which covers the `marko/authentication` remember-me cookies)
 
-A request that starts a session gets a `Set-Cookie` on its response, which is never stored (see below); a request that resumes one carries the session cookie and bypasses the cache. Together these keep one user's page --- their name, their orders, their CSRF token --- out of every other visitor's response. Add your own auth cookie names to `bypass_cookies` when you authenticate with a different cookie.
+A request that starts a session gets a `Set-Cookie` on its response, which is never stored (see above); a request that resumes one carries the session cookie and bypasses the cache. Together these keep one user's page --- their name, their orders, their CSRF token --- out of every other visitor's response. Add your own auth cookie names to `bypass_cookies` when you authenticate with a different cookie.
 
 ### Query Parameters Must Be Listed
 
@@ -142,7 +144,7 @@ use Marko\PageCache\CacheabilityChecker;
 use Marko\Routing\Http\Request;
 
 #[Preference(replaces: CacheabilityChecker::class)]
-class PreviewAwareCacheabilityChecker extends CacheabilityChecker
+readonly class PreviewAwareCacheabilityChecker extends CacheabilityChecker
 {
     public function isRequestCacheable(Request $request): bool
     {
@@ -174,7 +176,7 @@ class ProductController
     #[Cacheable(ttlSeconds: 3600, tags: ['products'], provider: ProductTagProvider::class)]
     public function show(int $id): Response
     {
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 
@@ -184,9 +186,10 @@ final class ProductTagProvider implements CacheTagProviderInterface
         Request $request,
         Cacheable $attribute,
     ): array {
-        $id = $request->routeParam('id');
+        // The request holds no route parameters, so read the id from the path: /products/42
+        $id = basename($request->path());
 
-        return ["product-{$id}"];
+        return ["product-$id"];
     }
 }
 ```

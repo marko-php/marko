@@ -10,14 +10,16 @@ For manual installation inside Claude Code:
 
 ```shell
 /plugin marketplace add marko-php/marko
-/plugin install marko-skills@marko marko-lsp@marko marko-mcp@marko
+/plugin install marko-skills@marko
+/plugin install marko-lsp@marko
+/plugin install marko-mcp@marko
 ```
 
 ## What's Included
 
 | Plugin | Description |
 |---|---|
-| `marko-skills` | Scaffolding skills for generating modules, commands, services, and other Marko artefacts |
+| `marko-skills` | Scaffolding skills for creating Marko modules (`create-module`) and plugins (`create-plugin`) |
 | `marko-lsp` | Marko-aware language server providing completions, diagnostics, and hover docs in editors |
 | `marko-mcp` | Codebase introspection MCP server exposing module graph, routes, and config to AI agents |
 

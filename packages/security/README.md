@@ -8,6 +8,8 @@ CSRF protection and security headers middleware -- secure your routes with drop-
 composer require marko/security
 ```
 
+You also need a session driver (such as `marko/session-file`) and an encryption driver (such as `marko/encryption-openssl`, with `ENCRYPTION_KEY` set) for the CSRF token.
+
 ## Quick Example
 
 `CsrfMiddleware` and `SecurityHeadersMiddleware` are registered globally, so every state-changing route is protected and every response carries security headers. Opt a route out explicitly:
@@ -15,6 +17,7 @@ composer require marko/security
 ```php
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 use Marko\Security\Middleware\CsrfMiddleware;
 
 class WebhookController

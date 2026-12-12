@@ -471,7 +471,7 @@ use Marko\Database\Repository\Repository;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 }
 ```
 
@@ -489,7 +489,7 @@ use Marko\Database\Repository\Repository;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 
     public function findByTitle(string $title): ?Post
     {
@@ -1203,7 +1203,7 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 ```
 
-Marko has no base `TestCase` to extend. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait: call `begin()` before each test and `rollback()` after it. `client()` returns an HTTP client that shares the test's transaction:
+Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait: call `begin()` before each test and `rollback()` after it. `client()` returns an HTTP client that shares the test's transaction:
 
 ```php title="tests/Pest.php"
 <?php

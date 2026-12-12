@@ -155,12 +155,16 @@ $outputPath = $this->imageProcessor->convert(
 
 ### Generate a Thumbnail
 
-Produces a square-bounded thumbnail fitting within `maxDimension` on its longest side:
+Produces a square-bounded thumbnail fitting within `maxDimension` on its longest side. `thumbnail()` is not part of `ImageProcessorInterface`, so inject `ImagickImageProcessor` to call it:
 
 ```php
-use Marko\Media\Contracts\ImageProcessorInterface;
+use Marko\MediaImagick\Driver\ImagickImageProcessor;
 
-$outputPath = $this->imageProcessor->thumbnail(
+public function __construct(
+    private ImagickImageProcessor $imagickImageProcessor,
+) {}
+
+$outputPath = $this->imagickImageProcessor->thumbnail(
     imagePath: '/path/to/image.jpg',
     maxDimension: 150,
 );
@@ -168,7 +172,7 @@ $outputPath = $this->imageProcessor->thumbnail(
 
 ### Type-Hinting the Interface
 
-Depend on the interface from [`marko/media`](/docs/packages/media/), not the concrete class:
+For `resize()`, `crop()` and `convert()`, depend on the interface from [`marko/media`](/docs/packages/media/), not the concrete class:
 
 ```php
 use Marko\Media\Contracts\ImageProcessorInterface;
@@ -197,7 +201,7 @@ Availability depends on the libraries linked against your ImageMagick build; run
 
 | Feature | marko/media-imagick | marko/media-gd |
 |---------|---------------------|----------------|
-| Resize quality | Lanczos filter | Bicubic |
+| Resize quality | Lanczos filter | GD's `imagecopyresampled()` |
 | AVIF support | Yes | No |
 | ICC color profiles | Preserved | Dropped |
 | Format support | 8 raster formats | JPEG, PNG, GIF, WebP |

@@ -7,8 +7,22 @@ Marko uses [Pest PHP](https://pestphp.com/) for testing and provides a `marko/te
 
 ## Setup
 
+Apps created from [`marko/skeleton`](/docs/packages/skeleton/) already have both packages. Otherwise, install them:
+
 ```bash
-composer require --dev marko/testing
+composer require --dev marko/testing pestphp/pest
+```
+
+Create `tests/Pest.php`. `Marko\Testing\TestCase` registers the autoloaders of your `app/` and `modules/` modules, so tests can use their classes:
+
+```php title="tests/Pest.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Testing\TestCase;
+
+uses(TestCase::class)->in(__DIR__);
 ```
 
 ## Running Tests
@@ -33,25 +47,26 @@ Pest tests are expressive and concise:
 
 declare(strict_types=1);
 
-use App\Blog\Service\PostService;
+use App\Blog\Events\Post\PostCreated;
+use App\Blog\Services\PostService;
 use Marko\Testing\Fake\FakeEventDispatcher;
 
 test('creates a post and dispatches event', function () {
     $events = new FakeEventDispatcher();
-    $service = new PostService(events: $events);
+    $service = new PostService(eventDispatcher: $events);
 
     $post = $service->createPost('Hello', 'World');
 
     expect($post->title)->toBe('Hello')
         ->and($post->body)->toBe('World');
 
-    $events->assertDispatched(PostCreatedEvent::class);
+    $events->assertDispatched(PostCreated::class);
 });
 ```
 
 ## Available Fakes
 
-The `marko/testing` package provides test doubles for all major interfaces:
+The `marko/testing` package provides test doubles for common interfaces, including these. The [package reference](/docs/packages/testing/) lists the rest, such as the HTTP client, filesystem, clock and notification sender:
 
 | Fake | Replaces |
 |---|---|
@@ -65,7 +80,7 @@ The `marko/testing` package provides test doubles for all major interfaces:
 | `FakeAuthenticatable` | `AuthenticatableInterface` |
 | `FakeUserProvider` | `UserProviderInterface` |
 
-Each fake has `assertXxx()` methods for verifying behavior:
+Fakes that record calls, such as the event dispatcher, mailer, queue and logger, have `assertXxx()` methods for verifying behavior:
 
 ```php
 $mailer = new FakeMailer();
@@ -81,8 +96,8 @@ $mailer->assertSentCount(1);
 Marko auto-loads custom expectations for cleaner assertions:
 
 ```php
-// Instead of: $events->assertDispatched(PostCreatedEvent::class)
-expect($events)->toHaveDispatched(PostCreatedEvent::class);
+// Instead of: $events->assertDispatched(PostCreated::class)
+expect($events)->toHaveDispatched(PostCreated::class);
 
 // Instead of: $mailer->assertSent()
 expect($mailer)->toHaveSent();
@@ -100,8 +115,8 @@ Pass a flat dot-notation array:
 
 ```php
 $config = new FakeConfigRepository([
-    'auth.defaults.guard' => 'web',
-    'auth.guards.web.driver' => 'session',
+    'authentication.default.guard' => 'web',
+    'authentication.guards.web.driver' => 'session',
 ]);
 
 $service = new AuthService(config: $config);

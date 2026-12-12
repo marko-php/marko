@@ -3,15 +3,15 @@ title: marko/database-readwrite
 description: Read/write connection splitting with replica routing for Marko database connections.
 ---
 
-Read/write connection splitting with replica routing for Marko database connections. Wraps any existing [`marko/database`](/docs/packages/database/) driver connection — all write operations and transactions route to the primary, all reads route to one of your configured replicas. Uses the decorator pattern: `ReadWriteConnection` implements `ConnectionInterface` and `TransactionInterface` so the rest of the application code is unchanged.
+Read/write connection splitting with replica routing for Marko database connections. Wraps the connection of the [MySQL](/docs/packages/database-mysql/) or [PostgreSQL](/docs/packages/database-pgsql/) driver — all write operations and transactions route to the primary, all reads route to one of your configured replicas. Uses the decorator pattern: `ReadWriteConnection` implements `ConnectionInterface` and `TransactionInterface` so the rest of the application code is unchanged.
 
 ## Installation
 
 ```bash
-composer require marko/database-readwrite
+composer require marko/database-readwrite marko/database-pgsql
 ```
 
-This automatically installs `marko/database` (the interface package) as a dependency.
+This automatically installs `marko/database` (the interface package) as a dependency. The driver that opens the connections is not installed for you: require `marko/database-pgsql` or `marko/database-mysql` alongside it. The package also reads its settings through [`marko/config`](/docs/packages/config/), which `marko/framework` includes; without the framework, require it too.
 
 ## Configuration
 
@@ -65,7 +65,7 @@ return [
 | `connections.write` | `array` | Yes | Single write (primary) connection config |
 | `connections.read` | `array[]` | Yes | One or more replica connection configs |
 | `connections.read_strategy` | `string` | No | Replica selection strategy: `random` (default) or `weighted` |
-| `read[n].weight` | `int` | No | Required when `read_strategy` is `weighted`; positive integer |
+| `read[n].weight` | `int` | No | Used when `read_strategy` is `weighted`; positive integer, default `1` |
 | `timezone` | `string` | No | Top-level [`database.timezone`](/docs/packages/database/#datetimes-and-timezones) (default `UTC`) |
 
 Each connection config inside `write` and `read[]` follows the same structure as a standalone driver config (e.g., `marko/database-pgsql`). The time zone is the exception: every node's session is pinned to the top-level `timezone` ([the database session time zone](/docs/packages/database/#the-database-session-time-zone)), so the primary and the replicas agree. A `timezone` inside a node config is ignored.
@@ -108,10 +108,10 @@ Routes a proportional share of read traffic to each replica based on its `weight
 ],
 ```
 
-Weights are positive integers. The probability of selecting a replica equals its weight divided by the total of all weights. Each `weight` must be a positive integer or it is rejected at config parse time.
+Weights are positive integers. The probability of selecting a replica equals its weight divided by the total of all weights. A replica without a `weight` counts as `1`. A `weight` that isn't a positive integer is rejected at config parse time.
 
 :::note
-`WeightedReplicaSelector` calculates probabilities based on the original replica list. When a replica fails and is removed during a request, the weights for the remaining replicas are not rebalanced. This is a known v1 limitation.
+`WeightedReplicaSelector` calculates probabilities based on the original replica list. When a replica fails and is skipped for the rest of a query, the weights for the remaining replicas are not rebalanced. This is a known v1 limitation.
 :::
 
 ## Sticky Writes
@@ -140,10 +140,11 @@ class OrderService
     public function placeOrder(array $data): int
     {
         // Writes set the sticky flag
-        $orderId = $this->connection->execute(
+        $this->connection->execute(
             'INSERT INTO orders (user_id, total) VALUES (?, ?)',
             [$data['user_id'], $data['total']],
         );
+        $orderId = $this->connection->lastInsertId();
 
         // This query routes to the write connection (sticky), not a replica,
         // so it sees the order that was just inserted
@@ -157,7 +158,7 @@ class OrderService
 
 Row-locking reads (`lockForUpdate()`, `sharedLock()`) must run inside a transaction, so they always reach the primary. `upsert()` is an `INSERT` and is routed to the primary too.
 
-The sticky flag persists until `resetStickyState()` is called. In a PHP-FPM application this happens automatically because each request runs in a fresh process. In long-running processes you must call it manually (see [Long-Running Processes](#long-running-processes)).
+The sticky flag persists until `resetStickyState()` or `reset()` is called. A PHP-FPM application needs neither, because each request builds a new connection object. The Marko queue worker resets the connection between jobs; a long-running loop of your own must do it itself (see [Long-Running Processes](#long-running-processes)).
 
 ## Reads That Must Hit the Primary
 
@@ -195,7 +196,7 @@ Context: While attempting to route a read query to an available replica
 Suggestion: Check that at least one replica is reachable and accepting connections
 ```
 
-Fallback is per-request only. The replica pool is rebuilt fresh on the next request (PHP-FPM) or the next call to `resetStickyState()` (long-running processes).
+Fallback is per query. Every read starts again with the full list of configured replicas, so a replica that failed one query can be picked, and tried, for the next.
 
 :::caution
 Sticky writes (via `execute()` or `beginTransaction()`) bypass all replicas entirely --- there is no fallback path. If the write connection is unavailable the underlying driver exception is propagated directly.
@@ -203,9 +204,9 @@ Sticky writes (via `execute()` or `beginTransaction()`) bypass all replicas enti
 
 ## Long-Running Processes
 
-In PHP-FPM the sticky flag is cleared automatically at the end of each request because each request is a new process. In a queue worker or other long-running process the sticky flag persists for the lifetime of the process. Call `resetStickyState()` between jobs to restore replica routing:
+In PHP-FPM every request starts non-sticky, because each request builds a new connection object. In a long-running process the same object, and its sticky flag, lives on until it is reset.
 
-`ReadWriteConnection` also implements `Marko\Core\Contracts\ResettableInterface`, so a worker that resets every registered `ResettableInterface` implementation between requests will clear the sticky flag automatically via `reset()`. Calling `resetStickyState()` directly remains supported for callers that don't go through the contract.
+`ReadWriteConnection` implements `Marko\Core\Contracts\ResettableInterface`, so a worker that resets every resolved `ResettableInterface` instance between units of work clears the sticky flag automatically via `reset()`. The [`marko/queue`](/docs/packages/queue/) worker does this before each job. In a loop of your own, call `resetStickyState()` yourself, as in the example below.
 
 Beyond clearing the sticky flag, `reset()` also rolls back any transaction left open by a request that called `beginTransaction()` directly and then threw before `commit()`/`rollback()`. When the write connection is itself resettable (the MySQL and PostgreSQL drivers are), `reset()` delegates to it, which rolls back every nested level and drops pending after-commit callbacks. Otherwise it calls `rollback()` once per open level, innermost first. Without this, the underlying write connection stays mid-transaction on the pooled connection, and the next request's writes would silently land inside the previous request's abandoned transaction. The rollback only runs when a transaction is actually open; if the rollback itself throws, the sticky flag is still cleared before the exception propagates, so the connection is never left permanently sticky even when a reset only partially succeeds.
 
@@ -241,22 +242,62 @@ This constraint is inherited from the single-binding design of `ConnectionInterf
 
 ## Customization
 
-Override `ReadWriteConnection` using the [Preferences](/docs/concepts/dependency-injection/#overriding-another-modules-bindings) pattern. Define a `Preference` in your module's `module.php` to substitute your own implementation wherever `ReadWriteConnection` is resolved:
+To use your own connection class, register it from a [`boot` callback](/docs/concepts/dependency-injection/#overriding-another-modules-bindings) in your module. A `#[Preference(replaces: ReadWriteConnection::class)]` has no effect on `ConnectionInterface`: this package creates `ReadWriteConnection` itself in its own `boot` callback and registers the finished object, so the container never resolves the class.
 
 ```php title="module.php"
 <?php
 
 declare(strict_types=1);
 
-use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 use Acme\Database\ReadWrite\Connection\CustomReadWriteConnection;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Config\DatabaseTimezoneConfig;
+use Marko\Database\Connection\ConnectionFactoryInterface;
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\ReadWrite\Config\ReadWriteConnectionConfig;
+use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
+use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
 
 return [
-    'preferences' => [
-        ReadWriteConnection::class => CustomReadWriteConnection::class,
-    ],
+    'boot' => function (
+        ContainerInterface $container,
+        ConfigRepositoryInterface $config,
+        ConnectionFactoryInterface $connectionFactory,
+        DatabaseTimezoneConfig $databaseTimezoneConfig,
+    ): void {
+        if ($config->get('database.driver') !== 'readwrite') {
+            return;
+        }
+
+        $readWriteConfig = ReadWriteConnectionConfig::fromArray([
+            'connections' => $config->get('database.connections'),
+        ]);
+
+        $makeNode = fn (array $node): ConnectionInterface => $connectionFactory->make(DatabaseConfig::fromArray([
+            ...$node,
+            'timezone' => $databaseTimezoneConfig->timezone->getName(),
+        ]));
+
+        $connection = new CustomReadWriteConnection(
+            write: $makeNode($readWriteConfig->write),
+            replicas: array_map($makeNode, $readWriteConfig->reads),
+            replicaSelector: $readWriteConfig->readStrategy === 'weighted'
+                ? new WeightedReplicaSelector(
+                    array_map(fn (array $node): int => $node['weight'] ?? 1, $readWriteConfig->reads),
+                )
+                : new RandomReplicaSelector(),
+        );
+
+        $container->instance(ConnectionInterface::class, $connection);
+        $container->instance(TransactionInterface::class, $connection);
+    },
 ];
 ```
+
+Require `marko/database-readwrite` in your module's `composer.json`, so your `boot` callback runs after the package's and replaces its connection.
 
 Your `CustomReadWriteConnection` must extend `ReadWriteConnection` (or independently implement `ConnectionInterface` and `TransactionInterface`).
 
@@ -306,7 +347,7 @@ Parses and validates the `connections` block from `config/database.php`.
 
 | Factory | Throws | Description |
 |---------|--------|-------------|
-| `ReadWriteConnectionConfig::fromArray(array $config): self` | `ReadWriteConfigException` | Validates presence of `write`, non-empty `read[]`, and valid `read_strategy` |
+| `ReadWriteConnectionConfig::fromArray(array $config): self` | `ReadWriteConfigException` | Validates presence of `write`, non-empty `read[]`, valid `read_strategy`, and positive integer weights for `weighted`. Takes an array with a `connections` key |
 
 ### RandomReplicaSelector
 

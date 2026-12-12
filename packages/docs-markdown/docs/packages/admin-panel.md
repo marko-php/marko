@@ -3,7 +3,7 @@ title: marko/admin-panel
 description: Server-rendered admin panel UI — provides login, dashboard, and permission-filtered sidebar navigation out of the box.
 ---
 
-Server-rendered admin panel UI --- provides login, dashboard, and permission-filtered sidebar navigation out of the box. Admin Panel delivers the server-rendered HTML interface for the admin area. It includes a login/logout flow, a dashboard that displays registered admin sections, and a menu builder that filters navigation items by the current user's permissions. Templates are rendered via `ViewInterface` using the `admin-panel::` namespace. All routes are protected by `AdminAuthMiddleware`.
+Server-rendered admin panel UI --- provides login, dashboard, and permission-filtered sidebar navigation out of the box. Admin Panel delivers the server-rendered HTML interface for the admin area. It includes a login/logout flow, a dashboard that displays registered admin sections, and a menu builder that filters navigation items by the current user's permissions. Templates are rendered via `ViewInterface` using the `admin-panel::` namespace. The dashboard is protected by `AdminAuthMiddleware`; the login and logout routes are not.
 
 ## Installation
 
@@ -11,7 +11,7 @@ Server-rendered admin panel UI --- provides login, dashboard, and permission-fil
 composer require marko/admin-panel
 ```
 
-Requires [`marko/admin`](/docs/packages/admin/), [`marko/admin-auth`](/docs/packages/admin-auth/), [`marko/security`](/docs/packages/security/), [`marko/ratelimiter`](/docs/packages/ratelimiter/), a cache driver (for login throttling), a view driver, and a template sibling package. Install [`marko/admin-panel-latte`](/docs/packages/admin-panel-latte/) with [`marko/view-latte`](/docs/packages/view-latte/), or [`marko/admin-panel-twig`](/docs/packages/admin-panel-twig/) with [`marko/view-twig`](/docs/packages/view-twig/).
+Requires [`marko/admin`](/docs/packages/admin/), [`marko/admin-auth`](/docs/packages/admin-auth/), [`marko/security`](/docs/packages/security/), [`marko/ratelimiter`](/docs/packages/ratelimiter/), a database driver (for admin users), a session driver, an encryption driver with `ENCRYPTION_KEY` set (for CSRF tokens), a cache driver (for login throttling), a view driver, and a template sibling package. Install [`marko/admin-panel-latte`](/docs/packages/admin-panel-latte/) with [`marko/view-latte`](/docs/packages/view-latte/), or [`marko/admin-panel-twig`](/docs/packages/admin-panel-twig/) with [`marko/view-twig`](/docs/packages/view-twig/).
 
 ## Usage
 
@@ -77,15 +77,15 @@ $sections = $this->adminMenuBuilder->buildDashboardSections($user);
 
 ### Template Overrides
 
-Admin panel templates live under the `admin-panel::` namespace. Override them by placing templates in your module's `resources/views/` directory with the same path:
+Admin panel templates live under the `admin-panel::` namespace. Override them from a module that supplies templates for the panel: either name it `admin-panel` (such as `app/admin-panel`), or set `"templates_for": "marko/admin-panel"` under `extra.marko` in its `composer.json`. Its `resources/views/` directory then holds templates with the same path:
 
 ```
-mymodule/
+app/admin-panel/
+  composer.json          # "name": "app/admin-panel", "extra": {"marko": {"module": true}}
   resources/
     views/
-      admin-panel/
-        dashboard/
-          index.latte    # Overrides the default dashboard
+      dashboard/
+        index.latte      # Overrides the default dashboard
 ```
 
 ### Configuration

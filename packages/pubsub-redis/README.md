@@ -8,7 +8,7 @@ Non-blocking Redis pub/sub for Marko -- publish and subscribe over Redis with pa
 composer require marko/pubsub-redis
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/redis`. To use the `pubsub:listen` command, also install `marko/amphp`.
 
 ## Quick Example
 

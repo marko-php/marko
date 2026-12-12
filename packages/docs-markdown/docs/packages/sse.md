@@ -42,7 +42,7 @@ return [
 ];
 ```
 
-When `max_connections` is set, inject `SseConnectionLimiter` and pass it to `StreamingResponse`. Before streaming, the response takes a connection slot; if none is free it sends `503 Service Unavailable` with a `Retry-After` header instead of holding a worker. The slot is released in a `finally` block --- after the stream ends, when it throws, and when the client disconnects. With `max_connections` unset, the limiter is a no-op and never touches the cache.
+When `max_connections` is set, inject `SseConnectionLimiter` and pass it to `StreamingResponse`. Before streaming, the response takes a connection slot; if none is free it sends `503 Service Unavailable` with a `Retry-After` header instead of holding a worker. The slot is released in a `finally` block --- after the stream ends, when it throws, and when the client disconnects. With `max_connections` unset, the limiter is a no-op and never touches the cache, but injecting it still needs a cache driver to be installed.
 
 ```php
 use Marko\Routing\Attributes\Get;
