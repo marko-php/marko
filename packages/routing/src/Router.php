@@ -32,6 +32,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
+use Stringable;
 
 readonly class Router
 {
@@ -62,7 +63,7 @@ readonly class Router
      * or — for OPTIONS — an automatic 204 with `Allow`. Responses to HEAD
      * never carry a body.
      *
-     * @throws ContainerExceptionInterface|ReflectionException|JsonException|ConfigNotFoundException|TrustedProxyException
+     * @throws ContainerExceptionInterface|ReflectionException|JsonException|ConfigNotFoundException|TrustedProxyException|RouteException
      */
     public function handle(
         Request $request,
@@ -108,7 +109,7 @@ readonly class Router
     }
 
     /**
-     * @throws ContainerExceptionInterface|ReflectionException|JsonException
+     * @throws ContainerExceptionInterface|ReflectionException|JsonException|RouteException
      */
     private function dispatch(
         Request $request,
@@ -137,7 +138,7 @@ readonly class Router
 
             $result = $controller->{$matched->route->action}(...$parameters);
 
-            return $this->wrapResult($result);
+            return $this->wrapResult($result, $matched->route);
         };
 
         return $this->pipeline->process(
@@ -446,8 +447,12 @@ readonly class Router
         return $coerced;
     }
 
+    /**
+     * @throws JsonException|RouteException
+     */
     private function wrapResult(
         mixed $result,
+        RouteDefinition $route,
     ): Response {
         if ($result instanceof Response) {
             return $result;
@@ -459,6 +464,18 @@ readonly class Router
 
         if (is_array($result)) {
             return Response::json($result);
+        }
+
+        if (
+            $result !== null
+            && !is_scalar($result)
+            && !$result instanceof Stringable
+        ) {
+            throw RouteException::unexpectedResult(
+                controller: $route->controller,
+                action: $route->action,
+                type: get_debug_type($result),
+            );
         }
 
         return new Response((string) $result);
