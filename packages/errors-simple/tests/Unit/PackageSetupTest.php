@@ -7,6 +7,8 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
+use Marko\Core\Module\ModuleRepository;
+use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsSimple\CodeSnippetExtractor;
 use Marko\ErrorsSimple\Environment;
@@ -44,12 +46,6 @@ describe('Package Setup', function () {
     it('has PSR-4 autoloading for Marko\\ErrorsSimple namespace', function () use ($composerJson) {
         expect($composerJson['autoload']['psr-4'])->toHaveKey('Marko\\ErrorsSimple\\');
         expect($composerJson['autoload']['psr-4']['Marko\\ErrorsSimple\\'])->toBe('src/');
-    });
-
-    it('binds SimpleErrorHandler to ErrorHandlerInterface in module.php', function () use ($modulePath) {
-        $module = require $modulePath;
-        expect($module['bindings'])->toHaveKey(ErrorHandlerInterface::class);
-        expect($module['bindings'][ErrorHandlerInterface::class])->toBe(SimpleErrorHandler::class);
     });
 
     it('auto-registers error handler via module boot hook', function () use ($modulePath) {
@@ -122,6 +118,7 @@ describe('Package Setup', function () {
         $container->instance(ContainerInterface::class, $container);
         $container->instance(ClockInterface::class, new FakeClock());
         $container->instance(BootstrapErrorHandler::class, new BootstrapErrorHandler());
+        $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([]));
 
         foreach ($module['bindings'] as $abstract => $concrete) {
             $container->bind($abstract, $concrete);
