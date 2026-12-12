@@ -72,11 +72,13 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         // Resolve the persister up front so a missing one fails on every request,
         // not only for registered emails (which would reveal them) or later at reset().
         $this->userPersisterResolver->forProvider($providerName);
-        $user = $this->userProviderResolver->forProvider($providerName)->retrieveByCredentials($credentials);
+        $userProvider = $this->userProviderResolver->forProvider($providerName);
 
         if (!$this->attempt($this->credentialsThrottleKey($providerName, $credentials))) {
             return ResetLinkStatus::Throttled;
         }
+
+        $user = $userProvider->retrieveByCredentials($credentials);
 
         if ($user === null) {
             return ResetLinkStatus::Sent;
