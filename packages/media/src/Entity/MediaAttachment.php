@@ -21,5 +21,5 @@ class MediaAttachment extends Entity
     public string $attachableType = '';
 
     #[Column(type: 'varchar', length: 255)]
-    public int|string $attachableId = 0;
+    public int|string $attachableId = '0';
 }

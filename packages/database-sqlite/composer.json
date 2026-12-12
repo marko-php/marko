@@ -11,6 +11,7 @@
         "ext-pdo_sqlite": "*"
     },
     "require-dev": {
+        "marko/media": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },
