@@ -7,6 +7,7 @@ namespace Marko\Mail\Smtp\Tests\Unit;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpMailerFactory;
+use Time\Duration;
 
 test('SmtpMailerFactory creates SmtpMailer instance', function (): void {
     $socket = Helpers::createMockSocket([
@@ -202,7 +203,7 @@ it('does not issue STARTTLS when encryption is "ssl" (implicit TLS from connect)
     expect($socket->written)->not->toContain("STARTTLS\r\n");
 });
 
-it('passes the configured timeout from SmtpConfig to the socket', function (): void {
+it('passes the configured timeout Duration from the factory to the transport', function (): void {
     $socket = Helpers::createMockSocket([
         '220 smtp.example.com ESMTP ready',
         "250-smtp.example.com\r\n250 AUTH LOGIN PLAIN",
@@ -219,5 +220,5 @@ it('passes the configured timeout from SmtpConfig to the socket', function (): v
     $factory = new SmtpMailerFactory($smtpConfig, $socket);
     $factory->create();
 
-    expect($socket->timeout)->toBe(7);
+    expect($socket->timeout)->toEqual(Duration::fromSeconds(7));
 });

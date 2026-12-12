@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Mail\Exception\TransportException;
 use SensitiveParameter;
+use Time\Duration;
 
 class SmtpTransport
 {
@@ -17,11 +19,16 @@ class SmtpTransport
         private readonly SocketInterface $socket,
     ) {}
 
+    /**
+     * A null $timeout means 30 seconds.
+     *
+     * @throws InvalidDurationException|TransportException
+     */
     public function connect(
         string $host,
         int $port,
         ?string $encryption = null,
-        int $timeout = 30,
+        ?Duration $timeout = null,
     ): void {
         $this->host = $host;
         $this->socket->connect($host, $port, $encryption, $timeout);

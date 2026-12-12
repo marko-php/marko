@@ -8,6 +8,7 @@ use Marko\Mail\Exception\TransportException;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use SensitiveParameterValue;
+use Time\Duration;
 
 test('SmtpTransport connects to server', function (): void {
     $socket = createMockSocket([
@@ -18,6 +19,17 @@ test('SmtpTransport connects to server', function (): void {
     $transport->connect('smtp.example.com', 587);
 
     expect($socket->connected)->toBeTrue();
+});
+
+it('passes the timeout Duration from the transport to the socket', function (): void {
+    $socket = createMockSocket([
+        '220 smtp.example.com ESMTP ready',
+    ]);
+
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587, null, Duration::fromSeconds(12));
+
+    expect($socket->timeout)->toEqual(Duration::fromSeconds(12));
 });
 
 test('SmtpTransport throws on connection failure', function (): void {
@@ -406,7 +418,7 @@ function createFailingSocket(): SocketInterface
             string $host,
             int $port,
             ?string $encryption = null,
-            int $timeout = 30,
+            ?Duration $timeout = null,
         ): void {
             throw TransportException::connectionFailed($host, $port);
         }
@@ -437,7 +449,7 @@ function createTimeoutSocket(): SocketInterface
             string $host,
             int $port,
             ?string $encryption = null,
-            int $timeout = 30,
+            ?Duration $timeout = null,
         ): void {
             // Simulate timeout by throwing connection failed exception
             throw TransportException::connectionFailed($host, $port);
@@ -476,7 +488,7 @@ function createDisconnectingSocket(
             string $host,
             int $port,
             ?string $encryption = null,
-            int $timeout = 30,
+            ?Duration $timeout = null,
         ): void {
             $this->connected = true;
         }

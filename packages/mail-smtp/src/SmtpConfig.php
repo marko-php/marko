@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Exception\MailException;
+use Time\Duration;
 
 readonly class SmtpConfig
 {
@@ -89,9 +92,9 @@ readonly class SmtpConfig
     }
 
     /**
-     * @throws MailException
+     * @throws InvalidDurationException|MailException
      */
-    public function timeout(): int
+    public function timeout(): Duration
     {
         $config = $this->config();
 
@@ -99,7 +102,7 @@ readonly class SmtpConfig
             throw MailException::missingRequiredSmtpKey('timeout');
         }
 
-        return $config['timeout'];
+        return Durations::ofSeconds($config['timeout'], 'mail.smtp.timeout');
     }
 
     /**
