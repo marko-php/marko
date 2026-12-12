@@ -193,7 +193,9 @@ Supports standard 5-field cron: `minute hour day-of-month month day-of-week`. Fi
 | List | `1,15,30` | Values 1, 15, and 30 |
 | Combined | `1-5,10` | Values 1–5 and 10 |
 
-**Day-of-week:** Both `0` and `7` represent Sunday. When both day-of-month and day-of-week are restricted (neither is `*`), a day matches if *either* field matches (standard cron OR semantics). An invalid or malformed expression throws `InvalidCronExpressionException` loudly.
+**Day-of-week:** Both `0` and `7` represent Sunday. When both day-of-month and day-of-week are restricted (neither is `*`), a day matches if *either* field matches (standard cron OR semantics). An invalid or malformed expression throws `InvalidCronExpressionException` loudly, at the moment you call `cron()`, so a typo fails when the task is registered and not when it first runs.
+
+`*/n` counts from the first value of the field. In day-of-month and month, which start at 1, `*/2` means 1, 3, 5 and so on. In minute, hour and day-of-week, which start at 0, it means 0, 2, 4 and so on.
 
 ### Preventing Overlapping Runs
 
@@ -551,9 +553,22 @@ public static function matches(
     string $expression,
     DateTimeInterface $time,
 ): bool;
+
+public static function validate(string $expression): void;
 ```
 
-Throws `InvalidCronExpressionException` if the expression does not have exactly 5 fields or contains characters that cannot be parsed. All fields are validated before any matching occurs.
+`validate()` checks an expression without matching it. `matches()` calls it first, and `ScheduledTask::cron()` calls it when the task is registered.
+
+Both throw `InvalidCronExpressionException` if:
+
+- the expression does not have exactly 5 fields
+- a field contains characters that cannot be parsed, including any form not listed in the table above, such as `5/15`
+- a value is outside the field's range (minute `0`-`59`, hour `0`-`23`, day-of-month `1`-`31`, month `1`-`12`, day-of-week `0`-`7`)
+- a range goes down, such as `5-1`
+- a step is below 1, such as `*/0`
+- a list has an empty entry, such as `1,,3`
+
+All fields are validated before any matching occurs.
 
 ### Commands
 

@@ -130,3 +130,20 @@ it('rejects a minimum length below one', function (): void {
     expect(fn () => basePassword()->min(0))
         ->toThrow(InvalidArgumentException::class, 'Password minimum length must be at least 1, got 0');
 });
+
+it('exposes the minimum length of the password rule', function (): void {
+    expect(basePassword()->min(12)->mixedCase()->parameters())->toBe(['min' => 12]);
+});
+
+it('takes one custom message with its minimum length for several failed requirements', function (): void {
+    $rule = basePassword()->min(12)->mixedCase()->numbers();
+
+    $errors = new Validator()->validate(
+        ['password' => 'abc'],
+        ['password' => [$rule]],
+        [Password::class => 'Use at least :min characters, mixed case and a number.'],
+    );
+
+    expect($errors->get('password'))->toBe(['Use at least 12 characters, mixed case and a number.'])
+        ->and($errors->failedRules('password'))->toBe([Password::class]);
+});

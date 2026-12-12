@@ -441,3 +441,80 @@ it('names the directory, its owner and MARKO_SAFE_DIRECTORIES in the refusal', f
         removeDirectory($tempDir);
     }
 });
+
+it('finds the project when the posix functions are not available', function () {
+    $tempDir = createTempDir();
+    $repository = dirname(__DIR__, 3);
+    mkdir($tempDir . '/vendor/marko', 0755, true);
+    symlink($repository . '/packages/core', $tempDir . '/vendor/marko/core');
+    file_put_contents(
+        $tempDir . '/vendor/autoload.php',
+        '<?php return require ' . var_export($repository . '/vendor/autoload.php', true) . ';',
+    );
+    $environment = array_filter(
+        getenv(),
+        fn (string $name): bool => !in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true)
+            && !str_starts_with($name, 'PEST_PARALLEL'),
+        ARRAY_FILTER_USE_KEY,
+    );
+
+    try {
+        $process = proc_open(
+            [
+                PHP_BINARY,
+                '-d',
+                'disable_functions=posix_geteuid',
+                $repository . '/packages/cli/bin/marko',
+                'list',
+            ],
+            [
+                0 => ['file', '/dev/null', 'r'],
+                1 => ['file', $tempDir . '/stdout.txt', 'w'],
+                2 => ['file', $tempDir . '/stderr.txt', 'w'],
+            ],
+            $pipes,
+            $tempDir,
+            $environment,
+        );
+        $exitCode = proc_close($process);
+        $stdout = file_get_contents($tempDir . '/stdout.txt');
+        $stderr = file_get_contents($tempDir . '/stderr.txt');
+        $output = $stdout . $stderr;
+
+        expect($stderr)->toBe('', $output)
+            ->and($exitCode)->toBe(0, $output)
+            ->and(str_contains($stdout, 'module:list'))->toBeTrue($output);
+    } finally {
+        removeDirectory($tempDir);
+    }
+});
+
+it('still refuses a project owned by another user when posix is available', function () {
+    $tempDir = createTempDir();
+    mkdir($tempDir . '/vendor/marko/core', 0755, true);
+
+    try {
+        $finder = new class () extends ProjectFinder
+        {
+            protected function ownerOf(
+                string $path,
+            ): int|false {
+                return posix_geteuid() + 1;
+            }
+
+            protected function safeDirectories(): string|false
+            {
+                return false;
+            }
+
+            protected function loadedFiles(): array
+            {
+                return [];
+            }
+        };
+
+        expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
+    } finally {
+        removeDirectory($tempDir);
+    }
+})->skip(!function_exists('posix_geteuid'), 'posix is not available');

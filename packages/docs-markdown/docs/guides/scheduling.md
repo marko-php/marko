@@ -117,7 +117,7 @@ $schedule->call(function () {
 })->cron('30 3 * * 1-5')->description('Weekday report');
 ```
 
-The expression follows the standard 5-field cron format: `minute hour day-of-month month day-of-week`. Fields support wildcards (`*`), steps (`*/5`), ranges (`1-5`), and lists (`1,15,30`).
+The expression follows the standard 5-field cron format: `minute hour day-of-month month day-of-week`. Fields support wildcards (`*`), steps (`*/5`), ranges (`1-5`), and lists (`1,15,30`). An invalid expression throws `InvalidCronExpressionException` as soon as `cron()` is called, when the task is registered.
 
 ## Preventing Overlapping Runs
 

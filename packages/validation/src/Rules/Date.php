@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use DateTimeInterface;
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Validation\DateValue;
 
-readonly class Date implements RuleInterface
+readonly class Date implements ParameterizedRuleInterface
 {
     public function __construct(
         private ?string $format = null,
@@ -53,5 +53,16 @@ readonly class Date implements RuleInterface
         }
 
         return "The $field field must be a valid date.";
+    }
+
+    public function parameters(): array
+    {
+        if ($this->format === null) {
+            return [];
+        }
+
+        return [
+            'format' => $this->format,
+        ];
     }
 }
