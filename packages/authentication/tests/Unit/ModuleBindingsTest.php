@@ -32,7 +32,12 @@ use Marko\Authentication\Http\IntendedUrl;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
 use Marko\Authentication\PasswordReset\CachePasswordResetTokenRepository;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
+use Marko\Authentication\PasswordReset\ResetStatus;
+use Marko\Authentication\Tests\Fixtures\EmailUserProvider;
+use Marko\Authentication\Tests\Fixtures\InMemoryPasswordResetTokenRepository;
 use Marko\Authentication\Tests\Fixtures\RecordingPrimaryReadScope;
+use Marko\Authentication\Tests\Fixtures\RecordingResetLinkNotifier;
+use Marko\Authentication\Tests\Fixtures\ResettableUser;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Config\ConfigRepositoryInterface;
@@ -43,13 +48,16 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
+use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
+use Marko\Testing\Fake\FakeUserPersister;
 use Marko\Testing\Fake\FakeUserProvider;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
@@ -75,8 +83,9 @@ function registerAuthenticationModule(
 /**
  * A container holding the authentication module's wiring plus the services AuthManager needs.
  */
-function authManagerContainer(): Container
-{
+function authManagerContainer(
+    bool $sessionDriver = true,
+): Container {
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
@@ -85,7 +94,9 @@ function authManagerContainer(): Container
         'authentication.remember.lifetime' => 43200,
         'authentication.guards' => ['web' => ['driver' => 'session']],
     ]));
-    $container->instance(SessionInterface::class, new FakeSession());
+    if ($sessionDriver) {
+        $container->instance(SessionInterface::class, new FakeSession());
+    }
     $container->instance(UserProviderInterface::class, new FakeUserProvider([]));
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(CookieJarInterface::class, new FakeCookieJar());
@@ -341,13 +352,63 @@ it(
     },
 );
 
-it('declares only the rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
+it('declares only the session, rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(AuthManager::class)
         ->and(array_keys($config['arguments'][AuthManager::class]))->toBe(
-            ['rememberTokenStorage', 'primaryReadScope'],
+            ['session', 'rememberTokenStorage', 'primaryReadScope'],
         );
+});
+
+it(
+    'throws the "no session driver installed" exception when a session guard is requested without a session driver',
+    function () {
+        $manager = authManagerContainer(sessionDriver: false)->get(AuthManager::class);
+
+        expect(fn () => $manager->guard('web'))
+            ->toThrow(NoDriverException::class, 'No session driver installed.');
+    },
+);
+
+it('still passes the bound session to session guards', function () {
+    $container = authManagerContainer();
+    $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable()]));
+    $session = $container->get(SessionInterface::class);
+    $session->start();
+    $session->set('auth_web_user_id', 1);
+
+    $user = $container->get(AuthManager::class)->guard('web')->user();
+
+    expect($user)->toBeInstanceOf(FakeAuthenticatable::class)
+        ->and($user->getAuthIdentifier())->toBe(1);
+});
+
+it('resets a password through PasswordResetBroker without a session driver', function () {
+    $container = authManagerContainer(sessionDriver: false);
+    $user = new ResettableUser(id: 1, email: 'ada@example.com');
+    $tokens = new InMemoryPasswordResetTokenRepository();
+    $tokens->store(1, hash('sha256', 'reset-token'), $container->get(ClockInterface::class)->now());
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
+        'authentication.default.guard' => 'web',
+        'authentication.remember.cookie.prefix' => 'remember_',
+        'authentication.remember.lifetime' => 43200,
+        'authentication.guards' => ['web' => ['driver' => 'session', 'provider' => 'users']],
+        'authentication.password_reset.provider' => 'users',
+        'authentication.password_reset.expire_seconds' => 3600,
+    ]));
+    $container->instance(UserProviderInterface::class, new EmailUserProvider(['ada@example.com' => $user]));
+    $container->instance(UserPersisterInterface::class, new FakeUserPersister());
+    $container->instance(ResetLinkNotifierInterface::class, new RecordingResetLinkNotifier());
+    $container->instance(PasswordResetTokenRepositoryInterface::class, $tokens);
+    $container->instance(PasswordHasherInterface::class, new BcryptPasswordHasher(cost: 4));
+    $container->instance(RateLimiterInterface::class, $this->createStub(RateLimiterInterface::class));
+
+    $status = $container->get(PasswordResetBrokerInterface::class)
+        ->reset(['email' => 'ada@example.com'], 'reset-token', 'new-secret-password');
+
+    expect($status)->toBe(ResetStatus::PasswordReset)
+        ->and($user->getAuthPassword())->not->toBe('old-hash');
 });
 
 /**
