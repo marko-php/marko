@@ -1758,7 +1758,7 @@ Seeders populate development/test databases with sample data. They're discovered
 
 Each seeder runs inside a database transaction. If a seeder fails partway through, all its changes are automatically rolled back — preventing partial data that would require manual cleanup.
 
-```php title="app/blog/Seed/PostSeeder.php"
+```php title="app/blog/src/Seed/PostSeeder.php"
 <?php
 
 declare(strict_types=1);
@@ -1794,7 +1794,7 @@ readonly class PostSeeder implements SeederInterface
 
 > **IDE Note:** PhpStorm may report seeder classes as "unused" since they're discovered via attributes rather than direct instantiation. The `@noinspection PhpUnused` annotation suppresses this false positive.
 
-Place seeders in a `Seed/` directory at the root of your module, next to `src/` (`app/blog/Seed/`). A seeder in `src/Seed/` is not discovered. The `order` parameter controls execution sequence — use spaced numbers (10, 20, 30) rather than sequential (1, 2, 3) to allow other modules to insert seeders between existing ones without renumbering.
+Place seeders in a `src/Seed/` directory of your module (`app/blog/src/Seed/`). A `Seed/` directory next to `src/` (`app/blog/Seed/`) works too. Both are scanned in `vendor/*/*`, `modules/*/*` and `app/*`. The `order` parameter controls execution sequence — use spaced numbers (10, 20, 30) rather than sequential (1, 2, 3) to allow other modules to insert seeders between existing ones without renumbering.
 
 ## Entity Factories
 
@@ -1883,6 +1883,16 @@ For isolating database tests (`RefreshDatabase`, `TruncateDatabase`), see [Datab
 | `marko db:seed` | Run seeders (`--class=name` for one); see [Environment Behaviour](#environment-behaviour) |
 
 `db:rollback` and `db:reset` read migration names from the `migrations` table, but only run files that a scan of `database/migrations/` finds. Before any migration is reverted, each name is checked: one containing `/`, `\`, `..` or a NUL byte throws `MigrationException::invalidMigrationName()`, and one with no matching file throws `MigrationException::migrationNotFound()`. Either error stops the command before anything is rolled back.
+
+### Data Migration Location
+
+A data migration is a PHP file that returns an anonymous class. It lives in a `Data/` directory next to `src/` (`app/blog/Data/`) or in `src/Data/` (`app/blog/src/Data/`). Only files directly in the folder count, not files in subfolders.
+
+- `Data/` next to `src/` works in every package. Every file there is a data migration.
+- `src/Data/` is scanned only in Marko modules (`extra.marko.module: true` in `composer.json`). A plain Composer package is never scanned there.
+- A file in `src/Data/` that declares a named class, interface, trait or enum is an ordinary class. It is skipped: it is read, never run.
+- Every other file in `src/Data/` is a data migration. One that returns something else fails `db:migrate` with `Migration '...' is invalid`.
+- The same file name in `Data/` and `src/Data/` of one module throws a `MigrationException` that names both paths. Rename or remove one of the files.
 
 ### Migration Transactions
 

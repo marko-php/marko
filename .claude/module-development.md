@@ -221,7 +221,7 @@ my-module/
     Services/
     Plugins/
     Observers/
-  Seed/                # Database seeders (discovered automatically)
+    Seed/              # Database seeders (discovered automatically)
   config/              # Configuration files
   resources/           # Views, translations, assets
   tests/               # Module tests
@@ -232,7 +232,7 @@ my-module/
 | Directory    | Purpose             | Discovery                       |
 |--------------|---------------------|---------------------------------|
 | `src/`       | PHP source code     | Via Composer autoload           |
-| `Seed/`      | Database seeders    | Scanned for `#[Seeder]` classes |
+| `src/Seed/`  | Database seeders    | Scanned for `#[Seeder]` classes |
 | `config/`    | Configuration files | Loaded by config system         |
 | `resources/` | Views, assets       | Accessed via view system        |
 
@@ -379,14 +379,20 @@ return [
 ```
 app/blog/
   composer.json
-  Seed/
-    PostSeeder.php
+  src/
+    Seed/
+      PostSeeder.php
 ```
 
 **composer.json:**
 ```json
 {
     "name": "app/blog",
+    "autoload": {
+        "psr-4": {
+            "App\\Blog\\": "src/"
+        }
+    },
     "extra": {
         "marko": {
             "module": true
@@ -395,7 +401,7 @@ app/blog/
 }
 ```
 
-**Seed/PostSeeder.php:**
+**src/Seed/PostSeeder.php:**
 ```php
 <?php
 
@@ -515,6 +521,6 @@ Before publishing or using a module:
 - [ ] Autoload configured if module has PHP classes
 - [ ] `module.php` exists only if needed (bindings, disable)
 - [ ] Directory structure follows conventions
-- [ ] Seeders are in `Seed/` directory with `#[Seeder]` attribute
+- [ ] Seeders are in `src/Seed/` directory with `#[Seeder]` attribute
 - [ ] A new package has a case in `tests/PackageApps/Cases/<package>.php`
 - [ ] A change to a `module.php` is checked with `composer test:packages`
