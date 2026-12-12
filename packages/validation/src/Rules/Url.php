@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Uri\WhatWg\Url as WhatWgUrl;
 
 /**
@@ -14,7 +14,7 @@ use Uri\WhatWg\Url as WhatWgUrl;
  * Schemes compare case-insensitively. This is not an SSRF guard: `http://127.0.0.1/` and
  * `http://169.254.169.254/` pass, so check the resolved address before the server fetches a URL.
  */
-class Url implements RuleInterface
+class Url implements ParameterizedRuleInterface
 {
     private const array DEFAULT_SCHEMES = ['http', 'https'];
 
@@ -80,8 +80,18 @@ class Url implements RuleInterface
         string $field,
         mixed $value,
     ): string {
-        $schemes = implode(', ', $this->schemes);
+        return "The $field field must be a valid URL using one of these schemes: {$this->listed()}.";
+    }
 
-        return "The $field field must be a valid URL using one of these schemes: $schemes.";
+    public function parameters(): array
+    {
+        return [
+            'schemes' => $this->listed(),
+        ];
+    }
+
+    private function listed(): string
+    {
+        return implode(', ', $this->schemes);
     }
 }

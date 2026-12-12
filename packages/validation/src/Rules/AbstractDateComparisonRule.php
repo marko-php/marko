@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Validation\DateComparison;
@@ -15,7 +16,7 @@ use Marko\Validation\Validation\DateComparison;
  *
  * @phpstan-consistent-constructor
  */
-abstract readonly class AbstractDateComparisonRule implements WildcardAwareRuleInterface
+abstract readonly class AbstractDateComparisonRule implements ParameterizedRuleInterface, WildcardAwareRuleInterface
 {
     private DateComparison $comparison;
 
@@ -54,6 +55,13 @@ abstract readonly class AbstractDateComparisonRule implements WildcardAwareRuleI
         mixed $value,
     ): string {
         return "The $field field must be a date {$this->relation()} {$this->comparison->reference}.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'date' => $this->comparison->reference,
+        ];
     }
 
     /**
