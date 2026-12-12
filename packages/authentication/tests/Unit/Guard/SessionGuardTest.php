@@ -21,6 +21,28 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
+use RuntimeException;
+use Throwable;
+
+class RehashThrowingUserProvider extends FakeUserProvider
+{
+    /**
+     * @param array<int|string, AuthenticatableInterface> $users
+     */
+    public function __construct(
+        private readonly Throwable $failure,
+        array $users,
+    ) {
+        parent::__construct($users);
+    }
+
+    public function rehashPasswordIfNeeded(
+        AuthenticatableInterface $user,
+        array $credentials,
+    ): void {
+        throw $this->failure;
+    }
+}
 
 test('it implements GuardInterface', function (): void {
     expect(class_exists(SessionGuard::class))->toBeTrue()
@@ -200,6 +222,19 @@ test('it asks the provider to rehash the password after a successful attempt', f
     $guard->attempt($credentials);
 
     expect($provider->rehashChecks)->toBe([['user' => $user, 'credentials' => $credentials]]);
+});
+
+test('it lets any other exception from the rehash leave attempt()', function (): void {
+    $session = new FakeSession();
+    $session->start();
+    $provider = new RehashThrowingUserProvider(
+        new RuntimeException('Could not save the new hash'),
+        [42 => new FakeAuthenticatable(id: 42)],
+    );
+    $guard = new SessionGuard(session: $session, provider: $provider, name: 'web');
+
+    expect(fn () => $guard->attempt(['email' => 'test@example.com', 'password' => 'secret']))
+        ->toThrow(RuntimeException::class, 'Could not save the new hash');
 });
 
 test('it does not rehash the password when the attempt fails', function (): void {
