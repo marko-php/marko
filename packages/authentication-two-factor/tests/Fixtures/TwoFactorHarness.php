@@ -113,6 +113,17 @@ class TwoFactorHarness
         $this->manager = null;
     }
 
+    /**
+     * Wrap the harness cache so tests can read the lifetimes written to it; call before manager() or challenge().
+     */
+    public function recordCache(): RecordingCache
+    {
+        $recording = new RecordingCache($this->cache());
+        $this->useCache($recording);
+
+        return $recording;
+    }
+
     public function totp(): TotpInterface
     {
         return new OtphpTotp($this->clock);

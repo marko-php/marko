@@ -64,10 +64,7 @@ readonly class EmailVerifier implements EmailVerifierInterface
         $attempt = $this->rateLimiter->attempt(
             'email_verification:' . $user::class . ':' . $user->getAuthIdentifier(),
             1,
-            Durations::ofSeconds(
-                $this->authConfig->verificationThrottleSeconds(),
-                'authentication.verification.throttle_seconds',
-            ),
+            $this->authConfig->verificationThrottle(),
         );
 
         if (!$attempt->allowed()) {
@@ -80,7 +77,7 @@ readonly class EmailVerifier implements EmailVerifierInterface
                 'id' => (string) $user->getAuthIdentifier(),
                 'hash' => $this->emailHash($user),
             ],
-            $this->clock->now()->modify('+' . $this->authConfig->verificationExpireSeconds() . ' seconds'),
+            Durations::after($this->clock->now(), $this->authConfig->verificationExpire()),
         );
         $this->verificationNotifier->send($user, $url);
 

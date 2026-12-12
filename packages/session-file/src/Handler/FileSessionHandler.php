@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Session\File\Handler;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\StreamContext;
+use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\File\Exceptions\InsecureSessionPathException;
@@ -17,8 +19,6 @@ use StreamException;
 
 readonly class FileSessionHandler implements SessionHandlerInterface
 {
-    private const int SECONDS_PER_MINUTE = 60;
-
     private string $path;
 
     /**
@@ -213,6 +213,8 @@ readonly class FileSessionHandler implements SessionHandlerInterface
     /**
      * A session is known when its file exists and was last touched within
      * the configured lifetime, measured with the injected clock.
+     *
+     * @throws InvalidDurationException
      */
     public function validateId(
         string $id,
@@ -228,7 +230,7 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         }
 
         $mtime = filemtime($path);
-        $expiresBefore = $this->clock->now()->getTimestamp() - $this->config->lifetime() * self::SECONDS_PER_MINUTE;
+        $expiresBefore = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime());
 
         return $mtime !== false
             && $mtime >= $expiresBefore;

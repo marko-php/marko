@@ -12,6 +12,7 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function createQueuedCookiesJar(): RequestCookieJar
 {
@@ -73,7 +74,7 @@ describe('QueuedCookiesMiddleware', function (): void {
         $response = $middleware->handle(
             new Request(),
             function () use ($jar): Response {
-                $jar->set('remember_web', '42|token', 60);
+                $jar->set('remember_web', '42|token', Duration::fromMinutes(60));
                 $jar->delete('stale');
 
                 return new Response('ok');
@@ -102,7 +103,7 @@ describe('QueuedCookiesMiddleware', function (): void {
         $middleware->handle(
             new Request(),
             function () use ($jar): Response {
-                $jar->set('remember_web', '42|token', 60);
+                $jar->set('remember_web', '42|token', Duration::fromMinutes(60));
 
                 return new Response('ok');
             },

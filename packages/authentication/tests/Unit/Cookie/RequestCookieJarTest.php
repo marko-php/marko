@@ -10,6 +10,7 @@ use Marko\Core\Contracts\ResettableInterface;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function createRequestCookieJar(
     array $overrides = [],
@@ -48,7 +49,7 @@ describe('RequestCookieJar', function (): void {
         $jar = createRequestCookieJar(['authentication.remember.cookie.domain' => 'example.com']);
         $jar->setRequest(new Request());
 
-        $jar->set('remember_web', '42|token', 60);
+        $jar->set('remember_web', '42|token', Duration::fromMinutes(60));
 
         $cookies = $jar->pullQueuedCookies();
         $header = $cookies[0]->toSetCookieString();
@@ -68,7 +69,7 @@ describe('RequestCookieJar', function (): void {
         $jar = createRequestCookieJar(clock: $clock);
         $jar->setRequest(new Request());
 
-        $jar->set('remember_web', '42|token', 60);
+        $jar->set('remember_web', '42|token', Duration::fromMinutes(60));
 
         expect($jar->pullQueuedCookies()[0]->expires())
             ->toBe($clock->now()->getTimestamp() + 3600);
@@ -85,7 +86,27 @@ describe('RequestCookieJar', function (): void {
             ->toBe($clock->now()->getTimestamp() - 42000);
     });
 
-    it('queues a session cookie when minutes is zero', function (): void {
+    it('queues a cookie that expires the given Duration from now', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $jar = createRequestCookieJar(clock: $clock);
+        $jar->setRequest(new Request());
+
+        $jar->set('remember_web', 'value', Duration::fromSeconds(90));
+
+        expect($jar->pullQueuedCookies()[0]->expires())
+            ->toBe($clock->now()->getTimestamp() + 90);
+    });
+
+    it('queues a session cookie for a zero Duration', function (): void {
+        $jar = createRequestCookieJar();
+        $jar->setRequest(new Request());
+
+        $jar->set('remember_web', 'value', Duration::fromSeconds(0));
+
+        expect($jar->pullQueuedCookies()[0]->expires())->toBeNull();
+    });
+
+    it('queues a session cookie when no lifetime is given', function (): void {
         $jar = createRequestCookieJar();
         $jar->setRequest(new Request());
 
@@ -98,7 +119,7 @@ describe('RequestCookieJar', function (): void {
         $jar = createRequestCookieJar();
         $jar->setRequest(new Request(cookies: ['remember_web' => 'old']));
 
-        $jar->set('remember_web', 'new', 60);
+        $jar->set('remember_web', 'new', Duration::fromMinutes(60));
 
         expect($jar->get('remember_web'))->toBe('new');
 
@@ -125,7 +146,7 @@ describe('RequestCookieJar', function (): void {
         $jar = createRequestCookieJar();
         $jar->setRequest(new Request());
 
-        $jar->set('remember_web', 'first', 60);
+        $jar->set('remember_web', 'first', Duration::fromMinutes(60));
         $jar->delete('remember_web');
 
         $cookies = $jar->pullQueuedCookies();
@@ -137,7 +158,7 @@ describe('RequestCookieJar', function (): void {
     it('empties the queue when cookies are pulled', function (): void {
         $jar = createRequestCookieJar();
         $jar->setRequest(new Request());
-        $jar->set('remember_web', 'value', 60);
+        $jar->set('remember_web', 'value', Duration::fromMinutes(60));
 
         $jar->pullQueuedCookies();
 
@@ -147,7 +168,7 @@ describe('RequestCookieJar', function (): void {
     it('throws when writing a cookie outside an http request', function (): void {
         $jar = createRequestCookieJar();
 
-        expect(fn () => $jar->set('remember_web', 'value', 60))
+        expect(fn () => $jar->set('remember_web', 'value', Duration::fromMinutes(60)))
             ->toThrow(AuthException::class, 'Cannot queue cookie')
             ->and(fn () => $jar->delete('remember_web'))
             ->toThrow(AuthException::class, 'Cannot queue cookie');
@@ -156,13 +177,13 @@ describe('RequestCookieJar', function (): void {
     it('clears the request and queued cookies on reset', function (): void {
         $jar = createRequestCookieJar();
         $jar->setRequest(new Request(cookies: ['remember_web' => '42|token']));
-        $jar->set('other', 'value', 60);
+        $jar->set('other', 'value', Duration::fromMinutes(60));
 
         $jar->reset();
 
         expect($jar->get('remember_web'))->toBeNull()
             ->and($jar->get('other'))->toBeNull()
             ->and($jar->pullQueuedCookies())->toBeEmpty()
-            ->and(fn () => $jar->set('other', 'value', 60))->toThrow(AuthException::class);
+            ->and(fn () => $jar->set('other', 'value', Duration::fromMinutes(60)))->toThrow(AuthException::class);
     });
 });

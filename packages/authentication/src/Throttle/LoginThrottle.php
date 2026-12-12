@@ -13,6 +13,7 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
@@ -22,10 +23,11 @@ use Time\Duration;
  * Cache-backed login throttle keyed on the normalised login identifier
  * (every non-password credential, trimmed and lower-cased) plus the client.
  *
- * After maxAttempts failures within decaySeconds, the identifier is locked
- * out for that client for lockoutSeconds. Each further lockout while the
- * previous one is remembered doubles the duration, up to maxLockoutSeconds.
- * Lockout history lasts twice maxLockoutSeconds from the first lockout, and
+ * After maxAttempts failures within the decay Duration (60 seconds by
+ * default), the identifier is locked out for that client for the lockout
+ * Duration (60 seconds). Each further lockout while the previous one is
+ * remembered doubles the length, up to the maximum lockout (3600 seconds).
+ * Lockout history lasts twice the maximum lockout from the first lockout, and
  * a successful login clears it.
  *
  * The client is the bound RateLimitKeyResolverInterface's identity when
@@ -46,6 +48,18 @@ readonly class LoginThrottle implements LoginThrottleInterface
 {
     private const string KEY_PREFIX = 'auth_throttle.';
 
+    private const int DEFAULT_DECAY_SECONDS = 60;
+
+    private const int DEFAULT_LOCKOUT_SECONDS = 60;
+
+    private const int DEFAULT_MAX_LOCKOUT_SECONDS = 3600;
+
+    private Duration $decay;
+
+    private Duration $lockout;
+
+    private Duration $maxLockout;
+
     /**
      * @throws AuthException
      */
@@ -54,29 +68,30 @@ readonly class LoginThrottle implements LoginThrottleInterface
         private ClockInterface $clock,
         private CurrentRequest $currentRequest,
         private int $maxAttempts = 5,
-        private int $decaySeconds = 60,
-        private int $lockoutSeconds = 60,
-        private int $maxLockoutSeconds = 3600,
+        ?Duration $decay = null,
+        ?Duration $lockout = null,
+        ?Duration $maxLockout = null,
         private ?RateLimitKeyResolverInterface $rateLimitKeyResolver = null,
     ) {
-        $limits = [
-            'max_attempts' => $maxAttempts,
-            'decay_seconds' => $decaySeconds,
-            'lockout_seconds' => $lockoutSeconds,
-            'max_lockout_seconds' => $maxLockoutSeconds,
-        ];
-
-        foreach ($limits as $name => $value) {
-            if ($value < 1) {
-                throw AuthException::invalidThrottleLimit($name, $value);
-            }
+        if ($maxAttempts < 1) {
+            throw AuthException::invalidThrottleLimit('max_attempts', (string) $maxAttempts);
         }
+
+        $this->decay = $this->positive($decay ?? Duration::fromSeconds(self::DEFAULT_DECAY_SECONDS), 'decay_seconds');
+        $this->lockout = $this->positive(
+            $lockout ?? Duration::fromSeconds(self::DEFAULT_LOCKOUT_SECONDS),
+            'lockout_seconds',
+        );
+        $this->maxLockout = $this->positive(
+            $maxLockout ?? Duration::fromSeconds(self::DEFAULT_MAX_LOCKOUT_SECONDS),
+            'max_lockout_seconds',
+        );
     }
 
     /**
      * @param array<string, mixed> $credentials
      *
-     * @throws AuthException|CacheException|InvalidKeyException|TooManyLoginAttemptsException
+     * @throws AuthException|CacheException|InvalidDurationException|InvalidKeyException|TooManyLoginAttemptsException
      */
     public function ensureNotLockedOut(
         string $guard,
@@ -89,10 +104,10 @@ readonly class LoginThrottle implements LoginThrottleInterface
             return;
         }
 
-        $retryAfter = $lockedUntil - $this->clock->now()->getTimestamp();
+        $secondsLeft = $lockedUntil - $this->clock->now()->getTimestamp();
 
-        if ($retryAfter > 0) {
-            throw TooManyLoginAttemptsException::lockedOut($guard, $retryAfter);
+        if ($secondsLeft > 0) {
+            throw TooManyLoginAttemptsException::lockedOut($guard, Duration::fromSeconds($secondsLeft));
         }
     }
 
@@ -109,7 +124,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $cache = $this->cache();
         $failuresKey = $this->key($guard, $credentials, 'failures', $user);
 
-        if ($cache->increment($failuresKey, Duration::fromSeconds($this->decaySeconds)) < $this->maxAttempts) {
+        if ($cache->increment($failuresKey, $this->decay) < $this->maxAttempts) {
             return;
         }
 
@@ -117,14 +132,14 @@ readonly class LoginThrottle implements LoginThrottleInterface
 
         $lockouts = $cache->increment(
             $this->key($guard, $credentials, 'lockouts', $user),
-            Duration::fromSeconds($this->maxLockoutSeconds * 2),
+            $this->maxLockout->multiplyBy(2),
         );
         $duration = $this->lockoutDuration($lockouts);
 
         $cache->set(
             $this->key($guard, $credentials, 'lockout', $user),
-            $this->clock->now()->getTimestamp() + $duration,
-            Duration::fromSeconds($duration),
+            $this->clock->now()->getTimestamp() + Durations::toSeconds($duration),
+            $duration,
         );
     }
 
@@ -153,19 +168,36 @@ readonly class LoginThrottle implements LoginThrottleInterface
     }
 
     /**
-     * lockoutSeconds doubled for every lockout before this one, capped at maxLockoutSeconds.
+     * The lockout Duration doubled for every lockout before this one, capped at the maximum lockout.
      */
     private function lockoutDuration(
         int $lockouts,
-    ): int {
-        $duration = $this->lockoutSeconds;
+    ): Duration {
+        $duration = $this->lockout;
 
         for ($i = 1; $i < $lockouts
-            && $duration < $this->maxLockoutSeconds; $i++) {
-            $duration *= 2;
+            && $duration < $this->maxLockout; $i++) {
+            $duration = $duration->multiplyBy(2);
         }
 
-        return min($duration, $this->maxLockoutSeconds);
+        return $duration > $this->maxLockout ? $this->maxLockout : $duration;
+    }
+
+    /**
+     * @throws AuthException
+     */
+    private function positive(
+        Duration $duration,
+        string $name,
+    ): Duration {
+        if (
+            $duration->negative
+            || $duration == Duration::fromSeconds(0)
+        ) {
+            throw AuthException::invalidThrottleLimit($name, Durations::describe($duration));
+        }
+
+        return $duration;
     }
 
     /**

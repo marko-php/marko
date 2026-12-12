@@ -42,6 +42,7 @@ use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 // Whether a module is installed, for defaults a sibling package replaces when present.
 $moduleLoaded = static fn (ContainerInterface $container, string $name): bool => $container->has(
@@ -111,9 +112,9 @@ return [
                 clock: $container->get(ClockInterface::class),
                 currentRequest: $container->get(CurrentRequest::class),
                 maxAttempts: $config->throttleMaxAttempts(),
-                decaySeconds: $config->throttleDecaySeconds(),
-                lockoutSeconds: $config->throttleLockoutSeconds(),
-                maxLockoutSeconds: $config->throttleMaxLockoutSeconds(),
+                decay: $config->throttleDecay(),
+                lockout: $config->throttleLockout(),
+                maxLockout: $config->throttleMaxLockout(),
                 rateLimitKeyResolver: $container->has(RateLimitKeyResolverInterface::class)
                     ? $container->get(RateLimitKeyResolverInterface::class)
                     : null,
@@ -159,7 +160,7 @@ return [
                 : null,
         ],
         RememberTokenManager::class => [
-            'lifetimeMinutes' => fn (ContainerInterface $container): int => $container
+            'lifetime' => fn (ContainerInterface $container): Duration => $container
                 ->get(AuthConfig::class)
                 ->rememberLifetime(),
         ],

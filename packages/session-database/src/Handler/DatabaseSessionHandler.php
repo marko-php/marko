@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Session\Database\Handler;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Session\Config\SessionConfig;
@@ -14,8 +16,6 @@ use Random\RandomException;
 
 readonly class DatabaseSessionHandler implements SessionHandlerInterface
 {
-    private const int SECONDS_PER_MINUTE = 60;
-
     private const string TABLE = 'sessions';
 
     public function __construct(
@@ -140,11 +140,13 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
      * A session is known when its row exists and its last activity falls
      * within the configured lifetime, measured with the injected clock.
      * Expired rows are left for gc() to delete.
+     *
+     * @throws InvalidDurationException
      */
     public function validateId(
         string $id,
     ): bool {
-        $activeSince = $this->clock->now()->getTimestamp() - $this->config->lifetime() * self::SECONDS_PER_MINUTE;
+        $activeSince = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime());
 
         return $this->queryPrimary(
             "SELECT 1 FROM {$this->table()} WHERE id = ? AND last_activity >= ?",

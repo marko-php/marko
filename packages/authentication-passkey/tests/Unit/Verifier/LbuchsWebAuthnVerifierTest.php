@@ -226,3 +226,11 @@ it('builds request options with an empty allow list for a discoverable sign-in',
         'userVerification' => 'required',
     ]);
 });
+
+it('sends the WebAuthn timeout option in milliseconds', function (): void {
+    $verifier = lbuchsVerifier(['authentication-passkey.timeout_seconds' => 45]);
+    $user = new PasskeyUserEntity(handle: 'handle-bytes', name: 'ada@example.com', displayName: 'Ada');
+
+    expect($verifier->creationOptions($user, 'challenge-bytes', [])['timeout'])->toBe(45000)
+        ->and($verifier->requestOptions('challenge-bytes', [])['timeout'])->toBe(45000);
+});

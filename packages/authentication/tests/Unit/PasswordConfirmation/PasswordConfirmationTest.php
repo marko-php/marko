@@ -18,6 +18,7 @@ use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
+use Time\Duration;
 
 /**
  * A PasswordConfirmation wired to a fake clock, a started fake session and an
@@ -195,4 +196,50 @@ it('rejects a timeout below one second', function (): void {
             AuthException::class,
             'authentication.password_confirmation.timeout_seconds must be a positive integer, got 0',
         );
+});
+
+it('reports the time left before another confirmation attempt as a Duration', function (): void {
+    $harness = new PasswordConfirmationHarness();
+    $confirmation = $harness->confirmation();
+
+    foreach (range(1, 3) as $ignored) {
+        $confirmation->confirm($harness->user, 'wrong');
+    }
+
+    $harness->clock->travel('+20 seconds');
+
+    try {
+        $confirmation->confirm($harness->user, 'secret');
+        $this->fail('Expected TooManyPasswordConfirmationAttemptsException');
+    } catch (TooManyPasswordConfirmationAttemptsException $exception) {
+        expect($exception->getRetryAfter())->toEqual(Duration::fromSeconds(40))
+            ->and($exception->getHeaders())->toBe(['Retry-After' => '40']);
+    }
+});
+
+it('writes Retry-After in whole seconds, at least 1, for a password confirmation lockout', function (
+    Duration $retryAfter,
+    int $seconds,
+): void {
+    $exception = TooManyPasswordConfirmationAttemptsException::lockedOut($retryAfter);
+
+    expect($exception->getRetryAfter())->toEqual(Duration::fromSeconds($seconds))
+        ->and($exception->getHeaders())->toBe(['Retry-After' => (string) $seconds])
+        ->and($exception->getResponseData()['retry_after'])->toBe($seconds)
+        ->and($exception->getContext())->toContain("locked out for $seconds more seconds");
+})->with([
+    '45 seconds' => [Duration::fromSeconds(45), 45],
+    '1.5 seconds rounds up' => [Duration::fromMilliseconds(1500), 2],
+    'zero is one second' => [Duration::fromSeconds(0), 1],
+]);
+
+it('asks for the password again once the confirmation timeout Duration has passed', function (): void {
+    $harness = new PasswordConfirmationHarness();
+    $confirmation = $harness->confirmation();
+    $harness->session->set('auth.password_confirmed_at', $harness->clock->now()->getTimestamp() - 10799);
+    $justInside = $confirmation->isRecentlyConfirmed();
+    $harness->session->set('auth.password_confirmed_at', $harness->clock->now()->getTimestamp() - 10800);
+
+    expect($justInside)->toBeTrue()
+        ->and($confirmation->isRecentlyConfirmed())->toBeFalse();
 });

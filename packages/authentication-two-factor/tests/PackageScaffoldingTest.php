@@ -25,6 +25,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeUserPersister;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 it('requires spomky-labs/otphp at a release without known advisories', function (): void {
     $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
@@ -106,7 +107,7 @@ describe('TwoFactorConfig', function (): void {
             ->and($config->setupRoute())->toBe('/2fa')
             ->and($config->recoveryCodeCount())->toBe(10)
             ->and($config->throttleMaxAttempts())->toBe(4)
-            ->and($config->throttleDecaySeconds())->toBe(120);
+            ->and($config->throttleDecay())->toEqual(Duration::fromSeconds(120));
     });
 
     it('throws when the issuer is missing or blank', function (?string $issuer): void {

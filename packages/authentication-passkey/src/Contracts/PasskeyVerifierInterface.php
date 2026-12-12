@@ -12,6 +12,7 @@ use Marko\AuthenticationPasskey\Ceremony\VerifiedAttestation;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
+use Marko\Core\Exceptions\InvalidDurationException;
 
 /**
  * The WebAuthn engine: the only code that touches a WebAuthn library.
@@ -34,7 +35,7 @@ interface PasskeyVerifierInterface
      *
      * @param list<PasskeyCredential> $excludeCredentials The user's passkeys, so an authenticator is not registered twice
      * @return array<string, mixed>
-     * @throws PasskeyConfigurationException
+     * @throws PasskeyConfigurationException|InvalidDurationException
      */
     public function creationOptions(
         PasskeyUserEntity $user,
@@ -59,7 +60,7 @@ interface PasskeyVerifierInterface
      *
      * @param list<PasskeyCredential> $allowCredentials
      * @return array<string, mixed>
-     * @throws PasskeyConfigurationException
+     * @throws PasskeyConfigurationException|InvalidDurationException
      */
     public function requestOptions(
         string $challenge,

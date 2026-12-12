@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use Marko\Config\ConfigRepository;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
+use Time\Duration;
 
 it('reads driver from config without fallback', function () {
     $config = new ConfigRepository([
@@ -17,7 +20,7 @@ it('reads driver from config without fallback', function () {
     expect($sessionConfig->driver())->toBe('array');
 });
 
-it('reads lifetime from config without fallback', function () {
+it('returns session.lifetime minutes as a Duration', function () {
     $config = new ConfigRepository([
         'session' => [
             'lifetime' => 60,
@@ -26,7 +29,26 @@ it('reads lifetime from config without fallback', function () {
 
     $sessionConfig = new SessionConfig($config);
 
-    expect($sessionConfig->lifetime())->toBe(60);
+    expect($sessionConfig->lifetime())->toEqual(Duration::fromSeconds(3600));
+});
+
+it('returns a zero Duration for a session.lifetime of 0', function () {
+    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => ['lifetime' => 0]]));
+
+    expect($sessionConfig->lifetime())->toEqual(Duration::fromSeconds(0));
+});
+
+it('throws InvalidDurationException naming session.lifetime when the lifetime is negative', function () {
+    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => ['lifetime' => -1]]));
+
+    expect(fn () => $sessionConfig->lifetime())->toThrow(InvalidDurationException::class, 'session.lifetime');
+});
+
+it('returns 7200 whole seconds for the shipped default lifetime', function () {
+    $shipped = require dirname(__DIR__, 3) . '/config/session.php';
+    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => $shipped]));
+
+    expect(Durations::toSeconds($sessionConfig->lifetime()))->toBe(7200);
 });
 
 it('reads expire_on_close from config without fallback', function () {

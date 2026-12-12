@@ -13,10 +13,12 @@ use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 const THROTTLE_CREDENTIALS = ['email' => 'admin@example.com', 'password' => 'guess'];
 
@@ -28,7 +30,35 @@ function createLoginThrottle(
     ?CurrentRequest $currentRequest = null,
     array $overrides = [],
 ): LoginThrottle {
-    $cache = new ArrayCacheDriver(new CacheConfig(
+    return new LoginThrottle(...[
+        'cache' => createLoginThrottleCache($clock),
+        'clock' => $clock,
+        'currentRequest' => $currentRequest ?? currentRequestFrom('203.0.113.7'),
+        'maxAttempts' => 3,
+        'decay' => Duration::fromSeconds(60),
+        'lockout' => Duration::fromSeconds(30),
+        'maxLockout' => Duration::fromSeconds(100),
+        ...$overrides,
+    ]);
+}
+
+/**
+ * A LoginThrottle with the constructor's default limits.
+ */
+function createDefaultLoginThrottle(
+    FakeClock $clock,
+): LoginThrottle {
+    return new LoginThrottle(
+        cache: createLoginThrottleCache($clock),
+        clock: $clock,
+        currentRequest: currentRequestFrom('203.0.113.7'),
+    );
+}
+
+function createLoginThrottleCache(
+    FakeClock $clock,
+): ArrayCacheDriver {
+    return new ArrayCacheDriver(new CacheConfig(
         new FakeConfigRepository([
             'cache.path' => sys_get_temp_dir(),
             'cache.default_ttl' => 3600,
@@ -36,17 +66,17 @@ function createLoginThrottle(
         ]),
         new ProjectPaths(),
     ), $clock, new CacheOperations());
+}
 
-    return new LoginThrottle(...[
-        'cache' => $cache,
-        'clock' => $clock,
-        'currentRequest' => $currentRequest ?? currentRequestFrom('203.0.113.7'),
-        'maxAttempts' => 3,
-        'decaySeconds' => 60,
-        'lockoutSeconds' => 30,
-        'maxLockoutSeconds' => 100,
-        ...$overrides,
-    ]);
+/**
+ * The cache key LoginThrottle keeps the lockout under for THROTTLE_CREDENTIALS from 203.0.113.7.
+ */
+function throttleLockoutKey(): string
+{
+    return 'auth_throttle.' . hash(
+        'xxh128',
+        implode("\0", ['web', 'email=admin%40example.com', '203.0.113.7']),
+    ) . '.lockout';
 }
 
 function currentRequestFrom(
@@ -83,7 +113,7 @@ function lockoutRetryAfter(
     try {
         $throttle->ensureNotLockedOut('web', $credentials);
     } catch (TooManyLoginAttemptsException $exception) {
-        return $exception->getRetryAfter();
+        return Durations::toSeconds($exception->getRetryAfter());
     }
 
     return null;
@@ -211,9 +241,119 @@ describe('LoginThrottle', function (): void {
             ->toThrow(AuthException::class, "authentication.throttle.$configKey must be a positive integer, got 0");
     })->with([
         ['maxAttempts', 'max_attempts'],
-        ['decaySeconds', 'decay_seconds'],
-        ['lockoutSeconds', 'lockout_seconds'],
-        ['maxLockoutSeconds', 'max_lockout_seconds'],
+    ]);
+
+    it('rejects a zero or negative throttle Duration', function (string $parameter, string $configKey): void {
+        expect(fn () => createLoginThrottle($this->clock, overrides: [$parameter => Duration::fromSeconds(0)]))
+            ->toThrow(
+                AuthException::class,
+                "authentication.throttle.$configKey must be a positive integer, got 0 seconds",
+            )
+            ->and(fn () => createLoginThrottle($this->clock, overrides: [
+                $parameter => Duration::fromSeconds(5)->negate(),
+            ]))
+            ->toThrow(
+                AuthException::class,
+                "authentication.throttle.$configKey must be a positive integer, got -5 seconds",
+            );
+    })->with([
+        ['decay', 'decay_seconds'],
+        ['lockout', 'lockout_seconds'],
+        ['maxLockout', 'max_lockout_seconds'],
+    ]);
+
+    it('locks a client out for the lockout Duration after too many failures', function (): void {
+        failLogins($this->throttle, 3);
+        $this->clock->travel('+29 seconds');
+
+        expect(lockoutRetryAfter($this->throttle))->toBe(1);
+
+        $this->clock->travel('+1 second');
+
+        expect(lockoutRetryAfter($this->throttle))->toBeNull();
+    });
+
+    it('locks out for 60 seconds with the default lockout Duration', function (): void {
+        $throttle = createDefaultLoginThrottle($this->clock);
+        failLogins($throttle, 5);
+
+        expect(lockoutRetryAfter($throttle))->toBe(60);
+    });
+
+    it('doubles the lockout Duration on each repeat lockout up to the maximum', function (): void {
+        $throttle = createDefaultLoginThrottle($this->clock);
+        $durations = [];
+
+        for ($lockout = 0; $lockout < 8; $lockout++) {
+            failLogins($throttle, 5);
+            $durations[] = lockoutRetryAfter($throttle);
+        }
+
+        expect($durations)->toBe([60, 120, 240, 480, 960, 1920, 3600, 3600]);
+    });
+
+    it('remembers lockouts for twice the maximum lockout', function (): void {
+        $throttle = createDefaultLoginThrottle($this->clock);
+        failLogins($throttle, 5);
+        $this->clock->travel('+7199 seconds');
+        failLogins($throttle, 5);
+
+        expect(lockoutRetryAfter($throttle))->toBe(120);
+
+        $this->clock->travel('+121 seconds');
+        $this->clock->travel('+7200 seconds');
+        failLogins($throttle, 5);
+
+        expect(lockoutRetryAfter($throttle))->toBe(60);
+    });
+
+    it('forgets failures once the decay Duration has passed', function (): void {
+        $throttle = createDefaultLoginThrottle($this->clock);
+        failLogins($throttle, 4);
+        $this->clock->travel('+59 seconds');
+        failLogins($throttle, 1);
+
+        expect(lockoutRetryAfter($throttle))->toBe(60);
+
+        $throttle->clear('web', THROTTLE_CREDENTIALS);
+        failLogins($throttle, 4);
+        $this->clock->travel('+61 seconds');
+        failLogins($throttle, 1);
+
+        expect(lockoutRetryAfter($throttle))->toBeNull();
+    });
+
+    it('reports the time left in a lockout as a Duration', function (): void {
+        failLogins($this->throttle, 3);
+        $this->clock->travel('+10 seconds');
+
+        try {
+            $this->throttle->ensureNotLockedOut('web', THROTTLE_CREDENTIALS);
+            $retryAfter = null;
+        } catch (TooManyLoginAttemptsException $exception) {
+            $retryAfter = $exception->getRetryAfter();
+        }
+
+        expect($retryAfter)->toEqual(Duration::fromSeconds(20));
+    });
+
+    it('honours a lockout stored as an integer timestamp before the upgrade', function (): void {
+        $cache = createLoginThrottleCache($this->clock);
+        $cache->set(throttleLockoutKey(), $this->clock->now()->getTimestamp() + 45, Duration::fromSeconds(45));
+        $throttle = createLoginThrottle($this->clock, overrides: ['cache' => $cache]);
+
+        expect(lockoutRetryAfter($throttle))->toBe(45);
+    });
+
+    it('lets the client proceed when the stored lockout ended now or in the past', function (int $offset): void {
+        $cache = createLoginThrottleCache($this->clock);
+        $cache->set(throttleLockoutKey(), $this->clock->now()->getTimestamp() + $offset, Duration::fromSeconds(60));
+        $throttle = createLoginThrottle($this->clock, overrides: ['cache' => $cache]);
+
+        expect(lockoutRetryAfter($throttle))->toBeNull();
+    })->with([
+        'exactly now' => [0],
+        'one second ago' => [-1],
     ]);
 });
 
@@ -234,7 +374,7 @@ describe('NullLoginThrottle', function (): void {
 
 describe('TooManyLoginAttemptsException', function (): void {
     it('renders as 429 Too Many Requests with Retry-After', function (): void {
-        $exception = TooManyLoginAttemptsException::lockedOut('web', 42);
+        $exception = TooManyLoginAttemptsException::lockedOut('web', Duration::fromSeconds(42));
 
         expect($exception)->toBeInstanceOf(HttpExceptionInterface::class)
             ->and($exception)->toBeInstanceOf(AuthException::class)
@@ -247,7 +387,19 @@ describe('TooManyLoginAttemptsException', function (): void {
             ->and($exception->getContext())->toContain("guard 'web'");
     });
 
-    it('never asks the client to wait less than one second', function (): void {
-        expect(TooManyLoginAttemptsException::lockedOut('web', 0)->getRetryAfter())->toBe(1);
-    });
+    it('writes Retry-After and retry_after in whole seconds, at least 1', function (
+        Duration $retryAfter,
+        int $seconds,
+    ): void {
+        $exception = TooManyLoginAttemptsException::lockedOut('web', $retryAfter);
+
+        expect($exception->getRetryAfter())->toEqual(Duration::fromSeconds($seconds))
+            ->and($exception->getHeaders())->toBe(['Retry-After' => (string) $seconds])
+            ->and($exception->getResponseData()['retry_after'])->toBe($seconds)
+            ->and($exception->getContext())->toContain("for $seconds more seconds");
+    })->with([
+        '45 seconds' => [Duration::fromSeconds(45), 45],
+        '1.5 seconds rounds up' => [Duration::fromMilliseconds(1500), 2],
+        'zero is one second' => [Duration::fromSeconds(0), 1],
+    ]);
 });

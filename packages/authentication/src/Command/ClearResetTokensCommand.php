@@ -12,6 +12,8 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
 
 /** @noinspection PhpUnused */
@@ -28,13 +30,13 @@ readonly class ClearResetTokensCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
     public function execute(
         Input $input,
         Output $output,
     ): int {
-        $before = $this->clock->now()->modify('-' . $this->authConfig->passwordResetExpireSeconds() . ' seconds');
+        $before = Durations::before($this->clock->now(), $this->authConfig->passwordResetExpire());
         $count = $this->passwordResetTokenRepository->deleteExpired($before);
 
         if ($count === 0) {
