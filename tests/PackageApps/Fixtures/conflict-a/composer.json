@@ -1,0 +1,13 @@
+{
+    "name": "marko/conflict-a",
+    "description": "Fixture for the package-apps harness tests: binds ClockInterface",
+    "type": "marko-module",
+    "require": {
+        "marko/core": "self.version"
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "name": "marko/missing-requirement",
+    "description": "Fixture for the package-apps harness tests: needs marko/config but requires only marko/core",
+    "type": "marko-module",
+    "require": {
+        "marko/core": "self.version"
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
