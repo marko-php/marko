@@ -185,7 +185,7 @@ $info->size;          // Bytes
 $info->lastModified;  // Unix timestamp
 $info->mimeType;      // e.g., 'application/pdf'
 $info->isDirectory;   // false
-$info->visibility;    // 'public' or 'private'
+$info->visibility;    // 'public', 'private' or null (not known)
 ```
 
 `FileInfo` also provides convenience methods:
@@ -198,6 +198,8 @@ $info->basename();    // 'report.pdf'
 $info->extension();   // 'pdf'
 $info->directory();   // 'documents'
 ```
+
+When the visibility is `null`, both `isPublic()` and `isPrivate()` are `false`.
 
 ### Directory Listing
 
