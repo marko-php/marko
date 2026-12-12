@@ -6,30 +6,35 @@ use Marko\Mail\Attachment;
 use Marko\Mail\Exceptions\MessageException;
 
 describe('Attachment', function (): void {
+    beforeEach(function (): void {
+        $this->directory = sys_get_temp_dir() . '/marko-mail-attachment-' . bin2hex(random_bytes(6));
+        mkdir($this->directory);
+    });
+
+    afterEach(function (): void {
+        foreach (array_diff(scandir($this->directory), ['.', '..']) as $file) {
+            unlink($this->directory . '/' . $file);
+        }
+
+        rmdir($this->directory);
+    });
+
     it('fromPath reads file content', function (): void {
-        $testFile = sys_get_temp_dir() . '/test-attachment.txt';
+        $testFile = $this->directory . '/test-attachment.txt';
         file_put_contents($testFile, 'Hello, World!');
 
-        try {
-            $attachment = Attachment::fromPath($testFile);
+        $attachment = Attachment::fromPath($testFile);
 
-            expect($attachment->content)->toBe('Hello, World!');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->content)->toBe('Hello, World!');
     });
 
     it('fromPath uses filename as default name', function (): void {
-        $testFile = sys_get_temp_dir() . '/my-document.pdf';
+        $testFile = $this->directory . '/my-document.pdf';
         file_put_contents($testFile, 'PDF content');
 
-        try {
-            $attachment = Attachment::fromPath($testFile);
+        $attachment = Attachment::fromPath($testFile);
 
-            expect($attachment->name)->toBe('my-document.pdf');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->name)->toBe('my-document.pdf');
     });
 
     it('fromPath throws MessageException for missing file', function (): void {
@@ -38,20 +43,16 @@ describe('Attachment', function (): void {
     });
 
     it('fromPath detects mime type', function (): void {
-        $testFile = sys_get_temp_dir() . '/test-image.png';
+        $testFile = $this->directory . '/test-image.png';
         // Create a minimal valid PNG file (8x8 transparent)
         $pngData = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADklEQVQI12P4////GQYJAAAFRgF+O+bnIwAAAABJRU5ErkJggg==',
         );
         file_put_contents($testFile, $pngData);
 
-        try {
-            $attachment = Attachment::fromPath($testFile);
+        $attachment = Attachment::fromPath($testFile);
 
-            expect($attachment->mimeType)->toBe('image/png');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->mimeType)->toBe('image/png');
     });
 
     it('fromContent stores raw content', function (): void {
@@ -65,21 +66,17 @@ describe('Attachment', function (): void {
     });
 
     it('inline sets content ID', function (): void {
-        $testFile = sys_get_temp_dir() . '/inline-image.png';
+        $testFile = $this->directory . '/inline-image.png';
         $pngData = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADklEQVQI12P4////GQYJAAAFRgF+O+bnIwAAAABJRU5ErkJggg==',
         );
         file_put_contents($testFile, $pngData);
 
-        try {
-            $attachment = Attachment::inline($testFile, 'logo');
+        $attachment = Attachment::inline($testFile, 'logo');
 
-            expect($attachment->contentId)->toBe('logo')
-                ->and($attachment->content)->toBe($pngData)
-                ->and($attachment->name)->toBe('inline-image.png');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->contentId)->toBe('logo')
+            ->and($attachment->content)->toBe($pngData)
+            ->and($attachment->name)->toBe('inline-image.png');
     });
 
     it('is readonly', function (): void {
@@ -89,16 +86,12 @@ describe('Attachment', function (): void {
     });
 
     it('detects various mime types', function (string $extension, string $content, string $expectedMime): void {
-        $testFile = sys_get_temp_dir() . '/test-file.' . $extension;
+        $testFile = $this->directory . '/test-file.' . $extension;
         file_put_contents($testFile, $content);
 
-        try {
-            $attachment = Attachment::fromPath($testFile);
+        $attachment = Attachment::fromPath($testFile);
 
-            expect($attachment->mimeType)->toBe($expectedMime);
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->mimeType)->toBe($expectedMime);
     })->with([
         'plain text file' => ['txt', 'Hello, World!', 'text/plain'],
         'HTML file' => ['html', '<!DOCTYPE html><html lang=""><body>Test</body></html>', 'text/html'],
@@ -124,16 +117,12 @@ describe('Attachment', function (): void {
     ]);
 
     it('handles special characters in filenames', function (string $filename): void {
-        $testFile = sys_get_temp_dir() . '/' . $filename;
+        $testFile = $this->directory . '/' . $filename;
         file_put_contents($testFile, 'Test content');
 
-        try {
-            $attachment = Attachment::fromPath($testFile);
+        $attachment = Attachment::fromPath($testFile);
 
-            expect($attachment->name)->toBe($filename);
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->name)->toBe($filename);
     })->with([
         'spaces in filename' => ['my document.txt'],
         'unicode characters' => ['archivo_español.txt'],
@@ -148,47 +137,39 @@ describe('Attachment', function (): void {
     ]);
 
     it('inline uses correct content disposition via contentId', function (): void {
-        $testFile = sys_get_temp_dir() . '/inline-test.png';
+        $testFile = $this->directory . '/inline-test.png';
         $pngData = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADklEQVQI12P4////GQYJAAAFRgF+O+bnIwAAAABJRU5ErkJggg==',
         );
         file_put_contents($testFile, $pngData);
 
-        try {
-            $inline = Attachment::inline($testFile, 'my-logo');
-            $regular = Attachment::fromPath($testFile);
+        $inline = Attachment::inline($testFile, 'my-logo');
+        $regular = Attachment::fromPath($testFile);
 
-            // Inline attachments have contentId set (indicating inline disposition)
-            expect($inline->contentId)->toBe('my-logo')
-                ->and($inline->name)->toBe('inline-test.png')
-                ->and($inline->mimeType)->toBe('image/png')
-                ->and($regular->contentId)->toBeNull()
-                ->and($regular->name)->toBe('inline-test.png');
+        // Inline attachments have contentId set (indicating inline disposition)
+        expect($inline->contentId)->toBe('my-logo')
+            ->and($inline->name)->toBe('inline-test.png')
+            ->and($inline->mimeType)->toBe('image/png')
+            ->and($regular->contentId)->toBeNull()
+            ->and($regular->name)->toBe('inline-test.png');
 
-            // Regular attachments have null contentId (indicating attachment disposition)
-        } finally {
-            unlink($testFile);
-        }
+        // Regular attachments have null contentId (indicating attachment disposition)
     });
 
     it('inline allows custom name and mime type', function (): void {
-        $testFile = sys_get_temp_dir() . '/inline-custom.txt';
+        $testFile = $this->directory . '/inline-custom.txt';
         file_put_contents($testFile, 'Test content');
 
-        try {
-            $attachment = Attachment::inline(
-                $testFile,
-                'custom-id',
-                'custom-name.jpg',
-                'image/jpeg',
-            );
+        $attachment = Attachment::inline(
+            $testFile,
+            'custom-id',
+            'custom-name.jpg',
+            'image/jpeg',
+        );
 
-            expect($attachment->contentId)->toBe('custom-id')
-                ->and($attachment->name)->toBe('custom-name.jpg')
-                ->and($attachment->mimeType)->toBe('image/jpeg');
-        } finally {
-            unlink($testFile);
-        }
+        expect($attachment->contentId)->toBe('custom-id')
+            ->and($attachment->name)->toBe('custom-name.jpg')
+            ->and($attachment->mimeType)->toBe('image/jpeg');
     });
 
     it('inline throws for non-existent file', function (): void {
@@ -237,15 +218,11 @@ describe('Attachment', function (): void {
     ]);
 
     it('rejects CR, LF or NUL in the content ID', function (string $contentId): void {
-        $testFile = sys_get_temp_dir() . '/inline-cid-crlf.png';
+        $testFile = $this->directory . '/inline-cid-crlf.png';
         file_put_contents($testFile, 'png');
 
-        try {
-            expect(fn () => Attachment::inline($testFile, $contentId))
-                ->toThrow(MessageException::class, 'Header injection attempt detected in attachment content ID');
-        } finally {
-            unlink($testFile);
-        }
+        expect(fn () => Attachment::inline($testFile, $contentId))
+            ->toThrow(MessageException::class, 'Header injection attempt detected in attachment content ID');
     })->with([
         'carriage return' => ["logo\r"],
         'line feed' => ["logo>\nX-Injected: yes"],
@@ -253,15 +230,11 @@ describe('Attachment', function (): void {
     ]);
 
     it('rejects a content ID outside the RFC 5322 msg-id charset', function (string $contentId): void {
-        $testFile = sys_get_temp_dir() . '/inline-cid-charset.png';
+        $testFile = $this->directory . '/inline-cid-charset.png';
         file_put_contents($testFile, 'png');
 
-        try {
-            expect(fn () => Attachment::inline($testFile, $contentId))
-                ->toThrow(MessageException::class, "Invalid attachment content ID: '$contentId'");
-        } finally {
-            unlink($testFile);
-        }
+        expect(fn () => Attachment::inline($testFile, $contentId))
+            ->toThrow(MessageException::class, "Invalid attachment content ID: '$contentId'");
     })->with([
         'empty' => [''],
         'angle bracket' => ['logo>'],
@@ -272,14 +245,10 @@ describe('Attachment', function (): void {
     ]);
 
     it('accepts content IDs in the RFC 5322 msg-id charset', function (string $contentId): void {
-        $testFile = sys_get_temp_dir() . '/inline-cid-valid.png';
+        $testFile = $this->directory . '/inline-cid-valid.png';
         file_put_contents($testFile, 'png');
 
-        try {
-            expect(Attachment::inline($testFile, $contentId)->contentId)->toBe($contentId);
-        } finally {
-            unlink($testFile);
-        }
+        expect(Attachment::inline($testFile, $contentId)->contentId)->toBe($contentId);
     })->with([
         ['logo'],
         ['logo.v2-2024'],

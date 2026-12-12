@@ -516,3 +516,5 @@ Before publishing or using a module:
 - [ ] `module.php` exists only if needed (bindings, disable)
 - [ ] Directory structure follows conventions
 - [ ] Seeders are in `Seed/` directory with `#[Seeder]` attribute
+- [ ] A new package has a case in `tests/PackageApps/Cases/<package>.php`
+- [ ] A change to a `module.php` is checked with `composer test:packages`

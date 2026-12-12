@@ -144,3 +144,41 @@ it('removes the temp project without following vendor symlinks into the monorepo
 
     removeIntegrationProject($target);
 });
+
+it('creates a project with only the named packages linked', function (): void {
+    $project = createIntegrationProject(['core', 'config']);
+
+    try {
+        $linked = array_values(array_diff(scandir("$project/vendor/marko"), ['.', '..']));
+        sort($linked);
+
+        expect($linked)->toBe(['config', 'core'])
+            ->and(realpath("$project/vendor/marko/core"))->toBe(realpath(dirname(__DIR__, 3) . '/packages/core'))
+            ->and(is_dir("$project/storage"))->toBeTrue()
+            ->and(require "$project/vendor/autoload.php")->toBeInstanceOf(ClassLoader::class);
+    } finally {
+        removeIntegrationProject($project);
+    }
+});
+
+it('links a package from outside the packages folder', function (): void {
+    $outside = sys_get_temp_dir() . '/marko-integration-outside-' . bin2hex(random_bytes(4));
+    mkdir($outside);
+
+    $project = createIntegrationProject(['core'], ['example' => $outside]);
+
+    try {
+        expect(realpath("$project/vendor/marko/example"))->toBe(realpath($outside))
+            ->and(is_link("$project/vendor/marko/core"))->toBeTrue();
+    } finally {
+        removeIntegrationProject($project);
+        removeIntegrationProject($outside);
+    }
+});
+
+it('names a package that cannot be linked', function (): void {
+    expect(fn () => createIntegrationProject(['no-such-package']))
+        ->toThrow(RuntimeException::class, "'no-such-package'")
+        ->and(fn () => createIntegrationProject([], ['ghost' => '/no/such/directory']))
+        ->toThrow(RuntimeException::class, '/no/such/directory');
+});

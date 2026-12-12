@@ -58,14 +58,29 @@ it('implements BackgroundCommandLauncherInterface', function (): void {
 });
 
 it('starts the command in the background and returns without waiting for it', function (): void {
-    $started = microtime(true);
-    $this->launcher->launch('app:prune', ['--days=30', "it's \"quoted\" \$HOME"], null, null);
-    $elapsed = microtime(true) - $started;
+    // This fake binary waits for a `release` file (10s at most) before it records anything, so a
+    // launch() that waited for the child could not have returned while the record is still missing.
+    file_put_contents($this->markoBinary, <<<'PHP'
+        <?php
+        $deadline = microtime(true) + 10.0;
 
-    // The fake binary sleeps 0.5s before it records anything.
-    expect($elapsed)->toBeLessThan(0.4)
-        ->and(is_file($this->record))->toBeFalse()
-        ->and(waitForLauncherFile($this->record))->toBeTrue();
+        while (!is_file(__DIR__ . '/release') && microtime(true) < $deadline) {
+            usleep(20_000);
+        }
+
+        file_put_contents(__DIR__ . '/record.tmp', json_encode(['argv' => array_slice($argv, 1), 'cwd' => getcwd()]));
+        rename(__DIR__ . '/record.tmp', __DIR__ . '/record.json');
+        PHP);
+
+    try {
+        $this->launcher->launch('app:prune', ['--days=30', "it's \"quoted\" \$HOME"], null, null);
+
+        expect(is_file($this->record))->toBeFalse();
+    } finally {
+        touch($this->directory . '/release');
+    }
+
+    expect(waitForLauncherFile($this->record))->toBeTrue();
 
     $record = json_decode(file_get_contents($this->record), true);
 
