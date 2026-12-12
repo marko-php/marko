@@ -374,14 +374,16 @@ public function reset(): void;
 
 ### TokenGuardFactory
 
-Builds the guard for the `token` driver:
+Builds the guard for the `token` driver. The container builds the guard, so a `#[Preference]` on `TokenGuard` applies:
 
 ```php
 public function create(
     string $name,
     UserProviderInterface $provider,
-): TokenGuard;
+): GuardInterface;
 ```
+
+A class that replaces `TokenGuard` must keep every constructor parameter shown under [TokenGuard](#tokenguard) if it has its own constructor.
 
 ### CurrentRequest
 

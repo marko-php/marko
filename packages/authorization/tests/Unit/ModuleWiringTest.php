@@ -270,7 +270,11 @@ it('builds the middleware with the guard configured for authorization', function
         new AuthorizationConfig(new FakeConfigRepository(['authorization.default_guard' => 'api'])),
     );
 
-    $middleware = authorizationModule()['bindings'][AuthorizationMiddleware::class]($container);
+    $container->setArguments(
+        AuthorizationMiddleware::class,
+        authorizationModule()['arguments'][AuthorizationMiddleware::class],
+    );
+    $middleware = $container->get(AuthorizationMiddleware::class);
     $request = new Request()->withRoute(WiringController::class, 'edit');
 
     // The default guard is logged in but the authorization guard ('api') is not, so 401 proves which guard is used.

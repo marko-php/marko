@@ -20,6 +20,7 @@ use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Session\Contracts\SessionInterface;
@@ -47,6 +48,7 @@ class AuthManager implements ResettableInterface
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly CookieJarInterface $cookieJar,
         private readonly RememberTokenManager $rememberTokenManager,
+        private readonly ObjectFactoryInterface $objectFactory,
         private readonly GuardDriverRegistry $guardDriverRegistry = new GuardDriverRegistry(),
         private readonly ?LoginThrottleInterface $loginThrottle = null,
         private readonly ?RememberTokenStorageInterface $rememberTokenStorage = null,
@@ -192,27 +194,27 @@ class AuthManager implements ResettableInterface
         array $guardConfig,
         UserProviderInterface $provider,
         array $challenges = [],
-    ): SessionGuard {
+    ): GuardInterface {
         if ($this->session === null) {
             throw NoDriverException::noDriverInstalled();
         }
 
-        return new SessionGuard(
-            session: $this->session,
-            provider: $provider,
-            name: $name,
-            cookieJar: $this->cookieJar,
-            tokenManager: $this->rememberTokenManager,
-            eventDispatcher: $this->eventDispatcher,
-            rememberCookiePrefix: $this->config->rememberCookiePrefix(),
-            loginThrottle: $this->loginThrottle,
-            rememberTokenStorage: $this->rememberTokenStorage,
-            currentRequest: $this->currentRequest,
-            userPersisterResolver: $this->userPersisterResolver,
-            providerName: $this->config->guardProviderName($name, $guardConfig),
-            challenges: $challenges,
-            primaryReadScope: $this->primaryReadScope,
-        );
+        return $this->objectFactory->make(SessionGuard::class, [
+            'session' => $this->session,
+            'provider' => $provider,
+            'name' => $name,
+            'cookieJar' => $this->cookieJar,
+            'tokenManager' => $this->rememberTokenManager,
+            'eventDispatcher' => $this->eventDispatcher,
+            'rememberCookiePrefix' => $this->config->rememberCookiePrefix(),
+            'loginThrottle' => $this->loginThrottle,
+            'rememberTokenStorage' => $this->rememberTokenStorage,
+            'currentRequest' => $this->currentRequest,
+            'userPersisterResolver' => $this->userPersisterResolver,
+            'providerName' => $this->config->guardProviderName($name, $guardConfig),
+            'challenges' => $challenges,
+            'primaryReadScope' => $this->primaryReadScope,
+        ]);
     }
 
     /**

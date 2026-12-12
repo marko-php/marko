@@ -30,6 +30,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcher;
 use Marko\Core\Event\EventDispatcherInterface;
@@ -88,6 +89,7 @@ function bootAuthContainer(
     $container = new Container();
     // Application registers the container itself; UserProviderResolver resolves providers through it.
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new ConfigRepository([
         'authentication' => $authentication,
         'session' => $session,
