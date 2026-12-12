@@ -6,6 +6,7 @@ use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Repository\DatabaseNotificationRepository;
 use Marko\Notification\Database\Tests\Fixtures\SqliteNotificationConnection;
+use Marko\Notification\Database\Tests\Fixtures\TestPaginationConfig;
 use Marko\Testing\Fake\FakeClock;
 
 /*
@@ -27,7 +28,7 @@ function makeOwner(
 
         public function routeNotificationFor(
             string $channel,
-        ): mixed {
+        ): null {
             return null;
         }
 
@@ -52,6 +53,7 @@ beforeEach(function (): void {
         $this->connection,
         new FakeClock(new DateTimeImmutable('2026-03-14 15:09:26', new DateTimeZone('UTC'))),
         DatabaseTimezoneConfig::fromName('UTC'),
+        TestPaginationConfig::make(),
     );
     $this->alice = makeOwner('App\\Entity\\User', 1);
 });

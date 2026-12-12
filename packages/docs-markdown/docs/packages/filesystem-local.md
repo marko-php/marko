@@ -110,6 +110,8 @@ readonly class AuditedLocalFilesystem extends LocalFilesystem
 }
 ```
 
+The replacement applies to every disk that uses the `local` driver. A replacement with its own constructor must keep the parameters the factory passes, `$basePath` and `$isPublic`, or building the disk throws an `ArgumentException`. Other parameters are autowired.
+
 ## API Reference
 
 Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/docs/packages/filesystem/) for the full contract.

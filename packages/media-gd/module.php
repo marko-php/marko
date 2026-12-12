@@ -7,18 +7,18 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Media\Contracts\ImageProcessorInterface;
 use Marko\MediaGd\Driver\GdImageProcessor;
 
-$createProcessor = static function (ContainerInterface $container): GdImageProcessor {
-    $config = $container->get(ConfigRepositoryInterface::class);
-
-    return new GdImageProcessor(
-        maxPixels: $config->getInt(key: 'media-gd.max_pixels'),
-        maxDimension: $config->getInt(key: 'media-gd.max_dimension'),
-    );
-};
-
 return [
     'bindings' => [
-        ImageProcessorInterface::class => $createProcessor,
-        GdImageProcessor::class => $createProcessor,
+        ImageProcessorInterface::class => GdImageProcessor::class,
+    ],
+    'arguments' => [
+        GdImageProcessor::class => [
+            'maxPixels' => fn (ContainerInterface $container): int => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getInt(key: 'media-gd.max_pixels'),
+            'maxDimension' => fn (ContainerInterface $container): int => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getInt(key: 'media-gd.max_dimension'),
+        ],
     ],
 ];
