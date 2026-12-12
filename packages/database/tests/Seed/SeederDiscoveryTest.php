@@ -238,4 +238,120 @@ PHP;
             cleanupDir($tempDir);
         }
     });
+
+    it('discovers seeders in src/Seed of an app module', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        $seedPath = $tempDir . '/app/blog/src/Seed';
+        mkdir($seedPath, 0755, true);
+
+        createSeederFile(
+            $seedPath . '/SrcAppSeeder.php',
+            'SrcAppBlog' . bin2hex(random_bytes(8)),
+            'SrcAppSeeder',
+            'src-app-seeder',
+        );
+
+        try {
+            $discovery = new SeederDiscovery(new ClassFileParser());
+            $seeders = $discovery->discoverInApp($tempDir . '/app');
+
+            expect($seeders)->toHaveCount(1)
+                ->and($seeders[0]->name)->toBe('src-app-seeder');
+        } finally {
+            cleanupDir($tempDir);
+        }
+    });
+
+    it('discovers seeders in src/Seed of a modules and a vendor package', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        mkdir($tempDir . '/vendor/acme/blog/src/Seed', 0755, true);
+        mkdir($tempDir . '/modules/acme/blog/src/Seed', 0755, true);
+
+        createSeederFile(
+            $tempDir . '/vendor/acme/blog/src/Seed/SrcVendorSeeder.php',
+            'SrcVendorAcmeBlog' . bin2hex(random_bytes(8)),
+            'SrcVendorSeeder',
+            'src-vendor-seeder',
+        );
+        createSeederFile(
+            $tempDir . '/modules/acme/blog/src/Seed/SrcModuleSeeder.php',
+            'SrcModulesAcmeBlog' . bin2hex(random_bytes(8)),
+            'SrcModuleSeeder',
+            'src-module-seeder',
+        );
+
+        try {
+            $discovery = new SeederDiscovery(new ClassFileParser());
+            $vendorSeeders = $discovery->discoverInVendor($tempDir . '/vendor');
+            $moduleSeeders = $discovery->discoverInModules($tempDir . '/modules');
+
+            expect($vendorSeeders)->toHaveCount(1)
+                ->and($vendorSeeders[0]->name)->toBe('src-vendor-seeder')
+                ->and($moduleSeeders)->toHaveCount(1)
+                ->and($moduleSeeders[0]->name)->toBe('src-module-seeder');
+        } finally {
+            cleanupDir($tempDir);
+        }
+    });
+
+    it('keeps the module order and lists Seed before src/Seed', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        mkdir($tempDir . '/app/a/Seed', 0755, true);
+        mkdir($tempDir . '/app/a/src/Seed', 0755, true);
+        mkdir($tempDir . '/app/a-b/Seed', 0755, true);
+
+        createSeederFile(
+            $tempDir . '/app/a/Seed/OrderSeeder.php',
+            'OrderA' . bin2hex(random_bytes(8)),
+            'OrderSeeder',
+            'a-seed',
+        );
+        createSeederFile(
+            $tempDir . '/app/a/src/Seed/OrderSeeder.php',
+            'OrderASrc' . bin2hex(random_bytes(8)),
+            'OrderSeeder',
+            'a-src-seed',
+        );
+        createSeederFile(
+            $tempDir . '/app/a-b/Seed/OrderSeeder.php',
+            'OrderAB' . bin2hex(random_bytes(8)),
+            'OrderSeeder',
+            'a-b-seed',
+        );
+
+        try {
+            $discovery = new SeederDiscovery(new ClassFileParser());
+            $names = array_map(
+                fn (SeederDefinition $seeder): string => $seeder->name,
+                $discovery->discoverInApp($tempDir . '/app'),
+            );
+
+            expect($names)->toBe(['a-b-seed', 'a-seed', 'a-src-seed']);
+        } finally {
+            cleanupDir($tempDir);
+        }
+    });
+
+    it('still discovers seeders in Seed next to src', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        mkdir($tempDir . '/app/blog/Seed', 0755, true);
+        mkdir($tempDir . '/app/blog/src', 0755, true);
+
+        createSeederFile(
+            $tempDir . '/app/blog/Seed/NextToSrcSeeder.php',
+            'NextToSrc' . bin2hex(random_bytes(8)),
+            'NextToSrcSeeder',
+            'next-to-src-seeder',
+        );
+
+        try {
+            $discovery = new SeederDiscovery(new ClassFileParser());
+            $seeders = $discovery->discoverInApp($tempDir . '/app');
+
+            expect($seeders)->toHaveCount(1)
+                ->and($seeders[0]->name)->toBe('next-to-src-seeder');
+        } finally {
+            cleanupDir($tempDir);
+        }
+    });
 });
