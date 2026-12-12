@@ -12,6 +12,17 @@ use Marko\Vite\Exceptions\ViteManifestException;
 
 readonly class Vite
 {
+    /**
+     * Keys renamed in 0.17: old => new. Remove with rejectRenamedKeys() in 0.18 (#963).
+     */
+    private const array RENAMED_KEYS = [
+        'vite.buildDirectory' => 'vite.build_directory',
+        'vite.manifestFilename' => 'vite.manifest_filename',
+        'vite.devServerUrl' => 'vite.dev_server_url',
+        'vite.devServerStylesheets' => 'vite.dev_server_stylesheets',
+        'vite.useDevServer' => 'vite.use_dev_server',
+    ];
+
     public function __construct(
         private ConfigRepositoryInterface $config,
         private ProjectPaths $paths,
@@ -19,10 +30,14 @@ readonly class Vite
 
     /**
      * Generate Vite script/link tags for the HTML head.
+     *
+     * @throws ViteConfigurationException|ViteManifestException
      */
     public function headTags(
         ?string $entry = null,
     ): string {
+        $this->rejectRenamedKeys();
+
         $entry = $this->normalizeEntry($entry ?? $this->configuredEntry());
 
         if ($this->useDevServer()) {
@@ -34,10 +49,14 @@ readonly class Vite
 
     /**
      * Check if Vite dev server should be used.
+     *
+     * @throws ViteConfigurationException
      */
     public function useDevServer(): bool
     {
-        return $this->configBool('vite.useDevServer');
+        $this->rejectRenamedKeys();
+
+        return $this->configBool('vite.use_dev_server');
     }
 
     /**
@@ -98,7 +117,7 @@ HTML;
      */
     private function devServerStylesheets(): array
     {
-        $stylesheets = $this->configArray('vite.devServerStylesheets');
+        $stylesheets = $this->configArray('vite.dev_server_stylesheets');
 
         return array_values(array_filter(
             $stylesheets,
@@ -129,7 +148,7 @@ HTML;
             throw ViteManifestException::invalid($manifestPath);
         }
 
-        $buildDir = $this->configString('vite.buildDirectory');
+        $buildDir = $this->configString('vite.build_directory');
         $basePath = '/'.trim($buildDir, '/').'/';
 
         $entryData = $manifest[$entry] ?? null;
@@ -193,10 +212,26 @@ HTML;
      */
     private function manifestPath(): string
     {
-        $buildDir = $this->configString('vite.buildDirectory');
-        $manifestFilename = $this->configString('vite.manifestFilename');
+        $buildDir = $this->configString('vite.build_directory');
+        $manifestFilename = $this->configString('vite.manifest_filename');
 
         return $this->paths->base.'/public/'.trim($buildDir, '/').'/'.$manifestFilename;
+    }
+
+    /**
+     * @throws ViteConfigurationException
+     */
+    private function rejectRenamedKeys(): void
+    {
+        $renamed = array_filter(
+            self::RENAMED_KEYS,
+            $this->config->has(?),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        if ($renamed !== []) {
+            throw ViteConfigurationException::renamedKeys($renamed);
+        }
     }
 
     private function configuredEntry(): string
@@ -221,12 +256,12 @@ HTML;
 
     private function devServerUrl(): string
     {
-        $url = trim($this->configString('vite.devServerUrl'));
+        $url = trim($this->configString('vite.dev_server_url'));
 
         if ($url === '') {
             throw ViteConfigurationException::empty(
-                'vite.devServerUrl',
-                'Set vite.devServerUrl in config/vite.php when vite.useDevServer is true.',
+                'vite.dev_server_url',
+                'Set vite.dev_server_url in config/vite.php when vite.use_dev_server is true.',
             );
         }
 

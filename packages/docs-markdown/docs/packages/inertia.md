@@ -26,7 +26,7 @@ use Marko\Config\Env;
 
 return [
     'version' => null,
-    'assetEntry' => null,
+    'asset_entry' => null,
     'ssr' => [
         'enabled' => Env::bool('INERTIA_SSR_ENABLED', false),
         'url' => Env::string('INERTIA_SSR_URL', 'http://localhost:13714'),
@@ -37,7 +37,7 @@ return [
 | Key | Purpose |
 | --- | --- |
 | `version` | Asset version included in every Inertia page object. Set to `null` to disable version mismatch handling. |
-| `assetEntry` | Default Vite entry used by `render()` when no `$assetEntry` argument is passed. Frontend companion packages (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`) overlay this slot via `config/inertia.php` so installing one swaps the entry without code changes. |
+| `asset_entry` | Default Vite entry used by `render()` when no `$assetEntry` argument is passed. Frontend companion packages (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`) overlay this slot via `config/inertia.php` so installing one swaps the entry without code changes. |
 | `ssr.enabled` | When true, the initial browser response attempts to render through the configured Inertia SSR server. |
 | `ssr.url` | Base URL of the SSR server, without a query string. Used by the SSR client when SSR is enabled. |
 
@@ -93,7 +93,7 @@ For a normal browser visit, `render()` returns the initial HTML shell with the p
 The Vite entry resolves in this order:
 
 1. The `$assetEntry` argument passed to `render()` (highest priority).
-2. The `inertia.assetEntry` config slot, typically populated by a frontend companion package (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`).
+2. The `inertia.asset_entry` config slot, typically populated by a frontend companion package (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`).
 3. The `vite.entry` fallback from `marko/vite`.
 
 Pass an asset entry per call to override the configured default:
@@ -255,6 +255,7 @@ Following Marko's loud-errors principle, missing or invalid Inertia configuratio
 - `inertia.version` is missing, or is not a string, number, or `null`.
 - `inertia.ssr.enabled` is missing or invalid.
 - `inertia.ssr.url` is missing, invalid, or empty when SSR rendering is attempted.
+- The config still has the old `inertia.assetEntry` key. Rename it to `inertia.asset_entry`.
 
 `Marko\Inertia\Exceptions\SsrException` is thrown in development when the SSR server answers with something Marko cannot use. In every other environment the problem is logged and the page falls back to client rendering.
 

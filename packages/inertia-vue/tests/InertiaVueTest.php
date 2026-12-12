@@ -8,7 +8,7 @@ use Marko\Inertia\Vue\VueInertiaFrontend;
 test('inertia-vue config overlays the parent inertia config', function () {
     $config = require dirname(__DIR__).'/config/inertia.php';
 
-    expect($config['assetEntry'])->toBe('app/vue-web/resources/js/app.js');
+    expect($config['asset_entry'])->toBe('app/vue-web/resources/js/app.js');
     expect($config)->not->toHaveKey('ssrEntry');
 });
 

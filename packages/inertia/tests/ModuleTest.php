@@ -105,7 +105,7 @@ test('inertia config declares frontend overlay slots', function () {
     $config = require dirname(__DIR__) . '/config/inertia.php';
 
     expect($config['version'])->toBeNull()
-        ->and($config['assetEntry'])->toBeNull()
+        ->and($config['asset_entry'])->toBeNull()
         ->and($config['ssr']['enabled'])->toBeFalse()
         ->and($config['ssr']['url'])->toBe('http://localhost:13714');
 });
