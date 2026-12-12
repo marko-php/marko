@@ -67,6 +67,23 @@ class AdminAuthException extends MarkoException
     }
 
     /**
+     * A #[DashboardWidget] names a permission that no admin section or boot callback registered.
+     */
+    public static function unknownWidgetPermission(
+        string $widgetId,
+        string $widgetClass,
+        string $permission,
+    ): self {
+        return new self(
+            message: "Dashboard widget '$widgetId' ($widgetClass) names permission '$permission', which is not registered",
+            context: "While checking the permission of dashboard widget '$widgetId' at boot",
+            suggestion: "Declare '$permission' with #[AdminPermission] on an admin section, or register it with "
+                . "PermissionRegistryInterface::register() in a module's boot callback, or fix the permission "
+                . "on the #[DashboardWidget] of '$widgetClass'",
+        );
+    }
+
+    /**
      * A section's #[AdminPermission] key was already registered by hand before boot registered it.
      */
     public static function permissionAlreadyRegistered(

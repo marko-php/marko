@@ -372,8 +372,11 @@ it('stops child processes that share the process group', function (): void {
 
     $manager->stop('tree');
 
+    // stop() only returns once the group is gone, so that is checked at once. The orphaned child can still be
+    // an unreaped zombie for a moment, and probing it takes two steps that can disagree, so only the child is
+    // waited for. A child that survives stop() never goes away and still fails after the timeout.
     expect(devserverProcessGroupAlive($pid))->toBeFalse()
-        ->and(devserverProcessGone($childPid))->toBeTrue();
+        ->and(devserverWaitUntil(fn (): bool => devserverProcessGone($childPid)))->toBeTrue();
 });
 
 it('escalates to SIGKILL when a process ignores SIGTERM', function (): void {
@@ -426,23 +429,27 @@ it('stops a process that has already exited without waiting', function (): void 
 
 it('overlaps the stop grace periods of all processes in stopAll', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 1.0);
-    $markerA = devserverMarkerPath();
-    $markerB = devserverMarkerPath();
+    $manager = new ProcessManager($output, stopTimeoutSeconds: 1.0, startProbeSeconds: 0.15);
+    $markers = [];
 
-    $manager->start('a', "trap '' TERM; touch $markerA; sleep 30");
-    $manager->start('b', "trap '' TERM; touch $markerB; sleep 30");
-    expect(devserverWaitUntil(fn (): bool => file_exists($markerA)
-        && file_exists($markerB)))->toBeTrue();
+    foreach (['a', 'b', 'c', 'd'] as $name) {
+        $markers[$name] = devserverMarkerPath();
+        $manager->start($name, "trap '' TERM; touch {$markers[$name]}; sleep 30");
+    }
+
+    expect(devserverWaitUntil(fn (): bool => array_all($markers, file_exists(?))))->toBeTrue();
 
     $start = microtime(true);
     $manager->stopAll();
     $elapsed = microtime(true) - $start;
-    @unlink($markerA);
-    @unlink($markerB);
 
-    // Stopping one after the other would take at least 2 x 1.0s
-    expect($elapsed)->toBeLessThan(2.0)
+    foreach ($markers as $marker) {
+        @unlink($marker);
+    }
+
+    // Overlapping, stopAll() takes the 1.0s grace period plus at most 2.0s (KILL_TIMEOUT_SECONDS) until the
+    // killed processes are gone. One after the other it would take at least 4 x 1.0s.
+    expect($elapsed)->toBeLessThan(4.0)
         ->and($manager->getPids())->toBeEmpty();
 });
 

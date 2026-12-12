@@ -25,8 +25,9 @@ use Marko\Lsp\Server\LspServer;
 // Helpers
 // ---------------------------------------------------------------------------
 
-function makeDiagnosticsNullIndexCache(): IndexCache
-{
+function makeDiagnosticsNullIndexCache(
+    string $root,
+): IndexCache {
     $emptyWalker = new class () extends ModuleWalker
     {
         public function __construct() {}
@@ -94,7 +95,7 @@ function makeDiagnosticsNullIndexCache(): IndexCache
     };
 
     return new IndexCache(
-        new ProjectPaths(sys_get_temp_dir()),
+        new ProjectPaths($root),
         $emptyWalker,
         $emptyAttributeParser,
         $emptyConfigScanner,
@@ -256,9 +257,25 @@ function makeServerWithNotifier(
 // Tests
 // ---------------------------------------------------------------------------
 
+beforeEach(function (): void {
+    $this->diagnosticsRoot = sys_get_temp_dir() . '/lsp-null-index-' . bin2hex(random_bytes(6));
+    mkdir($this->diagnosticsRoot, 0755, true);
+});
+
+afterEach(function (): void {
+    $cacheDirectory = $this->diagnosticsRoot . '/.marko';
+    if (is_file($cacheDirectory . '/index.cache')) {
+        unlink($cacheDirectory . '/index.cache');
+    }
+    if (is_dir($cacheDirectory)) {
+        rmdir($cacheDirectory);
+    }
+    rmdir($this->diagnosticsRoot);
+});
+
 it('publishes diagnostics on textDocument/didOpen when ConfigKeyFeature finds unknown keys', function (): void {
     // Index has no known keys, so any config() call is "unknown"
-    $index = makeDiagnosticsNullIndexCache();
+    $index = makeDiagnosticsNullIndexCache($this->diagnosticsRoot);
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     $didOpen = json_encode([
@@ -281,7 +298,7 @@ it('publishes diagnostics on textDocument/didOpen when ConfigKeyFeature finds un
 });
 
 it('publishes diagnostics on textDocument/didChange when document is modified', function (): void {
-    $index = makeDiagnosticsNullIndexCache();
+    $index = makeDiagnosticsNullIndexCache($this->diagnosticsRoot);
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     // First open with clean content
@@ -318,7 +335,7 @@ it('publishes diagnostics on textDocument/didChange when document is modified', 
 
 it('aggregates diagnostics from multiple features into one notification', function (): void {
     // Empty index means both ConfigKeyFeature and TranslationFeature will flag unknowns
-    $index = makeDiagnosticsNullIndexCache();
+    $index = makeDiagnosticsNullIndexCache($this->diagnosticsRoot);
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     // Text that triggers both config and translation diagnostics
@@ -342,7 +359,7 @@ it('aggregates diagnostics from multiple features into one notification', functi
 
 it('publishes empty diagnostics array when no issues are found (clears prior diagnostics)', function (): void {
     // Use a document with no config() or translation calls — no features fire
-    $index = makeDiagnosticsNullIndexCache();
+    $index = makeDiagnosticsNullIndexCache($this->diagnosticsRoot);
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     $protocol->handleMessage(json_encode([
@@ -362,7 +379,7 @@ it('publishes empty diagnostics array when no issues are found (clears prior dia
 });
 
 it('sets source to "marko-lsp" on every emitted diagnostic', function (): void {
-    $index = makeDiagnosticsNullIndexCache();
+    $index = makeDiagnosticsNullIndexCache($this->diagnosticsRoot);
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     $protocol->handleMessage(json_encode([

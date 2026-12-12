@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Marko\Mcp\Tools;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\ValueObject\TemplateEntry;
+use Marko\CodeIndexer\Views\TemplateLookup;
 
 readonly class ResolveTemplateTool implements ToolHandlerInterface
 {
-    public function __construct(private IndexCache $index) {}
+    public function __construct(
+        private IndexCache $index,
+        private TemplateLookup $lookup = new TemplateLookup(),
+    ) {}
 
     public static function definition(
         IndexCache $index,
@@ -38,19 +43,21 @@ readonly class ResolveTemplateTool implements ToolHandlerInterface
             ];
         }
 
-        [$module, $name] = $parts;
+        $module = $parts[0];
 
-        foreach ($this->index->getTemplates() as $t) {
-            if (
-                $t->moduleName === $module
-                && $t->templateName === $name
-            ) {
-                return ['content' => [['type' => 'text', 'text' => "Template found: $t->absolutePath"]]];
-            }
+        $templates = $this->index->getTemplates();
+        $found = $this->lookup->find($templates, $template)[0] ?? null;
+
+        if ($found !== null) {
+            return ['content' => [['type' => 'text', 'text' => "Template found: $found->absolutePath"]]];
         }
 
-        $available = array_filter($this->index->getTemplates(), fn ($t) => $t->moduleName === $module);
-        $names = array_map(fn ($t) => $t->templateName, $available);
+        $available = array_filter(
+            $templates,
+            fn (TemplateEntry $entry): bool => $entry->isInModule($module)
+                || $entry->suppliesFor($module),
+        );
+        $names = array_unique(array_map(fn (TemplateEntry $entry): string => $entry->templateName, $available));
 
         return [
             'content' => [['type' => 'text', 'text' => "Template not found: $template\nAvailable in module '$module': " . implode(

@@ -94,3 +94,18 @@ it('returns empty when a module has no resources/views directory', function () u
 
     expect($entries)->toBe([]);
 });
+
+it('indexes twig templates', function () use ($fixtures): void {
+    $scanner = new TemplateScanner();
+    $moduleD = new ModuleInfo(
+        name: 'module-d',
+        path: $fixtures . '/module-d',
+        namespace: 'ModuleD',
+    );
+
+    $entries = $scanner->scan($moduleD);
+
+    expect($entries)->toHaveCount(1)
+        ->and($entries[0]->extension)->toBe('twig')
+        ->and($entries[0]->templateName)->toBe('page');
+});

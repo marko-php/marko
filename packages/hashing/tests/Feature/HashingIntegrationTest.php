@@ -189,17 +189,26 @@ it('produces timing-safe verification', function (): void {
     $manager = createIntegrationManager();
     $hash = $manager->hash('correct-password');
 
-    // Both correct and incorrect passwords should take similar time
-    // This is a sanity check that we're using password_verify which is timing-safe
-    $start1 = hrtime(true);
-    $manager->verify('correct-password', $hash);
-    $time1 = hrtime(true) - $start1;
+    // Correct and wrong passwords should take similar time. Each side keeps the fastest of five samples,
+    // taken in turn so both see the same load: a stall only makes a sample slower, so the minimum stays
+    // close to the real cost where a single sample would not.
+    $correctSamples = [];
+    $wrongSamples = [];
 
-    $start2 = hrtime(true);
-    $manager->verify('wrong-password', $hash);
-    $time2 = hrtime(true) - $start2;
+    for ($run = 0; $run < 5; $run++) {
+        $start = hrtime(true);
+        $manager->verify('correct-password', $hash);
+        $correctSamples[] = hrtime(true) - $start;
 
-    // Times should be within same order of magnitude
-    // This is a basic check - password_verify is designed to be timing-safe
-    expect(abs($time1 - $time2))->toBeLessThan($time1 * 10);
+        $start = hrtime(true);
+        $manager->verify('wrong-password', $hash);
+        $wrongSamples[] = hrtime(true) - $start;
+    }
+
+    $correctNs = min($correctSamples);
+    $wrongNs = min($wrongSamples);
+
+    // A wrong password rejected at once would be far faster than a full check
+    expect($wrongNs)->toBeGreaterThan($correctNs / 10)
+        ->and($wrongNs)->toBeLessThan($correctNs * 10);
 });

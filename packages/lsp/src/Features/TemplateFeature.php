@@ -5,19 +5,55 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\ValueObject\TemplateEntry;
+use Marko\CodeIndexer\Views\TemplateLookup;
 
 readonly class TemplateFeature
 {
-    public function __construct(private IndexCache $index) {}
+    private const array RENDER_METHODS = ['render', 'renderToString'];
+
+    public function __construct(
+        private IndexCache $index,
+        private TemplateLookup $lookup = new TemplateLookup(),
+    ) {}
+
+    /**
+     * Detects whether the cursor is inside the first string argument of a render call.
+     * Returns the text typed so far, or null if not in such context.
+     */
+    public function detectContext(
+        string $lineText,
+        int $col,
+    ): ?string {
+        $prefix = substr($lineText, 0, $col);
+        $pattern = '/->\s*(?:' . implode('|', self::RENDER_METHODS) . ')\s*\(\s*[\'"]([^\'"]*)$/';
+
+        if (preg_match($pattern, $prefix, $m)) {
+            return $m[1];
+        }
+
+        return null;
+    }
 
     /** @return list<array{label: string, kind: int, detail: string, insertText: string}> */
     public function complete(
         string $partial,
     ): array {
         $items = [];
+        $offered = [];
+        $templates = $this->index->getTemplates();
+        $byTemplateName = [];
 
-        foreach ($this->index->getTemplates() as $t) {
-            $fullName = "$t->moduleName::$t->templateName";
+        foreach ($templates as $t) {
+            $byTemplateName[$t->templateName][] = $t;
+        }
+
+        foreach ($templates as $t) {
+            $fullName = $t->qualifiedName();
+
+            if (isset($offered[$fullName])) {
+                continue;
+            }
 
             if (
                 $partial !== ''
@@ -30,10 +66,11 @@ readonly class TemplateFeature
                 continue;
             }
 
+            $offered[$fullName] = true;
             $items[] = [
                 'label' => $fullName,
                 'kind' => 17,
-                'detail' => $t->absolutePath,
+                'detail' => $this->lookup->find($byTemplateName[$t->templateName], $fullName)[0]->absolutePath,
                 'insertText' => $fullName,
             ];
         }
@@ -45,41 +82,19 @@ readonly class TemplateFeature
     public function gotoDefinition(
         string $template,
     ): ?array {
-        $parts = explode('::', $template, 2);
+        $found = $this->lookup->find($this->index->getTemplates(), $template)[0] ?? null;
 
-        if (count($parts) === 2) {
-            [$module, $name] = $parts;
-
-            foreach ($this->index->getTemplates() as $t) {
-                if (
-                    $t->moduleName === $module
-                    && $t->templateName === $name
-                ) {
-                    return [
-                        'uri' => 'file://' . $t->absolutePath,
-                        'range' => [
-                            'start' => ['line' => 0, 'character' => 0],
-                            'end' => ['line' => 0, 'character' => 0],
-                        ],
-                    ];
-                }
-            }
-        } else {
-            // plain name without module prefix — first match wins
-            foreach ($this->index->getTemplates() as $t) {
-                if ($t->templateName === $template) {
-                    return [
-                        'uri' => 'file://' . $t->absolutePath,
-                        'range' => [
-                            'start' => ['line' => 0, 'character' => 0],
-                            'end' => ['line' => 0, 'character' => 0],
-                        ],
-                    ];
-                }
-            }
+        if ($found === null) {
+            return null;
         }
 
-        return null;
+        return [
+            'uri' => 'file://' . $found->absolutePath,
+            'range' => [
+                'start' => ['line' => 0, 'character' => 0],
+                'end' => ['line' => 0, 'character' => 0],
+            ],
+        ];
     }
 
     /**
@@ -88,42 +103,30 @@ readonly class TemplateFeature
     public function hover(
         string $template,
     ): ?string {
-        $parts = explode('::', $template, 2);
+        $found = $this->lookup->find($this->index->getTemplates(), $template)[0] ?? null;
 
-        foreach ($this->index->getTemplates() as $t) {
-            $matches = count($parts) === 2
-                ? ($t->moduleName === $parts[0]
-                && $t->templateName === $parts[1])
-                : ($t->templateName === $template);
-
-            if ($matches) {
-                return "**$t->moduleName::$t->templateName** _{$t->extension}_\n\nFile: `$t->absolutePath`";
-            }
+        if ($found === null) {
+            return null;
         }
 
-        return null;
+        return "**{$found->qualifiedName()}** _{$found->extension}_\n\nFile: `$found->absolutePath`";
     }
 
     /** @return list<array{range: array, severity: int, message: string, code: string}> */
     public function diagnostics(
         string $documentText,
     ): array {
-        $known = [];
-
-        foreach ($this->index->getTemplates() as $t) {
-            $known[] = "$t->moduleName::$t->templateName";
-            $known[] = $t->templateName;
-        }
+        $templates = $this->index->getTemplates();
 
         $diagnostics = [];
         $lines = explode("\n", $documentText);
 
         foreach ($lines as $lineNum => $line) {
-            $pattern = '/->render\s*\(\s*[\'"]([^\'"]+)[\'"]/';
+            $pattern = '/->\s*(?:' . implode('|', self::RENDER_METHODS) . ')\s*\(\s*[\'"]([^\'"]+)[\'"]/';
 
             if (preg_match_all($pattern, $line, $matches, PREG_OFFSET_CAPTURE)) {
                 foreach ($matches[1] as [$tpl, $offset]) {
-                    if (in_array($tpl, $known, true)) {
+                    if ($this->lookup->find($templates, $tpl) !== []) {
                         continue;
                     }
 
@@ -148,11 +151,10 @@ readonly class TemplateFeature
         string $template,
         int $max = 3,
     ): array {
-        $candidates = [];
-
-        foreach ($this->index->getTemplates() as $t) {
-            $candidates[] = "$t->moduleName::$t->templateName";
-        }
+        $candidates = array_values(array_unique(array_map(
+            fn (TemplateEntry $t): string => $t->qualifiedName(),
+            $this->index->getTemplates(),
+        )));
 
         $scored = array_map(fn (string $c) => ['name' => $c, 'distance' => levenshtein($template, $c)], $candidates);
         usort($scored, fn (array $a, array $b) => $a['distance'] <=> $b['distance']);
