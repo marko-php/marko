@@ -48,7 +48,6 @@ function queueDatabaseModuleContainer(
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'encryption.key' => 'module-test-key',
         'queue.driver' => 'database',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,

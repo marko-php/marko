@@ -946,7 +946,6 @@ Queue behavior is controlled by `config/queue.php`:
 ```php title="config/queue.php"
 return [
     'driver'       => 'database',   // name shown by queue:status; the installed driver package is what runs
-    'connection'   => 'default',
     'queue'        => 'default',
     'retry_after'  => 90,           // seconds before a reserved-but-unfinished job is reclaimed
     'queues'       => [],           // per-queue settings, e.g. ['engine' => ['retry_after' => 3900]]
@@ -961,7 +960,6 @@ return [
 | Key | Default | Description |
 |-----|---------|-------------|
 | `driver` | `sync` | Driver name that `queue:status` prints. It doesn't select the backend: the installed driver package binds `QueueInterface`, so set this to match it |
-| `connection` | `default` | Named connection passed to the driver |
 | `queue` | `default` | Default queue name, used by `push()`, `later()` and `pop()` when no queue is given |
 | `retry_after` | `90` | Seconds after which a reserved job that has not been deleted or released is considered crashed and becomes eligible for re-reservation. The reclaimed reservation still counts as an attempt |
 | `queues` | `[]` | Per-queue settings, keyed by queue name. A queue's `retry_after` replaces the global `retry_after` for that queue only; it must be a positive integer. See [Per-Queue Retry After](#per-queue-retry-after) |
@@ -985,7 +983,6 @@ class MyService
     public function setup(): void
     {
         $driver = $this->queueConfig->driver();
-        $connection = $this->queueConfig->connection();
         $defaultQueue = $this->queueConfig->queue();
         $retryAfter = $this->queueConfig->retryAfter(); // Duration
         $timeout = $this->queueConfig->timeout(); // Duration
@@ -1311,7 +1308,6 @@ use Marko\Queue\QueueConfig;
 use Time\Duration;
 
 public function driver(): string;
-public function connection(): string;
 public function queue(): string;
 public function retryAfter(?string $queue = null): Duration; // the queue's queues.<name>.retry_after, else retry_after
 public function retryAfterKey(?string $queue = null): string; // the config key that value comes from

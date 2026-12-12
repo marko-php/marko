@@ -52,7 +52,6 @@ function workerTestContainer(
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'encryption.key' => 'worker-regression-key',
         'queue.driver' => 'database',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.timeout' => 0,
