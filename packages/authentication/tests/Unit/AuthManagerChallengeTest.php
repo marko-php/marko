@@ -57,6 +57,7 @@ function challengeAuthManager(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
         loginChallengeResolver: $withResolver ? new LoginChallengeResolver(new Container()) : null,
     );

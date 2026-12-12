@@ -159,6 +159,7 @@ class TwoFactorHarness
                 eventDispatcher: $this->events,
                 cookieJar: new FakeCookieJar(),
                 rememberTokenManager: new RememberTokenManager($this->clock),
+                objectFactory: $this->container,
                 userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
                 loginChallengeResolver: new LoginChallengeResolver($this->container),
             );

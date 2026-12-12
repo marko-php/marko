@@ -154,6 +154,7 @@ class PasskeyHarness
             eventDispatcher: $this->eventDispatcher,
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager($this->clock),
+            objectFactory: $container,
             currentRequest: $this->currentRequest,
             loginChallengeResolver: new LoginChallengeResolver($container),
         );

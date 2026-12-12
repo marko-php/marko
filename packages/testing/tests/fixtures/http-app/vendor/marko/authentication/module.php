@@ -20,6 +20,7 @@ use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\UserProviderResolver;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Session\Contracts\SessionInterface;
@@ -56,6 +57,7 @@ return [
                 eventDispatcher: $container->get(EventDispatcherInterface::class),
                 cookieJar: $container->get(CookieJarInterface::class),
                 rememberTokenManager: $container->get(RememberTokenManager::class),
+                objectFactory: $container->get(ObjectFactoryInterface::class),
                 guardDriverRegistry: $container->get(GuardDriverRegistry::class),
                 loginThrottle: $container->get(LoginThrottleInterface::class),
                 rememberTokenStorage: $container->has(RememberTokenStorageInterface::class)
