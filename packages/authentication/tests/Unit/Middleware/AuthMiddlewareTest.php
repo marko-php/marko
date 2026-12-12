@@ -150,6 +150,44 @@ test('it throws 401 instead of redirecting when the request wants JSON', functio
     }
 });
 
+test('it throws 401 instead of redirecting for a JSON body without an Accept preference', function (
+    array $accept,
+): void {
+    $middleware = new AuthMiddleware(
+        auth: createAuthManagerWithUser(),
+        guard: 'web',
+    );
+
+    try {
+        $middleware->handle(
+            new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', ...$accept]),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+        $this->fail('Expected HttpException');
+    } catch (HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(401)
+            ->and($exception->getHeaders())->toBeEmpty();
+    }
+})->with([
+    'no Accept header' => [[]],
+    'Accept */*' => [['HTTP_ACCEPT' => '*/*']],
+]);
+
+test('it redirects a guest whose Accept prefers HTML over JSON', function (): void {
+    $middleware = new AuthMiddleware(
+        auth: createAuthManagerWithUser(),
+        guard: 'web',
+    );
+
+    $response = $middleware->handle(
+        new Request(server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
+        fn (Request $r) => new Response(body: 'success'),
+    );
+
+    expect($response->statusCode())->toBe(302)
+        ->and($response->headers()['Location'])->toBe('/login');
+});
+
 test('it still redirects a guest on a stateful guard for an HTML request', function (): void {
     $middleware = new AuthMiddleware(
         auth: createAuthManagerWithUser(),

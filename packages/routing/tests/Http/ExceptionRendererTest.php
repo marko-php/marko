@@ -44,6 +44,24 @@ describe('ExceptionRenderer', function (): void {
         expect($response->headers()['Content-Type'])->toBe('application/json');
     });
 
+    it('renders JSON for a JSON body with Accept */*', function (): void {
+        $response = (new ExceptionRenderer())->render(
+            HttpException::notFound(),
+            new Request(server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*']),
+        );
+
+        expect($response->headers()['Content-Type'])->toBe('application/json');
+    });
+
+    it('renders HTML when Accept prefers HTML over JSON', function (): void {
+        $response = (new ExceptionRenderer())->render(
+            HttpException::notFound(),
+            exceptionRendererJsonRequest('text/html, application/json;q=0.5'),
+        );
+
+        expect($response->headers()['Content-Type'])->toBe('text/html; charset=utf-8');
+    });
+
     it('renders a minimal escaped HTML page otherwise', function (): void {
         $response = (new ExceptionRenderer())->render(
             HttpException::notFound('<script>alert(1)</script>'),

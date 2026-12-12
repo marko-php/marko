@@ -12,9 +12,8 @@ use Psr\Container\NotFoundExceptionInterface;
 /**
  * Turns an HttpExceptionInterface into a Response.
  *
- * Renders JSON when the client asks for it (an `Accept` header containing
- * `application/json` or a `+json` type, or a JSON `Content-Type` with no
- * `Accept`), and a minimal HTML page otherwise. Only the exception's
+ * Renders JSON when the client asks for it ({@see Request::wantsJson()}), and
+ * a minimal HTML page otherwise. Only the exception's
  * getResponseData() is shown — never its message or trace — in every
  * environment.
  *
@@ -55,26 +54,11 @@ class ExceptionRenderer
             ...$data,
         ];
 
-        $response = $this->wantsJson($request)
+        $response = $request->wantsJson()
             ? $this->renderJson($statusCode, $data)
             : $this->renderHtml($statusCode, $data);
 
         return $response->withHeaders($exception->getHeaders());
-    }
-
-    public function wantsJson(
-        Request $request,
-    ): bool {
-        $accept = $request->header('Accept');
-
-        if (
-            $accept !== null
-            && $accept !== ''
-        ) {
-            return $this->isJsonMediaType($accept);
-        }
-
-        return $this->isJsonMediaType((string) $request->header('Content-Type'));
     }
 
     /**
@@ -115,15 +99,6 @@ class ExceptionRenderer
 HTML;
 
         return Response::html($html, $statusCode);
-    }
-
-    private function isJsonMediaType(
-        string $value,
-    ): bool {
-        $value = strtolower($value);
-
-        return str_contains($value, 'application/json')
-            || str_contains($value, '+json');
     }
 
     private function escape(

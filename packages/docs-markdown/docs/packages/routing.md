@@ -653,7 +653,7 @@ public function create(
 $title = $request->input('title', 'Untitled');
 ```
 
-A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` checks the `Accept` header, so you can pick a response format for the client:
+A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` follows the [JSON or HTML](#json-or-html) rule, so you can pick a response format for the client:
 
 ```php
 if ($request->wantsJson()) {
@@ -1037,7 +1037,14 @@ Only `getResponseData()` reaches the client. The exception message, file, and tr
 
 #### JSON or HTML
 
-`ExceptionRenderer` renders JSON when the request's `Accept` header contains `application/json` or a `+json` type (for example `application/problem+json`), or when there is no `Accept` header and the `Content-Type` is JSON. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
+One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionRenderer`, the middleware that answer `401`, `403` and `423` instead of redirecting, the [marko/errors-simple](/docs/packages/errors-simple/) and [marko/errors-advanced](/docs/packages/errors-advanced/) handlers, and the boot error page all use it:
+
+- When `Accept` names HTML (`text/html`, `application/xhtml+xml`) or JSON (`application/json`, any `+json` type such as `application/problem+json`), the one with the higher `q` wins, and JSON wins a tie. `q=0` refuses a type.
+- With no `Accept` header, an empty one, or only `*/*`, a JSON `Content-Type` means JSON.
+- Anything else is not JSON. A wildcard next to a named type never beats it.
+- Media types match whole and without regard to case, so `application/json-seq` is not JSON.
+
+`ExceptionRenderer` renders JSON under this rule. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
 
 #### HTTP exception responders
 
@@ -1315,7 +1322,7 @@ class Request
 | Method | Description |
 | --- | --- |
 | `isJson()` | `true` when `Content-Type` is `application/json` or ends in `+json` (e.g. `application/vnd.api+json`) |
-| `wantsJson()` | `true` when the `Accept` header lists `application/json` or a `+json` type |
+| `wantsJson()` | `true` when the response should be JSON, by the [JSON or HTML](#json-or-html) rule |
 | `json($key, $default)` | The decoded JSON body, or one value from it by dot-notation key (`user.email`). Returns `[]` / `$default` for non-JSON requests and empty bodies. Throws `MalformedJsonException` for a malformed body |
 | `input($key, $default)` | The JSON body for JSON requests, form data otherwise, then the query string. With no key, the query string merged with the body (body values win). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
 | `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files, and `RequestBodyTooLargeException` (`413`) when the body is over `post_max_size` |
@@ -1674,7 +1681,6 @@ public function render(
     HttpExceptionInterface $exception,
     Request $request,
 ): Response; // asks the responders first
-public function wantsJson(Request $request): bool;
 protected function renderJson(
     int $statusCode,
     array $data,
