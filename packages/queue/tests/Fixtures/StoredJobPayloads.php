@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Queue\Tests\Fixtures;
+
+/**
+ * Job payloads as a queue or failed_jobs holds them, written before job delays became Time\Duration (#811).
+ *
+ * Each constant is the literal JobEnvelope output of a StoredJob from that release: id ID, 1 attempt made,
+ * maxAttempts 5, backoff [5, 30, 120], timeout 45 and a release request of 30 seconds, all integers.
+ * Never regenerate them with current code: they prove that jobs stored before the upgrade still run.
+ */
+class StoredJobPayloads
+{
+    public const string ENCRYPTION_KEY = 'stored-job-payloads-key';
+
+    public const string ID = '0123456789abcdef0123456789abcdef';
+
+    public const string SUCCEEDS = '7c50f3e563f1be748b2db4adce02d2e13a9c4d1ece8723715d310efdbb640475.b64:TzozNjoiTWFya29cUXVldWVcVGVzdHNcRml4dHVyZXNcU3RvcmVkSm9iIjoxMTp7czoyOiJpZCI7czozMjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiO3M6ODoiYXR0ZW1wdHMiO2k6MTtzOjExOiJtYXhBdHRlbXB0cyI7aTo1O3M6NzoiYmFja29mZiI7YTozOntpOjA7aTo1O2k6MTtpOjMwO2k6MjtpOjEyMDt9czo3OiJ0aW1lb3V0IjtpOjQ1O3M6MTM6Im1heEV4Y2VwdGlvbnMiO047czoxMDoiZXhjZXB0aW9ucyI7aTowO3M6MTM6InJldHJ5RGVhZGxpbmUiO047czoxMjoicmVsZWFzZURlbGF5IjtpOjMwO3M6MTU6InVuaXF1ZUxvY2tPd25lciI7TjtzOjk6ImJlaGF2aW91ciI7czo4OiJzdWNjZWVkcyI7fQ==';
+
+    public const string THROWS = '07f5a8aa48ebf2ef77c102c52a3d45a93c0fb97a8e689af97c12f29ce7f514b7.b64:TzozNjoiTWFya29cUXVldWVcVGVzdHNcRml4dHVyZXNcU3RvcmVkSm9iIjoxMTp7czoyOiJpZCI7czozMjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiO3M6ODoiYXR0ZW1wdHMiO2k6MTtzOjExOiJtYXhBdHRlbXB0cyI7aTo1O3M6NzoiYmFja29mZiI7YTozOntpOjA7aTo1O2k6MTtpOjMwO2k6MjtpOjEyMDt9czo3OiJ0aW1lb3V0IjtpOjQ1O3M6MTM6Im1heEV4Y2VwdGlvbnMiO047czoxMDoiZXhjZXB0aW9ucyI7aTowO3M6MTM6InJldHJ5RGVhZGxpbmUiO047czoxMjoicmVsZWFzZURlbGF5IjtpOjMwO3M6MTU6InVuaXF1ZUxvY2tPd25lciI7TjtzOjk6ImJlaGF2aW91ciI7czo2OiJ0aHJvd3MiO30=';
+
+    public const string RELEASES = '55caf6f63d4675356ba7d4c05cc67f463fe9492201fd3a8b644310d8cfb26d43.b64:TzozNjoiTWFya29cUXVldWVcVGVzdHNcRml4dHVyZXNcU3RvcmVkSm9iIjoxMTp7czoyOiJpZCI7czozMjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiO3M6ODoiYXR0ZW1wdHMiO2k6MTtzOjExOiJtYXhBdHRlbXB0cyI7aTo1O3M6NzoiYmFja29mZiI7YTozOntpOjA7aTo1O2k6MTtpOjMwO2k6MjtpOjEyMDt9czo3OiJ0aW1lb3V0IjtpOjQ1O3M6MTM6Im1heEV4Y2VwdGlvbnMiO047czoxMDoiZXhjZXB0aW9ucyI7aTowO3M6MTM6InJldHJ5RGVhZGxpbmUiO047czoxMjoicmVsZWFzZURlbGF5IjtpOjMwO3M6MTU6InVuaXF1ZUxvY2tPd25lciI7TjtzOjk6ImJlaGF2aW91ciI7czo4OiJyZWxlYXNlcyI7fQ==';
+}

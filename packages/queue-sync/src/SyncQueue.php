@@ -15,6 +15,7 @@ use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Random\RandomException;
 use Throwable;
+use Time\Duration;
 
 readonly class SyncQueue implements QueueInterface
 {
@@ -62,7 +63,7 @@ readonly class SyncQueue implements QueueInterface
      * @throws FailedJobNotStoredException|JobFailedException|RandomException|SerializationException
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -112,7 +113,7 @@ readonly class SyncQueue implements QueueInterface
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         return false;
     }

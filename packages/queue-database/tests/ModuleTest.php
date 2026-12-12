@@ -24,6 +24,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Build a container wired with the queue-database module bindings, plus the marko/queue bindings
@@ -112,8 +113,8 @@ test('it builds DatabaseQueue with the configured default queue and retry settin
     $overrides = new ReflectionProperty(DatabaseQueue::class, 'queueRetryAfters');
 
     expect($row['queue'])->toBe('emails')
-        ->and($property->getValue($queue))->toBe(45)
-        ->and($overrides->getValue($queue))->toBe(['emails' => 10]);
+        ->and($property->getValue($queue))->toEqual(Duration::fromSeconds(45))
+        ->and($overrides->getValue($queue))->toEqual(['emails' => Duration::fromSeconds(10)]);
 });
 
 test('module.php resolves QueueInterface to DatabaseQueue', function (): void {
@@ -127,7 +128,7 @@ test('module.php passes the container clock to DatabaseQueue', function (): void
     $container = queueDatabaseModuleContainer($connection);
     $container->instance(ClockInterface::class, new FakeClock('2026-10-05 12:00:00+00:00'));
 
-    $id = $container->get(QueueInterface::class)->later(30, new TestJob('clocked'))->id;
+    $id = $container->get(QueueInterface::class)->later(Duration::fromSeconds(30), new TestJob('clocked'))->id;
     $row = $connection->query('SELECT available_at FROM jobs WHERE id = :id', ['id' => $id])[0];
 
     expect($row['available_at'])->toBe('2026-10-05 12:00:30');
@@ -139,7 +140,7 @@ test('module.php writes queue timestamps in the container database timezone', fu
     $container->instance(ClockInterface::class, new FakeClock('2026-10-05 12:00:00+00:00'));
     $container->instance(DatabaseTimezoneConfig::class, DatabaseTimezoneConfig::fromName('Europe/Berlin'));
 
-    $id = $container->get(QueueInterface::class)->later(30, new TestJob('zoned'))->id;
+    $id = $container->get(QueueInterface::class)->later(Duration::fromSeconds(30), new TestJob('zoned'))->id;
     $row = $connection->query('SELECT available_at FROM jobs WHERE id = :id', ['id' => $id])[0];
 
     expect($row['available_at'])->toBe('2026-10-05 14:00:30');

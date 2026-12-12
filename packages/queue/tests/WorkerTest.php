@@ -6,6 +6,7 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Time\Durations;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\AsyncObserverJob;
@@ -34,6 +35,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 function createWorkerTestEnvelope(
     string $key = 'test-key-for-worker',
@@ -223,7 +225,7 @@ class StopTestQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -266,7 +268,7 @@ class StopTestQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         return true;
     }
@@ -304,7 +306,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -345,7 +347,7 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 return true;
             }
@@ -412,7 +414,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -453,9 +455,9 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
-                $this->releasedDelay = $delay;
+                $this->releasedDelay = $delay?->seconds ?? 0;
 
                 return true;
             }
@@ -516,7 +518,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -557,7 +559,7 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 $this->released = true;
 
@@ -667,7 +669,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -704,7 +706,7 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 return true;
             }
@@ -755,7 +757,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -791,7 +793,7 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 return true;
             }
@@ -859,7 +861,7 @@ describe('Worker', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -900,9 +902,9 @@ describe('Worker', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
-                $this->capture->releasedDelays[] = $delay;
+                $this->capture->releasedDelays[] = $delay?->seconds ?? 0;
 
                 return true;
             }
@@ -989,7 +991,7 @@ describe('Worker', function (): void {
                 }
 
                 public function later(
-                    int $delay,
+                    Duration $delay,
                     JobInterface $job,
                     ?string $queue = null,
                 ): PushResult {
@@ -1028,7 +1030,7 @@ describe('Worker', function (): void {
 
                 public function release(
                     JobInterface $job,
-                    int $delay = 0,
+                    ?Duration $delay = null,
                 ): bool {
                     return true;
                 }
@@ -1094,7 +1096,7 @@ class SingleJobRecordingQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -1136,9 +1138,9 @@ class SingleJobRecordingQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
-        $this->releasedWithDelays[] = $delay;
+        $this->releasedWithDelays[] = $delay?->seconds ?? 0;
         $this->releasedJobs[] = $job;
 
         return true;
@@ -1261,45 +1263,50 @@ describe('Worker backoff (RetryPolicy::backoffFor)', function (): void {
     it('uses a fixed int job backoff for every attempt', function (): void {
         $worker = createBackoffWorker();
 
-        expect($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(5), 1)))->toBe(5)
-            ->and($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(5), 4)))->toBe(5);
+        expect($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(5), 1)))->toEqual(Duration::fromSeconds(5))
+            ->and($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(5), 4)))
+            ->toEqual(Duration::fromSeconds(5));
     });
 
     it('uses the list job backoff per attempt and repeats the last value', function (): void {
         $worker = createBackoffWorker();
         $delays = array_map(
-            fn (int $attempts): int => $worker->backoffFor(
+            fn (int $attempts): Duration => $worker->backoffFor(
                 jobAfterAttempts(new BackoffFailingJob([5, 30, 120]), $attempts),
             ),
             [1, 2, 3, 4, 7],
         );
 
-        expect($delays)->toBe([5, 30, 120, 120, 120]);
+        expect($delays)->toEqual(array_map(Duration::fromSeconds(...), [5, 30, 120, 120, 120]));
     });
 
     it('falls back to the queue.backoff config when the job sets none', function (): void {
         $intWorker = createBackoffWorker(['queue.backoff' => 15]);
         $listWorker = createBackoffWorker(['queue.backoff' => [10, 60]]);
 
-        expect($intWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 2)))->toBe(15)
-            ->and($listWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 1)))->toBe(10)
-            ->and($listWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 3)))->toBe(60);
+        expect($intWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 2)))->toEqual(
+            Duration::fromSeconds(15),
+        )
+            ->and($listWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 1)))
+            ->toEqual(Duration::fromSeconds(10))
+            ->and($listWorker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), 3)))
+            ->toEqual(Duration::fromSeconds(60));
     });
 
     it('prefers the job backoff over the queue.backoff config', function (): void {
         $worker = createBackoffWorker(['queue.backoff' => 99]);
 
-        expect($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(7), 1)))->toBe(7);
+        expect($worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(7), 1)))->toEqual(Duration::fromSeconds(7));
     });
 
     it('keeps the 2^attempts * 10 curve when neither job nor config sets backoff', function (): void {
         $worker = createBackoffWorker(['queue.backoff' => null]);
         $delays = array_map(
-            fn (int $attempts): int => $worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), $attempts)),
+            fn (int $attempts): Duration => $worker->backoffFor(jobAfterAttempts(new BackoffFailingJob(), $attempts)),
             [1, 2, 3, 6],
         );
 
-        expect($delays)->toBe([20, 40, 80, 640]);
+        expect($delays)->toEqual(array_map(Duration::fromSeconds(...), [20, 40, 80, 640]));
     });
 
     it('throws QueueException for a negative or empty backoff', function (array|int $backoff): void {
@@ -1326,6 +1333,13 @@ describe('Worker backoff (RetryPolicy::backoffFor)', function (): void {
 
         // Attempt 2 fails, so the second list entry applies
         expect($result['queue']->releasedWithDelays)->toBe([9]);
+    });
+
+    it('releases a job with a high attempt count and keeps the worker going', function (): void {
+        $result = runFailingJobOnce(new BackoffFailingJob(), priorAttempts: 5000, configMaxAttempts: 10000);
+
+        expect($result['queue']->releasedWithDelays)->toBe([2 ** 24 * 10])
+            ->and($result['failed']->count())->toBe(0);
     });
 });
 
@@ -1376,7 +1390,7 @@ class MultiQueueRecordingQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -1418,7 +1432,7 @@ class MultiQueueRecordingQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         return true;
     }
@@ -1462,9 +1476,9 @@ class PauseRecordingWorker extends Worker
     }
 
     protected function pause(
-        int $seconds,
+        Duration $duration,
     ): void {
-        $this->log->entries[] = "sleep:$seconds";
+        $this->log->entries[] = 'sleep:' . Durations::toFloatSeconds($duration);
         $this->pauses++;
 
         if ($this->pauses >= $this->stopAfterPauses) {
@@ -1543,7 +1557,7 @@ describe('Worker priority queues', function (): void {
             'high' => [namedJob('high-1', $log), namedJob('high-2', $log)],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: 0);
+        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: Duration::fromSeconds(0));
 
         $handled = array_values(array_filter(
             $log->entries,
@@ -1560,7 +1574,7 @@ describe('Worker priority queues', function (): void {
             'low' => [namedJob('low-1', $log)],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: 0);
+        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: Duration::fromSeconds(0));
 
         expect($log->entries)->toBe([
             'pop:high', 'pop:low', 'handle:low-1',
@@ -1576,7 +1590,10 @@ describe('Worker priority queues', function (): void {
             'low' => [],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'default', 'low'], sleep: 5);
+        createPauseRecordingWorker($queue, $log)->work(
+            queues: ['high', 'default', 'low'],
+            sleep: Duration::fromSeconds(5),
+        );
 
         expect($log->entries)->toBe([
             'pop:high', 'pop:default', 'handle:default-1',
@@ -1635,9 +1652,27 @@ describe('Worker priority queues', function (): void {
         $log = new RecordingLog();
         $queue = new MultiQueueRecordingQueue(['default' => []], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(sleep: 0);
+        createPauseRecordingWorker($queue, $log)->work(sleep: Duration::fromSeconds(0));
 
         expect($log->entries)->toBe(['pop:null', 'sleep:0']);
+    });
+
+    it('pauses for the given sleep Duration when every queue is empty', function (): void {
+        $log = new RecordingLog();
+        $queue = new MultiQueueRecordingQueue(['default' => []], $log);
+
+        createPauseRecordingWorker($queue, $log)->work(sleep: Duration::fromMilliseconds(250));
+
+        expect($log->entries)->toBe(['pop:null', 'sleep:0.25']);
+    });
+
+    it('pauses for the 3 second default when sleep is null', function (): void {
+        $log = new RecordingLog();
+        $queue = new MultiQueueRecordingQueue(['default' => []], $log);
+
+        createPauseRecordingWorker($queue, $log)->work(sleep: null);
+
+        expect($log->entries)->toBe(['pop:null', 'sleep:3']);
     });
 
     it('throws QueueException when given an empty queue list', function (): void {
@@ -1687,7 +1722,7 @@ class SequenceRecordingQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -1723,7 +1758,7 @@ class SequenceRecordingQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $this->released[] = $job->id;
 
@@ -2003,7 +2038,7 @@ class FailingReleaseQueue extends SequenceRecordingQueue
 {
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         throw new QueueException('Driver could not release the job.');
     }
@@ -2128,7 +2163,7 @@ describe('Worker pop failures', function (): void {
             stopAfterPauses: 2,
         );
 
-        $worker->work(sleep: 7);
+        $worker->work(sleep: Duration::fromSeconds(7));
 
         expect($log->entries)->toBe([
             'sleep:7',
@@ -2494,7 +2529,7 @@ describe('Worker state reset', function (): void {
         $queue = new MultiQueueRecordingQueue(['default' => [namedJob('a', $log), namedJob('b', $log)]], $log);
         $worker = createPauseRecordingWorker($queue, $log, requestStateResetter: createRecordingResetter($log));
 
-        $worker->work(sleep: 4);
+        $worker->work(sleep: Duration::fromSeconds(4));
 
         expect($log->entries)->toBe([
             'reset',
@@ -2516,7 +2551,7 @@ describe('Worker state reset', function (): void {
         ], $log);
         $worker = createPauseRecordingWorker($queue, $log, requestStateResetter: createRecordingResetter($log));
 
-        $worker->work(sleep: 0);
+        $worker->work(sleep: Duration::fromSeconds(0));
 
         $handleIndexes = array_keys(array_filter(
             $log->entries,
@@ -2595,7 +2630,7 @@ class OrderRecordingQueue extends MultiQueueRecordingQueue
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $this->orderLog->entries[] = 'release';
 

@@ -12,6 +12,7 @@ use Marko\Queue\WorkerRunState;
 use Marko\Queue\WorkerStopConditionInterface;
 use Marko\Queue\WorkerStopReason;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 function stopState(
     int $jobsProcessed = 0,
@@ -87,13 +88,28 @@ describe('MemoryStopCondition', function (): void {
 describe('MaxTimeStopCondition', function (): void {
     it('stops once the clock is the given number of seconds past the start', function (): void {
         $clock = new FakeClock('2026-01-01 00:59:59');
-        $condition = new MaxTimeStopCondition(3600, $clock);
+        $condition = new MaxTimeStopCondition(Duration::fromSeconds(3600), $clock);
 
         expect($condition->check(stopState()))->toBeNull();
 
         $clock->travel('+1 second');
 
         expect($condition->check(stopState()))->toBe(WorkerStopReason::MaxTime);
+    });
+});
+
+describe('MaxTimeStopCondition with a sub-second limit', function (): void {
+    it('stops exactly when the elapsed time reaches the limit', function (): void {
+        $clock = new FakeClock('2026-01-01 00:00:00');
+        $condition = new MaxTimeStopCondition(Duration::fromMilliseconds(1500), $clock);
+
+        $clock->travel('+1499 milliseconds');
+        $before = $condition->check(stopState());
+
+        $clock->travel('+1 millisecond');
+
+        expect($before)->toBeNull()
+            ->and($condition->check(stopState()))->toBe(WorkerStopReason::MaxTime);
     });
 });
 

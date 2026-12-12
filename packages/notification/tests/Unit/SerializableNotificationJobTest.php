@@ -29,6 +29,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 class TestNotifiable implements NotifiableInterface
 {
@@ -298,7 +299,7 @@ describe('SendNotificationJob serialization', function (): void {
                 }
 
                 public function later(
-                    int $delay,
+                    Duration $delay,
                     JobInterface $job,
                     ?string $queue = null,
                 ): PushResult {
@@ -337,7 +338,7 @@ describe('SendNotificationJob serialization', function (): void {
 
                 public function release(
                     JobInterface $job,
-                    int $delay = 0,
+                    ?Duration $delay = null,
                 ): bool {
                     return true;
                 }
@@ -438,7 +439,7 @@ class NotificationFinalFailureQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -474,7 +475,7 @@ class NotificationFinalFailureQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         return true;
     }

@@ -6,6 +6,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\QueueConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 describe('QueueConfig', function (): void {
     it('loads driver setting', function (): void {
@@ -45,13 +46,52 @@ describe('QueueConfig', function (): void {
 
         $queueConfig = new QueueConfig($config);
 
-        expect($queueConfig->retryAfter())->toBe(120);
+        expect($queueConfig->retryAfter())->toEqual(Duration::fromSeconds(120));
+    });
+
+    it('returns queue.retry_after seconds as a Duration', function (): void {
+        $queueConfig = new QueueConfig(new FakeConfigRepository(['queue.retry_after' => 120]));
+
+        expect($queueConfig->retryAfter())->toEqual(Duration::fromSeconds(120));
+    });
+
+    it('returns a queue\'s own retry_after as a Duration', function (): void {
+        $queueConfig = new QueueConfig(new FakeConfigRepository([
+            'queue.retry_after' => 300,
+            'queue.queues' => ['engine' => ['retry_after' => 3900]],
+        ]));
+
+        expect($queueConfig->retryAfter('engine'))->toEqual(Duration::fromSeconds(3900));
+    });
+
+    it('returns every per-queue retry_after as a Duration keyed by queue name', function (): void {
+        $queueConfig = new QueueConfig(new FakeConfigRepository([
+            'queue.retry_after' => 300,
+            'queue.queues' => ['engine' => ['retry_after' => 3900], 'mail' => [], 'reports' => ['retry_after' => 600]],
+        ]));
+
+        expect($queueConfig->queueRetryAfters())->toEqual([
+            'engine' => Duration::fromSeconds(3900),
+            'reports' => Duration::fromSeconds(600),
+        ]);
+    });
+
+    it('returns queue.timeout seconds as a Duration', function (): void {
+        $queueConfig = new QueueConfig(new FakeConfigRepository(['queue.timeout' => 45]));
+
+        expect($queueConfig->timeout())->toEqual(Duration::fromSeconds(45));
+    });
+
+    it('returns a zero Duration when queue.timeout is 0', function (): void {
+        $queueConfig = new QueueConfig(new FakeConfigRepository(['queue.timeout' => 0]));
+
+        expect($queueConfig->timeout())->toEqual(Duration::fromSeconds(0));
     });
 
     it('loads the timeout setting', function (): void {
         $queueConfig = new QueueConfig(new FakeConfigRepository(['queue.timeout' => 45]));
 
-        expect($queueConfig->timeout())->toBe(45);
+        expect($queueConfig->timeout())->toEqual(Duration::fromSeconds(45));
     });
 
     it('ships a default timeout below the default retry_after', function (): void {
@@ -111,7 +151,7 @@ describe('QueueConfig', function (): void {
         expect($queueConfig->driver())->toBe('sync')
             ->and($queueConfig->connection())->toBe('default')
             ->and($queueConfig->queue())->toBe('default')
-            ->and($queueConfig->retryAfter())->toBe(90)
+            ->and($queueConfig->retryAfter())->toEqual(Duration::fromSeconds(90))
             ->and($queueConfig->maxAttempts())->toBe(3);
     });
 
@@ -135,7 +175,7 @@ describe('QueueConfig', function (): void {
         expect($customQueueConfig->driver())->toBe('database')
             ->and($customQueueConfig->connection())->toBe('mysql')
             ->and($customQueueConfig->queue())->toBe('high-priority')
-            ->and($customQueueConfig->retryAfter())->toBe(300)
+            ->and($customQueueConfig->retryAfter())->toEqual(Duration::fromSeconds(300))
             ->and($customQueueConfig->maxAttempts())->toBe(5);
     });
 
@@ -181,7 +221,7 @@ describe('QueueConfig', function (): void {
             'queue.queues' => ['engine' => ['retry_after' => 3900]],
         ]));
 
-        expect($config->retryAfter('engine'))->toBe(3900)
+        expect($config->retryAfter('engine'))->toEqual(Duration::fromSeconds(3900))
             ->and($config->retryAfterKey('engine'))->toBe('queue.queues.engine.retry_after');
     });
 
@@ -191,9 +231,9 @@ describe('QueueConfig', function (): void {
             'queue.queues' => ['engine' => ['retry_after' => 3900], 'mail' => []],
         ]));
 
-        expect($config->retryAfter())->toBe(300)
-            ->and($config->retryAfter('default'))->toBe(300)
-            ->and($config->retryAfter('mail'))->toBe(300)
+        expect($config->retryAfter())->toEqual(Duration::fromSeconds(300))
+            ->and($config->retryAfter('default'))->toEqual(Duration::fromSeconds(300))
+            ->and($config->retryAfter('mail'))->toEqual(Duration::fromSeconds(300))
             ->and($config->retryAfterKey('default'))->toBe('queue.retry_after')
             ->and($config->retryAfterKey())->toBe('queue.retry_after');
     });
@@ -201,7 +241,7 @@ describe('QueueConfig', function (): void {
     it('falls back to the global retry_after when queue.queues is absent', function (): void {
         $config = new QueueConfig(new FakeConfigRepository(['queue.retry_after' => 120]));
 
-        expect($config->retryAfter('engine'))->toBe(120)
+        expect($config->retryAfter('engine'))->toEqual(Duration::fromSeconds(120))
             ->and($config->queueRetryAfters())->toBe([]);
     });
 
@@ -211,7 +251,10 @@ describe('QueueConfig', function (): void {
             'queue.queues' => ['engine' => ['retry_after' => 3900], 'mail' => [], 'reports' => ['retry_after' => 600]],
         ]));
 
-        expect($config->queueRetryAfters())->toBe(['engine' => 3900, 'reports' => 600]);
+        expect($config->queueRetryAfters())->toEqual([
+            'engine' => Duration::fromSeconds(3900),
+            'reports' => Duration::fromSeconds(600),
+        ]);
     });
 
     it('reads a queue name that contains a dot as one queue', function (): void {
@@ -220,7 +263,7 @@ describe('QueueConfig', function (): void {
             'queue.queues' => ['video.render' => ['retry_after' => 3900]],
         ]));
 
-        expect($config->retryAfter('video.render'))->toBe(3900);
+        expect($config->retryAfter('video.render'))->toEqual(Duration::fromSeconds(3900));
     });
 
     it('throws QueueException for a per-queue retry_after that is not a positive int', function (mixed $value): void {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Queue\Rabbitmq;
 
 use Exception;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
@@ -18,6 +20,7 @@ use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Wire\AMQPTable;
 use Random\RandomException;
+use Time\Duration;
 
 class RabbitmqQueue implements QueueInterface
 {
@@ -81,10 +84,10 @@ class RabbitmqQueue implements QueueInterface
     }
 
     /**
-     * @throws RandomException|Exception
+     * @throws RandomException|Exception|InvalidDurationException
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -111,7 +114,7 @@ class RabbitmqQueue implements QueueInterface
             $this->jobEnvelope->wrap($job->serialize()),
             [
                 'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-                'expiration' => (string) ($delay * 1000),
+                'expiration' => (string) Durations::toMilliseconds($delay),
                 'application_headers' => new AMQPTable(['job_id' => $id]),
             ],
         );
@@ -213,11 +216,11 @@ class RabbitmqQueue implements QueueInterface
      * original is acked, so a failed publish or a crash in between can duplicate the job but never
      * lose it. If the broker nacks the retry, the original is requeued and a RabbitmqException is thrown.
      *
-     * @throws Exception
+     * @throws Exception|InvalidDurationException
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $jobId = $job->id;
 
@@ -237,7 +240,10 @@ class RabbitmqQueue implements QueueInterface
         $this->enableConfirms($channel);
         $this->publishNacked = false;
 
-        if ($delay === 0) {
+        if (
+            $delay === null
+            || $delay == Duration::fromSeconds(0)
+        ) {
             $message = new AMQPMessage(
                 $updatedBody,
                 [
@@ -268,7 +274,7 @@ class RabbitmqQueue implements QueueInterface
                 $updatedBody,
                 [
                     'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-                    'expiration' => (string) ($delay * 1000),
+                    'expiration' => (string) Durations::toMilliseconds($delay),
                     'application_headers' => new AMQPTable(['job_id' => $jobId]),
                 ],
             );

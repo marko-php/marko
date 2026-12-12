@@ -30,6 +30,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * A simple test job for retry testing.
@@ -246,7 +247,7 @@ it(
         $job->incrementAttempts();
         $job->incrementExceptions();
         $job->setRetryDeadline(new DateTimeImmutable('2024-01-01 11:00:00'));
-        $job->release(30);
+        $job->release(Duration::fromSeconds(30));
         $failedJob = new FailedJob(
             id: 'failed-job-002',
             queue: 'default',
@@ -565,7 +566,7 @@ class RetryRoundTripQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -599,7 +600,7 @@ class RetryRoundTripQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         return true;
     }

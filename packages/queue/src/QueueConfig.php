@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\QueueException;
+use Time\Duration;
 
 readonly class QueueConfig
 {
@@ -30,16 +34,16 @@ readonly class QueueConfig
     }
 
     /**
-     * Seconds a reservation lasts before a job that was neither deleted nor released is reclaimed.
+     * How long a reservation lasts before a job that was neither deleted nor released is reclaimed.
      *
      * A queue that sets its own retry_after in queue.queues uses it; every other queue, and a null
      * queue, uses the global queue.retry_after.
      *
-     * @throws QueueException When queue.queues or a queue's retry_after is invalid
+     * @throws QueueException|ConfigNotFoundException|InvalidDurationException
      */
     public function retryAfter(
         ?string $queue = null,
-    ): int {
+    ): Duration {
         if ($queue !== null) {
             $retryAfters = $this->queueRetryAfters();
 
@@ -48,13 +52,13 @@ readonly class QueueConfig
             }
         }
 
-        return $this->config->getInt('queue.retry_after');
+        return Durations::ofSeconds($this->config->getInt('queue.retry_after'), 'queue.retry_after');
     }
 
     /**
      * The config key the queue's retry_after comes from, for error messages that say what to change.
      *
-     * @throws QueueException When queue.queues or a queue's retry_after is invalid
+     * @throws QueueException|InvalidDurationException When queue.queues or a queue's retry_after is invalid
      */
     public function retryAfterKey(
         ?string $queue = null,
@@ -74,8 +78,8 @@ readonly class QueueConfig
      *
      * Read as one array rather than by dot-notation key, so a queue name containing a dot works.
      *
-     * @return array<string, int>
-     * @throws QueueException When queue.queues is not a map of arrays, or a retry_after is not a positive int
+     * @return array<string, Duration>
+     * @throws QueueException|InvalidDurationException
      */
     public function queueRetryAfters(): array
     {
@@ -111,18 +115,20 @@ readonly class QueueConfig
                 throw QueueException::invalidQueueRetryAfter($name, $retryAfter);
             }
 
-            $retryAfters[$name] = $retryAfter;
+            $retryAfters[$name] = Durations::ofSeconds($retryAfter, "queue.queues.$name.retry_after");
         }
 
         return $retryAfters;
     }
 
     /**
-     * Default seconds one job may run under queue:work before it is failed; 0 disables the timeout.
+     * Default time one job may run under queue:work before it is failed; a zero Duration disables the timeout.
+     *
+     * @throws ConfigNotFoundException|InvalidDurationException When queue.timeout is missing, negative or out of range
      */
-    public function timeout(): int
+    public function timeout(): Duration
     {
-        return $this->config->getInt('queue.timeout');
+        return Durations::ofSeconds($this->config->getInt('queue.timeout'), 'queue.timeout');
     }
 
     /**

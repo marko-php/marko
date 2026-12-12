@@ -114,9 +114,10 @@ Catch the interface to handle any driver's gap:
 
 ```php
 use Marko\Core\Exceptions\UnsupportedFeatureExceptionInterface;
+use Time\Duration;
 
 try {
-    $queue->later(60, $job);
+    $queue->later(Duration::fromSeconds(60), $job);
 } catch (UnsupportedFeatureExceptionInterface $exception) {
     $logger->warning($exception->getFeature() . ' unavailable on ' . $exception->getDriver());
 }

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Closure;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 /**
  * Process control backed by ext-pcntl. Every signal method is a no-op when pcntl is not loaded,
@@ -50,8 +53,11 @@ class PcntlProcessControl implements ProcessControlInterface
         }
     }
 
+    /**
+     * @throws InvalidDurationException
+     */
     public function startTimer(
-        int $seconds,
+        Duration $after,
         Closure $onTimeout,
     ): void {
         if (!$this->isSupported()) {
@@ -61,7 +67,7 @@ class PcntlProcessControl implements ProcessControlInterface
         $this->enableAsyncSignals();
         // Not restarting syscalls lets the alarm also interrupt a job blocked on I/O or sleep()
         pcntl_signal(SIGALRM, static fn () => $onTimeout(), false);
-        pcntl_alarm($seconds);
+        pcntl_alarm(Durations::toSeconds($after));
     }
 
     public function cancelTimer(): void

@@ -87,6 +87,17 @@ This release changes the queue contracts once for the per-job features built on 
 
 **Code that constructs `WorkCommand` by hand** passes a `RestartSignalInterface` last: `new WorkCommand($worker, $config, $processControl, $restartSignal)`. Containers that autowire the command need no change; `marko/queue` binds the interface to `FileRestartSignal` unless `queue.restart_signal_driver` is `cache`. See [Restarting Workers After a Deploy](#restarting-workers-after-a-deploy).
 
+#### Upgrading: `Time\Duration` replaces int seconds
+
+Every time argument in the queue API is now a `Time\Duration` instead of an int count of seconds:
+
+1. **Calls to `later()`, `release()` and `Job::release()`** pass a `Duration`: `$queue->later(Duration::fromMinutes(5), $job)` in place of `$queue->later(300, $job)`. Null or a zero `Duration` means no delay; a negative one throws.
+2. **Jobs that implement `UniqueJobInterface`** return a `Duration` from `uniqueFor()`, such as `Duration::fromHours(1)`. It must be greater than zero.
+3. **Code that calls `Worker::work()`** passes `?Duration $sleep`, and builds `WorkerOptions` with `Duration` values for `timeout` and `maxTime`.
+4. **Custom `QueueInterface`, `WorkerInterface` and `ProcessControlInterface` implementations** (and test doubles) change their signatures to match. `ProcessControlInterface::startTimer()` takes a `Duration`.
+5. **Code that reads `QueueConfig`** gets a `Duration` from `retryAfter()`, `timeout()` and each value of `queueRetryAfters()`. `RetryPolicy::backoffFor()` returns a `Duration`, and `RetryDecision::$delay` is `?Duration`.
+6. **What stays an int:** a job's own `$timeout` and `$backoff`, every config key and the `queue:work` options stay ints in seconds. A property default cannot be a `Duration`, and these properties are stored in the payload of queued jobs, so jobs queued or failed before the upgrade still load and run. Do not put a `Duration` in place of an existing int property.
+
 ## Usage
 
 ### Creating Jobs
@@ -137,7 +148,7 @@ The backoff is how many seconds the worker waits before a failed job runs again.
 |-------|---------|
 | `int` | A fixed delay for every retry, e.g. `30` |
 | `list<int>` | The delay per attempt: the first entry after attempt 1 fails, the second after attempt 2, and so on. The last value repeats once the list runs out |
-| `null` | Fall through: a job with `null` uses `queue.backoff`, and `queue.backoff => null` uses `2^attempts * 10` seconds (20, 40, 80, ...) |
+| `null` | Fall through: a job with `null` uses `queue.backoff`, and `queue.backoff => null` uses `2^attempts * 10` seconds (20, 40, 80, ...). The curve stops growing after 24 attempts (2^24 * 10 seconds, about 5.3 years) |
 
 ```php
 use Marko\Queue\Job;
@@ -156,7 +167,7 @@ class DeliverPartnerWebhook extends Job
 }
 ```
 
-Declare the property with exactly the type `array|int|null`, since PHP requires a redeclared property to keep its parent's type.
+Declare the property with exactly the type `array|int|null`, since PHP requires a redeclared property to keep its parent's type. The values stay ints in seconds, not `Duration` values. A property default cannot be a `Duration`, and the property is stored in the payload of queued jobs, so jobs queued or failed before an upgrade still load and run. `RetryPolicy::backoffFor()` turns the value into a `Duration` for the worker.
 
 #### Invalid Backoff Values
 
@@ -181,13 +192,13 @@ Besides `maxAttempts` and `backoff`, every job carries this state. `Job` gives e
 | `?DateTimeImmutable $retryDeadline` | `null` | The retry deadline captured when the job is dispatched, stored with `setRetryDeadline()`. It is not re-evaluated on later attempts. `clearRetryDeadline()` removes it |
 | `?int $releaseDelay` | `null` | Seconds to wait before running again, set when `handle()` calls `release()`. `clearRelease()` resets it to `null` |
 
-`release(int $delaySeconds = 0)` records a release request without throwing; a negative delay throws `QueueException`. `JobRunner` counts exceptions and clears a leftover release request at the start of each attempt. The worker acts on `maxExceptions`, `retryDeadline` and `releaseDelay` as described in the next section, and on `timeout` as described in [Per-Job Timeouts](#per-job-timeouts).
+`release(?Duration $delay = null)` records a release request without throwing. Null or a zero `Duration` means no delay; a negative one throws `QueueException`. The request is stored in `$releaseDelay` as whole seconds, rounded up. `JobRunner` counts exceptions and clears a leftover release request at the start of each attempt. The worker acts on `maxExceptions`, `retryDeadline` and `releaseDelay` as described in the next section, and on `timeout` as described in [Per-Job Timeouts](#per-job-timeouts).
 
 ### Retry Deadlines, Exception Limits and Self-Release
 
 Counting attempts is the wrong measure for a job that polls or waits on something. A job that checks an external render engine every 30 seconds may run hundreds of times while the engine is busy, and that is expected. One real exception, on the other hand, means it is broken. Three features express that.
 
-**Self-release.** Call `release($seconds)` inside `handle()` to run the job again later without throwing. When `handle()` returns, the worker releases the job after that delay instead of deleting it. A release is not an exception, so it doesn't count toward `maxExceptions`. It is still an attempt, so without a retry deadline the job fails once it runs out of attempts.
+**Self-release.** Call `release($delay)` with a `Duration` inside `handle()` to run the job again later without throwing. When `handle()` returns, the worker releases the job after that delay instead of deleting it. A release is not an exception, so it doesn't count toward `maxExceptions`. It is still an attempt, so without a retry deadline the job fails once it runs out of attempts.
 
 **Retry deadline.** Implement `RetryUntilInterface` to retry until a time instead of for a number of attempts. While the deadline is ahead, the attempt limit is ignored, so the job may release itself as often as it needs:
 
@@ -195,6 +206,7 @@ Counting attempts is the wrong measure for a job that polls or waits on somethin
 use DateTimeImmutable;
 use Marko\Queue\Job;
 use Marko\Queue\RetryUntilInterface;
+use Time\Duration;
 
 class WaitForRender extends Job implements RetryUntilInterface
 {
@@ -213,7 +225,7 @@ class WaitForRender extends Job implements RetryUntilInterface
     public function handle(): void
     {
         if ($this->renderIsBusy()) {
-            $this->release(30);
+            $this->release(Duration::fromSeconds(30));
 
             return;
         }
@@ -250,7 +262,9 @@ Extending `Job` is the recommended way to write a job. A class that implements `
 
 ```php
 use DateTimeImmutable;
+use Marko\Core\Time\Durations;
 use Marko\Queue\JobInterface;
+use Time\Duration;
 
 class CustomJob implements JobInterface
 {
@@ -304,9 +318,9 @@ class CustomJob implements JobInterface
         $this->retryDeadline = null;
     }
 
-    public function release(int $delaySeconds = 0): void
+    public function release(?Duration $delay = null): void
     {
-        $this->releaseDelay = $delaySeconds;
+        $this->releaseDelay = $delay === null ? 0 : Durations::toSeconds($delay);
     }
 
     public function clearRelease(): void
@@ -478,6 +492,7 @@ Inject `QueueInterface` and push jobs:
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 readonly class RegistrationService
 {
@@ -492,12 +507,14 @@ readonly class RegistrationService
 
         // Delay by 60 seconds
         $this->queue->later(
-            60,
+            Duration::fromSeconds(60),
             new SendWelcomeEmail('user@example.com'),
         );
     }
 }
 ```
+
+`later()` takes a `Duration`. A zero `Duration` means no delay, and a negative one throws `InvalidDurationException`. The database and Redis drivers store whole seconds, so a fraction rounds up. RabbitMQ keeps milliseconds.
 
 `push()` and `later()` return a `PushResult`. When the job was queued, `$result->pushed` is `true` and `$result->id` holds the job ID. When it was not, `$result->pushed` is `false`, `$result->id` is `null`, and `$result->skipReason` says why. The built-in drivers always queue the job; a push is skipped by a `#[Before]` plugin on `push()` that returns `PushResult::skipped('...')`, such as the one behind [unique jobs](#unique-jobs):
 
@@ -525,6 +542,7 @@ composer require marko/cache marko/cache-redis
 use Marko\Queue\Job;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
+use Time\Duration;
 
 class ProposeStyleJob extends Job implements UniqueJobInterface
 {
@@ -542,9 +560,9 @@ class ProposeStyleJob extends Job implements UniqueJobInterface
         return (string) $this->studioId;
     }
 
-    public function uniqueFor(): int
+    public function uniqueFor(): Duration
     {
-        return 3600; // the lock expires after one hour at most
+        return Duration::fromHours(1); // the lock expires after one hour at most
     }
 
     public function uniqueUntil(): UniqueUntil
@@ -571,7 +589,7 @@ Pushing takes the atomic lock `unique-job:{class}:{uniqueId}` through [`LockFact
 
 - A retry is not a final failure, so the lock stays held while the job waits for its next attempt. A `Processed` job that calls `release()` from `handle()` keeps its lock too.
 - Every final failure goes through `FailedJobHandler`, so the lock is released for a job that runs out of attempts in the worker, times out (before the worker exits), is failed at pop time by the database driver after crashed reservations, or fails in the sync driver.
-- `uniqueFor()` is the lock's lifetime in seconds and must be greater than 0, or the push throws a `QueueException`: a lock that never expires would block the job forever after a crash. Once it expires, the job can be pushed again even if the first copy never ran. The same happens when the driver throws while storing the job: the lock was already taken, so it stays held until it expires.
+- `uniqueFor()` returns the lock's lifetime as a `Duration` and it must be greater than zero, or the push throws a `QueueException`: a lock that never expires would block the job forever after a crash. Once it expires, the job can be pushed again even if the first copy never ran. The same happens when the driver throws while storing the job: the lock was already taken, so it stays held until it expires.
 - Uniqueness lives in `marko/queue`, as the `UniqueJobPushPlugin` (a `#[Before]` plugin on `QueueInterface::push()` and `later()`, with `sortOrder` 100 so it takes the lock after `RetryDeadlinePlugin` and the other push plugins have run) and three lifecycle observers, so every driver gets it with no driver code. Code that builds a driver by hand, outside the container, skips the plugin.
 - The lock reaches as far as the lock store does: install [`marko/cache-redis`](/docs/packages/cache-redis/) when workers or web servers run on more than one host. [`marko/cache-file`](/docs/packages/cache-file/) locks one host and [`marko/cache-array`](/docs/packages/cache-array/) one process.
 - Without `marko/cache` installed, pushing a unique job throws a `QueueException` telling you to `composer require marko/cache marko/cache-redis`. With `marko/cache` but no lock store bound, it throws a `QueueException` naming `LockFactoryInterface` and the cache drivers that provide one. Uniqueness never quietly turns off. Jobs that aren't unique never touch the lock store, so an app without `marko/cache` can still queue them.
@@ -652,20 +670,27 @@ The timeout must be shorter than `queue.retry_after`. Otherwise a job still runn
 
 The timeout and graceful shutdown need the `pcntl` extension. Without it, `queue:work` prints a warning and runs with **no** per-job timeout, and SIGTERM/SIGINT stop the worker immediately, mid-job. `--memory`, `--max-jobs` and `--max-time` work without `pcntl`.
 
-From code, pass the limits as `WorkerOptions` (every limit defaults to `0`, meaning off):
+From code, pass the limits as `WorkerOptions`. `timeout` and `maxTime` are `Duration` values, and null or a zero `Duration` means off. `memory` and `maxJobs` default to `0`, meaning off. A negative limit throws `QueueException`. The worker's idle sleep and the job timer round up to whole seconds. The `queue:work` options and config keys stay ints in seconds.
 
 ```php
 use Marko\Queue\WorkerOptions;
+use Time\Duration;
 
 $reason = $worker->work(
     queues: ['default'],
-    options: new WorkerOptions(timeout: 60, memory: 128, maxJobs: 1000, maxTime: 3600),
+    sleep: Duration::fromSeconds(1),
+    options: new WorkerOptions(
+        timeout: Duration::fromSeconds(60),
+        memory: 128,
+        maxJobs: 1000,
+        maxTime: Duration::fromHours(1),
+    ),
 );
 ```
 
 #### Per-Job Timeouts
 
-A job that needs a different timeout from the rest sets `$timeout`. The worker uses it instead of `--timeout` / `queue.timeout`, whether it is shorter or longer; `0` turns the timeout off for that job, and `null` (the default) uses the worker's value:
+A job that needs a different timeout from the rest sets `$timeout`. The worker uses it instead of `--timeout` / `queue.timeout`, whether it is shorter or longer; `0` turns the timeout off for that job, and `null` (the default) uses the worker's value. `$timeout` and `$backoff` stay ints in seconds, not `Duration` values: a property default cannot be a `Duration`, and these properties are stored in the payload of queued jobs, so jobs queued or failed before an upgrade still load and run.
 
 ```php
 use Marko\Queue\Job;
@@ -723,7 +748,7 @@ class MaintenanceStopCondition implements WorkerStopConditionInterface
 $worker->work(options: new WorkerOptions(stopConditions: [new MaintenanceStopCondition()]));
 ```
 
-The worker reaches signals, the timer, memory usage and process exit through `ProcessControlInterface`, bound to `PcntlProcessControl`. Bind your own implementation to change how the worker handles them.
+The worker reaches signals, the timer, memory usage and process exit through `ProcessControlInterface`, bound to `PcntlProcessControl`. Bind your own implementation to change how the worker handles them. `startTimer(Duration $after, ...)` takes a `Duration`, rounds it up to whole seconds, and throws `InvalidDurationException` for a negative one.
 
 #### Restarting Workers After a Deploy
 
@@ -935,7 +960,8 @@ class MyService
         $driver = $this->queueConfig->driver();
         $connection = $this->queueConfig->connection();
         $defaultQueue = $this->queueConfig->queue();
-        $retryAfter = $this->queueConfig->retryAfter();
+        $retryAfter = $this->queueConfig->retryAfter(); // Duration
+        $timeout = $this->queueConfig->timeout(); // Duration
         $engineRetryAfter = $this->queueConfig->retryAfter('engine'); // queues.engine.retry_after, else retry_after
         $maxAttempts = $this->queueConfig->maxAttempts();
         $backoff = $this->queueConfig->backoff();
@@ -958,7 +984,7 @@ return [
 ];
 ```
 
-Every queue without an entry (or with an entry that sets no `retry_after`) uses the global `retry_after`. `QueueConfig::retryAfter('engine')` returns the value for one queue, and `retryAfter()` with no queue returns the global value.
+Every queue without an entry (or with an entry that sets no `retry_after`) uses the global `retry_after`. `QueueConfig::retryAfter('engine')` returns the value for one queue, and `retryAfter()` with no queue returns the global value. Both return a `Duration`, as do `queueRetryAfters()` (an array of `Duration` values keyed by queue name) and `timeout()`. The config keys themselves stay ints in seconds.
 
 The per-queue value is used everywhere the queue's reservation window matters:
 
@@ -983,13 +1009,14 @@ A `retry_after` in `queues` that is not a positive integer, or a `queues` entry 
 use Marko\Queue\QueueInterface;
 use Marko\Queue\JobInterface;
 use Marko\Queue\PushResult;
+use Time\Duration;
 
 public function push(
     JobInterface $job,
     ?string $queue = null,
 ): PushResult;
 public function later(
-    int $delay,
+    Duration $delay, // zero = no delay; negative throws InvalidDurationException
     JobInterface $job,
     ?string $queue = null,
 ): PushResult;
@@ -1002,7 +1029,7 @@ public function clear(?string $queue = null): int;
 public function delete(string $jobId): bool;
 public function release(
     JobInterface $job,
-    int $delay = 0,
+    ?Duration $delay = null, // null or zero = no delay; negative throws
 ): bool; // stores the given job; false when no reserved job has its id
 ```
 
@@ -1025,11 +1052,12 @@ A readonly value object. The constructor throws `QueueException` when the fields
 ```php
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
+use Time\Duration;
 
 // extends JobInterface
 public ?string $uniqueLockOwner { get; } // the lock's owner token, set when the job is pushed
 public function uniqueId(): string;
-public function uniqueFor(): int; // lock lifetime in seconds, > 0
+public function uniqueFor(): Duration; // lock lifetime, greater than zero
 public function uniqueUntil(): UniqueUntil; // UniqueUntil::Processing or UniqueUntil::Processed
 public function setUniqueLockOwner(string $owner): void;
 ```
@@ -1052,6 +1080,7 @@ The shared helper behind `UniqueJobPushPlugin` and the release observers. It res
 
 ```php
 use Marko\Queue\JobInterface;
+use Time\Duration;
 
 public ?string $id { get; }
 public int $attempts { get; }
@@ -1070,7 +1099,7 @@ public function incrementExceptions(): void;
 public function resetExceptions(): void;
 public function setRetryDeadline(DateTimeImmutable $deadline): void;
 public function clearRetryDeadline(): void;
-public function release(int $delaySeconds = 0): void;
+public function release(?Duration $delay = null): void; // null or zero = no delay; negative throws QueueException
 public function clearRelease(): void;
 public function serialize(): string;
 public static function unserialize(string $data): static;
@@ -1100,6 +1129,7 @@ The one id generator the database, Redis and RabbitMQ drivers inject to give eac
 use Marko\Queue\JobInterface;
 use Marko\Queue\RetryDecision;
 use Marko\Queue\RetryPolicy;
+use Time\Duration;
 
 public function decide(
     JobInterface $job,
@@ -1108,10 +1138,10 @@ public function decide(
 public function limitReached(JobInterface $job): ?QueueException; // the limit reached, in precedence order, or null
 public function limitReachedOnReservation(JobInterface $job): ?QueueException; // for drivers' pop-time check; attempts exhaustion is reported as crashed reservations
 public function maxAttemptsFor(JobInterface $job): int; // the job's maxAttempts, or queue.max_attempts
-public function backoffFor(JobInterface $job): int; // throws QueueException for an invalid backoff
+public function backoffFor(JobInterface $job): Duration; // throws QueueException for an invalid backoff
 ```
 
-Constructed with the `QueueConfig` and the clock. `decide()` returns a readonly `RetryDecision`: `shouldRelease()` is `true` with `$delay` set, or `false` with `$failure` holding the limit exception (or the backoff error). See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
+Constructed with the `QueueConfig` and the clock. `decide()` returns a readonly `RetryDecision`: `shouldRelease()` is `true` with `$delay` (a `?Duration`) set, or `false` with `$failure` holding the limit exception (or the backoff error). See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
 
 ### JobRunnerInterface
 
@@ -1166,13 +1196,14 @@ public function failed(Throwable $exception): void;
 
 ```php
 use Marko\Queue\WorkerInterface;
+use Time\Duration;
 
 /** @param list<string>|null $queues Priority order; null = the default queue */
 public function work(
     ?array $queues = null,
     bool $once = false,
-    int $sleep = 3,
-    WorkerOptions $options = new WorkerOptions(), // timeout, memory (MB), maxJobs, maxTime; 0 = off
+    ?Duration $sleep = null, // pause when every queue is empty; null = 3 seconds, rounded up to whole seconds
+    WorkerOptions $options = new WorkerOptions(), // timeout, memory (MB), maxJobs, maxTime; off by default
 ): WorkerStopReason;
 public function stop(): void;
 ```
@@ -1181,12 +1212,13 @@ public function stop(): void;
 
 ```php
 use Marko\Queue\WorkerOptions;
+use Time\Duration;
 
 public function __construct(
-    int $timeout = 0,           // default job timeout in seconds; a job's own $timeout replaces it
+    ?Duration $timeout = null,  // default job timeout; a job's own $timeout replaces it; null or zero = off
     int $memory = 0,            // megabytes
     int $maxJobs = 0,
-    int $maxTime = 0,           // seconds
+    ?Duration $maxTime = null,  // null or zero = off
     array $stopConditions = [], // list<WorkerStopConditionInterface>, checked after the built-in limits
 );
 /** @return list<WorkerStopConditionInterface> */
@@ -1246,14 +1278,15 @@ public function count(): int;
 
 ```php
 use Marko\Queue\QueueConfig;
+use Time\Duration;
 
 public function driver(): string;
 public function connection(): string;
 public function queue(): string;
-public function retryAfter(?string $queue = null): int; // the queue's queues.<name>.retry_after, else retry_after
+public function retryAfter(?string $queue = null): Duration; // the queue's queues.<name>.retry_after, else retry_after
 public function retryAfterKey(?string $queue = null): string; // the config key that value comes from
-public function queueRetryAfters(): array; // array<string, int>: queues that set their own retry_after
-public function timeout(): int;
+public function queueRetryAfters(): array; // array<string, Duration>: queues that set their own retry_after
+public function timeout(): Duration; // zero = off
 public function maxAttempts(): int;
 public function backoff(): array|int|null; // int, list<int>, or null; throws QueueException when invalid
 public function restartSignalDriver(): string; // 'file' or 'cache', as configured

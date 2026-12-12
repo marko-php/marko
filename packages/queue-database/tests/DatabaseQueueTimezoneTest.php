@@ -14,6 +14,7 @@ use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /**
  * A clock reading the given UTC instant, expressed in the given timezone.
@@ -29,7 +30,7 @@ function zonedQueue(
     SqliteConnection $connection,
     FakeClock $clock,
     string $databaseTimezone = 'UTC',
-    int $retryAfter = 90,
+    ?Duration $retryAfter = null,
 ): DatabaseQueue {
     return new DatabaseQueue(
         connection: $connection,
@@ -59,7 +60,7 @@ describe('DatabaseQueue database timezone', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $clock = zonedClock('2026-03-14T15:00:00Z', 'America/New_York');
 
-        zonedQueue($connection, $clock)->later(60, new TestJob());
+        zonedQueue($connection, $clock)->later(Duration::fromSeconds(60), new TestJob());
         zonedQueue($connection, $clock, 'Europe/Berlin')->push(new TestJob());
 
         $rows = $connection->query('SELECT available_at, created_at FROM jobs ORDER BY available_at DESC');
@@ -85,7 +86,7 @@ describe('DatabaseQueue database timezone', function (): void {
         function (): void {
             $connection = SqliteConnection::withQueueTables();
             zonedQueue($connection, zonedClock('2026-03-14T16:00:00Z', 'America/New_York'))->later(
-                3600,
+                Duration::fromSeconds(3600),
                 new TestJob(),
             );
 
@@ -99,7 +100,10 @@ describe('DatabaseQueue database timezone', function (): void {
 
     it('counts available jobs against a cutoff in the database timezone', function (): void {
         $connection = SqliteConnection::withQueueTables();
-        zonedQueue($connection, zonedClock('2026-03-14T16:00:00Z', 'UTC'))->later(3600, new TestJob());
+        zonedQueue($connection, zonedClock('2026-03-14T16:00:00Z', 'UTC'))->later(
+            Duration::fromSeconds(3600),
+            new TestJob(),
+        );
 
         $early = zonedQueue($connection, zonedClock('2026-03-14T16:59:59Z', 'America/New_York'))->size();
         $due = zonedQueue($connection, zonedClock('2026-03-14T17:00:00Z', 'America/New_York'))->size();
@@ -140,7 +144,10 @@ describe('DatabaseQueue database timezone', function (): void {
         $connection = SqliteConnection::withQueueTables();
 
         // 01:59:00 EDT plus 120 seconds is 01:01:00 EST, not 02:01 EST.
-        zonedQueue($connection, zonedClock('2026-11-01T05:59:00Z', 'America/New_York'))->later(120, new TestJob());
+        zonedQueue($connection, zonedClock('2026-11-01T05:59:00Z', 'America/New_York'))->later(
+            Duration::fromSeconds(120),
+            new TestJob(),
+        );
 
         expect($connection->query('SELECT available_at FROM jobs')[0]['available_at'])->toBe('2026-11-01 06:01:00');
     });

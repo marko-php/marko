@@ -14,6 +14,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Time\Duration;
 
 /**
  * Records pushed jobs instead of queuing them.
@@ -26,10 +27,10 @@ use Marko\Testing\Exceptions\AssertionFailedException;
  */
 class FakeQueue implements QueueInterface
 {
-    /** @var array<array{job: JobInterface, queue: ?string, delay: int, id: string}> */
+    /** @var array<array{job: JobInterface, queue: ?string, delay: Duration, id: string}> */
     public private(set) array $pushed = [];
 
-    /** @var array<array{job: JobInterface, queue: ?string, delay: int, reason: string}> */
+    /** @var array<array{job: JobInterface, queue: ?string, delay: Duration, reason: string}> */
     public private(set) array $skipped = [];
 
     private int $nextId = 1;
@@ -69,7 +70,7 @@ class FakeQueue implements QueueInterface
         $skipped = $this->uniqueJobPushPlugin->beforePush($job, $queue);
 
         if ($skipped !== null) {
-            return $this->recordSkipped($job, $queue, 0, $skipped);
+            return $this->recordSkipped($job, $queue, Duration::fromSeconds(0), $skipped);
         }
 
         $id = (string) $this->nextId++;
@@ -77,7 +78,7 @@ class FakeQueue implements QueueInterface
         $this->pushed[] = [
             'job' => $job,
             'queue' => $queue,
-            'delay' => 0,
+            'delay' => Duration::fromSeconds(0),
             'id' => $id,
         ];
 
@@ -88,7 +89,7 @@ class FakeQueue implements QueueInterface
      * @throws QueueException|LockException
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -167,12 +168,12 @@ class FakeQueue implements QueueInterface
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         foreach ($this->pushed as $index => $entry) {
             if ($entry['id'] === $job->id) {
                 $this->pushed[$index]['job'] = $job;
-                $this->pushed[$index]['delay'] = $delay;
+                $this->pushed[$index]['delay'] = $delay ?? Duration::fromSeconds(0);
 
                 return true;
             }
@@ -289,7 +290,7 @@ class FakeQueue implements QueueInterface
     private function recordSkipped(
         JobInterface $job,
         ?string $queue,
-        int $delay,
+        Duration $delay,
         PushResult $result,
     ): PushResult {
         $this->skipped[] = [

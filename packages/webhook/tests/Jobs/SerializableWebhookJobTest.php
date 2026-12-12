@@ -39,6 +39,7 @@ use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * Shared test helpers for serializable webhook job tests.
@@ -264,7 +265,7 @@ final class SerializableWebhookJobTestHelpers
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -300,7 +301,7 @@ final class SerializableWebhookJobTestHelpers
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 return true;
             }
@@ -513,6 +514,33 @@ describe('DispatchWebhookJob serialization', function (): void {
         expect($retryUnserialized)->toBeInstanceOf(DispatchWebhookJob::class);
     });
 
+    it('queues the retry later by the retry delay doubled for each attempt, as a Duration', function (): void {
+        $job = new DispatchWebhookJob(
+            SealedWebhookPayload::seal(SerializableWebhookJobTestHelpers::payload(), new FakeEncryptor()),
+        );
+        $retryQueue = new FakeQueue();
+
+        $failingDispatcher = new class () implements WebhookDispatcherInterface
+        {
+            public function dispatch(
+                WebhookPayload $payload,
+            ): WebhookResponse {
+                throw new RuntimeException('Connection failed');
+            }
+        };
+
+        $job->setContainer(SerializableWebhookJobTestHelpers::container(
+            $failingDispatcher,
+            SerializableWebhookJobTestHelpers::deliveryService(),
+            new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
+            $retryQueue,
+        ));
+        $job->handle();
+
+        expect($retryQueue->pushed)->toHaveCount(1)
+            ->and($retryQueue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(120));
+    });
+
     it('holds only serializable data and no live service instances on either job', function (): void {
         $payload = SerializableWebhookJobTestHelpers::payload();
         $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 2);
@@ -567,7 +595,7 @@ describe('DispatchWebhookJob serialization', function (): void {
                 }
 
                 public function later(
-                    int $delay,
+                    Duration $delay,
                     JobInterface $job,
                     ?string $queue = null,
                 ): PushResult {
@@ -606,7 +634,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
                 public function release(
                     JobInterface $job,
-                    int $delay = 0,
+                    ?Duration $delay = null,
                 ): bool {
                     return true;
                 }
@@ -681,7 +709,7 @@ describe('DispatchWebhookJob serialization', function (): void {
             }
 
             public function later(
-                int $delay,
+                Duration $delay,
                 JobInterface $job,
                 ?string $queue = null,
             ): PushResult {
@@ -720,7 +748,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
             public function release(
                 JobInterface $job,
-                int $delay = 0,
+                ?Duration $delay = null,
             ): bool {
                 return true;
             }

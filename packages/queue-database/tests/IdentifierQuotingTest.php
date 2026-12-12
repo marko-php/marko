@@ -16,6 +16,7 @@ use Marko\Queue\FailedJob;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /*
  * The queue's raw statements quote their table through ConnectionInterface::quoteIdentifier() (#338). The SQLite
@@ -56,7 +57,7 @@ describe('DatabaseQueue identifier quoting', function (): void {
         [$queue, $connection] = backtickQuotedQueue('order');
 
         $first = $queue->push(new TestJob('first'))->id;
-        $queue->later(60, new TestJob('later'));
+        $queue->later(Duration::fromSeconds(60), new TestJob('later'));
         $popped = $queue->pop();
         $queue->release($popped);
         $size = $queue->size();

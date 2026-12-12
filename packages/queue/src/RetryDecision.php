@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Marko\Queue\Exceptions\QueueException;
+use Time\Duration;
 
 /**
  * What to do with a job after an attempt that threw or asked to be released: release it for another
- * attempt after $delay seconds, or fail it for good because of $failure.
+ * attempt after $delay, or fail it for good because of $failure.
  */
 readonly class RetryDecision
 {
     private function __construct(
-        public ?int $delay,
+        public ?Duration $delay,
         public ?QueueException $failure,
     ) {}
 
@@ -21,9 +22,9 @@ readonly class RetryDecision
      * @throws QueueException When the delay is negative
      */
     public static function release(
-        int $delay,
+        Duration $delay,
     ): self {
-        if ($delay < 0) {
+        if ($delay->negative) {
             throw QueueException::invalidRetryDelay($delay);
         }
 

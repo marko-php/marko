@@ -23,6 +23,7 @@ use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
+use Time\Duration;
 
 function attemptsEnvelope(): JobEnvelope
 {
@@ -89,7 +90,7 @@ describe('DatabaseQueue attempt persistence', function (): void {
 
         $job = $queue->pop();
         $job->incrementAttempts();
-        $queue->release($job, 0);
+        $queue->release($job, Duration::fromSeconds(0));
 
         $row = jobsRow($connection, $id);
         $stored = unserialize(attemptsEnvelope()->verifyAndUnwrap($row['payload']));
@@ -111,7 +112,7 @@ describe('DatabaseQueue attempt persistence', function (): void {
             $job->incrementAttempts();
             $job->incrementExceptions();
             $job->setRetryDeadline(new DateTimeImmutable('2026-11-01T06:00:00Z'));
-            $queue->release($job, 0);
+            $queue->release($job, Duration::fromSeconds(0));
 
             $retried = $queue->pop();
 
@@ -239,7 +240,7 @@ describe('DatabaseQueue retry deadline at pop time', function (): void {
 
                 // The worker counts the attempt, the job releases itself, and the queue stores it
                 $popped->incrementAttempts();
-                $popped->release(0);
+                $popped->release();
                 $queue->release($popped);
                 $clock->travel('+1 minute');
             }
@@ -263,7 +264,7 @@ describe('DatabaseQueue retry deadline at pop time', function (): void {
 
         $popped = $queue->pop();
         $popped->incrementAttempts();
-        $queue->release($popped, 3600);
+        $queue->release($popped, Duration::fromSeconds(3600));
         $clock->travel('+1 hour');
 
         expect($queue->pop())->toBeNull()

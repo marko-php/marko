@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use DateTimeImmutable;
+use Time\Duration;
 
 interface JobInterface
 {
@@ -18,7 +19,8 @@ interface JobInterface
     public ?int $maxAttempts { get; }
 
     /**
-     * Seconds to wait before retrying this job after a failed attempt.
+     * Seconds to wait before retrying this job after a failed attempt. It stays an int, not a Duration,
+     * because a property default cannot be a Duration.
      *
      * An int is a fixed delay for every retry. A list gives the delay per attempt
      * (the first entry after attempt 1, the second after attempt 2, ...), and its
@@ -29,7 +31,8 @@ interface JobInterface
     public array|int|null $backoff { get; }
 
     /**
-     * Seconds one attempt of this job may run, or null to use the worker's timeout.
+     * Seconds one attempt of this job may run, or null to use the worker's timeout. It stays an int, not a
+     * Duration, because a property default cannot be a Duration.
      */
     public ?int $timeout { get; }
 
@@ -85,8 +88,9 @@ interface JobInterface
 
     /**
      * Ask, from inside handle(), to be released back to the queue after the given delay, without throwing.
+     * Null and a zero Duration both mean "run again now".
      */
-    public function release(int $delaySeconds = 0): void;
+    public function release(?Duration $delay = null): void;
 
     /**
      * Withdraw a release request, so the next attempt starts without one.

@@ -25,6 +25,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * A polling job: it releases itself while the remote engine is busy, and throws when a step in
@@ -59,7 +60,7 @@ class WorkerRetryPollingJob extends Job implements FailableJobInterface
 
         if ($this->releaseFor !== null) {
             self::$log[] = "release:$this->attempts";
-            $this->release($this->releaseFor);
+            $this->release(Duration::fromSeconds($this->releaseFor));
         }
     }
 
@@ -99,7 +100,7 @@ class WorkerRetryPersistingQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -145,11 +146,11 @@ class WorkerRetryPersistingQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $this->stored = serialize($job);
         $this->reserved = false;
-        $this->releaseDelays[] = $delay;
+        $this->releaseDelays[] = $delay?->seconds ?? 0;
 
         return true;
     }

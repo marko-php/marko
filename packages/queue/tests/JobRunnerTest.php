@@ -16,6 +16,7 @@ use Marko\Queue\JobRunner;
 use Marko\Queue\JobRunnerInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
+use Time\Duration;
 
 function createJobRunnerTestEnvelope(): JobEnvelope
 {
@@ -42,7 +43,7 @@ class JobRunnerPlainJob extends Job
         $this->releaseDelayWhenHandled = $this->releaseDelay;
 
         if ($this->releaseWith !== null) {
-            $this->release($this->releaseWith);
+            $this->release(Duration::fromSeconds($this->releaseWith));
         }
 
         if ($this->fails) {
@@ -132,7 +133,7 @@ describe('JobRunner', function (): void {
 
     it('clears a release request left over from an earlier attempt before handling the job', function (): void {
         $job = new JobRunnerPlainJob();
-        $job->release(30);
+        $job->release(Duration::fromSeconds(30));
 
         new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher())->run($job, 'default');
 

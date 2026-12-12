@@ -9,6 +9,7 @@ use Marko\Core\Attributes\Plugin;
 use Marko\Queue\JobInterface;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryUntilInterface;
+use Time\Duration;
 
 /**
  * Captures the retry deadline of a RetryUntilInterface job when it is pushed, for every queue driver.
@@ -32,7 +33,7 @@ class RetryDeadlinePlugin
 
     #[Before(method: 'later')]
     public function beforeLater(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): null {

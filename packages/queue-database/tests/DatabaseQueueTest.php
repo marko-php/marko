@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\StatementInterface;
@@ -26,6 +27,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 class FixedJobIdGenerator extends JobIdGenerator
 {
@@ -45,12 +47,12 @@ class UnavailableFailedJobRepository extends InMemoryFailedJobRepository
 }
 
 /**
- * @param array<string, int> $queueRetryAfters
+ * @param array<string, Duration> $queueRetryAfters
  */
 function createTestQueue(
     ConnectionInterface $connection,
     ?JobEnvelope $envelope = null,
-    int $retryAfter = 90,
+    ?Duration $retryAfter = null,
     ClockInterface $clock = new FakeClock('2026-10-05 12:00:00'),
     int $maxAttempts = 3,
     ?FailedJobRepositoryInterface $failedJobRepository = null,
@@ -158,7 +160,7 @@ test('DatabaseQueue later stores job with future available_at', function () {
     $job = new TestJob('delayed job');
 
     $queue = createTestQueue($connection, clock: new FakeClock('2026-10-05 12:00:00'));
-    $id = $queue->later(60, $job)->id;
+    $id = $queue->later(Duration::fromSeconds(60), $job)->id;
 
     expect($id)->toBeString()
         ->and($capturedBindings['available_at'])->toBe('2026-10-05 12:01:00')
@@ -333,7 +335,7 @@ test('DatabaseQueue release updates job availability', function () {
     $job->setId('job-123');
 
     $queue = createTestQueue($connection, clock: new FakeClock('2026-10-05 12:00:00'));
-    $released = $queue->release($job, 30);
+    $released = $queue->release($job, Duration::fromSeconds(30));
 
     expect($released)->toBeTrue()
         ->and($capturedBindings['available_at'])->toBe('2026-10-05 12:00:30');
@@ -785,7 +787,7 @@ it(
 it('does not reclaim a job whose reservation is within the retry_after window', function (): void {
     $connection = SqliteConnection::withQueueTables();
     $clock = new FakeClock('2026-10-05 12:00:00');
-    $queue = createTestQueue($connection, retryAfter: 90, clock: $clock);
+    $queue = createTestQueue($connection, retryAfter: Duration::fromSeconds(90), clock: $clock);
     $queue->push(new TestJob('recent reservation'));
     $queue->pop();
     $clock->travel('+89 seconds');
@@ -798,7 +800,7 @@ it(
     function (): void {
         $connection = SqliteConnection::withQueueTables();
         $clock = new FakeClock('2026-10-05 12:00:00');
-        $queue = createTestQueue($connection, retryAfter: 90, clock: $clock);
+        $queue = createTestQueue($connection, retryAfter: Duration::fromSeconds(90), clock: $clock);
         $id = $queue->push(new TestJob('reclaim test'))->id;
         $queue->pop();
         $clock->travel('+91 seconds');
@@ -810,7 +812,12 @@ it(
 it('reclaims a job on a queue with its own retry_after only once that window passes', function (): void {
     $connection = SqliteConnection::withQueueTables();
     $clock = new FakeClock('2026-10-05 12:00:00');
-    $queue = createTestQueue($connection, retryAfter: 90, clock: $clock, queueRetryAfters: ['engine' => 3900]);
+    $queue = createTestQueue(
+        $connection,
+        retryAfter: Duration::fromSeconds(90),
+        clock: $clock,
+        queueRetryAfters: ['engine' => Duration::fromSeconds(3900)],
+    );
     $engineId = $queue->push(new TestJob('render'), 'engine')->id;
     $defaultId = $queue->push(new TestJob('mail'))->id;
     $queue->pop('engine');
@@ -937,7 +944,7 @@ describe('DatabaseQueue clock', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $queue = createTestQueue($connection, clock: new FakeClock('2026-10-05 12:00:00'));
 
-        $id = $queue->later(120, new TestJob('timed'))->id;
+        $id = $queue->later(Duration::fromSeconds(120), new TestJob('timed'))->id;
         $row = $connection->query('SELECT available_at, created_at FROM jobs WHERE id = :id', ['id' => $id])[0];
 
         expect($row['available_at'])->toBe('2026-10-05 12:02:00')
@@ -948,7 +955,7 @@ describe('DatabaseQueue clock', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $clock = new FakeClock('2026-10-05 12:00:00');
         $queue = createTestQueue($connection, clock: $clock);
-        $id = $queue->later(60, new TestJob('delayed'))->id;
+        $id = $queue->later(Duration::fromSeconds(60), new TestJob('delayed'))->id;
 
         $clock->travel('+59 seconds');
         $beforeAvailable = $queue->pop();
@@ -962,7 +969,7 @@ describe('DatabaseQueue clock', function (): void {
     it('reclaims a reserved job once the clock reaches retry_after', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $clock = new FakeClock('2026-10-05 12:00:00');
-        $queue = createTestQueue($connection, retryAfter: 30, clock: $clock);
+        $queue = createTestQueue($connection, retryAfter: Duration::fromSeconds(30), clock: $clock);
         $id = $queue->push(new TestJob('stuck'))->id;
         $queue->pop();
 
@@ -980,7 +987,7 @@ describe('DatabaseQueue clock', function (): void {
         $clock = new FakeClock('2026-10-05 12:00:00');
         $queue = createTestQueue($connection, clock: $clock);
         $queue->push(new TestJob('now'));
-        $queue->later(300, new TestJob('later'));
+        $queue->later(Duration::fromSeconds(300), new TestJob('later'));
 
         $sizeNow = $queue->size();
         $clock->travel('+5 minutes');
@@ -997,7 +1004,7 @@ describe('DatabaseQueue clock', function (): void {
         $job = $queue->pop();
         $clock->travel('+10 seconds');
 
-        $queue->release($job, 45);
+        $queue->release($job, Duration::fromSeconds(45));
         $row = $connection->query('SELECT available_at, reserved_at FROM jobs WHERE id = :id', ['id' => $id])[0];
 
         expect($row['available_at'])->toBe('2026-10-05 12:00:55')
@@ -1010,7 +1017,7 @@ describe('DatabaseQueue clock', function (): void {
         $failed = new InMemoryFailedJobRepository();
         $queue = createTestQueue(
             $connection,
-            retryAfter: 30,
+            retryAfter: Duration::fromSeconds(30),
             clock: $clock,
             maxAttempts: 1,
             failedJobRepository: $failed,
@@ -1022,6 +1029,94 @@ describe('DatabaseQueue clock', function (): void {
         expect($queue->pop())->toBeNull()
             ->and($failed->find($id)?->failedAt)->toEqual(new DateTimeImmutable('2026-10-05 12:00:31'));
     });
+});
+
+describe('DatabaseQueue durations', function (): void {
+    it('makes a job pushed later available once the delay Duration has passed', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = createTestQueue($connection, clock: $clock);
+        $id = $queue->later(Duration::fromSeconds(90), new TestJob('delayed'))->id;
+
+        $clock->travel('+89 seconds');
+        $beforeDelay = $queue->pop();
+        $clock->travel('+1 second');
+        $afterDelay = $queue->pop();
+
+        expect($beforeDelay)->toBeNull()
+            ->and($afterDelay?->id)->toBe($id);
+    });
+
+    it('does not hand out a job with a sub-second delay before that delay has passed', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = createTestQueue($connection, clock: $clock);
+        $id = $queue->later(Duration::fromMilliseconds(500), new TestJob('sub-second'))->id;
+
+        $atPush = $queue->pop();
+        $clock->travel('+1 second');
+
+        expect($atPush)->toBeNull()
+            ->and($queue->pop()?->id)->toBe($id);
+    });
+
+    it('makes a released job available again after the release Duration', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = createTestQueue($connection, clock: $clock);
+        $id = $queue->push(new TestJob('release me'))->id;
+        $job = $queue->pop();
+
+        $queue->release($job, Duration::fromSeconds(20));
+        $clock->travel('+19 seconds');
+        $beforeDelay = $queue->pop();
+        $clock->travel('+1 second');
+
+        expect($beforeDelay)->toBeNull()
+            ->and($queue->pop()?->id)->toBe($id);
+    });
+
+    it('reclaims a reserved job once the retry-after Duration has passed', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = createTestQueue($connection, retryAfter: Duration::fromSeconds(45), clock: $clock);
+        $id = $queue->push(new TestJob('stuck'))->id;
+        $queue->pop();
+
+        $clock->travel('+44 seconds');
+        $withinWindow = $queue->pop();
+        $clock->travel('+1 second');
+
+        expect($withinWindow)->toBeNull()
+            ->and($queue->pop()?->id)->toBe($id);
+    });
+
+    it('uses a queue\'s own retry-after Duration in place of the default', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = createTestQueue(
+            $connection,
+            retryAfter: Duration::fromSeconds(30),
+            clock: $clock,
+            queueRetryAfters: ['engine' => Duration::fromMinutes(10)],
+        );
+        $engineId = $queue->push(new TestJob('render'), 'engine')->id;
+        $queue->pop('engine');
+
+        $clock->travel('+599 seconds');
+        $withinOwnWindow = $queue->pop('engine');
+        $clock->travel('+1 second');
+
+        expect($withinOwnWindow)->toBeNull()
+            ->and($queue->pop('engine')?->id)->toBe($engineId);
+    });
+
+    it('throws InvalidDurationException for a negative delay', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $queue = createTestQueue($connection);
+
+        $queue->later(Duration::fromSeconds(5)->negate(), new TestJob('negative'));
+    })->throws(InvalidDurationException::class);
 });
 
 test('it gives a pushed job the id from the injected JobIdGenerator', function (): void {

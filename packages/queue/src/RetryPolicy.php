@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\JobAttemptsExhaustedException;
 use Marko\Queue\Exceptions\JobExceptionsExhaustedException;
 use Marko\Queue\Exceptions\JobRetryDeadlinePassedException;
 use Marko\Queue\Exceptions\QueueException;
 use Psr\Clock\ClockInterface;
 use Throwable;
+use Time\Duration;
 
 /**
  * Decides whether a job gets another attempt. The Worker and the drivers that check limits at pop time
@@ -23,6 +26,15 @@ use Throwable;
  */
 class RetryPolicy
 {
+    /**
+     * The built-in backoff curve stops growing after this many attempts: 2^24 * 10 seconds is about 5.3 years.
+     * Beyond that a Duration could overflow, RabbitMQ refuses a message expiration above 10 years (2^25 * 10
+     * seconds would make release() throw and end the worker), and MySQL TIMESTAMP columns end in 2038.
+     */
+    private const int MAX_BACKOFF_EXPONENT = 24;
+
+    private const int BASE_BACKOFF_SECONDS = 10;
+
     public function __construct(
         private readonly QueueConfig $config,
         private readonly ClockInterface $clock,
@@ -44,17 +56,33 @@ class RetryPolicy
             return RetryDecision::fail($failure);
         }
 
-        if (
-            $e === null
-            && $job->releaseDelay !== null
-        ) {
-            return RetryDecision::release($job->releaseDelay);
-        }
-
         try {
+            if (
+                $e === null
+                && $job->releaseDelay !== null
+            ) {
+                return RetryDecision::release($this->releaseDelayFor($job, $job->releaseDelay));
+            }
+
             return RetryDecision::release($this->backoffFor($job));
-        } catch (QueueException $backoffError) {
-            return RetryDecision::fail($backoffError);
+        } catch (QueueException $error) {
+            return RetryDecision::fail($error);
+        }
+    }
+
+    /**
+     * The delay a job stored when it asked to be released, as a Duration.
+     *
+     * @throws QueueException When the stored seconds are negative or beyond what a Duration holds
+     */
+    private function releaseDelayFor(
+        JobInterface $job,
+        int $seconds,
+    ): Duration {
+        try {
+            return Durations::ofSeconds($seconds, 'release delay of job ' . $job::class);
+        } catch (InvalidDurationException $e) {
+            throw QueueException::invalidStoredReleaseDelay($job::class, $e->getMessage());
         }
     }
 
@@ -128,28 +156,36 @@ class RetryPolicy
     }
 
     /**
-     * Seconds to wait before retrying a job whose latest attempt failed.
+     * How long to wait before retrying a job whose latest attempt failed.
      *
      * Uses the job's $backoff, then the `queue.backoff` config, then the exponential
      * curve 2^attempts * 10. A list backoff is indexed by attempt and its last value repeats.
      *
-     * @throws QueueException When the job's $backoff or the queue.backoff config is invalid
+     * @throws QueueException When the job's $backoff or the queue.backoff config is invalid or beyond what a Duration holds
      */
     public function backoffFor(
         JobInterface $job,
-    ): int {
+    ): Duration {
+        $source = $job->backoff !== null
+            ? 'job ' . $job::class
+            : 'config queue.backoff';
         $backoff = $job->backoff !== null
-            ? $this->backoffValidator->validate($job->backoff, 'job ' . $job::class)
+            ? $this->backoffValidator->validate($job->backoff, $source)
             : $this->config->backoff();
 
         if ($backoff === null) {
-            return (int) pow(2, $job->attempts) * 10;
+            $growth = 1 << clamp($job->attempts, 0, self::MAX_BACKOFF_EXPONENT);
+            $seconds = $growth * self::BASE_BACKOFF_SECONDS;
+        } elseif (is_int($backoff)) {
+            $seconds = $backoff;
+        } else {
+            $seconds = $backoff[clamp($job->attempts, 1, count($backoff)) - 1];
         }
 
-        if (is_int($backoff)) {
-            return $backoff;
+        try {
+            return Durations::ofSeconds($seconds, $source);
+        } catch (InvalidDurationException $e) {
+            throw QueueException::invalidBackoff($source, $e->getMessage());
         }
-
-        return $backoff[clamp($job->attempts, 1, count($backoff)) - 1];
     }
 }

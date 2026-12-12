@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
@@ -10,6 +11,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\Redis\Tests\Fixtures\IntegrationRedis;
 use Marko\Queue\Redis\Tests\Fixtures\QueueHarness;
 use Marko\Queue\Redis\Tests\Fixtures\TestJob;
+use Time\Duration;
 
 /*
  * Runs RedisQueue against a real Redis server (see IntegrationRedis for the environment variables). Every test
@@ -142,7 +144,7 @@ describe('RedisQueue delayed jobs', function (): void {
         $harness = ($this->harness)();
         $queue = $harness->queue();
 
-        $queue->later(60, new TestJob('later'));
+        $queue->later(Duration::fromSeconds(60), new TestJob('later'));
 
         expect($queue->pop())->toBeNull()
             ->and($queue->size())->toBe(0);
@@ -157,10 +159,43 @@ describe('RedisQueue delayed jobs', function (): void {
             ->and($queue->pop()?->message)->toBe('later');
     });
 
+    it('scores a job pushed later at now plus the delay in whole seconds', function (): void {
+        $harness = ($this->harness)();
+        $id = $harness->queue()->later(Duration::fromSeconds(90), new TestJob('later'))->id;
+
+        expect((int) $harness->client()->zscore($harness->prefix . 'queues:default:delayed', $id))
+            ->toBe($harness->clock->now()->getTimestamp() + 90);
+    });
+
+    it('queues a job with a zero delay as ready', function (): void {
+        $harness = ($this->harness)();
+        $queue = $harness->queue();
+
+        $queue->later(Duration::fromSeconds(0), new TestJob('now'));
+
+        expect($harness->client()->zcard($harness->prefix . 'queues:default:delayed'))->toBe(0)
+            ->and($queue->size())->toBe(1)
+            ->and($queue->pop()?->message)->toBe('now');
+    });
+
+    it('rounds a sub-second delay up to one second', function (): void {
+        $harness = ($this->harness)();
+        $queue = $harness->queue();
+        $id = $queue->later(Duration::fromMilliseconds(200), new TestJob('soon'))->id;
+
+        expect((int) $harness->client()->zscore($harness->prefix . 'queues:default:delayed', $id))
+            ->toBe($harness->clock->now()->getTimestamp() + 1)
+            ->and($queue->pop())->toBeNull();
+
+        $harness->clock->travel('+1 second');
+
+        expect($queue->pop()?->message)->toBe('soon');
+    });
+
     it('pops a ready job while a delayed job is still waiting', function (): void {
         $queue = ($this->harness)()->queue();
 
-        $queue->later(300, new TestJob('later'));
+        $queue->later(Duration::fromSeconds(300), new TestJob('later'));
         $queue->push(new TestJob('now'));
 
         expect($queue->pop()?->message)->toBe('now')
@@ -181,7 +216,7 @@ describe('RedisQueue release', function (): void {
             $job->incrementAttempts();
             $job->incrementExceptions();
 
-            expect($queue->release($job, 30))->toBeTrue()
+            expect($queue->release($job, Duration::fromSeconds(30)))->toBeTrue()
                 ->and($queue->pop())->toBeNull();
 
             $harness->clock->travel('+30 seconds');
@@ -193,11 +228,42 @@ describe('RedisQueue release', function (): void {
         },
     );
 
+    it('makes a released job ready again after the release Duration', function (): void {
+        $harness = ($this->harness)();
+        $queue = $harness->queue();
+        $queue->push(new TestJob('again'));
+        $job = $queue->pop();
+
+        $queue->release($job, Duration::fromMilliseconds(30_500));
+
+        expect((int) $harness->client()->zscore($harness->prefix . 'queues:default:delayed', $job->id))
+            ->toBe($harness->clock->now()->getTimestamp() + 31)
+            ->and($queue->pop())->toBeNull();
+
+        $harness->clock->travel('+30 seconds');
+
+        expect($queue->pop())->toBeNull();
+
+        $harness->clock->travel('+1 second');
+
+        expect($queue->pop()?->message)->toBe('again');
+    });
+
+    it('throws InvalidDurationException for a negative delay', function (): void {
+        $queue = ($this->harness)()->queue();
+        $negative = Duration::fromSeconds(5)->negate();
+        $queue->push(new TestJob('reserved'));
+        $job = $queue->pop();
+
+        expect(fn () => $queue->later($negative, new TestJob('later')))->toThrow(InvalidDurationException::class)
+            ->and(fn () => $queue->release($job, $negative))->toThrow(InvalidDurationException::class);
+    });
+
     it('makes a job released without a delay available straight away', function (): void {
         $queue = ($this->harness)()->queue();
         $queue->push(new TestJob('again'));
 
-        $queue->release($queue->pop(), 0);
+        $queue->release($queue->pop());
 
         expect($queue->pop()?->message)->toBe('again');
     });
@@ -432,8 +498,8 @@ describe('RedisQueue size, clear and delete', function (): void {
         $queue->push(new TestJob('reserved'));
         $queue->pop();
         $queue->push(new TestJob('ready'));
-        $queue->later(10, new TestJob('due'));
-        $queue->later(600, new TestJob('future'));
+        $queue->later(Duration::fromSeconds(10), new TestJob('due'));
+        $queue->later(Duration::fromSeconds(600), new TestJob('future'));
         $harness->clock->travel('+10 seconds');
 
         expect($queue->size())->toBe(2)
@@ -446,7 +512,7 @@ describe('RedisQueue size, clear and delete', function (): void {
         $queue->push(new TestJob('reserved'));
         $queue->pop();
         $queue->push(new TestJob('ready'));
-        $queue->later(600, new TestJob('delayed'));
+        $queue->later(Duration::fromSeconds(600), new TestJob('delayed'));
         $kept = $queue->push(new TestJob('other'), 'other')->id;
 
         expect($queue->clear())->toBe(3)
@@ -461,7 +527,7 @@ describe('RedisQueue size, clear and delete', function (): void {
         $queue->push(new TestJob('reserved'));
         $reserved = $queue->pop()->id;
         $ready = $queue->push(new TestJob('ready'))->id;
-        $delayed = $queue->later(60, new TestJob('delayed'))->id;
+        $delayed = $queue->later(Duration::fromSeconds(60), new TestJob('delayed'))->id;
         expect($queue->delete($ready))->toBeTrue()
             ->and($queue->delete($delayed))->toBeTrue()
             ->and($queue->delete($reserved))->toBeTrue()

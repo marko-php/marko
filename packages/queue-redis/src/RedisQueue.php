@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Queue\Redis;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
+use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailedJobHandlerInterface;
 use Marko\Queue\JobEnvelope;
@@ -20,6 +23,7 @@ use Marko\Redis\RedisConnectionFactoryInterface;
 use Predis\ClientInterface;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use Time\Duration;
 
 /**
  * Redis-backed queue. See RedisQueueScripts for the key layout.
@@ -59,7 +63,7 @@ class RedisQueue implements QueueInterface
     ) {}
 
     /**
-     * @throws RandomException|RedisConnectionException|SerializationException
+     * @throws QueueException|RandomException|RedisConnectionException|SerializationException
      */
     public function push(
         JobInterface $job,
@@ -69,28 +73,28 @@ class RedisQueue implements QueueInterface
     }
 
     /**
-     * @throws RandomException|RedisConnectionException|SerializationException
+     * @throws InvalidDurationException|QueueException|RandomException|RedisConnectionException|SerializationException
      */
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
-        return PushResult::pushed($this->store($job, $queue, $delay));
+        return PushResult::pushed($this->store($job, $queue, Durations::toSeconds($delay)));
     }
 
     /**
      * A job failed here that the failed-job repository cannot store stays reserved, and the handler's
      * FailedJobNotStoredException is thrown; the job is failed again once the reservation expires.
      *
-     * @throws FailedJobNotStoredException|RedisConnectionException|RedisQueueException|SerializationException
+     * @throws FailedJobNotStoredException|InvalidDurationException|QueueException|RedisConnectionException|RedisQueueException|SerializationException
      */
     public function pop(
         ?string $queue = null,
         bool $block = false,
     ): ?JobInterface {
         $queueName = $queue ?? $this->queueConfig->queue();
-        $blockFor = $block ? $this->redisQueueConfig->blockFor() : 0;
+        $blockFor = $block ? Durations::toSeconds($this->redisQueueConfig->blockFor()) : 0;
 
         while (true) {
             $job = $this->reserveNext($queueName);
@@ -185,12 +189,14 @@ class RedisQueue implements QueueInterface
      * Release a reserved job back to its queue, storing the given job (attempts, exceptions, retry deadline) in
      * place of the payload it was reserved with.
      *
-     * @throws RedisConnectionException|SerializationException
+     * @throws InvalidDurationException|RedisConnectionException|SerializationException
      */
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
+        $delaySeconds = $delay === null ? 0 : Durations::toSeconds($delay);
+
         if ($job->id === null) {
             return false;
         }
@@ -212,8 +218,8 @@ class RedisQueue implements QueueInterface
             $this->jobEnvelope->wrap($job->serialize()),
             $job->attempts,
             $job->id,
-            $this->now() + $delay,
-            $delay > 0 ? '1' : '0',
+            $this->now() + $delaySeconds,
+            $delaySeconds > 0 ? '1' : '0',
         ) === 1;
     }
 
@@ -223,7 +229,7 @@ class RedisQueue implements QueueInterface
     private function store(
         JobInterface $job,
         ?string $queue,
-        int $delay,
+        int $delaySeconds,
     ): string {
         $id = $this->jobIdGenerator->generate();
         $job->setId($id);
@@ -240,8 +246,8 @@ class RedisQueue implements QueueInterface
             $this->jobEnvelope->wrap($job->serialize()),
             $job->attempts,
             $id,
-            $this->now() + $delay,
-            $delay > 0 ? '1' : '0',
+            $this->now() + $delaySeconds,
+            $delaySeconds > 0 ? '1' : '0',
         );
 
         return $id;
@@ -250,7 +256,7 @@ class RedisQueue implements QueueInterface
     /**
      * Reserve the next ready job, or return null when none is ready.
      *
-     * @throws FailedJobNotStoredException|RedisConnectionException|SerializationException
+     * @throws FailedJobNotStoredException|InvalidDurationException|QueueException|RedisConnectionException|SerializationException
      */
     private function reserveNext(
         string $queueName,
@@ -271,7 +277,7 @@ class RedisQueue implements QueueInterface
                 $this->queueKey($queueName, 'reserved'),
                 $this->queueKey($queueName, 'notify'),
                 $now,
-                $now + $this->queueConfig->retryAfter($queueName),
+                $now + Durations::toSeconds($this->queueConfig->retryAfter($queueName)),
                 $this->jobKey(''),
             );
 

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Marko\Queue\Tests\Fixtures;
 
 use Closure;
+use Marko\Core\Time\Durations;
 use Marko\Queue\ProcessControlInterface;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * Process control that records calls and lets a test fire SIGTERM or the job timer by hand,
@@ -16,6 +18,9 @@ class FakeProcessControl implements ProcessControlInterface
 {
     /** @var list<string> */
     public array $calls = [];
+
+    /** @var list<Duration> */
+    public array $timers = [];
 
     public ?int $terminatedWith = null;
 
@@ -47,10 +52,11 @@ class FakeProcessControl implements ProcessControlInterface
     }
 
     public function startTimer(
-        int $seconds,
+        Duration $after,
         Closure $onTimeout,
     ): void {
-        $this->calls[] = "startTimer:$seconds";
+        $this->timers[] = $after;
+        $this->calls[] = 'startTimer:' . Durations::toFloatSeconds($after);
         $this->onTimeout = $onTimeout;
     }
 

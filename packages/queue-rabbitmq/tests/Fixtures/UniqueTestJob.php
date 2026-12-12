@@ -9,10 +9,12 @@ use Marko\Queue\Job;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * A unique job keyed by $key. $during runs inside handle(), so a test can push a duplicate
- * or fire the timer while the job runs; $fail makes every attempt throw.
+ * or fire the timer while the job runs; $fail makes every attempt throw. $for is the lock lifetime
+ * in seconds, and uniqueFor() turns it into a Duration (a negative value into a negative Duration).
  */
 class UniqueTestJob extends Job implements UniqueJobInterface
 {
@@ -44,9 +46,11 @@ class UniqueTestJob extends Job implements UniqueJobInterface
         return $this->key;
     }
 
-    public function uniqueFor(): int
+    public function uniqueFor(): Duration
     {
-        return $this->for;
+        $duration = Duration::fromSeconds(abs($this->for));
+
+        return $this->for < 0 ? $duration->negate() : $duration;
     }
 
     public function uniqueUntil(): UniqueUntil

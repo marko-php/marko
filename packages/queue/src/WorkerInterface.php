@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Time\Duration;
+
 interface WorkerInterface
 {
     /**
@@ -18,12 +20,13 @@ interface WorkerInterface
      * Stop conditions are checked after every job and after every idle pause.
      *
      * @param list<string>|null $queues Queue names in priority order, or null for the default queue
+     * @param Duration|null $sleep Pause once every queue is empty; null pauses 3 seconds
      * @return WorkerStopReason Why the worker stopped; queue:work exits with its exitCode()
      */
     public function work(
         ?array $queues = null,
         bool $once = false,
-        int $sleep = 3,
+        ?Duration $sleep = null,
         WorkerOptions $options = new WorkerOptions(),
     ): WorkerStopReason;
 

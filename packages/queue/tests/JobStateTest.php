@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Job;
 use Marko\Queue\JobInterface;
+use Time\Duration;
 
 class JobStateTestJob extends Job
 {
@@ -89,9 +90,28 @@ describe('Job per-job state', function (): void {
         expect($job->retryDeadline)->toBe($deadline);
     });
 
+    it('records a release request with the given Duration in whole seconds', function (): void {
+        $job = new JobStateTestJob();
+        $job->release(Duration::fromSeconds(45));
+
+        expect($job->releaseDelay)->toBe(45);
+    });
+
+    it('rounds a sub-second release delay up to one second', function (): void {
+        $job = new JobStateTestJob();
+        $job->release(Duration::fromMilliseconds(200));
+
+        expect($job->releaseDelay)->toBe(1);
+    });
+
+    it('rejects a negative release Duration with QueueException', function (): void {
+        expect(fn () => new JobStateTestJob()->release(Duration::fromSeconds(1)->negate()))
+            ->toThrow(QueueException::class, 'Invalid release delay');
+    });
+
     it('sets releaseDelay without throwing when release() is called', function (): void {
         $job = new JobStateTestJob();
-        $job->release(30);
+        $job->release(Duration::fromSeconds(30));
 
         expect($job->releaseDelay)->toBe(30);
     });
@@ -105,14 +125,14 @@ describe('Job per-job state', function (): void {
 
     it('clears a release request', function (): void {
         $job = new JobStateTestJob();
-        $job->release(10);
+        $job->release(Duration::fromSeconds(10));
         $job->clearRelease();
 
         expect($job->releaseDelay)->toBeNull();
     });
 
     it('rejects a negative release delay loudly', function (): void {
-        expect(fn () => new JobStateTestJob()->release(-1))
+        expect(fn () => new JobStateTestJob()->release(Duration::fromSeconds(1)->negate()))
             ->toThrow(QueueException::class, 'Invalid release delay');
     });
 
@@ -120,7 +140,7 @@ describe('Job per-job state', function (): void {
         $job = new JobStateTestJob();
         $job->incrementExceptions();
         $job->setRetryDeadline(new DateTimeImmutable('2026-11-01T06:00:00Z'));
-        $job->release(15);
+        $job->release(Duration::fromSeconds(15));
 
         $restored = JobStateTestJob::unserialize($job->serialize());
 

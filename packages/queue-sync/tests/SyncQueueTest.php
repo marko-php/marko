@@ -33,6 +33,7 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 use RuntimeException;
 use Throwable;
+use Time\Duration;
 
 function createSyncQueueJobEnvelope(): JobEnvelope
 {
@@ -356,7 +357,7 @@ it('dispatches the processing events with the configured default queue when none
         ->and($events->dispatched(JobProcessedEvent::class)[0]->queue)->toBe('default');
 });
 
-it('later executes job immediately', function (): void {
+it('runs a job pushed later straight away whatever the Duration', function (): void {
     $queue = createSyncQueue();
     $executed = false;
 
@@ -373,7 +374,7 @@ it('later executes job immediately', function (): void {
         }
     };
 
-    $result = $queue->later(60, $job);
+    $result = $queue->later(Duration::fromSeconds(60), $job);
 
     expect($executed)->toBeTrue()
         ->and($result->pushed)->toBeTrue()
@@ -406,7 +407,7 @@ it('returns false from release because the sync queue holds no reserved job', fu
     $queue = createSyncQueue();
 
     expect($queue->release(new SyncFailableJob()))->toBeFalse()
-        ->and($queue->release(new SyncFailableJob(), 30))->toBeFalse();
+        ->and($queue->release(new SyncFailableJob(), Duration::fromSeconds(30)))->toBeFalse();
 });
 
 it('returns false from delete because the sync queue stores no job', function (): void {
@@ -450,7 +451,7 @@ it('SyncQueue handles job exceptions properly', function (): void {
 
     expect(fn () => $queue->push($job))
         ->toThrow(JobFailedException::class)
-        ->and(fn () => $queue->later(60, $job))
+        ->and(fn () => $queue->later(Duration::fromSeconds(60), $job))
         ->toThrow(JobFailedException::class);
 });
 

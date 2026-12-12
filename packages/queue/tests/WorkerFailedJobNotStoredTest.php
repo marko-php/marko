@@ -26,6 +26,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * Failed-job repository whose store() always throws, like a database whose failed_jobs table is unreachable.
@@ -90,7 +91,7 @@ class NotStoredRecordingQueue implements QueueInterface
     }
 
     public function later(
-        int $delay,
+        Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
@@ -135,7 +136,7 @@ class NotStoredRecordingQueue implements QueueInterface
 
     public function release(
         JobInterface $job,
-        int $delay = 0,
+        ?Duration $delay = null,
     ): bool {
         $this->log[] = "release:$job->id";
 
@@ -177,7 +178,7 @@ class NotStoredSleepingWorker extends Worker
     public int $pauses = 0;
 
     protected function pause(
-        int $seconds,
+        Duration $duration,
     ): void {
         $this->pauses++;
         $this->stop();
@@ -315,7 +316,7 @@ describe('Worker when a failed job cannot be stored', function (): void {
         $queue = new NotStoredRecordingQueue([notStoredJob('slow', fn () => $process->fireTimer())]);
         ['worker' => $worker, 'logger' => $logger] = createNotStoredWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: 5));
+        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
 
         $critical = $logger->entriesForLevel(LogLevel::Critical);
 

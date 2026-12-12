@@ -53,6 +53,7 @@ Use `QueueInterface` as with any driver:
 
 ```php
 use Marko\Queue\QueueInterface;
+use Time\Duration;
 
 public function __construct(
     private readonly QueueInterface $queue,
@@ -63,7 +64,7 @@ public function enqueue(): void
     $this->queue->push(new ProcessOrder($orderId));
 
     // Delay by 5 minutes
-    $this->queue->later(300, new SendFollowUp($orderId));
+    $this->queue->later(Duration::fromMinutes(5), new SendFollowUp($orderId));
 }
 ```
 
@@ -147,10 +148,11 @@ Every time the driver stores or compares (when a delayed job is due, when a rese
 
 ```php
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 $clock = new FakeClock('2026-10-31 12:00:00');
 // ... build RedisQueue with $clock ...
-$queue->later(60, new SendReport());
+$queue->later(Duration::fromSeconds(60), new SendReport());
 
 $clock->travel('+59 seconds');
 expect($queue->pop())->toBeNull();
@@ -176,12 +178,12 @@ Implements `QueueInterface`. Constructed with a `RedisConnectionFactoryInterface
 | Method | Description |
 |---|---|
 | `push(JobInterface $job, ?string $queue = null): PushResult` | Store a job on the ready list. Returns a pushed `PushResult` with the job ID. |
-| `later(int $delay, JobInterface $job, ?string $queue = null): PushResult` | Store a job on the delayed set, available after `$delay` seconds. |
+| `later(Duration $delay, JobInterface $job, ?string $queue = null): PushResult` | Store a job on the delayed set, available after `$delay`. Redis stores whole seconds, so a fraction rounds up. A negative delay throws. |
 | `pop(?string $queue = null, bool $block = false): ?JobInterface` | Reserve the next ready job, or `null`. With `$block` and `block_for` above 0, waits up to `block_for` seconds for one. Fails jobs that reached a limit before this attempt. |
 | `size(?string $queue = null): int` | Count ready jobs and due delayed jobs. |
 | `clear(?string $queue = null): int` | Delete every ready, delayed and reserved job of the queue. Returns how many. |
 | `delete(string $jobId): bool` | Delete a job wherever it is. `false` when no job has the ID. |
-| `release(JobInterface $job, int $delay = 0): bool` | Store the given job and put it back as ready or delayed. `false` when the job isn't reserved. |
+| `release(JobInterface $job, ?Duration $delay = null): bool` | Store the given job and put it back as ready or delayed. `false` when the job isn't reserved. |
 
 ### RedisFailedJobRepository
 
@@ -202,7 +204,7 @@ Implements `FailedJobRepositoryInterface`. Constructed with a `RedisConnectionFa
 |---|---|
 | `connection(): string` | `queue-redis.connection` |
 | `prefix(): string` | `queue-redis.prefix` |
-| `blockFor(): int` | `queue-redis.block_for`; throws `RedisQueueException` when negative |
+| `blockFor(): Duration` | `queue-redis.block_for` as a `Duration`; throws `RedisQueueException` when negative. The config key stays an int in seconds |
 
 ## Related Packages
 

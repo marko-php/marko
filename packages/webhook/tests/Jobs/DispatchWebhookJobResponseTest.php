@@ -29,6 +29,7 @@ use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * Records every saved attempt; optionally fails on save to simulate a database outage.
@@ -179,7 +180,7 @@ describe('DispatchWebhookJob error responses', function (): void {
             ->and($repository->saved[0]->responseBody)->toBe('Internal Server Error')
             ->and($repository->saved[0]->errorMessage)->toBe('Webhook receiver responded with HTTP 500.')
             ->and($queue->pushed)->toHaveCount(1)
-            ->and($queue->pushed[0]['delay'])->toBe(120)
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(120))
             ->and($queue->pushed[0]['job']->attemptNumber)->toBe(2);
     });
 
@@ -229,7 +230,7 @@ describe('DispatchWebhookJob error responses', function (): void {
             ->and($repository->saved[0]->statusCode)->toBeNull()
             ->and($repository->saved[0]->errorMessage)->toBe('Connection refused')
             ->and($queue->pushed)->toHaveCount(1)
-            ->and($queue->pushed[0]['delay'])->toBe(240);
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(240));
     });
 
     it('records a timed-out request as a failure and retries it', function (): void {
@@ -247,7 +248,7 @@ describe('DispatchWebhookJob error responses', function (): void {
             ->and($repository->saved[0]->statusCode)->toBeNull()
             ->and($repository->saved[0]->errorMessage)->toBe($timeout)
             ->and($queue->pushed)->toHaveCount(1)
-            ->and($queue->pushed[0]['delay'])->toBe(120);
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(120));
     });
 
     it('stops retrying a retryable status once max retries is reached', function (): void {
