@@ -64,6 +64,7 @@ use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\Router;
 use Marko\Routing\RoutingBootstrapper;
 use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
 use ReflectionException;
 use RuntimeException;
 
@@ -197,6 +198,8 @@ class Application
         $container = new Container($this->preferenceRegistry);
         $this->container = $container;
         $this->container->instance(ContainerInterface::class, $this->container);
+        $this->container->instance(Container::class, $this->container);
+        $this->container->instance(PsrContainerInterface::class, $this->container);
         $this->container->instance(PreferenceRegistry::class, $this->preferenceRegistry);
         $this->container->instance(ClassFileParser::class, $this->classFileParser);
         $interceptor = new PluginInterceptor($this->container, $this->pluginRegistry, new InterceptorClassGenerator());

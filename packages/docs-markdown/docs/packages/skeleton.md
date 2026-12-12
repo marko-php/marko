@@ -17,6 +17,9 @@ cd my-app
 ```
 my-app/
 ├── app/                # Your application modules
+│   └── hello/          # Starter module: answers GET / (edit or delete it)
+│       ├── composer.json
+│       └── src/Controller/HelloController.php
 ├── config/             # Root configuration overrides
 ├── modules/            # Third-party modules
 ├── public/
@@ -62,7 +65,9 @@ marko up
 
 The global `marko` command comes from [`marko/cli`](/docs/packages/cli/#installation). Without it, run `vendor/bin/marko up`.
 
-3. Visit [http://localhost:8000](http://localhost:8000)
+3. Visit [http://localhost:8000](http://localhost:8000). The page shows `Hello from Marko!`. It comes from the starter module at `app/hello/src/Controller/HelloController.php`. Edit the response in that file to change the page. Delete the `app/hello` folder when you no longer want it (`app/.gitkeep` keeps `app/` in place).
+
+The starter answers `GET /`. If you add a module that also routes `/`, delete the starter first: two modules with the same route stop the app at boot.
 
 ## Included Dependencies
 
@@ -109,7 +114,7 @@ See the [Configuration guide](/docs/getting-started/configuration/) for adding d
 
 ## Next Steps
 
-- [Your First Application](/docs/getting-started/first-application/) — Create your first route and controller
+- [Your First Application](/docs/getting-started/first-application/) — Add your own module, route and controller next to the starter
 - [Project Structure](/docs/getting-started/project-structure/) — Understand the directory layout in depth
 - [Create a Custom Module](/docs/tutorials/custom-module/) — Build a reusable module inside `app/`
 - [marko/framework](/docs/packages/framework/) — See all optional packages you can add
