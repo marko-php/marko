@@ -10,6 +10,8 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Database\Entity\DatabaseNotification;
 use Marko\Notification\Database\Repository\DatabaseNotificationRepository;
+use Marko\Notification\Database\Repository\ReadState;
+use Marko\Notification\Database\Tests\Fixtures\TestPaginationConfig;
 use Marko\Testing\Fake\FakeClock;
 
 /*
@@ -30,11 +32,11 @@ function sqliteNotifiable(
 
         public function routeNotificationFor(
             string $channel,
-        ): mixed {
+        ): null {
             return null;
         }
 
-        public function getNotifiableId(): string|int
+        public function getNotifiableId(): int
         {
             return $this->id;
         }
@@ -77,14 +79,19 @@ it('stores and marks database notifications read on sqlite', function (string $k
         $clock = new FakeClock('2026-03-01 10:00:00 UTC');
         $timezone = DatabaseTimezoneConfig::fromName('UTC');
         $channel = new DatabaseChannel($database->connection, $clock, $timezone);
-        $repository = new DatabaseNotificationRepository($database->connection, $clock, $timezone);
+        $repository = new DatabaseNotificationRepository(
+            $database->connection,
+            $clock,
+            $timezone,
+            TestPaginationConfig::make(),
+        );
         $alice = sqliteNotifiable(1);
         $bob = sqliteNotifiable(2);
 
         $channel->send($alice, sqliteNotification());
         $channel->sendMany([$alice, $bob], sqliteNotification());
 
-        $stored = $repository->forNotifiable($alice);
+        $stored = $repository->paginate($alice)->items();
 
         expect($stored)->toHaveCount(2)
             ->and($stored[0]->data)->toBe('{"order_id":7}')
@@ -97,14 +104,14 @@ it('stores and marks database notifications read on sqlite', function (string $k
         expect($repository->markAsReadFor($alice, $stored[0]->id))->toBeTrue()
             ->and($repository->markAsReadFor($bob, $stored[1]->id))->toBeFalse()
             ->and($repository->unreadCount($alice))->toBe(1)
-            ->and($repository->unread($alice))->toHaveCount(1);
+            ->and($repository->latest($alice, 10, ReadState::Unread))->toHaveCount(1);
 
         $clock->setNow('2026-03-01 12:00:00 UTC');
 
         expect($repository->markAsReadFor($alice, $stored[0]->id))->toBeTrue();
 
         $repository->markAllAsRead($alice);
-        $read = $repository->forNotifiable($alice);
+        $read = $repository->paginate($alice)->items();
 
         expect($repository->unreadCount($alice))->toBe(0)
             ->and($repository->unreadCount($bob))->toBe(1)
@@ -114,7 +121,7 @@ it('stores and marks database notifications read on sqlite', function (string $k
         expect($repository->deleteFor($alice, $stored[0]->id))->toBeTrue();
         $repository->deleteAll($bob);
 
-        expect($repository->forNotifiable($alice))->toHaveCount(1)
-            ->and($repository->forNotifiable($bob))->toBeEmpty();
+        expect($repository->paginate($alice)->items())->toHaveCount(1)
+            ->and($repository->paginate($bob)->items())->toBeEmpty();
     });
 })->with('notification sqlite kinds');
