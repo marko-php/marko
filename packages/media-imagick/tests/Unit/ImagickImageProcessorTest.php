@@ -183,6 +183,36 @@ describe('ImagickImageProcessor', function (): void {
         @unlink($result);
     })->skip(!class_exists('Imagick'), 'Imagick extension not available');
 
+    it('keeps the aspect ratio of a landscape image in a thumbnail', function (): void {
+        $imagePath = makeImagickFixture(200, 100);
+
+        $processor = new ImagickImageProcessor(makeImagickConfig());
+        $result = $processor->thumbnail($imagePath, 80);
+
+        $resultImagick = new Imagick($result);
+
+        expect($resultImagick->getImageWidth())->toBe(80)
+            ->and($resultImagick->getImageHeight())->toBe(40);
+
+        @unlink($imagePath);
+        @unlink($result);
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
+    it('keeps the aspect ratio of a portrait image in a thumbnail', function (): void {
+        $imagePath = makeImagickFixture(100, 200);
+
+        $processor = new ImagickImageProcessor(makeImagickConfig());
+        $result = $processor->thumbnail($imagePath, 80);
+
+        $resultImagick = new Imagick($result);
+
+        expect($resultImagick->getImageWidth())->toBe(40)
+            ->and($resultImagick->getImageHeight())->toBe(80);
+
+        @unlink($imagePath);
+        @unlink($result);
+    })->skip(!class_exists('Imagick'), 'Imagick extension not available');
+
     it('preserves aspect ratio during resize when requested', function (): void {
         $imagePath = makeImagickFixture(200, 100);
 
