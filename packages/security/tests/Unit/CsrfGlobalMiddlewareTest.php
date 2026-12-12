@@ -7,6 +7,7 @@ namespace Marko\Security\Tests\Unit\CsrfGlobalMiddleware;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\RequestBody;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\RouteCollection;
@@ -211,6 +212,36 @@ describe('CsrfMiddleware as global middleware', function (): void {
         $response = globalCsrfRouter()->handle(globalPost('/contact'));
 
         expect($response->statusCode())->toBe(419);
+    });
+
+    it('answers an oversized multipart POST without a token with 413 instead of 419', function (): void {
+        $response = globalCsrfRouter()->handle(new Request(
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/account/email',
+                'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+        ));
+
+        expect($response->statusCode())->toBe(413)
+            ->and(json_decode($response->body(), true))->toBe(['message' => 'The request body is too large.']);
+    });
+
+    it('accepts a multipart POST within the limit that carries the token in the form', function (): void {
+        $response = globalCsrfRouter()->handle(new Request(
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/account/email',
+                'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            post: ['_token' => 'stored-token'],
+            body: RequestBody::fromStream('/never', declaredLength: 512, maxLength: 1024),
+        ));
+
+        expect($response->statusCode())->toBe(200);
     });
 
     it('issues the XSRF-TOKEN cookie on a GET that resumes a session', function (): void {
