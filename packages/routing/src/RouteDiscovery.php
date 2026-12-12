@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Routing;
 
 use Error;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigException;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\DisableRoute;
@@ -13,13 +16,19 @@ use Marko\Routing\Attributes\Route;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Routing\Exceptions\RouteException;
+use Psr\Container\ContainerExceptionInterface;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
+use Uri\InvalidUriException;
 
 class RouteDiscovery
 {
+    public function __construct(
+        private readonly ?ContainerInterface $container = null,
+    ) {}
+
     /**
      * Discover routes in a module's src directory.
      *
@@ -40,7 +49,7 @@ class RouteDiscovery
      *
      * @param class-string $className
      * @return array<RouteDefinition>
-     * @throws ReflectionException|RouteException
+     * @throws ReflectionException|RouteException|ConfigException|ContainerExceptionInterface
      */
     public function discoverFromClass(
         string $className,
@@ -221,7 +230,7 @@ class RouteDiscovery
      * The #[RoutePrefix] for a method's declaring class, or for its nearest
      * ancestor that has one.
      *
-     * @throws RouteException When the prefix does not start with a slash
+     * @throws RouteException|ConfigException|ContainerExceptionInterface When the prefix is invalid or its config value cannot be read
      */
     private function resolvePrefix(
         ReflectionClass $class,
@@ -234,17 +243,63 @@ class RouteDiscovery
             if ($attributes !== []) {
                 $prefix = $attributes[0]->newInstance();
 
-                if (!str_starts_with($prefix->prefix, '/')) {
+                if (
+                    $prefix->prefix === ''
+                    && $prefix->config === null
+                ) {
+                    throw RouteException::prefixWithoutValue($current->getName());
+                }
+
+                if (
+                    $prefix->prefix !== ''
+                    && !str_starts_with($prefix->prefix, '/')
+                ) {
                     throw RouteException::invalidPrefix($current->getName(), $prefix->prefix);
                 }
 
-                return $prefix;
+                return $prefix->config === null
+                    ? $prefix
+                    : $this->resolveConfiguredPrefix($current, $prefix, $prefix->config);
             }
 
             $current = $current->getParentClass();
         }
 
         return null;
+    }
+
+    /**
+     * A #[RoutePrefix] whose prefix is the config value joined to the literal one.
+     *
+     * @throws RouteException|ConfigException|ContainerExceptionInterface
+     */
+    private function resolveConfiguredPrefix(
+        ReflectionClass $class,
+        RoutePrefix $prefix,
+        string $key,
+    ): RoutePrefix {
+        $container = $this->container
+            ?? throw RouteException::configuredPrefixWithoutContainer($class->getName(), $key);
+        $value = $container->get(ConfigRepositoryInterface::class)->getString($key);
+
+        if (!str_starts_with($value, '/')) {
+            throw RouteException::configuredPrefixNotAbsolute($class->getName(), $key, $value);
+        }
+
+        if (strpbrk($value, '{}') !== false) {
+            throw RouteException::configuredPrefixHasParameter($class->getName(), $key, $value);
+        }
+
+        try {
+            UrlPath::build($value);
+        } catch (InvalidUriException $exception) {
+            throw RouteException::configuredPrefixInvalidPath($class->getName(), $key, $value, $exception);
+        }
+
+        return new RoutePrefix(
+            prefix: $this->joinPrefix($value, $prefix->prefix),
+            namePrefix: $prefix->namePrefix,
+        );
     }
 
     private function joinPrefix(

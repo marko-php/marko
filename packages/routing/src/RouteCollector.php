@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Routing;
 
 use Error;
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Attributes\Preference;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\ModuleException;
@@ -13,6 +15,7 @@ use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\Route;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
+use Psr\Container\ContainerExceptionInterface;
 use ReflectionClass;
 use ReflectionException;
 
@@ -33,8 +36,9 @@ readonly class RouteCollector
     public function __construct(
         private PreferenceRegistry $preferenceRegistry,
         private ClassFileParser $classFileParser,
+        ?ContainerInterface $container = null,
     ) {
-        $this->discovery = new RouteDiscovery();
+        $this->discovery = new RouteDiscovery($container);
         $this->resolver = new PreferenceRouteResolver($this->preferenceRegistry, $this->discovery);
     }
 
@@ -42,7 +46,7 @@ readonly class RouteCollector
      * Collect the routes of every module, in module load order.
      *
      * @param array<ModuleManifest> $modules
-     * @throws RouteException|RouteConflictException|ReflectionException|ModuleException
+     * @throws RouteException|RouteConflictException|ReflectionException|ModuleException|ConfigException|ContainerExceptionInterface
      */
     public function collect(
         array $modules,
