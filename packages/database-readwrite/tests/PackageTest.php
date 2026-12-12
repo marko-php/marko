@@ -32,6 +32,14 @@ it('declares marko/core and marko/database as required dependencies', function (
         ->and($composer['require']['ext-pdo'])->toBe('*');
 });
 
+it('declares marko/config as a required dependency', function (): void {
+    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composer = json_decode(file_get_contents($composerPath), true);
+
+    expect($composer['require'])->toHaveKey('marko/config')
+        ->and($composer['require']['marko/config'])->toBe('self.version');
+});
+
 it('does not hardcode a version key in composer.json', function (): void {
     $composerPath = dirname(__DIR__) . '/composer.json';
     $composer = json_decode(file_get_contents($composerPath), true);
