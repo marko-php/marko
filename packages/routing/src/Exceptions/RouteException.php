@@ -32,17 +32,12 @@ class RouteException extends MarkoException
     public static function attributeClassNotFound(
         string $controller,
         string $missingClass,
-        Error $previous,
+        ?Error $previous = null,
     ): self {
-        $package = self::inferPackageName($missingClass);
-        $suggestion = $package !== null
-            ? "Run: composer require $package"
-            : "Ensure the class '$missingClass' is available via Composer autoloading";
-
         return new self(
             message: "Attribute class '$missingClass' not found on controller '$controller'",
-            context: 'While instantiating route attributes. This usually means a required package is missing.',
-            suggestion: $suggestion,
+            context: 'While reading route attributes. This usually means a missing use statement, a misspelled class name or a missing package.',
+            suggestion: "Add the missing use statement for the short name of '$missingClass', check its spelling, or install the package that provides it (the missing class can also be the parent of the attribute)",
             previous: $previous,
         );
     }
@@ -115,6 +110,16 @@ class RouteException extends MarkoException
             message: "Route prefix '$prefix' must start with '/'",
             context: "#[RoutePrefix] on $controller",
             suggestion: "Write the prefix as an absolute path, e.g. #[RoutePrefix('/" . ltrim($prefix, '/') . "')]",
+        );
+    }
+
+    public static function multiplePrefixes(
+        string $controller,
+    ): self {
+        return new self(
+            message: "Controller '$controller' has more than one route prefix attribute",
+            context: "#[RoutePrefix] or a subclass of it on $controller",
+            suggestion: 'Keep one prefix attribute and combine the values in it, for example in a subclass of RoutePrefix that passes both to the parent constructor',
         );
     }
 
