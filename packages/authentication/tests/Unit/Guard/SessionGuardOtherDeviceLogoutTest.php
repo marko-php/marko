@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Tests\Unit\Guard;
 
+use LogicException;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\OtherDeviceLogoutInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
+use Marko\Authentication\Cookie\RequestCookieJar;
 use Marko\Authentication\Event\OtherDevicesLoggedOutEvent;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\SessionGuard;
+use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Tests\Fixtures\InMemoryRememberTokenStorage;
 use Marko\Authentication\Tests\Fixtures\VersionedUser;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\UserPersisterResolver;
 use Marko\Core\Container\Container;
+use Marko\Routing\Http\Request;
+use Marko\Session\Config\SessionConfig;
+use Marko\Session\Contracts\SessionHandlerInterface;
+use Marko\Session\Middleware\SessionMiddleware;
+use Marko\Session\Session;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -275,4 +283,133 @@ it('throws for a versioned user when the guard has no user persister resolver', 
 
     expect(fn () => $world->guardFor($laptop, withPersister: false)->logoutOtherDevices($world->user))
         ->toThrow(AuthException::class, "Guard 'web' cannot end other sessions");
+});
+
+/**
+ * A session storage handler no test may reach: a guard that is asked outside a request
+ * must not touch the session.
+ */
+class UnreachableSessionHandler implements SessionHandlerInterface
+{
+    public function open(
+        string $path,
+        string $name,
+    ): bool {
+        throw new LogicException('The session handler was called: open');
+    }
+
+    public function close(): bool
+    {
+        throw new LogicException('The session handler was called: close');
+    }
+
+    public function read(
+        string $id,
+    ): string|false {
+        throw new LogicException('The session handler was called: read');
+    }
+
+    public function write(
+        string $id,
+        string $data,
+    ): bool {
+        throw new LogicException('The session handler was called: write');
+    }
+
+    public function destroy(
+        string $id,
+    ): bool {
+        throw new LogicException('The session handler was called: destroy');
+    }
+
+    public function gc(
+        int $max_lifetime,
+    ): int|false {
+        throw new LogicException('The session handler was called: gc');
+    }
+
+    public function create_sid(): string
+    {
+        throw new LogicException('The session handler was called: create_sid');
+    }
+
+    public function validateId(
+        string $id,
+    ): bool {
+        throw new LogicException('The session handler was called: validateId');
+    }
+
+    public function updateTimestamp(
+        string $id,
+        string $data,
+    ): bool {
+        throw new LogicException('The session handler was called: updateTimestamp');
+    }
+}
+
+/**
+ * The guard of a command or a queue job: a real session that never started and a real
+ * cookie jar that never saw a request. The jar throws when a cookie is queued, so a
+ * call that finishes also proves that none was.
+ */
+function outsideRequestGuard(
+    OtherDeviceWorld $world,
+): SessionGuard {
+    $container = new Container();
+    $container->instance(UserPersisterInterface::class, $world->persister);
+    $session = new Session(
+        new UnreachableSessionHandler(),
+        new SessionConfig(new FakeConfigRepository()),
+    );
+
+    return new SessionGuard(
+        session: $session,
+        provider: $world->provider,
+        name: 'web',
+        cookieJar: new RequestCookieJar(new AuthConfig(new FakeConfigRepository()), $world->clock),
+        tokenManager: $world->tokenManager,
+        eventDispatcher: $world->events,
+        rememberTokenStorage: $world->deviceStorage ? $world->storage : null,
+        userPersisterResolver: new UserPersisterResolver(new AuthConfig(new FakeConfigRepository()), $container),
+    );
+}
+
+it('ends every session and remembered device of the user outside a request', function (): void {
+    foreach ([true, false] as $deviceStorage) {
+        $world = new OtherDeviceWorld(deviceStorage: $deviceStorage);
+        $laptop = $world->browser();
+        $phone = $world->browser();
+        $world->guardFor($laptop)->login($world->user, remember: true);
+        $world->guardFor($phone)->login($world->user, remember: true);
+
+        outsideRequestGuard($world)->logoutOtherDevices($world->user);
+
+        $laptopLater = ['session' => $world->browser()['session'], 'cookies' => $laptop['cookies']];
+        $phoneLater = ['session' => $world->browser()['session'], 'cookies' => $phone['cookies']];
+
+        expect($world->guardFor($laptop)->user())->toBeNull()
+            ->and($world->guardFor($phone)->user())->toBeNull()
+            ->and($world->guardFor($laptopLater)->user())->toBeNull()
+            ->and($world->guardFor($phoneLater)->user())->toBeNull()
+            ->and($world->persister->persisted())->toBe([$world->user]);
+    }
+});
+
+it('throws from logoutOtherDevices inside a request without a session', function (): void {
+    $world = new OtherDeviceWorld();
+    $currentRequest = new CurrentRequest();
+    $currentRequest->set(new Request());
+    $guard = new SessionGuard(
+        session: new FakeSession(),
+        provider: $world->provider,
+        name: 'web',
+        cookieJar: new FakeCookieJar(),
+        tokenManager: $world->tokenManager,
+        rememberTokenStorage: $world->storage,
+        currentRequest: $currentRequest,
+    );
+
+    expect(fn () => $guard->logoutOtherDevices($world->user))
+        ->toThrow(AuthException::class, SessionMiddleware::class)
+        ->and($world->persister->persisted())->toBeEmpty();
 });

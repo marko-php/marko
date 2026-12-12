@@ -404,6 +404,8 @@ The `403` body never contains the ability or the resource name, because they can
 
 A `Gate` has no notion of a guest. A denied `authorize()` call is always a `403`, even when nobody is logged in. Use `#[Can]` (or [`AuthMiddleware`](/docs/packages/authentication/#authmiddleware)) when a guest should get a `401`.
 
+Outside an HTTP request (a command, a queue job, boot code), `allows()`, `denies()` and `authorize()` throw an `AuthException` with every guard, because "may the current user do this" has no answer without a user. Pass the user's id to the job and check the user's abilities another way, or run the check inside a request. See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-jobs).
+
 To render branded error pages or a different JSON shape, replace `ExceptionRenderer` with a `#[Preference]`. See [Custom error pages](/docs/packages/routing/#custom-error-pages) in the routing docs. Authorization failures go through it like any other HTTP error, so nothing authorization-specific is needed.
 
 Mistakes in policy setup are a different case: registering two policies for one entity, or checking an ability the policy has no method for. These throw `PolicyException`, which does **not** implement `HttpExceptionInterface`. It reaches your error handler as a `500` with the full message, instead of being hidden behind a `403`.
