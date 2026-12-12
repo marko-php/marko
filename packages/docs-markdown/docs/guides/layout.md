@@ -37,7 +37,7 @@ use Marko\Layout\Attributes\Component;
 class DefaultLayout {}
 ```
 
-The template name `theme::layouts/default` resolves to `resources/views/layouts/default.latte` with the Latte driver, or `resources/views/layouts/default.twig` with the Twig driver, in the `theme` module; the view driver adds the extension. The template marks where child components render. In Latte, use `{slot name/}` tags:
+The template name `theme::layouts/default` resolves to `resources/views/layouts/default.latte` with the Latte driver, or `resources/views/layouts/default.twig` with the Twig driver, in the `theme` module; the view driver adds the extension. A layout or component template can be overridden like any other, as described in [Template Search Order](/docs/packages/view/#template-search-order). The template marks where child components render. In Latte, use `{slot name/}` tags:
 
 ```latte title="app/theme/resources/views/layouts/default.latte"
 <!doctype html>
