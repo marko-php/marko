@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\View\Discovery;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\View\Attributes\TemplateFunctions;
 use Marko\View\Attributes\ViewData;
@@ -24,7 +25,7 @@ readonly class ViewProviderDiscovery
 
     /**
      * @param array<ModuleManifest> $modules Enabled modules in load order
-     * @throws ViewProviderException When a marked class does not implement its provider interface
+     * @throws ViewProviderException|ModuleException ViewProviderException when a marked class does not implement its provider interface
      */
     public function discover(
         array $modules,
@@ -70,14 +71,15 @@ readonly class ViewProviderDiscovery
 
     /**
      * A cheap text match: a provider file contains an attribute and names one of the provider attributes.
+     *
+     * @throws ModuleException
      */
     private function mayDeclareProvider(
         string $filePath,
     ): bool {
-        $content = file_get_contents($filePath);
+        $content = $this->classFileParser->readSource($filePath);
 
-        return $content !== false
-            && str_contains($content, '#[')
+        return str_contains($content, '#[')
             && (
                 stripos($content, 'TemplateFunctions') !== false
                 || stripos($content, 'ViewData') !== false

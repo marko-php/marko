@@ -6,6 +6,7 @@ namespace Marko\CodeIndexer\Config;
 
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
+use Marko\Core\Support\StreamContext;
 use PhpParser\Error;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayItem;
@@ -70,7 +71,7 @@ class ConfigScanner
         string $file,
         string $moduleName,
     ): array {
-        $code = file_get_contents($file);
+        $code = file_get_contents($file, context: StreamContext::silent());
         if ($code === false) {
             return [];
         }

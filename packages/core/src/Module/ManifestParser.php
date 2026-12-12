@@ -6,7 +6,9 @@ namespace Marko\Core\Module;
 
 use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Support\StreamContext;
 use ParseError;
+use StreamException;
 
 /**
  * Parses module configuration from composer.json and module.php files.
@@ -164,12 +166,26 @@ class ManifestParser
             );
         }
 
-        $content = file_get_contents($composerPath);
-
-        if ($content === false) {
+        try {
+            $content = file_get_contents($composerPath, context: StreamContext::throwing());
+        } catch (StreamException $e) {
             throw ModuleException::invalidManifest(
                 basename($modulePath),
-                'Unable to read composer.json file',
+                'Unable to read composer.json file: ' . StreamContext::reason($e),
+                $e,
+            );
+        }
+
+        // A read error after the file was opened returns a short string, not false.
+        $reason = StreamContext::lastReason();
+
+        if (
+            $content === false
+            || $reason !== null
+        ) {
+            throw ModuleException::invalidManifest(
+                basename($modulePath),
+                'Unable to read composer.json file: ' . ($reason ?? 'it could not be read'),
             );
         }
 

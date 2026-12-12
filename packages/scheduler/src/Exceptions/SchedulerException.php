@@ -257,21 +257,35 @@ class SchedulerException extends MarkoException
 
     public static function mutexDirectoryNotWritable(
         string $directory,
+        ?string $reason = null,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Scheduler mutex directory '$directory' could not be created or is not writable.",
-            context: 'While acquiring a scheduled task overlap mutex',
+            context: self::mutexContext($reason),
             suggestion: "Create the directory and make it writable by the user running the scheduler, e.g. mkdir -p '$directory'.",
+            previous: $previous,
         );
+    }
+
+    private static function mutexContext(
+        ?string $reason,
+    ): string {
+        $context = 'While acquiring a scheduled task overlap mutex';
+
+        return $reason === null ? $context : "$context: $reason";
     }
 
     public static function mutexFileNotOpenable(
         string $path,
+        ?string $reason = null,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Scheduler mutex file '$path' could not be opened.",
-            context: 'While acquiring a scheduled task overlap mutex',
+            context: self::mutexContext($reason),
             suggestion: 'Check the permissions of the mutex directory and file for the user running the scheduler.',
+            previous: $previous,
         );
     }
 

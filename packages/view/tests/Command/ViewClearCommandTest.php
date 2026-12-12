@@ -9,6 +9,7 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\View\CacheDirectoryGuard;
 use Marko\View\Command\ViewClearCommand;
+use Marko\View\Exceptions\ViewException;
 use Marko\View\ViewConfig;
 
 /**
@@ -68,5 +69,38 @@ describe('ViewClearCommand', function (): void {
         rmdir($root . '/storage/views');
         rmdir($root . '/storage');
         rmdir($root);
+    });
+
+    it('keeps the StreamException as previous when a view cache entry cannot be removed', function (): void {
+        if (
+            function_exists('posix_geteuid')
+            && posix_geteuid() === 0
+        ) {
+            $this->markTestSkipped('root can remove entries from read-only directories');
+        }
+
+        $root = sys_get_temp_dir() . '/marko-view-clear-' . bin2hex(random_bytes(8));
+        $subdirectory = $root . '/storage/views/ab';
+        mkdir($subdirectory, 0700, true);
+        file_put_contents($subdirectory . '/cd1234.php', '<?php');
+        chmod($subdirectory, 0555);
+
+        try {
+            runViewClear($root, 'storage/views');
+            $caught = null;
+        } catch (ViewException $e) {
+            $caught = $e;
+        } finally {
+            chmod($subdirectory, 0700);
+            unlink($subdirectory . '/cd1234.php');
+            rmdir($subdirectory);
+            rmdir($root . '/storage/views');
+            rmdir($root . '/storage');
+            rmdir($root);
+        }
+
+        expect($caught)->toBeInstanceOf(ViewException::class)
+            ->and($caught->getMessage())->toContain('Could not remove')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class);
     });
 });

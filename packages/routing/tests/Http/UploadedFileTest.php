@@ -147,4 +147,61 @@ describe('UploadedFile', function (): void {
         expect($png->guessExtension())->toBe('png')
             ->and($text->guessExtension())->toBe('txt');
     });
+
+    it('keeps the StreamException as previous and raises no PHP error when the move fails', function (): void {
+        $file = makeTestUpload();
+        $directory = uploadedFileTestDirectory();
+        $target = $directory . '/occupied';
+        mkdir($target);
+        file_put_contents($target . '/inside.txt', 'x');
+        $raised = [];
+        set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+            $raised[] = $message;
+
+            return true;
+        });
+
+        try {
+            $file->moveTo($target);
+            $this->fail('Expected UploadedFileException');
+        } catch (UploadedFileException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($e->getContext())->not->toBe('')
+                ->and($e->getContext())->not->toBe('The filesystem refused the move.')
+                ->and($file->isMoved())->toBeFalse();
+        } finally {
+            restore_error_handler();
+            unlink($target . '/inside.txt');
+            rmdir($target);
+            rmdir($directory);
+        }
+
+        expect($raised)->toBeEmpty();
+    });
+
+    it('keeps the StreamException as previous when the uploaded file cannot be opened as a stream', function (): void {
+        $file = makeTestUpload();
+        unlink($file->tempPath());
+
+        try {
+            $file->stream();
+            $this->fail('Expected UploadedFileException');
+        } catch (UploadedFileException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($e->getContext())->toContain('No such file');
+        }
+    });
+
+    it('keeps the StreamException as previous when the uploaded file\'s contents cannot be read', function (): void {
+        $file = makeTestUpload();
+        unlink($file->tempPath());
+
+        try {
+            $file->contents();
+            $this->fail('Expected UploadedFileException');
+        } catch (UploadedFileException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($e->getContext())->toContain('No such file');
+        }
+    });
 });

@@ -6,6 +6,7 @@ use Marko\Core\Attributes\Preference;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceDiscovery;
 use Marko\Core\Container\PreferenceRegistry;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
 
@@ -81,6 +82,58 @@ PHP;
 
     cleanupPreferenceTestDirectory($tempDir);
 });
+
+it(
+    'stops preference discovery on an unreadable source file but skips a dangling symlink without a PHP error',
+    function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko-preference-test-' . bin2hex(random_bytes(8));
+        mkdir($tempDir . '/src', 0755, true);
+        file_put_contents($tempDir . '/src/Valid.php', implode("\n", [
+            '<?php',
+            'declare(strict_types=1);',
+            'namespace Acme\\Dangling;',
+            'use Marko\\Core\\Attributes\\Preference;',
+            '#[Preference(replaces: \\ArrayObject::class)]',
+            'class ValidPreference extends \\ArrayObject {}',
+        ]));
+        symlink($tempDir . '/src/missing-target', $tempDir . '/src/.#Valid.php');
+        $manifest = new ModuleManifest(name: 'acme/dangling', version: '1.0.0', path: $tempDir);
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+        $locked = $tempDir . '/src/Locked.php';
+
+        try {
+            $records = (new PreferenceDiscovery())->discoverInModule($manifest);
+
+            expect($records)->toHaveCount(1)
+                ->and($records[0]->replacement)->toBe('Acme\\Dangling\\ValidPreference')
+                ->and($errors)->toBeEmpty();
+
+            if (
+                !function_exists('posix_geteuid')
+                || posix_geteuid() !== 0
+            ) {
+                file_put_contents($locked, '<?php class Locked {}');
+                chmod($locked, 0000);
+
+                expect(fn (): array => (new PreferenceDiscovery())->discoverInModule($manifest))
+                    ->toThrow(ModuleException::class, $locked);
+            }
+        } finally {
+            restore_error_handler();
+
+            if (file_exists($locked)) {
+                chmod($locked, 0644);
+            }
+
+            cleanupPreferenceTestDirectory($tempDir);
+        }
+    },
+)->skip(PHP_OS_FAMILY === 'Windows', 'symlinks need privileges on Windows');
 
 // Test fixtures for registry tests
 class OriginalService {}

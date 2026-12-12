@@ -10,8 +10,10 @@ use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use StreamException;
 use Time\Duration;
 
 /**
@@ -56,7 +58,7 @@ readonly class FileEntryStorage
         string $key,
     ): ?array {
         $filePath = $this->path($key);
-        $fh = ErrorCapture::run($reason, fn (): mixed => fopen($filePath, 'rb'));
+        $fh = fopen($filePath, 'rb', false, StreamContext::silent());
 
         if (!is_resource($fh)) {
             return null;
@@ -118,7 +120,7 @@ readonly class FileEntryStorage
         $serialized = $this->unwrapContent($fh, $key);
 
         if ($serialized === null) {
-            ErrorCapture::run($reason, fn (): bool => unlink($filePath));
+            unlink($filePath, StreamContext::silent());
         }
 
         return $serialized;
@@ -159,16 +161,31 @@ readonly class FileEntryStorage
 
         $serialized = $this->cacheValueSigner->wrap(serialize($data), $key);
 
-        $written = ErrorCapture::run($reason, fn (): int|false => file_put_contents($tempPath, $serialized, LOCK_EX));
+        // ErrorCapture stays: a short write (full disk) also raises a plain warning
+        // that no stream context stops, and it must not skip the exception below.
+        try {
+            $written = ErrorCapture::run(
+                $reason,
+                fn (): int|false => file_put_contents($tempPath, $serialized, LOCK_EX, StreamContext::throwing()),
+            );
+        } catch (StreamException $e) {
+            throw FileCacheException::writeFailed($filePath, StreamContext::reason($e), $e);
+        }
 
         if ($written === false) {
+            $reason = StreamContext::lastReason() ?? $reason;
+            unlink($tempPath, StreamContext::silent());
+
             throw FileCacheException::writeFailed($filePath, $reason);
         }
 
-        if (!ErrorCapture::run($reason, fn (): bool => rename($tempPath, $filePath))) {
-            @unlink($tempPath);
+        try {
+            rename($tempPath, $filePath, StreamContext::throwing());
+        } catch (StreamException $e) {
+            $reason = StreamContext::reason($e);
+            unlink($tempPath, StreamContext::silent());
 
-            throw FileCacheException::writeFailed($filePath, $reason);
+            throw FileCacheException::writeFailed($filePath, $reason, $e);
         }
     }
 
@@ -181,7 +198,7 @@ readonly class FileEntryStorage
             return true;
         }
 
-        return unlink($filePath);
+        return unlink($filePath, StreamContext::silent());
     }
 
     /**
@@ -235,8 +252,18 @@ readonly class FileEntryStorage
             if ($newData === false) {
                 // Unlinking while holding the lock is safe: a process waiting
                 // for this lock sees the file is gone and reopens the path.
-                if (!ErrorCapture::run($reason, fn (): bool => unlink($filePath))) {
-                    throw FileCacheException::deleteFailed($filePath, $reason);
+                try {
+                    unlink($filePath, StreamContext::throwing());
+                } catch (StreamException $e) {
+                    // Another process may have removed the entry first: that is the goal reached.
+                    clearstatcache(true, $filePath);
+
+                    if (
+                        file_exists($filePath)
+                        || is_link($filePath)
+                    ) {
+                        throw FileCacheException::deleteFailed($filePath, StreamContext::reason($e), $e);
+                    }
                 }
             } elseif ($newData !== null) {
                 $envelope = $this->cacheValueSigner->wrap(serialize($newData), $key);
@@ -249,7 +276,7 @@ readonly class FileEntryStorage
                 );
 
                 if ($written !== strlen($envelope)) {
-                    throw FileCacheException::writeFailed($filePath, $reason);
+                    throw FileCacheException::writeFailed($filePath, $reason ?? StreamContext::lastReason());
                 }
             }
         } finally {
@@ -308,10 +335,14 @@ readonly class FileEntryStorage
         string $filePath,
     ): mixed {
         while (true) {
-            $fh = ErrorCapture::run($reason, fn (): mixed => fopen($filePath, 'c+'));
+            try {
+                $fh = fopen($filePath, 'c+', false, StreamContext::throwing());
+            } catch (StreamException $e) {
+                throw FileCacheException::openFailed($filePath, StreamContext::reason($e), $e);
+            }
 
             if (!is_resource($fh)) {
-                throw FileCacheException::openFailed($filePath, $reason);
+                throw FileCacheException::openFailed($filePath, StreamContext::lastReason());
             }
 
             if (!ErrorCapture::run($reason, fn (): bool => flock($fh, LOCK_EX))) {
@@ -349,11 +380,12 @@ readonly class FileEntryStorage
             return;
         }
 
-        if (
-            !ErrorCapture::run($reason, fn (): bool => mkdir($path, 0755, recursive: true))
-            && !is_dir($path)
-        ) {
-            throw FileCacheException::directoryNotCreatable($path, $reason);
+        try {
+            mkdir($path, 0755, true, StreamContext::throwing());
+        } catch (StreamException $e) {
+            if (!is_dir($path)) {
+                throw FileCacheException::directoryNotCreatable($path, StreamContext::reason($e), $e);
+            }
         }
     }
 }

@@ -488,6 +488,14 @@ describe('DiscoveryCache', function (): void {
             ->toContain('Permission denied');
     });
 
+    it('passes the previous exception through DiscoveryCacheException notWritable', function (): void {
+        $previous = new RuntimeException('underlying');
+
+        $exception = DiscoveryCacheException::notWritable('/x/discovery.php', 'Permission denied', $previous);
+
+        expect($exception->getPrevious())->toBe($previous);
+    });
+
     it('keeps the notWritable context unchanged when no reason is given', function (): void {
         $exception = DiscoveryCacheException::notWritable('/x/discovery.php');
 
@@ -575,6 +583,140 @@ describe('DiscoveryCache', function (): void {
 
         expect($exception)->not->toBeNull()
             ->and($exception->getContext())->not->toContain('stale_marker_');
+    });
+
+    it('keeps the StreamException as previous when the temp file cannot be written', function (): void {
+        $setup = makeCacheSetup($this->tmpDir);
+        mkdir($this->tmpDir, 0755, true);
+        // A temp path inside a directory that does not exist fails without needing permissions
+        $cache = new class (new ProjectPaths($this->tmpDir), new DiscoveryEnvironment()) extends DiscoveryCache
+        {
+            protected function tempPath(
+                string $dir,
+            ): string {
+                return $dir . '/missing/.discovery_cache.tmp';
+            }
+        };
+
+        $exception = null;
+        try {
+            $cache->write(emptyPayload());
+        } catch (DiscoveryCacheException $e) {
+            $exception = $e;
+        }
+
+        expect($exception)->not->toBeNull()
+            ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($exception->getContext())->toContain('No such file or directory');
+    });
+
+    it(
+        'keeps the StreamException as previous when the temp file cannot be renamed over the cache file',
+        function (): void {
+            $setup = makeCacheSetup($this->tmpDir);
+            mkdir($this->tmpDir, 0755, true);
+            mkdir($setup['path'], 0755, true); // rename() onto a directory fails
+
+            $exception = null;
+            try {
+                $setup['cache']->write(emptyPayload());
+            } catch (DiscoveryCacheException $e) {
+                $exception = $e;
+            }
+
+            expect($exception)->not->toBeNull()
+                ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($exception->getContext())->toContain('Is a directory');
+        },
+    );
+
+    it('raises no PHP error when the leftover temp file cannot be removed after a failed rename', function (): void {
+        $setup = makeCacheSetup($this->tmpDir);
+        mkdir($this->tmpDir, 0755, true);
+        $directory = $this->tmpDir;
+        // Lock the directory after the temp file exists: the rename and the cleanup unlink both fail
+        $cache = new class (new ProjectPaths($directory), new DiscoveryEnvironment()) extends DiscoveryCache
+        {
+            protected function writeTempFile(
+                string $tmp,
+                string $content,
+            ): int|false {
+                $written = parent::writeTempFile($tmp, $content);
+                chmod(dirname($tmp), 0555);
+
+                return $written;
+            }
+        };
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            if (
+                function_exists('posix_geteuid')
+                && posix_geteuid() === 0
+            ) {
+                $this->markTestSkipped('Directory permissions are not enforced for this user (e.g. root).');
+            }
+
+            try {
+                $cache->write(emptyPayload());
+            } catch (DiscoveryCacheException) {
+                // The failed rename is expected; only the PHP errors matter here.
+            }
+
+            expect($errors)->toBeEmpty();
+        } finally {
+            restore_error_handler();
+            chmod($directory, 0755);
+        }
+    });
+
+    it('keeps the StreamException as previous when the cache directory cannot be created', function (): void {
+        mkdir($this->tmpDir, 0755, true);
+        $blocker = $this->tmpDir . '/blocker';
+        file_put_contents($blocker, 'a regular file where a directory is needed');
+        $setup = makeCacheSetup($blocker . '/cache');
+
+        $exception = null;
+        try {
+            $setup['cache']->write(emptyPayload());
+        } catch (DiscoveryCacheException $e) {
+            $exception = $e;
+        }
+
+        expect($exception)->not->toBeNull()
+            ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($exception->getContext())->toContain('Not a directory');
+    });
+
+    it('throws DiscoveryCacheException when clear cannot remove the cache file', function (): void {
+        $setup = makeCacheSetup($this->tmpDir);
+        mkdir($setup['path'], 0755, true); // a directory where the file should be: unlink fails
+
+        $exception = null;
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            $setup['cache']->clear();
+        } catch (DiscoveryCacheException $e) {
+            $exception = $e;
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($exception)->not->toBeNull()
+            ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($exception->getContext())->toContain($setup['path'])
+            ->and($errors)->toBeEmpty();
     });
 
     it('names temp files with 16 random hex characters instead of a time-based uniqid()', function (): void {

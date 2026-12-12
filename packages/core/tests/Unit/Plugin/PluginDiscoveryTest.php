@@ -6,6 +6,7 @@ use Marko\Core\Attributes\After;
 use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
 use Marko\Core\Attributes\Subject;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Plugin\PluginDefinition;
@@ -998,3 +999,54 @@ it(
         PDTypeTarget::class,
     ],
 ]);
+
+it(
+    'stops plugin discovery on an unreadable source file but skips a dangling symlink without a PHP error',
+    function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko-plugin-test-' . bin2hex(random_bytes(8));
+        mkdir($tempDir . '/src', 0755, true);
+        createPluginClass(
+            path: $tempDir . '/src/ValidPlugin.php',
+            className: 'ValidPlugin',
+            namespace: 'Acme\Dangling',
+            targetClass: 'Acme\Dangling\Target',
+            beforeMethods: ['run' => 0],
+        );
+        symlink($tempDir . '/src/missing-target', $tempDir . '/src/.#ValidPlugin.php');
+        $manifest = new ModuleManifest(name: 'acme/dangling', version: '1.0.0', path: $tempDir);
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+        $locked = $tempDir . '/src/Locked.php';
+
+        try {
+            $definitions = (new PluginDiscovery())->discoverInModule($manifest);
+
+            expect($definitions)->toHaveCount(1)
+                ->and($definitions[0]->pluginClass)->toBe('Acme\\Dangling\\ValidPlugin')
+                ->and($errors)->toBeEmpty();
+
+            if (
+                !function_exists('posix_geteuid')
+                || posix_geteuid() !== 0
+            ) {
+                file_put_contents($locked, '<?php class Locked {}');
+                chmod($locked, 0000);
+
+                expect(fn (): array => (new PluginDiscovery())->discoverInModule($manifest))
+                    ->toThrow(ModuleException::class, $locked);
+            }
+        } finally {
+            restore_error_handler();
+
+            if (file_exists($locked)) {
+                chmod($locked, 0644);
+            }
+
+            cleanupPluginTestDirectory($tempDir);
+        }
+    },
+)->skip(PHP_OS_FAMILY === 'Windows', 'symlinks need privileges on Windows');

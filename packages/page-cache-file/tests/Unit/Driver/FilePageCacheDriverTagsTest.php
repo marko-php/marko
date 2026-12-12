@@ -211,3 +211,54 @@ it('does not instantiate a disallowed class when decoding a tampered legacy tag 
 
     expect($result)->toBeTrue();
 });
+
+it('raises no PHP error when purgeTag cannot remove a tag marker or its directory', function (): void {
+    $request = createTestRequest('GET', '/product/1');
+    $this->driver->store($request, new Response(body: 'product'), new CachePolicy(ttl: 3600, tags: ['product-1']));
+    $tagDir = ($this->tagDir)('product-1');
+    $errors = [];
+    chmod($tagDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->purgeTag('product-1');
+    } finally {
+        restore_error_handler();
+        chmod($tagDir, 0755);
+    }
+
+    expect($result)->toBeFalse()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');
+
+it('raises no PHP error when the legacy tag index cannot be read', function (): void {
+    $tagsDir = $this->tmpDir . '/tags';
+    mkdir($tagsDir, 0755, true);
+    $indexPath = $tagsDir . '/' . hash('xxh128', 'legacy') . '.tag';
+    file_put_contents($indexPath, serialize(['0123456789abcdef0123456789abcdef']));
+    $errors = [];
+    chmod($indexPath, 0000);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->purgeTag('legacy');
+    } finally {
+        restore_error_handler();
+        if (file_exists($indexPath)) {
+            chmod($indexPath, 0644);
+        }
+    }
+
+    expect($result)->toBeTrue()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

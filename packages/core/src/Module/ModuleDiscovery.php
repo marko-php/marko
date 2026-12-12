@@ -6,6 +6,8 @@ namespace Marko\Core\Module;
 
 use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Support\StreamContext;
+use StreamException;
 
 /**
  * Discovers Marko modules in configured directories.
@@ -125,6 +127,8 @@ readonly class ModuleDiscovery
      * A package is a Marko module if and only if its composer.json contains
      * extra.marko.module: true. This follows the Laravel/Symfony pattern
      * for package auto-discovery.
+     *
+     * @throws ModuleException If composer.json exists but cannot be read
      */
     private function isMarkoModule(
         string $path,
@@ -135,10 +139,27 @@ readonly class ModuleDiscovery
             return false;
         }
 
-        $contents = file_get_contents($composerPath);
+        try {
+            $contents = file_get_contents($composerPath, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $composerPath);
 
-        if ($contents === false) {
-            return false;
+            // A deploy can remove composer.json after the directory was listed.
+            if (!is_file($composerPath)) {
+                return false;
+            }
+
+            throw ModuleException::unreadablePath($composerPath, StreamContext::reason($e), $e);
+        }
+
+        // A read error after the file was opened returns a short string, not false.
+        $reason = StreamContext::lastReason();
+
+        if (
+            $contents === false
+            || $reason !== null
+        ) {
+            throw ModuleException::unreadablePath($composerPath, $reason ?? 'it could not be read');
         }
 
         $data = json_decode($contents, true);
@@ -224,14 +245,26 @@ readonly class ModuleDiscovery
 
     /**
      * @return array<string>
+     * @throws ModuleException If the directory exists but cannot be listed
      */
     private function scanDirectory(
         string $dir,
     ): array {
-        $items = scandir($dir);
+        try {
+            $items = scandir($dir, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $dir);
+
+            // A deploy can remove the directory after it was listed.
+            if (!is_dir($dir)) {
+                return [];
+            }
+
+            throw ModuleException::unreadablePath($dir, StreamContext::reason($e), $e);
+        }
 
         if ($items === false) {
-            return [];
+            throw ModuleException::unreadablePath($dir, StreamContext::lastReason() ?? 'it could not be read');
         }
 
         return array_filter($items, fn (string $item) => $item !== '.'

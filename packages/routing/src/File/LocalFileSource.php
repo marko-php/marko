@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Routing\File;
 
 use finfo;
+use Marko\Core\Support\StreamContext;
 use Marko\Routing\Exceptions\FileResponseException;
+use StreamException;
 
 /**
  * A file on the local disk.
@@ -74,10 +76,14 @@ readonly class LocalFileSource implements FileSourceInterface
         int $offset = 0,
         ?int $length = null,
     ): iterable {
-        $handle = @fopen($this->path, 'rb');
+        try {
+            $handle = fopen($this->path, 'rb', context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw FileResponseException::cannotOpen($this->path, StreamContext::reason($e), $e);
+        }
 
         if ($handle === false) {
-            throw FileResponseException::cannotOpen($this->path);
+            throw FileResponseException::cannotOpen($this->path, StreamContext::lastReason());
         }
 
         return $this->resourceChunkReader->read($handle, $offset, $length);

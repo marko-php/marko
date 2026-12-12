@@ -437,7 +437,7 @@ it(
             $this->fail('Expected FileCacheException');
         } catch (FileCacheException $e) {
             expect($e->getMessage())->toBe("Cache entry could not be written: $targetPath")
-                ->and($e->getContext())->toContain('rename(');
+                ->and($e->getContext())->toContain('Is a directory');
         } finally {
             // Cleanup the directory we created as the "target"
             rmdir($targetPath);
@@ -460,7 +460,7 @@ it('throws a CacheException instead of failing open when increment cannot open t
     } catch (FileCacheException $e) {
         expect($e)->toBeInstanceOf(CacheException::class)
             ->and($e->getMessage())->toBe("Cache entry could not be opened: $targetPath")
-            ->and($e->getContext())->toContain('fopen(');
+            ->and($e->getContext())->toContain('Failed to open stream');
     } finally {
         rmdir($targetPath);
     }
@@ -531,7 +531,7 @@ it('throws FileCacheException with the OS reason when the cache directory cannot
     } catch (FileCacheException $e) {
         expect($e)->toBeInstanceOf(CacheException::class)
             ->and($e->getMessage())->toBe("Cache directory could not be created: $blocker/cache")
-            ->and($e->getContext())->toContain('mkdir(): Not a directory');
+            ->and($e->getContext())->toContain('Not a directory');
     }
 });
 
@@ -990,4 +990,26 @@ it('delegates remember, pull and forever to CacheOperations (file driver)', func
         ['pull', $driver, 'a', 'default'],
         ['forever', $driver, 'b', 'value'],
     ]);
+});
+
+it('raises no PHP error when clear cannot remove a cache file', function (): void {
+    $this->driver->set('other', 'value');
+    $blocker = cacheEntryPath($this->cachePath, 'blocked');
+    mkdir($blocker);
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $cleared = $this->driver->clear();
+    } finally {
+        restore_error_handler();
+        rmdir($blocker);
+    }
+
+    expect($cleared)->toBeFalse()
+        ->and($errors)->toBeEmpty();
 });

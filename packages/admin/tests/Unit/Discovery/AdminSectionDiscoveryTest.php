@@ -10,6 +10,7 @@ use Marko\Admin\Discovery\AdminPermissionDefinition;
 use Marko\Admin\Discovery\AdminSectionDefinition;
 use Marko\Admin\Discovery\AdminSectionDiscovery;
 use Marko\Admin\Exceptions\AdminException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 
 // Helper function for recursive directory cleanup
@@ -710,3 +711,22 @@ class AdminSectionWithPermissions implements AdminSectionInterface
         return [];
     }
 }
+
+it('throws ModuleException when admin section discovery meets an unreadable source file', function (): void {
+    $tempDir = sys_get_temp_dir() . '/marko-admin-unreadable-test-' . bin2hex(random_bytes(8));
+    mkdir($tempDir . '/src', 0755, true);
+    $file = $tempDir . '/src/Locked.php';
+    file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\nclass Locked {}\n");
+    chmod($file, 0000);
+
+    try {
+        $manifest = new ModuleManifest(name: 'test/unreadable', version: '1.0.0', path: $tempDir);
+
+        expect(fn () => new AdminSectionDiscovery()->discoverInModule($manifest))
+            ->toThrow(ModuleException::class, $file);
+    } finally {
+        chmod($file, 0644);
+        cleanupAdminTestDirectory($tempDir);
+    }
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

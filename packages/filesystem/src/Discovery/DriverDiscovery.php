@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Filesystem\Discovery;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Filesystem\Attributes\FilesystemDriver;
 use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
@@ -25,7 +26,7 @@ readonly class DriverDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<string, class-string<FilesystemDriverFactoryInterface>>
-     * @throws FilesystemException
+     * @throws FilesystemException|ModuleException
      */
     public function discover(
         array $modules,
@@ -47,7 +48,7 @@ readonly class DriverDiscovery
 
     /**
      * @return array<string, class-string<FilesystemDriverFactoryInterface>>
-     * @throws FilesystemException
+     * @throws FilesystemException|ModuleException
      */
     private function discoverInDirectory(
         string $directory,

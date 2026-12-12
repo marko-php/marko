@@ -15,6 +15,7 @@ use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Support\StreamContext;
 use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
@@ -126,7 +127,7 @@ readonly class FileCacheDriver implements CacheInterface
         $success = true;
 
         foreach (array_merge($cacheFiles, $tmpFiles) as $file) {
-            if (!unlink($file)) {
+            if (!unlink($file, StreamContext::silent())) {
                 $success = false;
             }
         }

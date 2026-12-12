@@ -11,6 +11,7 @@ use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
 use Marko\CodeIndexer\ValueObject\PreferenceEntry;
 use Marko\CodeIndexer\ValueObject\RouteEntry;
+use Marko\Core\Support\StreamContext;
 use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -311,8 +312,18 @@ class AttributeParser
     private function parse(
         string $file,
     ): ?array {
+        $code = file_get_contents($file, context: StreamContext::silent());
+
+        if ($code === false) {
+            $this->diagnostics[] = [
+                'file' => $file,
+                'error' => StreamContext::lastReason() ?? 'the file could not be read',
+            ];
+
+            return null;
+        }
+
         try {
-            $code = file_get_contents($file);
             $ast = $this->parser->parse($code);
             if ($ast === null) {
                 return null;

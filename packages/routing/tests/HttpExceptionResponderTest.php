@@ -11,6 +11,7 @@ use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\HttpExceptionResponder;
 use Marko\Routing\Discovery\HttpExceptionResponderCacheContributor;
@@ -405,3 +406,21 @@ describe('responders through Router::handle()', function (): void {
         expect($router->handle(responderRequest())->statusCode())->toBe(418);
     });
 });
+
+it(
+    'throws ModuleException when http exception responder discovery meets an unreadable source file',
+    function (): void {
+        $module = responderTestModule('acme/unreadable', ['Locked.php' => "<?php\n\nclass Locked {}\n"]);
+        $file = $module->path . '/src/Locked.php';
+        chmod($file, 0000);
+
+        try {
+            expect(fn () => new HttpExceptionResponderDiscovery()->discoverInModule($module))
+                ->toThrow(ModuleException::class, $file);
+        } finally {
+            chmod($file, 0644);
+            removeResponderTestModule($module);
+        }
+    },
+)->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

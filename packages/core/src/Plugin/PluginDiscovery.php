@@ -9,6 +9,7 @@ use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
 use Marko\Core\Attributes\Subject;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
@@ -29,7 +30,7 @@ class PluginDiscovery
      * fully parsed PluginDefinition instances ready for registration.
      *
      * @return array<PluginDefinition>
-     * @throws PluginException|ReflectionException
+     * @throws ModuleException|PluginException|ReflectionException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -48,11 +49,7 @@ class PluginDiscovery
 
             // Cheap pre-filter: skip files that obviously don't declare a plugin
             // before paying for class extraction, autoload, and reflection.
-            $contents = file_get_contents($filepath);
-            if (
-                $contents === false
-                || !str_contains($contents, '#[Plugin')
-            ) {
+            if (!str_contains($parser->readSource($filepath), '#[Plugin')) {
                 continue;
             }
 

@@ -6,6 +6,7 @@ use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\ScheduledTask;
@@ -141,3 +142,47 @@ it('binds TaskMutexInterface to FileTaskMutex under storage/framework in module.
     expect($mutex)->toBeInstanceOf(FileTaskMutex::class)
         ->and(is_file($this->basePath . '/storage/framework/' . $this->task->mutexName()))->toBeTrue();
 });
+
+it(
+    'throws SchedulerException with the StreamException as previous when the mutex directory cannot be created',
+    function (): void {
+        mkdir($this->basePath, 0755, true);
+        file_put_contents($this->basePath . '/blocker', 'x');
+        $mutex = new FileTaskMutex($this->basePath . '/blocker/mutex', $this->clock);
+
+        try {
+            $mutex->acquire($this->task->mutexName(), 60);
+            $this->fail('Expected SchedulerException');
+        } catch (SchedulerException $exception) {
+            expect($exception->getMessage())->toContain('could not be created')
+                ->and($exception->getContext())->toContain('Not a directory')
+                ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class);
+        }
+    },
+);
+
+it(
+    'throws SchedulerException naming the reason with the StreamException as previous and no PHP error when the mutex file cannot be opened',
+    function (): void {
+        mkdir($this->directory . '/' . $this->task->mutexName(), 0755, true);
+        $mutex = new FileTaskMutex($this->directory, $this->clock);
+        $errors = [];
+        set_error_handler(function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+
+            return true;
+        });
+
+        try {
+            $mutex->acquire($this->task->mutexName(), 60);
+            $this->fail('Expected SchedulerException');
+        } catch (SchedulerException $exception) {
+            expect($exception->getMessage())->toContain('could not be opened')
+                ->and($exception->getContext())->toContain('directory')
+                ->and($exception->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($errors)->toBeEmpty();
+        } finally {
+            restore_error_handler();
+        }
+    },
+);

@@ -45,3 +45,21 @@ it('creates exception for a stream, naming it and the reason', function () {
         ->and($exception->getContext())->toBe('Stream: php://stderr, Reason: Broken pipe')
         ->and($exception->getSuggestion())->toContain('open');
 });
+
+it('passes the previous exception through LogWriteException forStream', function () {
+    $previous = new RuntimeException('Broken pipe');
+
+    $exception = LogWriteException::forStream('php://stderr', 'Broken pipe', $previous);
+
+    expect($exception->getPrevious())->toBe($previous);
+});
+
+it('passes the reason and previous exception through LogWriteException directoryNotWritable', function () {
+    $previous = new RuntimeException('Not a directory');
+
+    $exception = LogWriteException::directoryNotWritable('/var/log', 'Not a directory', $previous);
+
+    expect($exception->getPrevious())->toBe($previous)
+        ->and($exception->getContext())->toBe('Directory: /var/log, Reason: Not a directory')
+        ->and(LogWriteException::directoryNotWritable('/var/log')->getContext())->toBe('Directory: /var/log');
+});

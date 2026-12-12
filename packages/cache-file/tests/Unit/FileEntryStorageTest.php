@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
 use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Path\ProjectPaths;
@@ -263,4 +264,128 @@ it('returns the committed value when a read waits for a rewrite to finish', func
     $result = fileEntryStorageTestFinish($reader);
 
     expect($result['output'])->toBe('HIT:6', $result['errors']);
+});
+
+it('keeps the StreamException as previous when an entry cannot be written', function (): void {
+    $dir = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    mkdir($dir, 0755, true);
+    chmod($dir, 0555);
+    $storage = fileEntryStorageTestStorage($dir);
+
+    try {
+        $storage->write('key', ['value' => 1, 'expires_at' => null, 'created_at' => 1]);
+        $thrown = null;
+    } catch (FileCacheException $e) {
+        $thrown = $e;
+    } finally {
+        chmod($dir, 0755);
+        fileEntryStorageTestRemove($dir);
+    }
+
+    expect($thrown)->toBeInstanceOf(FileCacheException::class)
+        ->and($thrown->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($thrown->getContext())->toContain('Permission denied');
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');
+
+it('keeps the StreamException as previous when the temp file cannot be renamed into place', function (): void {
+    $dir = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    mkdir($dir, 0755, true);
+    $storage = fileEntryStorageTestStorage($dir);
+    mkdir($storage->path('key'));
+    $thrown = null;
+
+    try {
+        $storage->write('key', ['value' => 1, 'expires_at' => null, 'created_at' => 1]);
+    } catch (FileCacheException $e) {
+        $thrown = $e;
+    } finally {
+        rmdir($storage->path('key'));
+        fileEntryStorageTestRemove($dir);
+    }
+
+    expect($thrown)->toBeInstanceOf(FileCacheException::class)
+        ->and($thrown->getPrevious())->toBeInstanceOf(StreamException::class);
+});
+
+it('keeps the StreamException as previous when the cache directory cannot be created', function (): void {
+    $base = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    file_put_contents($base, 'not a directory');
+    $storage = fileEntryStorageTestStorage($base . '/cache');
+    $thrown = null;
+
+    try {
+        $storage->write('key', ['value' => 1, 'expires_at' => null, 'created_at' => 1]);
+    } catch (FileCacheException $e) {
+        $thrown = $e;
+    } finally {
+        unlink($base);
+    }
+
+    expect($thrown)->toBeInstanceOf(FileCacheException::class)
+        ->and($thrown->getPrevious())->toBeInstanceOf(StreamException::class);
+});
+
+it('keeps the StreamException as previous when a locked entry cannot be opened', function (): void {
+    $dir = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    mkdir($dir, 0755, true);
+    $storage = fileEntryStorageTestStorage($dir);
+    mkdir($storage->path('key'));
+    $thrown = null;
+
+    try {
+        $storage->mutateLocked('key', fn (?array $data): array => [null, true]);
+    } catch (FileCacheException $e) {
+        $thrown = $e;
+    } finally {
+        rmdir($storage->path('key'));
+        fileEntryStorageTestRemove($dir);
+    }
+
+    expect($thrown)->toBeInstanceOf(FileCacheException::class)
+        ->and($thrown->getPrevious())->toBeInstanceOf(StreamException::class);
+});
+
+it('raises no PHP error when delete cannot remove an entry', function (): void {
+    $dir = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    mkdir($dir, 0755, true);
+    $storage = fileEntryStorageTestStorage($dir);
+    mkdir($storage->path('key'));
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $deleted = $storage->delete('key');
+    } finally {
+        restore_error_handler();
+        rmdir($storage->path('key'));
+        fileEntryStorageTestRemove($dir);
+    }
+
+    expect($deleted)->toBeFalse()
+        ->and($errors)->toBeEmpty();
+});
+
+it('treats an entry another process already removed as deleted', function (): void {
+    $dir = sys_get_temp_dir() . '/marko-cache-file-' . uniqid('', true);
+    mkdir($dir, 0755, true);
+    $storage = fileEntryStorageTestStorage($dir);
+    $storage->write('key', ['value' => 1, 'expires_at' => null, 'created_at' => 1]);
+    $path = $storage->path('key');
+
+    try {
+        $result = $storage->mutateLocked('key', function (?array $data) use ($path): array {
+            unlink($path);
+
+            return [false, 'result'];
+        });
+    } finally {
+        fileEntryStorageTestRemove($dir);
+    }
+
+    expect($result)->toBe('result');
 });

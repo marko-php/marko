@@ -742,3 +742,65 @@ it('declares a Marko module only when composer data sets extra.marko.module to t
         ->and(ModuleDiscovery::declaresMarkoModule(['extra' => ['marko' => []]]))->toBeFalse()
         ->and(ModuleDiscovery::declaresMarkoModule(['name' => 'aws/aws-sdk-php']))->toBeFalse();
 });
+
+it('throws ModuleException when a module\'s composer.json exists but cannot be read', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-unreadable-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/blog', 0755, true);
+    $composerPath = $appDir . '/blog/composer.json';
+    file_put_contents($composerPath, '{"name": "app/blog", "extra": {"marko": {"module": true}}}');
+    chmod($composerPath, 0000);
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+        $caught = null;
+    } catch (ModuleException $e) {
+        $caught = $e;
+    } finally {
+        restore_error_handler();
+        chmod($composerPath, 0644);
+        cleanupDirectory($appDir);
+    }
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain('composer.json')
+        ->and($caught->getContext())->toContain('Permission denied')
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');
+
+it('throws ModuleException without raising a PHP error when a modules directory cannot be listed', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-unlistable-' . bin2hex(random_bytes(8));
+    mkdir($appDir, 0755, true);
+    chmod($appDir, 0000);
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+        $caught = null;
+    } catch (ModuleException $e) {
+        $caught = $e;
+    } finally {
+        restore_error_handler();
+        chmod($appDir, 0755);
+        rmdir($appDir);
+    }
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain($appDir)
+        ->and($caught->getContext())->toContain('Permission denied')
+        ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can list any directory');
