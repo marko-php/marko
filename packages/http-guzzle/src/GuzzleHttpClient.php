@@ -389,6 +389,16 @@ class GuzzleHttpClient implements HttpClientInterface
             return array_replace($curl, $pinned);
         }
 
+        $name = strtolower(preg_replace('/\.\z/', '', $host));
+
+        if (
+            preg_match('/^[a-z0-9_-]+(\.[a-z0-9_-]+)*+\z/', $name) !== 1
+            || preg_match('/(^|\.)-/', $name) === 1
+            || preg_match('/(^|\.)(0x[0-9a-f]*|[0-9]+)\z/', $name) === 1
+        ) {
+            throw InvalidRequestOptionException::unpinnableHost($host);
+        }
+
         $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
         $target = str_contains($address, ':') ? "[$address]" : $address;
         $pinned[CURLOPT_RESOLVE] = ["$host:$port:$target"];
