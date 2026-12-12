@@ -34,6 +34,27 @@ class AuthException extends Exception
         );
     }
 
+    public static function noCurrentRequest(
+        string $guard,
+    ): self {
+        return new self(
+            message: "Guard '$guard' has no signed-in user: no HTTP request is being handled",
+            context: 'A guard knows its user only while an HTTP request is handled, and this code runs in a command, a queue job or boot code',
+            suggestion: 'Pass the user\'s id to the job or command and load the user from it, or ask check() first in code that runs both inside and outside a request',
+        );
+    }
+
+    public static function middlewareNotRun(
+        string $guard,
+        string $middleware,
+    ): self {
+        return new self(
+            message: "Guard '$guard' cannot know the user: $middleware is not running for this request",
+            context: "The guard was asked too early (a global middleware ordered before $middleware), too late (after it finished), on a route that excludes it with #[WithoutMiddleware], or on a 404 or 405 page, where only global middleware marked #[RunsOnUnmatched] runs",
+            suggestion: "Do not ask the guard on a 404 or 405 page. Otherwise order the module after the one that registers $middleware (sequence in module.php), or remove #[WithoutMiddleware] from the route",
+        );
+    }
+
     public static function rememberMeUnavailable(
         string $guard,
     ): self {

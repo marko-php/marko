@@ -18,6 +18,7 @@ use Marko\Routing\Discovery\HttpExceptionResponderDiscovery;
 use Marko\Routing\Exceptions\HttpExceptionResponderException;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\HttpExceptionResponderRegistry;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -79,6 +80,12 @@ readonly class RoutingBootstrapper
             new HttpExceptionResponderRegistry($this->container, $this->loadResponders()),
         );
 
+        // Register the ActiveRequest here and not in module.php: this bootstrapper
+        // also runs in an app that does not load the routing module, and the Router
+        // and the guards must share one object.
+        $activeRequest = $this->container->get(ActiveRequest::class);
+        $this->container->instance(ActiveRequest::class, $activeRequest);
+
         // Create and register Router. The renderer is resolved through the
         // container so an app-level #[Preference] on ExceptionRenderer applies.
         $router = new Router(
@@ -86,6 +93,7 @@ readonly class RoutingBootstrapper
             $this->container,
             $globalMiddleware,
             $this->container->get(ExceptionRenderer::class),
+            $activeRequest,
         );
         $this->container->instance(Router::class, $router);
 
