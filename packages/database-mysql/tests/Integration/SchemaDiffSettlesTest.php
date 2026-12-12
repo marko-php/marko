@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Integration;
 
+use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Diff\DiffCalculator;
@@ -24,7 +25,7 @@ use Marko\Database\Schema\Table as SchemaTable;
 /*
  * Schema diffs that must settle against a real MySQL server: typed defaults right after creation, and uniqueness
  * added to or removed from an existing column. Entities go through EntityMetadataFactory and SchemaBuilder, as
- * db:migrate builds them. The tests create and drop the settle_* tables.
+ * db:migrate builds them. The tests create and drop the settle_* tables and passkey_credentials.
  *
  * Settings come from tests/Fixtures/IntegrationDatabase. With MARKO_INTEGRATION_REQUIRED set (CI), a missing host
  * fails instead of skipping. Part of the integration-services group.
@@ -59,6 +60,8 @@ beforeEach(function (): void {
             'settle_documents',
             'settle_users',
             'settle_pivots',
+            'settle_memberships',
+            'passkey_credentials',
         ];
 
         foreach ($tables as $table) {
@@ -149,6 +152,15 @@ afterEach(function (): void {
 });
 
 describe('MySQL schema diffs that settle', function (): void {
+    it('creates the passkey_credentials table and then diffs empty', function (): void {
+        $entityTable = mysqlSettleSchema(new PasskeyCredential());
+
+        ($this->create)($entityTable);
+
+        expect($this->introspector->tableExists('passkey_credentials'))->toBeTrue()
+            ->and(($this->diffAgainst)($entityTable)->isEmpty())->toBeTrue();
+    });
+
     it('diffs integer, boolean, decimal, varchar and timestamp defaults as empty after creation', function (): void {
         $entityTable = mysqlSettleSchema(new #[Table('settle_defaults')] class () extends Entity
         {
@@ -337,6 +349,28 @@ describe('MySQL schema diffs that settle', function (): void {
                 ->toContain(IdentifierName::derive($this->longBody, suffix: '_index'));
         },
     );
+
+    it('creates a table with two primary key columns', function (): void {
+        $memberships = mysqlSettleSchema(new #[Table('settle_memberships')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $groupId;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $memberId;
+        });
+
+        ($this->create)($memberships);
+        $this->connection->execute('INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1), (1, 2)');
+
+        expect($this->introspector->getPrimaryKey('settle_memberships'))->toBe(['group_id', 'member_id'])
+            ->and(($this->diffAgainst)($memberships)->isEmpty())->toBeTrue()
+            ->and(fn () => $this->connection->execute(
+                'INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1)',
+            ))->toThrow(UniqueConstraintViolationException::class);
+    });
 });
 
 describe('MySQL primary key columns added to existing tables', function (): void {

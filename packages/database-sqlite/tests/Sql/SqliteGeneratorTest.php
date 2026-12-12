@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Marko\Database\Attributes\Column as ColumnAttribute;
+use Marko\Database\Attributes\Table as TableAttribute;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Diff\SchemaDiff;
 use Marko\Database\Diff\TableDiff;
+use Marko\Database\Entity\Entity;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Schema\Column;
 use Marko\Database\Schema\Expression;
@@ -14,6 +17,7 @@ use Marko\Database\Schema\IndexType;
 use Marko\Database\Schema\Literal;
 use Marko\Database\Schema\Table;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
+use Marko\Database\Sqlite\Tests\Fixtures\SqliteMigrations;
 
 function sqliteGenerator(
     string $timezone = 'UTC',
@@ -571,5 +575,36 @@ describe('SqliteGenerator', function (): void {
             'CREATE UNIQUE INDEX "posts_code_unique" ON "posts" ("code")',
             'CREATE INDEX "idx_old" ON "posts" ("legacy")',
         ])->and($schema())->toBe($original);
+    });
+});
+
+describe('SqliteGenerator JSON columns', function (): void {
+    it('creates a JSON column declared with an array initial value', function (): void {
+        $entity = new #[TableAttribute('documents')]
+        class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(primaryKey: true, autoIncrement: true)]
+            public int $id;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(type: 'json')]
+            public array $metadata = [];
+        };
+
+        $sql = sqliteGenerator()->generateCreateTable(SqliteMigrations::schema($entity));
+
+        expect($sql)->toContain('"metadata" JSON NOT NULL')
+            ->and($sql)->not->toContain('DEFAULT');
+    });
+
+    it('throws for a default of an unsupported type and names the column', function (): void {
+        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $generator = sqliteGenerator();
+
+        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+            ->toThrow(MigrationException::class, 'posts.metadata')
+            ->and(fn () => $generator->generateAddColumn('posts', $column))
+            ->toThrow(MigrationException::class, 'posts.metadata');
     });
 });
