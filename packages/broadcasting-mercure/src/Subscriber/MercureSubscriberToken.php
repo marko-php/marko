@@ -13,6 +13,8 @@ use Marko\Broadcasting\Exceptions\ChannelAuthorizationException;
 use Marko\Broadcasting\Mercure\Exceptions\MercureException;
 use Marko\Broadcasting\Mercure\Jwt\MercureJwt;
 use Marko\Broadcasting\Mercure\MercureConfig;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\CookieException;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Response;
@@ -42,7 +44,7 @@ readonly class MercureSubscriberToken
      * Build a subscriber JWT whose `mercure.subscribe` claim lists the authorized private topics.
      *
      * @param list<string|Channel> $channels Plain strings are public channels
-     * @throws BroadcastException|ChannelAuthorizationException|MercureException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
+     * @throws BroadcastException|ChannelAuthorizationException|InvalidDurationException|MercureException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function for(
         array $channels,
@@ -67,7 +69,9 @@ readonly class MercureSubscriberToken
 
         $claims = [
             'mercure' => ['subscribe' => $topics],
-            'exp' => $this->clock->now()->getTimestamp() + $this->mercureConfig->subscriberJwtTtl,
+            'exp' => $this->clock->now()->getTimestamp() + Durations::toSeconds(
+                $this->mercureConfig->subscriberJwtTtl,
+            ),
         ];
 
         try {
@@ -83,7 +87,7 @@ readonly class MercureSubscriberToken
      * The hub must be served from the same site (or a subdomain covered by cookie_domain).
      *
      * @param list<string|Channel> $channels
-     * @throws BroadcastException|ChannelAuthorizationException|MercureException|CookieException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
+     * @throws BroadcastException|ChannelAuthorizationException|InvalidDurationException|MercureException|CookieException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     #[NoDiscard]
     public function withAuthorizationCookie(
@@ -96,7 +100,9 @@ readonly class MercureSubscriberToken
         return $response->withCookie(new Cookie(
             name: self::COOKIE_NAME,
             value: $this->for($channels, $user),
-            expires: $this->clock->now()->getTimestamp() + $this->mercureConfig->subscriberJwtTtl,
+            expires: $this->clock->now()->getTimestamp() + Durations::toSeconds(
+                $this->mercureConfig->subscriberJwtTtl,
+            ),
             path: $path,
             domain: $this->mercureConfig->cookieDomain !== '' ? $this->mercureConfig->cookieDomain : null,
             secure: $this->mercureConfig->cookieSecure,

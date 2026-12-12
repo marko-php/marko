@@ -7,6 +7,7 @@ use Marko\Broadcasting\Pusher\Driver\PusherBroadcaster;
 use Marko\Broadcasting\Pusher\PusherConfig;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Time\Durations;
 
 return [
     'bindings' => [
@@ -22,7 +23,10 @@ return [
                 host: $config->getString(key: 'broadcasting-pusher.host'),
                 port: $config->getInt(key: 'broadcasting-pusher.port'),
                 scheme: $config->getString(key: 'broadcasting-pusher.scheme'),
-                timeout: $config->getInt(key: 'broadcasting-pusher.timeout'),
+                timeout: Durations::ofSeconds(
+                    $config->getInt(key: 'broadcasting-pusher.timeout'),
+                    'broadcasting-pusher.timeout',
+                ),
             );
         },
     ],

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Broadcasting\Amphp\Exceptions;
 
 use Marko\Broadcasting\Exceptions\BroadcastException;
+use Marko\Core\Time\Durations;
 use Throwable;
+use Time\Duration;
 
 class AmphpBroadcastException extends BroadcastException
 {
@@ -28,11 +30,13 @@ class AmphpBroadcastException extends BroadcastException
     }
 
     public static function invalidIdleTimeout(
-        int $seconds,
+        Duration $idleTimeout,
     ): self {
+        $described = Durations::describe($idleTimeout);
+
         return new self(
-            message: "Invalid idle timeout of $seconds seconds.",
-            context: "'broadcasting-amphp.idle_timeout' is $seconds, but connections that send no request must be closed after at least 1 second; an unlimited idle timeout lets clients hold sockets forever",
+            message: "Invalid idle timeout of $described.",
+            context: "'broadcasting-amphp.idle_timeout' is $described, but connections that send no request must be closed after at least 1 second; an unlimited idle timeout lets clients hold sockets forever",
             suggestion: 'Set BROADCASTING_AMPHP_IDLE_TIMEOUT to a whole number of seconds of 1 or more (default 10).',
         );
     }

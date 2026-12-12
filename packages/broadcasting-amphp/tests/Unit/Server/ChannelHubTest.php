@@ -19,6 +19,7 @@ use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 function channelHub(
     InMemoryPubSub $pubSub,
@@ -29,7 +30,7 @@ function channelHub(
 
     return new ChannelHub(
         subscriber: $pubSub,
-        replayBuffer: new ReplayBuffer(size: 100, ttl: 300, clock: $clock),
+        replayBuffer: new ReplayBuffer(size: 100, ttl: Duration::fromSeconds(300), clock: $clock),
         amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: 'b.'),
         logger: $logger ?? new FakeLogger(),
         clock: $clock,

@@ -18,7 +18,7 @@ require_once __DIR__ . '/../helpers.php';
 
 class FileDriverMiddlewareController
 {
-    #[Cacheable(ttl: 600)]
+    #[Cacheable(ttlSeconds: 600)]
     public function page(): void {}
 }
 

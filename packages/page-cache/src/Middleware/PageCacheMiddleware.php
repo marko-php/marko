@@ -6,6 +6,8 @@ namespace Marko\PageCache\Middleware;
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\PageCache\CacheabilityChecker;
 use Marko\PageCache\CachePolicy;
 use Marko\PageCache\Contracts\CacheTagProviderInterface;
@@ -30,7 +32,7 @@ readonly class PageCacheMiddleware implements MiddlewareInterface
      * @param callable(Request): Response $next The next middleware or handler in the pipeline
      * @return Response The HTTP response
      *
-     * @throws ConfigNotFoundException|PageCacheException
+     * @throws ConfigNotFoundException|InvalidDurationException|PageCacheException
      */
     public function handle(
         Request $request,
@@ -86,7 +88,11 @@ readonly class PageCacheMiddleware implements MiddlewareInterface
         return $this->pageCache->store(
             $request,
             $response,
-            new CachePolicy(ttl: $cacheable->ttl, tags: $finalTags, queryParams: $cacheable->query),
+            new CachePolicy(
+                ttl: Durations::ofSeconds($cacheable->ttlSeconds, '#[Cacheable] ttlSeconds'),
+                tags: $finalTags,
+                queryParams: $cacheable->query,
+            ),
         );
     }
 }

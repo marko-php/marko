@@ -17,6 +17,7 @@ use Marko\Routing\MatchedRoute;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteMatcherInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 // ─── Fake PageCacheInterface ──────────────────────────────────────────────────
 
@@ -75,21 +76,24 @@ class FakePageCache implements PageCacheInterface
 
 class MiddlewareCacheableController
 {
-    #[Cacheable(ttl: 3600, tags: ['products'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function index(): void {}
 
     public function show(): void {}
 
-    #[Cacheable(ttl: 600, query: ['page', 'sort'])]
+    #[Cacheable(ttlSeconds: 0)]
+    public function noTtl(): void {}
+
+    #[Cacheable(ttlSeconds: 600, query: ['page', 'sort'])]
     public function indexWithQuery(): void {}
 
-    #[Cacheable(ttl: 3600, tags: ['static-a', 'static-b'], provider: FakeCacheTagProvider::class)]
+    #[Cacheable(ttlSeconds: 3600, tags: ['static-a', 'static-b'], provider: FakeCacheTagProvider::class)]
     public function indexWithProvider(): void {}
 
-    #[Cacheable(ttl: 3600, tags: ['static-a'], provider: FakeCacheTagProvider::class)]
+    #[Cacheable(ttlSeconds: 3600, tags: ['static-a'], provider: FakeCacheTagProvider::class)]
     public function indexWithProviderOverlap(): void {}
 
-    #[Cacheable(ttl: 3600, tags: ['static-a'], provider: NotACacheTagProvider::class)]
+    #[Cacheable(ttlSeconds: 3600, tags: ['static-a'], provider: NotACacheTagProvider::class)]
     public function indexWithInvalidProvider(): void {}
 }
 
@@ -453,7 +457,7 @@ it('does not store responses that are not cacheable', function (): void {
         ->and($result)->toBe($errorResponse);
 });
 
-it('builds a CachePolicy from the Cacheable attribute ttl and tags before storing', function (): void {
+it('builds the cache policy with the attribute\'s ttlSeconds as a Duration', function (): void {
     $checker = makeMiddlewareChecker(makeMatcherForController('index'));
     $cache = new FakePageCache();
     $cache->lookupResult = null;
@@ -467,8 +471,21 @@ it('builds a CachePolicy from the Cacheable attribute ttl and tags before storin
     $middleware->handle($request, $next);
 
     expect($cache->storedPolicy)->toBeInstanceOf(CachePolicy::class)
-        ->and($cache->storedPolicy->ttl)->toBe(3600)
+        ->and($cache->storedPolicy->ttl)->toEqual(Duration::fromSeconds(3600))
         ->and($cache->storedPolicy->tags)->toBe(['products']);
+});
+
+it('builds a policy with a zero Duration when ttlSeconds is 0', function (): void {
+    $checker = makeMiddlewareChecker(makeMatcherForController('noTtl'));
+    $cache = new FakePageCache();
+    $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
+
+    $middleware->handle(
+        makeMiddlewareRequest('GET', '/products'),
+        fn (Request $r): Response => makeMiddlewareResponse(statusCode: 200),
+    );
+
+    expect($cache->storedPolicy->ttl)->toEqual(Duration::fromSeconds(0));
 });
 
 it(

@@ -10,6 +10,7 @@ use Marko\Scheduler\Mutex\DistributedLockResolver;
 use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Mutex\LockTaskServerClaim;
 use Marko\Scheduler\Schedule;
+use Marko\Scheduler\ScheduledTask;
 use Marko\Scheduler\ScheduleRunner;
 use Marko\Scheduler\Tests\Fixtures\RecordingBackgroundCommandLauncher;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
@@ -203,4 +204,19 @@ it('does not touch the lock store when no task uses onOneServer', function (): v
     $result = $runner->run(new DateTimeImmutable('2026-10-05 12:00:00'), $this->output);
 
     expect($result->executed)->toBe(1);
+});
+
+it('claims a task for one server for an hour', function (): void {
+    $task = new ScheduledTask(fn (): null => null)->everyMinute()->description('Send digest')->onOneServer();
+    $claim = new LockTaskServerClaim(SchedulerFactory::lockResolver($this->store, $this->clock));
+    $dueAt = new DateTimeImmutable('2026-10-05 12:00:00');
+    $claim->claim($task, $dueAt);
+
+    $this->clock->travel('+59 minutes');
+    $beforeHour = $claim->claim($task, $dueAt);
+    $this->clock->travel('+2 minutes');
+    $afterHour = $claim->claim($task, $dueAt);
+
+    expect($beforeHour)->toBeFalse()
+        ->and($afterHour)->toBeTrue();
 });

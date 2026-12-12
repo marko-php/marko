@@ -16,12 +16,14 @@ use Marko\Http\RequestOptions;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\Http\RecordedRequest;
+use Time\Duration;
 
 const PUSHER_TEST_EVENTS_URL = 'http://soketi.test:6001/apps/3/events';
 
 function pusherBroadcaster(
     FakeHttpClient $httpClient,
     ?FakeClock $clock = null,
+    ?Duration $timeout = null,
 ): PusherBroadcaster {
     $pusherConfig = new PusherConfig(
         appId: '3',
@@ -30,6 +32,7 @@ function pusherBroadcaster(
         host: 'soketi.test',
         port: 6001,
         scheme: 'http',
+        timeout: $timeout,
     );
 
     return new PusherBroadcaster(
@@ -105,12 +108,26 @@ describe('PusherBroadcaster', function (): void {
             ->and($httpClient)->toHaveSentRequest(fn (RecordedRequest $request): bool => $request->method === 'POST'
                 && strtok($request->url, '?') === PUSHER_TEST_EVENTS_URL
                 && $request->header('Content-Type') === 'application/json'
-                && $request->options['timeout'] === 5)
+                && $request->options['timeout'] === 5.0)
             ->and(pusherRequestBody($httpClient))->toBe([
                 'name' => 'seat.sold',
                 'channels' => ['shows.42'],
                 'data' => '{"seat":"A1"}',
             ]);
+    });
+
+    it('sends the Pusher request with the timeout in seconds', function (): void {
+        $httpClient = pusherApi();
+
+        pusherBroadcaster($httpClient, timeout: Duration::fromMilliseconds(7500))->broadcast(
+            'shows.42',
+            'seat.sold',
+            [],
+        );
+
+        expect($httpClient)->toHaveSentRequest(
+            fn (RecordedRequest $request): bool => $request->options['timeout'] === 7.5,
+        );
     });
 
     it('signs the request with auth query parameters', function (): void {

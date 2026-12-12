@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Scheduler\Mutex;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Scheduler\Exceptions\SchedulerException;
+use Time\Duration;
 
 /**
  * Prevents a scheduled task from running while a previous run is still in progress.
@@ -20,14 +22,14 @@ interface TaskMutexInterface
     /**
      * Try to take the named mutex without blocking.
      *
-     * A mutex held for longer than $expiresAfterSeconds is considered stale and is reclaimed.
+     * A mutex held for longer than $expiresAfter is considered stale and is reclaimed.
      *
      * @return bool True when the mutex was acquired, false when another run holds it
-     * @throws SchedulerException When the mutex cannot be stored
+     * @throws SchedulerException|InvalidDurationException When the mutex cannot be stored, or the Duration is negative
      */
     public function acquire(
         string $name,
-        int $expiresAfterSeconds,
+        Duration $expiresAfter,
     ): bool;
 
     /**

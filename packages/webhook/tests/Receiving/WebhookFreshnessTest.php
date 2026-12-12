@@ -230,13 +230,13 @@ describe('WebhookReceiver freshness window', function (): void {
             ->toThrow(InvalidSignatureException::class);
     });
 
-    it('reports the age from the clock in the stale timestamp message', function (): void {
+    it('names the tolerance in seconds in the stale timestamp error', function (): void {
         $secret = 'my-signing-secret';
         $body = '{"event":"order.created"}';
         $receiver = makeReceiverWithTolerance(300);
         $request = makeFreshRequest($secret, $body, freshnessNow() - 400);
 
         expect(fn () => $receiver->receive($request, $secret))
-            ->toThrow(InvalidSignatureException::class, 'age: 400s, tolerance: 300s');
+            ->toThrow(InvalidSignatureException::class, 'age: 400s, tolerance: 300 seconds');
     });
 });

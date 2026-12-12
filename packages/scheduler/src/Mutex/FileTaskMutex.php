@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Scheduler\Mutex;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\StreamContext;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Psr\Clock\ClockInterface;
 use StreamException;
+use Time\Duration;
 
 /**
  * Local file mutex for scheduled tasks.
@@ -30,11 +33,11 @@ class FileTaskMutex implements TaskMutexInterface
     ) {}
 
     /**
-     * @throws SchedulerException
+     * @throws SchedulerException|InvalidDurationException
      */
     public function acquire(
         string $name,
-        int $expiresAfterSeconds,
+        Duration $expiresAfter,
     ): bool {
         if (isset($this->handles[$name])) {
             return false;
@@ -57,7 +60,7 @@ class FileTaskMutex implements TaskMutexInterface
 
                 ftruncate($handle, 0);
                 rewind($handle);
-                fwrite($handle, (string) ($this->now() + $expiresAfterSeconds));
+                fwrite($handle, (string) ($this->now() + Durations::toSeconds($expiresAfter)));
                 fflush($handle);
                 $this->handles[$name] = $handle;
 

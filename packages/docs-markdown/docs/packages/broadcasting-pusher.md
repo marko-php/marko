@@ -251,7 +251,21 @@ public function authorize(Request $request): Response;
 
 ### PusherConfig
 
-Readonly value object built from `config/broadcasting-pusher.php` by the module binding; `apiHost()` and `baseUrl()` derive the API endpoint.
+Readonly value object built from `config/broadcasting-pusher.php` by the module binding; `apiHost()` and `baseUrl()` derive the API endpoint. `timeout` is a nullable `Time\Duration` (`null` means 5 seconds), while the config file keeps whole seconds.
+
+```php
+use Marko\Broadcasting\Pusher\PusherConfig;
+use Time\Duration;
+
+$config = new PusherConfig(
+    appId: '1234',
+    key: 'app-key',
+    secret: 'app-secret',
+    timeout: Duration::fromSeconds(10),
+);
+```
+
+Upgrade note: `new PusherConfig(timeout: 10)` now fails with a `TypeError`. Pass `Duration::fromSeconds(10)`, and read `$config->timeout` as a `Duration`. A negative `Duration` throws `InvalidDurationException` when a publish request is built.
 
 ### Exceptions
 

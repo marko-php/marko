@@ -31,7 +31,7 @@ return [
 
 A relative `path` resolves against the project root; an absolute path (Unix, Windows drive or UNC) is used as given. The `path` directory and its subdirectories are created automatically if they do not exist.
 
-`default_ttl` is used when a `#[Cacheable]` attribute has `ttl: 0`. When the effective TTL is `0` (for example `PAGE_CACHE_TTL=0`), the page is stored with no expiry and served until it is purged by tag or URL or cleared with `marko page-cache:clear`. A `PAGE_CACHE_TTL` that is not a non-negative integer (`abc`, `1h`, `1.5`, `-1`) fails config load with a `ConfigException` instead of silently becoming `0`. See [Cache Lifetime (TTL)](/docs/packages/page-cache/#cache-lifetime-ttl).
+`default_ttl` is used when a `#[Cacheable]` attribute has `ttlSeconds: 0`. When the effective TTL is `0` (for example `PAGE_CACHE_TTL=0`), the page is stored with no expiry and served until it is purged by tag or URL or cleared with `marko page-cache:clear`. A `PAGE_CACHE_TTL` that is not a non-negative integer (`abc`, `1h`, `1.5`, `-1`) fails config load with a `ConfigException` instead of silently becoming `0`. See [Cache Lifetime (TTL)](/docs/packages/page-cache/#cache-lifetime-ttl).
 
 ### Storage Layout
 
@@ -60,7 +60,7 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttl: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
     public function show(int $id): Response
     {
         return Response::ok($this->productRepository->find($id));

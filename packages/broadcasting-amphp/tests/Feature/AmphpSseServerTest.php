@@ -15,9 +15,11 @@ use Marko\Broadcasting\Amphp\Tests\Support\SseTestClient;
 use Marko\Broadcasting\Amphp\Tests\Support\StreamSelectServerProbe;
 use Marko\Broadcasting\PrivateChannel;
 use Marko\Clock\SystemClock;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Log\LogLevel;
 use Marko\Testing\Fake\FakeLogger;
 use Revolt\EventLoop;
+use Time\Duration;
 
 /**
  * @param array<string, mixed> $overrides AmphpBroadcastingConfig constructor arguments
@@ -30,8 +32,8 @@ function sseServerConfig(
         'port' => 0,
         'channelPrefix' => 'b.',
         'appKey' => 'app-secret',
-        'heartbeat' => 30,
-        'logInterval' => 0,
+        'heartbeat' => Duration::fromSeconds(30),
+        'logInterval' => Duration::fromSeconds(0),
         ...$overrides,
     ]);
 }
@@ -42,7 +44,7 @@ function sseServerConfig(
  */
 function startSseServer(
     array $overrides = [],
-    ?int $streamTimeout = null,
+    ?Duration $streamTimeout = null,
 ): array {
     $config = sseServerConfig($overrides);
     $pubSub = new InMemoryPubSub();
@@ -60,12 +62,12 @@ function startSseServer(
                 AmphpSignature $amphpSignature,
                 FakeLogger $logger,
                 SystemClock $clock,
-                private readonly int $timeout,
+                private readonly Duration $timeout,
             ) {
                 parent::__construct($amphpBroadcastingConfig, $subscriber, $amphpSignature, $logger, $clock);
             }
 
-            protected function streamTimeout(): int
+            protected function streamTimeout(): Duration
             {
                 return $this->timeout;
             }
@@ -85,7 +87,7 @@ function startSseServer(
 
 afterEach(function (): void {
     if (isset($this->sse)) {
-        $this->sse['server']->stop(1.0);
+        $this->sse['server']->stop(Duration::fromSeconds(1));
     }
 });
 
@@ -118,7 +120,7 @@ describe('AmphpSseServer streaming', function (): void {
     });
 
     it('sends a heartbeat comment', function (): void {
-        $this->sse = startSseServer(['heartbeat' => 1]);
+        $this->sse = startSseServer(['heartbeat' => Duration::fromSeconds(1)]);
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
 
@@ -129,7 +131,10 @@ describe('AmphpSseServer streaming', function (): void {
         // amphp checks stream timeouts against a whole-second clock it refreshes once a second, so a
         // write can expire up to 2s early. A 5s timeout keeps the 1s heartbeat clear of that, even when
         // the process stalls; the wait still outlasts the latest a heartbeat-less stream would be dropped.
-        $this->sse = startSseServer(['heartbeat' => 1], streamTimeout: 5);
+        $this->sse = startSseServer(
+            ['heartbeat' => Duration::fromSeconds(1)],
+            streamTimeout: Duration::fromSeconds(5),
+        );
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
         delay(7.0);
@@ -140,7 +145,7 @@ describe('AmphpSseServer streaming', function (): void {
     });
 
     it('frees the slot and subscription when the last client disconnects', function (): void {
-        $this->sse = startSseServer(['maxConnections' => 1, 'heartbeat' => 1]);
+        $this->sse = startSseServer(['maxConnections' => 1, 'heartbeat' => Duration::fromSeconds(1)]);
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
 
@@ -571,18 +576,54 @@ describe('AmphpSseServer shutdown', function (): void {
         $client = SseTestClient::get($sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
 
-        $sse['server']->stop(2.0);
+        $sse['server']->stop(Duration::fromSeconds(2));
 
         expect($client->waitForEnd())->toEndWith("retry: 1000\nevent: reconnect\ndata: {}\n\n")
             ->and($sse['server']->isRunning())->toBeFalse();
     });
 
+    it('rejects a negative stop timeout and keeps serving', function (): void {
+        $sse = startSseServer();
+
+        try {
+            expect(fn () => $sse['server']->stop(Duration::fromSeconds(1)->negate()))
+                ->toThrow(InvalidDurationException::class)
+                ->and($sse['server']->isRunning())->toBeTrue();
+        } finally {
+            $sse['server']->stop(Duration::fromSeconds(1));
+        }
+
+        expect($sse['server']->isRunning())->toBeFalse();
+    });
+
+    it('keeps the stream timeout at three heartbeats but never under 60 seconds', function (): void {
+        $timeoutFor = function (int $heartbeatSeconds): Duration {
+            $config = sseServerConfig(['heartbeat' => Duration::fromSeconds($heartbeatSeconds)]);
+            $clock = new SystemClock();
+            $server = new class ($config, new InMemoryPubSub(), new AmphpSignature(
+                $config,
+                $clock,
+            ), new FakeLogger(), $clock) extends AmphpSseServer
+            {
+                public function exposedStreamTimeout(): Duration
+                {
+                    return $this->streamTimeout();
+                }
+            };
+
+            return $server->exposedStreamTimeout();
+        };
+
+        expect($timeoutFor(15))->toEqual(Duration::fromSeconds(60))
+            ->and($timeoutFor(30))->toEqual(Duration::fromSeconds(90));
+    });
+
     it('cancels every pubsub subscription and timer on shutdown so the event loop can exit', function (): void {
-        $sse = startSseServer(['heartbeat' => 1, 'logInterval' => 1]);
+        $sse = startSseServer(['heartbeat' => Duration::fromSeconds(1), 'logInterval' => Duration::fromSeconds(1)]);
         SseTestClient::get($sse['port'], '/stream?channels=shows.42,shows.43')->waitFor(":ok\n\n");
         $before = count(EventLoop::getIdentifiers());
 
-        $sse['server']->stop(2.0);
+        $sse['server']->stop(Duration::fromSeconds(2));
         Poll::until(
             fn (): bool => $sse['pubSub']->activeSubscriptions('b.shows.42') === 0
                 && $sse['pubSub']->activeSubscriptions('b.shows.43') === 0
@@ -596,7 +637,7 @@ describe('AmphpSseServer shutdown', function (): void {
     });
 
     it('logs connection counts every log_interval seconds', function (): void {
-        $this->sse = startSseServer(['logInterval' => 1]);
+        $this->sse = startSseServer(['logInterval' => Duration::fromSeconds(1)]);
         // The interval timer starts with the server, so the first tick can still see 0 streams
         // under load; wait for the tick that sees the connected client.
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');

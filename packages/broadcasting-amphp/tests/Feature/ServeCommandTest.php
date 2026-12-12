@@ -17,6 +17,7 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * Runs the real event loop and delivers a signal from inside it once a client is streaming.
@@ -55,13 +56,35 @@ class SignallingEventLoopRunner extends EventLoopRunner
     protected function doStop(): void {}
 }
 
-function serveCommandServer(): AmphpSseServer
+/**
+ * Remembers the timeout it was asked to stop within.
+ */
+class TimeoutRecordingSseServer extends AmphpSseServer
 {
-    $config = new AmphpBroadcastingConfig(host: '0.0.0.0', port: 1, heartbeat: 30, logInterval: 0);
+    public ?Duration $stoppedWithin = null;
+
+    public function stop(
+        ?Duration $timeout = null,
+    ): void {
+        $this->stoppedWithin = $timeout;
+
+        parent::stop($timeout);
+    }
+}
+
+function serveCommandServer(
+    string $class = AmphpSseServer::class,
+): AmphpSseServer {
+    $config = new AmphpBroadcastingConfig(
+        host: '0.0.0.0',
+        port: 1,
+        heartbeat: Duration::fromSeconds(30),
+        logInterval: Duration::fromSeconds(0),
+    );
 
     $clock = new SystemClock();
 
-    return new AmphpSseServer(
+    return new $class(
         $config,
         new InMemoryPubSub(),
         new AmphpSignature($config, $clock),
@@ -114,6 +137,18 @@ describe('ServeCommand', function (): void {
             ->toContain('Stopping broadcasting server...')
             ->toContain('Broadcasting server stopped.');
     })->with(['SIGINT' => SIGINT, 'SIGTERM' => SIGTERM]);
+
+    it('stops the server within the shutdown timeout Duration', function (): void {
+        /** @var TimeoutRecordingSseServer $server */
+        $server = serveCommandServer(TimeoutRecordingSseServer::class);
+        $runner = new SignallingEventLoopRunner($server, SIGTERM);
+        ['output' => $output] = serveCommandOutput();
+
+        new ServeCommand($runner, serveAmphpConfig(), $server)
+            ->execute(new Input(['marko', 'broadcasting:serve', '--host=127.0.0.1', '--port=0']), $output);
+
+        expect($server->stoppedWithin)->toEqual(Duration::fromSeconds(2));
+    });
 
     it('honours --host and --port options', function (): void {
         $server = serveCommandServer();

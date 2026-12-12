@@ -10,6 +10,7 @@ use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 beforeEach(function (): void {
     $this->mutexDirectory = sys_get_temp_dir() . '/marko-scheduler-background-' . bin2hex(random_bytes(6));
@@ -72,10 +73,10 @@ it('holds the overlap mutex while the command runs and releases it when the comm
         ->and(($this->outputContent)())->toBe("Pruned 3 rows.\n");
 });
 
-it('takes the mutex by the name and expiry on its command line', function (): void {
+it('turns the schedule-mutex-expires option from seconds into the Duration it acquires with', function (): void {
     $mutex = new class () implements TaskMutexInterface
     {
-        /** @var list<array{string, int}> */
+        /** @var list<array{string, Duration}> */
         public array $acquired = [];
 
         /** @var list<string> */
@@ -83,9 +84,9 @@ it('takes the mutex by the name and expiry on its command line', function (): vo
 
         public function acquire(
             string $name,
-            int $expiresAfterSeconds,
+            Duration $expiresAfter,
         ): bool {
-            $this->acquired[] = [$name, $expiresAfterSeconds];
+            $this->acquired[] = [$name, $expiresAfter];
 
             return true;
         }
@@ -111,12 +112,12 @@ it('takes the mutex by the name and expiry on its command line', function (): vo
     );
 
     expect($exitCode)->toBe(0)
-        ->and($mutex->acquired)->toBe([['schedule-abc', 5400]])
+        ->and($mutex->acquired)->toEqual([['schedule-abc', Duration::fromSeconds(5400)]])
         ->and($mutex->released)->toBe(['schedule-abc']);
 });
 
 it('skips the command while another process holds the mutex', function (): void {
-    expect($this->otherProcess->acquire($this->mutexName, 3600))->toBeTrue();
+    expect($this->otherProcess->acquire($this->mutexName, Duration::fromHours(1)))->toBeTrue();
 
     try {
         $exitCode = ($this->execute)([

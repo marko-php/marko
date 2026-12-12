@@ -12,6 +12,8 @@ use Marko\Broadcasting\Exceptions\BroadcastException;
 use Marko\Broadcasting\Pusher\Auth\PusherSignature;
 use Marko\Broadcasting\Pusher\Exceptions\PusherException;
 use Marko\Broadcasting\Pusher\PusherConfig;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\RequestOptions;
@@ -37,7 +39,7 @@ readonly class PusherBroadcaster implements BroadcasterInterface
     ) {}
 
     /**
-     * @throws BroadcastException|PusherException
+     * @throws BroadcastException|InvalidDurationException|PusherException
      */
     public function broadcast(
         string|Channel $channel,
@@ -63,7 +65,7 @@ readonly class PusherBroadcaster implements BroadcasterInterface
     }
 
     /**
-     * @throws BroadcastException|PusherException
+     * @throws BroadcastException|InvalidDurationException|PusherException
      */
     public function dispatch(
         BroadcastableInterface $broadcastable,
@@ -74,7 +76,7 @@ readonly class PusherBroadcaster implements BroadcasterInterface
     }
 
     /**
-     * @throws BroadcastException|PusherException
+     * @throws BroadcastException|InvalidDurationException|PusherException
      */
     private function sendRequest(
         Channel $channel,
@@ -92,7 +94,7 @@ readonly class PusherBroadcaster implements BroadcasterInterface
                 [
                     RequestOptions::HEADERS => ['Content-Type' => 'application/json'],
                     RequestOptions::BODY => $body,
-                    RequestOptions::TIMEOUT => $this->pusherConfig->timeout,
+                    RequestOptions::TIMEOUT => Durations::toFloatSeconds($this->pusherConfig->timeout),
                     RequestOptions::HTTP_ERRORS => false,
                 ],
             );

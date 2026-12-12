@@ -119,6 +119,7 @@ use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Get('/orders/stream')]
 public function stream(): StreamingResponse
@@ -127,7 +128,7 @@ public function stream(): StreamingResponse
 
     $stream = new SseStream(
         subscription: $subscription,
-        timeout: 300,
+        timeout: Duration::fromMinutes(5),
     );
 
     return new StreamingResponse($stream);

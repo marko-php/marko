@@ -6,6 +6,7 @@ use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Schedule;
 use Marko\Scheduler\ScheduledTask;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /*
  * The scheduler through the real `schedule:run` command, with the tasks the
@@ -40,7 +41,7 @@ it('skips a scheduled task whose previous run is still in progress', function ()
     );
 
     expect($tasks)->toHaveCount(1)
-        ->and($previousRun->acquire($tasks[0]->mutexName(), 3600))->toBeTrue();
+        ->and($previousRun->acquire($tasks[0]->mutexName(), Duration::fromHours(1)))->toBeTrue();
 
     try {
         $result = runIntegrationCommand($this->app, 'schedule:run');

@@ -37,7 +37,7 @@ use Marko\Config\Env;
 return [
     // null = unlimited (guard disabled)
     'max_connections' => Env::nullableInt('SSE_MAX_CONNECTIONS', min: 1),
-    // Seconds a rejected client should wait before reconnecting
+    // Whole seconds a rejected client should wait before reconnecting
     'retry_after' => Env::int('SSE_RETRY_AFTER', 5, min: 0),
 ];
 ```
@@ -91,6 +91,7 @@ use Marko\Routing\Attributes\Get;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Get('/spaces/{spaceId}/stream')]
 public function stream(
@@ -116,9 +117,9 @@ public function stream(
 
             return $events;
         },
-        pollInterval: 1,
-        heartbeatInterval: 15,
-        timeout: 300,
+        pollInterval: Duration::fromSeconds(1),
+        heartbeatInterval: Duration::fromSeconds(15),
+        timeout: Duration::fromMinutes(5),
     );
 
     return new StreamingResponse($stream);
@@ -182,10 +183,11 @@ new SseEvent(
 use Marko\PubSub\Subscription;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 $stream = new SseStream(
     subscription: $subscription,
-    timeout: 300,
+    timeout: Duration::fromMinutes(5),
 );
 
 return new StreamingResponse($stream);
@@ -205,11 +207,12 @@ return new StreamingResponse($stream);
 
 ### Testing heartbeats and timeouts
 
-`SseStream` measures `heartbeatInterval` and `timeout` with a PSR-20 [`ClockInterface`](/docs/packages/clock/). Since you construct the stream yourself, the `clock` parameter defaults to a `SystemClock`. In tests, pass a [`FakeClock`](/docs/packages/testing/#fakeclock) and move it from the data provider. With `pollInterval: 0`, the stream runs without sleeping:
+`SseStream` measures `heartbeatInterval` and `timeout` with a PSR-20 [`ClockInterface`](/docs/packages/clock/). Since you construct the stream yourself, the `clock` parameter defaults to a `SystemClock`. In tests, pass a [`FakeClock`](/docs/packages/testing/#fakeclock) and move it from the data provider. With a zero `pollInterval`, the stream runs without sleeping:
 
 ```php
 use Marko\Sse\SseStream;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 it('sends a keepalive after 15 idle seconds and closes after 20', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
@@ -220,9 +223,9 @@ it('sends a keepalive after 15 idle seconds and closes after 20', function (): v
 
             return [];
         },
-        heartbeatInterval: 15,
-        timeout: 20,
-        pollInterval: 0,
+        heartbeatInterval: Duration::fromSeconds(15),
+        timeout: Duration::fromSeconds(20),
+        pollInterval: Duration::fromSeconds(0),
         clock: $clock,
     );
 
@@ -259,17 +262,18 @@ use Marko\Clock\SystemClock;
 use Marko\Sse\SseStream;
 use Marko\PubSub\Subscription;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 public function __construct(
     private ?Closure $dataProvider = null,
     private ?Subscription $subscription = null,
-    private int $heartbeatInterval = 15,
-    private int $timeout = 300,
-    private int $pollInterval = 1,
+    ?Duration $heartbeatInterval = null, // default 15 seconds
+    ?Duration $timeout = null,           // default 5 minutes
+    ?Duration $pollInterval = null,      // default 1 second
     private ClockInterface $clock = new SystemClock(),
 )
 
-public function timeout(): int;
+public function timeout(): Duration;
 public function close(): void;
 
 /** @return Generator<int, string> @throws JsonException */
@@ -282,6 +286,12 @@ public function getIterator(): Generator;
 | `pollInterval` | Yes | No — events arrive instantly |
 | `heartbeatInterval` | Yes | Yes — keepalive emitted when no messages arrive within the interval |
 | `clock` | Yes | Yes — measures `timeout` and `heartbeatInterval` |
+
+The three durations are whole seconds in effect: a sub-second `Duration` rounds up, and a negative one throws `InvalidDurationException`.
+
+#### Upgrade note: `Time\Duration`
+
+`new SseStream(timeout: 300)` and the same for `heartbeatInterval` and `pollInterval` now throw a `TypeError`. Pass `Duration::fromSeconds(300)` or `Duration::fromMinutes(5)`. Code that reads `$stream->timeout()` gets a `Duration`. `new SseConnectionLimiter()` callers pass `retryAfter` as a `Duration`, and `acquire()` takes a `Duration`. `SSE_RETRY_AFTER`, `sse.retry_after` and the `Retry-After` header stay whole seconds.
 
 ### StreamingResponse
 
@@ -297,7 +307,7 @@ public function __construct(
     private ?SseConnectionLimiter $connectionLimiter = null,
 )
 
-/** @throws JsonException|InvalidKeyException|RandomException */
+/** @throws JsonException|InvalidKeyException|RandomException|InvalidDurationException */
 public function send(): void;     // takes a connection slot (or sends the 503), then Response::send()
 
 /** @throws JsonException */
@@ -314,18 +324,19 @@ public function serviceUnavailableResponse(): Response;
 
 ```php
 use Marko\Sse\SseConnectionLimiter;
+use Time\Duration;
 
 public function __construct(
     private CacheInterface $cache,
     private ?int $maxConnections,
-    private int $retryAfter,
+    private Duration $retryAfter,
 )
 
 public function isLimited(): bool;
-public function retryAfter(): int;
+public function retryAfter(): Duration;
 
-// Slot number, or null when every slot is taken
-public function acquire(int $ttl): ?int;
+// Slot number, or null when every slot is taken; a negative $ttl throws InvalidDurationException
+public function acquire(Duration $ttl): ?int;
 public function release(int $slot): void;
 ```
 

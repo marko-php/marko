@@ -5,13 +5,14 @@ declare(strict_types=1);
 use Marko\Broadcasting\Amphp\Server\ReplayBuffer;
 use Marko\Broadcasting\Amphp\Server\SseEvent;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 function replayBuffer(
     FakeClock $clock,
     int $size = 3,
-    int $ttl = 60,
+    ?Duration $ttl = null,
 ): ReplayBuffer {
-    return new ReplayBuffer(size: $size, ttl: $ttl, clock: $clock);
+    return new ReplayBuffer(size: $size, ttl: $ttl ?? Duration::fromSeconds(60), clock: $clock);
 }
 
 /**
@@ -107,7 +108,7 @@ describe('ReplayBuffer', function (): void {
 
     it('evicts events older than replay_ttl', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10, ttl: 60);
+        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromSeconds(60));
         $buffer->openChannel('a');
         $buffer->record('a', 'e1', 'x', '{}');
         $clock->travel('+30 seconds');
@@ -121,7 +122,7 @@ describe('ReplayBuffer', function (): void {
 
     it('evicts replay events once the injected clock passes the ttl', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00.250000 UTC');
-        $buffer = replayBuffer($clock, size: 10, ttl: 60);
+        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromSeconds(60));
         $buffer->openChannel('a');
         $event = $buffer->record('a', 'e1', 'x', '{}');
 
@@ -132,6 +133,21 @@ describe('ReplayBuffer', function (): void {
 
         expect($event->receivedAt)->toBe(1767268800.25)
             ->and($keptBeforeTtl)->toBe(1)
+            ->and($buffer->count('a'))->toBe(0);
+    });
+
+    it('drops a buffered event once the replay ttl Duration has passed', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromMilliseconds(1500));
+        $buffer->openChannel('a');
+        $buffer->record('a', 'e1', 'x', '{}');
+
+        $clock->travel('+1400 milliseconds');
+        $keptBeforeTtl = $buffer->count('a');
+
+        $clock->travel('+100 milliseconds');
+
+        expect($keptBeforeTtl)->toBe(1)
             ->and($buffer->count('a'))->toBe(0);
     });
 

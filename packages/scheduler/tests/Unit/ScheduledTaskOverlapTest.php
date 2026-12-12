@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\ScheduledTask;
+use Time\Duration;
 
 it('does not prevent overlapping by default', function (): void {
     $task = new ScheduledTask(fn (): null => null);
@@ -11,29 +12,29 @@ it('does not prevent overlapping by default', function (): void {
     expect($task->preventsOverlapping())->toBeFalse();
 });
 
-it('prevents overlapping with a default expiry of 1440 minutes', function (): void {
+it('expires an overlap mutex after 24 hours when no Duration is given', function (): void {
     $task = new ScheduledTask(fn (): null => null);
 
     $result = $task->withoutOverlapping();
 
     expect($result)->toBe($task)
         ->and($task->preventsOverlapping())->toBeTrue()
-        ->and($task->getOverlapExpiresAfterMinutes())->toBe(1440);
+        ->and($task->getOverlapExpiresAfter())->toEqual(Duration::fromHours(24));
 });
 
-it('accepts a custom overlap expiry in minutes', function (): void {
+it('expires an overlap mutex after the Duration passed to withoutOverlapping', function (): void {
     $task = new ScheduledTask(fn (): null => null);
 
-    $task->withoutOverlapping(30);
+    $task->withoutOverlapping(Duration::fromMinutes(30));
 
-    expect($task->getOverlapExpiresAfterMinutes())->toBe(30);
+    expect($task->getOverlapExpiresAfter())->toEqual(Duration::fromMinutes(30));
 });
 
-it('rejects an overlap expiry below one minute', function (): void {
+it('rejects an overlap expiry shorter than one minute', function (): void {
     $task = new ScheduledTask(fn (): null => null);
 
-    $task->withoutOverlapping(0);
-})->throws(SchedulerException::class, 'at least 1 minute');
+    $task->withoutOverlapping(Duration::fromSeconds(59));
+})->throws(SchedulerException::class, 'at least 1 minute, 59 seconds given');
 
 it('builds a stable mutex name from the expression and description', function (): void {
     $first = new ScheduledTask(fn (): null => null)->hourly()->description('Sync')->withoutOverlapping();

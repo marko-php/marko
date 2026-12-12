@@ -13,7 +13,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 class RouteValidatorFixtureController
 {
-    #[Cacheable(ttl: 300)]
+    #[Cacheable(ttlSeconds: 300)]
     public function cached(): void {}
 
     public function uncached(): void {}

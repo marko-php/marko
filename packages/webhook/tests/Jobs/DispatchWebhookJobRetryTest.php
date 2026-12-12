@@ -7,6 +7,7 @@ namespace Marko\Webhook\Tests\Jobs;
 use Closure;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Http\Contracts\HttpClientInterface;
@@ -26,6 +27,7 @@ use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
+use Marko\Webhook\Value\WebhookResponse;
 use RuntimeException;
 use Time\Duration;
 
@@ -347,4 +349,146 @@ describe('DispatchWebhookJob retry', function (): void {
             ->and($savedAttempts[0]->errorMessage)->toBe('Connection timed out')
             ->and($savedAttempts[0]->attemptNumber)->toBe(3);
     });
+});
+
+/**
+ * Runs one failed delivery of a job at the given attempt and returns the queue that recorded the retry.
+ */
+function failedWebhookDeliveryQueue(
+    int $retryDelay,
+    int $attemptNumber,
+    int $maxRetries = PHP_INT_MAX,
+): FakeQueue {
+    $queue = new FakeQueue();
+    $config = new FakeConfigRepository([
+        'webhook.max_retries' => $maxRetries,
+        'webhook.retry_delay' => $retryDelay,
+    ]);
+    $dispatcher = new class () implements WebhookDispatcherInterface
+    {
+        public function dispatch(
+            WebhookPayload $payload,
+        ): WebhookResponse {
+            throw new RuntimeException('Connection timed out');
+        }
+    };
+    $deliveryService = new WebhookDeliveryService(
+        new class () implements WebhookAttemptRepositoryInterface
+        {
+            public function save(
+                WebhookAttempt $attempt,
+            ): WebhookAttempt {
+                return $attempt;
+            }
+        },
+        new FakeClock(),
+        DatabaseTimezoneConfig::fromName('UTC'),
+    );
+    $container = new readonly class ($dispatcher, $deliveryService, $config, $queue) implements ContainerInterface
+    {
+        public function __construct(
+            private WebhookDispatcherInterface $dispatcher,
+            private WebhookDeliveryService $deliveryService,
+            private ConfigRepositoryInterface $config,
+            private QueueInterface $queue,
+        ) {}
+
+        public function get(
+            string $id,
+        ): object {
+            return match ($id) {
+                EncryptorInterface::class => new FakeEncryptor(),
+                WebhookDispatcherInterface::class => $this->dispatcher,
+                WebhookDeliveryService::class => $this->deliveryService,
+                ConfigRepositoryInterface::class => $this->config,
+                QueueInterface::class => $this->queue,
+                default => throw new RuntimeException("No binding for: $id"),
+            };
+        }
+
+        public function has(
+            string $id,
+        ): bool {
+            return true;
+        }
+
+        public function singleton(string $id): void {}
+
+        public function instance(
+            string $id,
+            object $instance,
+        ): void {}
+
+        public function call(
+            Closure $callable,
+        ): mixed {
+            return null;
+        }
+
+        public function resolvedInstances(
+            ?string $interface = null,
+        ): array {
+            return [];
+        }
+    };
+
+    $payload = new WebhookPayload(
+        url: 'https://example.com/webhook',
+        event: 'order.created',
+        data: ['order_id' => 123],
+        secret: 'my-signing-secret',
+    );
+    $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), $attemptNumber);
+    $job->setContainer($container);
+    $job->handle();
+
+    return $queue;
+}
+
+describe('DispatchWebhookJob retry delay', function (): void {
+    it('queues a retry after the retry delay times two to the power of the attempt number, as a Duration', function (
+        int $attemptNumber,
+        int $expectedSeconds,
+    ): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: $attemptNumber);
+
+        expect($queue->pushed)->toHaveCount(1)
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($expectedSeconds));
+    })->with([
+        'attempt 1' => [1, 120],
+        'attempt 2' => [2, 240],
+        'attempt 3' => [3, 480],
+    ]);
+
+    it('queues a retry with a zero Duration when webhook.retry_delay is 0', function (): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: 0, attemptNumber: 5);
+
+        expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(0));
+    });
+
+    it('does not fail with a time overflow when the doubled delay passes the representable range', function (): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: 9_000_000_000, attemptNumber: 1);
+
+        expect($queue->pushed)->toHaveCount(1)
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(167_772_160));
+    });
+
+    it('names webhook.retry_delay when the configured delay is negative', function (): void {
+        expect(fn () => failedWebhookDeliveryQueue(retryDelay: -5, attemptNumber: 1))
+            ->toThrow(InvalidDurationException::class, "webhook.retry_delay': -5 seconds is negative");
+    });
+
+    it('stops growing the retry delay instead of overflowing at very high attempt numbers', function (
+        int $attemptNumber,
+    ): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: $attemptNumber);
+
+        expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(167_772_160));
+    })->with([
+        'attempt 24' => [24],
+        'attempt 62' => [62],
+        'attempt 63' => [63],
+        'attempt 64' => [64],
+        'attempt 1000' => [1000],
+    ]);
 });

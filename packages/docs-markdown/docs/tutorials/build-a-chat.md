@@ -253,6 +253,7 @@ use Marko\Routing\Http\Request;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Middleware(AuthMiddleware::class)]
 readonly class StreamController
@@ -277,7 +278,7 @@ readonly class StreamController
 
         $stream = new SseStream(
             subscription: $subscription,
-            timeout: 300,
+            timeout: Duration::fromMinutes(5),
         );
 
         return new StreamingResponse(stream: $stream);
@@ -305,7 +306,7 @@ readonly class StreamController
 Key design decisions:
 
 - **`subscription` not `dataProvider`** --- The `SseStream` accepts either a `subscription` (for real-time PubSub delivery) or a `dataProvider` closure (for polling). PubSub is the right choice for chat because messages arrive with zero latency. The `dataProvider` approach adds a `pollInterval` delay between checks.
-- **`timeout: 300`** --- The stream closes after 5 minutes. The client's `EventSource` will automatically reconnect, sending `Last-Event-ID` so no messages are lost.
+- **`timeout: Duration::fromMinutes(5)`** --- The stream closes after 5 minutes. The client's `EventSource` will automatically reconnect, sending `Last-Event-ID` so no messages are lost.
 - **Replay on reconnect** --- Before subscribing to the live stream, `replayMissed` sends any messages the client missed during the disconnection gap.
 
 ## Step 7: Add the Chat View
@@ -417,6 +418,7 @@ use Marko\Routing\Http\Request;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Middleware(AuthMiddleware::class)]
 readonly class StreamController
@@ -441,7 +443,7 @@ readonly class StreamController
 
         $stream = new SseStream(
             subscription: $subscription,
-            timeout: 300,
+            timeout: Duration::fromMinutes(5),
         );
 
         return new StreamingResponse(stream: $stream);

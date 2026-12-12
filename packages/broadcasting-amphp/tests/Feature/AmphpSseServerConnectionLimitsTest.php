@@ -20,6 +20,7 @@ use Marko\Clock\SystemClock;
 use Marko\Log\LogLevel;
 use Marko\Testing\Fake\FakeLogger;
 use Revolt\EventLoop\Driver\StreamSelectDriver;
+use Time\Duration;
 
 class LimitedSseServer extends AmphpSseServer
 {
@@ -76,8 +77,8 @@ function startLimitedSseServer(
         'port' => 0,
         'channelPrefix' => 'b.',
         'appKey' => 'app-secret',
-        'heartbeat' => 30,
-        'logInterval' => 0,
+        'heartbeat' => Duration::fromSeconds(30),
+        'logInterval' => Duration::fromSeconds(0),
         ...$overrides,
     ]);
     $pubSub = new InMemoryPubSub();
@@ -130,7 +131,7 @@ function healthResponse(
 
 afterEach(function (): void {
     if (isset($this->sse)) {
-        $this->sse['server']->stop(1.0);
+        $this->sse['server']->stop(Duration::fromSeconds(1));
     }
 });
 
@@ -177,7 +178,7 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it('closes a connection that sends no request within the configured idle timeout', function (): void {
-        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
+        $this->sse = startLimitedSseServer(['idleTimeout' => Duration::fromSeconds(1)]);
         $idle = idleConnection($this->sse['port']);
 
         expect($idle->read(new TimeoutCancellation(5.0)))->toBeNull();
@@ -258,7 +259,7 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it('closes a keep-alive connection that stays idle after a non-stream response', function (): void {
-        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
+        $this->sse = startLimitedSseServer(['idleTimeout' => Duration::fromSeconds(1)]);
         $socket = idleConnection($this->sse['port']);
         $socket->write("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         $cancellation = new TimeoutCancellation(5.0);
@@ -272,7 +273,7 @@ describe('AmphpSseServer connection limits', function (): void {
     });
 
     it('keeps an open stream past the idle timeout', function (): void {
-        $this->sse = startLimitedSseServer(['idleTimeout' => 1]);
+        $this->sse = startLimitedSseServer(['idleTimeout' => Duration::fromSeconds(1)]);
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
         delay(2.5);

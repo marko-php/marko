@@ -7,6 +7,7 @@ use Marko\Broadcasting\Mercure\Driver\MercureBroadcaster;
 use Marko\Broadcasting\Mercure\MercureConfig;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Time\Durations;
 
 return [
     'bindings' => [
@@ -20,11 +21,17 @@ return [
                 publisherJwtKey: $config->getString(key: 'broadcasting-mercure.publisher_jwt_key'),
                 publisherJwt: $config->getString(key: 'broadcasting-mercure.publisher_jwt'),
                 subscriberJwtKey: $config->getString(key: 'broadcasting-mercure.subscriber_jwt_key'),
-                subscriberJwtTtl: $config->getInt(key: 'broadcasting-mercure.subscriber_jwt_ttl'),
+                subscriberJwtTtl: Durations::ofSeconds(
+                    $config->getInt(key: 'broadcasting-mercure.subscriber_jwt_ttl'),
+                    'broadcasting-mercure.subscriber_jwt_ttl',
+                ),
                 topicPrefix: $config->getString(key: 'broadcasting-mercure.topic_prefix'),
                 cookieDomain: $config->getString(key: 'broadcasting-mercure.cookie_domain'),
                 cookieSecure: $config->getBool(key: 'broadcasting-mercure.cookie_secure'),
-                timeout: $config->getInt(key: 'broadcasting-mercure.timeout'),
+                timeout: Durations::ofSeconds(
+                    $config->getInt(key: 'broadcasting-mercure.timeout'),
+                    'broadcasting-mercure.timeout',
+                ),
             );
         },
     ],

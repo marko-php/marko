@@ -37,7 +37,7 @@ function sseModuleManifest(
 describe('SseConnectionLimiter', function (): void {
     it('is not limited when max_connections is null', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: null, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: null, retryAfter: Duration::fromSeconds(5));
 
         expect($limiter->isLimited())->toBeFalse()
             ->and($cache->increments)->toBeEmpty();
@@ -45,10 +45,10 @@ describe('SseConnectionLimiter', function (): void {
 
     it('acquires a free slot via increment', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 2, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 2, retryAfter: Duration::fromSeconds(5));
 
-        $first = $limiter->acquire(ttl: 360);
-        $second = $limiter->acquire(ttl: 360);
+        $first = $limiter->acquire(ttl: Duration::fromSeconds(360));
+        $second = $limiter->acquire(ttl: Duration::fromSeconds(360));
 
         expect($limiter->isLimited())->toBeTrue()
             ->and([$first, $second])->toEqualCanonicalizing([0, 1])
@@ -58,33 +58,43 @@ describe('SseConnectionLimiter', function (): void {
 
     it('returns null when every slot is taken', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 2, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 2, retryAfter: Duration::fromSeconds(5));
 
-        $limiter->acquire(ttl: 60);
-        $limiter->acquire(ttl: 60);
+        $limiter->acquire(ttl: Duration::fromSeconds(60));
+        $limiter->acquire(ttl: Duration::fromSeconds(60));
 
-        expect($limiter->acquire(ttl: 60))->toBeNull();
+        expect($limiter->acquire(ttl: Duration::fromSeconds(60)))->toBeNull();
     });
 
     it('releases a slot by deleting its key', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
 
-        $slot = $limiter->acquire(ttl: 60);
+        $slot = $limiter->acquire(ttl: Duration::fromSeconds(60));
         $limiter->release($slot);
 
         expect($cache->deletes)->toBe(['sse.connection_slot.0'])
-            ->and($limiter->acquire(ttl: 60))->toBe(0);
+            ->and($limiter->acquire(ttl: Duration::fromSeconds(60)))->toBe(0);
     });
 
-    it('exposes the retry-after delay', function (): void {
-        $limiter = new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 1, retryAfter: 7);
+    it("reports the limiter's retry-after as a Duration", function (): void {
+        $limiter = new SseConnectionLimiter(
+            cache: new RecordingCache(),
+            maxConnections: 1,
+            retryAfter: Duration::fromSeconds(7),
+        );
 
-        expect($limiter->retryAfter())->toBe(7);
+        expect($limiter->retryAfter())->toEqual(Duration::fromSeconds(7));
     });
 
     it('rejects a max_connections below one', function (): void {
-        expect(fn () => new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 0, retryAfter: 5))
+        expect(
+            fn () => new SseConnectionLimiter(
+                cache: new RecordingCache(),
+                maxConnections: 0,
+                retryAfter: Duration::fromSeconds(5),
+            ),
+        )
             ->toThrow(SseException::class, 'sse.max_connections must be at least 1');
     });
 
@@ -97,7 +107,7 @@ describe('SseConnectionLimiter', function (): void {
                     new CacheOperations(),
                 ),
                 maxConnections: 10,
-                retryAfter: 5,
+                retryAfter: Duration::fromSeconds(5),
             ),
         )
             ->toThrow(SseException::class, 'needs a cache shared across PHP processes');
@@ -111,7 +121,7 @@ describe('SseConnectionLimiter', function (): void {
                 new CacheOperations(),
             ),
             maxConnections: null,
-            retryAfter: 5,
+            retryAfter: Duration::fromSeconds(5),
         );
 
         expect($limiter->isLimited())->toBeFalse();
@@ -139,7 +149,7 @@ describe('SseConnectionLimiter', function (): void {
         $limiter = $container->get(SseConnectionLimiter::class);
 
         expect($limiter->isLimited())->toBeFalse()
-            ->and($limiter->retryAfter())->toBe(7);
+            ->and($limiter->retryAfter())->toEqual(Duration::fromSeconds(7));
     });
 
     it('is built from config/sse.php by the module binding', function (): void {
@@ -159,13 +169,16 @@ describe('SseConnectionLimiter', function (): void {
 
         expect($defaults['max_connections'])->toBeNull()
             ->and($limiter->isLimited())->toBeTrue()
-            ->and($limiter->retryAfter())->toBe(5);
+            ->and($limiter->retryAfter())->toEqual(Duration::fromSeconds(5));
     });
 });
 
-it('throws InvalidDurationException naming the source for a negative ttl in acquire', function (): void {
-    $limiter = new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 2, retryAfter: 5);
+it('rejects a negative slot ttl', function (): void {
+    $cache = new RecordingCache();
+    $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 2, retryAfter: Duration::fromSeconds(5));
 
-    expect(fn (): ?int => $limiter->acquire(ttl: -1))
-        ->toThrow(InvalidDurationException::class, 'SseConnectionLimiter::acquire() $ttl');
+    expect(fn (): ?int => $limiter->acquire(ttl: Duration::fromSeconds(1)->negate()))
+        ->toThrow(InvalidDurationException::class, 'SseConnectionLimiter::acquire')
+        ->and($cache->increments)->toBeEmpty()
+        ->and($cache->values)->toBeEmpty();
 });

@@ -6,9 +6,10 @@ use Marko\PubSub\Subscription;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 describe('SseStream clock', function (): void {
-    it('ends a data provider stream once the injected clock reaches the timeout', function (): void {
+    it('ends the stream once the timeout Duration has passed', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $calls = 0;
 
@@ -19,9 +20,9 @@ describe('SseStream clock', function (): void {
 
                 return [new SseEvent(data: "tick-$calls")];
             },
-            heartbeatInterval: 9999,
-            timeout: 30,
-            pollInterval: 0,
+            heartbeatInterval: Duration::fromSeconds(9999),
+            timeout: Duration::fromSeconds(30),
+            pollInterval: Duration::fromSeconds(0),
             clock: $clock,
         );
 
@@ -31,7 +32,7 @@ describe('SseStream clock', function (): void {
             ->and($chunks)->toHaveCount(3);
     });
 
-    it('emits a heartbeat once the injected clock reaches the heartbeat interval', function (): void {
+    it('sends a heartbeat when the heartbeat Duration passes without an event', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
         $stream = new SseStream(
@@ -40,9 +41,9 @@ describe('SseStream clock', function (): void {
 
                 return [];
             },
-            heartbeatInterval: 15,
-            timeout: 20,
-            pollInterval: 0,
+            heartbeatInterval: Duration::fromSeconds(15),
+            timeout: Duration::fromSeconds(20),
+            pollInterval: Duration::fromSeconds(0),
             clock: $clock,
         );
 
@@ -76,9 +77,9 @@ describe('SseStream clock', function (): void {
 
         $stream = new SseStream(
             subscription: $subscription,
-            heartbeatInterval: 120,
-            timeout: 300,
-            pollInterval: 0,
+            heartbeatInterval: Duration::fromSeconds(120),
+            timeout: Duration::fromSeconds(300),
+            pollInterval: Duration::fromSeconds(0),
             clock: $clock,
         );
 
@@ -92,8 +93,8 @@ describe('SseStream clock', function (): void {
     it('reads the system clock when no clock is passed', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [new SseEvent(data: 'once')],
-            timeout: 0,
-            pollInterval: 0,
+            timeout: Duration::fromSeconds(0),
+            pollInterval: Duration::fromSeconds(0),
         );
 
         expect(iterator_to_array($stream, preserve_keys: false))->toHaveCount(1);

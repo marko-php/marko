@@ -90,6 +90,7 @@ use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 class CommentStreamController
 {
@@ -104,7 +105,7 @@ class CommentStreamController
 
         $stream = new SseStream(
             subscription: $subscription,
-            timeout: 300,
+            timeout: Duration::fromMinutes(5),
         );
 
         return new StreamingResponse($stream);
@@ -140,6 +141,7 @@ use Marko\Routing\Attributes\Get;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Get('/jobs/{jobId}/progress')]
 public function progress(
@@ -165,9 +167,9 @@ public function progress(
 
             return [];
         },
-        pollInterval: 2,
-        heartbeatInterval: 15,
-        timeout: 300,
+        pollInterval: Duration::fromSeconds(2),
+        heartbeatInterval: Duration::fromSeconds(15),
+        timeout: Duration::fromMinutes(5),
     );
 
     return new StreamingResponse($stream);
@@ -243,13 +245,14 @@ Test `SseStream` output directly by creating a stream with a known subscription 
 ```php
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
+use Time\Duration;
 
 it('formats events from a data provider', function () {
     $stream = new SseStream(
         dataProvider: fn (): array => [
             new SseEvent(data: ['count' => 5], event: 'update'),
         ],
-        timeout: 1,
+        timeout: Duration::fromSeconds(1),
     );
 
     $output = '';

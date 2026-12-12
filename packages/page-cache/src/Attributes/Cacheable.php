@@ -13,20 +13,20 @@ readonly class Cacheable
 {
     /**
      * @param array<string> $tags
-     * @param int $ttl Seconds to cache the page; 0 falls back to page-cache.default_ttl
+     * @param int $ttlSeconds Seconds to cache the page; 0 falls back to page-cache.default_ttl
      * @param class-string<CacheTagProviderInterface>|null $provider
      * @param array<string> $query Query parameter names that vary the cached page; a request carrying any other parameter bypasses the cache
      *
      * @throws PageCacheException
      */
     public function __construct(
-        public int $ttl,
+        public int $ttlSeconds,
         public array $tags = [],
         public ?string $provider = null,
         public array $query = [],
     ) {
-        if ($ttl < 0) {
-            throw PageCacheException::negativeTtl($ttl);
+        if ($ttlSeconds < 0) {
+            throw PageCacheException::negativeTtl($ttlSeconds);
         }
 
         foreach ($query as $param) {

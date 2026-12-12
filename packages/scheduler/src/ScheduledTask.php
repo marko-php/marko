@@ -10,14 +10,19 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Marko\Scheduler\Exceptions\SchedulerException;
+use Time\Duration;
 
 class ScheduledTask
 {
+    private const int DEFAULT_OVERLAP_EXPIRY_HOURS = 24;
+
+    private const int MINIMUM_OVERLAP_EXPIRY_MINUTES = 1;
+
     private string $expression = '* * * * *';
 
     private ?string $description = null;
 
-    private ?int $overlapExpiresAfterMinutes = null;
+    private ?Duration $overlapExpiresAfter = null;
 
     private ?DateTimeZone $timezone = null;
 
@@ -306,30 +311,33 @@ class ScheduledTask
      *
      * The mutex is keyed on the description, so a closure task must also have a description();
      * a command task defaults to its command name and arguments. A held mutex older than
-     * $expiresAfterMinutes is treated as stale (its holder hung or crashed) and is reclaimed.
+     * $expiresAfter (24 hours when null) is treated as stale (its holder hung or crashed)
+     * and is reclaimed.
      *
-     * @throws SchedulerException When $expiresAfterMinutes is below 1
+     * @throws SchedulerException When $expiresAfter is below 1 minute
      */
     public function withoutOverlapping(
-        int $expiresAfterMinutes = 1440,
+        ?Duration $expiresAfter = null,
     ): self {
-        if ($expiresAfterMinutes < 1) {
-            throw SchedulerException::invalidOverlapExpiry($expiresAfterMinutes);
+        $expiresAfter ??= Duration::fromHours(self::DEFAULT_OVERLAP_EXPIRY_HOURS);
+
+        if ($expiresAfter < Duration::fromMinutes(self::MINIMUM_OVERLAP_EXPIRY_MINUTES)) {
+            throw SchedulerException::invalidOverlapExpiry($expiresAfter);
         }
 
-        $this->overlapExpiresAfterMinutes = $expiresAfterMinutes;
+        $this->overlapExpiresAfter = $expiresAfter;
 
         return $this;
     }
 
     public function preventsOverlapping(): bool
     {
-        return $this->overlapExpiresAfterMinutes !== null;
+        return $this->overlapExpiresAfter !== null;
     }
 
-    public function getOverlapExpiresAfterMinutes(): ?int
+    public function getOverlapExpiresAfter(): ?Duration
     {
-        return $this->overlapExpiresAfterMinutes;
+        return $this->overlapExpiresAfter;
     }
 
     /**

@@ -8,6 +8,7 @@ use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Routing\ControllerAttributeReader;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -19,6 +20,7 @@ use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
 use Marko\Webhook\Exceptions\InvalidWebhookSecretException;
 use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
 use ReflectionException;
+use Time\TimeException;
 
 /**
  * Verifies requests routed to a #[WebhookEndpoint] action before the action runs.
@@ -46,7 +48,7 @@ class WebhookEndpointMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws ConfigException|ConfigNotFoundException|InvalidWebhookSecretException|JsonException|ReflectionException
+     * @throws ConfigException|ConfigNotFoundException|InvalidDurationException|InvalidWebhookSecretException|JsonException|ReflectionException|TimeException
      */
     public function handle(
         Request $request,

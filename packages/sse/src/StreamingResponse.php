@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Marko\Sse;
 
 use JsonException;
+use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Http\AbstractStreamedResponse;
 use Marko\Routing\Http\Response;
 use Override;
 use Random\RandomException;
+use Time\Duration;
+use Time\TimeException;
 
 class StreamingResponse extends AbstractStreamedResponse
 {
@@ -40,7 +45,7 @@ class StreamingResponse extends AbstractStreamedResponse
      * Takes a connection slot (when limited) before any header is sent, so a full
      * server can still answer 503; the stream itself is written by sendBody().
      *
-     * @throws JsonException|InvalidKeyException|RandomException
+     * @throws JsonException|InvalidKeyException|CacheException|RandomException|InvalidDurationException|TimeException
      */
     #[Override]
     public function send(): void
@@ -56,7 +61,9 @@ class StreamingResponse extends AbstractStreamedResponse
         $slot = null;
 
         if ($this->connectionLimiter?->isLimited()) {
-            $slot = $this->connectionLimiter->acquire($this->stream->timeout() + self::SLOT_TTL_GRACE_SECONDS);
+            $slot = $this->connectionLimiter->acquire(
+                $this->stream->timeout()->add(Duration::fromSeconds(self::SLOT_TTL_GRACE_SECONDS)),
+            );
 
             if ($slot === null) {
                 $this->stream->close();
@@ -100,6 +107,8 @@ class StreamingResponse extends AbstractStreamedResponse
      *
      * EventSource clients do not reconnect after a 503, so the page should retry
      * after the Retry-After delay (see the marko/sse docs).
+     *
+     * @throws InvalidDurationException
      */
     public function serviceUnavailableResponse(): Response
     {
@@ -107,7 +116,11 @@ class StreamingResponse extends AbstractStreamedResponse
             body: '',
             statusCode: 503,
             headers: [
-                'Retry-After' => (string) ($this->connectionLimiter?->retryAfter() ?? 0),
+                'Retry-After' => (string) (
+                    $this->connectionLimiter === null
+                        ? 0
+                        : Durations::toSeconds($this->connectionLimiter->retryAfter())
+                ),
                 'Cache-Control' => 'no-cache',
             ],
         );

@@ -35,6 +35,7 @@ use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
+use Marko\Webhook\Tests\Fixtures\StoredWebhookJobPayloads;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
@@ -788,5 +789,59 @@ describe('DispatchWebhookJob serialization', function (): void {
         // The retry job must have been pushed to the retryQueue (resolved from container at handle-time)
         expect($retryQueue->pushed)->toHaveCount(1)
             ->and($retryQueue->pushed[0]['job'])->toBeInstanceOf(DispatchWebhookJob::class);
+    });
+});
+
+describe('DispatchWebhookJob stored before the upgrade', function (): void {
+    it('loads, runs and retries a webhook job stored before the upgrade', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
+        ])));
+
+        /** @var DispatchWebhookJob $job */
+        $job = Job::unserialize($envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED));
+
+        $dispatched = [];
+        $dispatcher = new class ($dispatched) implements WebhookDispatcherInterface
+        {
+            /** @param array<WebhookPayload> $dispatched */
+            public function __construct(
+                /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property used to track dispatch */
+                private array &$dispatched,
+            ) {}
+
+            public function dispatch(
+                WebhookPayload $payload,
+            ): WebhookResponse {
+                $this->dispatched[] = $payload;
+
+                return new WebhookResponse(503, 'Unavailable', false);
+            }
+        };
+        $queue = new FakeQueue();
+        $job->setContainer(SerializableWebhookJobTestHelpers::container(
+            $dispatcher,
+            SerializableWebhookJobTestHelpers::deliveryService(),
+            new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
+            $queue,
+        ));
+
+        $job->handle();
+
+        /** @var DispatchWebhookJob $retry */
+        $retry = $queue->pushed[0]['job'];
+
+        expect($job)->toBeInstanceOf(DispatchWebhookJob::class)
+            ->and($job->id)->toBe(StoredWebhookJobPayloads::ID)
+            ->and($job->attemptNumber)->toBe(2)
+            ->and($dispatched)->toHaveCount(1)
+            ->and($dispatched[0]->url)->toBe('https://example.com/hook')
+            ->and($dispatched[0]->event)->toBe('order.created')
+            ->and($dispatched[0]->data)->toBe(['order_id' => 42])
+            ->and($dispatched[0]->id)->toBe('stored-delivery-id')
+            ->and($dispatched[0]->secret)->toBe('test-signing-secret')
+            ->and($queue->pushed)->toHaveCount(1)
+            ->and($retry->attemptNumber)->toBe(3)
+            ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(240));
     });
 });

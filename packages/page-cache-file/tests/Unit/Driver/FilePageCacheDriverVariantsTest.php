@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../helpers.php';
 use Marko\PageCache\CachePolicy;
 use Marko\Routing\Http\Response;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 $tmpDir = null;
 
@@ -27,7 +28,7 @@ afterEach(function () use (&$tmpDir): void {
 
 it('stores one entry for a path however many unlisted query parameters requests carry', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     for ($i = 0; $i < 50; $i++) {
         $driver->store(createTestRequest('GET', '/blog', ['x' => (string) $i]), new Response(body: 'blog'), $policy);
@@ -40,7 +41,7 @@ it('stores one entry for a path however many unlisted query parameters requests 
 
 it('stores a separate entry per value of an allowlisted query parameter', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir);
-    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['page']);
 
     $driver->store(createTestRequest('GET', '/blog', ['page' => '1', 'x' => 'a']), new Response(body: 'one'), $policy);
     $driver->store(createTestRequest('GET', '/blog', ['page' => '2', 'x' => 'b']), new Response(body: 'two'), $policy);
@@ -53,7 +54,7 @@ it('stores a separate entry per value of an allowlisted query parameter', functi
 
 it('skips storing new variants of a path once max_variants_per_path is reached', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 3);
-    $policy = new CachePolicy(ttl: 3600, tags: ['blog'], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['blog'], queryParams: ['page']);
 
     for ($i = 1; $i <= 10; $i++) {
         $response = new Response(body: "page $i");
@@ -70,7 +71,7 @@ it('skips storing new variants of a path once max_variants_per_path is reached',
 
 it('still refreshes an existing variant of a path at the limit', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 1);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $request = createTestRequest('GET', '/blog');
 
     $driver->store($request, new Response(body: 'old'), $policy);
@@ -81,7 +82,7 @@ it('still refreshes an existing variant of a path at the limit', function (): vo
 
 it('counts the limit per path so other paths keep caching', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 1);
-    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['page']);
 
     $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'blog'), $policy);
     $driver->store(createTestRequest('GET', '/news', ['page' => '1']), new Response(body: 'news'), $policy);
@@ -91,7 +92,7 @@ it('counts the limit per path so other paths keep caching', function (): void {
 
 it('counts variants across hosts so Host header values cannot flood a path', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 2);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     foreach (['a.test', 'b.test', 'c.test', 'd.test'] as $host) {
         $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
@@ -102,7 +103,7 @@ it('counts variants across hosts so Host header values cannot flood a path', fun
 
 it('frees a slot when a variant of the path is purged', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 2);
-    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['page']);
 
     $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'one'), $policy);
     $driver->store(createTestRequest('GET', '/blog', ['page' => '2']), new Response(body: 'two'), $policy);
@@ -115,7 +116,7 @@ it('frees a slot when a variant of the path is purged', function (): void {
 it('stores a new variant once the variants filling the cap have expired', function (): void {
     $clock = new FakeClock();
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 2);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     foreach (['junk-a.test', 'junk-b.test'] as $host) {
         $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
@@ -130,7 +131,7 @@ it('stores a new variant once the variants filling the cap have expired', functi
 it('removes expired variant files and markers during the sweep', function (): void {
     $clock = new FakeClock();
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 2);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     foreach (['junk-a.test', 'junk-b.test'] as $host) {
         $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
@@ -153,7 +154,11 @@ it('sweeps an expired variant whose marker predates expiry tracking', function (
     touch($variantDir . '/' . $legacyHash, $now - 7200);
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
 
-    $driver->store(createTestRequest('GET', '/'), new Response(body: 'fresh'), new CachePolicy(ttl: 3600, tags: []));
+    $driver->store(
+        createTestRequest('GET', '/'),
+        new Response(body: 'fresh'),
+        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+    );
 
     expect($driver->lookup(createTestRequest('GET', '/'), [])?->body())->toBe('fresh')
         ->and(file_exists($this->tmpDir . '/pages/' . $legacyHash . '.cache'))->toBeFalse();
@@ -162,7 +167,7 @@ it('sweeps an expired variant whose marker predates expiry tracking', function (
 it('keeps counting a variant that never expires', function (): void {
     $clock = new FakeClock();
     $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $clock, maxVariantsPerPath: 2);
-    $policy = new CachePolicy(ttl: 0, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(0), tags: []);
 
     foreach (['a.test', 'b.test'] as $host) {
         $driver->store(createTestRequest('GET', '/', host: $host), new Response(body: $host), $policy);
@@ -178,7 +183,7 @@ it('keeps counting a variant that never expires', function (): void {
 it('keeps counting a live variant re-stored after its first expiry would have passed', function (): void {
     $clock = new FakeClock();
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $request = createTestRequest('GET', '/');
 
     $driver->store($request, new Response(body: 'first'), $policy);
@@ -193,7 +198,7 @@ it('keeps counting a live variant re-stored after its first expiry would have pa
 
 it('does not limit variants when max_variants_per_path is zero', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, maxVariantsPerPath: 0);
-    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['page']);
 
     for ($i = 1; $i <= 5; $i++) {
         $driver->store(createTestRequest('GET', '/blog', ['page' => (string) $i]), new Response(body: 'x'), $policy);
@@ -206,7 +211,7 @@ it('does not limit variants when max_variants_per_path is zero', function (): vo
 it('raises no PHP error when a variant\'s page file cannot be read for its expiry', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
-    $policy = new CachePolicy(ttl: 10, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(10), tags: [], queryParams: ['page']);
     $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'one'), $policy);
     $pageFiles = glob($this->tmpDir . '/pages/*.cache');
     $clock->travel('+100 seconds');
@@ -234,7 +239,7 @@ it('raises no PHP error when a variant\'s page file cannot be read for its expir
 it('raises no PHP error when a dead variant\'s page file cannot be removed', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $driver = createPageCacheFileDriver($this->tmpDir, clock: $clock, maxVariantsPerPath: 1);
-    $policy = new CachePolicy(ttl: 10, tags: [], queryParams: ['page']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(10), tags: [], queryParams: ['page']);
     $driver->store(createTestRequest('GET', '/blog', ['page' => '1']), new Response(body: 'one'), $policy);
     $clock->travel('+100 seconds');
     $pagesDir = $this->tmpDir . '/pages';

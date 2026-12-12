@@ -17,6 +17,7 @@ use Marko\PubSub\Redis\Driver\RedisSubscriber;
 use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /*
  * Runs against a real Redis server (the integration-services group). Skipped,
@@ -84,7 +85,7 @@ it('delivers events through pubsub-redis', function (): void {
         'pubsub.driver' => 'redis',
         'pubsub.prefix' => $prefix,
     ]));
-    $config = new AmphpBroadcastingConfig(host: '127.0.0.1', port: 0, logInterval: 0);
+    $config = new AmphpBroadcastingConfig(host: '127.0.0.1', port: 0, logInterval: Duration::fromSeconds(0));
     $server = new AmphpSseServer(
         $config,
         new RedisSubscriber($connection, $pubSubConfig),
@@ -116,7 +117,7 @@ it('delivers events through pubsub-redis', function (): void {
 
         expect($client->waitFor('id: evt-redis'))->toContain("event: seat.sold\ndata: {\"seat\":\"A1\"}");
     } finally {
-        $server->stop(1.0);
+        $server->stop(Duration::fromSeconds(1));
     }
 });
 

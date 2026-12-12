@@ -163,6 +163,7 @@ use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 #[Get('/users/{userId}/notifications')]
 public function stream(int $userId): StreamingResponse
@@ -171,7 +172,7 @@ public function stream(int $userId): StreamingResponse
 
     $stream = new SseStream(
         subscription: $subscription,
-        timeout: 300,
+        timeout: Duration::fromMinutes(5),
     );
 
     return new StreamingResponse($stream);

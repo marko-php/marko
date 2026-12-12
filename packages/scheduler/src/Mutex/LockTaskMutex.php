@@ -7,18 +7,16 @@ namespace Marko\Scheduler\Mutex;
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Marko\Cache\Contracts\LockInterface;
 use Marko\Cache\Exceptions\LockException;
-use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
 use Marko\Scheduler\Exceptions\SchedulerException;
+use Time\Duration;
 
 /**
  * Overlap mutex on a marko/cache atomic lock, shared by every server that uses the same
  * distributed lock store (cache-redis).
  *
- * The lock is named after the task's mutexName() and expires after the given number of
- * seconds, so a run that crashes or hangs is reclaimed. This instance keeps the owner token of
- * each lock it holds, so release() only frees its own lock, never one another server took
- * after this one expired.
+ * The lock is named after the task's mutexName() and expires after the given Duration, so a run
+ * that crashes or hangs is reclaimed. This instance keeps the owner token of each lock it holds,
+ * so release() only frees its own lock, never one another server took after this one expired.
  *
  * Not bound by default; bind it to TaskMutexInterface from the application module. The lock
  * factory is resolved when this class is built, so a missing or non-distributed store fails
@@ -43,20 +41,17 @@ class LockTaskMutex implements TaskMutexInterface
     }
 
     /**
-     * @throws SchedulerException|LockException|InvalidDurationException
+     * @throws SchedulerException|LockException
      */
     public function acquire(
         string $name,
-        int $expiresAfterSeconds,
+        Duration $expiresAfter,
     ): bool {
         if (isset($this->held[$name])) {
             return false;
         }
 
-        $lock = $this->lockFactory->create(
-            $name,
-            Durations::ofSeconds($expiresAfterSeconds, 'LockTaskMutex::acquire() $expiresAfterSeconds'),
-        );
+        $lock = $this->lockFactory->create($name, $expiresAfter);
 
         if (!$lock->acquire()) {
             return false;

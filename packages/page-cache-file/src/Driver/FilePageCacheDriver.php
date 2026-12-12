@@ -6,8 +6,10 @@ namespace Marko\PageCache\File\Driver;
 
 use FilesystemIterator;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\StreamContext;
+use Marko\Core\Time\Durations;
 use Marko\PageCache\CacheKey;
 use Marko\PageCache\CachePolicy;
 use Marko\PageCache\Config\PageCacheConfig;
@@ -18,6 +20,7 @@ use Marko\Routing\Http\Response;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 use SplFileInfo;
+use Time\Duration;
 use Uri\WhatWg\Url;
 
 /**
@@ -103,7 +106,7 @@ readonly class FilePageCacheDriver implements PageCacheInterface
     }
 
     /**
-     * @throws ConfigNotFoundException|PageCacheException|RandomException
+     * @throws ConfigNotFoundException|InvalidDurationException|PageCacheException|RandomException
      */
     public function store(
         Request $request,
@@ -113,9 +116,10 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         $key = CacheKey::fromRequest($request, $policy->queryParams);
         $hash = $key->hash();
 
-        $ttl = $policy->ttl > 0 ? $policy->ttl : $this->pageCache->defaultTtl();
+        $ttl = $policy->ttl == Duration::fromSeconds(0) ? $this->pageCache->defaultTtl() : $policy->ttl;
         $now = $this->clock->now()->getTimestamp();
-        $expiresAt = $ttl > 0 ? $now + $ttl : null;
+        $seconds = Durations::toSeconds($ttl);
+        $expiresAt = $seconds > 0 ? $now + $seconds : null;
 
         if (!$this->claimVariant($key->path, $hash, $expiresAt)) {
             return $response;

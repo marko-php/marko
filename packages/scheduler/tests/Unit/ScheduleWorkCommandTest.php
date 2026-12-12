@@ -9,10 +9,12 @@ use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Command\ScheduleWorkCommand;
 use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 class ScheduleWorkRecordingResettable implements ResettableInterface
 {
@@ -44,6 +46,7 @@ beforeEach(function (): void {
     $this->schedule = SchedulerFactory::schedule();
     $this->clock = new FakeClock('2026-10-05 12:00:30');
     $this->sleeps = [];
+    $this->sleepDurations = [];
     $this->onSleep = null;
     $this->command = new ScheduleWorkCommand(
         SchedulerFactory::runner(
@@ -52,7 +55,9 @@ beforeEach(function (): void {
         ),
         $this->clock,
         new RequestStateResetter($container),
-        function (int $seconds): void {
+        function (Duration $duration): void {
+            $seconds = Durations::toSeconds($duration);
+            $this->sleepDurations[] = $duration;
             $this->sleeps[] = $seconds;
             $this->events[] = "sleep:$seconds";
             $this->clock->travel("+$seconds seconds");
@@ -82,7 +87,7 @@ it('registers the schedule:work command', function (): void {
         ->and($attributes[0]->newInstance()->name)->toBe('schedule:work');
 });
 
-it('sleeps until the next minute boundary before running', function (): void {
+it('sleeps for the Duration until the next minute boundary', function (): void {
     $executed = false;
     $this->schedule->call(function () use (&$executed): void {
         $executed = true;
@@ -92,9 +97,19 @@ it('sleeps until the next minute boundary before running', function (): void {
 
     $exitCode = ($this->work)();
 
-    expect($this->sleeps)->toBe([15])
+    expect($this->sleepDurations)->toEqual([Duration::fromSeconds(15)])
         ->and($executed)->toBeFalse()
         ->and($exitCode)->toBe(0);
+});
+
+it('sleeps for a remainder under one second instead of spinning', function (): void {
+    $this->clock->setNow('2026-10-05 12:00:59.500000');
+    $this->onSleep = fn () => $this->command->stop();
+
+    ($this->work)();
+
+    expect($this->sleepDurations)->toEqual([Duration::fromMilliseconds(500)])
+        ->and($this->sleeps)->toBe([1]);
 });
 
 it('runs due tasks once per minute boundary', function (): void {

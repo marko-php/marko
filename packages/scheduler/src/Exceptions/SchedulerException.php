@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Scheduler\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Time\Durations;
 use Throwable;
+use Time\Duration;
 
 class SchedulerException extends MarkoException
 {
@@ -20,12 +22,14 @@ class SchedulerException extends MarkoException
     }
 
     public static function invalidOverlapExpiry(
-        int $expiresAfterMinutes,
+        Duration $expiresAfter,
     ): self {
+        $given = Durations::describe($expiresAfter);
+
         return new self(
-            message: "withoutOverlapping() expiry must be at least 1 minute, $expiresAfterMinutes given.",
+            message: "withoutOverlapping() expiry must be at least 1 minute, $given given.",
             context: 'While configuring overlap protection for a scheduled task',
-            suggestion: 'Pass the number of minutes after which a held mutex is considered stale, e.g. ->withoutOverlapping(60). The default is 1440 (24 hours).',
+            suggestion: 'Pass the Duration after which a held mutex is considered stale, e.g. ->withoutOverlapping(Duration::fromHours(1)). The default is 24 hours.',
         );
     }
 

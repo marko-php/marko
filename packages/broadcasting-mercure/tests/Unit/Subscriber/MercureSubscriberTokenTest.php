@@ -16,6 +16,7 @@ use Marko\Broadcasting\PrivateChannel;
 use Marko\Routing\Http\Response;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 function mercureSubscriberToken(
     string $subscriberJwtKey = 'subscriber-secret',
@@ -23,6 +24,7 @@ function mercureSubscriberToken(
     ?FakeClock $clock = null,
     string $topicPrefix = 'https://example.com/',
     string $publicUrl = 'https://example.com/.well-known/mercure',
+    ?Duration $subscriberJwtTtl = null,
 ): MercureSubscriberToken {
     /** @noinspection PhpMissingParentConstructorInspection - Test stub replaces discovery-backed authorization */
     $channelRegistry = new class () extends ChannelRegistry
@@ -48,7 +50,7 @@ function mercureSubscriberToken(
             hubUrl: 'http://caddy/.well-known/mercure',
             publicUrl: $publicUrl,
             subscriberJwtKey: $subscriberJwtKey,
-            subscriberJwtTtl: 600,
+            subscriberJwtTtl: $subscriberJwtTtl ?? Duration::fromSeconds(600),
             topicPrefix: $topicPrefix,
             cookieDomain: $cookieDomain,
         ),
@@ -118,6 +120,33 @@ describe('MercureSubscriberToken', function (): void {
         );
 
         expect($signature)->toBe($expected);
+    });
+
+    it('sets the subscriber jwt exp claim to now plus the ttl Duration in whole seconds', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $token = mercureSubscriberToken(clock: $clock, subscriberJwtTtl: Duration::fromSeconds(90))
+            ->for([new PrivateChannel('orders.7')], new FakeAuthenticatable());
+
+        expect(mercureClaims($token)['exp'])->toBe(1767268800 + 90);
+    });
+
+    it('issues the same subscriber JWT as before the upgrade for the same inputs', function (): void {
+        // Issued by the pre-Duration code: key subscriber-secret, ttl 600, clock 2026-01-01 12:00:00 UTC.
+        $issuedBeforeUpgrade = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJtZXJjdXJlIjp7InN1YnNjcmliZSI6WyJodHRwczovL2V4YW1wbGUuY29tL29yZGVycy43Il19LCJleHAiOjE3NjcyNjk0MDB9.yYwBVG2qZN3nZcK4sULfbZJn5l4a90ZB2JR2A-dK2B8';
+
+        $token = mercureSubscriberToken(clock: new FakeClock('2026-01-01 12:00:00 UTC'))
+            ->for([new PrivateChannel('orders.7')], new FakeAuthenticatable());
+
+        expect($token)->toBe($issuedBeforeUpgrade)
+            ->and(mercureClaims($token)['exp'])->toBe(1767269400);
+    });
+
+    it('keeps the exp claim an integer when the jwt ttl has a fraction of a second', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $token = mercureSubscriberToken(clock: $clock, subscriberJwtTtl: Duration::fromMilliseconds(1500))
+            ->for([new PrivateChannel('orders.7')], new FakeAuthenticatable());
+
+        expect(mercureClaims($token)['exp'])->toBe(1767268800 + 2);
     });
 
     it('sets the subscriber JWT exp from the injected clock', function (): void {

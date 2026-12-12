@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../helpers.php';
 use Marko\Core\Path\ProjectPaths;
 use Marko\PageCache\CachePolicy;
 use Marko\Routing\Http\Response;
+use Time\Duration;
 
 it('resolves a relative path against the project base directory', function (): void {
     $baseDir = sys_get_temp_dir() . '/marko-base-' . bin2hex(random_bytes(8));
@@ -17,7 +18,7 @@ it('resolves a relative path against the project base directory', function (): v
 
     $request = createTestRequest();
     $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $driver->store($request, $response, $policy);
 
@@ -37,7 +38,7 @@ it('uses an absolute path as-is when configured with an absolute path', function
 
     $request = createTestRequest();
     $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $driver->store($request, $response, $policy);
 
@@ -62,7 +63,7 @@ it('stores page cache files outside the public directory when using the default 
 
     $request = createTestRequest();
     $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $driver->store($request, $response, $policy);
 
@@ -89,7 +90,11 @@ it('uses a UNC path as-is instead of prefixing the project base directory', func
         $uncPath = '\\\\server\\share\\page-cache';
         $driver = createPageCacheFileDriverWithPaths($uncPath, 3600, new ProjectPaths($baseDir));
 
-        $driver->store(createTestRequest(), new Response(body: 'Hello'), new CachePolicy(ttl: 3600, tags: []));
+        $driver->store(
+            createTestRequest(),
+            new Response(body: 'Hello'),
+            new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+        );
 
         expect(is_dir($workDir . '/' . $uncPath . '/pages'))->toBeTrue()
             ->and(is_dir($baseDir . '/' . $uncPath))->toBeFalse();

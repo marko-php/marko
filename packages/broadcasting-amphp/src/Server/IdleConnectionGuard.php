@@ -12,7 +12,10 @@ use Amp\Http\Server\RequestHandler;
 use Amp\Http\Server\Response;
 use Amp\Socket\Socket;
 use Amp\Socket\SocketException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Revolt\EventLoop;
+use Time\Duration;
 
 /**
  * Stops idle connections from holding sockets, in two ways:
@@ -36,11 +39,11 @@ class IdleConnectionGuard implements ClientFactory, Middleware
 
     public function __construct(
         private readonly ClientFactory $clientFactory,
-        private readonly float $timeout,
+        private readonly Duration $timeout,
     ) {}
 
     /**
-     * @throws SocketException
+     * @throws SocketException|InvalidDurationException
      */
     public function createClient(
         Socket $socket,
@@ -51,7 +54,7 @@ class IdleConnectionGuard implements ClientFactory, Middleware
             return null;
         }
 
-        $timer = EventLoop::delay($this->timeout, function () use ($client): void {
+        $timer = EventLoop::delay(Durations::toFloatSeconds($this->timeout), function () use ($client): void {
             if (!isset($this->requested[$client->getId()])) {
                 $client->close();
             }

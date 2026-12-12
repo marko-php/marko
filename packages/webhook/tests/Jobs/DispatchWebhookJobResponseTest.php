@@ -243,7 +243,7 @@ describe('DispatchWebhookJob error responses', function (): void {
 
         $job->handle();
 
-        expect($http->requests[0]->options[RequestOptions::TIMEOUT])->toBe(30)
+        expect($http->requests[0]->options[RequestOptions::TIMEOUT])->toBe(30.0)
             ->and($repository->saved)->toHaveCount(1)
             ->and($repository->saved[0]->statusCode)->toBeNull()
             ->and($repository->saved[0]->errorMessage)->toBe($timeout)

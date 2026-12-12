@@ -15,6 +15,7 @@ use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
 use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\Http\RecordedRequest;
+use Time\Duration;
 
 const MERCURE_TEST_HUB_URL = 'http://caddy/.well-known/mercure';
 
@@ -23,6 +24,7 @@ function mercureBroadcaster(
     string $publisherJwtKey = 'publisher-secret',
     string $publisherJwt = '',
     string $topicPrefix = '',
+    ?Duration $timeout = null,
 ): MercureBroadcaster {
     return new MercureBroadcaster(
         httpClient: $httpClient,
@@ -33,6 +35,7 @@ function mercureBroadcaster(
             publisherJwtKey: $publisherJwtKey,
             publisherJwt: $publisherJwt,
             topicPrefix: $topicPrefix,
+            timeout: $timeout,
         ),
     );
 }
@@ -68,13 +71,27 @@ describe('MercureBroadcaster', function (): void {
             ->and($httpClient)->toHaveSentRequest(fn (RecordedRequest $request): bool => $request->method === 'POST'
                 && $request->url === MERCURE_TEST_HUB_URL
                 && $request->header('Content-Type') === 'application/x-www-form-urlencoded'
-                && $request->options['timeout'] === 5)
+                && $request->options['timeout'] === 5.0)
             ->and(mercureFormFields($httpClient))->toBe([
                 'topic' => 'shows.42',
                 'data' => '{"seat":"A1"}',
                 'type' => 'seat.sold',
                 'id' => 'evt-1',
             ]);
+    });
+
+    it('sends the Mercure publish request with the timeout in seconds', function (): void {
+        $httpClient = mercureHub();
+
+        mercureBroadcaster($httpClient, timeout: Duration::fromMilliseconds(7500))->broadcast(
+            'shows.42',
+            'seat.sold',
+            [],
+        );
+
+        expect($httpClient)->toHaveSentRequest(
+            fn (RecordedRequest $request): bool => $request->options['timeout'] === 7.5,
+        );
     });
 
     it('omits the id field when no id is given', function (): void {
