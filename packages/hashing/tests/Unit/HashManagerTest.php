@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Hashing\Config\HashConfig;
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Exceptions\HasherNotFoundException;
@@ -100,7 +102,14 @@ function createHashManager(
     };
 
     $hashConfig = new HashConfig($configRepo);
-    $factory = new HasherFactory($hashConfig);
+    $container = new Container();
+    $container->instance(ConfigRepositoryInterface::class, $configRepo);
+
+    foreach ((require dirname(__DIR__, 2) . '/module.php')['arguments'] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
+    $factory = new HasherFactory($container);
 
     return new HashManager($hashConfig, $factory);
 }
@@ -220,13 +229,13 @@ it('runs the bcrypt dummy verification when verifying a value bcrypt refuses', f
     $dummyChecks = new ArrayObject();
     $hashConfig = $this->createStub(HashConfig::class);
     $hashConfig->method('defaultHasher')->willReturn('bcrypt');
-    $factory = new readonly class ($hashConfig, $dummyChecks) extends HasherFactory
+    $factory = new readonly class (new Container(), $dummyChecks) extends HasherFactory
     {
         public function __construct(
-            HashConfig $config,
+            ContainerInterface $container,
             private ArrayObject $dummyChecks,
         ) {
-            parent::__construct($config);
+            parent::__construct($container);
         }
 
         public function make(
