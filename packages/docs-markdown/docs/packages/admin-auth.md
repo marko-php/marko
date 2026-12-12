@@ -19,7 +19,7 @@ Then create the tables:
 marko db:migrate
 ```
 
-The package ships no migration files. Its tables come from its entities, which `db:migrate` discovers in `vendor/marko/admin-auth/src/Entity` like any other module's. In development (or with `--generate`) the command generates a migration for them in `database/migrations/` and applies it; commit that file and deploy it like your own migrations. See [database](/docs/packages/database/) for how migrations are generated.
+The package ships no migration files. Its tables come from its entities, which `db:migrate` discovers in `vendor/marko/admin-auth/src/Entity` like any other module's, and from the entities of [`marko/authentication-database`](/docs/packages/authentication-database/), which this package requires. In development (or with `--generate`) the command generates a migration for them in `database/migrations/` and applies it; commit that file and deploy it like your own migrations. See [database](/docs/packages/database/) for how migrations are generated.
 
 | Table | Entity | Holds |
 |-------|--------|-------|
@@ -28,13 +28,16 @@ The package ships no migration files. Its tables come from its entities, which `
 | `role_permissions` | `RolePermission` | Role to permission assignments (unique `role_id`, `permission_id`; index on `permission_id`) |
 | `admin_users` | `AdminUser` | Admin users (unique `email`), with the remember-me token hash and its `remember_token_expires_at` |
 | `admin_user_roles` | `AdminUserRole` | User to role assignments (unique `user_id`, `role_id`; index on `role_id`) |
-| `remember_tokens` | `RememberToken` | One remember-me token per device: guard, user ID, unique `selector`, `validator_hash`, `expires_at` (indexed), `user_agent` |
+| `remember_tokens` | `RememberToken` | From `marko/authentication-database`. One remember-me token per device: guard, user ID, unique `selector`, `validator_hash`, `expires_at` (indexed), `user_agent` |
+| `password_reset_tokens` | `PasswordResetToken` | From `marko/authentication-database`. One password reset token hash per user and provider |
 
 Both pivots cascade: deleting a role, permission or admin user deletes its assignment rows.
 
+`marko/authentication-database` also keeps password reset tokens in the database. The reset links of an admin app live in `password_reset_tokens` instead of the cache. Reset links sent before the upgrade stop working, so users request a new one. Schedule `marko auth:clear-reset-tokens` to delete expired rows. See [marko/authentication-database](/docs/packages/authentication-database/#clearing-expired-tokens).
+
 ### Remember-Me Tokens
 
-The module binds `RememberTokenStorageInterface` to `RememberTokenRepository`, so remember-me tokens live in the `remember_tokens` table, one row per device. Logging in with "remember me" on a second browser no longer logs the first one out, and logging out deletes only that browser's row. The binding covers every session guard in the app, not just `admin`; the `guard` column keeps each guard's tokens apart. See [Per-Device Tokens](/docs/packages/authentication/#per-device-tokens) for how the cookie is checked and rotated.
+The table, the `RememberToken` entity and the binding of `RememberTokenStorageInterface` to `RememberTokenRepository` come from [`marko/authentication-database`](/docs/packages/authentication-database/#remember-me-tokens), which this package requires. Remember-me tokens live in the `remember_tokens` table, one row per device. Logging in with "remember me" on a second browser no longer logs the first one out, and logging out deletes only that browser's row. The binding covers every session guard in the app, not just `admin`; the `guard` column keeps each guard's tokens apart. See [Per-Device Tokens](/docs/packages/authentication/#per-device-tokens) for how the cookie is checked and rotated.
 
 Run `marko db:migrate` after upgrading to create the table, before deploying the new code: remember-me logins write to it. Admins remembered through the old `admin_users.remember_token` column stay signed in; their next visit moves them onto a device row and clears the column. Schedule `marko auth:clear-tokens` to purge rows that expired on devices that never came back.
 
@@ -529,7 +532,8 @@ public function discoverFromClass(string $className): void;
 |---------|-------------|
 | `admin-auth:permissions:sync` | Inserts missing permissions, updates changed labels and groups, and lists permissions that are no longer registered with how many roles hold each. Deletes nothing |
 | `admin-auth:permissions:sync --prune` | Also deletes the unregistered permissions and their role assignments in one transaction. Never deletes a key containing `*`. Outside development and testing, needs `--force`; asks for confirmation when someone can answer |
-| `auth:clear-tokens` | From marko/authentication: deletes expired rows from `remember_tokens` (`--force` deletes every row). See [Remember-Me Tokens](#remember-me-tokens) |
+| `auth:clear-tokens` | From marko/authentication, stored by marko/authentication-database: deletes expired rows from `remember_tokens` (`--force` deletes every row). See [Remember-Me Tokens](#remember-me-tokens) |
+| `auth:clear-reset-tokens` | From marko/authentication: deletes expired rows from `password_reset_tokens`. See [marko/authentication-database](/docs/packages/authentication-database/#clearing-expired-tokens) |
 
 ### RequiresPermission Attribute
 

@@ -11,9 +11,9 @@ use Marko\Authentication\Token\RememberTokenRecord;
  *
  * When an implementation is bound, SessionGuard issues one token per device
  * instead of the single remember_token column on the user, so a remember-me
- * login on one device no longer logs another out. marko/admin-auth binds a
- * database implementation; without a binding SessionGuard falls back to the
- * user provider's single-column token.
+ * login on one device no longer logs another out. marko/authentication-database
+ * binds a database implementation; without a binding SessionGuard falls back to
+ * the user provider's single-column token.
  */
 interface RememberTokenStorageInterface
 {

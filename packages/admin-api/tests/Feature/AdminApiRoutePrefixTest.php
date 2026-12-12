@@ -22,6 +22,7 @@ const API_PREFIX_PACKAGES = [
     'admin-api',
     'admin-auth',
     'authentication',
+    'authentication-database',
     'cache',
     'cache-array',
     'clock',

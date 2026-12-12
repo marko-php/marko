@@ -11,6 +11,7 @@ use Marko\AdminAuth\Repository\RoleRepositoryInterface;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Core\Application;
+use Marko\Database\Connection\ConnectionInterface;
 use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
@@ -98,7 +99,7 @@ return new PackageCase(
                     $signedIn = $this->adminGuard->guard()->attempt([
                         'email' => $request->post('email'),
                         'password' => $request->post('password'),
-                    ]);
+                    ], remember: true);
 
                     return Response::html($signedIn ? 'signed in' : 'refused');
                 }
@@ -176,12 +177,20 @@ return new PackageCase(
 
         $guard = $app->container->get(AuthManager::class)->guard('admin');
 
+        // Remember-me issues one device token, and the reset tokens go to their own table (both come from
+        // marko/authentication-database, which marko/admin-auth requires)
+        $connection = $app->container->get(ConnectionInterface::class);
+        $deviceTokens = $connection->query('SELECT guard, user_id FROM remember_tokens');
+        $resetTokens = $connection->query('SELECT user_id FROM password_reset_tokens');
+
         expect($sync['exitCode'])->toBe(0)
             ->and($sync['output'])->toContain('Synced 3 registered permission(s): 3 created')
             ->and($stored)->toBe(['billing.view', 'reports.export', 'reports.view'])
             ->and($guest->status())->toBe(302)
             ->and($refused->body())->toBe('refused')
             ->and($signedIn->body())->toBe('signed in')
+            ->and($deviceTokens)->toBe([['guard' => 'admin', 'user_id' => (string) $admin->id]])
+            ->and($resetTokens)->toBeEmpty()
             ->and($guard->check())->toBeTrue()
             ->and($guard->user()->getEmail())->toBe('ada@example.com')
             ->and($guard->user()->hasPermission('reports.view'))->toBeTrue()

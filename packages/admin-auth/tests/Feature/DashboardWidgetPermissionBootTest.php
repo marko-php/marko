@@ -15,6 +15,7 @@ const WIDGET_BOOT_PACKAGES = [
     'admin',
     'admin-auth',
     'authentication',
+    'authentication-database',
     'cache',
     'cache-array',
     'clock',

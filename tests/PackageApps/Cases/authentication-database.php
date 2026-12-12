@@ -278,6 +278,44 @@ return new PackageCase(
                 }
             }
             PHP,
+        'app/package-app/src/DeviceController.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace PackageApps\AuthenticationDatabase;
+
+            use Marko\Authentication\AuthManager;
+            use Marko\Routing\Attributes\Get;
+            use Marko\Routing\Attributes\Post;
+            use Marko\Routing\Http\Request;
+            use Marko\Routing\Http\Response;
+
+            readonly class DeviceController
+            {
+                public function __construct(
+                    private AuthManager $authManager,
+                ) {}
+
+                #[Post('/sign-in')]
+                public function signIn(
+                    Request $request,
+                ): Response {
+                    $signedIn = $this->authManager->guard()->attempt(
+                        ['email' => $request->post('email'), 'password' => $request->post('password')],
+                        remember: true,
+                    );
+
+                    return new Response($signedIn ? 'signed in' : 'refused');
+                }
+
+                #[Get('/me')]
+                public function me(): Response
+                {
+                    return new Response($this->authManager->guard()->user()?->getEmailForPasswordReset() ?? 'guest');
+                }
+            }
+            PHP,
         'app/package-app/src/ResetMailbox.php' => <<<'PHP'
             <?php
 
@@ -325,7 +363,35 @@ return new PackageCase(
             '/reset-password',
             [...$ada, 'token' => 'not-the-token', 'password' => 'new-password'],
         );
+
+        // Two devices of one user, each remembered by its own token. Only the remember cookie is sent, so the
+        // session cannot answer for the device.
+        $adaLogin = [...$ada, 'password' => 'old-password'];
+        $phone = TestClient::forApplication($app);
+        $laptop = TestClient::forApplication($app);
+        $phone->post('/sign-in', $adaLogin);
+        $laptop->post('/sign-in', $adaLogin);
+        $onlyRemembered = function (TestClient $device): TestClient {
+            $remember = $device->cookies()['remember_session'] ?? '';
+
+            return $device->withoutCookies()->withCookie('remember_session', $remember);
+        };
+        $phoneBefore = $onlyRemembered($phone)->get('/me');
+        $laptopBefore = $onlyRemembered($laptop)->get('/me');
+        $devices = $connection->query('SELECT guard, user_id, selector FROM remember_tokens ORDER BY selector');
+
+        // An expired row goes, the live ones stay
+        $connection->execute(
+            'INSERT INTO remember_tokens (guard, user_id, selector, validator_hash, expires_at) VALUES (?, ?, ?, ?, ?)',
+            ['session', '99', 'expired-selector', hash('sha256', 'forgotten'), '2000-01-01 00:00:00'],
+        );
+        $clearedDevices = runIntegrationCommand($app, 'auth:clear-tokens', ['--no-interaction']);
+        $liveDevices = $connection->query('SELECT selector FROM remember_tokens ORDER BY selector');
+
         $redeemed = $client->post('/reset-password', [...$ada, 'token' => $token, 'password' => 'new-password']);
+        $adaDevicesAfter = $connection->query("SELECT selector FROM remember_tokens WHERE user_id = '1'");
+        $phoneAfter = $onlyRemembered($phone)->get('/me');
+        $laptopAfter = $onlyRemembered($laptop)->get('/me');
         $redeemedAgain = $client->post(
             '/reset-password',
             [...$ada, 'token' => $token, 'password' => 'another-password'],
@@ -349,7 +415,18 @@ return new PackageCase(
             ->and($wrongTokenValid->body())->toBe('invalid')
             ->and($tokenValid->body())->toBe('valid')
             ->and($wrongToken->body())->toBe('invalid_token')
+            ->and($phoneBefore->body())->toBe('ada@example.com')
+            ->and($laptopBefore->body())->toBe('ada@example.com')
+            ->and(array_column($devices, 'guard'))->toBe(['session', 'session'])
+            ->and(array_column($devices, 'user_id'))->toBe(['1', '1'])
+            ->and(array_unique(array_column($devices, 'selector')))->toHaveCount(2)
+            ->and($clearedDevices['exitCode'])->toBe(0)
+            ->and($clearedDevices['output'])->toContain('Cleared 1 expired token(s).')
+            ->and($liveDevices)->toBe(array_map(fn (array $row): array => ['selector' => $row['selector']], $devices))
             ->and($redeemed->body())->toBe('password_reset')
+            ->and($adaDevicesAfter)->toBeEmpty()
+            ->and($phoneAfter->body())->toBe('guest')
+            ->and($laptopAfter->body())->toBe('guest')
             ->and($hasher->verify('new-password', $users->passwordHashOf(1)))->toBeTrue()
             ->and($redeemedAgain->body())->toBe('invalid_token')
             ->and($hasher->verify('another-password', $users->passwordHashOf(1)))->toBeFalse()

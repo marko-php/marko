@@ -210,6 +210,19 @@ it('runs the notification-database MySQL suite against both MariaDB services', f
         ))->toHaveCount(2);
 })->issue(959);
 
+it('runs the authentication-database MySQL suite against both MariaDB services', function () use ($ci): void {
+    $steps = array_values(array_filter(
+        preg_split('/\n(?=      - name: )/', $ci) ?: [],
+        str_contains(?, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+    ));
+
+    expect($steps)->toHaveCount(2)
+        ->and(array_filter(
+            $steps,
+            str_contains(?, 'packages/authentication-database/tests/Integration/MySql'),
+        ))->toHaveCount(2);
+})->issue(870);
+
 it('points the mysql driver integration tests at the mysql service', function () use ($ci): void {
     $job = substr($ci, (int) strpos($ci, 'name: Integration'));
 
