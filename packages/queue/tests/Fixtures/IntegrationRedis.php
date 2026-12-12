@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Queue\Tests\Fixtures;
 
+use Marko\Core\Container\Container;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Redis\RedisConnectionFactory;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -98,6 +99,6 @@ class IntegrationRedis
             $config['redis.connections.' . self::CONNECTION . ".$key"] = $value;
         }
 
-        return new RedisConnectionFactory(new FakeConfigRepository($config));
+        return new RedisConnectionFactory(new FakeConfigRepository($config), new Container());
     }
 }

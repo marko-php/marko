@@ -6,6 +6,7 @@ namespace Marko\Redis\Tests;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Redis\RedisConnectionFactory;
 use Marko\Redis\RedisConnectionFactoryInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -15,6 +16,7 @@ describe('redis module', function (): void {
         $module = require dirname(__DIR__) . '/module.php';
         $container = new Container();
         $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository());
+        $container->instance(ObjectFactoryInterface::class, $container);
 
         foreach ($module['bindings'] as $id => $implementation) {
             $container->bind($id, $implementation);

@@ -98,6 +98,58 @@ The connection opens lazily: `connection()` only builds the object, and the firs
 
 A package that needs Redis should take a connection name from its own config (defaulting to `'default'`) and resolve it through the factory. It should not build a predis client itself, and it should apply any key prefix to its own keys: the connection has no prefix.
 
+## Customization
+
+The factory builds each connection through the container, so a Preference on `RedisConnection` applies to every named connection and to every package that uses `marko/redis`. This example adds a connect timeout:
+
+```php title="app/shop/src/TimeoutRedisConnection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop;
+
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Attributes\Preference;
+use Marko\Redis\RedisConnection;
+use SensitiveParameter;
+
+#[Preference(replaces: RedisConnection::class)]
+class TimeoutRedisConnection extends RedisConnection
+{
+    public function __construct(
+        string $host,
+        int $port,
+        #[SensitiveParameter] ?string $password,
+        int $database,
+        string $scheme,
+        private readonly ConfigRepositoryInterface $config,
+    ) {
+        parent::__construct($host, $port, $password, $database, $scheme);
+    }
+
+    public function connectionParameters(): array
+    {
+        return [
+            ...parent::connectionParameters(),
+            'timeout' => $this->config->getFloat('redis.timeout'),
+        ];
+    }
+}
+```
+
+Add the matching `timeout` key at the top level of your app's `config/redis.php`, next to `connections`:
+
+```php title="config/redis.php"
+return [
+    'timeout' => 1.5,
+];
+```
+
+Keep `#[SensitiveParameter]` on the password. PHP does not inherit the attribute, so without it the password can appear in stack traces.
+
+A replacement with its own constructor must keep the five parameter names (`$host`, `$port`, `$password`, `$database`, `$scheme`). If it does not, the first use of a connection throws an `ArgumentException`. Extra parameters are autowired. A replacement without a constructor needs none of this.
+
 ## Errors
 
 | Exception | When |
