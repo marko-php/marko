@@ -85,7 +85,7 @@ it('still indexes modules at any depth under the modules directory', function ()
 });
 
 it('returns empty array when no modules exist', function (): void {
-    $emptyRoot = sys_get_temp_dir() . '/marko-walker-empty-' . uniqid();
+    $emptyRoot = sys_get_temp_dir() . '/marko-walker-empty-' . bin2hex(random_bytes(6));
     mkdir($emptyRoot, 0777, true);
 
     $walker = new ModuleWalker(new ProjectPaths($emptyRoot));
@@ -253,7 +253,7 @@ it('does not index packages inside a module\'s own vendor directory', function (
 });
 
 it('skips an unlistable module directory without raising a PHP error', function (): void {
-    $root = sys_get_temp_dir() . '/codeindexer-walker-' . uniqid();
+    $root = sys_get_temp_dir() . '/codeindexer-walker-' . bin2hex(random_bytes(6));
     $locked = $root . '/modules/locked';
     mkdir($locked, 0755, true);
     walkerWritePackage($root . '/modules/open', 'acme/open', true);

@@ -71,7 +71,7 @@ function integMonorepoRunnerWithLsp(
 
 function integMonorepoTempDir(): string
 {
-    $dir = sys_get_temp_dir() . '/devai-integ-monorepo-' . uniqid();
+    $dir = sys_get_temp_dir() . '/devai-integ-monorepo-' . bin2hex(random_bytes(6));
     mkdir($dir, 0755, true);
 
     return $dir;
