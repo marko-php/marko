@@ -11,6 +11,9 @@ return [
     'bindings' => [
         TranslatorInterface::class => Translator::class,
     ],
+    'singletons' => [
+        TranslatorInterface::class,
+    ],
     'arguments' => [
         Translator::class => [
             'locale' => fn (ContainerInterface $container): string => $container->get(

@@ -12,11 +12,15 @@ class FileTranslationLoader implements TranslationLoaderInterface
     /** @var array<string, array<string, mixed>> */
     private array $cache = [];
 
-    /** @var array<string, string> */
-    private array $namespaces = [];
-
+    /**
+     * @param array<string, string> $modulePaths Module name => module path
+     * @param array<string, int> $moduleTiers Module name => source tier (vendor 0, modules 1, app 2); a missing module is tier 0
+     */
     public function __construct(
         private readonly string $basePath,
+        private readonly array $modulePaths = [],
+        private readonly array $moduleTiers = [],
+        private readonly NamespaceRegistry $namespaceRegistry = new NamespaceRegistry(),
     ) {}
 
     /**
@@ -33,19 +37,18 @@ class FileTranslationLoader implements TranslationLoaderInterface
             return $this->cache[$cacheKey];
         }
 
-        $path = $this->resolveFilePath($locale, $group, $namespace);
+        $translations = [];
 
-        if (!file_exists($path)) {
-            $this->cache[$cacheKey] = [];
-
-            return [];
+        foreach (array_reverse($this->resolveFileTiers($locale, $group, $namespace)) as $files) {
+            $translations = array_replace_recursive(
+                $this->mergeTier($files, $translations, $locale, $group, $namespace),
+                $translations,
+            );
         }
 
-        $translations = require $path;
+        $this->cache[$cacheKey] = $translations;
 
-        $this->cache[$cacheKey] = is_array($translations) ? $translations : [];
-
-        return $this->cache[$cacheKey];
+        return $translations;
     }
 
     /**
@@ -55,33 +58,170 @@ class FileTranslationLoader implements TranslationLoaderInterface
         string $namespace,
         string $path,
     ): void {
-        $this->namespaces[$namespace] = $path;
+        $this->namespaceRegistry->add($namespace, $path);
     }
 
     /**
-     * Resolve the file path for a given locale, group, and optional namespace.
+     * Merge the files of one source tier, refusing two files that set the same key
+     * differently unless a higher tier sets it too.
+     *
+     * @param list<string> $files
+     * @param array<string, mixed> $settled What the higher tiers have set
+     * @return array<string, mixed>
      *
      * @throws TranslationException
      */
-    private function resolveFilePath(
+    private function mergeTier(
+        array $files,
+        array $settled,
         string $locale,
         string $group,
         ?string $namespace,
-    ): string {
+    ): array {
+        $merged = [];
+        $loaded = [];
+
+        foreach ($files as $file) {
+            $translations = $this->readFile($file);
+
+            foreach ($loaded as $earlierFile => $earlier) {
+                $key = $this->findConflict($earlier, $translations, $settled);
+
+                if ($key !== null) {
+                    $prefix = $namespace !== null ? "$namespace::$group" : $group;
+
+                    throw TranslationException::conflictingKey("$prefix.$key", $locale, $earlierFile, $file);
+                }
+            }
+
+            $loaded[$file] = $translations;
+            $merged = array_replace_recursive($merged, $translations);
+        }
+
+        return $merged;
+    }
+
+    /**
+     * The dotted path of the first key the two arrays set differently, or null.
+     *
+     * @param array<string|int, mixed> $first
+     * @param array<string|int, mixed> $second
+     * @param array<string|int, mixed> $settled
+     */
+    private function findConflict(
+        array $first,
+        array $second,
+        array $settled,
+    ): ?string {
+        foreach (array_intersect_key($second, $first) as $key => $value) {
+            if (
+                array_key_exists($key, $settled)
+                && !is_array($settled[$key])
+            ) {
+                continue;
+            }
+
+            if (
+                is_array($value)
+                && is_array($first[$key])
+            ) {
+                $higher = $settled[$key] ?? [];
+                $inner = $this->findConflict($first[$key], $value, $higher);
+
+                if ($inner !== null) {
+                    return "$key.$inner";
+                }
+
+                continue;
+            }
+
+            if ($value !== $first[$key]) {
+                return (string) $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readFile(
+        string $path,
+    ): array {
+        if (!file_exists($path)) {
+            return [];
+        }
+
+        $translations = require $path;
+
+        return is_array($translations) ? $translations : [];
+    }
+
+    /**
+     * @return list<list<string>> Files grouped by source tier, lowest priority first
+     *
+     * @throws TranslationException
+     */
+    private function resolveFileTiers(
+        string $locale,
+        string $group,
+        ?string $namespace,
+    ): array {
         $this->assertValidPathSegment($locale, 'locale');
         $this->assertValidPathSegment($group, 'group');
 
         if ($namespace === null) {
-            return $this->basePath . '/lang/' . $locale . '/' . $group . '.php';
+            return [
+                ...$this->moduleFiles(array_keys($this->modulePaths), $locale, $group),
+                [$this->basePath . '/lang/' . $locale . '/' . $group . '.php'],
+            ];
         }
 
         $this->assertValidPathSegment($namespace, 'namespace');
 
-        if (!isset($this->namespaces[$namespace])) {
+        $registered = $this->namespaceRegistry->find($namespace);
+
+        if ($registered !== null) {
+            return [[$registered . '/' . $locale . '/' . $group . '.php']];
+        }
+
+        $modules = array_filter(
+            array_keys($this->modulePaths),
+            fn (string $module): bool => $this->shortName($module) === $namespace,
+        );
+
+        if ($modules === []) {
             throw TranslationException::namespaceNotRegistered($namespace, $locale, $group);
         }
 
-        return $this->namespaces[$namespace] . '/' . $locale . '/' . $group . '.php';
+        return $this->moduleFiles($modules, $locale, $group);
+    }
+
+    /**
+     * @param array<string> $modules
+     * @return list<list<string>> Files grouped by source tier, lowest first
+     */
+    private function moduleFiles(
+        array $modules,
+        string $locale,
+        string $group,
+    ): array {
+        $tiers = [];
+
+        foreach ($modules as $module) {
+            $tiers[$this->moduleTiers[$module] ?? 0][] = $this->modulePaths[$module] . "/lang/$locale/$group.php";
+        }
+
+        ksort($tiers);
+
+        return array_values($tiers);
+    }
+
+    private function shortName(
+        string $module,
+    ): string {
+        return array_last(explode('/', $module));
     }
 
     /**
