@@ -593,7 +593,7 @@ composer require marko/encryption-openssl
 - **Any PHP type.** The property is converted by its normal cast first (an `array` becomes JSON, an enum its backing value, a datetime its database-timezone string), then the string is encrypted. Reads decrypt first, then convert. `#[Encrypted]` cannot be combined with `#[Cast]` on the same property (`EntityException`). If a decrypted value is not valid JSON when it is hydrated into an `array` property, the `EntityException` (`invalidJsonFromDatabase()`) never shows the value, because it may be the plaintext of an encrypted column. It reports the value's type and, for strings, its byte length.
 - **Schema.** The column is always `text`, whatever the PHP type. Declaring any other `type:` throws `EntityException`.
 - **Loud setup errors.** `#[Encrypted]` without `marko/encryption` installed, or without an `EncryptorInterface` binding, throws `EntityException` when the entity metadata is parsed --- not on the first save.
-- **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
+- **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, whether you use the property name or its column name, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
 - **Bound to its column.** Each value is encrypted with `table.column` as associated data, so ciphertext copied into another encrypted column or table fails to decrypt. Renaming the table or column changes the associated data, so existing values stop decrypting: decrypt them under the old name and re-encrypt them under the new one as part of the rename. Values written before this binding existed carry empty associated data and still decrypt while `encryption.aad_fallback` is `true`; re-save them, then turn the fallback off. See [Binding Ciphertext with Associated Data](/docs/packages/encryption/#binding-ciphertext-with-associated-data).
 - **Always set.** An unset `#[Encrypted]` property throws `EntityException` on save, also when its column has a default. The database would store the default as plain text, and the next load could not decrypt it. See [Column Defaults](#column-defaults).
 - **`NULL` is not encrypted.** A nullable encrypted column reveals whether a value is set.
@@ -750,9 +750,11 @@ The base `Repository` provides three ways to query, each suited to a different u
 
 | Method                              | When to use                                                                 |
 |-------------------------------------|-----------------------------------------------------------------------------|
-| `findBy(array $criteria)`           | Simple equality matches on columns                                          |
+| `findBy(array $criteria)`           | Simple equality matches on properties or columns                            |
 | `matching(QuerySpecification ...)`  | Reusable, composable query fragments shared across repositories             |
 | `query()`                           | One-off custom queries --- joins, raw conditions, ordering, limits, offsets |
+
+A key in `findBy()`, `findOneBy()` and `existsBy()` may be a property name (`createdAt`) or its column name (`created_at`). Both give the same result. The value is always the PHP value, so it goes through the property's cast. If one property's name is another property's column name, the property name wins.
 
 `findBy()`, `findOneBy()` and `existsBy()` throw a `RepositoryException` in two cases:
 
