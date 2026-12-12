@@ -73,22 +73,7 @@ Marko provides two error display packages:
 composer require marko/errors-advanced
 ```
 
-Both packages bind `ErrorHandlerInterface`, so choose one with a binding in an `app/` module. Without it, the application refuses to boot with a `BindingConflictException`:
-
-```php title="app/my-app/module.php"
-<?php
-
-declare(strict_types=1);
-
-use Marko\Errors\Contracts\ErrorHandlerInterface;
-use Marko\ErrorsAdvanced\AdvancedErrorHandler;
-
-return [
-    'bindings' => [
-        ErrorHandlerInterface::class => AdvancedErrorHandler::class,
-    ],
-];
-```
+Installing the package is enough. `marko/errors-simple` sees that it is installed and uses the advanced handler.
 
 ## What Makes Errors "Loud"
 
