@@ -23,6 +23,7 @@ class SendNotificationJob extends Job
         /** @var NotifiableInterface|array<NotifiableInterface> */
         public readonly NotifiableInterface|array $notifiables,
         public readonly NotificationInterface $notification,
+        public readonly ?string $channel = null,
     ) {}
 
     /**
@@ -31,6 +32,16 @@ class SendNotificationJob extends Job
     public function handle(
         NotificationSender $sender,
     ): void {
-        $sender->send($this->notifiables, $this->notification);
+        // A payload stored before jobs had a channel leaves the property uninitialized when it is loaded,
+        // and reading it directly throws an Error. Such a job sends on every channel, as it always did.
+        $channel = $this->channel ?? null;
+
+        if ($channel === null) {
+            $sender->send($this->notifiables, $this->notification);
+
+            return;
+        }
+
+        $sender->sendOn($this->notifiables, $this->notification, $channel);
     }
 }

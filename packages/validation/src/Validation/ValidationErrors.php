@@ -15,6 +15,11 @@ use Traversable;
 class ValidationErrors implements Countable, IteratorAggregate
 {
     /**
+     * @var array<string, list<string>>
+     */
+    private array $failedRules = [];
+
+    /**
      * @param array<string, array<string>> $errors
      */
     public function __construct(
@@ -24,6 +29,7 @@ class ValidationErrors implements Countable, IteratorAggregate
     public function add(
         string $field,
         string $message,
+        ?string $rule = null,
     ): self {
         if (!isset($this->errors[$field])) {
             $this->errors[$field] = [];
@@ -31,7 +37,27 @@ class ValidationErrors implements Countable, IteratorAggregate
 
         $this->errors[$field][] = $message;
 
+        if (
+            $rule !== null
+            && !in_array($rule, $this->failedRules[$field] ?? [], true)
+        ) {
+            $this->failedRules[$field][] = $rule;
+        }
+
         return $this;
+    }
+
+    /**
+     * The names of the rules that failed for a field, each once, in the order they first failed:
+     * the short name of a built-in rule, the class name of any other. Errors that came from no
+     * rule, or were rebuilt from an array, have none.
+     *
+     * @return list<string>
+     */
+    public function failedRules(
+        string $field,
+    ): array {
+        return $this->failedRules[$field] ?? [];
     }
 
     public function has(

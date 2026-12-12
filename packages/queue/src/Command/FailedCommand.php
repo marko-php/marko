@@ -9,6 +9,7 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Queue\Exceptions\SerializationException;
+use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\JobEnvelope;
 
@@ -16,6 +17,8 @@ use Marko\Queue\JobEnvelope;
 #[Command(name: 'queue:failed', description: 'List all failed jobs')]
 readonly class FailedCommand implements CommandInterface
 {
+    private const int MIN_JOB_WIDTH = 20;
+
     public function __construct(
         private FailedJobRepositoryInterface $failedJobRepository,
         private JobEnvelope $jobEnvelope,
@@ -36,34 +39,40 @@ readonly class FailedCommand implements CommandInterface
             return 0;
         }
 
+        // An empty signing key is a configuration error: wrap() throws for it, so no row is marked Unverified
+        $this->jobEnvelope->wrap('');
+
+        $jobClasses = array_map(
+            fn (FailedJob $job): string => $this->extractJobClass($job->payload),
+            array_values($failedJobs),
+        );
+        $jobWidth = max(self::MIN_JOB_WIDTH, ...array_map(strlen(...), $jobClasses));
+        $border = '+--------------------------------------+----------+-'
+            . str_repeat('-', $jobWidth)
+            . '-+---------------------+';
+
         // Display header
-        $output->writeLine(
-            '+--------------------------------------+----------+----------------------+---------------------+',
-        );
-        $output->writeLine(
-            '| ID                                   | Queue    | Job                  | Failed At           |',
-        );
-        $output->writeLine(
-            '+--------------------------------------+----------+----------------------+---------------------+',
-        );
+        $output->writeLine($border);
+        $output->writeLine(sprintf(
+            '| ID                                   | Queue    | %-' . $jobWidth . 's | Failed At           |',
+            'Job',
+        ));
+        $output->writeLine($border);
 
         // Display failed jobs
-        foreach ($failedJobs as $job) {
-            $jobClass = $this->extractJobClass($job->payload);
+        foreach (array_values($failedJobs) as $index => $job) {
             $failedAt = $job->failedAt->format('Y-m-d H:i:s');
 
             $output->writeLine(sprintf(
-                '| %-36s | %-8s | %-20s | %-19s |',
+                '| %-36s | %-8s | %-' . $jobWidth . 's | %-19s |',
                 $job->id,
                 $this->truncate($job->queue, 8),
-                $this->truncate($jobClass, 20),
+                $jobClasses[$index],
                 $failedAt,
             ));
         }
 
-        $output->writeLine(
-            '+--------------------------------------+----------+----------------------+---------------------+',
-        );
+        $output->writeLine($border);
 
         // Display total count
         $count = count($failedJobs);
@@ -73,19 +82,24 @@ readonly class FailedCommand implements CommandInterface
         return 0;
     }
 
-    /**
-     * @throws SerializationException
-     */
     private function extractJobClass(
         string $payload,
     ): string {
-        $inner = $this->jobEnvelope->verifyAndUnwrap($payload);
+        try {
+            $inner = $this->jobEnvelope->verifyAndUnwrap($payload);
+        } catch (SerializationException) {
+            return 'Unverified';
+        }
 
-        $data = @unserialize($inner);
+        if (preg_match('/^O:\d+:"([^"]+)":/', $inner, $matches) === 1) {
+            return $matches[1];
+        }
+
+        $data = @unserialize($inner, ['allowed_classes' => false]);
 
         if (
             is_array($data)
-            && isset($data['class'])
+            && is_string($data['class'] ?? null)
         ) {
             return $data['class'];
         }

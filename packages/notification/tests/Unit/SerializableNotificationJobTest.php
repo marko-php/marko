@@ -36,11 +36,11 @@ class TestNotifiable implements NotifiableInterface
 {
     public function routeNotificationFor(
         string $channel,
-    ): mixed {
+    ): string {
         return 'test@example.com';
     }
 
-    public function getNotifiableId(): string|int
+    public function getNotifiableId(): int
     {
         return 1;
     }
@@ -53,8 +53,6 @@ class TestNotifiable implements NotifiableInterface
 
 class TestNotification implements NotificationInterface
 {
-    public array $sentTo = [];
-
     /** @return array<string> */
     public function channels(
         NotifiableInterface $notifiable,
@@ -527,5 +525,51 @@ describe('SendNotificationJob stored by 0.16', function (): void {
             ->and($delivered[0]['notifiable']->id)->toBe(1)
             ->and($delivered[1]['notifiable']->id)->toBe(2)
             ->and($delivered[0]['notification']->text)->toBe('Your order shipped');
+    });
+});
+
+describe('SendNotificationJob stored before jobs had a channel', function (): void {
+    it('loads, runs and retries a notification job stored before jobs had a channel', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
+        ])));
+
+        $reason = null;
+        /** @var SendNotificationJob $job */
+        $job = ErrorCapture::run(
+            $reason,
+            fn (): Job => Job::unserialize(
+                $envelope->verifyAndUnwrap(StoredNotificationJobPayloads::STORED_WITHOUT_CHANNEL),
+            ),
+        );
+
+        $delivered = [];
+        $manager = new NotificationManager();
+        $manager->register('mail', new class ($delivered) implements ChannelInterface
+        {
+            /** @param array<int> $delivered */
+            public function __construct(
+                /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property used to track sent */
+                private array &$delivered,
+            ) {}
+
+            public function send(
+                NotifiableInterface $notifiable,
+                NotificationInterface $notification,
+            ): void {
+                $this->delivered[] = $notifiable->getNotifiableId();
+            }
+        });
+        $container = new Container();
+        $container->instance(NotificationSender::class, new NotificationSender($manager));
+        $runner = new JobRunner($container, new FakeEventDispatcher());
+
+        $runner->run($job, 'default');
+        $runner->run(Job::unserialize($job->serialize()), 'default');
+
+        expect($reason)->toBeNull()
+            ->and($job)->toBeInstanceOf(SendNotificationJob::class)
+            ->and($job->id)->toBe(StoredNotificationJobPayloads::ID)
+            ->and($delivered)->toBe([1, 2, 1, 2]);
     });
 });

@@ -41,26 +41,64 @@ readonly class PubSubListenCommand implements CommandInterface
 
         $subscription = $this->subscriber->subscribe(...$channels);
 
-        $this->runner->onSignal(SIGINT, function () use ($subscription): void {
-            $subscription->cancel();
+        $stopping = false;
+        $ended = false;
+
+        $shutdown = function () use ($subscription, &$stopping): void {
+            if ($stopping) {
+                return;
+            }
+
+            $stopping = true;
+
+            // Scheduled before cancel(): cancelling can wait on the server and hang
             $this->runner->delay(
                 (float) $this->amphpConfig->shutdownTimeout(),
                 function (): void {
                     $this->runner->stop();
                 },
             );
-            $this->runner->stop();
-        });
+            $subscription->cancel();
+        };
 
-        $this->runner->queue(function () use ($subscription): void {
+        $this->runner->onSignal(SIGINT, $shutdown);
+        $this->runner->onSignal(SIGTERM, $shutdown);
+
+        // A call, because a signal can set $stopping while the handler is suspended
+        $isStopping = function () use (&$stopping): bool {
+            return $stopping;
+        };
+
+        $this->runner->queue(function () use ($subscription, $isStopping, &$ended): void {
             foreach ($subscription->getIterator() as $message) {
+                if ($isStopping()) {
+                    break;
+                }
+
                 $this->messageHandler->handle($message);
+
+                if ($isStopping()) {
+                    break;
+                }
             }
+
+            $ended = true;
+            $this->runner->stop();
         });
 
         $output->writeLine('Starting pub/sub listener...');
         $output->writeLine('Press Ctrl+C to stop.');
         $this->runner->run();
+
+        if (
+            $ended
+            && !$stopping
+        ) {
+            $output->writeLine('Subscription ended without a stop signal. Listener stopped.');
+
+            return 1;
+        }
+
         $output->writeLine('Listener stopped.');
 
         return 0;

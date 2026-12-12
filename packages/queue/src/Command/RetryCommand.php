@@ -8,13 +8,16 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobInterface;
+use Marko\Queue\JobMethods;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
+use ReflectionException;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'queue:retry', description: 'Retry failed jobs', flags: ['all'])]
@@ -27,7 +30,7 @@ readonly class RetryCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws SerializationException
+     * @throws SerializationException|ReflectionException
      */
     public function execute(
         Input $input,
@@ -49,7 +52,7 @@ readonly class RetryCommand implements CommandInterface
     }
 
     /**
-     * @throws SerializationException
+     * @throws SerializationException|ReflectionException
      */
     private function retryAll(
         Output $output,
@@ -62,14 +65,34 @@ readonly class RetryCommand implements CommandInterface
             return 0;
         }
 
+        // An empty signing key is a configuration error: it must stop the command, not mark every row as bad
+        $this->jobEnvelope->wrap('');
+
         $count = 0;
         $skipped = 0;
 
         foreach ($failedJobs as $failedJob) {
-            $job = $this->unserializeJob($failedJob);
+            try {
+                $job = $this->unserializeJob($failedJob);
+            } catch (SerializationException) {
+                $output->writeLine($this->unverifiedMessage($failedJob->id));
+                $skipped++;
+
+                continue;
+            }
 
             if (!$job instanceof JobInterface) {
                 $output->writeLine($this->notRetryableMessage($failedJob->id, $job));
+                $skipped++;
+
+                continue;
+            }
+
+            // Not around push(): a broker that is down must stop the command, not be reported once per row
+            try {
+                JobMethods::validate($job);
+            } catch (QueueException $exception) {
+                $output->writeLine($this->unusableJobMessage($failedJob->id, $exception));
                 $skipped++;
 
                 continue;
@@ -172,6 +195,20 @@ readonly class RetryCommand implements CommandInterface
     ): string {
         return "Job $jobId was not pushed back to queue: $result->skipReason "
             . 'Its failed-job record is kept; retry it again later.';
+    }
+
+    private function unverifiedMessage(
+        string $jobId,
+    ): string {
+        return "Job $jobId cannot be retried: its payload could not be verified with the current encryption.key, "
+            . 'so it was not unserialized. The failed-job record is kept; retry it with the key it was stored under.';
+    }
+
+    private function unusableJobMessage(
+        string $jobId,
+        QueueException $exception,
+    ): string {
+        return "Job $jobId cannot be retried: {$exception->getMessage()} {$exception->getContext()}";
     }
 
     private function notRetryableMessage(

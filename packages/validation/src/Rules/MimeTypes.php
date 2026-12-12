@@ -7,6 +7,7 @@ namespace Marko\Validation\Rules;
 use InvalidArgumentException;
 use Marko\Core\Contracts\UploadedFileInterface;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 /**
  * The MIME type sniffed from the file contents matches one of the listed types.
@@ -16,7 +17,7 @@ use Marko\Core\Exceptions\MarkoException;
  *
  * The media type the client sent is never consulted.
  */
-readonly class MimeTypes extends AbstractFileRule
+readonly class MimeTypes extends AbstractFileRule implements ParameterizedRuleInterface
 {
     /**
      * Sniffed types a wildcard never matches; they pass only when listed by name.
@@ -48,6 +49,13 @@ readonly class MimeTypes extends AbstractFileRule
         $this->mimeTypes = $normalized;
     }
 
+    public function parameters(): array
+    {
+        return [
+            'types' => $this->listed(),
+        ];
+    }
+
     /**
      * @throws MarkoException
      */
@@ -70,6 +78,11 @@ readonly class MimeTypes extends AbstractFileRule
     protected function fileMessage(
         string $field,
     ): string {
-        return "The $field field must be a file of type: " . implode(', ', $this->mimeTypes) . '.';
+        return "The $field field must be a file of type: {$this->listed()}.";
+    }
+
+    private function listed(): string
+    {
+        return implode(', ', $this->mimeTypes);
     }
 }

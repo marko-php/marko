@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use Marko\Core\Contracts\UploadedFileInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 
 /**
  * Exactly the given size: an int or float by value, an array by item count, a string by
  * length --- or by value in numeric mode (see AbstractSizeRule).
  */
-readonly class Size extends AbstractSizeRule
+readonly class Size extends AbstractSizeRule implements ParameterizedRuleInterface
 {
     public function __construct(
         private int|float $size,
@@ -23,6 +24,13 @@ readonly class Size extends AbstractSizeRule
     public function asNumeric(): RuleInterface
     {
         return new self($this->size, true);
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'size' => $this->size,
+        ];
     }
 
     public function passes(

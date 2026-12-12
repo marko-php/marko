@@ -6,6 +6,7 @@ namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
 use Marko\Validation\Contracts\ImplicitRuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Validation\EmptyValue;
@@ -21,7 +22,7 @@ use Marko\Validation\Validation\FieldReference;
  *
  * @phpstan-consistent-constructor
  */
-abstract readonly class AbstractRequiredIfRule implements ImplicitRuleInterface, WildcardAwareRuleInterface
+abstract readonly class AbstractRequiredIfRule implements ImplicitRuleInterface, ParameterizedRuleInterface, WildcardAwareRuleInterface
 {
     private FieldReference $otherField;
 
@@ -66,7 +67,15 @@ abstract readonly class AbstractRequiredIfRule implements ImplicitRuleInterface,
         mixed $value,
     ): string {
         return "The $field field is required "
-            . $this->describe($this->otherField->path, implode(', ', $this->values)) . '.';
+            . $this->describe($this->otherField->path, $this->listed()) . '.';
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'other' => $this->otherField->path,
+            'values' => $this->listed(),
+        ];
     }
 
     /**
@@ -117,6 +126,11 @@ abstract readonly class AbstractRequiredIfRule implements ImplicitRuleInterface,
         string $otherField,
         string $values,
     ): string;
+
+    private function listed(): string
+    {
+        return implode(', ', $this->values);
+    }
 
     private static function normalize(
         string|int|float|bool|null $value,

@@ -7,7 +7,8 @@ use Marko\Tests\PackageApps\PackageCase;
 use PackageApps\Amphp\Journal;
 use Revolt\EventLoop;
 
-// The app binds an in-memory subscriber that delivers one message and ends, and a handler that stops the loop.
+// The app binds an in-memory subscriber that delivers one message and ends, and a handler that records it.
+// No signal arrives, so the listener stops on its own and exits with 1.
 return new PackageCase(
     env: ['AMPHP_CHANNELS' => 'orders,invoices'],
     files: [
@@ -21,12 +22,12 @@ return new PackageCase(
                 use Marko\Amphp\Command\MessageHandlerInterface;
                 use Marko\PubSub\SubscriberInterface;
                 use PackageApps\Amphp\Journal;
+                use PackageApps\Amphp\RecordingHandler;
                 use PackageApps\Amphp\SingleMessageSubscriber;
-                use PackageApps\Amphp\StoppingHandler;
 
                 return [
                     'bindings' => [
-                        MessageHandlerInterface::class => StoppingHandler::class,
+                        MessageHandlerInterface::class => RecordingHandler::class,
                         SubscriberInterface::class => SingleMessageSubscriber::class,
                     ],
                     'singletons' => [
@@ -98,7 +99,7 @@ return new PackageCase(
                 }
             }
             PHP,
-        'app/package-app/src/StoppingHandler.php' => <<<'PHP'
+        'app/package-app/src/RecordingHandler.php' => <<<'PHP'
             <?php
 
             declare(strict_types=1);
@@ -107,9 +108,8 @@ return new PackageCase(
 
             use Marko\Amphp\Command\MessageHandlerInterface;
             use Marko\PubSub\Message;
-            use Revolt\EventLoop;
 
-            readonly class StoppingHandler implements MessageHandlerInterface
+            readonly class RecordingHandler implements MessageHandlerInterface
             {
                 public function __construct(
                     private Journal $journal,
@@ -119,8 +119,6 @@ return new PackageCase(
                     Message $message,
                 ): void {
                     $this->journal->handled[] = $message->payload;
-
-                    EventLoop::getDriver()->stop();
                 }
             }
             PHP,
@@ -130,13 +128,13 @@ return new PackageCase(
             $result = runIntegrationCommand($app, 'pubsub:listen', ['--no-interaction']);
             $journal = $app->container->get(Journal::class);
 
-            expect($result['exitCode'])->toBe(0, $result['output'])
+            expect($result['exitCode'])->toBe(1, $result['output'])
                 ->and($result['output'])->toContain('Starting pub/sub listener...')
-                ->toContain('Listener stopped.')
+                ->toContain('Subscription ended without a stop signal.')
                 ->and($journal->subscribed)->toBe([['orders', 'invoices']])
                 ->and($journal->handled)->toBe(['{"id":7}']);
         } finally {
-            // The loop is shared by the whole process and the SIGINT callback keeps it alive
+            // The loop is shared by the whole process and the SIGINT and SIGTERM callbacks keep it alive
             foreach (EventLoop::getIdentifiers() as $identifier) {
                 EventLoop::cancel($identifier);
             }

@@ -1495,6 +1495,20 @@ $this->validator->validateOrFail($input, [
 
 A non-string value fails with `The password field must be a string.` only. Checking a password against known breaches is not built in.
 
+`Password` also implements [`ParameterizedRuleInterface`](/docs/packages/validation/#parameterizedruleinterface) and exposes `:min`, the minimum length after any `min()` call. Its [custom messages](/docs/packages/validation/#custom-messages) are keyed by `Password::class`. One custom message replaces all the requirement errors, and it is added once:
+
+```php
+use Marko\Authentication\Validation\Password;
+
+$this->validator->validateOrFail($input, [
+    'password' => ['required', 'confirmed', $this->authRules->password()],
+], [
+    'password' => [Password::class => 'Use at least :min characters, with a number.'],
+]);
+```
+
+The message also replaces the error for a value that is not a string. `failedRules('password')` lists the rule as `Password::class`.
+
 ## Middleware
 
 ### AuthMiddleware
@@ -2008,7 +2022,7 @@ public function numbers(): self;
 public function symbols(): self;
 ```
 
-Each method returns a new rule. `Password` implements `MultiMessageRuleInterface`; `CurrentPassword` implements `RuleInterface`. See [Validation Rules](#validation-rules).
+Each method returns a new rule. `Password` implements `MultiMessageRuleInterface` and `ParameterizedRuleInterface` (`parameters()` returns `['min' => ...]`, so a custom message can use `:min`); `CurrentPassword` implements `RuleInterface`. Both go by their class names in custom messages and `failedRules()`. See [Validation Rules](#validation-rules).
 
 ### IntendedUrlInterface
 

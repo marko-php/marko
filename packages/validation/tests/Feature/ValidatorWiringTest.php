@@ -124,6 +124,26 @@ it('validates a regex rule containing a comma and a pipe through the booted vali
         ->and($validator->passes(['code' => 'cccc'], $rules))->toBeFalse();
 });
 
+it('applies custom messages and names failed rules through the booted validator', function (): void {
+    $validator = validatorWiringBoot($this);
+
+    $errors = $validator->validate(
+        ['name' => 'abcdefgh'],
+        ['name' => ['required', 'max:5'], 'email' => ['required']],
+        [
+            'max' => 'Shorten :field to :max characters.',
+            'email' => ['required' => 'We need your email.'],
+        ],
+    );
+
+    expect($errors->all())->toBe([
+        'name' => ['Shorten name to 5 characters.'],
+        'email' => ['We need your email.'],
+    ])
+        ->and($errors->failedRules('name'))->toBe(['max'])
+        ->and($errors->failedRules('email'))->toBe(['required']);
+});
+
 it('throws for a field whose rules are null through the booted validator', function (): void {
     $validator = validatorWiringBoot($this);
 

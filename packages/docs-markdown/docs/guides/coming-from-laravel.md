@@ -678,6 +678,8 @@ readonly class PostController
 
 - `validateOrFail()` returns nothing; read the input from the request after it passes. `validate()` returns a `ValidationErrors` object instead of throwing.
 - A failure is a `422` with the errors as JSON. To redirect HTML forms back with flashed errors and old input, as Laravel does, install [marko/forms](/docs/packages/forms/). It also adds the `old()`, `errors()` and `csrf_field()` template functions.
+- Custom messages are the third argument, and they are nested, field then rule: `['email' => ['required' => 'We need your email.']]`. There is no `email.required` key, and it throws. A top-level `['required' => '...']` applies to every field. `:field` takes the place of `:attribute`, and a rule's parameters such as `:max` work as in Laravel. See [Custom Messages](/docs/packages/validation/#custom-messages).
+- `$errors->failedRules('email')` returns the names of the rules that failed, like Laravel's `$validator->failed()`.
 - There are no form request classes. Put shared rules in a class of your own and inject it.
 
 See [Validation](/docs/guides/validation/) and the [Validation package](/docs/packages/validation/).

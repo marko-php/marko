@@ -26,7 +26,7 @@ return [
 
 | Key                | Env var                    | Default | Description |
 |--------------------|----------------------------|---------|-------------|
-| `shutdown_timeout` | `AMPHP_SHUTDOWN_TIMEOUT`   | `30`    | Seconds to wait for graceful shutdown on SIGINT |
+| `shutdown_timeout` | `AMPHP_SHUTDOWN_TIMEOUT`   | `30`    | Seconds the listener may take to finish the message it is handling after `SIGINT` or `SIGTERM`. `0` stops at once |
 | `channels`         | `AMPHP_CHANNELS`           | `[]`    | Comma-separated list of pub/sub channels the `pubsub:listen` command subscribes to |
 
 The `channels` key is required for `pubsub:listen` to function. If it is empty, the command throws `AmphpException::noChannelsConfigured()` on startup.
@@ -82,19 +82,17 @@ Then start the listener:
 marko pubsub:listen
 ```
 
-The command subscribes to all configured channels via `SubscriberInterface`, dispatches each incoming message through `MessageHandlerInterface`, and handles `SIGINT` for graceful shutdown. Press `Ctrl+C` to stop the listener gracefully.
+The command subscribes to all configured channels via `SubscriberInterface`, dispatches each incoming message through `MessageHandlerInterface`, and shuts down on `SIGINT` or `SIGTERM`. Press `Ctrl+C` to stop the listener gracefully. A second signal while it is stopping is ignored.
+
+The listener exits with code `0` after a signal. If the subscription ends without one, it exits with code `1`, so a supervisor restarts it.
+
+After a signal, the listener has `shutdown_timeout` seconds to finish the message it is handling. If your process manager force-kills sooner than that, raise its stop timeout to at least `shutdown_timeout`. The limit applies to handlers that yield to the event loop. A blocking handler cannot be interrupted.
 
 ### Development server auto-detection
 
-When using [marko/devserver](/docs/packages/devserver/), add `pubsub:listen` to your processes configuration so it starts alongside the web server:
+When using [marko/devserver](/docs/packages/devserver/), `marko up` starts the listener on its own once it is configured: a pub/sub driver, a bound `MessageHandlerInterface` and at least one channel.
 
-```php title="config/dev.php"
-return [
-    'processes' => [
-        'pubsub' => 'marko pubsub:listen',
-    ],
-];
-```
+If you added `pubsub:listen` to `dev.processes` earlier, remove that entry, or set `'pubsub' => false` in `config/dev.php`. Two listeners would handle each message twice.
 
 ### When you need this package directly
 

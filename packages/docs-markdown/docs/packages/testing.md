@@ -85,6 +85,13 @@ $notifications->assertSentTimes(OrderShippedNotification::class, 1);
 $notifications->assertNothingSent();
 ```
 
+To apply a `#[Preference]` on `ChannelResolver`, let the container build the fake. `new FakeNotificationSender()` uses the plain resolver and ignores the Preference:
+
+```php
+$notifications = $container->get(FakeNotificationSender::class);
+$container->instance(NotificationSenderInterface::class, $notifications);
+```
+
 Each notifiable gets one record in the public `$notifications` property: the `notifiable`, the `notification`, the `channels` a real send would use (resolved by the same `ChannelResolver` as `NotificationSender`) and `queued`. Notifiables match by `getNotifiableType()` + `getNotifiableId()` (ids compared as strings), so a reloaded entity still matches.
 
 Sent and queued are kept apart: `assertSentTo()` and `assertSentTimes()` see only `send()`, `assertQueuedTo()` only `queue()`. `assertNotSentTo()` and `assertNothingSent()` fail on either, because a queued notification is still delivered.

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Validation\FieldReference;
 
-readonly class Same implements WildcardAwareRuleInterface
+readonly class Same implements ParameterizedRuleInterface, WildcardAwareRuleInterface
 {
     private FieldReference $otherField;
 
@@ -42,6 +43,13 @@ readonly class Same implements WildcardAwareRuleInterface
         mixed $value,
     ): string {
         return "The $field field must match the {$this->otherField->path} field.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'other' => $this->otherField->path,
+        ];
     }
 
     /**

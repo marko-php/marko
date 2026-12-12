@@ -9,7 +9,8 @@ namespace Marko\Validation\Contracts;
  *
  * When such a rule fails, the validator adds every string from messages() to the field's
  * errors instead of the single message(). message() should still return a combined message
- * for callers that use the rule on its own.
+ * for callers that use the rule on its own. A custom message replaces all of them: the
+ * validator adds it once and calls neither message() nor messages().
  */
 interface MultiMessageRuleInterface extends RuleInterface
 {

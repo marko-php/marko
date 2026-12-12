@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 /**
  * A UUID in its canonical 8-4-4-4-12 hex form, in either case.
@@ -13,7 +13,7 @@ use Marko\Validation\Contracts\RuleInterface;
  * Without a version any UUID passes (including the nil UUID); with one, the version digit
  * must match and the variant must be RFC 9562 (`8`, `9`, `a` or `b`).
  */
-readonly class Uuid implements RuleInterface
+readonly class Uuid implements ParameterizedRuleInterface
 {
     /**
      * @throws InvalidArgumentException When the version is outside 1 to 8
@@ -64,5 +64,16 @@ readonly class Uuid implements RuleInterface
         }
 
         return "The $field field must be a valid UUID.";
+    }
+
+    public function parameters(): array
+    {
+        if ($this->version === null) {
+            return [];
+        }
+
+        return [
+            'version' => $this->version,
+        ];
     }
 }
