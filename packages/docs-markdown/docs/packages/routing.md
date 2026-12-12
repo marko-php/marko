@@ -360,6 +360,47 @@ Slashes are normalised when joining, so `#[RoutePrefix('/api/')]` with `#[Get('s
 
 The prefix belongs to the class that declares the method. A [`#[Preference]`](#overriding-vendor-routes) subclass without its own `#[RoutePrefix]` keeps the parent's prefix, including on methods it overrides. If the subclass declares its own prefix, that prefix applies only to the methods the subclass declares. Inherited routes keep the parent's prefix.
 
+#### Prefix From Config
+
+Pass `config:` to read the prefix from a config key, so the app decides where the routes live:
+
+```php title="app/admin/src/Controller/DashboardController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
+
+#[RoutePrefix(config: 'admin.route_prefix')]
+class DashboardController
+{
+    #[Get('/dashboard')]                        // GET /backstage/dashboard
+    public function index(): Response { /* ... */ }
+}
+```
+
+```php title="config/admin.php"
+return [
+    'route_prefix' => '/backstage',
+];
+```
+
+With both a literal prefix and `config:`, the config value comes first: `#[RoutePrefix('/api/v1', config: 'admin.route_prefix')]` with `admin.route_prefix` set to `/admin` gives `/admin/api/v1`.
+
+The config value is checked when routes are discovered. Each failure throws a `RouteException`, except a missing key:
+
+- It must start with `/`.
+- It must not contain `{` or `}`. A route parameter in a config value would not match any controller argument.
+- It must not contain characters `route()` refuses: a space, non-ASCII characters, `?`, `#`, a leading `//` and so on. Percent-encode them, for example `/caf%C3%A9` instead of `/café`.
+- `/` means no extra prefix.
+- A trailing slash is trimmed.
+
+A `#[RoutePrefix]` with neither a prefix nor a `config:` key throws. A key that does not exist throws `ConfigNotFoundException`.
+
+The resolved prefix is stored in the discovery cache. A cached boot keeps the prefix from when `discovery:cache` ran, so run it again after any change to the value:
+
+- Editing a root `config/*.php` file makes the cached boot throw until you do.
+- Editing a module's own config file has no effect until you do.
+- Changing an environment variable that the config reads makes the first config read throw, which is not necessarily the boot.
+
 ### Unmatched Requests: 404 and 405
 
 When a request matches no route, the router responds with:
@@ -1112,6 +1153,7 @@ marko route:list --method=GET --path=blog
 #[Middleware(MiddlewareClass::class)]               // class or method; class-string or array
 #[WithoutMiddleware(MiddlewareClass::class)]        // class or method; class-string or array
 #[RoutePrefix(prefix: '/api', namePrefix: 'api.')] // class only
+#[RoutePrefix(config: 'admin.route_prefix')]        // class only; prefix from a config key, before any literal prefix
 #[RunsOnUnmatched]                                  // middleware class only; runs on 404/405/automatic OPTIONS
 #[RunsInnermost]                                    // global middleware class only; runs after route middleware
 ```
