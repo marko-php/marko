@@ -178,6 +178,12 @@ class LspServer
             $items = array_merge($items, $this->translations->complete($translationPartial));
         }
 
+        $templatePartial = $this->templates->detectContext($lineText, $character);
+
+        if ($templatePartial !== null) {
+            $items = array_merge($items, $this->templates->complete($templatePartial));
+        }
+
         $items = array_merge($items, $this->attributes->complete($lineText, $character));
 
         return ['isIncomplete' => false, 'items' => $items];

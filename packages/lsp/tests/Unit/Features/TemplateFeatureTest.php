@@ -133,3 +133,135 @@ it('supports plain template names without module prefix', function () {
     $diagnostics = $feature->diagnostics($doc);
     expect($diagnostics)->toBeEmpty();
 });
+
+it('offers a template name once when an app module overrides a package template', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry('app/web', 'page', '/project/app/web/resources/views/page.latte', 'latte', source: 'app'),
+        new TemplateEntry(
+            'acme/web',
+            'page',
+            '/project/vendor/acme/web/resources/views/page.latte',
+            'latte',
+            source: 'vendor',
+        ),
+    ]));
+
+    $items = $feature->complete('web::');
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['label'])->toBe('web::page')
+        ->and($items[0]['insertText'])->toBe('web::page')
+        ->and($items[0]['detail'])->toBe('/project/app/web/resources/views/page.latte');
+});
+
+it('offers the package file when a templates_for sibling ships the same template', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry(
+            'acme/web-theme',
+            'page',
+            '/project/vendor/acme/web-theme/resources/views/page.latte',
+            'latte',
+            'acme/web',
+            'vendor',
+        ),
+        new TemplateEntry(
+            'acme/web',
+            'page',
+            '/project/vendor/acme/web/resources/views/page.latte',
+            'latte',
+            source: 'vendor',
+        ),
+    ]));
+
+    $items = $feature->complete('');
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['label'])->toBe('web::page')
+        ->and($items[0]['detail'])->toBe('/project/vendor/acme/web/resources/views/page.latte');
+});
+
+it('goes to the app template when an app module overrides a package template', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry('app/web', 'page', '/project/app/web/resources/views/page.latte', 'latte', source: 'app'),
+        new TemplateEntry(
+            'acme/web',
+            'page',
+            '/project/vendor/acme/web/resources/views/page.latte',
+            'latte',
+            source: 'vendor',
+        ),
+    ]));
+
+    $result = $feature->gotoDefinition('web::page');
+
+    expect($result)->not->toBeNull()
+        ->and($result['uri'])->toBe('file:///project/app/web/resources/views/page.latte');
+});
+
+it('shows the short template name and the rendered file on hover', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry('app/web', 'page', '/project/app/web/resources/views/page.latte', 'latte', source: 'app'),
+        new TemplateEntry(
+            'acme/web',
+            'page',
+            '/project/vendor/acme/web/resources/views/page.latte',
+            'latte',
+            source: 'vendor',
+        ),
+    ]));
+
+    expect($feature->hover('web::page'))
+        ->toBe("**web::page** _latte_\n\nFile: `/project/app/web/resources/views/page.latte`");
+});
+
+it('goes to a templates_for template by the name of its target module', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry(
+            'acme/web-theme',
+            'page',
+            '/project/vendor/acme/web-theme/resources/views/page.latte',
+            'latte',
+            'acme/web',
+            'vendor',
+        ),
+    ]));
+
+    $result = $feature->gotoDefinition('web::page');
+
+    expect($result)->not->toBeNull()
+        ->and($result['uri'])->toBe('file:///project/vendor/acme/web-theme/resources/views/page.latte');
+});
+
+it('suggests short template names', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([
+        new TemplateEntry('app/web', 'page', '/project/app/web/resources/views/page.latte', 'latte', source: 'app'),
+        new TemplateEntry(
+            'acme/web',
+            'page',
+            '/project/vendor/acme/web/resources/views/page.latte',
+            'latte',
+            source: 'vendor',
+        ),
+        new TemplateEntry(
+            'acme/web',
+            'post',
+            '/project/vendor/acme/web/resources/views/post.latte',
+            'latte',
+            source: 'vendor',
+        ),
+    ]));
+
+    expect($feature->suggestSimilar('web::pge'))->toBe(['web::page', 'web::post']);
+});
+
+it('detects no template context outside a render call', function () {
+    $feature = new TemplateFeature(makeTemplateIndex([]));
+
+    $typed = '$view->render(\'web::';
+
+    expect($feature->detectContext($typed, strlen($typed)))->toBe('web::')
+        ->and($feature->detectContext('$config->get(\'web::', 19))->toBeNull()
+        ->and($feature->detectContext('$view->render(\'web::page\'); $x = \'', 35))->toBeNull()
+        ->and($feature->detectContext('$view->render(', 14))->toBeNull()
+        ->and($feature->detectContext('$view->render(\'web::', 10))->toBeNull();
+});
