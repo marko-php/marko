@@ -24,7 +24,6 @@ class InstallationOrchestrator
     private const array OLD_SKILL_FOLDERS = [
         'codex' => '.agents/skills',
         'gemini-cli' => '.gemini/skills',
-        'junie' => 'junie/skills',
     ];
 
     /** @var list<string> */

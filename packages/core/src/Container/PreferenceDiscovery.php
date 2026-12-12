@@ -36,9 +36,9 @@ class PreferenceDiscovery
         foreach ($parser->findPhpFiles($srcDir) as $file) {
             $filepath = $file->getPathname();
 
-            // Cheap pre-filter: skip files that obviously don't declare a preference
-            // before paying for class extraction, autoload, and reflection.
-            if (!str_contains($parser->readSource($filepath), '#[Preference')) {
+            // Cheap pre-filter: the short name is in every valid spelling (full class
+            // name, later group entry, or the `use` line of an alias); reflection decides.
+            if (!str_contains($parser->readSource($filepath), 'Preference')) {
                 continue;
             }
 

@@ -52,7 +52,7 @@ $paginator = new CursorPaginator(
 );
 
 $paginator->hasMorePages();           // true
-$paginator->nextCursor()->encode();   // Base64-encoded cursor string
+$paginator->nextCursor()->encode();   // URL-safe base64 cursor string
 ```
 
 ### Decoding Cursors from Requests
@@ -75,7 +75,7 @@ $response = $paginator->toArray();
 // ['items' => [...], 'meta' => [...], 'links' => [...]]
 ```
 
-Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with base64-encoded `previous` and `next` cursor strings in `links`.
+Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with URL-safe base64 `previous` and `next` cursor strings in `links`.
 
 ### Clamping Per-Page Values
 
