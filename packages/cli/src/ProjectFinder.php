@@ -124,6 +124,13 @@ class ProjectFinder
 
     protected function currentUid(): ?int
     {
+        if (
+            PHP_OS_FAMILY === 'Windows'
+            || !function_exists('posix_geteuid')
+        ) {
+            return null;
+        }
+
         return posix_geteuid();
     }
 
