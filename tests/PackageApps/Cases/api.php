@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
 return new PackageCase(
@@ -81,26 +82,27 @@ return new PackageCase(
             PHP,
     ],
     use: function (Application $app): void {
-        $editable = $app->router->handle(integrationRequest('GET', '/posts/hello-world'));
-        $locked = $app->router->handle(integrationRequest('GET', '/posts/locked'));
-        $index = $app->router->handle(integrationRequest('GET', '/posts'));
+        $client = TestClient::forApplication($app);
+        $editable = $client->get('/posts/hello-world');
+        $locked = $client->get('/posts/locked');
+        $index = $client->get('/posts');
 
-        expect($editable->statusCode())->toBe(200)
-            ->and($editable->headers()['Content-Type'])->toContain('application/json')
-            ->and(json_decode($editable->body(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+        expect($editable->status())->toBe(200)
+            ->and($editable->header('Content-Type'))->toContain('application/json')
+            ->and($editable->json())->toBe([
                 'data' => [
                     'title' => 'Hello World',
                     'slug' => 'hello-world',
                     'edit_url' => '/posts/hello-world/edit',
                 ],
             ])
-            ->and(json_decode($locked->body(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+            ->and($locked->json())->toBe([
                 'data' => [
                     'title' => 'Locked',
                     'slug' => 'locked',
                 ],
             ])
-            ->and(json_decode($index->body(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+            ->and($index->json())->toBe([
                 'data' => [
                     ['title' => 'Hello World', 'slug' => 'hello-world', 'edit_url' => '/posts/hello-world/edit'],
                     ['title' => 'Locked', 'slug' => 'locked'],

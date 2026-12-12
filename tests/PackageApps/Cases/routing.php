@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
 return new PackageCase(
@@ -42,15 +43,16 @@ return new PackageCase(
             PHP,
     ],
     use: function (Application $app): void {
-        $show = $app->router->handle(integrationRequest('GET', '/shows/42'));
-        $link = $app->router->handle(integrationRequest('GET', '/shows/7/link'));
-        $notANumber = $app->router->handle(integrationRequest('GET', '/shows/abc'));
-        $unknown = $app->router->handle(integrationRequest('GET', '/nothing-here'));
+        $client = TestClient::forApplication($app);
+        $show = $client->get('/shows/42');
+        $link = $client->get('/shows/7/link');
+        $notANumber = $client->get('/shows/abc');
+        $unknown = $client->get('/nothing-here');
 
-        expect($show->statusCode())->toBe(200)
+        expect($show->status())->toBe(200)
             ->and($show->body())->toBe('Show 42')
             ->and($link->body())->toBe('/shows/7')
-            ->and($notANumber->statusCode())->toBe(404)
-            ->and($unknown->statusCode())->toBe(404);
+            ->and($notANumber->status())->toBe(404)
+            ->and($unknown->status())->toBe(404);
     },
 );

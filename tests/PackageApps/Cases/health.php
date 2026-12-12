@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
 return new PackageCase(
@@ -83,12 +84,13 @@ return new PackageCase(
     ],
     use: function (Application $app): void {
         $stateFile = getcwd() . '/storage/app-state.txt';
-        $check = static function () use ($app): array {
-            $response = $app->router->handle(integrationRequest('GET', '/health'));
+        $client = TestClient::forApplication($app);
+        $check = static function () use ($client): array {
+            $response = $client->get('/health');
 
             return [
-                'status' => $response->statusCode(),
-                'body' => json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR),
+                'status' => $response->status(),
+                'body' => $response->json(),
             ];
         };
         $names = static fn (array $body): array => array_column($body['checks'], 'name');
