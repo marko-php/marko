@@ -629,6 +629,8 @@ Contributors adding a new core engine driver should expect to write sibling temp
 
 All dependencies are injected via constructor. Explicit dependencies make code testable, readable, and maintainable.
 
+Queue jobs are the exception: a job is stored with its constructor values, so it takes only data there and type-hints its services as parameters of `handle()` and `failed()`. The container passes them in for each run.
+
 ### Autowiring
 
 The container reads constructor signatures and automatically resolves dependencies. No manual wiring needed for simple cases.

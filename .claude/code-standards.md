@@ -109,6 +109,8 @@ public function __construct(
 $logger = Container::get(LoggerInterface::class);
 ```
 
+Queue jobs are the exception: the constructor takes the job's data, and services are type-hinted on `handle()` and `failed()`, where the container passes them in for each run.
+
 ### Constructor Parameter Naming
 When injecting an interface via constructor, the parameter name MUST be the interface name minus the `Interface` suffix, in camelCase. Never use abbreviated or generic names.
 
