@@ -52,7 +52,7 @@ class TestCase extends PhpUnitTestCase
      * Register PSR-4 autoloaders for app/* and modules/* modules.
      *
      * Safe to call multiple times; registration is skipped for roots that were
-     * already processed in this PHP process.
+     * already registered in this PHP process.
      *
      * @throws ModuleException
      */
@@ -64,8 +64,6 @@ class TestCase extends PhpUnitTestCase
             return;
         }
 
-        self::$registeredRoots[$root] = true;
-
         $autoloader = new ModuleAutoloader(
             modulesPath: $root . '/modules',
             appPath: $root . '/app',
@@ -73,6 +71,8 @@ class TestCase extends PhpUnitTestCase
         );
 
         $autoloader->register();
+
+        self::$registeredRoots[$root] = true;
     }
 
     /**
