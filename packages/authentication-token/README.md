@@ -8,6 +8,8 @@ Stateless API token authentication --- issue personal access tokens with scoped 
 composer require marko/authentication-token
 ```
 
+The package ships no token storage: bind your own `TokenRepositoryInterface` implementation in your module's `module.php`.
+
 ## Quick Example
 
 ```php

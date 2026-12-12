@@ -79,7 +79,7 @@ return [
 ];
 ```
 
-You can also combine singletons with bindings:
+A singleton is shared under the name it is requested by. When consumers inject an interface, list the interface, not the class it is bound to:
 
 ```php
 return [
@@ -87,7 +87,7 @@ return [
         CacheInterface::class => FileCacheDriver::class,
     ],
     'singletons' => [
-        FileCacheDriver::class,
+        CacheInterface::class,
     ],
 ];
 ```
@@ -269,7 +269,7 @@ Instead, use one of these:
 When the container resolves a dependency, it follows this priority:
 
 1. **Explicit bindings** — registered in `module.php`
-2. **Preferences** — interface-to-implementation swaps from higher-priority modules
+2. **Preferences** — class-for-class replacements declared with `#[Preference]`
 3. **Auto-resolution** — if a concrete class is requested (not an interface), the container creates it automatically by resolving its constructor parameters
 
 Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them.
@@ -314,15 +314,17 @@ The supported escape hatch is a `boot` callback. Boot callbacks run after **all*
 declare(strict_types=1);
 
 use Acme\Database\CockroachDb\Diff\CockroachDbGenerator;
-use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Diff\SqlGeneratorInterface;
 
 return [
-    'boot' => function (Container $container): void {
+    'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
     },
 ];
 ```
+
+Type-hint `ContainerInterface`, which is the application's container. The concrete `Container` class is autowired as a new, separate container, so binding on it changes nothing.
 
 Because this is an explicit call inside your own `module.php`, the intent is clear and visible — there is no hidden conflict.
 
@@ -335,7 +337,7 @@ return [
     'sequence' => [
         'after' => ['marko/database-pgsql'],
     ],
-    'boot' => function (Container $container): void {
+    'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
     },
 ];

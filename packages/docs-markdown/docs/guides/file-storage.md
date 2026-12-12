@@ -374,7 +374,7 @@ use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 
 #[Preference(replaces: LocalFilesystem::class)]
-class AuditedLocalFilesystem extends LocalFilesystem
+readonly class AuditedLocalFilesystem extends LocalFilesystem
 {
     public function write(
         string $path,
@@ -405,11 +405,11 @@ $service = new DocumentService(filesystem: $filesystem);
 $service->save('test.txt', 'Hello, world!');
 
 // Assert the file was written
-expect($filesystem->exists('test.txt'))->toBeTrue();
-expect($filesystem->read('test.txt'))->toBe('Hello, world!');
+expect($filesystem->exists('documents/test.txt'))->toBeTrue();
+expect($filesystem->read('documents/test.txt'))->toBe('Hello, world!');
 ```
 
-For unit tests, create a mock or stub of `FilesystemInterface`:
+For unit tests, create a mock or stub of `FilesystemInterface`. This example uses Mockery (`composer require --dev mockery/mockery`); `marko/testing` also has an in-memory `FakeFilesystem`:
 
 ```php
 use Marko\Filesystem\Contracts\FilesystemInterface;

@@ -41,20 +41,7 @@ A `timeout` or `connect_timeout` passed on an individual request (or in the `guz
 
 ### Automatic via Binding
 
-Bind the interface to the Guzzle implementation in your `module.php`:
-
-```php title="module.php"
-use Marko\Http\Contracts\HttpClientInterface;
-use Marko\Http\Guzzle\GuzzleHttpClient;
-
-return [
-    'bindings' => [
-        HttpClientInterface::class => GuzzleHttpClient::class,
-    ],
-];
-```
-
-Then inject `HttpClientInterface` anywhere:
+Installing the package binds `HttpClientInterface` to `GuzzleHttpClient`, so there is nothing to add to your `module.php`. Inject `HttpClientInterface` anywhere:
 
 ```php
 use Marko\Http\Contracts\HttpClientInterface;
@@ -143,7 +130,7 @@ Other `curl` options in the escape hatch are kept alongside the pin, except cURL
 
 ### The `guzzle` Escape Hatch
 
-For a Guzzle feature outside the portable set (`cert`, `ssl_key`, `sink`, `on_stats`, `decode_content`, `debug`, ...), pass a `guzzle` array. It is merged verbatim over the options above, so it wins on conflict (except for the pinning options above, which are rejected rather than overridden):
+For a Guzzle feature outside the portable set (`cert`, `ssl_key`, `sink`, `on_stats`, `debug`, ...), pass a `guzzle` array. It is merged verbatim over the options above, so it wins on conflict (except for the pinning options above, which are rejected rather than overridden):
 
 ```php
 $response = $this->httpClient->get('https://internal.example.com/report.csv', [

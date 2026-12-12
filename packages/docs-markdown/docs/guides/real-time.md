@@ -206,13 +206,13 @@ Update your environment variables to match the new driver, and your controllers 
 
 ## Deployment Considerations
 
-**PHP-FPM worker pools:** Each open SSE connection holds a PHP-FPM worker for the duration of the stream. Tune `pm.max_children` to account for concurrent SSE connections, or create a dedicated FPM pool for SSE endpoints to isolate them from regular request traffic. Set [`sse.max_connections`](/docs/packages/sse/#configuration) so a burst of viewers gets a `503` instead of exhausting the pool.
+**PHP-FPM worker pools:** Each open SSE connection holds a PHP-FPM worker for the duration of the stream. Tune `pm.max_children` to account for concurrent SSE connections, or create a dedicated FPM pool for SSE endpoints to isolate them from regular request traffic. Set [`sse.max_connections`](/docs/packages/sse/#configuration) and pass an `SseConnectionLimiter` to `StreamingResponse` so a burst of viewers gets a `503` instead of exhausting the pool.
 
 **Large audiences:** When concurrent viewers can exceed your FPM workers, publish through [`marko/broadcasting`](/docs/packages/broadcasting/) instead. A self-hosted PHP server ([`marko/broadcasting-amphp`](/docs/packages/broadcasting-amphp/)), a Mercure hub (built into FrankenPHP) or a Pusher-protocol server (Pusher, Soketi, Laravel Reverb) holds the connections, and publishing costs one pub/sub message or one short HTTP call per event. See [When to Use SSE vs. Broadcasting](/docs/packages/sse/#when-to-use-sse-vs-broadcasting).
 
 **Proxy buffering:** `StreamingResponse` sets `X-Accel-Buffering: no` automatically, which disables nginx proxy buffering so events reach the client immediately. If you use a different reverse proxy, ensure response buffering is disabled for SSE endpoints.
 
-**Reconnection:** When the browser reconnects after a disconnect, it sends a `Last-Event-ID` header containing the last event ID it received. Read it with `$request->header('Last-Event-ID')` and use it to resume from where the stream left off. This is handled automatically in `dataProvider` mode; in `subscription` mode, you'll need to replay any missed messages from your data store before subscribing.
+**Reconnection:** When the browser reconnects after a disconnect, it sends a `Last-Event-ID` header containing the last event ID it received. Read it with `$request->header('Last-Event-ID')` and use it to resume from where the stream left off, as the `dataProvider` example above does. Events from a `subscription` carry no ID, so the browser has none to send back; replay any missed messages from your data store before subscribing.
 
 **Timeouts:** `SseStream` defaults to a 300-second (5-minute) timeout. After the timeout, the stream closes cleanly and the browser reconnects automatically. Adjust the `timeout` parameter based on your infrastructure's connection limits.
 
@@ -220,7 +220,7 @@ Update your environment variables to match the new driver, and your controllers 
 
 Since `marko/testing` does not yet include PubSub or SSE fakes, test the publishing and streaming layers independently.
 
-Test that your service publishes the correct message by mocking `PublisherInterface`:
+Test that your service publishes the correct message by mocking `PublisherInterface`, here with Mockery (`composer require --dev mockery/mockery`):
 
 ```php
 use Marko\PubSub\Message;
@@ -240,7 +240,7 @@ it('publishes a comment event', function () {
 });
 ```
 
-Test `SseStream` output directly by creating a stream with a known subscription and iterating it:
+Test `SseStream` output directly by creating a stream with a known data provider and iterating it:
 
 ```php
 use Marko\Sse\SseEvent;

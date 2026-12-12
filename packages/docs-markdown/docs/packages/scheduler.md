@@ -392,7 +392,7 @@ public function tasks(): array;
 public function dueTasksAt(DateTimeInterface $time): array;
 ```
 
-`command()` throws `SchedulerException` when the command is not registered or an argument is not a string.
+`command()` throws `SchedulerException` when the command is not registered, an argument is not a string, or an option is one the command does not declare.
 
 ### ScheduledTask
 

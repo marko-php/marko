@@ -20,10 +20,10 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 ```

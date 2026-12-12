@@ -90,6 +90,7 @@ class PostController
     #[Get('/posts')]
     public function index(): Response
     {
+        // Your own repository method, returning a PaginatorInterface (see marko/pagination)
         $paginator = $this->postRepository->paginate(perPage: 15);
 
         return new ResourceCollection(
@@ -214,15 +215,13 @@ new ResourceCollection($users, UserResource::class)->toResponse();
 
 ## Customization
 
-To override the resource response format application-wide, use a [Preference](/docs/packages/core/) to extend `JsonResource` or `ResourceCollection`:
+To change the resource response format application-wide, put it in an abstract base class and extend that from your resources instead of `JsonResource`. A [Preference](/docs/packages/core/) has no effect on `JsonResource` or `ResourceCollection`: your code creates them with `new`, not through the container.
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Api\Resource\JsonResource;
 use Marko\Routing\Http\Response;
 
-#[Preference(replaces: JsonResource::class)]
-class WrappedJsonResource extends JsonResource
+abstract class WrappedJsonResource extends JsonResource
 {
     public function toResponse(): Response
     {

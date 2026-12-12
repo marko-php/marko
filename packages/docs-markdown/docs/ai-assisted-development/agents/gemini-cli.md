@@ -9,7 +9,7 @@ description: Set up Marko's AI tooling with Google Gemini CLI — GEMINI.md guid
 
 - Gemini CLI installed: `npm install -g @google/gemini-cli`
 - Authenticated: `gemini auth login` (Google account or API key)
-- `marko/devai` installed (see [Installation](../installation/))
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -25,11 +25,10 @@ MCP registration is performed via the Gemini CLI (`gemini mcp add`) rather than 
 
 ### GEMINI.md
 
-The root `GEMINI.md` file receives Marko project guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block, so your own edits outside the markers survive re-runs (see [Editing generated files](../#editing-generated-files)):
+The root `GEMINI.md` file receives Marko project guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block, so your own edits outside the markers survive re-runs (see [Editing generated files](/docs/ai-assisted-development/#editing-generated-files)):
 
-- Module structure and naming conventions
-- Available MCP tools and their usage patterns
-- Project-specific guidelines from every installed package's `resources/ai/guidelines.md`
+- Marko's core coding conventions, with a pointer to the `search_docs` MCP tool
+- Package guidelines from every installed Marko module's `resources/ai/guidelines.md`
 
 ### MCP registration
 
@@ -41,7 +40,7 @@ Marko skill bundles are written to `.gemini/skills/` so Gemini CLI can reference
 
 ### AGENTS.md
 
-`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](../#editing-generated-files).
+`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](/docs/ai-assisted-development/#editing-generated-files).
 
 ## Manual verification
 
@@ -59,5 +58,5 @@ Marko skill bundles are written to `.gemini/skills/` so Gemini CLI can reference
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)

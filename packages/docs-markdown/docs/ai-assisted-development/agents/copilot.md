@@ -9,7 +9,7 @@ description: Set up Marko's AI tooling with GitHub Copilot — workspace instruc
 
 - GitHub Copilot subscription active on your GitHub account
 - VS Code with the [GitHub Copilot extension](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot), or a JetBrains IDE with the Copilot plugin
-- `marko/devai` installed (see [Installation](../installation/))
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -25,11 +25,10 @@ Copilot does not implement LSP registration and no skills are distributed for Co
 
 ### copilot-instructions.md
 
-The `.github/copilot-instructions.md` file is read by Copilot Chat for every workspace session. The installer writes merged Marko guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block, so your own edits outside the markers survive re-runs (see [Editing generated files](../#editing-generated-files)):
+The `.github/copilot-instructions.md` file is read by Copilot Chat for every workspace session. The installer writes merged Marko guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block, so your own edits outside the markers survive re-runs (see [Editing generated files](/docs/ai-assisted-development/#editing-generated-files)):
 
-- Module structure and naming conventions
-- Available MCP tools
-- Project-specific guidelines from every installed package's `resources/ai/guidelines.md`
+- Marko's core coding conventions, with a pointer to the `search_docs` MCP tool
+- Package guidelines from every installed Marko module's `resources/ai/guidelines.md`
 
 ### MCP registration
 
@@ -37,7 +36,7 @@ The `.vscode/mcp.json` file registers `marko mcp:serve` as an MCP server using t
 
 ### AGENTS.md
 
-`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](../#editing-generated-files).
+`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](/docs/ai-assisted-development/#editing-generated-files).
 
 ## Manual verification
 
@@ -53,5 +52,5 @@ The `.vscode/mcp.json` file registers `marko mcp:serve` as an MCP server using t
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)

@@ -25,7 +25,7 @@ return [
 
 ## Configuration
 
-Set the cache driver to `file` in your config:
+Installing the package binds `CacheInterface` to the file driver. The `driver` key does not select the driver; `marko cache:status` prints it, and shows the item count and size only when it is `file` (the default):
 
 ```php title="config/cache.php"
 return [

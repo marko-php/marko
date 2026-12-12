@@ -73,7 +73,7 @@ If the entry filename ends in `.jsx` or `.tsx`, a [React Fast Refresh](https://g
 
 ### Production mode
 
-When `useDevServer` is `false`, `headTags()` reads `public/{buildDirectory}/{manifestFilename}` and emits hashed asset tags:
+When `useDevServer` is `false`, `headTags()` reads `public/{buildDirectory}/{manifestFilename}`. Vite writes that file only when your `vite.config.js` sets `build.manifest` to `true`, and `build.outDir` must point at `public/build`. `headTags()` then emits hashed asset tags:
 
 ```html
 <link rel="stylesheet" href="/build/assets/app.456.css">

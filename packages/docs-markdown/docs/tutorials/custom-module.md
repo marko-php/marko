@@ -21,10 +21,10 @@ This tutorial walks you through creating a module that other Marko applications 
 
 ## Step 1: Module Structure
 
-Create the module directory:
+Create the module inside your project's `modules/` directory. Marko discovers modules there without a Composer install, so you can build and test it in a running application before publishing it:
 
 ```
-packages/analytics/
+modules/acme/analytics/
 ├── src/
 │   ├── AnalyticsInterface.php
 │   ├── DatabaseAnalytics.php
@@ -32,13 +32,14 @@ packages/analytics/
 │   │   └── PageView.php
 │   └── Middleware/
 │       └── TrackPageViewMiddleware.php
-├── config/
-│   └── analytics.php
 ├── tests/
 │   └── Unit/
+│       └── DatabaseAnalyticsTest.php
 ├── composer.json
 └── module.php
 ```
+
+File names in the steps below are relative to `modules/acme/analytics/`.
 
 ## Step 2: Define the Entity
 
@@ -122,19 +123,19 @@ declare(strict_types=1);
 
 namespace Acme\Analytics;
 
-use Marko\Database\Query\QueryBuilderInterface;
+use Marko\Database\Query\QueryBuilderFactoryInterface;
 
 readonly class DatabaseAnalytics implements AnalyticsInterface
 {
     public function __construct(
-        private QueryBuilderInterface $queryBuilder,
+        private QueryBuilderFactoryInterface $queryBuilderFactory,
     ) {}
 
     public function trackPageView(
         string $path,
         ?string $userId = null,
     ): void {
-        $this->queryBuilder->table('page_views')->insert([
+        $this->queryBuilderFactory->create()->table('page_views')->insert([
             'path' => $path,
             'user_id' => $userId,
             'viewed_at' => date('Y-m-d H:i:s'),
@@ -143,12 +144,15 @@ readonly class DatabaseAnalytics implements AnalyticsInterface
 
     public function getPageViews(string $path): int
     {
-        return $this->queryBuilder->table('page_views')
+        return $this->queryBuilderFactory->create()
+            ->table('page_views')
             ->where('path', '=', $path)
             ->count();
     }
 }
 ```
+
+A query builder keeps its conditions between calls, so a service that runs more than one query asks the factory for a fresh builder each time.
 
 ## Step 5: Wire It Up
 
@@ -159,6 +163,7 @@ declare(strict_types=1);
 
 use Acme\Analytics\AnalyticsInterface;
 use Acme\Analytics\DatabaseAnalytics;
+use Acme\Analytics\Middleware\TrackPageViewMiddleware;
 
 return [
     'bindings' => [
@@ -167,8 +172,13 @@ return [
     'singletons' => [
         DatabaseAnalytics::class,
     ],
+    'globalMiddleware' => [
+        TrackPageViewMiddleware::class,
+    ],
 ];
 ```
+
+`globalMiddleware` runs the middleware you'll write in Step 7 on every matched route.
 
 ## Step 6: Create the `composer.json`
 
@@ -179,8 +189,9 @@ return [
     "type": "marko-module",
     "require": {
         "php": "^8.6.0",
-        "marko/core": "^1.0",
-        "marko/database": "^1.0"
+        "marko/core": "*",
+        "marko/database": "*",
+        "marko/routing": "*"
     },
     "autoload": {
         "psr-4": {
@@ -195,6 +206,8 @@ return [
 }
 ```
 
+`extra.marko.module` is what makes Marko discover the package. Before you publish, replace `*` with the Marko version you tested against.
+
 ## Step 7: Add Middleware
 
 ```php title="src/Middleware/TrackPageViewMiddleware.php"
@@ -205,7 +218,6 @@ declare(strict_types=1);
 namespace Acme\Analytics\Middleware;
 
 use Acme\Analytics\AnalyticsInterface;
-use Marko\Authentication\AuthManager;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -214,7 +226,6 @@ readonly class TrackPageViewMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private AnalyticsInterface $analytics,
-        private AuthManager $authManager,
     ) {}
 
     public function handle(
@@ -223,18 +234,17 @@ readonly class TrackPageViewMiddleware implements MiddlewareInterface
     ): Response {
         $response = $next($request);
 
-        // Track after the response to avoid slowing down the request
-        $user = $this->authManager->user();
-
-        $this->analytics->trackPageView(
-            path: $request->path(),
-            userId: $user?->getAuthIdentifier(),
-        );
+        // Track after the controller has run, so a request that throws is not counted
+        $this->analytics->trackPageView(path: $request->path());
 
         return $response;
     }
 }
 ```
+
+Visit any page of your application and a row appears in `page_views`.
+
+To record the user too, inject `AuthManager` from [`marko/authentication`](/docs/packages/authentication/) and pass its `id()`, cast to a string, as `userId`. Every application that installs the module then needs a session driver and a `UserProviderInterface` binding, so add `marko/authentication` to the module's `require` as well.
 
 ## Step 8: Write Tests
 
@@ -243,28 +253,53 @@ readonly class TrackPageViewMiddleware implements MiddlewareInterface
 
 declare(strict_types=1);
 
-use Acme\Analytics\DatabaseAnalytics;
+use Acme\Analytics\AnalyticsInterface;
+use Marko\Testing\Database\RefreshDatabase;
+use Marko\Testing\Database\TestDatabase;
+
+beforeEach(function () {
+    // The project root, five levels up from modules/acme/analytics/tests/Unit
+    $database = TestDatabase::boot(dirname(__DIR__, 5));
+
+    $this->refresh = new RefreshDatabase($database);
+    $this->refresh->begin();
+    $this->analytics = $database->application()->container->get(AnalyticsInterface::class);
+});
+
+afterEach(function () {
+    $this->refresh->rollback();
+});
 
 test('tracks a page view', function () {
-    $connection = createTestConnection();
-    $analytics = new DatabaseAnalytics(queryBuilder: $connection);
+    $this->analytics->trackPageView('/test/hello-world');
 
-    $analytics->trackPageView('/blog/hello-world');
-
-    expect($analytics->getPageViews('/blog/hello-world'))->toBe(1);
+    expect($this->analytics->getPageViews('/test/hello-world'))->toBe(1);
 });
 
 test('counts page views for a specific path', function () {
-    $connection = createTestConnection();
-    $analytics = new DatabaseAnalytics(queryBuilder: $connection);
+    $this->analytics->trackPageView('/test/hello-world');
+    $this->analytics->trackPageView('/test/hello-world');
+    $this->analytics->trackPageView('/test/about');
 
-    $analytics->trackPageView('/blog/hello-world');
-    $analytics->trackPageView('/blog/hello-world');
-    $analytics->trackPageView('/about');
-
-    expect($analytics->getPageViews('/blog/hello-world'))->toBe(2)
-        ->and($analytics->getPageViews('/about'))->toBe(1);
+    expect($this->analytics->getPageViews('/test/hello-world'))->toBe(2)
+        ->and($this->analytics->getPageViews('/test/about'))->toBe(1);
 });
+```
+
+`TestDatabase` boots your application and uses its configured database. `RefreshDatabase` runs each test in a transaction and rolls it back, so no test rows are left behind. Run the tests from the project root. Pest needs a `tests/` directory there, even an empty one:
+
+```bash
+mkdir -p tests
+./vendor/bin/pest modules/acme/analytics/tests
+```
+
+## Step 9: Publish It
+
+To share the module, move `modules/acme/analytics` to its own Git repository and submit it to [Packagist](https://packagist.org). Other Marko applications then install it and create its table with:
+
+```bash
+composer require acme/analytics
+marko db:migrate
 ```
 
 ## What You've Learned

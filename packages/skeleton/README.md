@@ -22,18 +22,30 @@ cd my-app
 
 1. Copy `.env.example` to `.env`
 2. Install dev tools: `composer install`
-3. Start the dev server: `marko up`
+3. Start the dev server: `marko up` (or `vendor/bin/marko up` without the global `marko/cli`)
 4. Visit http://localhost:8000
 
-The skeleton ships a working Pest test harness out of the box. `tests/Pest.php` binds `Marko\Testing\TestCase` as the base, which registers PSR-4 autoloaders for `app/*` and `modules/*` automatically. Run tests with:
+The skeleton installs Pest and `marko/testing`, and its `phpunit.xml` covers `app/`, `modules/` and `tests/`. Create `tests/Pest.php` to bind `Marko\Testing\TestCase` as the base, which registers PSR-4 autoloaders for `app/*` and `modules/*` automatically:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Marko\Testing\TestCase;
+
+uses(TestCase::class)->in(__DIR__);
+```
+
+Run tests with:
 
 ```bash
-composer test
+vendor/bin/pest
 ```
 
 ## Next Steps
 
-Create a module inside `app/` (for example `app/foo/`, with a `composer.json` that maps `App\Foo\` to `src/`), then add a controller. Routes are declared with attributes:
+Create a module inside `app/` (for example `app/foo/`, with a `composer.json` that maps `App\Foo\` to `src/` and sets `extra.marko.module` to `true`), then add a controller. Routes are declared with attributes:
 
 ```php
 <?php

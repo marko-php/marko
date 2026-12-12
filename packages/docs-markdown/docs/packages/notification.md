@@ -11,6 +11,8 @@ Notification system contracts and channels --- send notifications to users via m
 composer require marko/notification
 ```
 
+The `mail` channel needs [`marko/mail`](/docs/packages/mail/) and a mail driver. The `database` channel needs [`marko/notification-database`](/docs/packages/notification-database/), which owns the `notifications` table, and a database driver.
+
 ## Usage
 
 ### Defining a Notification
@@ -38,6 +40,7 @@ class OrderShippedNotification implements NotificationInterface
         NotifiableInterface $notifiable,
     ): Message {
         return Message::create()
+            ->from('orders@example.com', 'Store')
             ->subject('Your order has shipped')
             ->html("<p>Tracking: $this->trackingNumber</p>");
     }
@@ -171,7 +174,7 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 
 #[Preference(replaces: NotificationSender::class)]
-class LoggingNotificationSender extends NotificationSender
+readonly class LoggingNotificationSender extends NotificationSender
 {
     public function send(
         NotifiableInterface|array $notifiables,

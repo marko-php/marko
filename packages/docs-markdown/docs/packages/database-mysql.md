@@ -133,7 +133,7 @@ The default charset is `utf8mb4` which supports the full Unicode range including
 
 ### Strict Mode
 
-Marko enables MySQL strict mode by default. This ensures data integrity by rejecting invalid data rather than silently truncating or coercing values.
+Marko does not set `sql_mode`, so the server's setting applies. The MySQL and MariaDB versions this driver supports enable strict mode (`STRICT_TRANS_TABLES`) by default, which rejects invalid data rather than silently truncating or coercing values. If your server's `sql_mode` was changed, check it with `SELECT @@sql_mode`.
 
 ### JSON Columns
 
@@ -364,16 +364,16 @@ MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `T
 | `update(array $data): int` | Update matching rows and return the affected count |
 | `delete(): int` | Delete matching rows and return the affected count |
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
-| `sum(string $column): int\|float` | Return the sum of a column |
-| `avg(string $column): int\|float` | Return the average of a column |
-| `min(string $column): int\|float` | Return the minimum value of a column |
-| `max(string $column): int\|float` | Return the maximum value of a column |
+| `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |
+| `avg(string $column): int\|float\|null` | Return the average of a column, or `null` when no row matches |
+| `min(string $column): int\|float\|null` | Return the minimum value of a column, or `null` when no row matches |
+| `max(string $column): int\|float\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
 | `having(string $expression, array $bindings = []): static` | Add a HAVING condition |
-| `union(QueryBuilderInterface $query): static` | Append a UNION (deduplicates rows) |
-| `unionAll(QueryBuilderInterface $query): static` | Append a UNION ALL (keeps duplicates) |
-| `whereJsonContains(string $column, mixed $value): static` | WHERE JSON array contains value |
+| `union(QueryBuilderInterface $other): static` | Append a UNION (deduplicates rows) |
+| `unionAll(QueryBuilderInterface $other): static` | Append a UNION ALL (keeps duplicates) |
+| `whereJsonContains(string $path, mixed $value): static` | WHERE JSON array contains value |
 | `whereJsonExists(string $path): static` | WHERE JSON key/path exists |
 | `whereJsonMissing(string $path): static` | WHERE JSON key/path does not exist |
 | `raw(string $sql, array $bindings = []): array` | Execute raw SQL |

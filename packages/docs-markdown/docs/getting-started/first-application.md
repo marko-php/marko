@@ -10,6 +10,7 @@ This guide walks you through building a simple "Hello World" web application wit
 ```bash
 composer create-project marko/skeleton hello-marko
 cd hello-marko
+cp .env.example .env
 ```
 
 ## 2. Register Your Module
@@ -37,7 +38,7 @@ Create an `app/foo` directory for your local module. It needs a `composer.json` 
 
 Controllers handle HTTP requests. Create one using PHP attributes to define routes:
 
-```php title="app/foo/src/Controller/GreetingController.php"
+```php title="app/foo/src/Controller/HelloController.php"
 <?php
 
 declare(strict_types=1);
@@ -47,14 +48,12 @@ namespace App\Foo\Controller;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 
-class GreetingController
+class HelloController
 {
-    #[Get('/hello/{name}')]
-    public function greet(string $name): Response
+    #[Get('/')]
+    public function index(): Response
     {
-        return new Response(
-            body: "Hello, {$name}! Welcome to Marko.",
-        );
+        return new Response('Hello from Marko!');
     }
 }
 ```
@@ -63,20 +62,19 @@ class GreetingController
 
 ```bash
 marko up
-marko open
 ```
 
 > If `marko` isn't installed yet, run `composer global require marko/cli` first. See [Installation](/docs/getting-started/installation/#install-the-cli) for details.
 
-This opens the site up in your browser. Then, just navigate to `http://localhost:8000/hello/World` and you'll see:
+Open `http://localhost:8000` in your browser and you'll see:
 
 ```
-Hello, World! Welcome to Marko.
+Hello from Marko!
 ```
 
 ## 5. Add a JSON Endpoint
 
-Marko makes JSON responses simple:
+Marko makes JSON responses simple. This route also takes a parameter: the `{name}` in the path is passed to the method as `$name`.
 
 ```php title="app/foo/src/Controller/ApiController.php"
 <?php
@@ -93,12 +91,15 @@ class ApiController
     #[Get('/api/hello/{name}')]
     public function greet(string $name): Response
     {
-        return new Response(
-            body: json_encode(['message' => "Hello, {$name}!", 'framework' => 'Marko']),
-            headers: ['Content-Type' => 'application/json'],
-        );
+        return Response::json(['message' => "Hello, {$name}!", 'framework' => 'Marko']);
     }
 }
+```
+
+Open `http://localhost:8000/api/hello/World` and you'll see:
+
+```json
+{"message":"Hello, World!","framework":"Marko"}
 ```
 
 ## What You've Learned

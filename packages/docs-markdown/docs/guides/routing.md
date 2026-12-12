@@ -96,10 +96,11 @@ class AdminController
 
 ### Multiple Middleware
 
+Pass an array. The `#[Middleware]` attribute can't be repeated on the same method:
+
 ```php
 #[Get('/admin/settings')]
-#[Middleware(AuthMiddleware::class)]
-#[Middleware(AdminRoleMiddleware::class)]
+#[Middleware([AuthMiddleware::class, AdminRoleMiddleware::class])]
 public function settings(): Response
 {
     // Must be authenticated AND have admin role
@@ -112,21 +113,45 @@ Marko detects route conflicts at boot time, not at request time. If two controll
 
 ## Route Overrides
 
-Higher-priority modules can override routes from lower-priority modules. If a vendor package defines `GET /posts` and your `app/blog` also defines `GET /posts`, your version wins.
+To override a vendor package's route, replace its controller with a [Preference](/docs/concepts/preferences/) and redeclare the route on your method. Defining the same route in an unrelated controller is a conflict, whatever the module priority:
+
+```php
+use Acme\Blog\Controller\PostController;
+use Marko\Core\Attributes\Preference;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+#[Preference(replaces: PostController::class)]
+class CustomPostController extends PostController
+{
+    #[Get('/posts')]
+    public function index(): Response
+    {
+        return new Response('My posts');
+    }
+}
+```
+
+Routes you don't override are inherited from the vendor controller.
 
 ## Disabling Routes
 
-To remove a vendor route without replacing it, use the `#[DisableRoute]` attribute. Place it on a method that also has the route attribute you want to disable --- `#[DisableRoute]` takes no parameters and simply disables the route defined by the preceding routing attribute:
+To remove a vendor route, replace the controller with a Preference and put `#[DisableRoute]` on an override of the method whose route you want to drop. The attribute takes no parameters, and the override needs no route attribute:
 
 ```php
-use Marko\Routing\Attributes\Get;
+use Acme\Blog\Controller\FeedController;
+use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\DisableRoute;
+use Marko\Routing\Http\Response;
 
-class BlogRouteOverrides
+#[Preference(replaces: FeedController::class)]
+class CustomFeedController extends FeedController
 {
-    #[Get('/blog/rss')]
     #[DisableRoute]
-    public function disableRss(): void {}
+    public function rss(): Response
+    {
+        return parent::rss();
+    }
 }
 ```
 

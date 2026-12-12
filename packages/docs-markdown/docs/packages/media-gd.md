@@ -88,10 +88,16 @@ Accepted format strings: `jpeg` (or `jpg`), `png`, `webp`, `gif`. Passing an uns
 
 ### Thumbnail
 
-Generate a thumbnail where the longest side is at most 150px:
+Generate a thumbnail where the longest side is 150px (a smaller image is scaled up). `thumbnail()` is not part of `ImageProcessorInterface`, so inject `GdImageProcessor` to call it:
 
 ```php
-$outputPath = $this->imageProcessor->thumbnail(
+use Marko\MediaGd\Driver\GdImageProcessor;
+
+public function __construct(
+    private GdImageProcessor $gdImageProcessor,
+) {}
+
+$outputPath = $this->gdImageProcessor->thumbnail(
     imagePath: $imagePath,
     maxDimension: 150,
 );

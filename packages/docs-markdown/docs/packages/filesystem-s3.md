@@ -171,7 +171,7 @@ use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 
 #[Preference(replaces: S3Filesystem::class)]
-class CdnS3Filesystem extends S3Filesystem
+readonly class CdnS3Filesystem extends S3Filesystem
 {
     public function url(
         string $path,

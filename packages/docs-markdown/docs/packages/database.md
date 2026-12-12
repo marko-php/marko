@@ -84,7 +84,7 @@ Property names are automatically converted from camelCase to snake_case for colu
 
 ### Reserved Words and Mixed Case
 
-Table and column names can be SQL reserved words (`key`, `group`, `order`, `user`, `rank`) or mixed case (`#[Column(name: 'displayName')]`). Every name Marko writes into SQL is quoted with the driver's delimiter: the migration DDL, the query builder, the repository (`find()`, `findBy()`, `save()`, `insertBatch()`, `delete()`, `exists()` and the rest), `DataMigration`'s `insert()`/`update()`/`delete()` helpers, `DatabaseTestHelper`, the migrations table, and the hand-written SQL in other packages (the search driver, the database queue, sessions, notifications, `TruncateDatabase` and the admin-auth pivots). MySQL and MariaDB use backticks, PostgreSQL double quotes, and a delimiter inside a name is doubled. The quoting comes from `ConnectionInterface::quoteIdentifier()`, so use it too when you write your own SQL:
+Table and column names can be SQL reserved words (`key`, `group`, `order`, `user`, `rank`) or mixed case (`#[Column(name: 'displayName')]`). Every name Marko writes into SQL is quoted with the driver's delimiter: the migration DDL, the query builder, the repository (`find()`, `findBy()`, `save()`, `insertBatch()`, `delete()`, `exists()` and the rest), `DataMigration`'s `insert()`/`update()`/`delete()` helpers, `DatabaseTestHelper`, the migrations table, and the hand-written SQL in other packages (the search driver, the database queue, sessions, notifications, `TruncateDatabase` and the admin-auth pivots). MySQL and MariaDB use backticks, PostgreSQL and SQLite double quotes, and a delimiter inside a name is doubled. The quoting comes from `ConnectionInterface::quoteIdentifier()`, so use it too when you write your own SQL:
 
 ```php
 $sql = sprintf(
@@ -94,7 +94,7 @@ $sql = sprintf(
 );
 ```
 
-Never write the delimiter yourself (`` `jobs` `` or `"jobs"`): that is a second copy of one driver's rule, which breaks on the other driver and on a decorator or third-party driver. In the framework's own packages a test (`tests/SqlIdentifierQuotingTest.php`) fails on any SQL string in `packages/*/src` that quotes a name by hand; only the `marko/database-mysql` and `marko/database-pgsql` drivers own a delimiter.
+Never write the delimiter yourself (`` `jobs` `` or `"jobs"`): that is a second copy of one driver's rule, which breaks on the other driver and on a decorator or third-party driver. In the framework's own packages a test (`tests/SqlIdentifierQuotingTest.php`) fails on any SQL string in `packages/*/src` that quotes a name by hand; only the `marko/database-mysql`, `marko/database-pgsql` and `marko/database-sqlite` drivers own a delimiter.
 
 On PostgreSQL a quoted name is case-sensitive. A mixed-case `#[Table]` or `#[Column(name: ...)]` name therefore has to match the table exactly as it was created. Tables created by `db:migrate` always match. A table created by a hand-written migration with unquoted mixed-case names was folded to lower case by PostgreSQL, so declare the lower-case name on the entity.
 
@@ -119,11 +119,11 @@ Marko infers database types from PHP types:
 | `int` | INT (or SERIAL/BIGSERIAL if autoIncrement) |
 | `string` | VARCHAR(255) by default, TEXT if type='text' |
 | `bool` | BOOLEAN |
-| `float` | DECIMAL or FLOAT |
+| `float` | DECIMAL(10,2) --- use `type: 'float'` or `type: 'double'` for a floating-point column |
 | `?type` | Column is NULLABLE |
 | `DateTimeImmutable` | VARCHAR unless declared --- use `type: 'timestamp'` or `type: 'datetime'` |
-| `BackedEnum` | ENUM with cases as values |
-| `array` or `?array` with `type: 'json'` | JSON (MySQL) / JSONB (PostgreSQL) |
+| `BackedEnum` | VARCHAR(255) holding the backing value. Declare `type: 'integer'` for an int-backed enum: a VARCHAR column reads back as a string, which an int-backed enum rejects with a `TypeError` |
+| `array` or `?array` | JSON (MySQL, SQLite) / JSONB (PostgreSQL) |
 | Union type (e.g. `int\|string`) | No inference — requires an explicit `type:` |
 | Default values | From property initializers |
 
@@ -188,7 +188,7 @@ Primary keys are not limited to integers. Any property marked `#[Column(primaryK
 
 > **Every entity must declare exactly one `#[Column(primaryKey: true)]` property.** Marko validates this at metadata-parse time and throws `MissingPrimaryKeyException` if none is found. There is no silent `id` fallback.
 
-UUID primary keys work on both drivers. A `uuid` column is `UUID` on PostgreSQL and `CHAR(36)` on MySQL. The key comes from one of two places: you set it in PHP, or the database generates it through an [expression default](#column-defaults).
+UUID primary keys work on every driver. A `uuid` column is `UUID` on PostgreSQL and SQLite, and `CHAR(36)` on MySQL. The key comes from one of two places: you set it in PHP, or the database generates it through an [expression default](#column-defaults).
 
 #### Database-generated keys
 
@@ -289,8 +289,8 @@ JSON is the pragmatic alternative to EAV tables and to running a separate docume
 Query inside JSON columns using arrow-path syntax in `where()` and `select()`, or the dedicated JSON methods:
 
 ```php
-// Arrow path in where() — driver translates to JSON_EXTRACT (MySQL) or -> / ->> (PostgreSQL)
-$this->query()->where('data->user->name', '=', 'Alice')->getEntities();
+// Arrow path in where() — driver translates to JSON_EXTRACT (MySQL) or -> / ->> (PostgreSQL, SQLite)
+$this->query()->where('data->>user->>name', '=', 'Alice')->getEntities();
 
 // Select a nested value
 $this->query()->select('id', 'data->>name as display_name')->get();
@@ -304,8 +304,8 @@ $this->query()->whereJsonMissing('profile->avatar')->getEntities();
 ```
 
 **Path syntax:**
-- `data->user->name` --- extract a nested value (returns JSON on MySQL, typed value on PostgreSQL)
-- `data->>name` --- extract as text (unquoted string)
+- `data->user->name` --- extract a nested value as JSON, so a string keeps its quotes (`"Alice"`)
+- `data->>name` --- extract as text (unquoted string). Use this form to compare with a plain string. For a nested path, write `->>` between every segment (`data->>user->>name`); mixing `->` and `->>` in one path throws `InvalidJsonPathException`
 
 **JSON indexing** is done via raw DDL in your migration or schema setup --- the query builder does not generate index DDL for you:
 
@@ -536,20 +536,21 @@ use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Testing\Fake\FakeClock;
 
-it('stamps posts with the current time', function (): void {
+it('stamps comments with the current time', function (): void {
     $clock = new FakeClock('2026-10-05 12:00:00 UTC');
     $metadataFactory = new EntityMetadataFactory();
-    $posts = new PostRepository(
-        $connection,
+    $comments = new CommentRepository(
+        $connection, // the test's ConnectionInterface
         $metadataFactory,
         new EntityHydrator($metadataFactory),
         clock: $clock,
     );
 
-    $post = new Post();
-    $posts->save($post);
+    $comment = new Comment();
+    $comment->body = 'Hello';
+    $comments->save($comment);
 
-    expect($post->createdAt)->toEqual($clock->now());
+    expect($comment->createdAt)->toEqual($clock->now());
 });
 ```
 
@@ -584,7 +585,7 @@ composer require marko/encryption-openssl
 
 Any module can add columns to another module's entity table without touching the original entity class. Declare a plain `Entity` subclass with `#[Table(extends: ParentEntity::class)]` — the framework merges its columns/indexes/foreign-keys into the parent's table schema and hydrates the extender from the same row as a *companion* on the parent entity.
 
-```php title="vendor/marko/auth/src/Entity/User.php"
+```php title="vendor/acme/auth/src/Entity/User.php"
 #[Table(name: 'users')]
 class User extends Entity
 {
@@ -614,10 +615,10 @@ class UserBilling extends Entity
 // Attach a companion before saving
 $user = new User();
 $user->email = 'a@b.com';
-$user->attachCompanion(new UserBilling(
-    stripeCustomerId: 'cus_abc',
-    plan: 'pro',
-));
+$billing = new UserBilling();
+$billing->stripeCustomerId = 'cus_abc';
+$billing->plan = 'pro';
+$user->attachCompanion($billing);
 $userRepo->save($user); // single INSERT with parent + extender columns
 
 // Read back — companions hydrate from the same SELECT
@@ -643,7 +644,7 @@ $userRepo->save($loaded);
 
 ### Schema merging
 
-`SchemaRegistry::registerEntities()` is two-pass: it parses all entity classes, separates parents from extenders, then for each parent merges every linked extender's columns, indexes, and foreign keys into the parent's `Table` value object. `migrate:diff` sees the merged table — no extra code or configuration to make schema migrations aware of extender columns.
+`SchemaRegistry::registerEntities()` is two-pass: it parses all entity classes, separates parents from extenders, then for each parent merges every linked extender's columns, indexes, and foreign keys into the parent's `Table` value object. `db:diff` sees the merged table — no extra code or configuration to make schema migrations aware of extender columns.
 
 ### Rolling-deploy safety
 
@@ -671,7 +672,7 @@ use SortDirection;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 
     public function findBySlug(string $slug): ?Post
     {
@@ -849,7 +850,7 @@ $min    = $this->query()->min('price');
 $max    = $this->query()->max('price');
 ```
 
-All aggregates return `int|float`. `count()` accepts an optional column name; omitting it produces `COUNT(*)`.
+`count()` returns `int`. `sum()`, `avg()`, `min()` and `max()` return `int|float|null`: `null` when no row matches. `count()` accepts an optional column name; omitting it produces `COUNT(*)`.
 
 #### GROUP BY and HAVING
 
@@ -891,7 +892,7 @@ $this->query()
 
 #### Eager loading
 
-Chain `->with('comments', 'author')` before `getEntities()` to load relationships in a single round trip:
+Chain `->with('comments', 'author')` before `getEntities()` to load relationships in batch queries instead of one query per entity:
 
 ```php
 return $this->query()
@@ -938,7 +939,7 @@ Every segment of a dotted path is validated. An unknown relationship throws `Rep
 
 #### Query builder requirement
 
-`query()` depends on `QueryBuilderFactoryInterface` being injected into the repository. When a driver package (`marko/database-mysql`, `marko/database-pgsql`) is installed, the container wires this automatically. If you construct a repository manually without providing a factory, `query()` throws `RepositoryException::queryBuilderNotConfigured`.
+`query()` depends on `QueryBuilderFactoryInterface` being injected into the repository. When a driver package (`marko/database-mysql`, `marko/database-pgsql`, `marko/database-sqlite`) is installed, the container wires this automatically. If you construct a repository manually without providing a factory, `query()` throws `RepositoryException::queryBuilderNotConfigured`.
 
 `whereHas()` and `whereDoesntHave()` need the `RelationshipExistsCompiler` that `query()` and `matching()` pass to the `RepositoryQueryBuilder`. A `RepositoryQueryBuilder` you construct yourself without one throws `RepositoryException` when either method is called.
 
@@ -1205,7 +1206,7 @@ The caller does not need to know which relationships the spec requires --- they 
 
 ## Transactions
 
-The database driver (`marko/database-mysql` or `marko/database-pgsql`) registers `ConnectionInterface` as a shared instance: one connection, and one PDO handle, per request. Under a long-running worker such as `marko/roadrunner`, the same connection is reused for every request the worker serves. Every repository, the query builder, `marko/queue-database` and any service that injects `ConnectionInterface` all use that one connection. As a result, a transaction covers every write made through any of them.
+The database driver (`marko/database-mysql`, `marko/database-pgsql` or `marko/database-sqlite`) registers `ConnectionInterface` as a shared instance: one connection, and one PDO handle, per request. Under a long-running worker such as `marko/roadrunner`, the same connection is reused for every request the worker serves. Every repository, the query builder, `marko/queue-database` and any service that injects `ConnectionInterface` all use that one connection. As a result, a transaction covers every write made through any of them.
 
 Inject `TransactionInterface` to run a unit of work atomically. It resolves to the same shared connection:
 
@@ -1297,7 +1298,7 @@ $this->transaction->transaction(function () use ($invoice): void {
 `afterRollback()` is the counterpart. Its callback runs when the level it was registered in rolls back, either directly or because an enclosing level rolls back. Outside a transaction there is nothing to roll back, so the callback is discarded. Pending callbacks are dropped without running when the connection is reset or disconnected.
 
 :::note
-A test that wraps each case in a transaction that is rolled back afterwards (`RefreshDatabase` in `marko/testing`, or `DatabaseTestHelper`) never commits, so after-commit callbacks registered inside it never run on their own. Call `RefreshDatabase::runAfterCommitCallbacks()` to run the queued callbacks without committing (see [Database Tests](/docs/packages/testing/#after-commit-callbacks)), or use `TruncateDatabase` and let a real transaction commit. Drivers support this through `PendingAfterCommitInterface`, which the PostgreSQL, MySQL and read/write connections implement.
+A test that wraps each case in a transaction that is rolled back afterwards (`RefreshDatabase` in `marko/testing`, or `DatabaseTestHelper`) never commits, so after-commit callbacks registered inside it never run on their own. Call `RefreshDatabase::runAfterCommitCallbacks()` to run the queued callbacks without committing (see [Database Tests](/docs/packages/testing/#after-commit-callbacks)), or use `TruncateDatabase` and let a real transaction commit. Drivers support this through `PendingAfterCommitInterface`, which the PostgreSQL, MySQL, SQLite and read/write connections implement.
 :::
 
 ### Row Locks
@@ -1474,6 +1475,8 @@ class RegistrationService
     }
 }
 ```
+
+The name check needs an index called `users_email_unique`. Declare `#[Index(['email'], unique: true)]` on the entity to get that name on MySQL and PostgreSQL. An inline `unique: true` on a new table is named by the database instead (`email` on MySQL, `users_email_key` on PostgreSQL). SQLite never reports the name of a violated unique index: `constraintName()` is `null` there, so check `table()` and `column()`.
 
 Checking with `existsBy(['email' => $email])` first gives a friendlier path for the common case. Keep the `catch` anyway: two requests can both pass the check before either one inserts, and only the database constraint catches that race.
 
@@ -1666,6 +1669,8 @@ for ($i = 1; $i <= 1000; $i++) {
     $post = new Post();
     $post->title = "Post {$i}";
     $post->slug  = "post-{$i}";
+    $post->authorId = 1; // an existing user
+    $post->createdAt = new DateTimeImmutable();
     $posts[] = $post;
 }
 
@@ -1693,7 +1698,7 @@ Seeders populate development/test databases with sample data. They're discovered
 
 Each seeder runs inside a database transaction. If a seeder fails partway through, all its changes are automatically rolled back — preventing partial data that would require manual cleanup.
 
-```php title="app/blog/src/Seed/PostSeeder.php"
+```php title="app/blog/Seed/PostSeeder.php"
 <?php
 
 declare(strict_types=1);
@@ -1701,7 +1706,8 @@ declare(strict_types=1);
 namespace App\Blog\Seed;
 
 use App\Blog\Entity\Post;
-use App\Blog\Repository\PostRepositoryInterface;
+use App\Blog\Repository\PostRepository;
+use DateTimeImmutable;
 use Marko\Database\Seed\Seeder;
 use Marko\Database\Seed\SeederInterface;
 
@@ -1709,7 +1715,7 @@ use Marko\Database\Seed\SeederInterface;
 readonly class PostSeeder implements SeederInterface
 {
     public function __construct(
-        private PostRepositoryInterface $postRepository,
+        private PostRepository $postRepository,
     ) {}
 
     public function run(): void
@@ -1718,7 +1724,8 @@ readonly class PostSeeder implements SeederInterface
         $post->title = 'Hello World';
         $post->slug = 'hello-world';
         $post->content = 'Welcome to my blog!';
-        $post->createdAt = date('Y-m-d H:i:s');
+        $post->authorId = 1; // an existing user
+        $post->createdAt = new DateTimeImmutable();
 
         $this->postRepository->save($post);
     }
@@ -1729,7 +1736,7 @@ readonly class PostSeeder implements SeederInterface
 
 > **IDE Note:** PhpStorm may report seeder classes as "unused" since they're discovered via attributes rather than direct instantiation. The `@noinspection PhpUnused` annotation suppresses this false positive.
 
-Place seeders in your module's `Seed/` directory. The `order` parameter controls execution sequence — use spaced numbers (10, 20, 30) rather than sequential (1, 2, 3) to allow other modules to insert seeders between existing ones without renumbering.
+Place seeders in a `Seed/` directory at the root of your module, next to `src/` (`app/blog/Seed/`). A seeder in `src/Seed/` is not discovered. The `order` parameter controls execution sequence — use spaced numbers (10, 20, 30) rather than sequential (1, 2, 3) to allow other modules to insert seeders between existing ones without renumbering.
 
 ## Entity Factories
 
@@ -1745,6 +1752,7 @@ namespace Tests\Factory;
 use App\Blog\Entity\Post;
 use App\Blog\Entity\PostStatus;
 use App\Blog\Repository\PostRepository;
+use DateTimeImmutable;
 use Marko\Database\Testing\EntityFactory;
 
 /**
@@ -1764,6 +1772,8 @@ class PostFactory extends EntityFactory
         $post->title = "Post $number";
         $post->slug = "post-$number";
         $post->status = PostStatus::Draft;
+        $post->authorId = 1;
+        $post->createdAt = new DateTimeImmutable();
 
         return $post;
     }
@@ -2035,7 +2045,7 @@ These primary key changes still need a migration written by hand, and generating
 
 ### Unique Columns on Existing Tables
 
-`#[Column(unique: true)]` is applied through the index diff, on both drivers. A new table or a new column gets the unique index inline (`UNIQUE` in `CREATE TABLE` or `ADD COLUMN`). On a column that already exists:
+`#[Column(unique: true)]` is applied through the index diff, on every driver. On MySQL and PostgreSQL, a new table or a new column gets the unique index inline (`UNIQUE` in `CREATE TABLE` or `ADD COLUMN`); SQLite creates the named `<table>_<column>_unique` index described below from the start. On a column that already exists:
 
 - **Adding `unique: true`** creates a unique index named `<table>_<column>_unique` (shortened when longer than 63 bytes, see [Index and Foreign Key Names](#index-and-foreign-key-names)):
 
@@ -2163,9 +2173,9 @@ A foreign key and an index on one table may share a name when they cover the sam
 
 ### Renaming Indexes
 
-Indexes are matched by name, so changing a name (or switching an explicit `name:` to a derived one) makes `db:diff` drop the old index and create the new one. A rename drops an index, so `db:migrate` asks for `--force` outside development, like any destructive change.
+Indexes are matched by name, so changing a name (or switching an explicit `name:` to a derived one) makes `db:diff` drop the old index and create the new one. A rename drops an index, so `db:migrate` asks for confirmation before generating it, or needs `--force` when nobody can answer, like any [destructive change](#destructive-changes).
 
-The entities that ship with Marko (`marko/admin-auth`, `marko/authentication-database`, `marko/authentication-passkey` and `marko/queue-database`) now use derived index names instead of hand-picked ones such as `idx_queue_available`. In an existing app, the next `db:diff` after upgrading renames those indexes, and `db:migrate` needs `--force`. Old copies of indexes on foreign key columns are removed when the entity now declares an index on the same columns. MySQL's own index for a foreign key, which it names after the constraint, is left to MySQL.
+The entities that ship with Marko (`marko/admin-auth`, `marko/authentication-database`, `marko/authentication-passkey` and `marko/queue-database`) now use derived index names instead of hand-picked ones such as `idx_queue_available`. In an existing app, the next `db:diff` after upgrading shows those renames, and `db:migrate` asks you to confirm them (or needs `--force`). Old copies of indexes on foreign key columns are removed when the entity now declares an index on the same columns. MySQL's own index for a foreign key, which it names after the constraint, is left to MySQL.
 
 :::note
 **PostgreSQL: renaming an index another table references.** On PostgreSQL a foreign key depends on the unique index it references. Renaming such an index, including switching it to a derived name, fails at `DROP INDEX` because the foreign key still needs it. Keep an explicit `name:` on every unique index that another table's foreign key references.
@@ -2283,15 +2293,15 @@ marko db:seed
 
 | Feature | Laravel | Doctrine | Marko |
 |---------|---------|----------|-------|
-| Schema definition | Separate migration files | XML/YAML or attributes | Entity attributes (single source of truth) |
-| Migration generation | Manual | `doctrine:schema:update` | `db:migrate` auto-generates |
+| Schema definition | Separate migration files | XML or attributes | Entity attributes (single source of truth) |
+| Migration generation | Manual | `doctrine:migrations:diff` | `db:migrate` auto-generates |
 | Entity persistence | Active Record (Eloquent) | Data Mapper | Data Mapper |
 | Schema location | `database/migrations/` | Mapping files or entity | Entity only |
 
 ## Benefits of Entity as Single Source of Truth
 
-1. **No schema drift** — Entity changes automatically sync to database
-2. **Refactoring updates both** — Rename a property, schema updates automatically
+1. **Less schema drift** — `db:migrate` generates the migration in development and warns about any difference elsewhere
+2. **One place to change** — Add or change a property and `db:diff` shows the matching schema change. A renamed property is the exception: the diff matches columns by name, so it drops the old column (and its data) and adds a new one. Keep the old column with `#[Column(name: 'old_name')]`, or rename it in a hand-written migration
 3. **IDE support** — Full autocomplete and type checking for schema
 4. **No context switching** — Everything about your model in one place
 5. **Reduced cognitive load** — One file to understand, not entity + migration + mapping
@@ -2302,7 +2312,7 @@ Some databases speak an existing wire protocol (PostgreSQL or MySQL) but require
 
 ### The 6-binding split
 
-Every driver package binds six interfaces. They fall into two categories:
+Every driver package binds these six interfaces, plus `TransactionInterface`, which resolves to the shared `ConnectionInterface` instance. The six fall into two categories:
 
 | Interface | Category | Role |
 |-----------|----------|------|
@@ -2321,7 +2331,7 @@ A wire-compatible variant inherits the parent's `ConnectionInterface` and `Conne
 
 ### Implementing `ConnectionInterface`
 
-A class that implements `ConnectionInterface` itself (a new driver, a decorator or a test fake) must implement every method, including `quoteIdentifier()`, or PHP refuses to load it. Keep one quoting rule per driver and use it in the connection, the SQL generator and the query builder, as `MySqlIdentifier` and `PgSqlIdentifier` do. `quoteIdentifier()` must:
+A class that implements `ConnectionInterface` itself (a new driver, a decorator or a test fake) must implement every method, including `quoteIdentifier()`, or PHP refuses to load it. Keep one quoting rule per driver and use it in the connection, the SQL generator and the query builder, as `MySqlIdentifier`, `PgSqlIdentifier` and `SqliteIdentifier` do. `quoteIdentifier()` must:
 
 - wrap the name in the dialect's identifier delimiter and double any delimiter inside it, so no name can break out
 - quote each part of a `table.column` name separately
@@ -2353,6 +2363,11 @@ The following shows the complete wiring for a hypothetical third-party `acme/dat
         "psr-4": {
             "Acme\\Database\\CockroachDb\\": "src/"
         }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
     }
 }
 ```
@@ -2368,7 +2383,7 @@ use Acme\Database\CockroachDb\Diff\CockroachDbGenerator;
 use Acme\Database\CockroachDb\Introspection\CockroachDbIntrospector;
 use Acme\Database\CockroachDb\Query\CockroachDbQueryBuilder;
 use Acme\Database\CockroachDb\Query\CockroachDbQueryBuilderFactory;
-use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Diff\SqlGeneratorInterface;
 use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
@@ -2379,7 +2394,8 @@ use Marko\Database\Query\QueryBuilderInterface;
 // connects and authenticates without modification.
 
 return [
-    'boot' => function (Container $container): void {
+    // Type the parameter as ContainerInterface: the concrete Container resolves to a new, empty container
+    'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
         $container->bind(IntrospectorInterface::class, CockroachDbIntrospector::class);
         $container->bind(QueryBuilderInterface::class, CockroachDbQueryBuilder::class);
@@ -2400,6 +2416,6 @@ For the underlying `boot` callback mechanism, see [Overriding another module's b
 
 ## Read/Write Splitting
 
-To route reads to replicas and writes to a primary, see [marko/database-readwrite](/docs/packages/database-readwrite/). It wraps any existing driver connection using the decorator pattern — no changes to application code are required.
+To route reads to replicas and writes to a primary, see [marko/database-readwrite](/docs/packages/database-readwrite/). It wraps the MySQL or PostgreSQL driver's connection using the decorator pattern — no changes to application code are required.
 
 A read that must never see replica lag runs inside `onPrimary()` from `Marko\Database\Connection\PrimaryReadInterface`, which connections that route reads to replicas implement. See [Reads That Must Hit the Primary](/docs/packages/database-readwrite/#reads-that-must-hit-the-primary).

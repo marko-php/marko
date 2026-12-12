@@ -17,7 +17,7 @@ This automatically installs `marko/cache`.
 
 ## Configuration
 
-Set the cache driver to `array` in your config:
+Installing the package binds `CacheInterface` to the array driver. The `driver` key does not select the driver; it is the name `marko cache:status` prints, so set it to match:
 
 ```php title="config/cache.php"
 return [

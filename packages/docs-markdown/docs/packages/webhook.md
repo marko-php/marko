@@ -11,7 +11,7 @@ Send and receive webhooks with HMAC-SHA256 signature verification, automatic ret
 composer require marko/webhook
 ```
 
-Requires [marko/http](/docs/packages/http/) for the HTTP client, [marko/queue](/docs/packages/queue/) for async dispatch, and [marko/encryption](/docs/packages/encryption/) to encrypt signing secrets in queued jobs. To queue webhooks, also install an encryption driver such as `marko/encryption-openssl` and set `encryption.key`. To reject replayed deliveries, install [marko/cache](/docs/packages/cache/) with a driver shared by all your web servers and turn on `replay_protection`.
+Requires [marko/http](/docs/packages/http/) for the HTTP client, [marko/queue](/docs/packages/queue/) for async dispatch, and [marko/encryption](/docs/packages/encryption/) to encrypt signing secrets in queued jobs. To send webhooks, install an HTTP client driver such as [`marko/http-guzzle`](/docs/packages/http-guzzle/). To queue webhooks, also install a queue driver, a database driver for the delivery log and an encryption driver such as `marko/encryption-openssl` and set `encryption.key`. To reject replayed deliveries, install [marko/cache](/docs/packages/cache/) with a driver shared by all your web servers and turn on `replay_protection`.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ return [
 ];
 ```
 
-With the defaults, a job that fails on every attempt retries at 120 s, 240 s, and 480 s.
+With the defaults, a webhook that fails on every attempt is sent three times: the first retry waits 120 s and the second 240 s.
 
 `WebhookDispatcher` passes `timeout` to the HTTP client on every delivery, so a receiver that accepts the connection and never answers fails the attempt after that many seconds instead of blocking the queue worker. The timed-out attempt is recorded as a failure and retried like any other transport error. `timeout` must be a positive integer: `0` would mean "wait forever" to the HTTP client, so `WebhookConfig` throws a `ConfigException` naming `webhook.timeout` for `0` or a negative value. That check runs wherever `WebhookConfig` is resolved, so a bad value fails loudly both when sending and when receiving webhooks. A missing `timeout` throws `ConfigNotFoundException`.
 
@@ -184,7 +184,7 @@ The job decides what to do from the outcome of each attempt:
 | URL rejected by the [URL policy](#outgoing-url-policy) (nothing is sent) | Failure: the `UnsafeWebhookUrlException` message | No. The URL would be rejected again |
 | `data` cannot be encoded as JSON (nothing is sent) | Failure: the `InvalidWebhookPayloadException` message | No. The data would fail again |
 
-Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. The doubled delay is capped at 24 hours (86400 seconds), so an endpoint that stays down is retried about once a day. A `retry_delay` above 24 hours is used as it is, without doubling. A negative `retry_delay` gives an error naming `webhook.retry_delay`. Webhook jobs queued before an upgrade still run, because the job keeps its integer attempt number and reads `retry_delay` from config when it fails. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. When `max_retries` or `retry_delay` is missing from config, the attempt is still recorded but not retried. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
+Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. The doubled delay is capped at 24 hours (86400 seconds), so an endpoint that stays down is retried about once a day. A `retry_delay` above 24 hours is used as it is, without doubling. A negative `retry_delay` gives an error naming `webhook.retry_delay`. Webhook jobs queued before an upgrade still run, because the job keeps its integer attempt number and reads `retry_delay` from config when it fails. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. A missing `max_retries` or `retry_delay` throws `ConfigNotFoundException` when the job resolves `WebhookDispatcher`, before anything is sent. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
 
 ### Receiving Webhooks
 
@@ -618,6 +618,7 @@ public int $maxRetries;               // from webhook.max_retries; ConfigExcepti
 public Duration $retryDelay;          // from webhook.retry_delay (whole seconds); ConfigException when negative
 public Duration $timestampTolerance;  // from webhook.timestamp_tolerance (whole seconds); ConfigException when 0 or less
 public int $maxBodyBytes;        // from webhook.max_body_bytes; ConfigException when 0 or less
+public int $maxResponseBytes;    // from webhook.max_response_bytes; ConfigException when 0 or less
 public bool $replayProtection;   // from webhook.replay_protection
 ```
 
@@ -696,8 +697,9 @@ interface WebhookDispatcherInterface {
 use Marko\Webhook\Contracts\WebhookUrlPolicyInterface;
 
 interface WebhookUrlPolicyInterface {
+    // Returns the approved IP address to connect to
     // @throws UnsafeWebhookUrlException
-    public function validate(string $url): void;
+    public function validate(string $url): string;
 }
 ```
 

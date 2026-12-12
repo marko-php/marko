@@ -48,7 +48,7 @@ The error page will display:
 - **Production** --- Generic "An error occurred" page with no file paths, source code, trace, or request data
 - **CLI** --- Plain text output via the text formatter
 
-Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-environment), exactly like [marko/errors-simple](/docs/packages/errors-simple/#setting-environment-mode): `MARKO_ENV` (falling back to `APP_ENV`) set to `development`, `dev` or `local` shows full details; any other value --- `production`, `staging`, or no value at all --- renders the generic page. The module binds `ErrorHandlerInterface` with a closure that wraps the container's shared `AppEnvironment` in an errors-simple `Environment` and passes it to `AdvancedErrorHandler`, which builds its `PrettyHtmlFormatter` from the same `AppEnvironment`, so both error handlers always agree.
+Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-environment), exactly like [marko/errors-simple](/docs/packages/errors-simple/#setting-environment-mode): `MARKO_ENV` (falling back to `APP_ENV`) set to `development`, `dev` or `local` shows full details; any other value --- `production`, `staging`, or no value at all --- renders the generic page. The module binds `ErrorHandlerInterface` to `AdvancedErrorHandler`. The container autowires its errors-simple `Environment` with the shared `AppEnvironment`, and the handler builds its `PrettyHtmlFormatter` from the same `AppEnvironment`, so both error handlers always agree.
 
 ### Status Codes and JSON
 

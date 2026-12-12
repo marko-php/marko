@@ -89,8 +89,8 @@ if ($this->validator->fails($input, ['email' => 'required|email'])) {
 $errors = $this->validator->validate($input, $rules);
 
 $errors->has('email');        // true if email has errors
-$errors->get('email');        // ['The email field must be a valid email.']
-$errors->first('email');      // 'The email field must be a valid email.'
+$errors->get('email');        // ['The email field must be a valid email address.']
+$errors->first('email');      // 'The email field must be a valid email address.'
 $errors->all();               // ['email' => [...], 'name' => [...]]
 $errors->toFlatArray();       // ['email: ...', 'name: ...']
 $errors->isEmpty();           // true if no errors

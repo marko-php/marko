@@ -11,6 +11,8 @@ Admin authentication and role-based authorization --- manages admin users, roles
 composer require marko/admin-auth
 ```
 
+You also need a [database driver](/docs/packages/database/), a [session driver](/docs/packages/session/) and, for login throttling, a [cache driver](/docs/packages/cache/).
+
 Then create the tables:
 
 ```bash
@@ -77,6 +79,7 @@ Resolve the admin guard in your own admin code the same way:
 
 ```php title="ReportController.php"
 use Marko\AdminAuth\AdminGuardResolver;
+use Marko\Routing\Http\Response;
 
 readonly class ReportController
 {
@@ -118,6 +121,7 @@ Add `AdminAuthMiddleware` to controller methods or classes to require authentica
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class CatalogController
 {
@@ -162,6 +166,7 @@ use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class ProductController
 {
@@ -182,6 +187,7 @@ use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 #[Middleware(AdminAuthMiddleware::class)]
 #[RequiresPermission(permission: 'settings.manage')]
@@ -376,8 +382,8 @@ class OrderService
             throw HttpException::forbidden('Cannot cancel orders.');
         }
 
-        if ($adminUser->hasRole('super-admin')) {
-            // super admin bypass
+        if ($adminUser->hasRole('order-manager')) {
+            // role-specific behaviour; hasPermission() above already returns true for a super admin role
         }
     }
 }
@@ -390,6 +396,7 @@ class OrderService
 ```php title="DashboardController.php"
 use Marko\AdminAuth\AdminGuardResolver;
 use Marko\AdminAuth\Entity\AdminUserInterface;
+use Marko\Routing\Http\Response;
 
 readonly class DashboardController
 {

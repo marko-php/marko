@@ -9,7 +9,7 @@ composer require marko/admin-auth
 marko db:migrate
 ```
 
-`db:migrate` creates the admin-auth tables from the package's entities.
+`db:migrate` creates the admin-auth tables from the package's entities. You also need a database driver, a session driver and, for login throttling, a cache driver.
 
 ## Quick Example
 
@@ -18,6 +18,7 @@ use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class ProductController
 {

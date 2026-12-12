@@ -13,7 +13,7 @@ Installing this package binds `PublisherInterface` and `SubscriberInterface` to 
 composer require marko/pubsub-redis
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/redis`. To use the `pubsub:listen` command, also install [`marko/amphp`](/docs/packages/amphp/).
 
 ## Configuration
 
@@ -99,7 +99,7 @@ class NotificationService
 
 ### Subscribing
 
-Inject `SubscriberInterface` and iterate the `Subscription`. Pass multiple channel names to receive from all of them in a single subscription; its channels are read at the same time, and each channel's messages arrive in order. Run the subscriber loop via the `pubsub:listen` command:
+Inject `SubscriberInterface` and iterate the `Subscription`. Pass multiple channel names to receive from all of them in a single subscription; its channels are read at the same time, and each channel's messages arrive in order:
 
 ```php
 use Marko\PubSub\SubscriberInterface;
@@ -134,10 +134,10 @@ class NotificationListener
 }
 ```
 
-Start the listener process:
+Or let [`marko/amphp`](/docs/packages/amphp/#starting-the-subscriber-process) run the loop. Its `pubsub:listen` command subscribes to the channels in `AMPHP_CHANNELS` and passes each message to the `MessageHandlerInterface` you bind:
 
 ```bash
-marko pubsub:listen
+AMPHP_CHANNELS=orders,shipments marko pubsub:listen
 ```
 
 ### Pattern Subscriptions
@@ -228,14 +228,14 @@ return [
 
 | Method | Description |
 |---|---|
-| `__construct(RedisPubSubConnection $redisPubSubConnection, PubSubConfig $pubSubConfig)` | Create a publisher with a Redis connection and pub/sub configuration |
+| `__construct(RedisPubSubConnection $connection, PubSubConfig $config)` | Create a publisher with a Redis connection and pub/sub configuration |
 | `publish(string $channel, Message $message): void` | Publish a message to the given channel |
 
 ### RedisSubscriber
 
 | Method | Description |
 |---|---|
-| `__construct(RedisPubSubConnection $redisPubSubConnection, PubSubConfig $pubSubConfig)` | Create a subscriber with a Redis connection and pub/sub configuration |
+| `__construct(RedisPubSubConnection $connection, PubSubConfig $config)` | Create a subscriber with a Redis connection and pub/sub configuration |
 | `subscribe(string ...$channels): Subscription` | Subscribe to one or more channels (Redis `SUBSCRIBE`), returning an iterable `Subscription`. Every call shares this subscriber's one Redis connection |
 | `psubscribe(string ...$patterns): Subscription` | Subscribe to channels matching glob patterns (Redis `PSUBSCRIBE`), returning an iterable `Subscription`. Shares the same connection |
 | `createAmphpSubscriber(): AmphpRedisSubscriberInterface` (protected) | Build the amphp subscriber behind the shared connection. Called once, on the first subscription; override it to substitute the subscriber in tests |

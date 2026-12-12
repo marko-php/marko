@@ -3,7 +3,7 @@ title: Verification Checklist
 description: Manual smoke test to confirm your Marko AI tooling setup works end-to-end with at least one agent.
 ---
 
-Work through this checklist after running `marko devai:install` to confirm the full integration is working. Each section is independent — if one step fails, consult [Troubleshooting](./troubleshooting/) before continuing.
+Work through this checklist after running `marko devai:install` to confirm the full integration is working. Each section is independent — if one step fails, consult [Troubleshooting](/docs/ai-assisted-development/troubleshooting/) before continuing.
 
 ## 1. Package installation
 
@@ -16,8 +16,8 @@ Run `marko devai:install` and verify:
 
 - [ ] The installer reports at least one agent detected
 - [ ] No error messages are printed (warnings are acceptable)
-- [ ] The installer reports writing at least one agent guidelines file
-- [ ] Re-running `marko devai:install` a second time completes without error (idempotent)
+- [ ] The installation summary lists each selected agent as `configured`
+- [ ] Re-running `marko devai:install` a second time changes nothing and prints `Prior install detected at .marko/devai.json`
 
 ## 3. Agent guidelines file
 
@@ -52,13 +52,13 @@ Choose one agent and verify its guidelines file:
 ## 4. MCP server
 
 - [ ] `marko mcp:serve` starts without error (blocks waiting for stdin — Ctrl+C to exit)
-- [ ] The agent's MCP configuration file exists and references `marko mcp:serve`
+- [ ] The agent's MCP configuration references this project's `vendor/bin/marko` with the argument `mcp:serve` (Junie has no MCP registration)
 
 Invoke the MCP server from your chosen agent:
 
 - [ ] Ask the agent: "What MCP tools are available?" — it should list at least `find_event_observers`, `validate_module`, `list_modules`, `list_routes`, `app_info`, `read_log_entries`, and `run_console_command`
 - [ ] `search_docs` appears in the list only if a docs driver (`marko/docs-fts`) is installed
-- [ ] `query_database` appears in the list only if `marko/database` is installed
+- [ ] `query_database` appears in the list only if a `marko/database` driver is installed and configured
 - [ ] Ask the agent: "Search Marko docs for routing" — `search_docs` should return at least one result (requires a docs driver)
 
 ## 5. Code index
@@ -87,21 +87,22 @@ Perform one real agentic task to confirm the full integration:
 1. Open your chosen agent in the project root
 2. Ask: **"Create a new Marko module called `Greet` with a single GET route at `/greet` that returns 'Hello, world!'"**
 3. Verify the agent:
-   - [ ] Creates `app/Greet/` with the correct module structure
+   - [ ] Creates `app/greet/` with the correct module structure
    - [ ] Uses PHP attribute routing (`#[Get('/greet')]`)
    - [ ] Does not use any patterns that violate Marko conventions
-4. Ask the agent to call the `validate_module` MCP tool against `app/Greet` — it should pass with no errors
+4. Ask the agent to call the `validate_module` MCP tool with the `name` from the module's `composer.json` (such as `app/greet`) — it should pass with no errors
 
 ## 8. Skills (if applicable)
 
-The skill files devai distributes live under each agent's skills directory
-(e.g., `.claude/skills/`, `.agents/skills/`, `.gemini/skills/`, `junie/skills/`):
+devai copies skill files to `.agents/skills/` (Codex), `.gemini/skills/` (Gemini CLI)
+and `junie/skills/` (Junie). Claude Code gets them from the `marko-skills@marko` plugin,
+and Cursor and Copilot get none:
 
-- [ ] At least one `SKILL.md` file exists in the chosen agent's skills directory
+- [ ] At least one `SKILL.md` file exists in the chosen agent's skills directory, or `claude plugin list` shows `marko-skills@marko`
 - [ ] Asking the agent to perform a skill-specific task triggers the correct skill workflow
 
 ## All checks pass?
 
-Your AI-assisted development setup is complete. Return to [AI-assisted Development overview](./index/) to explore what else you can do.
+Your AI-assisted development setup is complete. Return to [AI-assisted Development overview](/docs/ai-assisted-development/) to explore what else you can do.
 
-If any check failed, see [Troubleshooting](./troubleshooting/) for targeted fixes.
+If any check failed, see [Troubleshooting](/docs/ai-assisted-development/troubleshooting/) for targeted fixes.

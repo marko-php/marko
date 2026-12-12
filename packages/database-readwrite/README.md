@@ -1,12 +1,14 @@
 # marko/database-readwrite
 
-Routes reads to replicas, writes to primary --- drop-in decorator for any Marko database driver.
+Routes reads to replicas, writes to primary --- drop-in decorator for the Marko MySQL and PostgreSQL drivers.
 
 ## Installation
 
 ```bash
-composer require marko/database-readwrite
+composer require marko/database-readwrite marko/database-pgsql
 ```
+
+Use `marko/database-mysql` instead for MySQL or MariaDB. Outside `marko/framework`, also require `marko/config`.
 
 ## Quick Example
 

@@ -28,16 +28,16 @@ use Marko\DocsMarkdown\MarkdownRepository;
 class DocsTool
 {
     public function __construct(
-        private MarkdownRepository $repo,
+        private MarkdownRepository $markdownRepository,
     ) {}
 
     public function dump(): void
     {
-        foreach ($repo->listAllPages() as $page) {
+        foreach ($this->markdownRepository->listAllPages() as $page) {
             echo $page;  // page id, e.g. "getting-started/installation"
         }
 
-        $raw = $this->repo->getRawMarkdown('getting-started/installation');
+        $raw = $this->markdownRepository->getRawMarkdown('getting-started/installation');
     }
 }
 ```

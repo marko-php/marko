@@ -159,7 +159,7 @@ marko db:migrate
 marko db:rollback
 marko db:seed
 marko cache:clear
-marko cache:warmup
+marko cache:status
 ```
 
 ### How It Works
@@ -284,15 +284,13 @@ The marker is how callers that run commands on someone else's behalf tell a stat
 
 The marker does not change how the command runs from a terminal. Asking for `--force` or a confirmation is still the command's job: database commands use [`DestructiveCommandGuard`](/docs/packages/database/#using-the-policy-in-your-own-commands), and any command can use [`ConfirmationPrompterInterface`](/docs/packages/core/#asking-for-confirmation).
 
-Every shipped command that changes or deletes stored state carries the marker: `db:migrate`, `db:reset`, `db:rollback`, `db:rebuild`, `db:seed`, `cache:clear`, `page-cache:clear`, `page-cache:purge`, `queue:clear`, `log:clear`, `session:gc`, `auth:clear-tokens`, `discovery:clear`, `indexer:rebuild`, `admin-auth:permissions:sync` and `devai:install`. A repository test fails when a shipped command named `*:clear`, `*:reset`, `*:rollback`, `*:rebuild`, `*:fresh`, `*:seed`, `*:truncate`, `*:purge` or `*:clear-tokens`, or one that uses `DestructiveCommandGuard`, is missing it.
+Every shipped command that changes or deletes stored state carries the marker: `db:migrate`, `db:reset`, `db:rollback`, `db:rebuild`, `db:seed`, `cache:clear`, `view:clear`, `page-cache:clear`, `page-cache:purge`, `queue:clear`, `log:clear`, `session:gc`, `auth:clear-tokens`, `discovery:clear`, `indexer:rebuild`, `admin-auth:permissions:sync` and `devai:install`. A repository test fails when a shipped command named `*:clear`, `*:reset`, `*:rollback`, `*:rebuild`, `*:fresh`, `*:seed`, `*:truncate`, `*:purge` or `*:clear-tokens`, or one that uses `DestructiveCommandGuard`, is missing it.
 
 ### Exceptions
 
 The CLI provides rich error messages with context and suggestions via `CliException` and its subclasses:
 
 - `ProjectNotFoundException` --- thrown when no Marko project is found in the current directory or any parent directory.
-- `CommandNotFoundException` --- thrown when the requested command does not exist. Suggests running `marko list`.
 - `UntrustedProjectException` --- thrown when the discovered project's files are owned by another user or are world-writable. Suggests `vendor/bin/marko` or `MARKO_SAFE_DIRECTORIES`.
-- `BootstrapException` --- thrown when the application fails to boot.
 
-All CLI exceptions extend `CliException`, which includes `getContext()` and `getSuggestion()` methods for helpful error output. The context and suggestion of a `MarkoException` thrown by a command (such as the `CommandException` for an undeclared option) are printed the same way.
+All CLI exceptions extend `CliException`, which includes `getContext()` and `getSuggestion()` methods for helpful error output. The context and suggestion of a `MarkoException` are printed the same way. That covers a failed boot, an error thrown by a command, and the `CommandException` from `marko/core` for an unknown command or an undeclared option. Every error exits with status `1`.

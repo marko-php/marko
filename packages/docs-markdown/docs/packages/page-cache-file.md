@@ -60,10 +60,10 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 ```
@@ -105,7 +105,7 @@ public function clear(): bool;
 
 - Each cache key is derived from the request method, scheme, host, path and the route's allowlisted query parameters (`#[Cacheable(query: [...])]`), normalized and hashed. Requests with unlisted query parameters or a non-canonical path never reach the driver (see [What Bypasses the Cache](/docs/packages/page-cache/#what-bypasses-the-cache)).
 - `purgeUrl()` removes the GET entry for both `http` and `https`. An absolute URL purges its own host; a relative URL purges every exact host in `page-cache.trusted_hosts` and throws a `PageCacheException` when there is none. A path written unencoded, such as `/café`, matches its encoded entry. A URL whose host cannot be read returns `false`.
-- Writes use a temp file with `LOCK_EX` followed by an atomic `rename()` to prevent corruption under concurrent traffic.
+- Writes use a uniquely named temp file followed by an atomic `rename()` to prevent corruption under concurrent traffic.
 - `store()` does not throw when a write fails (for example a full disk). A short write is never renamed into place, so a partial page is never served. PHP's warning is kept, so it is an exception in development and a report in production, and the rendered response is still served.
 - Tag membership is one empty marker file per page per tag, created on each `store()` with no shared index or lock.
 - Expired entries are removed on the next `lookup()` call for that key (lazy expiration).

@@ -13,7 +13,7 @@ For cross-origin requests, install [marko/cors](/docs/packages/cors/). `marko/se
 composer require marko/security
 ```
 
-Requires [marko/session](/docs/packages/session/) and [marko/encryption](/docs/packages/encryption/) for CSRF token management.
+Requires [marko/session](/docs/packages/session/) and [marko/encryption](/docs/packages/encryption/) for CSRF token management. Both are contracts only, so also install a driver for each, such as [marko/session-file](/docs/packages/session-file/) and [marko/encryption-openssl](/docs/packages/encryption-openssl/), and set `ENCRYPTION_KEY`. `CsrfMiddleware` runs on every route, so without them every matched route fails.
 
 ## Configuration
 
@@ -45,6 +45,7 @@ Installing `marko/security` protects every route. Its `module.php` registers `Cs
 
 ```php
 use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 
 class FormController
 {
@@ -64,6 +65,9 @@ It carries `#[RunsInnermost]`, so it checks the token after the route's own midd
 Route middleware therefore also sees requests that end in a `419`. A route that needs the token checked before its own middleware, for a rate limiter that should only count verified requests, excludes the global check and lists `RouteCsrfMiddleware` where the check belongs. The admin panel's login route does this:
 
 ```php
+use Marko\RateLimiter\Middleware\RateLimitMiddleware;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Security\Middleware\RouteCsrfMiddleware;
 
@@ -89,6 +93,7 @@ Webhook receivers, token-authenticated APIs and other routes that are not driven
 ```php
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Session\Middleware\SessionMiddleware;
 
@@ -112,6 +117,7 @@ Issuing a token (`CsrfTokenManagerInterface::get()` the first time) writes it to
 Include the token in forms:
 
 ```php
+use Marko\Routing\Http\Response;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 
 readonly class ContactController
@@ -143,7 +149,7 @@ A request whose session is only read and then discarded (a cookieless visitor on
 
 ### Security Headers
 
-Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)).
+Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)). The exception is an uncaught error that is not an HTTP exception: it passes through the middleware to your error handler, so that `500` page carries none of these headers.
 
 Headers are configured in `config/security.php` under the `headers` key (see [Configuration](#configuration) above):
 

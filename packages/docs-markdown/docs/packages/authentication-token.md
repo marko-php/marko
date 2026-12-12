@@ -53,6 +53,7 @@ Inject `TokenManager` and call `createToken()`. Capture `plainTextToken` immedia
 use DateTimeImmutable;
 use Marko\AuthenticationToken\Service\TokenManager;
 use Marko\Authentication\AuthenticatableInterface;
+use Marko\Routing\Http\Response;
 
 class ApiTokenController
 {
@@ -70,7 +71,7 @@ class ApiTokenController
         );
 
         // plainTextToken is ONLY available here — store it immediately
-        return new Response([
+        return Response::json([
             'token' => $newToken->plainTextToken,
         ]);
     }
@@ -85,7 +86,7 @@ class ApiTokenController
             expiresAt: new DateTimeImmutable('+30 days'),
         );
 
-        return new Response([
+        return Response::json([
             'token' => $newToken->plainTextToken,
         ]);
     }
@@ -137,6 +138,7 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class ApiController
 {
@@ -231,7 +233,7 @@ $this->tokenManager->revokeAllTokens(
 
 ## Events
 
-The package dispatches token lifecycle [events](/docs/packages/events/) through core's `EventDispatcherInterface`. It never fires the session `LoginEvent`/`LogoutEvent`, since a token guard has no login. No event carries the token value, plain-text or hashed, so every event is safe to log.
+The package dispatches token lifecycle [events](/docs/concepts/events/) through core's `EventDispatcherInterface`. It never fires the session `LoginEvent`/`LogoutEvent`, since a token guard has no login. No event carries the token value, plain-text or hashed, so every event is safe to log.
 
 | Event | Dispatched by | Properties |
 |---|---|---|
@@ -286,9 +288,9 @@ The package uses the `personal_access_tokens` table. Columns:
 | `name` | string | Human-readable token name |
 | `token_hash` | string(64) | SHA-256 hash of the plain-text token |
 | `abilities` | text | JSON-encoded array of ability strings |
-| `last_used_at` | datetime | Last usage timestamp |
-| `expires_at` | datetime | Expiry timestamp in the database timezone, set by `TokenManager` from `expiresAt` or `token_expiration_days` (null = never) |
-| `created_at` | datetime | Creation timestamp, set by `TokenManager` from the clock |
+| `last_used_at` | string | Reserved for a last usage timestamp. The package never writes it, so it stays `NULL` unless your app sets it |
+| `expires_at` | string | Expiry timestamp in the database timezone, set by `TokenManager` from `expiresAt` or `token_expiration_days` (null = never) |
+| `created_at` | string | Creation timestamp, set by `TokenManager` from the clock |
 
 ## API Reference
 
@@ -301,6 +303,7 @@ use Marko\AuthenticationToken\Config\TokenConfig;
 use Marko\AuthenticationToken\Contracts\NewAccessToken;
 use Marko\AuthenticationToken\Contracts\TokenRepositoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Psr\Clock\ClockInterface;
 
 public function __construct(

@@ -1,9 +1,9 @@
 ---
 title: marko/search
-description: Generic search abstraction — add full-text search to any entity with a database driver included and support for Elasticsearch, Meilisearch, and Typesense.
+description: Generic search abstraction — add text search to any entity with a database driver included, and write your own driver for an engine such as Elasticsearch, Meilisearch, or Typesense.
 ---
 
-Generic search abstraction --- add full-text search to any entity with a database driver included and support for Elasticsearch, Meilisearch, and Typesense. Search provides a driver-based architecture for querying any entity with filtering, sorting, and pagination. Entities declare their searchable fields and weights by implementing `SearchableInterface`. The `DatabaseSearchDriver` executes SQL LIKE queries across those fields. Additional drivers for Elasticsearch, Meilisearch, and Typesense can be wired in without changing application code.
+Generic search abstraction --- add text search to any entity with a database driver included, and write your own driver for an engine such as Elasticsearch, Meilisearch, or Typesense. Search provides a driver-based architecture for querying any entity with filtering, sorting, and pagination. Entities declare their searchable fields and weights by implementing `SearchableInterface`. The `DatabaseSearchDriver` executes SQL LIKE queries across those fields. It is the only driver Marko ships; a driver for another engine implements `SearchInterface` (see [Customization](#customization)).
 
 ## Installation
 
@@ -11,11 +11,13 @@ Generic search abstraction --- add full-text search to any entity with a databas
 composer require marko/search
 ```
 
+This installs `marko/database`, but not a database driver. `DatabaseSearchDriver` needs one: [`marko/database-pgsql`](/docs/packages/database-pgsql/), [`marko/database-mysql`](/docs/packages/database-mysql/) or [`marko/database-sqlite`](/docs/packages/database-sqlite/).
+
 ## Usage
 
 ### Implementing SearchableInterface
 
-Make any entity searchable by implementing `getSearchableFields()`. Return a map of field names to boost weights --- higher weights increase relevance:
+Make any entity searchable by implementing `getSearchableFields()`. Return a map of field names to boost weights. The weights are there for drivers that rank by relevance: `DatabaseSearchDriver` ignores them and returns rows in the order `withSort()` asks for.
 
 ```php
 use Marko\Search\Contracts\SearchableInterface;

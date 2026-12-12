@@ -9,7 +9,7 @@ This page covers the full installation flow for Marko's AI-assisted development 
 
 - PHP 8.6.0+
 - Composer 2.x
-- An existing Marko project (see [Getting Started](../getting-started/installation/))
+- An existing Marko project (see [Getting Started](/docs/getting-started/installation/)) with `APP_ENV=local` in its `.env` --- the MCP server refuses to start when the environment is production, and an unset `APP_ENV` counts as production
 - At least one supported AI agent installed (Claude Code, Codex, Cursor, Copilot, Gemini CLI, or Junie)
 
 ## Step 1: Require the package
@@ -32,8 +32,8 @@ The installer does the following in order:
 
 1. **Detects agents** — Scans your environment and project directory for known agent configuration files and binaries.
 2. **Writes agent files** — For each detected agent, writes the appropriate configuration files (guidelines, MCP registration, skill files).
-3. **Merges package guidelines** — Reads every installed package's `resources/ai/guidelines.md` and merges the content into the agent guidelines files.
-4. **Distributes skills** — Writes skill bundles from `resources/ai/skills/` to the agent-specific skills directory for agents that support it.
+3. **Merges package guidelines** — Reads every installed Marko module's `resources/ai/guidelines.md` and merges the content into the agent guidelines files.
+4. **Distributes skills** — Writes Marko's own skills and those in each module's `resources/ai/skills/` to the skills directory of Codex, Gemini CLI and Junie. Claude Code gets Marko's skills through the `marko-skills` plugin instead.
 5. **Warms framework caches** — Runs `marko discovery:cache` then `marko indexer:rebuild` so the MCP server's first session does not incur a cold-compile delay. Failures are non-fatal and logged.
 6. **Builds the docs search index** — If a docs driver (e.g., `marko/docs-fts`) is installed, runs its index-build command so `search_docs` is queryable immediately.
 
@@ -62,29 +62,29 @@ marko lsp:serve
 
 ## Step 4: Verify
 
-Run through the [Verification checklist](./verification-checklist/) to confirm every piece is working end-to-end.
+Run through the [Verification checklist](/docs/ai-assisted-development/verification-checklist/) to confirm every piece is working end-to-end.
 
 ## Updating
 
-When you add new Marko packages, re-run the installer to pick up any new skills and guidelines they ship:
+When you add new Marko packages, run the updater to pick up any new skills and guidelines they ship. It reuses your recorded agent selection:
 
 ```bash
-marko devai:install
+marko devai:update
 ```
 
 ## Per-agent setup
 
 Each agent has its own page with agent-specific details:
 
-- [Claude Code](./agents/claude-code/)
-- [Codex](./agents/codex/)
-- [Cursor](./agents/cursor/)
-- [GitHub Copilot](./agents/copilot/)
-- [Gemini CLI](./agents/gemini-cli/)
-- [JetBrains Junie](./agents/junie/)
+- [Claude Code](/docs/ai-assisted-development/agents/claude-code/)
+- [Codex](/docs/ai-assisted-development/agents/codex/)
+- [Cursor](/docs/ai-assisted-development/agents/cursor/)
+- [GitHub Copilot](/docs/ai-assisted-development/agents/copilot/)
+- [Gemini CLI](/docs/ai-assisted-development/agents/gemini-cli/)
+- [JetBrains Junie](/docs/ai-assisted-development/agents/junie/)
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
-- [`marko/lsp`](https://github.com/markshust/marko/tree/develop/packages/lsp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)
+- [`marko/lsp`](https://github.com/marko-php/marko/tree/develop/packages/lsp)

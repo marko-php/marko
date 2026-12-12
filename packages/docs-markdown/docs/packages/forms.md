@@ -13,7 +13,7 @@ Installing the package is the opt-in: every route that throws `ValidationExcepti
 composer require marko/forms
 ```
 
-It needs a session driver ([marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/)) and a view driver ([marko/view-latte](/docs/packages/view-latte/) or [marko/view-twig](/docs/packages/view-twig/)). The template helpers need no engine-specific setup.
+It needs a session driver ([marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/)), a view driver ([marko/view-latte](/docs/packages/view-latte/) or [marko/view-twig](/docs/packages/view-twig/)) and an encryption driver for the CSRF token ([marko/encryption-openssl](/docs/packages/encryption-openssl/)). The template helpers need no engine-specific setup.
 
 ## Configuration
 
@@ -124,11 +124,18 @@ The password fields are never refilled: `password` and `password_confirmation` a
 
 ### Testing a Form
 
-The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them:
+The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419`. Load the form first, then send the token from the `XSRF-TOKEN` cookie:
 
 ```php
 it('sends the registration form back with errors', function (): void {
-    $this->http->post('/register', ['name' => '', 'email' => 'not-an-email', 'password' => 'short'])
+    $this->http->get('/register');
+
+    $this->http->post('/register', [
+        '_token' => $this->http->cookies()['XSRF-TOKEN'],
+        'name' => '',
+        'email' => 'not-an-email',
+        'password' => 'short',
+    ])
         ->assertRedirect()
         ->assertSessionHasErrors(['name', 'email', 'password' => 'at least 12'])
         ->assertSessionHasInput('email', 'not-an-email')

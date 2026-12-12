@@ -89,6 +89,7 @@ Replace the encryptor with a Preference to use a different cipher or add logging
 ```php
 use Marko\Core\Attributes\Preference;
 use Marko\Encryption\OpenSsl\OpenSslEncryptor;
+use SensitiveParameter;
 
 #[Preference(replaces: OpenSslEncryptor::class)]
 class LoggingEncryptor extends OpenSslEncryptor

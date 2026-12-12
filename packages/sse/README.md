@@ -20,13 +20,18 @@ use Time\Duration;
 
 $stream = new SseStream(
     dataProvider: function () use (&$lastEventId): array {
-        $messages = $this->messages->findSince($lastEventId);
+        $events = [];
 
-        return array_map(fn ($msg) => new SseEvent(
-            data: ['id' => $msg->id, 'text' => $msg->body],
-            event: 'message',
-            id: $msg->id,
-        ), $messages);
+        foreach ($this->messages->findSince($lastEventId) as $message) {
+            $lastEventId = (string) $message->id;
+            $events[] = new SseEvent(
+                data: ['id' => $message->id, 'text' => $message->body],
+                event: 'message',
+                id: $message->id,
+            );
+        }
+
+        return $events;
     },
     pollInterval: Duration::fromSeconds(1),
     timeout: Duration::fromMinutes(5),

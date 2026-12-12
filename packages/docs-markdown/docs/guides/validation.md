@@ -81,7 +81,7 @@ try {
 |---|---|
 | `required` | Field must be present and not empty |
 | `string` | Must be a string |
-| `int` | Must be an integer |
+| `integer` | Must be an integer |
 | `email` | Must be a valid email address |
 | `min:n` | Minimum length (string) or value (number) |
 | `max:n` | Maximum length (string) or value (number) |

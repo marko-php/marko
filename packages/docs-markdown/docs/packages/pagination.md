@@ -62,7 +62,7 @@ Parse a cursor string from a query parameter:
 ```php
 use Marko\Pagination\Cursor;
 
-$cursor = Cursor::decode($request->getQueryParams()['cursor']);
+$cursor = Cursor::decode($request->query('cursor'));
 $lastId = $cursor->parameter('id');
 ```
 
@@ -100,13 +100,11 @@ public function list(
 
 ## Customization
 
-Replace `OffsetPaginator` or `CursorPaginator` via [Preferences](/docs/packages/core/) to add custom serialization or metadata:
+Extend `OffsetPaginator` or `CursorPaginator` to add custom serialization or metadata, and create your class where you would have created the original. Paginators are built with `new`, not by the container, so a [Preference](/docs/packages/core/) does not replace them.
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Pagination\OffsetPaginator;
 
-#[Preference(replaces: OffsetPaginator::class)]
 class MyPaginator extends OffsetPaginator
 {
     public function toArray(): array

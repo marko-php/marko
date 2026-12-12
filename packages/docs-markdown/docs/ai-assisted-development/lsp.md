@@ -3,7 +3,7 @@ title: LSP Reference
 description: Complete reference for marko/lsp — wired LSP methods, advertised capabilities, per-feature behavior, and editor setup.
 ---
 
-`marko/lsp` is a Language Server Protocol implementation that gives any LSP-capable editor (or AI agent) Marko-specific code intel: completions, go-to-definition, hover, diagnostics, and code lenses for config keys, templates, translations, and plugin/observer attributes.
+`marko/lsp` is a Language Server Protocol implementation that gives any LSP-capable editor (or AI agent) Marko-specific code intel: completions, go-to-definition, hover, diagnostics, and code lenses for config keys, templates, translations, and Marko attributes.
 
 Start it with:
 
@@ -27,9 +27,9 @@ The server speaks JSON-RPC over stdio. For Claude Code, the `marko-lsp` plugin (
 | `textDocument/definition` | Go-to-definition for a quoted string under the cursor |
 | `textDocument/hover` | Hover documentation for a quoted string under the cursor |
 | `textDocument/diagnostic` | Full-document diagnostics for the active file |
-| `textDocument/codeLens` | Code lenses for plugin/observer attributes in a PHP file |
+| `textDocument/codeLens` | Observer and plugin counts above each class in a PHP file |
 
-Anything outside this set is unimplemented and will return a JSON-RPC method-not-found error.
+Anything outside this set is unimplemented and will return a JSON-RPC method-not-found error. The server also pushes diagnostics itself: after every `didOpen` and `didChange` it sends a `textDocument/publishDiagnostics` notification.
 
 ## Advertised capabilities
 
@@ -56,15 +56,15 @@ The server's `initialize` response declares:
 
 ## Features
 
-Five feature classes route the LSP methods. For `definition` and `hover`, the server tries each in order and returns the first non-null result (first-feature-wins). For `completion` and `diagnostic`, all features contribute and results merge.
+Five feature classes route the LSP methods. For `definition` and `hover`, the server tries config keys, templates and translations in that order and returns the first non-null result (first-feature-wins). For `completion` and `diagnostic`, results from several features merge.
 
 ### ConfigKeyFeature
 
-Indexes every `config()` key declared across installed packages (read from the codeindexer's `IndexCache`).
+Covers every config key declared across installed packages and the project-root `config/` directory (read from the codeindexer's `IndexCache`).
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside `config('` or `config("`, suggest known config keys with their type and default |
+| Completion | Inside the quotes of a config getter (`->get('`, `->getString('`, `->getInt('`, `->getBool('`, `->getFloat('`, `->getArray('`), suggest known config keys with their type and default |
 | Definition | Jump to the source location where the config key was declared |
 | Hover | Markdown popup with the key's type, default value, and source location |
 | Diagnostic | Flag references to config keys that don't exist in the index |
@@ -75,10 +75,10 @@ Indexes every template in `resources/views/` across installed packages.
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside `view('` or `view("`, suggest known template names using `module::path/to/template` syntax |
+| Completion | Inside `->render('`, suggest known template names using `module::path/to/template` syntax |
 | Definition | Jump to the resolved template file |
 | Hover | Markdown popup with the resolved file path |
-| Diagnostic | Flag template references that resolve to nothing |
+| Diagnostic | Flag `->render('...')` template names that resolve to nothing |
 
 ### TranslationFeature
 
@@ -86,27 +86,27 @@ Indexes every translation key from `resources/translations/` across installed pa
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside `__('` or `__("`, suggest known translation keys |
+| Completion | Inside the quotes of a translator call (`->get('`, `->choice('`, `->has('`), suggest known translation keys from the `en` locale |
 | Definition | Jump to the translation file containing the key |
-| Hover | Markdown popup with the translated value(s) |
-| Diagnostic | Flag references to translation keys that don't exist |
+| Hover | Markdown popup listing every locale that defines the key, with its file and line |
+| Diagnostic | Flag references to translation keys that don't exist in the `en` locale |
 
 ### AttributeFeature
 
-Targets Marko's PHP attributes (`#[Plugin]`, `#[Before]`, `#[After]`, `#[Observer]`, `#[Preference]`, `#[Command]`).
+Targets a few of Marko's PHP attributes.
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Suggest attribute parameter names (e.g. `target:`, `event:`, `sortOrder:`) inside an attribute argument list |
-| Diagnostic | Flag malformed attribute usage (missing required parameters, wrong target, etc.) |
+| Completion | Suggest already observed event classes inside `#[Observer(event: ...)]` and already targeted classes inside `#[Plugin(target: ...)]` |
+| Diagnostic | Flag a `#[Command(name: ...)]` that is not in lowercase `group:command` format |
 
 ### CodeLensFeature
 
-Adds inline actions above plugin and observer classes.
+Adds two counts above every class declaration.
 
 | LSP feature | Behavior |
 |---|---|
-| Code lens | Show "→ N targets" above `#[Plugin]` classes; show "← Observed by N" above `#[Observer]` classes — clicking jumps to the related code |
+| Code lens | Show "N observers listen" (observers of this class as an event) and "N plugins intercept" (plugins targeting this class). The lenses carry the commands `marko.showObservers` and `marko.showPlugins` with the class name; clicking one does something only if your editor defines those commands |
 
 ## How the LSP reads the index
 
@@ -114,7 +114,7 @@ Every feature reads from the `IndexCache` provided by `marko/codeindexer`. The c
 
 ## Editor setup
 
-`marko/devai` writes the registration file appropriate for each agent that supports LSP. For other editors, point your LSP client at `marko lsp:serve` over stdio.
+`marko/devai` sets up the language server for Claude Code through the `marko-lsp` plugin; it does not register it with the other agents. For any other editor, point your LSP client at `marko lsp:serve` over stdio.
 
 **Neovim (with `nvim-lspconfig`)**:
 
@@ -129,19 +129,19 @@ require('lspconfig.configs').marko_lsp = {
 require('lspconfig').marko_lsp.setup{}
 ```
 
-**VS Code**: any generic LSP client extension pointed at `marko lsp:serve`. The `vscode-marko` extension (if installed) handles this automatically.
+**VS Code**: any generic LSP client extension pointed at `marko lsp:serve`.
 
 ## Verification
 
-After starting the server, send an `initialize` request over stdio to confirm capabilities:
+Send an `initialize` request over stdio to confirm capabilities. LSP messages need a `Content-Length` header with the length of the JSON body:
 
 ```bash
-echo '{"jsonrpc":"2.0","method":"initialize","params":{},"id":1}' | marko lsp:serve
+printf 'Content-Length: 58\r\n\r\n{"jsonrpc":"2.0","method":"initialize","params":{},"id":1}' | marko lsp:serve
 ```
 
 You should see a JSON response with the capabilities object listed above.
 
 ## Package READMEs
 
-- [`marko/lsp`](https://github.com/markshust/marko/tree/develop/packages/lsp)
-- [`marko/codeindexer`](https://github.com/markshust/marko/tree/develop/packages/codeindexer) — provides the index every LSP feature reads from
+- [`marko/lsp`](https://github.com/marko-php/marko/tree/develop/packages/lsp)
+- [`marko/codeindexer`](https://github.com/marko-php/marko/tree/develop/packages/codeindexer) — provides the index every LSP feature reads from

@@ -11,7 +11,7 @@ Cache-backed rate limiter with route middleware --- set limits per route with `#
 composer require marko/ratelimiter
 ```
 
-Requires [`marko/cache`](/docs/packages/cache/) for the storage backend and [`marko/routing`](/docs/packages/routing/) for the middleware.
+Requires [`marko/cache`](/docs/packages/cache/) and one of its drivers, such as [`marko/cache-file`](/docs/packages/cache-file/) or [`marko/cache-redis`](/docs/packages/cache-redis/), for the storage backend and [`marko/routing`](/docs/packages/routing/) for the middleware.
 
 ## Configuration
 
@@ -105,18 +105,25 @@ Behind a cloud load balancer whose addresses change, trust its subnet with a CID
 'trusted_proxies' => ['10.0.0.0/8', 'fd00::/8'],
 ```
 
-To limit by user instead of IP, bind your own resolver in your module's `module.php`:
+To limit routes by user instead of IP, pass your own resolver to the middleware in your module's `module.php`:
 
 ```php title="app/myapp/module.php"
 use App\MyApp\RateLimit\UserKeyResolver;
+use Marko\Core\Container\ContainerInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
+use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 
 return [
-    'bindings' => [
-        RateLimitKeyResolverInterface::class => UserKeyResolver::class,
+    'arguments' => [
+        RateLimitMiddleware::class => [
+            'rateLimitKeyResolver' => fn (ContainerInterface $container): RateLimitKeyResolverInterface => $container
+                ->get(UserKeyResolver::class),
+        ],
     ],
 ];
 ```
+
+Don't bind a resolver that injects `AuthManager` to `RateLimitKeyResolverInterface` itself. `AuthManager`'s login throttle uses that binding, so building either one throws a `CircularDependencyException`, and login throttling should keep counting by client IP.
 
 ```php title="app/myapp/src/RateLimit/UserKeyResolver.php"
 use Marko\Authentication\AuthManager;
@@ -260,7 +267,7 @@ readonly class SlidingWindowRateLimiter extends RateLimiter
 }
 ```
 
-To change who a request is limited as, bind `RateLimitKeyResolverInterface` (see [Client Identity](#client-identity)).
+To change who a request is limited as, supply your own `RateLimitKeyResolverInterface` (see [Client Identity](#client-identity)).
 
 ## API Reference
 

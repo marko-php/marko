@@ -19,6 +19,7 @@ Build a real-time chat application where messages are delivered instantly to all
 - Composer 2.x
 - Redis server running locally
 - PostgreSQL (or MySQL)
+- The `marko` command (see [Install the CLI](/docs/getting-started/installation/#install-the-cli))
 
 ## Step 1: Create the Project
 
@@ -28,9 +29,53 @@ cd my-chat
 composer require marko/core marko/routing marko/config marko/env \
     marko/database marko/database-pgsql \
     marko/authentication marko/session marko/session-database \
+    marko/cache-file \
     marko/pubsub marko/pubsub-redis marko/sse \
     marko/view marko/view-latte marko/devserver
+cp .env.example .env
 ```
+
+`marko/cache-file` is here because logins are throttled, and the throttle counts failed attempts in the cache. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
+
+The cache signs its files with your application's encryption key. Generate one:
+
+```bash
+php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+```
+
+Create an empty `my_chat` database on your server, then add the key and the connection settings to the end of your `.env`:
+
+```bash title=".env"
+ENCRYPTION_KEY=paste-the-generated-key-here
+DB_HOST=localhost
+DB_PORT=5432
+DB_DATABASE=my_chat
+DB_USERNAME=marko
+DB_PASSWORD=secret
+```
+
+Keep the `APP_ENV=local` line that came from `.env.example`: `marko db:migrate` only generates migrations in a development environment.
+
+Marko reads the connection from `config/database.php`:
+
+```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
+return [
+    'driver' => 'pgsql',
+    'host' => Env::string('DB_HOST', 'localhost'),
+    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'database' => Env::string('DB_DATABASE', 'my_chat'),
+    'username' => Env::string('DB_USERNAME', 'marko'),
+    'password' => Env::string('DB_PASSWORD', ''),
+];
+```
+
+For MySQL, set `driver` to `mysql` and `DB_PORT` to `3306`.
 
 ## Step 2: Configure Redis PubSub
 
@@ -48,6 +93,25 @@ return [
 The prefix ensures all chat channels are namespaced under `chat:` in Redis, keeping them separate from other PubSub traffic in your application.
 
 ## Step 3: Define the Message Entity
+
+The chat lives in its own module, `app/chat`. Marko only discovers a module whose `composer.json` sets `extra.marko.module` to `true`:
+
+```json title="app/chat/composer.json"
+{
+    "name": "app/chat",
+    "type": "marko-module",
+    "autoload": {
+        "psr-4": {
+            "App\\Chat\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
 
 Marko uses entity-driven schemas --- define your table structure as a PHP class with attributes, then run `marko db:migrate` to auto-generate and apply the migration.
 
@@ -131,11 +195,14 @@ class MessageRepository extends Repository
         string $room,
         int $limit = 50,
     ): array {
-        return $this->query()
+        $latestFirst = $this->query()
             ->where('room', '=', $room)
             ->orderBy('id', SortDirection::Descending)
             ->limit($limit)
-            ->getEntities();
+            ->getEntities()
+            ->toArray();
+
+        return array_reverse($latestFirst);
     }
 
     /**
@@ -149,10 +216,13 @@ class MessageRepository extends Repository
             ->where('room', '=', $room)
             ->where('id', '>', $lastId)
             ->orderBy('id', SortDirection::Ascending)
-            ->getEntities();
+            ->getEntities()
+            ->toArray();
     }
 }
 ```
+
+`forRoom` selects the newest messages, then reverses them so the page lists them oldest first.
 
 The `sinceId` method is key for reconnection --- it fetches only messages the client missed while disconnected.
 
@@ -244,13 +314,10 @@ declare(strict_types=1);
 
 namespace App\Chat\Controller;
 
-use App\Chat\Repository\MessageRepository;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
-use Marko\Routing\Http\Request;
-use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
 use Time\Duration;
@@ -260,20 +327,11 @@ readonly class StreamController
 {
     public function __construct(
         private SubscriberInterface $subscriber,
-        private MessageRepository $messageRepository,
     ) {}
 
     #[Get('/chat/{room}/stream')]
-    public function stream(
-        string $room,
-        Request $request,
-    ): StreamingResponse {
-        $lastEventId = $request->header('Last-Event-ID');
-
-        if ($lastEventId !== null) {
-            $this->replayMissed($room, (int) $lastEventId);
-        }
-
+    public function stream(string $room): StreamingResponse
+    {
         $subscription = $this->subscriber->subscribe("room.$room");
 
         $stream = new SseStream(
@@ -283,31 +341,13 @@ readonly class StreamController
 
         return new StreamingResponse(stream: $stream);
     }
-
-    private function replayMissed(
-        string $room,
-        int $lastId,
-    ): void {
-        $missed = $this->messageRepository->sinceId($room, $lastId);
-
-        foreach ($missed as $message) {
-            $event = new SseEvent(
-                data: $message,
-                event: "room.$room",
-                id: (string) $message->id,
-            );
-            echo $event->format();
-            flush();
-        }
-    }
 }
 ```
 
 Key design decisions:
 
-- **`subscription` not `dataProvider`** --- The `SseStream` accepts either a `subscription` (for real-time PubSub delivery) or a `dataProvider` closure (for polling). PubSub is the right choice for chat because messages arrive with zero latency. The `dataProvider` approach adds a `pollInterval` delay between checks.
-- **`timeout: Duration::fromMinutes(5)`** --- The stream closes after 5 minutes. The client's `EventSource` will automatically reconnect, sending `Last-Event-ID` so no messages are lost.
-- **Replay on reconnect** --- Before subscribing to the live stream, `replayMissed` sends any messages the client missed during the disconnection gap.
+- **`subscription` not `dataProvider`** --- The `SseStream` accepts either a `subscription` (for real-time PubSub delivery) or a `dataProvider` closure (for polling). PubSub is the right choice for chat because messages arrive with zero latency. A `dataProvider` that queries the database adds a `pollInterval` delay between checks. Step 8 does use a `dataProvider`, but one that reads the PubSub channel, so nothing polls.
+- **`timeout: Duration::fromMinutes(5)`** --- The stream closes after 5 minutes. The client's `EventSource` will automatically reconnect. Messages sent while it is disconnected are missed for now; Step 8 recovers them.
 
 ## Step 7: Add the Chat View
 
@@ -342,14 +382,14 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
     </form>
 
     <script>
-        const room = {$room|json};
+        const room = {$room};
         const messagesDiv = document.getElementById('messages');
         const statusDiv = document.getElementById('status');
 
         // --- SSE connection ---
-        const source = new EventSource(`/chat/${room}/stream`);
+        const source = new EventSource('/chat/' + room + '/stream');
 
-        source.addEventListener(`room.${room}`, (event) => {
+        source.addEventListener('room.' + room, (event) => {
             const message = JSON.parse(event.data);
             appendMessage(message.username, message.body);
         });
@@ -369,7 +409,7 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
             const body = input.value.trim();
             if (!body) return;
 
-            await fetch(`/chat/${room}/messages`, {
+            await fetch('/chat/' + room + '/messages', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ body }),
@@ -381,7 +421,10 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
         function appendMessage(username, body) {
             const div = document.createElement('div');
             div.className = 'message';
-            div.innerHTML = `<span class="username">${username}:</span> ${body}`;
+            const name = document.createElement('span');
+            name.className = 'username';
+            name.textContent = username + ':';
+            div.append(name, ' ' + body);
             messagesDiv.appendChild(div);
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
         }
@@ -390,17 +433,17 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
 </html>
 ```
 
-The template receives `$room` and `$messages` from the controller. Existing messages are rendered server-side in the `{foreach}` loop, while new messages arrive in real-time via the SSE connection below.
+The template receives `$room` and `$messages` from the controller. Existing messages are rendered server-side in the `{foreach}` loop, while new messages arrive in real-time via the SSE connection below. Inside `<script>`, Latte writes `{$room}` as a quoted, escaped JavaScript string. It also reads `{` followed by a letter as a Latte tag, so the script joins strings with `+` instead of using `${...}` template literals. `appendMessage` sets text instead of HTML, so a message can't inject markup into other users' pages.
 
-The `EventSource` API handles reconnection automatically. When the SSE stream closes (after the 300-second timeout or a network interruption), the browser reconnects and sends the last received event ID via the `Last-Event-ID` header. The server uses this to replay any missed messages before resuming the live stream.
+The `EventSource` API handles reconnection automatically. When the SSE stream closes, for example after a network interruption, the browser reconnects and sends the last received event ID via the `Last-Event-ID` header. Step 8 uses this to replay any missed messages before resuming the live stream.
 
 Note that `source.addEventListener` uses the event name `room.general` --- this matches the `channel` field on the `Message`, which `SseStream` sets as the SSE `event` type via `SseEvent`.
 
 ## Step 8: Add Event IDs for Reliable Delivery
 
-The streaming endpoint in Step 6 delivers raw PubSub messages. To support `Last-Event-ID` recovery, the published payload must include the database ID. The `send` method in Step 5 already includes `'id' => $id` in the JSON payload.
+The streaming endpoint in Step 6 delivers raw PubSub messages. To support `Last-Event-ID` recovery, the published payload must include the database ID. The `send` method in Step 5 already includes `'id' => $message->id` in the JSON payload.
 
-To surface this as an SSE event ID, create a custom stream that extracts the `id` from each message payload. Wrap the subscription in a controller that decodes the payload and emits proper `SseEvent` objects:
+In `subscription` mode, `SseStream` sends each payload without an event ID. To add one, replace the controller with a version that passes a `dataProvider` generator. It reads the subscription itself, decodes each payload and emits `SseEvent` objects with an `id`:
 
 ```php title="app/chat/src/Controller/StreamController.php"
 <?php
@@ -410,6 +453,8 @@ declare(strict_types=1);
 namespace App\Chat\Controller;
 
 use App\Chat\Repository\MessageRepository;
+use Generator;
+use JsonException;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\PubSub\SubscriberInterface;
 use Marko\Routing\Attributes\Get;
@@ -418,7 +463,6 @@ use Marko\Routing\Http\Request;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
-use Time\Duration;
 
 #[Middleware(AuthMiddleware::class)]
 readonly class StreamController
@@ -433,47 +477,364 @@ readonly class StreamController
         string $room,
         Request $request,
     ): StreamingResponse {
-        $lastEventId = $request->header('Last-Event-ID');
-
-        if ($lastEventId !== null) {
-            $this->replayMissed($room, (int) $lastEventId);
-        }
-
-        $subscription = $this->subscriber->subscribe("room.$room");
+        // 0 on a first visit: the page already rendered the history
+        $lastId = (int) $request->header('Last-Event-ID');
 
         $stream = new SseStream(
-            subscription: $subscription,
-            timeout: Duration::fromMinutes(5),
+            dataProvider: function () use ($room, &$lastId): Generator {
+                yield from $this->events($room, $lastId);
+            },
         );
 
         return new StreamingResponse(stream: $stream);
     }
 
     /**
+     * @return Generator<int, SseEvent>
      * @throws JsonException
      */
-    private function replayMissed(
+    private function events(
         string $room,
-        int $lastId,
-    ): void {
-        $missed = $this->messageRepository->sinceId($room, $lastId);
+        int &$lastId,
+    ): Generator {
+        // Subscribe before replaying, so a message sent in between is not lost
+        $subscription = $this->subscriber->subscribe("room.$room");
 
-        foreach ($missed as $message) {
-            $event = new SseEvent(
-                data: json_encode($message, JSON_THROW_ON_ERROR),
-                event: "room.$room",
-                id: (string) $message->id,
-            );
-            echo $event->format();
-            flush();
+        try {
+            $missed = $lastId > 0
+                ? $this->messageRepository->sinceId($room, $lastId)
+                : [];
+
+            foreach ($missed as $message) {
+                $lastId = (int) $message->id;
+
+                yield new SseEvent(
+                    data: json_encode($message, JSON_THROW_ON_ERROR),
+                    event: "room.$room",
+                    id: $lastId,
+                );
+            }
+
+            foreach ($subscription as $message) {
+                $payload = json_decode($message->payload, true, flags: JSON_THROW_ON_ERROR);
+
+                // Already sent by the replay above
+                if ($payload['id'] <= $lastId) {
+                    continue;
+                }
+
+                $lastId = $payload['id'];
+
+                yield new SseEvent(
+                    data: $message->payload,
+                    event: $message->channel,
+                    id: $lastId,
+                );
+            }
+        } finally {
+            $subscription->cancel();
         }
     }
 }
 ```
 
-The replay loop creates `SseEvent` objects with explicit `id` values. When the browser reconnects, `EventSource` sends the last `id` it received, and `replayMissed` fills the gap.
+Every event now carries an explicit `id`. When the browser reconnects, `EventSource` sends the last `id` it received, and the replay loop fills the gap before the live messages continue. The events still arrive instantly, because the generator waits on the PubSub channel instead of polling. `SseStream` only checks its `timeout` between `dataProvider` calls, and this one keeps running, so the stream has no five-minute limit: it stays open until the connection or the server ends it.
 
-## Step 9: Start the Server and Test
+## Step 9: Add Users and a Login Page
+
+`AuthMiddleware` sends browsers that are not logged in to `/login`, and the session guard loads users through your application's `UserProviderInterface`. Add both.
+
+The user entity uses the username as its identifier, so `$this->authManager->id()` in `ChatController` is the name shown next to each message. The chat has no "remember me" option, so those methods have nothing to store:
+
+```php title="app/chat/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Entity;
+
+use DateTimeImmutable;
+use Marko\Authentication\AuthenticatableInterface;
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
+#[Table('users')]
+class User extends Entity implements AuthenticatableInterface
+{
+    #[Column(primaryKey: true, length: 100)]
+    public string $username;
+
+    #[Column]
+    public string $password;
+
+    public function getAuthIdentifier(): int|string
+    {
+        return $this->username;
+    }
+
+    public function getAuthIdentifierName(): string
+    {
+        return 'username';
+    }
+
+    public function getAuthPassword(): string
+    {
+        return $this->password;
+    }
+
+    public function getRememberToken(): ?string
+    {
+        return null;
+    }
+
+    public function setRememberToken(?string $token): void {}
+
+    public function getRememberTokenExpiresAt(): ?DateTimeImmutable
+    {
+        return null;
+    }
+
+    public function setRememberTokenExpiresAt(?DateTimeImmutable $expiresAt): void {}
+
+    public function getRememberTokenName(): string
+    {
+        return '';
+    }
+}
+```
+
+```php title="app/chat/src/Repository/UserRepository.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Repository;
+
+use App\Chat\Entity\User;
+use Marko\Database\Repository\Repository;
+
+class UserRepository extends Repository
+{
+    protected const string ENTITY_CLASS = User::class;
+}
+```
+
+```php title="app/chat/src/Auth/UserProvider.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Auth;
+
+use App\Chat\Entity\User;
+use App\Chat\Repository\UserRepository;
+use DateTimeImmutable;
+use Marko\Authentication\AuthenticatableInterface;
+use Marko\Authentication\Contracts\PasswordHasherInterface;
+use Marko\Authentication\Contracts\UserProviderInterface;
+use SensitiveParameter;
+
+readonly class UserProvider implements UserProviderInterface
+{
+    public function __construct(
+        private UserRepository $userRepository,
+        private PasswordHasherInterface $passwordHasher,
+    ) {}
+
+    public function retrieveById(int|string $identifier): ?AuthenticatableInterface
+    {
+        /** @var User|null */
+        return $this->userRepository->find($identifier);
+    }
+
+    public function retrieveByCredentials(
+        #[SensitiveParameter] array $credentials,
+    ): ?AuthenticatableInterface {
+        return $this->retrieveById((string) $credentials['username']);
+    }
+
+    public function validateCredentials(
+        AuthenticatableInterface $user,
+        #[SensitiveParameter] array $credentials,
+    ): bool {
+        return $this->passwordHasher->verify(
+            (string) $credentials['password'],
+            $user->getAuthPassword(),
+        );
+    }
+
+    public function rehashPasswordIfNeeded(
+        AuthenticatableInterface $user,
+        #[SensitiveParameter] array $credentials,
+    ): void {
+        if (
+            !$user instanceof User
+            || !$this->passwordHasher->needsRehash($user->password)
+        ) {
+            return;
+        }
+
+        $user->password = $this->passwordHasher->hash((string) $credentials['password']);
+        $this->userRepository->save($user);
+    }
+
+    public function retrieveByRememberToken(
+        int|string $identifier,
+        string $token,
+    ): ?AuthenticatableInterface {
+        return null;
+    }
+
+    public function updateRememberToken(
+        AuthenticatableInterface $user,
+        ?string $token,
+        ?DateTimeImmutable $expiresAt,
+    ): void {}
+}
+```
+
+```php title="app/chat/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Chat\Auth\UserProvider;
+use Marko\Authentication\Contracts\UserProviderInterface;
+
+return [
+    'bindings' => [
+        UserProviderInterface::class => UserProvider::class,
+    ],
+];
+```
+
+The login page posts a username and password to the same URL:
+
+```php title="app/chat/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Controller;
+
+use Marko\Authentication\AuthManager;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\View\ViewInterface;
+
+readonly class LoginController
+{
+    public function __construct(
+        private AuthManager $authManager,
+        private ViewInterface $view,
+    ) {}
+
+    #[Get('/login')]
+    public function show(): Response
+    {
+        return $this->view->render('chat::auth/login', ['error' => null]);
+    }
+
+    #[Post('/login')]
+    public function login(Request $request): Response
+    {
+        $loggedIn = $this->authManager->attempt([
+            'username' => $request->post('username'),
+            'password' => $request->post('password'),
+        ]);
+
+        if ($loggedIn) {
+            return Response::redirect('/chat/general');
+        }
+
+        return $this->view->render('chat::auth/login', ['error' => 'Invalid username or password.']);
+    }
+}
+```
+
+```latte title="app/chat/resources/views/auth/login.latte"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Log in</title>
+</head>
+<body>
+    <h1>Log in</h1>
+    <p n:if="$error">{$error}</p>
+    <form method="post" action="/login">
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Log in</button>
+    </form>
+</body>
+</html>
+```
+
+Finally, add a command that creates a user:
+
+```php title="app/chat/src/Command/CreateUserCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Command;
+
+use App\Chat\Entity\User;
+use App\Chat\Repository\UserRepository;
+use Marko\Authentication\Contracts\PasswordHasherInterface;
+use Marko\Core\Attributes\Command;
+use Marko\Core\Command\CommandInterface;
+use Marko\Core\Command\Input;
+use Marko\Core\Command\Output;
+
+#[Command(name: 'chat:user', description: 'Create a chat user')]
+readonly class CreateUserCommand implements CommandInterface
+{
+    public function __construct(
+        private UserRepository $userRepository,
+        private PasswordHasherInterface $passwordHasher,
+    ) {}
+
+    public function execute(
+        Input $input,
+        Output $output,
+    ): int {
+        $username = $input->getArgument(0);
+        $password = $input->getArgument(1);
+
+        if (
+            $username === null
+            || $password === null
+        ) {
+            $output->writeLine('Usage: marko chat:user <username> <password>');
+
+            return 1;
+        }
+
+        $user = new User();
+        $user->username = $username;
+        $user->password = $this->passwordHasher->hash($password);
+        $this->userRepository->save($user);
+
+        $output->writeLine("Created $username.");
+
+        return 0;
+    }
+}
+```
+
+Create the `users` table and a user to log in with:
+
+```bash
+marko db:migrate
+marko chat:user ada secret
+```
+
+## Step 10: Start the Server and Test
 
 ```bash
 marko up
@@ -481,14 +842,17 @@ marko up
 
 `marko up` (alias for `dev:up`) starts the full development environment automatically --- PHP server, Docker if detected, pub/sub listener if pubsub packages are installed, and frontend build tools if detected. For SSE applications this is important: `marko up` starts PHP with `PHP_CLI_SERVER_WORKERS=4` by default, so the SSE connection does not block all other requests on the single-threaded PHP built-in server.
 
-In separate terminals, test the flow:
+Open `http://localhost:8000/chat/general` in a browser, log in as `ada`, and send a message. You can also test the flow with cURL. Log in first, so both requests carry a session cookie, then use separate terminals:
 
 ```bash
+# Log in and save the session cookie
+curl -c cookies.txt -d "username=ada&password=secret" http://localhost:8000/login
+
 # Open the SSE stream (keep running)
-curl -N http://localhost:8000/chat/general/stream
+curl -N -b cookies.txt http://localhost:8000/chat/general/stream
 
 # Send a message from another terminal
-curl -X POST http://localhost:8000/chat/general/messages \
+curl -X POST -b cookies.txt http://localhost:8000/chat/general/messages \
     -H "Content-Type: application/json" \
     -d '{"body": "Hello from Marko!"}'
 ```
@@ -498,7 +862,7 @@ The message should appear instantly in the SSE stream terminal --- no polling, n
 ## What You've Learned
 
 - Setting up Redis PubSub with [`marko/pubsub`](/docs/packages/pubsub/) and [`marko/pubsub-redis`](/docs/packages/pubsub-redis/)
-- Creating an SSE stream with [`SseStream`](/docs/packages/sse/) using a PubSub `subscription` for real-time delivery
+- Creating an SSE stream with [`SseStream`](/docs/packages/sse/) fed by a PubSub subscription for real-time delivery, with event IDs
 - Publishing messages through [`PublisherInterface`](/docs/packages/pubsub/) and receiving them via [`SubscriberInterface`](/docs/packages/pubsub/)
 - Handling reconnection with `Last-Event-ID` and replaying missed messages from the database
 - Protecting endpoints with [`AuthMiddleware`](/docs/packages/authentication/) at the class level

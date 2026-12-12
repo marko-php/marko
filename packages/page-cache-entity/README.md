@@ -5,8 +5,10 @@ Bridge package that auto-purges page-cache tags when entities implementing `Iden
 ## Installation
 
 ```bash
-composer require marko/page-cache-entity
+composer require marko/page-cache-entity marko/page-cache-file
 ```
+
+It needs a page-cache driver (`marko/page-cache-file`) and a database driver, such as `marko/database-pgsql`.
 
 ## Quick Example
 

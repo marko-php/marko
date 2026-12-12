@@ -3,12 +3,35 @@ title: Mail
 description: Send emails with pluggable transports — SMTP, log, or custom.
 ---
 
-Marko's mail system provides a clean interface for sending emails with pluggable transports. Code against `MailerInterface` and swap between SMTP, log, or custom transports by changing a single binding.
+Marko's mail system provides a clean interface for sending emails with pluggable transports. Code against `MailerInterface` and swap between SMTP, log, or custom transports by changing the installed driver package.
 
 ## Setup
 
 ```bash
 composer require marko/mail marko/mail-smtp
+```
+
+Set your SMTP server and the default "from" address in `config/mail.php`. Keys you leave out keep the package defaults:
+
+```php title="config/mail.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
+return [
+    'from' => [
+        'address' => 'hello@example.com',
+        'name' => 'My App',
+    ],
+    'smtp' => [
+        'host' => Env::string('MAIL_HOST', 'localhost'),
+        'port' => Env::int('MAIL_PORT', 587),
+        'username' => Env::nullableString('MAIL_USERNAME'),
+        'password' => Env::nullableString('MAIL_PASSWORD'),
+    ],
+];
 ```
 
 ## Sending Mail
@@ -52,16 +75,14 @@ readonly class NotificationService
 
 ## Switching Transports
 
-```php title="module.php"
-use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Log\LogMailer;
+Each driver package binds `MailerInterface` in its own `module.php`, so switching transports is a Composer swap:
 
-return [
-    'bindings' => [
-        MailerInterface::class => LogMailer::class,
-    ],
-];
+```bash
+composer remove marko/mail-smtp
+composer require marko/mail-log
 ```
+
+`marko/mail-log` refuses to boot in production unless `mail-log.allow_production` is `true`.
 
 ## Next Steps
 

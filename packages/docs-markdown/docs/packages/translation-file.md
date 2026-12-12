@@ -96,10 +96,10 @@ readonly class PostController
 use Marko\Translation\File\Loader\FileTranslationLoader;
 use Marko\Translation\Contracts\TranslationLoaderInterface;
 
-readonly class FileTranslationLoader implements TranslationLoaderInterface
+class FileTranslationLoader implements TranslationLoaderInterface
 {
     public function __construct(
-        private string $basePath,
+        private readonly string $basePath,
     ) {}
 
     public function load(

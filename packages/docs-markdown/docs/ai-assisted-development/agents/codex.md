@@ -8,8 +8,8 @@ description: Set up Marko's AI tooling with OpenAI Codex CLI — AGENTS.md guide
 ## Prerequisites
 
 - Codex CLI installed: `npm install -g @openai/codex`
-- Authenticated: `codex auth login`
-- `marko/devai` installed (see [Installation](../installation/))
+- Authenticated: `codex login`
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -24,11 +24,10 @@ MCP registration is performed via the Codex CLI (`codex mcp add`) rather than by
 
 ### AGENTS.md
 
-The root `AGENTS.md` receives Marko project guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so anything you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone (see [Editing generated files](../#editing-generated-files)). It contains:
+The root `AGENTS.md` receives Marko project guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so anything you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone (see [Editing generated files](/docs/ai-assisted-development/#editing-generated-files)). It contains:
 
-- Marko module conventions and project structure overview
-- Available MCP tools and their descriptions
-- Project-specific guidelines from every installed package's `resources/ai/guidelines.md`
+- Marko's core coding conventions, with a pointer to the `search_docs` MCP tool
+- Package guidelines from every installed Marko module's `resources/ai/guidelines.md`
 
 ### MCP registration
 
@@ -42,16 +41,16 @@ Marko skill bundles are written to `.agents/skills/` so Codex can reference them
 
 1. Open a terminal in your project root.
 2. Run `codex "What Marko MCP tools are available?"` — Codex should list the registered tools from `marko/mcp`.
-3. Run `codex "Search docs for routing"` — the `search_docs` tool should return Marko documentation results.
+3. Run `codex "Search docs for routing"` — the `search_docs` tool should return Marko documentation results if a docs driver is installed.
 4. Verify `AGENTS.md` exists in the project root and `.agents/skills/` contains skill files.
 
 ## Agent-specific tips
 
-- **Full-auto mode**: Codex works well in `--full-auto` mode for routine Marko tasks like generating module boilerplate. The `validate_module` MCP tool helps it self-check generated code.
-- **Skills as tasks**: Marko skills in `resources/ai/skills/` map naturally to Codex task descriptions. Reference a skill by name in your prompt to load its context.
+- **Fewer approvals**: `codex --approve-for-me` routes approval requests through automatic review in the workspace-write sandbox, which suits routine Marko tasks like generating module boilerplate. The `validate_module` MCP tool helps it self-check generated code.
+- **Skills as tasks**: Marko skills in `.agents/skills/` map naturally to Codex task descriptions. Reference a skill by name in your prompt to load its context.
 - **Sandboxing**: When running with network sandboxing, ensure `marko mcp:serve` is allowed through since it communicates over stdio.
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)

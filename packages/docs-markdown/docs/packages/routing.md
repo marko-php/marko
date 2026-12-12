@@ -86,6 +86,9 @@ Controller method arguments are bound from the route path, a `Request` type hint
 ```php
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 
 #[Get('/shows/{id}/export')]
 public function export(
@@ -168,8 +171,11 @@ A rejected value is treated like a failed constraint: the router tries the next 
 These checks keep values from climbing out of a directory, but they don't make a value a safe filename on their own. When a parameter becomes part of a filesystem path, join it with `SafePath::join()`, which normalises the path and refuses anything that escapes the base directory:
 
 ```php title="AssetController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\File\LocalFileSource;
 use Marko\Routing\Http\FileResponse;
+use Marko\Routing\Http\Request;
 use Marko\Routing\SafePath;
 
 #[Get('/assets/{path*}')]
@@ -215,6 +221,8 @@ public function show(int $id): Response { /* ... */ }
 Inject `UrlGeneratorInterface` to build URLs. There is no global `route()` helper:
 
 ```php title="ShowController.php"
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 use Marko\Routing\UrlGeneratorInterface;
 
 class ShowController
@@ -293,6 +301,9 @@ class NewsletterMailer
 Protect the route with `ValidSignatureMiddleware`:
 
 ```php title="NewsletterController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\ValidSignatureMiddleware;
 
 #[Get('/newsletter/{id:\d+}/unsubscribe', name: 'newsletter.unsubscribe')]
@@ -330,7 +341,9 @@ URL_SIGNING_PREVIOUS_KEYS=old-key...
 `#[RoutePrefix]` on a controller prefixes every route the class declares. The optional `namePrefix` is prepended to each route name:
 
 ```php title="app/api/src/Controller/ShowController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
 
 #[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]
 class ShowController
@@ -398,7 +411,9 @@ Because session and auth middleware do not run, a custom error page (an `Excepti
 ### Adding Middleware
 
 ```php title="AdminController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class AdminController
 {
@@ -440,7 +455,9 @@ class AuthMiddleware implements MiddlewareInterface
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
 
 ```php title="app/api/src/Controller/WebhookController.php"
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 use Marko\Session\Middleware\SessionMiddleware;
 
 #[WithoutMiddleware(SessionMiddleware::class)]
@@ -747,7 +764,12 @@ In production, let the web server send the bytes. Set `routing.file_offload` and
 ```
 
 ```php
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\File\LocalFileSource;
+use Marko\Routing\Http\FileResponse;
 use Marko\Routing\Http\FileResponseFactory;
+use Marko\Routing\Http\Request;
+use Marko\Routing\SafePath;
 
 public function __construct(
     private FileResponseFactory $fileResponseFactory,
@@ -772,6 +794,7 @@ With offload on, a `LocalFileSource` response carries `Content-Type`, `Last-Modi
 `StreamedResponse` takes a callback that receives the `OutputStreamer` and writes chunks as it produces them:
 
 ```php
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\OutputStreamer;
 use Marko\Routing\Http\StreamedResponse;
 
@@ -806,6 +829,7 @@ Use [Preferences](/docs/packages/core/) to replace a vendor's controller:
 ```php title="MyPostController.php"
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
 use Vendor\Blog\PostController;
 
 #[Preference(replaces: PostController::class)]
@@ -832,8 +856,10 @@ An `#[InheritRoute]` override keeps the parent's path and name, and also picks u
 To drop inherited middleware on purpose, exclude it on the override:
 
 ```php title="MyAdminController.php"
+use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 
 #[Preference(replaces: AdminController::class)]
 class MyAdminController extends AdminController
@@ -861,7 +887,9 @@ Upgrade note: a subclass that previously dropped a parent's `#[Can]`, `#[RateLim
 Explicitly remove an inherited route:
 
 ```php title="MyPostController.php"
+use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\DisableRoute;
+use Marko\Routing\Http\Response;
 
 #[Preference(replaces: PostController::class)]
 class MyPostController extends PostController
@@ -880,14 +908,9 @@ class MyPostController extends PostController
 If two modules define the same route, Marko throws `RouteConflictException` at boot:
 
 ```
-Route conflict detected for GET /products
-
-Defined in:
-  - Vendor\Catalog\ProductController::index()
-  - App\Store\ProductController::list()
-
-Resolution: Use #[Preference] to extend one controller,
-or use #[DisableRoute] to remove one route.
+Duplicate route defined for GET /products
+Existing: Vendor\Catalog\ProductController::index(), New: App\Store\ProductController::list()
+Use #[Preference] to replace the existing controller, or change the route path to avoid conflicts.
 ```
 
 Two routes with the same name fail the same way. The error lists both `Controller::action()` locations.
@@ -897,7 +920,9 @@ Two routes with the same name fail the same way. The error lists both `Controlle
 Throw `HttpException` from a controller or middleware to respond with an error status. There is no global `abort()` helper --- throw the exception explicitly:
 
 ```php title="app/blog/src/Controller/PostController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Exceptions\HttpException;
+use Marko\Routing\Http\Response;
 
 #[Get('/posts/{id}')]
 public function show(int $id): Response
@@ -1083,6 +1108,7 @@ marko route:list --method=GET --path=blog
 #[Head(path: '/path')]
 #[Options(path: '/path')]
 #[DisableRoute]
+#[InheritRoute]                                     // override keeps the parent's route; an override with no route attribute, #[InheritRoute] or #[DisableRoute] throws at boot
 #[Middleware(MiddlewareClass::class)]               // class or method; class-string or array
 #[WithoutMiddleware(MiddlewareClass::class)]        // class or method; class-string or array
 #[RoutePrefix(prefix: '/api', namePrefix: 'api.')] // class only
@@ -1269,7 +1295,9 @@ RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0
 RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
 public function exceedsLimit(): bool;            // checks the declared length without reading
-``` `fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
+```
+
+`Request::fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
 
 ### UploadedFile
 

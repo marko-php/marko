@@ -13,13 +13,13 @@ Implements `QueueInterface` from [`marko/queue`](/docs/packages/queue/) and requ
 composer require marko/queue-database
 ```
 
-Requires [`marko/database`](/docs/packages/database/) for the database connection. Also requires a non-empty `encryption.key` (via [`marko/encryption`](/docs/packages/encryption/)) because job payloads are HMAC-signed --- see [`marko/queue`](/docs/packages/queue/) for details.
+Requires [`marko/database`](/docs/packages/database/) for the database connection, so install a database driver too, such as [`marko/database-pgsql`](/docs/packages/database-pgsql/) or [`marko/database-mysql`](/docs/packages/database-mysql/). Also requires a non-empty `encryption.key` (via [`marko/encryption`](/docs/packages/encryption/)) because job payloads are HMAC-signed --- see [`marko/queue`](/docs/packages/queue/) for details.
 
 ## Usage
 
 ### Wiring
 
-Installing the package and a database driver is enough. Its `module.php` binds `QueueInterface` to `DatabaseQueue`, whose `defaultQueue`, `retryAfter` and `queueRetryAfters` constructor arguments come from your queue config through the module's `arguments` entry (the driver's `QueryBuilderFactoryInterface` is autowired), and binds `FailedJobRepositoryInterface` to `DatabaseFailedJobRepository`. `marko/queue` binds `WorkerInterface`, so `marko queue:work` runs with no extra bindings.
+Installing the package, a database driver and a [log handler](/docs/packages/queue/#worker-logs) is enough. Its `module.php` binds `QueueInterface` to `DatabaseQueue`, whose `defaultQueue`, `retryAfter` and `queueRetryAfters` constructor arguments come from your queue config through the module's `arguments` entry (the driver's `QueryBuilderFactoryInterface` is autowired), and binds `FailedJobRepositoryInterface` to `DatabaseFailedJobRepository`. `marko/queue` binds `WorkerInterface`, so `marko queue:work` runs with no extra bindings.
 
 The module's `arguments` entry reads these keys from `config/queue.php`:
 
@@ -64,7 +64,7 @@ public function __construct(
     private readonly QueueInterface $queue,
 ) {}
 
-public function enqueue(): void
+public function enqueue(int $orderId): void
 {
     $this->queue->push(new ProcessOrder($orderId));
 
@@ -202,12 +202,12 @@ Implements `QueueInterface`. The constructor accepts:
 - an optional table name (`jobs`)
 - an optional default queue name
 - an optional `retryAfter` timeout as a `Duration` (default 90 seconds)
-- an optional `queueRetryAfters` map of queue name to `Duration`, which overrides `retryAfter` for those queues
 - an optional `JobIdGenerator`, which gives each pushed job its id (see [`marko/queue`](/docs/packages/queue/#jobidgenerator))
+- an optional `queueRetryAfters` map of queue name to `Duration`, which overrides `retryAfter` for those queues
 
 The container autowires the bound clock, `DatabaseTimezoneConfig`, `RetryPolicy` and `JobIdGenerator`, and the module's `arguments` entry sets the default queue, `retryAfter` and `queueRetryAfters` from `queue.queue`, `queue.retry_after` and `QueueConfig::queueRetryAfters()` (the queues in `queue.queues` that set a `retry_after`).
 
-`pop()` selects the next available job with `lockForUpdate()->skipLocked()` inside a transaction, then reserves it with an `UPDATE` guarded on `reserved_at`. A job locked by another worker is skipped rather than waited for, so multiple workers can run concurrently without claiming the same job. The connection must implement `TransactionInterface` (the MySQL and PostgreSQL drivers do). Otherwise `pop()` throws `LockException`, because the lock would be released as soon as the `SELECT` finished. Jobs whose `reserved_at` timestamp is older than `retry_after` seconds are treated as crashed and become eligible for re-reservation.
+`pop()` selects the next available job with `lockForUpdate()->skipLocked()` inside a transaction, then reserves it with an `UPDATE` guarded on `reserved_at`. A job locked by another worker is skipped rather than waited for, so multiple workers can run concurrently without claiming the same job. The connection must implement `TransactionInterface` (the MySQL, PostgreSQL and SQLite drivers do). Otherwise `pop()` throws `LockException`, because the lock would be released as soon as the `SELECT` finished. Jobs whose `reserved_at` timestamp is older than `retry_after` seconds are treated as crashed and become eligible for re-reservation.
 
 | Method | Description |
 |---|---|

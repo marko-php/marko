@@ -284,7 +284,7 @@ use Marko\Core\Attributes\Preference;
 use Marko\View\ModuleTemplateResolver;
 
 #[Preference(replaces: ModuleTemplateResolver::class)]
-class ThemeTemplateResolver extends ModuleTemplateResolver
+readonly class ThemeTemplateResolver extends ModuleTemplateResolver
 {
     public function resolve(
         string $template,
@@ -388,6 +388,7 @@ public function precompile(string $template): void;
 use Marko\View\ViewConfig;
 
 public function cacheDirectory(): string;
+public function extension(): string;
 public function autoRefresh(): bool;
 ```
 

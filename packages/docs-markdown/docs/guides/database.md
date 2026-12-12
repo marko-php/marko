@@ -44,7 +44,6 @@ namespace App\Blog\Entity;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
-use DateTimeImmutable;
 
 #[Table('posts')]
 class Post extends Entity
@@ -55,7 +54,7 @@ class Post extends Entity
     #[Column]
     public string $title;
 
-    #[Column]
+    #[Column(type: 'text')]
     public string $body;
 
     #[Column]
@@ -73,24 +72,29 @@ Marko maps PHP types to database columns automatically:
 | PHP Type | PostgreSQL | MySQL |
 |---|---|---|
 | `int` | `INTEGER` | `INT` |
-| `string` | `TEXT` | `VARCHAR(255)` |
+| `string` | `VARCHAR(255)` | `VARCHAR(255)` |
 | `bool` | `BOOLEAN` | `TINYINT(1)` |
-| `float` | `DOUBLE PRECISION` | `DOUBLE` |
-| `DateTimeImmutable` | `TIMESTAMP` | `DATETIME` |
+| `float` | `DECIMAL(10,2)` | `DECIMAL(10,2)` |
+| `array` | `JSONB` | `JSON` |
+
+Set `type` on the attribute for anything else, such as `#[Column(type: 'text')]` for long text or `#[Column(type: 'double')]` for a floating-point column. A `DateTimeImmutable` property needs `#[Column(type: 'timestamp')]` or `#[Column(type: 'datetime')]`; without a `type` its column is `VARCHAR(255)`.
 
 ## Migrations
 
 Generate and run migrations from your entity definitions:
 
 ```bash
-# Generate a migration from entity changes
+# Generate a migration from entity changes and apply it
 marko db:migrate
 
-# Roll back the last migration
+# Roll back the last batch of migrations
 marko db:rollback
 
-# Reset and re-run all migrations
+# Roll back all migrations
 marko db:reset
+
+# Reset and re-run all migrations
+marko db:rebuild
 
 # Check migration status
 marko db:status
@@ -146,7 +150,7 @@ readonly class PostRepository
             'title' => $title,
             'body' => $body,
             'published' => false,
-            'created_at' => new DateTimeImmutable(),
+            'created_at' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
         ]);
     }
 }
@@ -170,17 +174,17 @@ use SortDirection;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 
-    public function findBySlug(string $slug): ?Post
+    public function findByTitle(string $title): ?Post
     {
-        return $this->findOneBy(['slug' => $slug]);
+        return $this->findOneBy(['title' => $title]);
     }
 
     public function findPublished(): EntityCollection
     {
         return $this->query()
-            ->where('status', '=', 'published')
+            ->where('published', '=', true)
             ->orderBy('created_at', SortDirection::Descending)
             ->getEntities();
     }
@@ -212,19 +216,21 @@ See the [Database package reference](/docs/packages/database/) for the full Rela
 
 ## Seeders
 
-Populate your database with test or default data:
+Populate your database with test or default data. Seeders live in a `Seed/` directory at the module root, next to `src/`, and are discovered by their `#[Seeder]` attribute:
 
-```php title="app/blog/src/Database/Seeder/PostSeeder.php"
+```php title="app/blog/Seed/PostSeeder.php"
 <?php
 
 declare(strict_types=1);
 
-namespace App\Blog\Database\Seeder;
+namespace App\Blog\Seed;
 
 use Marko\Database\Query\QueryBuilderInterface;
+use Marko\Database\Seed\Seeder;
 use Marko\Database\Seed\SeederInterface;
 use DateTimeImmutable;
 
+#[Seeder(name: 'posts', order: 10)]
 readonly class PostSeeder implements SeederInterface
 {
     public function __construct(
@@ -237,7 +243,7 @@ readonly class PostSeeder implements SeederInterface
             'title' => 'Hello World',
             'body' => 'Welcome to Marko.',
             'published' => true,
-            'created_at' => new DateTimeImmutable(),
+            'created_at' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
         ]);
     }
 }

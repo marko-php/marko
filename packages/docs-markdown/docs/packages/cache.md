@@ -75,7 +75,7 @@ use Time\Duration;
 $report = $this->cache->remember('report.daily', Duration::fromMinutes(5), fn (): array => $this->buildReport());
 ```
 
-`remember()` is not a lock. Two requests that miss at the same moment both run the callback, and the last write wins. If the callback is expensive enough that this matters, guard it with a lock ([#532](https://github.com/marko-php/marko/issues/532) tracks single-flight locks).
+`remember()` is not a lock. Two requests that miss at the same moment both run the callback, and the last write wins. If the callback is expensive enough that this matters, guard it with an [atomic lock](#atomic-locks).
 
 `add()` stores a value only when the key holds no unexpired value, and returns `false` otherwise. The check and the write are one atomic step in every bundled driver, so of any number of concurrent callers exactly one gets `true`. Use it to make an action run once, instead of `has()` followed by `set()`, which races:
 
@@ -462,9 +462,9 @@ public function scope(): LockScope;                                       // Pro
 
 | Exception | Description |
 |-----------|-------------|
-| `CacheException` | Base exception for all cache errors --- includes `getContext()` and `getSuggestion()` methods |
+| `CacheException` | Base exception for cache errors, except `NoDriverException` and `InvalidDurationException`, which extend `MarkoException` --- includes `getContext()` and `getSuggestion()` methods |
 | `InvalidKeyException` | Thrown when a cache key is empty or contains reserved characters |
-| `ItemNotFoundException` | Thrown when a requested cache item does not exist |
+| `ItemNotFoundException` | For custom drivers and application code. No bundled driver throws it: a missing key returns the default, or a miss from `getItem()` |
 | `LockException` | Thrown for an empty lock name or owner, an expiry below 1 second, a negative `block()` wait, or `acquire()` on a restored lock |
 | `Marko\Core\Exceptions\InvalidDurationException` | Thrown when a cache TTL or `cache.default_ttl` is negative |
 | `LockTimeoutException` | Thrown by `LockInterface::block()` when the lock stays held for the whole wait (not the database row-lock exception of the same short name) |

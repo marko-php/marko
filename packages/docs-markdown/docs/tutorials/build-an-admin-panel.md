@@ -18,15 +18,19 @@ Build a secure admin panel for managing your application's data, complete with a
 - PHP 8.6.0+
 - Composer 2.x
 - PostgreSQL (or MySQL)
-- A Marko project (see [Installation](/docs/getting-started/installation/))
+- A Marko project and the `marko` command (see [Installation](/docs/getting-started/installation/))
 
 ## Step 1: Install the Admin Packages
 
 ```bash
 composer require marko/admin marko/admin-panel marko/admin-auth marko/admin-api \
     marko/authentication marko/authorization marko/routing marko/config \
-    marko/database marko/session
+    marko/database marko/session \
+    marko/admin-panel-latte marko/view-latte \
+    marko/database-pgsql marko/session-file marko/cache-file marko/encryption-openssl
 ```
+
+The last two lines are the drivers the admin panel needs: Latte templates, a database for admin users, sessions for logins, a cache for login throttling, and encryption for CSRF tokens. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
 
 The admin stack is split into focused packages:
 
@@ -36,6 +40,45 @@ The admin stack is split into focused packages:
 - `marko/admin-api` --- JSON API endpoints for the admin panel
 
 ## Step 2: Configure the Admin Panel
+
+If your project has no `.env` yet, copy it with `cp .env.example .env`. It must contain `APP_ENV=local`: `marko db:migrate` only generates migrations in a development environment. Then generate an encryption key:
+
+```bash
+php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+```
+
+Create an empty `my_app` database on your server, then add the key and the connection settings to the end of your `.env`:
+
+```bash title=".env"
+ENCRYPTION_KEY=paste-the-generated-key-here
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_DATABASE=my_app
+DB_USERNAME=marko
+DB_PASSWORD=secret
+```
+
+Marko reads the connection from `config/database.php`:
+
+```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
+return [
+    'driver' => 'pgsql',
+    'host' => Env::string('DB_HOST', 'localhost'),
+    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'database' => Env::string('DB_DATABASE', 'my_app'),
+    'username' => Env::string('DB_USERNAME', 'marko'),
+    'password' => Env::string('DB_PASSWORD', ''),
+];
+```
+
+For MySQL, set `driver` to `mysql` and `DB_PORT` to `3306`.
 
 Create the admin configuration file:
 
@@ -91,6 +134,7 @@ declare(strict_types=1);
 
 namespace Marko\AdminAuth\Entity;
 
+use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -112,6 +156,9 @@ class AdminUser extends Entity implements AdminUserInterface
 
     #[Column]
     public ?string $rememberToken = null;
+
+    #[Column(type: 'datetime')]
+    public ?DateTimeImmutable $rememberTokenExpiresAt = null;
 
     #[Column(default: '1')]
     public string $isActive = '1';
@@ -183,13 +230,19 @@ use Marko\Database\Entity\Entity;
 
 #[Table('role_permissions')]
 #[Index(['role_id', 'permission_id'], unique: true)]
+#[Index(['permission_id'])]
 class RolePermission extends Entity implements RolePermissionInterface
 {
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
     #[Column(references: 'roles.id', onDelete: 'CASCADE')]
     public int $roleId;
 
     #[Column(references: 'permissions.id', onDelete: 'CASCADE')]
     public int $permissionId;
+
+    // ...
 }
 ```
 
@@ -199,21 +252,20 @@ Generate and run the migrations from these entity definitions:
 marko db:migrate
 ```
 
-Marko reads the `#[Table]`, `#[Column]`, `#[Index]`, and `#[ForeignKey]` attributes from your entity classes, diffs them against the current database state, and auto-generates the necessary migration SQL. The index above has no `name:`, so Marko derives `role_permissions_role_id_permission_id_unique`. Single-column foreign keys use `references:` on the column, as here; reach for `#[ForeignKey]` when a key spans several columns or needs its own name (see [Composite and Named Foreign Keys](/docs/packages/database/#composite-and-named-foreign-keys)).
+Marko reads the `#[Table]`, `#[Column]`, `#[Index]`, and `#[ForeignKey]` attributes from your entity classes, diffs them against the current database state, and auto-generates the necessary migration SQL. The unique index above has no `name:`, so Marko derives `role_permissions_role_id_permission_id_unique`. Single-column foreign keys use `references:` on the column, as here; reach for `#[ForeignKey]` when a key spans several columns or needs its own name (see [Composite and Named Foreign Keys](/docs/packages/database/#composite-and-named-foreign-keys)).
 
-Seed a super admin role and an initial admin user:
+Next, create a super admin role and an initial admin user. Passwords are stored as bcrypt hashes by default, so hash one first:
 
 ```bash
-marko db:seed
+php -r 'echo password_hash("your-password", PASSWORD_BCRYPT, ["cost" => 12]), PHP_EOL;'
 ```
 
-Or insert them manually:
+Then insert both rows with your database client, pasting the hash in place of the placeholder:
 
 ```sql
 INSERT INTO roles (name, slug, description, is_super_admin)
 VALUES ('Super Admin', 'super-admin', 'Full access to all admin features', '1');
 
--- Password should be hashed with your PasswordHasherInterface implementation
 INSERT INTO admin_users (email, password, name, is_active)
 VALUES ('admin@example.com', '$2y$12$YOUR_HASHED_PASSWORD', 'Admin', '1');
 
@@ -233,6 +285,25 @@ marko admin-auth:permissions:sync
 The command inserts the permissions that are missing from the table and updates changed labels and groups. It lists permissions that are no longer registered, but deletes them only when you add `--prune` (see [Syncing Permissions to the Database](/docs/packages/admin-auth/#syncing-permissions-to-the-database)).
 
 ## Step 6: Create an Admin Section
+
+Your admin code lives in its own module, `app/admin`. Marko only discovers a module whose `composer.json` sets `extra.marko.module` to `true`:
+
+```json title="app/admin/composer.json"
+{
+    "name": "app/admin",
+    "type": "marko-module",
+    "autoload": {
+        "psr-4": {
+            "App\\Admin\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
 
 Admin sections organize your panel's sidebar navigation. Each section is a class that implements `AdminSectionInterface` and is decorated with the `#[AdminSection]` attribute:
 
@@ -309,7 +380,56 @@ The `AdminMenuBuilder` from `marko/admin-panel` automatically filters menu items
 
 ## Step 7: Build an Admin Controller with CRUD
 
-Create a controller with routes protected by `AdminAuthMiddleware`. Use the `#[RequiresPermission]` attribute for fine-grained permission checks, and `ViewInterface` to render Latte templates:
+The panel manages posts, so it needs an entity and a repository. If your project already has a `posts` table, use that module's entity and repository instead.
+
+```php title="app/admin/src/Entity/Post.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Entity;
+
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
+#[Table('posts')]
+class Post extends Entity
+{
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
+    #[Column]
+    public string $title = '';
+
+    #[Column(type: 'TEXT')]
+    public string $body = '';
+}
+```
+
+```php title="app/admin/src/Repository/PostRepository.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Repository;
+
+use App\Admin\Entity\Post;
+use Marko\Database\Repository\Repository;
+
+class PostRepository extends Repository
+{
+    protected const string ENTITY_CLASS = Post::class;
+}
+```
+
+Create the table:
+
+```bash
+marko db:migrate
+```
+
+Create a controller with routes protected by `AdminAuthMiddleware`. Use the `#[RequiresPermission]` attribute for fine-grained permission checks, and `ViewInterface` to render Latte templates. HTML forms can only send `GET` and `POST`, so updating and deleting are `POST` routes:
 
 ```php title="app/admin/src/Controller/PostController.php"
 <?php
@@ -318,94 +438,119 @@ declare(strict_types=1);
 
 namespace App\Admin\Controller;
 
+use App\Admin\Entity\Post as PostEntity;
+use App\Admin\Repository\PostRepository;
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
-use Marko\Routing\Attributes\Delete;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Attributes\Put;
+use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\View\ViewInterface;
 
 #[Middleware(AdminAuthMiddleware::class)]
 readonly class PostController
 {
     public function __construct(
+        private PostRepository $postRepository,
+        private CsrfTokenManagerInterface $csrfTokenManager,
         private ViewInterface $view,
     ) {}
 
     #[Get(path: '/admin/posts')]
     #[RequiresPermission(permission: 'posts.view')]
-    public function index(Request $request): Response
+    public function index(): Response
     {
-        $posts = []; // Fetch from your repository
-
         return $this->view->render('admin::post/index', [
-            'posts' => $posts,
+            'posts' => $this->postRepository->findAll(),
+            'csrfToken' => $this->csrfTokenManager->get(),
         ]);
     }
 
     #[Get(path: '/admin/posts/create')]
     #[RequiresPermission(permission: 'posts.create')]
-    public function create(Request $request): Response
+    public function create(): Response
     {
-        return $this->view->render('admin::post/create');
+        return $this->view->render('admin::post/create', [
+            'csrfToken' => $this->csrfTokenManager->get(),
+        ]);
     }
 
     #[Post(path: '/admin/posts')]
     #[RequiresPermission(permission: 'posts.create')]
     public function store(Request $request): Response
     {
-        $title = $request->post('title');
-        $body = $request->post('body');
-
-        // Save the post to the database...
-
-        return Response::redirect('/admin/posts');
+        return $this->saveAndRedirect(new PostEntity(), $request);
     }
 
+    /**
+     * @throws HttpException
+     */
     #[Get(path: '/admin/posts/{id}')]
     #[RequiresPermission(permission: 'posts.edit')]
-    public function edit(
-        int $id,
-        Request $request,
-    ): Response {
-        // Fetch post from your repository
+    public function edit(int $id): Response
+    {
         return $this->view->render('admin::post/edit', [
-            'post' => $post,
+            'post' => $this->findPost($id),
+            'csrfToken' => $this->csrfTokenManager->get(),
         ]);
     }
 
-    #[Put(path: '/admin/posts/{id}')]
+    /**
+     * @throws HttpException
+     */
+    #[Post(path: '/admin/posts/{id}')]
     #[RequiresPermission(permission: 'posts.edit')]
     public function update(
         int $id,
         Request $request,
     ): Response {
-        $title = $request->post('title');
-        $body = $request->post('body');
+        return $this->saveAndRedirect($this->findPost($id), $request);
+    }
 
-        // Update the post in the database...
+    /**
+     * @throws HttpException
+     */
+    #[Post(path: '/admin/posts/{id}/delete')]
+    #[RequiresPermission(permission: 'posts.delete')]
+    public function destroy(int $id): Response
+    {
+        $this->postRepository->delete($this->findPost($id));
 
         return Response::redirect('/admin/posts');
     }
 
-    #[Delete(path: '/admin/posts/{id}')]
-    #[RequiresPermission(permission: 'posts.delete')]
-    public function destroy(
-        int $id,
+    private function saveAndRedirect(
+        PostEntity $post,
         Request $request,
     ): Response {
-        // Delete the post from the database...
+        $post->title = (string) $request->post('title');
+        $post->body = (string) $request->post('body');
+
+        $this->postRepository->save($post);
 
         return Response::redirect('/admin/posts');
+    }
+
+    /**
+     * @throws HttpException
+     */
+    private function findPost(int $id): PostEntity
+    {
+        /** @var PostEntity|null $post */
+        $post = $this->postRepository->find($id);
+
+        return $post ?? throw HttpException::notFound('Post not found.');
     }
 }
 ```
 
-The templates live in your module's `resources/views/` directory. For example, the post index template:
+`marko/admin-panel` brings in `marko/security`, which rejects any `POST` without a valid CSRF token. The controller passes the token to each template that has a form, and the form sends it back in a hidden `_token` field.
+
+The templates live in your module's `resources/views/` directory. The post index template:
 
 ```latte title="app/admin/resources/views/post/index.latte"
 {layout 'admin-panel::layout/base'}
@@ -417,26 +562,62 @@ The templates live in your module's `resources/views/` directory. For example, t
         <thead>
             <tr>
                 <th>Title</th>
-                <th>Status</th>
                 <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             {foreach $posts as $post}
                 <tr>
-                    <td>{$post->getTitle()}</td>
-                    <td>{$post->getStatus()->value}</td>
+                    <td>{$post->title}</td>
                     <td>
-                        <a href="/admin/posts/{$post->getId()}">Edit</a>
+                        <a href="/admin/posts/{$post->id}">Edit</a>
+                        <form method="post" action="/admin/posts/{$post->id}/delete">
+                            <input type="hidden" name="_token" value="{$csrfToken}">
+                            <button type="submit">Delete</button>
+                        </form>
                     </td>
                 </tr>
             {/foreach}
         </tbody>
     </table>
+
+    <a href="/admin/posts/create">Add New</a>
 {/block}
 ```
 
-Templates use the `admin-panel::layout/base` layout provided by `marko/admin-panel`, which includes the sidebar navigation and common admin chrome. The `{block content}` section is where your page content goes.
+The create and edit templates:
+
+```latte title="app/admin/resources/views/post/create.latte"
+{layout 'admin-panel::layout/base'}
+
+{block content}
+    <h1>Add New Post</h1>
+
+    <form method="post" action="/admin/posts">
+        <input type="hidden" name="_token" value="{$csrfToken}">
+        <label>Title <input type="text" name="title" required></label>
+        <label>Body <textarea name="body"></textarea></label>
+        <button type="submit">Save</button>
+    </form>
+{/block}
+```
+
+```latte title="app/admin/resources/views/post/edit.latte"
+{layout 'admin-panel::layout/base'}
+
+{block content}
+    <h1>Edit Post</h1>
+
+    <form method="post" action="/admin/posts/{$post->id}">
+        <input type="hidden" name="_token" value="{$csrfToken}">
+        <label>Title <input type="text" name="title" value="{$post->title}" required></label>
+        <label>Body <textarea name="body">{$post->body}</textarea></label>
+        <button type="submit">Save</button>
+    </form>
+{/block}
+```
+
+Templates use the `admin-panel::layout/base` layout provided by `marko/admin-panel-latte`, which includes the common admin chrome and a sidebar. The sidebar lists the menu items you pass to the template as `$menuItems` (see Step 9). The `{block content}` section is where your page content goes.
 
 The `#[Middleware(AdminAuthMiddleware::class)]` attribute on the class applies authentication to every route in this controller. The `AdminAuthMiddleware` does two things:
 
@@ -457,17 +638,25 @@ The `LoginController` from `marko/admin-panel` provides built-in login and logou
 
 Authentication uses the [admin guard](/docs/packages/admin-auth/#the-admin-guard) (`admin-auth.guard`, separate from your frontend guard) --- the `LoginController` calls `$guard->attempt($credentials)` with email and password from the form, and `$guard->logout()` for sign-out. The `AdminUserProvider` handles credential verification, loads the user's roles, and aggregates permission keys from the role-permission pivot table.
 
+Start the server and log in at `http://localhost:8000/admin/login` with the email and password from Step 4:
+
+```bash
+marko up
+```
+
+After logging in you land on the dashboard. Your posts are at `http://localhost:8000/admin/posts`.
+
 ## Step 9: Build the Admin Dashboard
 
-The `DashboardController` from `marko/admin-panel` renders the admin dashboard at `/admin`, protected by `AdminAuthMiddleware`. It provides the registered sections and the current user to the view:
+The `DashboardController` from `marko/admin-panel` renders the admin dashboard at `/admin`, protected by `AdminAuthMiddleware`. It provides the sections the current user can access, and that user, to the view:
 
 ```php
-use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\AdminAuth\AdminGuardResolver;
+use Marko\AdminPanel\Menu\AdminMenuBuilderInterface;
 
 // Inside the dashboard controller:
-$sections = $sectionRegistry->all();            // Returns all sections sorted by sortOrder
-$currentUser = $adminGuard->guard()->user();    // The authenticated AdminUser
+$currentUser = $adminGuard->guard()->user();                         // The authenticated AdminUser
+$sections = $adminMenuBuilder->buildDashboardSections($currentUser); // Sorted by sortOrder
 ```
 
 Use the `AdminMenuBuilder` to construct the sidebar navigation filtered by the current user's permissions:
@@ -487,6 +676,13 @@ $menu = $adminMenuBuilder->build(
 // 'items'   => array<MenuItemInterface> (filtered by user permissions, sorted)
 // 'active'  => bool (whether this section contains the active item)
 // 'activeItemId' => string|null (ID of the active menu item)
+
+// The base layout's sidebar takes one flat list of menu items
+return $this->view->render('admin::post/index', [
+    'posts' => $posts,
+    'csrfToken' => $csrfToken,
+    'menuItems' => array_merge(...array_column($menu, 'items')),
+]);
 ```
 
 You can also get the list of sections the user can access for dashboard cards:
@@ -514,15 +710,17 @@ The package includes two built-in controllers:
         "roles": [
             { "id": 1, "name": "Super Admin", "slug": "super-admin" }
         ],
-        "permissions": ["posts.view", "posts.create", "posts.edit", "posts.delete"]
+        "permissions": []
     },
-    "meta": {}
+    "meta": []
 }
 ```
 
+`permissions` lists only the permissions assigned to the user's roles. It is empty here because a super admin passes every check without any.
+
 **`SectionController`** --- lists admin sections at `GET /admin/api/v1/sections` and shows a single section with its menu items at `GET /admin/api/v1/sections/{id}`.
 
-Both controllers use `AdminAuthMiddleware`, so requests require a valid admin session. Use the `ApiResponse` helper for consistent JSON responses in your own admin API controllers:
+Both controllers use `AdminAuthMiddleware`, so requests require a valid admin session. A state-changing request such as `POST` or `DELETE` also needs the CSRF token: send the value of the `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header. Use the `ApiResponse` helper for consistent JSON responses in your own admin API controllers:
 
 ```php title="app/admin/src/Controller/PostApiController.php"
 <?php
@@ -706,13 +904,15 @@ With a corresponding Latte template:
     <ul n:if="$posts">
         {foreach $posts as $post}
             <li>
-                <a href="/admin/posts/{$post->getId()}">{$post->getTitle()}</a>
+                <a href="/admin/posts/{$post->id}">{$post->title}</a>
             </li>
         {/foreach}
     </ul>
     <p n:if="!$posts">No recent posts.</p>
 </div>
 ```
+
+The built-in dashboard does not find or render widgets by itself. Inject `RecentPostsWidget` into a controller of your own, pass the result of `render()` to its template, and output it there with `{$widget|noescape}`.
 
 ## What You've Learned
 

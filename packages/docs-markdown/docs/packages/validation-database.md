@@ -11,7 +11,7 @@ Entity-backed Exists and Unique validation rules --- look records up by entity c
 composer require marko/validation-database
 ```
 
-Requires [`marko/database`](/docs/packages/database/) and one of its drivers ([`marko/database-pgsql`](/docs/packages/database-pgsql/) or [`marko/database-mysql`](/docs/packages/database-mysql/)). There is no configuration: installing the package binds `RecordLookupInterface` to `EntityRecordLookup`.
+Requires [`marko/database`](/docs/packages/database/) and one of its drivers ([`marko/database-pgsql`](/docs/packages/database-pgsql/), [`marko/database-mysql`](/docs/packages/database-mysql/) or [`marko/database-sqlite`](/docs/packages/database-sqlite/)). There is no configuration: installing the package binds `RecordLookupInterface` to `EntityRecordLookup`.
 
 ## Usage
 
@@ -59,7 +59,7 @@ SELECT 1 FROM "users" WHERE "email_address" = ? AND "tenant_ref" = ? AND "id" <>
 - **A value a numeric column cannot hold matches nothing.** `exists()` fails for `"abc"` or `"1abc"` on an `int` property without a query, instead of relying on MySQL casting `"1abc"` to `1`. An `ignore()` id the primary key cannot hold leaves nothing out.
 - **String columns compare by string form.** For a `string` property, an integer or float value is compared by its string form and a boolean never matches. Without this, MySQL compares `varchar = 0` numerically, so `exists()` would pass for JSON `0` against any non-numeric value. Pair `unique()` and `exists()` on string columns with the `string` rule.
 - **`null` in `where()` matches `NULL`** (`IS NULL`).
-- The same SQL runs on PostgreSQL, MySQL and MariaDB. There is no driver-specific code.
+- The same SQL runs on PostgreSQL, MySQL, MariaDB and SQLite. There is no driver-specific code.
 
 ### Case Sensitivity
 
@@ -68,9 +68,9 @@ Without `caseInsensitive()`, text is compared by the column's collation, and tha
 | Database | Default comparison | `unique(User::class, 'email')` with `Ada@example.com` stored |
 |----------|-------------------|---------------------------------------------------------------|
 | MySQL / MariaDB | Case-insensitive (`utf8mb4_0900_ai_ci`, `utf8mb4_general_ci`, ...) | `ada@example.com` is taken |
-| PostgreSQL | Exact | `ada@example.com` is free |
+| PostgreSQL, SQLite | Exact | `ada@example.com` is free |
 
-`caseInsensitive()` wraps both sides in `LOWER()`, so the result is the same on every database. It is the portable choice for emails and slugs. It works only on a `string` property; on any other type it throws `RecordLookupException`. On PostgreSQL, `LOWER(column)` cannot use a plain index on the column: add an expression index on `LOWER(column)` if the table is large.
+`caseInsensitive()` wraps both sides in `LOWER()`, so the result is the same on every database, except that SQLite's `LOWER()` folds ASCII letters only. It is the portable choice for emails and slugs. It works only on a `string` property; on any other type it throws `RecordLookupException`. On PostgreSQL, `LOWER(column)` cannot use a plain index on the column: add an expression index on `LOWER(column)` if the table is large.
 
 ### Unique Is Not a Guarantee
 
@@ -145,4 +145,4 @@ class RecordLookupException extends MarkoException
 
 - [`marko/validation`](/docs/packages/validation/) --- the `Exists` and `Unique` rules, `RecordRules` and `RecordLookupInterface`
 - [`marko/database`](/docs/packages/database/) --- entities, metadata and connections
-- [`marko/database-pgsql`](/docs/packages/database-pgsql/) and [`marko/database-mysql`](/docs/packages/database-mysql/) --- the database drivers
+- [`marko/database-pgsql`](/docs/packages/database-pgsql/), [`marko/database-mysql`](/docs/packages/database-mysql/) and [`marko/database-sqlite`](/docs/packages/database-sqlite/) --- the database drivers

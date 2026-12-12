@@ -130,7 +130,7 @@ In production, run `view:cache` on every deploy, on the server at the path the a
 
 ### Template Organization
 
-All templates must live within at least one directory. No top-level template files.
+By convention, templates live within at least one directory rather than at the top level of `views/`. The resolver does not enforce this.
 
 #### Standard Structure
 
