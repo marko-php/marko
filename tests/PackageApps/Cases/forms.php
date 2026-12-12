@@ -7,8 +7,7 @@ use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
 return new PackageCase(
-    with: ['view-latte', 'session-file', 'encryption-openssl'],
-    env: ['ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32))],
+    with: ['view-latte', 'session-file'],
     files: [
         ...packageAppModule('PackageApps\\Forms\\'),
         'app/package-app/resources/views/register.latte' => <<<'LATTE'

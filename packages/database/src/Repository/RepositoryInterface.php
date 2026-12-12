@@ -43,23 +43,38 @@ interface RepositoryInterface
     /**
      * Find entities matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return EntityCollection<TEntity> Matching entities
+     *
+     * @throws EntityException|RepositoryException
      */
     public function findBy(array $criteria): EntityCollection;
 
     /**
      * Find a single entity matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return TEntity|null The entity or null if not found
+     *
+     * @throws EntityException|RepositoryException
      */
     public function findOneBy(array $criteria): ?Entity;
 
     /**
      * Check if any entity matches the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
+     *
+     * @throws EntityException|RepositoryException
      */
     public function existsBy(array $criteria): bool;
 

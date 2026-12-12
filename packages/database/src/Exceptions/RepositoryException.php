@@ -181,6 +181,36 @@ class RepositoryException extends MarkoException
     }
 
     /**
+     * @param class-string $repositoryClass
+     */
+    public static function emptyCriteria(
+        string $repositoryClass,
+        string $method,
+    ): self {
+        return new self(
+            message: "Repository '$repositoryClass' got empty criteria for $method()",
+            context: 'An empty array would match every row',
+            suggestion: 'Use findAll() to load every entity, or count() for an existence check. If the criteria come from input, check that input first',
+        );
+    }
+
+    /**
+     * @param class-string $repositoryClass
+     */
+    public static function nullCriterion(
+        string $repositoryClass,
+        string $method,
+        string $property,
+        string $column,
+    ): self {
+        return new self(
+            message: "Criterion '$property' of $method() on repository '$repositoryClass' is null",
+            context: "The comparison '$column = NULL' matches no row, and a cast can also turn a value into null",
+            suggestion: "Use query()->whereNull('$column') to find rows without a value, or skip the lookup when the value is missing",
+        );
+    }
+
+    /**
      * @param class-string $entityClass
      */
     public static function primaryKeyNotSet(

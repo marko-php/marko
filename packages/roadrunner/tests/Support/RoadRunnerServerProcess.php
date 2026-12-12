@@ -48,11 +48,13 @@ class RoadRunnerServerProcess
     private readonly string $workDir;
 
     /**
+     * @param array<string, string> $environment extra variables written under server.env
      * @throws RandomException|RuntimeException
      */
     public function __construct(
         private readonly string $binary,
         private readonly string $basePath,
+        private readonly array $environment = [],
     ) {
         $this->host = self::DEFAULT_HOST;
         $this->port = self::findFreePort($this->host);
@@ -160,6 +162,12 @@ class RoadRunnerServerProcess
         $basePath = $this->basePath;
         $workers = self::WORKER_COUNT;
         $maxRequestSize = self::MAX_REQUEST_SIZE_MEGABYTES;
+        $extraEnvironment = '';
+
+        // Quoted like MARKO_BASE_PATH: an unquoted empty value is YAML null.
+        foreach ($this->environment as $name => $value) {
+            $extraEnvironment .= "\n    $name: \"$value\"";
+        }
 
         // An absolute path to both the PHP binary and the worker script:
         // rr resolves the command relative to wherever it was itself
@@ -173,7 +181,7 @@ class RoadRunnerServerProcess
           command: "$workerCommand"
           relay: pipes
           env:
-            MARKO_BASE_PATH: "$basePath"
+            MARKO_BASE_PATH: "$basePath"$extraEnvironment
 
         http:
           address: $host:$port

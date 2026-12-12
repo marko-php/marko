@@ -9,7 +9,6 @@ use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\GlobalMiddlewareResolver;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleManifest;
-use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Layout\Middleware\LayoutMiddleware;
 use Marko\Security\Config\SecurityConfig;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
@@ -129,7 +128,6 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, new FakeSession());
-        $container->instance(EncryptorInterface::class, $this->createStub(EncryptorInterface::class));
         $container->instance(SecurityConfig::class, Helpers::createSecurityConfig([
             'security.csrf.session_key' => '_csrf_token',
         ]));
@@ -149,7 +147,6 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, $session);
-        $container->instance(EncryptorInterface::class, $this->createStub(EncryptorInterface::class));
         $container->instance(SecurityConfig::class, Helpers::createSecurityConfig([
             'security.csrf.session_key' => '_custom_csrf',
         ]));
