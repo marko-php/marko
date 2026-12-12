@@ -15,7 +15,7 @@ The one exception is a warning in a development web request (`MARKO_ENV` of `dev
 composer require marko/errors-advanced
 ```
 
-This replaces the default `marko/errors-simple` handler with a more detailed error display. The package binds `AdvancedErrorHandler` to `ErrorHandlerInterface` and registers it automatically via its `module.php` boot callback. Like errors-simple, it binds the handler as a singleton and unregisters it from its `shutdown` callback when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs.
+This gives you a more detailed error display than the default `marko/errors-simple` handler. This package does not bind or register anything itself. `marko/errors-simple`, which it requires, sees that `marko/errors-advanced` is installed, binds `ErrorHandlerInterface` to `AdvancedErrorHandler`, and registers the handler at boot. It unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs. No configuration is needed.
 
 ## Usage
 
@@ -48,7 +48,7 @@ The error page will display:
 - **Production** --- Generic "An error occurred" page with no file paths, source code, trace, or request data
 - **CLI** --- Plain text output via the text formatter
 
-Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-environment), exactly like [marko/errors-simple](/docs/packages/errors-simple/#setting-environment-mode): `MARKO_ENV` (falling back to `APP_ENV`) set to `development`, `dev` or `local` shows full details; any other value --- `production`, `staging`, or no value at all --- renders the generic page. The module binds `ErrorHandlerInterface` to `AdvancedErrorHandler`. The container autowires its errors-simple `Environment` with the shared `AppEnvironment`, and the handler builds its `PrettyHtmlFormatter` from the same `AppEnvironment`, so both error handlers always agree.
+Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-environment), exactly like [marko/errors-simple](/docs/packages/errors-simple/#setting-environment-mode): `MARKO_ENV` (falling back to `APP_ENV`) set to `development`, `dev` or `local` shows full details; any other value --- `production`, `staging`, or no value at all --- renders the generic page. `marko/errors-simple` binds `ErrorHandlerInterface` to `AdvancedErrorHandler` when this package is installed. The container autowires its errors-simple `Environment` with the shared `AppEnvironment`, and the handler builds its `PrettyHtmlFormatter` from the same `AppEnvironment`, so both error handlers always agree.
 
 ### Status Codes and JSON
 
@@ -70,7 +70,7 @@ These appear as `********` in the error output. Masking is handled by `RequestDa
 
 ## Customization
 
-`AdvancedErrorHandler` builds its formatters itself, so customize the page by passing your own formatter. The package binds `ErrorHandlerInterface` to `AdvancedErrorHandler` and sets its `prettyHtmlFormatter` argument to `null`; every other constructor parameter autowires. Override just that argument in your app module (app arguments take priority over vendor ones):
+`AdvancedErrorHandler` builds its formatters itself, so customize the page by passing your own formatter. This package only sets the `prettyHtmlFormatter` argument of `AdvancedErrorHandler` to `null`; every other constructor parameter autowires. Override just that argument in your app module (app arguments take priority over vendor ones):
 
 ```php title="app/web/module.php"
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
