@@ -1,0 +1,16 @@
+{
+    "name": "app/accounts",
+    "description": "Fixture application module for the repository save safety integration tests",
+    "type": "marko-module",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "App\\SaveSafety\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
