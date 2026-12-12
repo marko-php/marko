@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Exception\MailException;
 use Marko\Mail\Exception\TransportException;
@@ -16,7 +17,7 @@ readonly class SmtpMailerFactory
     ) {}
 
     /**
-     * @throws MailException|TransportException
+     * @throws InvalidDurationException|MailException|TransportException
      */
     public function create(): MailerInterface
     {

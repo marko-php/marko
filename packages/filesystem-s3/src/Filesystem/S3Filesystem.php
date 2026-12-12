@@ -8,6 +8,8 @@ use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
@@ -21,6 +23,7 @@ use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
 use Psr\Http\Message\RequestInterface;
 use Throwable;
+use Time\Duration;
 
 readonly class S3Filesystem implements FilesystemInterface
 {
@@ -76,6 +79,11 @@ readonly class S3Filesystem implements FilesystemInterface
      * Maximum lifetime of a SigV4 pre-signed URL (7 days).
      */
     private const int MAX_TEMPORARY_URL_EXPIRATION = 604800;
+
+    /**
+     * Lifetime of a pre-signed URL when none is given (1 hour).
+     */
+    private const int DEFAULT_TEMPORARY_URL_EXPIRATION_SECONDS = 3600;
 
     private PathNormalizer $pathNormalizer;
 
@@ -702,18 +710,23 @@ readonly class S3Filesystem implements FilesystemInterface
     /**
      * Generate a temporary (pre-signed) URL for the given path.
      *
-     * @throws FilesystemException When the expiration is outside 1..604800 seconds (the SigV4 limit)
+     * The expiration must be 1 second to 7 days (the SigV4 limit), a fraction of a second rounds up,
+     * and null means one hour.
+     *
+     * @throws FilesystemException|InvalidDurationException
      */
     public function temporaryUrl(
         string $path,
-        int $expiration = 3600,
+        ?Duration $expiration = null,
     ): string {
+        $expiration ??= Duration::fromSeconds(self::DEFAULT_TEMPORARY_URL_EXPIRATION_SECONDS);
+
         if (
-            $expiration < 1
-            || $expiration > self::MAX_TEMPORARY_URL_EXPIRATION
+            $expiration < Duration::fromSeconds(1)
+            || $expiration > Duration::fromSeconds(self::MAX_TEMPORARY_URL_EXPIRATION)
         ) {
             throw new FilesystemException(
-                message: "Invalid temporary URL expiration: $expiration seconds",
+                message: 'Invalid temporary URL expiration: ' . Durations::describe($expiration),
                 context: 'S3 pre-signed URLs must expire between 1 and ' . self::MAX_TEMPORARY_URL_EXPIRATION . ' seconds (7 days)',
                 suggestion: 'Pass an expiration of at least 1 second and no more than ' . self::MAX_TEMPORARY_URL_EXPIRATION . ' seconds',
             );
@@ -724,7 +737,7 @@ readonly class S3Filesystem implements FilesystemInterface
             'Key' => $this->prefixPath($path),
         ]);
 
-        $expiresAt = new DateTimeImmutable('+' . $expiration . ' seconds');
+        $expiresAt = new DateTimeImmutable('+' . Durations::toSeconds($expiration) . ' seconds');
 
         /** @var RequestInterface $request */
         $request = $this->client->createPresignedRequest($command, $expiresAt);

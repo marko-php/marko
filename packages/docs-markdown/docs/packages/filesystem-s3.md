@@ -104,6 +104,7 @@ The S3 driver provides URL generation for stored files:
 
 ```php
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
+use Time\Duration;
 
 /** @var S3Filesystem $s3 */
 $s3 = $this->filesystemManager->disk('s3');
@@ -112,10 +113,10 @@ $s3 = $this->filesystemManager->disk('s3');
 $url = $s3->url('images/photo.jpg');
 
 // Temporary pre-signed URL (default: 1 hour)
-$tempUrl = $s3->temporaryUrl('private/report.pdf', expiration: 3600);
+$tempUrl = $s3->temporaryUrl('private/report.pdf', expiration: Duration::fromHours(1));
 ```
 
-The `expiration` must be between `1` and `604800` seconds (7 days, the SigV4 maximum). Any other value throws a `FilesystemException` rather than producing a URL that S3 would reject or that never expires as intended.
+The `expiration` is a `Time\Duration`, and `null` means one hour. It must be between 1 second and 7 days (the SigV4 maximum); a fraction of a second rounds up. Any other value throws a `FilesystemException` rather than producing a URL that S3 would reject or that never expires as intended.
 
 Public URLs are constructed based on your configuration:
 
@@ -190,7 +191,7 @@ Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/doc
 | Method | Description |
 |---|---|
 | `url(string $path): string` | Generate a public URL for the given path |
-| `temporaryUrl(string $path, int $expiration = 3600): string` | Generate a temporary pre-signed URL (default: 1 hour; `1`--`604800` seconds) |
+| `temporaryUrl(string $path, ?Duration $expiration = null): string` | Generate a temporary pre-signed URL (default: 1 hour; 1 second to 7 days) |
 
 ### FilesystemInterface Methods
 

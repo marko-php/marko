@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Time\Durations;
 use Marko\Mail\Exception\TransportException;
+use Time\Duration;
 
 class StreamSocket implements SocketInterface
 {
@@ -15,26 +18,32 @@ class StreamSocket implements SocketInterface
     /** Generous cap on the lines of one (multi-line) reply, far above any real EHLO answer */
     protected const int MAX_REPLY_LINES = 100;
 
+    /** Connection and read timeout when connect() is given none */
+    protected const int DEFAULT_TIMEOUT_SECONDS = 30;
+
     /** @var resource|null */
     protected mixed $stream = null;
 
     protected ?string $host = null;
 
-    protected int $timeout = 30;
+    protected ?Duration $timeout = null;
 
     public bool $connected {
         get => $this->stream !== null;
     }
 
     /**
-     * @throws TransportException
+     * @throws InvalidDurationException|TransportException
      */
     public function connect(
         string $host,
         int $port,
         ?string $encryption = null,
-        int $timeout = 30,
+        ?Duration $timeout = null,
     ): void {
+        $timeout ??= Duration::fromSeconds(self::DEFAULT_TIMEOUT_SECONDS);
+        $connectTimeout = Durations::toFloatSeconds($timeout);
+
         // 'tls' means STARTTLS: connect in plain text, SmtpMailerFactory upgrades the connection afterwards
         $transport = match ($encryption) {
             'ssl' => 'ssl',
@@ -50,12 +59,12 @@ class StreamSocket implements SocketInterface
         // when $errstr is empty (e.g. a failure before the socket is created).
         $stream = ErrorCapture::run(
             $reason,
-            function () use ($address, $timeout, &$errno, &$errstr): mixed {
+            function () use ($address, $connectTimeout, &$errno, &$errstr): mixed {
                 return stream_socket_client(
                     address: $address,
                     error_code: $errno,
                     error_message: $errstr,
-                    timeout: $timeout,
+                    timeout: $connectTimeout,
                 );
             },
         );
@@ -64,10 +73,19 @@ class StreamSocket implements SocketInterface
             throw TransportException::connectionFailed($host, $port, $errstr !== '' ? $errstr : $reason);
         }
 
-        stream_set_timeout($stream, $timeout);
-
         $this->stream = $stream;
         $this->host = $host;
+        $this->applyReadTimeout($timeout);
+    }
+
+    /**
+     * Whole seconds and microseconds go to PHP separately, so sub-second timeouts keep their precision.
+     * Microseconds round up: a positive timeout reaching PHP as 0/0 would make reads return at once instead of timing out.
+     */
+    protected function applyReadTimeout(
+        Duration $timeout,
+    ): void {
+        stream_set_timeout($this->stream, $timeout->seconds, intdiv($timeout->nanoseconds + 999, 1000));
         $this->timeout = $timeout;
     }
 

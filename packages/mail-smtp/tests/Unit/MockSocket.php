@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mail\Smtp\Tests\Unit;
 
 use Marko\Mail\Smtp\SocketInterface;
+use Time\Duration;
 
 class MockSocket implements SocketInterface
 {
@@ -21,7 +22,7 @@ class MockSocket implements SocketInterface
 
     public private(set) ?string $encryption = null;
 
-    public private(set) ?int $timeout = null;
+    public private(set) ?Duration $timeout = null;
 
     public function __construct(
         private readonly array $responses,
@@ -32,7 +33,7 @@ class MockSocket implements SocketInterface
         string $host,
         int $port,
         ?string $encryption = null,
-        int $timeout = 30,
+        ?Duration $timeout = null,
     ): void {
         $this->host = $host;
         $this->encryption = $encryption;

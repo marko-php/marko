@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp\Tests\Unit;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Mail\Exception\TransportException;
 use Marko\Mail\Smtp\SocketInterface;
 use Marko\Mail\Smtp\StreamSocket;
+use Time\Duration;
 
 /**
  * Test helper: StreamSocket with an injectable stream for unit testing read/write.
@@ -18,6 +20,17 @@ class TestableStreamSocket extends StreamSocket
         mixed $stream,
     ): void {
         $this->stream = $stream;
+    }
+
+    public function applyTimeoutToStream(
+        Duration $timeout,
+    ): void {
+        $this->applyReadTimeout($timeout);
+    }
+
+    public function appliedTimeout(): ?Duration
+    {
+        return $this->timeout;
     }
 }
 
@@ -162,7 +175,7 @@ it('opens a plain connection for tls so that STARTTLS can upgrade it', function 
 
     $socket = new StreamSocket();
     $started = microtime(true);
-    $socket->connect('127.0.0.1', (int) $port, 'tls', 2);
+    $socket->connect('127.0.0.1', (int) $port, 'tls', Duration::fromSeconds(2));
 
     expect($socket->connected)->toBeTrue()
         ->and(microtime(true) - $started)->toBeLessThan(1.0);
@@ -241,7 +254,7 @@ it('throws when the server stalls in the middle of a reply line', function (): v
     $peer = null;
 
     try {
-        $socket->connect('127.0.0.1', (int) $port, null, 1);
+        $socket->connect('127.0.0.1', (int) $port, null, Duration::fromSeconds(1));
         $peer = stream_socket_accept($server, 5);
         fwrite($peer, '250 ok');
 
@@ -270,7 +283,7 @@ it('throws and closes the socket when the server does not reply within the timeo
     $peer = null;
 
     try {
-        $socket->connect('127.0.0.1', (int) $port, null, 1);
+        $socket->connect('127.0.0.1', (int) $port, null, Duration::fromSeconds(1));
         $peer = stream_socket_accept($server, 5);
 
         $started = microtime(true);
@@ -294,4 +307,88 @@ it('throws and closes the socket when the server does not reply within the timeo
 
         fclose($server);
     }
+});
+
+it('connects with a 30 second timeout when none is given', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    $socket = new TestableStreamSocket();
+    $socket->connect('127.0.0.1', (int) $port);
+
+    expect($socket->appliedTimeout())->toEqual(Duration::fromSeconds(30));
+
+    $socket->close();
+    fclose($server);
+});
+
+it('times out a read after a sub-second timeout', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    $socket = new StreamSocket();
+    $peer = null;
+
+    try {
+        $socket->connect('127.0.0.1', (int) $port, null, Duration::fromMilliseconds(300));
+        $peer = stream_socket_accept($server, 5);
+
+        $started = microtime(true);
+
+        try {
+            $socket->read();
+            $this->fail('Expected TransportException');
+        } catch (TransportException $exception) {
+            $elapsed = microtime(true) - $started;
+        }
+
+        expect($exception->getContext())->toContain('within 0.3 seconds')
+            ->and($elapsed)->toBeLessThan(15.0);
+    } finally {
+        $socket->close();
+
+        if (is_resource($peer)) {
+            fclose($peer);
+        }
+
+        fclose($server);
+    }
+});
+
+it('still reports a timed out read when the timeout is shorter than a microsecond', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    $client = stream_socket_client("tcp://127.0.0.1:$port");
+    $peer = stream_socket_accept($server, 5);
+
+    $socket = new TestableStreamSocket();
+    $socket->injectStream($client);
+    $socket->applyTimeoutToStream(Duration::fromNanoseconds(500));
+
+    expect(fn (): string => $socket->read())->toThrow(TransportException::class)
+        ->and($socket->connected)->toBeFalse();
+
+    fclose($peer);
+    fclose($server);
+});
+
+it('throws InvalidDurationException before opening a socket when the timeout is negative', function (): void {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    [, $port] = explode(':', stream_socket_get_name($server, false));
+
+    $socket = new StreamSocket();
+
+    expect(fn () => $socket->connect('127.0.0.1', (int) $port, null, Duration::fromSeconds(1)->negate()))
+        ->toThrow(InvalidDurationException::class)
+        ->and($socket->connected)->toBeFalse();
+
+    $read = [$server];
+    $write = null;
+    $except = null;
+
+    // A listener reports readable when a client is waiting to be accepted
+    expect(stream_select($read, $write, $except, 0))->toBe(0);
+
+    fclose($server);
 });

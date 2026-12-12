@@ -7,6 +7,26 @@ use GuzzleHttp\Psr7\Request;
 use Marko\Filesystem\S3\Config\S3Config;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
+use Time\Duration;
+
+/**
+ * A client that presigns any request and writes the expiry it was given to $expiresAt.
+ */
+function presigningClient(
+    ?DateTimeImmutable &$expiresAt,
+): MockS3Client {
+    return MockS3Client::create([
+        'createPresignedRequest' => function (
+            CommandInterface $command,
+            DateTimeImmutable $expires,
+            array $options,
+        ) use (&$expiresAt) {
+            $expiresAt = $expires;
+
+            return new Request('GET', 'https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true');
+        },
+    ]);
+}
 
 it('generates public URL using default S3 endpoint pattern', function () {
     $client = MockS3Client::create();
@@ -90,9 +110,48 @@ it('generates pre-signed temporary URL with custom expiration', function () {
     ]);
 
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
-    $url = $filesystem->temporaryUrl('file.txt', 7200);
+    $url = $filesystem->temporaryUrl('file.txt', Duration::fromSeconds(7200));
 
     expect($url)->toBe('https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true');
+});
+
+it('rounds a fractional expiration up to a whole second', function () {
+    $expiresAt = null;
+    $filesystem = new S3Filesystem(presigningClient($expiresAt), MockS3Client::createConfig());
+
+    $before = time();
+    $filesystem->temporaryUrl('file.txt', Duration::fromMilliseconds(1500));
+    $after = time();
+
+    expect($expiresAt->getTimestamp())
+        ->toBeGreaterThanOrEqual($before + 2)
+        ->toBeLessThanOrEqual($after + 2);
+});
+
+it('presigns a URL that expires the given Duration from now', function () {
+    $expiresAt = null;
+    $filesystem = new S3Filesystem(presigningClient($expiresAt), MockS3Client::createConfig());
+
+    $before = time();
+    $filesystem->temporaryUrl('file.txt', Duration::fromSeconds(7200));
+    $after = time();
+
+    expect($expiresAt->getTimestamp())
+        ->toBeGreaterThanOrEqual($before + 7200)
+        ->toBeLessThanOrEqual($after + 7200);
+});
+
+it('presigns a URL that expires in one hour when no Duration is given', function () {
+    $expiresAt = null;
+    $filesystem = new S3Filesystem(presigningClient($expiresAt), MockS3Client::createConfig());
+
+    $before = time();
+    $filesystem->temporaryUrl('file.txt');
+    $after = time();
+
+    expect($expiresAt->getTimestamp())
+        ->toBeGreaterThanOrEqual($before + 3600)
+        ->toBeLessThanOrEqual($after + 3600);
 });
 
 it('uses custom endpoint for URL generation on S3-compatible services', function () {

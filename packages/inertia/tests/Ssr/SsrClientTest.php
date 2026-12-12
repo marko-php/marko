@@ -7,6 +7,7 @@ use Marko\Inertia\Ssr\CurlSsrTransport;
 use Marko\Inertia\Ssr\SsrClient;
 use Marko\Inertia\Ssr\SsrTransportInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function createSsrClient(
     SsrTransportInterface $transport,
@@ -64,6 +65,80 @@ test('curl ssr transport returns null when curl extension is unavailable', funct
 })->skip(
     function_exists('curl_init'),
     'The curl extension is available in this environment.',
+);
+
+function closedLoopbackUrl(): string
+{
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+    $name = stream_socket_get_name($server, false);
+    fclose($server);
+
+    return 'http://' . $name . '/render';
+}
+
+it('accepts Duration timeouts and returns null for a server that cannot be reached', function () {
+    $transport = new CurlSsrTransport(
+        timeout: Duration::fromMilliseconds(500),
+        connectTimeout: Duration::fromMilliseconds(200),
+    );
+
+    expect($transport->post(closedLoopbackUrl(), '{}'))->toBeNull();
+})->skip(
+    ! function_exists('curl_init'),
+    'The curl extension is not available in this environment.',
+);
+
+it('gives up on a silent server after a sub-second timeout', function () {
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+    $url = 'http://' . stream_socket_get_name($server, false) . '/render';
+    $transport = new CurlSsrTransport(timeout: Duration::fromMilliseconds(300));
+
+    $startedAt = hrtime(true);
+    $result = $transport->post($url, '{}');
+    $elapsedSeconds = (hrtime(true) - $startedAt) / 1_000_000_000;
+    fclose($server);
+
+    expect($result)->toBeNull()
+        ->and($elapsedSeconds)->toBeLessThan(4.0);
+})->skip(
+    ! function_exists('curl_init'),
+    'The curl extension is not available in this environment.',
+);
+
+readonly class CurlOptionsProbe extends CurlSsrTransport
+{
+    /**
+     * @return array<int, int>
+     */
+    public function options(): array
+    {
+        return $this->timeoutOptions();
+    }
+}
+
+it('never passes a positive timeout to curl as 0', function () {
+    $probe = new CurlOptionsProbe(
+        timeout: Duration::fromNanoseconds(1),
+        connectTimeout: Duration::fromNanoseconds(1),
+    );
+
+    expect($probe->options())->toBe([
+        CURLOPT_TIMEOUT_MS => 1,
+        CURLOPT_CONNECTTIMEOUT_MS => 1,
+    ]);
+})->skip(
+    ! function_exists('curl_init'),
+    'The curl extension is not available in this environment.',
+);
+
+it('uses a 5 second timeout and a 1 second connect timeout when none are given', function () {
+    expect((new CurlOptionsProbe())->options())->toBe([
+        CURLOPT_TIMEOUT_MS => 5000,
+        CURLOPT_CONNECTTIMEOUT_MS => 1000,
+    ]);
+})->skip(
+    ! function_exists('curl_init'),
+    'The curl extension is not available in this environment.',
 );
 
 class FakeSsrTransport implements SsrTransportInterface

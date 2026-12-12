@@ -9,6 +9,7 @@ use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Filesystem\S3\Tests\Support\MockS3Client;
+use Time\Duration;
 
 it('url-encodes each CopySource segment so query strings cannot select another version', function () {
     $client = MockS3Client::create([
@@ -94,7 +95,7 @@ it('still strips a leading slash from paths', function () {
     expect($client->calls[0]['args']['Key'])->toBe('uploads/images/photo.jpg');
 });
 
-it('rejects temporary URL expirations outside 1 to 604800 seconds', function (int $expiration) {
+it('rejects temporary URL expirations outside 1 to 604800 seconds', function (Duration $expiration) {
     $client = MockS3Client::create();
     $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
 
@@ -102,12 +103,12 @@ it('rejects temporary URL expirations outside 1 to 604800 seconds', function (in
         ->toThrow(FilesystemException::class, 'Invalid temporary URL expiration')
         ->and($client->calls)->toBe([]);
 })->with([
-    'zero' => 0,
-    'negative' => -60,
-    'over seven days' => 604801,
+    'zero' => Duration::fromSeconds(0),
+    'negative' => Duration::fromSeconds(60)->negate(),
+    'over seven days' => Duration::fromSeconds(604801),
 ]);
 
-it('accepts temporary URL expirations at the bounds', function (int $expiration) {
+it('accepts temporary URL expirations at the bounds', function (Duration $expiration) {
     $client = MockS3Client::create([
         'createPresignedRequest' => fn (CommandInterface $command, $expires, array $options) => new Request(
             'GET',
@@ -120,6 +121,29 @@ it('accepts temporary URL expirations at the bounds', function (int $expiration)
     expect($filesystem->temporaryUrl('file.txt', $expiration))
         ->toBe('https://test-bucket.s3.us-east-1.amazonaws.com/file.txt?signed=true');
 })->with([
-    'one second' => 1,
-    'seven days' => 604800,
+    'one second' => Duration::fromSeconds(1),
+    'seven days' => Duration::fromSeconds(604800),
 ]);
+
+it('rejects an expiration Duration shorter than one second', function () {
+    $client = MockS3Client::create();
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+
+    expect(fn () => $filesystem->temporaryUrl('file.txt', Duration::fromMilliseconds(500)))
+        ->toThrow(FilesystemException::class, 'Invalid temporary URL expiration: 0.5 seconds')
+        ->and($client->calls)->toBeEmpty();
+});
+
+it('rejects an expiration Duration longer than seven days', function () {
+    $client = MockS3Client::create();
+    $filesystem = new S3Filesystem($client, MockS3Client::createConfig());
+
+    expect(
+        fn () => $filesystem->temporaryUrl(
+            'file.txt',
+            Duration::fromSeconds(604800)->add(Duration::fromNanoseconds(1)),
+        ),
+    )
+        ->toThrow(FilesystemException::class, 'Invalid temporary URL expiration: 604800 seconds')
+        ->and($client->calls)->toBeEmpty();
+});

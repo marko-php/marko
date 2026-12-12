@@ -265,6 +265,7 @@ The S3 driver provides methods for generating URLs to stored files:
 
 ```php
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
+use Time\Duration;
 
 /** @var S3Filesystem $s3 */
 $s3 = $this->filesystemManager->disk('s3');
@@ -273,7 +274,7 @@ $s3 = $this->filesystemManager->disk('s3');
 $url = $s3->url('images/photo.jpg');
 
 // Temporary pre-signed URL (default: 1 hour)
-$tempUrl = $s3->temporaryUrl('private/report.pdf', expiration: 3600);
+$tempUrl = $s3->temporaryUrl('private/report.pdf', expiration: Duration::fromHours(1));
 ```
 
 URL format depends on your configuration:
