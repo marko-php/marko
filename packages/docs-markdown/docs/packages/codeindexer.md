@@ -59,6 +59,31 @@ class MyTool
 }
 ```
 
+### Finding a template by name
+
+`TemplateLookup::find()` returns the entries a template name refers to, the one the renderer picks first. It accepts `web::page`, the full `app/web::page`, and names that go through `extra.marko.templates_for`.
+
+```php
+use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Views\TemplateLookup;
+
+class TemplatePath
+{
+    public function __construct(
+        private IndexCache $indexCache,
+        private TemplateLookup $templateLookup,
+    ) {}
+
+    public function of(
+        string $template,
+    ): ?string {
+        $matches = $this->templateLookup->find($this->indexCache->getTemplates(), $template);
+
+        return $matches[0]->absolutePath ?? null;
+    }
+}
+```
+
 ### Rebuilding the index
 
 The running MCP/LSP server re-checks staleness on **every read** — there is no TTL window. Any addition, edit, or deletion under `app/`, `modules/`, or the project-root `config/`, and any `composer require`, `update`, or `remove`, is visible to tooling on the very next tool call, with no server restart or manual rebuild. You can also force a clean rebuild from the CLI:
@@ -96,7 +121,7 @@ The concrete indexer. Holds both the raw key/value cache and the high-level symb
 | `getCommands()` | `list<CommandEntry>` | All `#[Command]` registrations |
 | `getRoutes()` | `list<RouteEntry>` | All route attributes |
 | `getConfigKeys()` | `list<ConfigKeyEntry>` | All config keys |
-| `getTemplates()` | `list<TemplateEntry>` | All view templates |
+| `getTemplates()` | `list<TemplateEntry>` | Latte and Twig templates of enabled modules, strongest module first |
 | `getTranslationKeys()` | `list<TranslationEntry>` | All translation keys |
 | `findObserversForEvent(string $eventClass)` | `list<ObserverEntry>` | Observers listening to a given event |
 | `findPluginsForTarget(string $targetClass)` | `list<PluginEntry>` | Plugins targeting a given class |

@@ -14,7 +14,7 @@ class TemplateScanner
 {
     /** @param list<string> $extensions */
     public function __construct(
-        private readonly array $extensions = ['latte'],
+        private readonly array $extensions = ['latte', 'twig'],
     ) {}
 
     /** @return list<TemplateEntry> */
@@ -53,6 +53,8 @@ class TemplateScanner
                 templateName: $templateName,
                 absolutePath: $file->getPathname(),
                 extension: $ext,
+                templatesFor: $module->templatesFor,
+                source: $module->source,
             );
         }
 

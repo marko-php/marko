@@ -181,6 +181,20 @@ describe('DiscoveryCache modules, middleware, sections and staleness', function 
         );
     });
 
+    it('throws versionMismatch for a version 5 cache file', function (): void {
+        $path = $this->cache->path();
+        mkdir(dirname($path), 0755, true);
+        file_put_contents(
+            $path,
+            "<?php return ['version' => 5, 'preferences' => [], 'plugins' => [], 'observers' => [], 'commands' => []];",
+        );
+
+        expect(fn () => $this->cache->load())->toThrow(
+            DiscoveryCacheException::class,
+            'found 5, expected ' . DiscoveryCache::CACHE_VERSION,
+        );
+    });
+
     it('throws malformed when a module record or section is invalid', function (): void {
         $path = $this->cache->path();
         mkdir(dirname($path), 0755, true);

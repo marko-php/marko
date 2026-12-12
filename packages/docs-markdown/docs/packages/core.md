@@ -462,7 +462,7 @@ Without a cache, every boot discovers the application from scratch: it scans eve
 The cache holds:
 
 - the resolved module list, in load order (the `composer.json` fields only --- each `module.php` is still loaded, so its bindings and `boot` closures stay live)
-- preferences, plugins, observers and commands
+- the winning Preference for each replaced class, plus plugins, observers and commands
 - the global middleware order
 - one section per [discovery contributor](#adding-a-section-to-the-discovery-cache): routes from [`marko/routing`](/docs/packages/routing/#route-cache), entities from [`marko/database`](/docs/packages/database/#entity-discovery-cache), the merged config from [`marko/config`](/docs/packages/config/#config-caching)
 - a fingerprint of the installed packages, module directories and root config files, so a stale cache fails loudly
