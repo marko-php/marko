@@ -29,7 +29,10 @@ readonly class FrontendDetector
 
     private function buildCommand(): string
     {
-        if (file_exists($this->projectRoot . '/bun.lockb')) {
+        if (
+            file_exists($this->projectRoot . '/bun.lock')
+            || file_exists($this->projectRoot . '/bun.lockb')
+        ) {
             return 'bun run dev';
         }
 
