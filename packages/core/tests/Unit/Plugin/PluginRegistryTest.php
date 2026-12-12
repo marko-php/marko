@@ -763,3 +763,74 @@ it('accepts a plugin on a non-final method of a class that has other final metho
 
     expect($registry->hasPluginsFor(FinalMethodTargetService::class))->toBeTrue();
 });
+
+// ---------------------------------------------------------------------------
+// By-reference methods
+// ---------------------------------------------------------------------------
+
+interface ReferenceHookTargetInterface
+{
+    public function collect(array &$items): void;
+
+    public function &items(): array;
+}
+
+class ReferenceHookTargetService implements ReferenceHookTargetInterface
+{
+    private array $items = [];
+
+    public function collect(
+        array &$items,
+    ): void {
+        $items[] = 'collected';
+    }
+
+    public function &items(): array
+    {
+        return $this->items;
+    }
+}
+
+class ReferenceHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function collect(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function items(): void {}
+}
+
+it('throws when a plugin hooks a method with a by-reference parameter', function (
+    string $targetClass,
+    string $timing,
+): void {
+    $registry = new PluginRegistry();
+
+    expect(fn () => $registry->register(new PluginDefinition(
+        pluginClass: ReferenceHookPlugin::class,
+        targetClass: $targetClass,
+        beforeMethods: $timing === 'before' ? ['collect' => ['pluginMethod' => 'collect', 'sortOrder' => 10]] : [],
+        afterMethods: $timing === 'after' ? ['collect' => ['pluginMethod' => 'collect', 'sortOrder' => 10]] : [],
+    )))->toThrow(
+        PluginException::class,
+        "Plugin 'ReferenceHookPlugin' cannot hook '$targetClass::collect()' because its parameter '\$items' is passed by reference",
+    );
+})->with([
+    'interface, before' => [ReferenceHookTargetInterface::class, 'before'],
+    'interface, after' => [ReferenceHookTargetInterface::class, 'after'],
+    'class, before' => [ReferenceHookTargetService::class, 'before'],
+    'class, after' => [ReferenceHookTargetService::class, 'after'],
+]);
+
+it('throws when a plugin hooks a method that returns by reference', function (): void {
+    $registry = new PluginRegistry();
+
+    expect(fn () => $registry->register(new PluginDefinition(
+        pluginClass: ReferenceHookPlugin::class,
+        targetClass: ReferenceHookTargetInterface::class,
+        afterMethods: ['items' => ['pluginMethod' => 'items', 'sortOrder' => 10]],
+    )))->toThrow(
+        PluginException::class,
+        "Plugin 'ReferenceHookPlugin' cannot hook 'ReferenceHookTargetInterface::items()' because the method returns by reference",
+    );
+});
