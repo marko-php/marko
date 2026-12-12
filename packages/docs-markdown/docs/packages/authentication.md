@@ -1286,7 +1286,7 @@ class DashboardController
 For a user who isn't verified:
 
 - a browser request is redirected to `verification.notice_route`;
-- a request that wants JSON gets a `403` `EmailNotVerifiedException`: `{"message": "Your email address is not verified."}`.
+- a request that [wants JSON](/docs/packages/routing/#json-or-html) gets a `403` `EmailNotVerifiedException`: `{"message": "Your email address is not verified."}`.
 
 Misconfiguration is never let through quietly:
 
@@ -1331,7 +1331,7 @@ class AccountController
 When the session isn't recently confirmed:
 
 - a browser request is redirected to `password_confirmation.route`, with its URL remembered through `IntendedUrlInterface` (only GET and HEAD URLs are remembered, since a redirect can only revisit those);
-- a request that wants JSON gets a `423` `PasswordConfirmationRequiredException`: `{"message": "Password confirmation required."}`.
+- a request that [wants JSON](/docs/packages/routing/#json-or-html) gets a `423` `PasswordConfirmationRequiredException`: `{"message": "Password confirmation required."}`.
 
 `#[Middleware]` takes only class names, so the timeout and the route are global config, not per-route arguments.
 
@@ -1476,9 +1476,9 @@ class DashboardController
 When the request is not authenticated, `AuthMiddleware` does one of two things:
 
 - **Redirects** to `redirectTo` (default `/login`) when the guard is stateful, such as `SessionGuard`, and the request does not want JSON. A redirect is a real response, not an error.
-- **Throws a `401` `UnauthenticatedException`** (an `HttpException`) otherwise: when `redirectTo` is `null`, when the request wants JSON (`Request::wantsJson()`, whatever the guard), and always for a [stateless guard](#stateless-guards) such as the token guard, because API clients can't follow a login redirect. A stateless guard's `401` also carries its `WWW-Authenticate` challenge (`WWW-Authenticate: Bearer` for the token guard).
+- **Throws a `401` `UnauthenticatedException`** (an `HttpException`) otherwise: when `redirectTo` is `null`, when the request wants JSON (`Request::wantsJson()`, whatever the guard; see [JSON or HTML](/docs/packages/routing/#json-or-html)), and always for a [stateless guard](#stateless-guards) such as the token guard, because API clients can't follow a login redirect. A stateless guard's `401` also carries its `WWW-Authenticate` challenge (`WWW-Authenticate: Bearer` for the token guard).
 
-The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions), so the format comes from the request, not from the guard. It is JSON when the `Accept` header asks for `application/json` or a `+json` type (or when the request has a JSON `Content-Type` and no `Accept`), and a minimal HTML page otherwise:
+The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions), so the format comes from the request, not from the guard. It is JSON when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule, and a minimal HTML page otherwise:
 
 ```json
 {"message": "Unauthorized."}

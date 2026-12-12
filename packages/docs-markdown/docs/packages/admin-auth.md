@@ -137,7 +137,7 @@ class CatalogController
 When no admin is logged in, `AdminAuthMiddleware` does one of two things:
 
 - **Redirects** to `{prefix}/login` (`/admin/login` by default) when the guard is stateful (the session guard) and the request does not want JSON.
-- **Throws a `401` `UnauthenticatedException`** (an `HttpException` from `marko/authentication`) in every other case: when the request wants JSON (`Request::wantsJson()`: an `Accept` header with `application/json` or a `+json` type), and always when the guard is stateless (`StatelessGuardInterface`, such as the token guard), whatever the `Accept` header, because an API client can't follow a login redirect. On a stateless guard the `401` carries the guard's `WWW-Authenticate` challenge (`Bearer` for the token guard), the same response [`AuthMiddleware`](/docs/packages/authentication/) sends.
+- **Throws a `401` `UnauthenticatedException`** (an `HttpException` from `marko/authentication`) in every other case: when the request wants JSON (`Request::wantsJson()`, see [JSON or HTML](/docs/packages/routing/#json-or-html)), and always when the guard is stateless (`StatelessGuardInterface`, such as the token guard), whatever the `Accept` header, because an API client can't follow a login redirect. On a stateless guard the `401` carries the guard's `WWW-Authenticate` challenge (`Bearer` for the token guard), the same response [`AuthMiddleware`](/docs/packages/authentication/) sends.
 
 `AdminAuthMiddleware` uses the [admin guard](#the-admin-guard) (`admin-auth.guard`), so when that guard is a token guard, such as a headless admin served through [`marko/admin-api`](/docs/packages/admin-api/), it never redirects.
 

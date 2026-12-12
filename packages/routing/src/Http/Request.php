@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Http;
 
+use Marko\Core\Http\JsonNegotiation;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UploadedFileException;
@@ -183,20 +184,17 @@ readonly class Request
      */
     public function isJson(): bool
     {
-        return $this->isJsonMediaType($this->mediaType($this->header('Content-Type', '')));
+        return JsonNegotiation::isJson($this->header('Content-Type'));
     }
 
     /**
-     * Whether the client asked for a JSON response via its Accept header.
+     * Whether the response should be JSON: the higher `q` of HTML and JSON in the Accept header
+     * wins and JSON wins a tie. With no preference (Accept is missing, empty or accepts any type), a
+     * JSON request body ({@see isJson()}) means JSON. See {@see JsonNegotiation::wantsJson()}.
      */
     public function wantsJson(): bool
     {
-        $accept = $this->header('Accept', '');
-
-        return array_any(
-            explode(',', $accept),
-            fn (string $mediaRange): bool => $this->isJsonMediaType($this->mediaType($mediaRange)),
-        );
+        return JsonNegotiation::wantsJson($this->header('Accept'), $this->header('Content-Type'));
     }
 
     /**
@@ -446,13 +444,6 @@ readonly class Request
         string $headerValue,
     ): string {
         return strtolower(trim(explode(';', $headerValue, 2)[0]));
-    }
-
-    private function isJsonMediaType(
-        string $mediaType,
-    ): bool {
-        return $mediaType === 'application/json'
-            || str_ends_with($mediaType, '+json');
     }
 
     /**

@@ -71,6 +71,14 @@ it('throws a 403 EmailNotVerifiedException for an unverified JSON request', func
     }
 });
 
+it('throws a 403 for an unverified user\'s JSON body without an Accept header', function (): void {
+    $user = new VerifiableUser(id: 1, email: 'ada@example.com');
+    $request = new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']);
+
+    expect(fn () => emailVerifiedMiddleware(guardWithUser($user))->handle($request, okNext()))
+        ->toThrow(EmailNotVerifiedException::class);
+});
+
 it('throws a configuration error for a user that does not implement MustVerifyEmailInterface', function (): void {
     $middleware = emailVerifiedMiddleware(guardWithUser(new FakeAuthenticatable(id: 1)));
 

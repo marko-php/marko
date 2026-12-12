@@ -160,6 +160,14 @@ it('answers a JSON request with a 423 instead of a redirect', function (): void 
     }
 });
 
+it('answers a JSON body without an Accept header with a 423', function (): void {
+    $harness = new PasswordConfirmationMiddlewareHarness();
+    $request = PasswordConfirmationMiddlewareHarness::request(headers: ['Content-Type' => 'application/json']);
+
+    expect(fn () => $harness->middleware()->handle($request, passwordConfirmationNext()))
+        ->toThrow(PasswordConfirmationRequiredException::class);
+});
+
 it('throws a configuration error on a stateless guard', function (): void {
     $harness = new PasswordConfirmationMiddlewareHarness();
     $harness->confirmation->markConfirmed();

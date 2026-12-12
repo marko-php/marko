@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\ErrorsSimple;
 
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Http\JsonNegotiation;
 
 class Environment
 {
@@ -69,36 +70,13 @@ class Environment
     }
 
     /**
-     * Whether the current request asks for a JSON response: an Accept header
-     * containing application/json or a +json type, or a JSON Content-Type
-     * when no Accept header is sent. Error handlers run outside the router,
-     * so this reads the server variables directly.
+     * Whether the current request asks for a JSON response, by the rule in
+     * JsonNegotiation. Error handlers run outside the router, so this reads
+     * the server variables directly.
      */
     public function acceptsJson(): bool
     {
-        $server = $this->server ?? $_SERVER;
-        $accept = $server['HTTP_ACCEPT'] ?? null;
-
-        if (
-            is_string($accept)
-            && $accept !== ''
-        ) {
-            return $this->isJsonMediaType($accept);
-        }
-
-        $contentType = $server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? '';
-
-        return is_string($contentType)
-            && $this->isJsonMediaType($contentType);
-    }
-
-    private function isJsonMediaType(
-        string $value,
-    ): bool {
-        $value = strtolower($value);
-
-        return str_contains($value, 'application/json')
-            || str_contains($value, '+json');
+        return JsonNegotiation::serverWantsJson($this->server ?? $_SERVER);
     }
 
     private function getSapi(): string
