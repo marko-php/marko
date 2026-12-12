@@ -18,43 +18,17 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Webhook\Config\WebhookConfig;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use RuntimeException;
 use Time\Duration;
-
-/**
- * Records every saved attempt; optionally fails on save to simulate a database outage.
- */
-class RecordingWebhookAttemptRepository implements WebhookAttemptRepositoryInterface
-{
-    /** @var array<WebhookAttempt> */
-    public array $saved = [];
-
-    public function __construct(
-        private readonly bool $failOnSave = false,
-    ) {}
-
-    public function save(
-        WebhookAttempt $attempt,
-    ): WebhookAttempt {
-        if ($this->failOnSave) {
-            throw new RuntimeException('Database is unavailable');
-        }
-
-        $this->saved[] = $attempt;
-
-        return $attempt;
-    }
-}
 
 /**
  * Wires a real WebhookDispatcher on a FakeHttpClient into a DispatchWebhookJob, so the

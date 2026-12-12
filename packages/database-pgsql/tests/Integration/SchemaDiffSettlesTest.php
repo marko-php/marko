@@ -22,11 +22,13 @@ use Marko\Database\PgSql\Sql\PgSqlGenerator;
 use Marko\Database\PgSql\Tests\Fixtures\IntegrationDatabase;
 use Marko\Database\Schema\IdentifierName;
 use Marko\Database\Schema\Table as SchemaTable;
+use Marko\Webhook\Entity\WebhookAttempt;
 
 /*
  * Schema diffs that must settle against a real PostgreSQL server: uniqueness added to or removed from an existing
  * column, including the UNIQUE constraint an inline UNIQUE creates. Entities go through EntityMetadataFactory and
- * SchemaBuilder, as db:migrate builds them. The tests create and drop the settle_* tables and passkey_credentials.
+ * SchemaBuilder, as db:migrate builds them. The tests create and drop the settle_* tables, passkey_credentials
+ * and webhook_attempts.
  *
  * Settings come from tests/Fixtures/IntegrationDatabase. With MARKO_INTEGRATION_REQUIRED set (CI), a missing host
  * fails instead of skipping. Part of the integration-services group.
@@ -68,6 +70,7 @@ beforeEach(function (): void {
             'settle_tokens',
             'settle_levels',
             'passkey_credentials',
+            'webhook_attempts',
         ];
 
         foreach ($tables as $table) {
@@ -166,6 +169,75 @@ describe('PostgreSQL schema diffs that settle', function (): void {
         expect($this->introspector->tableExists('passkey_credentials'))->toBeTrue()
             ->and(($this->diffAgainst)($entityTable)->isEmpty())->toBeTrue();
     });
+
+    it('stores a webhook URL longer than 255 characters', function (): void {
+        $url = 'https://example.com/webhooks/' . str_repeat('a', 300);
+
+        ($this->create)(pgsqlSettleSchema(new WebhookAttempt()));
+        $this->connection->execute(
+            'INSERT INTO webhook_attempts (webhook_url, event, attempt_number) VALUES (?, ?, ?)',
+            [$url, 'order.created', 1],
+        );
+
+        expect(array_column($this->connection->query('SELECT webhook_url FROM webhook_attempts'), 'webhook_url'))
+            ->toBe([$url]);
+    });
+
+    it(
+        'changes webhook_url to TEXT in an existing webhook_attempts table, keeps its rows and then diffs empty',
+        function (): void {
+            $before = pgsqlSettleSchema(new #[Table('webhook_attempts')] class () extends Entity
+            {
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(primaryKey: true, autoIncrement: true)]
+                public ?int $id = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public string $webhookUrl;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public string $event;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public ?int $statusCode = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(type: 'TEXT')]
+                public ?string $responseBody = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(type: 'TEXT')]
+                public ?string $errorMessage = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public int $attemptNumber;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public ?string $attemptedAt = null;
+            });
+            $after = pgsqlSettleSchema(new WebhookAttempt());
+
+            ($this->create)($before);
+            $this->connection->execute(
+                'INSERT INTO webhook_attempts (webhook_url, event, attempt_number) VALUES (?, ?, ?)',
+                ['https://example.com/hook', 'order.created', 1],
+            );
+            $diff = ($this->diffAgainst)($after);
+            ($this->run)($this->generator->generateUp($diff));
+
+            expect($diff->isEmpty())->toBeFalse()
+                ->and(($this->diffAgainst)($after)->isEmpty())->toBeTrue()
+                ->and(
+                    array_column($this->connection->query('SELECT webhook_url FROM webhook_attempts'), 'webhook_url'),
+                )
+                ->toBe(['https://example.com/hook']);
+        },
+    );
 
     it('diffs a table created with a unique column as empty', function (): void {
         ($this->create)($this->uniqueUsers);
