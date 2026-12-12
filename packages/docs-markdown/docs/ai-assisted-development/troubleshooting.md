@@ -17,18 +17,24 @@ export PATH="vendor/bin:$PATH"
 
 Or invoke the binary by its project-local path: `./vendor/bin/marko ...`.
 
-### devai:install prints "No agent CLIs detected on PATH"
+### devai:install fails with "No AI agents to configure."
 
-The installer detects Claude Code, Codex, Cursor and Gemini CLI by their `claude`, `codex`, `cursor` and `gemini` binaries, Copilot by a `.github/` directory, and Junie by an `.idea/` or `.junie/` directory. If no agents are found:
+The installer detects Claude Code, Codex, Cursor and Gemini CLI by their `claude`, `codex`, `cursor` and `gemini` binaries, Copilot by a `.github/` directory, and Junie by an `.idea/` or `.junie/` directory. If no agents are found, the command exits with code 1 and writes no `.marko/devai.json`. To fix it:
 
 1. Confirm the agent's CLI is on your `PATH`, or the directory exists in the project root.
-2. Bypass detection and force a specific agent set with the `--agents` flag (comma-separated, no space). Add `--force`, because the run that found no agents already created `.marko/devai.json`:
+2. Bypass detection and name the agents with the `--agents` flag (comma-separated). Spaces after the commas are fine when you quote the value:
 
 ```bash
-marko devai:install --agents=claude-code,codex --force
+marko devai:install --agents=claude-code,codex
 ```
 
 Supported agent identifiers: `claude-code`, `codex`, `cursor`, `copilot`, `gemini-cli`, `junie`.
+
+### devai:install fails with "Unknown AI agent"
+
+A name in `--agents` is not a supported agent identifier. The command exits with code 1, lists the valid names and writes no `.marko/devai.json`. Fix the spelling and run it again.
+
+`devai:update` fails the same way when the agents list in `.marko/devai.json` is empty or names an unknown agent. Run `marko devai:install --agents=<name,name> --force` to fix the marker.
 
 ### Permission denied writing agent files
 

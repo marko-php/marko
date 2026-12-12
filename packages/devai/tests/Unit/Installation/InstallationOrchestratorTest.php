@@ -6,6 +6,7 @@ use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\DevAi\Agents\CodexAgent;
 use Marko\DevAi\Agents\GeminiCliAgent;
 use Marko\DevAi\Contract\AgentInterface;
+use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
 use Marko\DevAi\Installation\DocsDriverResolver;
@@ -145,9 +146,14 @@ it('writes a marker on successful install', function (): void {
 });
 
 it('writes or updates .gitignore entries for generated files if user opts in', function (): void {
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: [], updateGitignore: true), $this->tempRoot);
+    $orchestrator->install(
+        new InstallationContext(selectedAgents: ['test-agent'], updateGitignore: true),
+        $this->tempRoot,
+    );
 
     $contents = (string) file_get_contents($this->tempRoot . '/.gitignore');
     expect($contents)->toContain('# marko/devai generated files')
@@ -155,19 +161,29 @@ it('writes or updates .gitignore entries for generated files if user opts in', f
 });
 
 it('does not write .gitignore when user does not opt in', function (): void {
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: [], updateGitignore: false), $this->tempRoot);
+    $orchestrator->install(
+        new InstallationContext(selectedAgents: ['test-agent'], updateGitignore: false),
+        $this->tempRoot,
+    );
 
     expect(file_exists($this->tempRoot . '/.gitignore'))->toBeFalse();
 });
 
 it('does not duplicate .gitignore entries on repeated installs', function (): void {
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: [], updateGitignore: true), $this->tempRoot);
     $orchestrator->install(
-        new InstallationContext(selectedAgents: [], force: true, updateGitignore: true),
+        new InstallationContext(selectedAgents: ['test-agent'], updateGitignore: true),
+        $this->tempRoot,
+    );
+    $orchestrator->install(
+        new InstallationContext(selectedAgents: ['test-agent'], force: true, updateGitignore: true),
         $this->tempRoot,
     );
 
@@ -176,7 +192,10 @@ it('does not duplicate .gitignore entries on repeated installs', function (): vo
 });
 
 it('writes .marko/devai.json on successful install capturing selected agents', function (): void {
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([
+        'claude-code' => makeInstallSpyAgent(installed: true),
+        'codex' => makeInstallSpyAgent(installed: true),
+    ]));
 
     $orchestrator->install(new InstallationContext(selectedAgents: ['claude-code', 'codex']), $this->tempRoot);
 
@@ -225,9 +244,11 @@ it('treats first install as having no previously-shipped skills', function (): v
 
 it('supports a --force flag to re-run from scratch (overwrites all generated files)', function (): void {
     mkdir($this->tempRoot . '/.marko', 0755, true);
-    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => []]));
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => ['claude-code']]));
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([
+        'claude-code' => makeInstallSpyAgent(installed: true),
+    ]));
 
     $result = $orchestrator->install(new InstallationContext(selectedAgents: ['claude-code']), $this->tempRoot);
     expect($result['status'])->toBe('skipped');
@@ -244,11 +265,13 @@ it('supports a --force flag to re-run from scratch (overwrites all generated fil
 
 it('detects a prior install and early-exits pointing the user to devai:update', function (): void {
     mkdir($this->tempRoot . '/.marko', 0755, true);
-    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => []]));
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => ['test-agent']]));
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]));
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     expect($result['status'])->toBe('skipped')
         ->and($result['message'])->toContain('devai:update');
@@ -328,9 +351,12 @@ it('runs docs-fts:build during install when marko/docs-fts is in vendor', functi
     );
 
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $buildCall = array_find(
         $runner->calls,
@@ -343,9 +369,12 @@ it('runs docs-fts:build during install when marko/docs-fts is in vendor', functi
 
 it('skips the docs index build when no driver is installed', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $buildCommands = array_map(fn ($c) => $c[1][0] ?? null, $runner->calls);
 
@@ -378,9 +407,12 @@ it('records a helpful log line when the docs index build fails', function (): vo
         }
     };
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $log = implode("\n", $result['log'] ?? []);
     expect($log)->toContain('docs-fts')
@@ -450,9 +482,12 @@ it('builds the index for the installed docs driver resolved from the registry', 
     );
 
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $buildCall = array_find(
         $runner->calls,
@@ -465,9 +500,12 @@ it('builds the index for the installed docs driver resolved from the registry', 
 
 it('logs the install hint when no docs driver is installed', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     expect(implode("\n", $result['log'] ?? []))->toContain('no search driver installed');
 });
@@ -496,9 +534,12 @@ it('records a helpful log line when the docs index build fails for the resolved 
         }
     };
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $log = implode("\n", $result['log'] ?? []);
     expect($log)->toContain('docs-vec')
@@ -508,9 +549,12 @@ it('records a helpful log line when the docs index build fails for the resolved 
 
 it('runs discovery:cache during install', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $cacheCall = array_find(
         $runner->calls,
@@ -542,9 +586,12 @@ it('still returns installed status when indexer:rebuild is unavailable', functio
         }
     };
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $log = implode("\n", $result['log'] ?? []);
     expect($result['status'])->toBe('installed')
@@ -569,9 +616,12 @@ it('still returns installed status when a warm-up command fails', function (): v
         }
     };
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     expect($result['status'])->toBe('installed');
 });
@@ -593,9 +643,12 @@ it('records a helpful log line when a warm-up command fails', function (): void 
         }
     };
 
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $log = implode("\n", $result['log'] ?? []);
     expect($log)->toContain('discovery:cache')
@@ -605,9 +658,12 @@ it('records a helpful log line when a warm-up command fails', function (): void 
 
 it('records a success log line when a warm-up command succeeds', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $result = $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $log = implode("\n", $result['log'] ?? []);
     expect($log)->toContain('[discovery]')
@@ -616,9 +672,12 @@ it('records a success log line when a warm-up command succeeds', function (): vo
 
 it('targets the project vendor/bin/marko for warm-up commands', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $warmUpCalls = array_filter(
         $runner->calls,
@@ -640,9 +699,12 @@ it('runs discovery:cache before indexer:rebuild', function (): void {
     );
 
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $commandSequence = array_map(fn ($call) => $call[1][0] ?? null, $runner->calls);
     $discoveryPos = array_search('discovery:cache', $commandSequence, true);
@@ -658,9 +720,12 @@ it('runs discovery:cache before indexer:rebuild', function (): void {
 
 it('runs indexer:rebuild during install', function (): void {
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $rebuildCall = array_find(
         $runner->calls,
@@ -680,9 +745,12 @@ it('does not hardcode the docs-fts package when resolving the driver to build', 
     );
 
     $runner = makeRecordingRunner();
-    $orchestrator = makeInstallOrchestrator(makeInstallRegistry([]), runner: $runner);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
 
-    $orchestrator->install(new InstallationContext(selectedAgents: []), $this->tempRoot);
+    $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
 
     $allArgs = array_merge(...array_column($runner->calls, 1));
     expect($allArgs)->not->toContain('docs-fts:build')
@@ -1099,3 +1167,67 @@ it('keeps a folder the developer makes under the name of a skill devai removed e
 
     expect(file_get_contents($this->tempRoot . '/.agents/skills/web-skill/SKILL.md'))->toBe('my own skill');
 });
+
+it('fails when only one of several names is unknown, without configuring the others', function (): void {
+    $agent = makeInstallSpyAgent(installed: true);
+    $runner = makeRecordingRunner();
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['test-agent' => $agent]), runner: $runner);
+
+    expect(fn () => $orchestrator->install(
+        new InstallationContext(selectedAgents: ['test-agent', 'claud']),
+        $this->tempRoot,
+    ))->toThrow(DevAiInstallException::class, 'claud')
+        ->and($agent->installCount)->toBe(0)
+        ->and($runner->calls)->toBeEmpty()
+        ->and(file_exists($this->tempRoot . '/.marko'))->toBeFalse();
+});
+
+it('installs normally over a marker with an empty agents list', function (): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => []]));
+    $agent = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['test-agent' => $agent]));
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    $marker = json_decode((string) file_get_contents($this->tempRoot . '/.marko/devai.json'), true);
+    expect($result['status'])->toBe('installed')
+        ->and($agent->installCount)->toBe(1)
+        ->and($marker['agents'])->toBe(['test-agent']);
+});
+
+it('still skips when a valid marker exists', function (array $selectedAgents): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents($this->tempRoot . '/.marko/devai.json', json_encode(['agents' => ['test-agent']]));
+    $agent = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['test-agent' => $agent]));
+    $context = new InstallationContext(selectedAgents: $selectedAgents);
+
+    $orchestrator->assertInstallable($context, $this->tempRoot);
+    $result = $orchestrator->install($context, $this->tempRoot);
+
+    expect($result['status'])->toBe('skipped')
+        ->and($agent->installCount)->toBe(0);
+})->with([
+    'a valid name' => [['test-agent']],
+    'no name' => [[]],
+    'an unknown name' => [['claud']],
+]);
+
+it('still skips when the marker is not valid JSON or has no agents key', function (string $contents): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents($this->tempRoot . '/.marko/devai.json', $contents);
+    $agent = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(makeInstallRegistry(['test-agent' => $agent]));
+    $context = new InstallationContext(selectedAgents: ['test-agent']);
+
+    $orchestrator->assertInstallable($context, $this->tempRoot);
+    $result = $orchestrator->install($context, $this->tempRoot);
+
+    expect($result['status'])->toBe('skipped')
+        ->and($agent->installCount)->toBe(0)
+        ->and(file_get_contents($this->tempRoot . '/.marko/devai.json'))->toBe($contents);
+})->with([
+    'not valid JSON' => ['{not json'],
+    'no agents key' => ['{"installedAt": "2026-01-01T00:00:00+00:00"}'],
+]);
