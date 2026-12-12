@@ -71,6 +71,7 @@ function sectionBootPackageModule(
         version: '1.0.0',
         bindings: $module['bindings'] ?? [],
         singletons: $module['singletons'] ?? [],
+        arguments: $module['arguments'] ?? [],
         path: $path,
         boot: $module['boot'] ?? null,
         discovery: $module['discovery'] ?? [],

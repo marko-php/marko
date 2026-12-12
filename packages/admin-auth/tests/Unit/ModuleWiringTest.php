@@ -12,6 +12,7 @@ use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\AdminAuth\PermissionRegistry;
 use Marko\AdminAuth\RegisteredPermission;
@@ -27,7 +28,10 @@ use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Session\Contracts\SessionInterface;
 use Marko\Testing\Fake\FakeGuard;
+use Marko\Testing\Fake\FakeSession;
+use ReflectionProperty;
 
 readonly class WiringAdminConfig implements AdminConfigInterface
 {
@@ -98,6 +102,7 @@ function adminAuthModuleContainer(
         version: '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'] ?? [],
+        arguments: $module['arguments'],
     ));
 
     return $container;
@@ -123,6 +128,28 @@ it('builds AdminAuthMiddleware from the module bindings without an app-level reg
     expect(adminAuthModuleContainer()->get(AdminAuthMiddleware::class))
         ->toBeInstanceOf(AdminAuthMiddleware::class);
 });
+
+it(
+    'gives AdminAuthMiddleware the admin intended URL service when a session driver is bound',
+    function (): void {
+        $container = adminAuthModuleContainer();
+        $container->instance(SessionInterface::class, new FakeSession());
+
+        $middleware = $container->get(AdminAuthMiddleware::class);
+
+        expect(new ReflectionProperty($middleware, 'intendedUrl')->getValue($middleware))
+            ->toBeInstanceOf(AdminIntendedUrl::class);
+    },
+);
+
+it(
+    'builds AdminAuthMiddleware without an intended URL service when no session driver is bound',
+    function (): void {
+        $middleware = adminAuthModuleContainer()->get(AdminAuthMiddleware::class);
+
+        expect(new ReflectionProperty($middleware, 'intendedUrl')->getValue($middleware))->toBeNull();
+    },
+);
 
 it('shares registered permissions between separately injected consumers', function (): void {
     $container = adminAuthModuleContainer();

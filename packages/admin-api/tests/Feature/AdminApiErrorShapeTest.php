@@ -101,6 +101,7 @@ function adminApiRouter(
         version: '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
+        arguments: $module['arguments'],
     ));
 
     $routes = new RouteCollection();
