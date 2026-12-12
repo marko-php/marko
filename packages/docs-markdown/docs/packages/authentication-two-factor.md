@@ -293,7 +293,7 @@ class BillingController
 }
 ```
 
-A browser request from a user without confirmed two-factor is redirected to `setup_route`; a request that wants JSON gets a `403` (`TwoFactorRequiredException`). A request with no authenticated user gets the usual `401` `UnauthenticatedException`, and a user entity that does not implement `TwoFactorAuthenticatableInterface` throws `TwoFactorException`.
+A browser request from a user without confirmed two-factor is redirected to `setup_route`; a request that [wants JSON](/docs/packages/routing/#json-or-html), including a JSON body with no `Accept` preference, gets a `403` (`TwoFactorRequiredException`). A request with no authenticated user gets the usual `401` `UnauthenticatedException`, and a user entity that does not implement `TwoFactorAuthenticatableInterface` throws `TwoFactorException`.
 
 The middleware checks the default guard. For another guard, set the `guard` constructor argument with the `arguments` key. The other parameters still autowire (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)):
 

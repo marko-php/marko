@@ -71,7 +71,7 @@ Detection is delegated to core's [`AppEnvironment`](/docs/packages/core/#applica
 
 Uncaught exceptions are sent with status `500`. Exceptions that carry an HTTP meaning --- anything implementing `Marko\Core\Exceptions\HttpExceptionInterface`, such as `HttpException::notFound()` or `ValidationException` --- are normally rendered inside the routing pipeline (see [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions)) and never reach the handler. If one is thrown outside the pipeline (for example in a boot callback during a request), the handler uses its status and headers instead of `500`.
 
-When the request `Accept` header contains `application/json` or a `+json` type (or there is no `Accept` header and the `Content-Type` is JSON), the handler responds with `Content-Type: application/json`:
+When the request wants JSON (see [JSON or HTML](/docs/packages/routing/#json-or-html)), the handler responds with `Content-Type: application/json`:
 
 ```json
 // Production
@@ -218,7 +218,7 @@ class Environment
     public function isDevelopment(): bool; // delegates to AppEnvironment::isDevelopment()
     public function isProduction(): bool; // !isDevelopment(): unset, staging, etc. hide details
     public function appEnvironment(): AppEnvironment;
-    public function acceptsJson(): bool; // reads $server, defaulting to $_SERVER
+    public function acceptsJson(): bool; // the JSON or HTML rule, read from $server (default $_SERVER)
 }
 ```
 
