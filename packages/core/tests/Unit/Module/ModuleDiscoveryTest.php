@@ -69,6 +69,21 @@ function createTestModule(
     }
 }
 
+// Helper to run app discovery, remove the directory, and return the exception it throws
+function discoverInAppException(
+    string $appDir,
+): ?ModuleException {
+    try {
+        (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+
+        return null;
+    } catch (ModuleException $e) {
+        return $e;
+    } finally {
+        cleanupDirectory($appDir);
+    }
+}
+
 it('parses a module with composer.json into ModuleManifest object', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
     createTestModule($tempDir, 'acme/blog');
@@ -804,3 +819,201 @@ it('throws ModuleException without raising a PHP error when a modules directory 
         ->and($errors)->toBeEmpty();
 })->skip(fn () => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can list any directory');
+
+it(
+    'throws when an app module has invalid JSON in composer.json and names the file and the JSON error in the message',
+    function (): void {
+        $appDir = sys_get_temp_dir() . '/marko-discovery-badjson-' . bin2hex(random_bytes(8));
+        mkdir($appDir . '/blog', 0755, true);
+        file_put_contents($appDir . '/blog/composer.json', '{"autoload": {"psr-4": {"App\Blog\": "src/"}}}');
+
+        $caught = discoverInAppException($appDir);
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain($appDir . '/blog/composer.json')
+            ->and($caught->getMessage())->toContain('Syntax error')
+            ->and($caught->getSuggestion())->toContain('backslash');
+    },
+);
+
+it('throws when an app module\'s composer.json is valid JSON but not an object', function (string $contents): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-notobject-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/blog', 0755, true);
+    file_put_contents($appDir . '/blog/composer.json', $contents);
+
+    $caught = discoverInAppException($appDir);
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain($appDir . '/blog/composer.json')
+        ->and($caught->getMessage())->toContain('JSON object')
+        ->and($caught->getMessage())->not->toContain('No error');
+})->with(['a string' => '"text"', 'null' => 'null']);
+
+it('throws when a module in the modules directory has invalid JSON in composer.json', function (): void {
+    $modulesDir = sys_get_temp_dir() . '/marko-discovery-modbad-' . bin2hex(random_bytes(8));
+    mkdir($modulesDir . '/acme/blog', 0755, true);
+    file_put_contents($modulesDir . '/acme/blog/composer.json', '{"name": "acme/blog",}');
+
+    try {
+        (new ModuleDiscovery(new ManifestParser()))->discoverInModules($modulesDir);
+        $caught = null;
+    } catch (ModuleException $e) {
+        $caught = $e;
+    } finally {
+        cleanupDirectory($modulesDir);
+    }
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain($modulesDir . '/acme/blog/composer.json')
+        ->and($caught->getMessage())->toContain('Syntax error');
+});
+
+it(
+    'skips invalid JSON in a vendor or node_modules folder nested in the modules directory',
+    function (string $nested): void {
+        $modulesDir = sys_get_temp_dir() . '/marko-discovery-nested-' . bin2hex(random_bytes(8));
+        createTestModule($modulesDir . '/acme/blog', 'acme/blog');
+        mkdir($modulesDir . '/acme/blog-assets/' . $nested . '/pkg/fixtures', 0755, true);
+        file_put_contents($modulesDir . '/acme/blog-assets/' . $nested . '/pkg/fixtures/composer.json', '{broken');
+
+        try {
+            $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInModules($modulesDir);
+        } finally {
+            cleanupDirectory($modulesDir);
+        }
+
+        expect($modules)->toHaveCount(1)
+            ->and($modules[0]->name)->toBe('acme/blog');
+    },
+)->with(['vendor', 'node_modules']);
+
+it('skips a vendor package with invalid JSON in composer.json', function (): void {
+    $vendorDir = sys_get_temp_dir() . '/marko-discovery-vendorbad-' . bin2hex(random_bytes(8));
+    createTestModule($vendorDir . '/acme/blog', 'acme/blog');
+    mkdir($vendorDir . '/acme/broken', 0755, true);
+    file_put_contents($vendorDir . '/acme/broken/composer.json', '{broken');
+
+    try {
+        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInVendor($vendorDir);
+    } finally {
+        cleanupDirectory($vendorDir);
+    }
+
+    expect($modules)->toHaveCount(1)
+        ->and($modules[0]->name)->toBe('acme/blog');
+});
+
+it('throws when an app folder has a src directory but no composer.json', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-nocomposer-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/blog/src', 0755, true);
+
+    $caught = discoverInAppException($appDir);
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain($appDir . '/blog')
+        ->and($caught->getMessage())->toContain('not registered as a module')
+        ->and($caught->getMessage())->toContain('"marko": {"module": true}');
+});
+
+it('throws when an app folder has a module.php but no composer.json', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-nocomposer-php-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/blog', 0755, true);
+    file_put_contents($appDir . '/blog/module.php', "<?php\n\nreturn [];\n");
+
+    $caught = discoverInAppException($appDir);
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getMessage())->toContain($appDir . '/blog')
+        ->and($caught->getMessage())->toContain('not registered as a module');
+});
+
+it(
+    'throws when an app folder has a src directory and a composer.json without the marko module flag',
+    function (): void {
+        $appDir = sys_get_temp_dir() . '/marko-discovery-noflag-' . bin2hex(random_bytes(8));
+        mkdir($appDir . '/blog/src', 0755, true);
+        file_put_contents($appDir . '/blog/composer.json', '{"name": "app/blog", "extra": {"branch-alias": {}}}');
+
+        $caught = discoverInAppException($appDir);
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain($appDir . '/blog')
+            ->and($caught->getMessage())->toContain('not registered as a module');
+    },
+);
+
+it(
+    'throws when an app folder sets the marko module flag to a value that is not a boolean',
+    function (string $flag): void {
+        $appDir = sys_get_temp_dir() . '/marko-discovery-badflag-' . bin2hex(random_bytes(8));
+        mkdir($appDir . '/blog/src', 0755, true);
+        file_put_contents(
+            $appDir . '/blog/composer.json',
+            '{"name": "app/blog", "extra": {"marko": {"module": ' . $flag . '}}}',
+        );
+
+        $caught = discoverInAppException($appDir);
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain($appDir . '/blog')
+            ->and($caught->getMessage())->toContain('not registered as a module');
+    },
+)->with(['a string' => '"true"', 'null' => 'null']);
+
+it('suggests the flag to add and how to opt out for an unregistered app folder', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-suggest-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/blog/src', 0755, true);
+
+    $caught = discoverInAppException($appDir);
+
+    expect($caught)->toBeInstanceOf(ModuleException::class)
+        ->and($caught->getSuggestion())->toContain('"extra": {"marko": {"module": true}}')
+        ->and($caught->getSuggestion())->toContain('move the folder out of app/')
+        ->and($caught->getSuggestion())->toContain('"extra": {"marko": {"module": false}}');
+});
+
+it('skips an app folder that has a package.json but no composer.json or module.php', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-js-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/frontend/src', 0755, true);
+    file_put_contents($appDir . '/frontend/package.json', '{"name": "frontend"}');
+
+    try {
+        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+    } finally {
+        cleanupDirectory($appDir);
+    }
+
+    expect($modules)->toBeEmpty();
+});
+
+it('skips an app folder whose composer.json sets the marko module flag to false', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-optout-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/tools/src', 0755, true);
+    file_put_contents(
+        $appDir . '/tools/composer.json',
+        '{"name": "app/tools", "extra": {"marko": {"module": false}}}',
+    );
+
+    try {
+        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+    } finally {
+        cleanupDirectory($appDir);
+    }
+
+    expect($modules)->toBeEmpty();
+});
+
+it('skips an app folder that has neither a src directory nor a module.php', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-plain-' . bin2hex(random_bytes(8));
+    mkdir($appDir . '/notes', 0755, true);
+    file_put_contents($appDir . '/notes/composer.json', '{"name": "app/notes"}');
+    mkdir($appDir . '/empty', 0755, true);
+
+    try {
+        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+    } finally {
+        cleanupDirectory($appDir);
+    }
+
+    expect($modules)->toBeEmpty();
+});

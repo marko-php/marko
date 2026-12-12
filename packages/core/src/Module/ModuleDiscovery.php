@@ -58,7 +58,7 @@ readonly class ModuleDiscovery
             foreach ($packageNames as $packageName) {
                 $packagePath = $vendorPath . '/' . $packageName;
 
-                if ($this->isMarkoModule($packagePath)) {
+                if ($this->isMarkoModule($packagePath, reportInvalidJson: false)) {
                     $manifest = $this->parser->parse($packagePath);
                     $modules[] = $this->withPathAndSource($manifest, $packagePath, 'vendor');
                 }
@@ -111,7 +111,7 @@ readonly class ModuleDiscovery
 
             if (
                 is_dir($modulePath)
-                && $this->isMarkoModule($modulePath)
+                && $this->isMarkoModule($modulePath, reportUnregistered: true)
             ) {
                 $manifest = $this->parser->parse($modulePath);
                 $modules[] = $this->withPathAndSource($manifest, $modulePath, 'app');
@@ -128,15 +128,90 @@ readonly class ModuleDiscovery
      * extra.marko.module: true. This follows the Laravel/Symfony pattern
      * for package auto-discovery.
      *
-     * @throws ModuleException If composer.json exists but cannot be read
+     * Invalid JSON that is not to be reported means the directory is not a module.
+     *
+     * @throws ModuleException If composer.json cannot be read, is invalid and to be reported, or leaves a
+     *                         folder with module files unregistered when that is to be reported
      */
     private function isMarkoModule(
         string $path,
+        bool $reportInvalidJson = true,
+        bool $reportUnregistered = false,
     ): bool {
+        $composer = $this->readComposer($path, $reportInvalidJson);
+
+        if ($composer === null) {
+            return false;
+        }
+
+        if (self::declaresMarkoModule($composer)) {
+            return true;
+        }
+
+        if (
+            $reportUnregistered
+            && !$this->declaresOptOut($composer)
+            && $this->hasModuleFiles($path)
+        ) {
+            throw ModuleException::unregisteredAppFolder($path);
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether composer.json explicitly says the folder is not a module (extra.marko.module: false).
+     *
+     * @param array<mixed> $composer
+     */
+    private function declaresOptOut(
+        array $composer,
+    ): bool {
+        $extra = $composer['extra'] ?? null;
+        $marko = is_array($extra) ? ($extra['marko'] ?? null) : null;
+
+        return is_array($marko)
+            && ($marko['module'] ?? null) === false;
+    }
+
+    /**
+     * Whether the directory holds a module.php or a src directory, as a module would.
+     *
+     * A folder with a package.json and no composer.json or module.php is a
+     * JavaScript project, whose src directory says nothing about Marko.
+     */
+    private function hasModuleFiles(
+        string $path,
+    ): bool {
+        if (is_file($path . '/module.php')) {
+            return true;
+        }
+
+        return is_dir($path . '/src')
+            && (
+                is_file($path . '/composer.json')
+                || !is_file($path . '/package.json')
+            );
+    }
+
+    /**
+     * Read and decode a directory's composer.json once.
+     *
+     * Returns an empty array when there is no composer.json, and null when the
+     * directory is to be skipped: the file was removed while reading, or holds
+     * invalid JSON that is not to be reported.
+     *
+     * @return array<mixed>|null
+     * @throws ModuleException If composer.json cannot be read, or is invalid and to be reported
+     */
+    private function readComposer(
+        string $path,
+        bool $reportInvalidJson,
+    ): ?array {
         $composerPath = $path . '/composer.json';
 
         if (!is_file($composerPath)) {
-            return false;
+            return [];
         }
 
         try {
@@ -146,7 +221,7 @@ readonly class ModuleDiscovery
 
             // A deploy can remove composer.json after the directory was listed.
             if (!is_file($composerPath)) {
-                return false;
+                return null;
             }
 
             throw ModuleException::unreadablePath($composerPath, StreamContext::reason($e), $e);
@@ -164,11 +239,21 @@ readonly class ModuleDiscovery
 
         $data = json_decode($contents, true);
 
-        if (!is_array($data)) {
-            return false;
+        $problem = match (true) {
+            json_last_error() !== JSON_ERROR_NONE => json_last_error_msg(),
+            !is_array($data) => 'the file must hold a JSON object',
+            default => null,
+        };
+
+        if ($problem === null) {
+            return $data;
         }
 
-        return self::declaresMarkoModule($data);
+        if ($reportInvalidJson) {
+            throw ModuleException::invalidComposerJson($composerPath, $problem);
+        }
+
+        return null;
     }
 
     /**
@@ -223,8 +308,9 @@ readonly class ModuleDiscovery
         string $dir,
         string $source,
         array &$modules,
+        bool $inDependencyFolder = false,
     ): void {
-        if ($this->isMarkoModule($dir)) {
+        if ($this->isMarkoModule($dir, reportInvalidJson: !$inDependencyFolder)) {
             $manifest = $this->parser->parse($dir);
             $modules[] = $this->withPathAndSource($manifest, $dir, $source);
 
@@ -238,7 +324,14 @@ readonly class ModuleDiscovery
             $itemPath = $dir . '/' . $item;
 
             if (is_dir($itemPath)) {
-                $this->discoverRecursively($itemPath, $source, $modules);
+                $this->discoverRecursively(
+                    $itemPath,
+                    $source,
+                    $modules,
+                    $inDependencyFolder
+                        || $item === 'vendor'
+                        || $item === 'node_modules',
+                );
             }
         }
     }
