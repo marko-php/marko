@@ -626,4 +626,25 @@ describe('ObjectFactoryInterface on a container', function (): void {
             ->and($factoryResult)->toBeInstanceOf(ArgumentException::class)
             ->and(objectFactoryLeaks($factoryResult, $secret))->toBeFalse();
     });
+
+    it('keeps configured argument values out of the stack trace when get() fails', function (): void {
+        $secret = 'S3CR3T-' . bin2hex(random_bytes(8));
+        $saved = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $container = new Container();
+            $container->setArguments(ObjectFactoryThrowsUnmarked::class, ['secret' => fn (): string => $secret]);
+            $container->setArguments(ObjectFactoryThrows::class, ['secret' => fn (): string => $secret]);
+
+            $unmarked = objectFactoryFailure(fn () => $container->get(ObjectFactoryThrowsUnmarked::class));
+            $throwing = objectFactoryFailure(fn () => $container->get(ObjectFactoryThrows::class));
+        } finally {
+            ini_set('zend.exception_ignore_args', $saved === false ? '' : $saved);
+        }
+
+        expect(objectFactoryLeaks($unmarked, $secret))->toBeTrue()
+            ->and($throwing)->toBeInstanceOf(RuntimeException::class)
+            ->and(objectFactoryLeaks($throwing, $secret))->toBeFalse();
+    });
 });

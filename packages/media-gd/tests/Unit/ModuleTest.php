@@ -24,6 +24,10 @@ function createMediaGdContainer(
         $container->bind($id, $implementation);
     }
 
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
     return $container;
 }
 

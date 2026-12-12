@@ -125,6 +125,25 @@ return [
 
 Raise `memory_limit` alongside these if you need to process larger images. Both values must be positive integers; anything else throws `GdProcessingException` when the processor is built.
 
+## Customization
+
+Extend `GdImageProcessor` with a Preference to change how it works:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\MediaGd\Driver\GdImageProcessor;
+
+#[Preference(replaces: GdImageProcessor::class)]
+class CustomImageProcessor extends GdImageProcessor
+{
+    // Custom image processing
+}
+```
+
+`ImageProcessorInterface` is bound to `GdImageProcessor`, so the Preference applies there too. The replacement keeps the configured `max_pixels` and `max_dimension` limits.
+
+If your replacement has its own constructor, keep the configured parameter names (`maxPixels`, `maxDimension`), or boot fails with an `ArgumentException`.
+
 ## Requirements
 
 - PHP 8.6.0+
