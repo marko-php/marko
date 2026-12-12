@@ -6,6 +6,7 @@ namespace Marko\Authorization\Middleware;
 
 use Closure;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\Authorization\Attributes\Can;
 use Marko\Authorization\Contracts\GateInterface;
@@ -24,10 +25,11 @@ use ReflectionException;
  * pipeline runs). A method-level #[Can] overrides a class-level one. Routes
  * without #[Can] pass straight through.
  *
- * The Gate and the guard are built lazily, the first time a route with
- * #[Can] is matched. Routes without #[Can] (and unmatched requests) never
- * construct them, so they cost nothing and need no authentication or
- * session configuration.
+ * The Gate is built lazily, the first time a route with #[Can] is matched,
+ * and kept. The guard is asked for on every request to a route with #[Can],
+ * so a guard replaced later is the one used. Routes without #[Can] (and
+ * unmatched requests) never call either, so they cost nothing and need no
+ * authentication or session configuration.
  *
  * Failures are thrown, never rendered here: a guest gets an
  * UnauthenticatedException (401), which carries the guard's WWW-Authenticate
@@ -48,11 +50,9 @@ class AuthorizationMiddleware implements MiddlewareInterface
 
     private ?GateInterface $resolvedGate = null;
 
-    private ?GuardInterface $resolvedGuard = null;
-
     /**
      * @param Closure(): GateInterface $gate Called once, on the first route with #[Can]
-     * @param Closure(): GuardInterface $guard Called once, on the first route with #[Can]
+     * @param Closure(): GuardInterface $guard Called on every request to a route with #[Can]
      */
     public function __construct(
         private readonly Closure $gate,
@@ -61,7 +61,7 @@ class AuthorizationMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws AuthorizationException|PolicyException|ReflectionException|UnauthenticatedException
+     * @throws AuthException|AuthorizationException|PolicyException|ReflectionException|UnauthenticatedException
      */
     public function handle(
         Request $request,
@@ -73,7 +73,7 @@ class AuthorizationMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        $guard = $this->guard();
+        $guard = ($this->guard)();
 
         if (!$guard->check()) {
             throw UnauthenticatedException::forGuard($guard);
@@ -98,11 +98,6 @@ class AuthorizationMiddleware implements MiddlewareInterface
     private function gate(): GateInterface
     {
         return $this->resolvedGate ??= ($this->gate)();
-    }
-
-    private function guard(): GuardInterface
-    {
-        return $this->resolvedGuard ??= ($this->guard)();
     }
 
     /**

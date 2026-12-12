@@ -172,7 +172,7 @@ Union, intersection, `mixed`, `object` and untyped parameters cannot be read fro
 
 ### Closures for custom logic
 
-When an argument takes more than a plain value to build, pass a closure. It receives the container and returns the argument. `Gate` from `marko/authorization` uses one for its guard, which comes from the default guard set in config:
+When an argument takes more than a plain value to build, pass a closure. It receives the container and returns the argument. `Gate` from `marko/authorization` uses one for its guard. `guard` is a `Closure` parameter, so the entry returns a closure, and the Gate calls that closure at every check to get the guard named by the default guard in config:
 
 ```php title="module.php"
 <?php
@@ -188,7 +188,7 @@ use Marko\Core\Container\ContainerInterface;
 return [
     'arguments' => [
         Gate::class => [
-            'guard' => fn (ContainerInterface $container): GuardInterface => $container
+            'guard' => fn (ContainerInterface $container): Closure => fn (): GuardInterface => $container
                 ->get(AuthManager::class)
                 ->guard($container->get(AuthorizationConfig::class)->defaultGuard()),
         ],
@@ -196,7 +196,7 @@ return [
 ];
 ```
 
-`Gate` takes a guard, a policy registry, a gate hook registry and an event dispatcher. Only `guard` needs custom logic, so it is the only entry; the other three autowire.
+`Gate` takes a closure that returns the guard, a policy registry, a gate hook registry and an event dispatcher. Only `guard` needs custom logic, so it is the only entry; the other three autowire.
 
 ### Loud errors
 

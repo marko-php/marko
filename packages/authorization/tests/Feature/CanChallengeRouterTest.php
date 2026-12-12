@@ -162,7 +162,7 @@ function createChallengeRouter(
     CurrentRequest $currentRequest,
 ): Router {
     $gate = new Gate(
-        guard: $guard,
+        guard: fn (): GuardInterface => $guard,
         policyRegistry: new PolicyRegistry(),
         gateHookRegistry: GateHooks::registry(),
         eventDispatcher: new FakeEventDispatcher(),

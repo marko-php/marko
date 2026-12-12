@@ -271,7 +271,7 @@ Don't also list `AuthorizationMiddleware` in a route's `middleware` array. It al
 
 #### API Token Abilities
 
-When the authorization guard implements `Marko\Authentication\Contracts\AbilityScopedGuardInterface`, as the [token guard](/docs/packages/authentication-token/#checking-token-abilities) does, the Gate also asks the guard whether the credential grants the ability. For an authenticated user, `allows()`, `denies()`, `authorize()` and `#[Can]` deny any ability the token does not grant, before any gate closure or policy runs. A token can only narrow its user's authority, never widen it:
+When the authorization guard implements `Marko\Authentication\Contracts\AbilityScopedGuardInterface`, as the [token guard](/docs/packages/authentication-token/#checking-token-abilities) does, the Gate also asks the guard whether the credential grants the ability. For any signed-in user, whether or not the user class implements `AuthorizableInterface`, `allows()`, `denies()`, `authorize()` and `#[Can]` deny any ability the token does not grant, before any gate closure or policy runs. A token can only narrow its user's authority, never widen it:
 
 ```php
 // Token issued with abilities: ['posts:read']
@@ -283,7 +283,7 @@ A token issued with no abilities (`[]`) or with `'*'` grants every ability, so o
 
 #### Cost on Routes Without `#[Can]`
 
-The middleware builds the Gate and the guard lazily, the first time it sees a route with `#[Can]`. For a route without `#[Can]`, and for a request that matches no route (`404`/`405`), `AuthorizationMiddleware` never resolves the Gate, the `AuthManager`, the guard or the authorization config. Those requests cost one cached attribute lookup, and they work even when authentication isn't configured. You can install `marko/authorization` just to call the Gate from a CLI command or a service without setting up the authentication stack. (An installed session driver still runs its own `SessionMiddleware` on every request; that is independent of `#[Can]`.)
+The middleware builds the Gate and the guard lazily, the first time it sees a route with `#[Can]`. For a route without `#[Can]`, and for a request that matches no route (`404`/`405`), `AuthorizationMiddleware` never resolves the Gate, the `AuthManager`, the guard or the authorization config. Those requests cost one cached attribute lookup, and they work even when authentication isn't configured. You can install `marko/authorization` and call `define()` and `policy()` on the Gate from a service, a CLI command or a `boot` callback without setting up the authentication stack, because injecting the Gate does not build the guard. A check (`allows()`, `denies()` or `authorize()`) needs a guard, and outside a request it throws an `AuthException` (see [Failure Responses](#failure-responses)). (An installed session driver still runs its own `SessionMiddleware` on every request; that is independent of `#[Can]`.)
 
 A route with `#[Can]` needs the full stack:
 
@@ -300,7 +300,7 @@ The middleware never needs this stack for routes without `#[Can]`, but the boot 
 
 The check is skipped when no route uses `#[Can]`, and for a `#[Can]` route that excludes `AuthorizationMiddleware` with `#[WithoutMiddleware]`. Apps that use the Gate only from services or commands still boot without any authentication configuration. Every live boot runs the check, CLI commands included, so in development a broken setup also stops commands such as `marko discovery:clear` until it is fixed.
 
-What remains at request time: the Gate is still built lazily on the first `#[Can]` request, so a guard swapped in after boot (as the HTTP test client's `actingAs()` does) is the one it authorizes with. If the environment changes after the cache was compiled (for example a binding that now fails), a cached boot doesn't notice. The first request to a `#[Can]` route then fails with the container or config error that names what is missing, while routes without `#[Can]` keep working. A failed build is not cached, so the next `#[Can]` request tries again. The Gate and guard are built once per middleware instance, so a long-running worker builds them on its first `#[Can]` request and reuses them after that.
+What remains at request time: the Gate and the middleware ask `AuthManager` for the guard at every check, so a guard replaced at any time (as the HTTP test client's `actingAs()` does) is the one used from the next check on. If the environment changes after the cache was compiled (for example a binding that now fails), a cached boot doesn't notice. The first request to a `#[Can]` route then fails with the container or config error that names what is missing, while routes without `#[Can]` keep working. A failed build is not cached, so the next `#[Can]` request tries again. The middleware builds the Gate once per instance, so a long-running worker builds it on its first `#[Can]` request and reuses it. The middleware does not keep the guard; `AuthManager` does.
 
 #### Class-Level `#[Can]`
 
@@ -547,7 +547,7 @@ Targets classes and methods. A method-level `#[Can]` overrides a class-level one
 
 ### AuthorizationMiddleware
 
-Registered as global middleware by `module.php`. It reads the matched controller and action from the request. The constructor takes factories, not instances, so the Gate and guard are built only on the first route with `#[Can]`.
+Registered as global middleware by `module.php`. It reads the matched controller and action from the request. The constructor takes factories, not instances, so nothing is built for routes without `#[Can]`. `$gate` is called once, on the first route with `#[Can]`. `$guard` is called on every request to a route with `#[Can]`.
 
 A `#[Preference]` on `AuthorizationMiddleware` takes effect. If your replacement has its own constructor, it must keep `$gate` and `$guard`, both closures.
 
@@ -555,8 +555,8 @@ A `#[Preference]` on `AuthorizationMiddleware` takes effect. If your replacement
 class AuthorizationMiddleware implements MiddlewareInterface
 {
     /**
-     * @param Closure(): GateInterface $gate
-     * @param Closure(): GuardInterface $guard
+     * @param Closure(): GateInterface $gate Called once, on the first route with #[Can]
+     * @param Closure(): GuardInterface $guard Called on every request to a route with #[Can]
      */
     public function __construct(
         Closure $gate,
