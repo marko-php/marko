@@ -12,6 +12,9 @@
         "marko/pubsub": "self.version"
     },
     "require-dev": {
+        "amphp/pipeline": "^1",
+        "amphp/redis": "^2.0",
+        "marko/pubsub-redis": "self.version",
         "pestphp/pest": "^5.3",
         "marko/testing": "self.version"
     },

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use function Amp\delay;
+
+use Amp\Pipeline\Queue;
+use Amp\Redis\RedisSubscription as AmphpRedisSubscription;
 use Marko\Amphp\AmphpConfig;
 use Marko\Amphp\Command\MessageHandlerInterface;
 use Marko\Amphp\Command\PubSubListenCommand;
@@ -12,9 +16,12 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\PubSub\Message;
+use Marko\PubSub\Redis\Driver\RedisSubscription;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Revolt\EventLoop;
+use Revolt\EventLoop\UncaughtThrowable;
 use Time\Duration;
 
 // Test stubs
@@ -372,4 +379,335 @@ it('bounds graceful shutdown by the configured shutdown_timeout', function (): v
     $command->execute($input, $output);
 
     expect($timeoutUsed)->toBe((float) $shutdownTimeout);
+});
+
+// Tests on the real event loop
+
+class PubSubListenLoopHandler implements MessageHandlerInterface
+{
+    /** @var list<string> */
+    public array $log = [];
+
+    public function __construct(
+        private readonly float $workSeconds,
+        private readonly ?Throwable $failure = null,
+    ) {}
+
+    public function handle(
+        Message $message,
+    ): void {
+        $this->log[] = 'started:' . $message->payload;
+        delay($this->workSeconds);
+
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
+
+        $this->log[] = 'finished:' . $message->payload;
+    }
+}
+
+class PubSubListenQueueSubscription implements Subscription
+{
+    public int $cancelCalls = 0;
+
+    public function __construct(
+        private readonly Queue $queue,
+        private readonly ?string $pushOnCancel = null,
+        private readonly bool $completeOnCancel = true,
+        private readonly float $cancelSeconds = 0.0,
+    ) {}
+
+    public function getIterator(
+        ?Duration $idleAfter = null,
+    ): Generator {
+        foreach ($this->queue->iterate() as $payload) {
+            yield new Message('orders', $payload);
+        }
+    }
+
+    public function cancel(): void
+    {
+        $this->cancelCalls++;
+
+        if ($this->cancelSeconds > 0.0) {
+            delay($this->cancelSeconds);
+        }
+
+        if ($this->pushOnCancel !== null) {
+            $this->queue->pushAsync($this->pushOnCancel)->ignore();
+        }
+
+        if ($this->completeOnCancel) {
+            $this->queue->complete();
+        }
+    }
+}
+
+function makePubSubListenQueue(
+    string ...$payloads,
+): Queue {
+    $queue = new Queue(10);
+
+    foreach ($payloads as $payload) {
+        $queue->pushAsync($payload)->ignore();
+    }
+
+    return $queue;
+}
+
+function resetPubSubListenLoop(): void
+{
+    foreach (EventLoop::getIdentifiers() as $identifier) {
+        EventLoop::cancel($identifier);
+    }
+
+    // Older tests stop the real driver outside a run, which makes the next run return at once
+    EventLoop::run();
+}
+
+function makePubSubListenRedisSubscription(
+    Queue $queue,
+): RedisSubscription {
+    $amphpSubscription = new AmphpRedisSubscription($queue->iterate(), static function () use ($queue): void {
+        if (!$queue->isComplete()) {
+            $queue->complete();
+        }
+    });
+
+    return new RedisSubscription([$amphpSubscription], 'marko:', ['orders']);
+}
+
+/**
+ * @param array<int, array{0: float, 1: int}> $signals Seconds after the start and the signal to send
+ * @return array{exitCode: ?int, output: string, elapsed: float, guardFired: bool, exception: ?Throwable}
+ */
+function runPubSubListenOnRealLoop(
+    Subscription $subscription,
+    MessageHandlerInterface $handler,
+    int $shutdownTimeout,
+    array $signals = [],
+): array {
+    resetPubSubListenLoop();
+
+    $guardFired = false;
+    $exitCode = null;
+    $exception = null;
+
+    foreach ([SIGINT, SIGTERM] as $signal) {
+        EventLoop::onSignal($signal, static function (): void {});
+    }
+
+    EventLoop::delay(4, static function () use (&$guardFired): void {
+        $guardFired = true;
+        EventLoop::getDriver()->stop();
+    });
+
+    foreach ($signals as [$seconds, $signal]) {
+        EventLoop::delay($seconds, static function () use ($signal): void {
+            posix_kill(getmypid(), $signal);
+        });
+    }
+
+    $subscriber = new FakeSubscriber();
+    $subscriber->setNextSubscription($subscription);
+    ['stream' => $stream, 'output' => $output] = makeOutput();
+    $command = new PubSubListenCommand(
+        new EventLoopRunner(),
+        new AmphpConfig(new FakeConfigRepository([
+            'amphp.shutdown_timeout' => $shutdownTimeout,
+            'amphp.channels' => ['orders'],
+        ])),
+        $subscriber,
+        $handler,
+    );
+
+    $start = hrtime(true);
+
+    try {
+        $exitCode = $command->execute(makeInput(), $output);
+    } catch (Throwable $caught) {
+        $exception = $caught;
+    } finally {
+        $elapsed = (hrtime(true) - $start) / 1e9;
+        resetPubSubListenLoop();
+    }
+
+    rewind($stream);
+
+    return [
+        'exitCode' => $exitCode,
+        'output' => (string) stream_get_contents($stream),
+        'elapsed' => $elapsed,
+        'guardFired' => $guardFired,
+        'exception' => $exception,
+    ];
+}
+
+it('finishes the message being handled before it stops on SIGINT', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $handler = new PubSubListenLoopHandler(0.6);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        5,
+        [[0.2, SIGINT]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a', 'finished:a'])
+        ->and($result['exitCode'])->toBe(0)
+        ->and($result['elapsed'])->toBeLessThan(3.0);
+});
+
+it('finishes the message being handled before it stops on SIGTERM', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $handler = new PubSubListenLoopHandler(0.6);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        5,
+        [[0.2, SIGTERM]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a', 'finished:a'])
+        ->and($result['exitCode'])->toBe(0)
+        ->and($result['elapsed'])->toBeLessThan(3.0);
+});
+
+it('stops after shutdown_timeout when a handler does not finish', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $handler = new PubSubListenLoopHandler(3);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        1,
+        [[0.2, SIGINT]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a'])
+        ->and($result['exitCode'])->toBe(0)
+        ->and($result['elapsed'])->toBeGreaterThan(1.0)
+        ->toBeLessThan(2.5);
+});
+
+it('stops at once when shutdown_timeout is 0', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $handler = new PubSubListenLoopHandler(3);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        0,
+        [[0.2, SIGINT]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a'])
+        ->and($result['exitCode'])->toBe(0)
+        ->and($result['elapsed'])->toBeLessThan(1.0);
+});
+
+it('does not handle another message after the signal', function (): void {
+    $queue = makePubSubListenQueue('a', 'b');
+    $handler = new PubSubListenLoopHandler(0.6);
+
+    $buffered = runPubSubListenOnRealLoop(
+        new PubSubListenQueueSubscription($queue),
+        $handler,
+        5,
+        [[0.2, SIGINT]],
+    );
+
+    $emptyQueue = new Queue(10);
+    $lateHandler = new PubSubListenLoopHandler(0.6);
+
+    $late = runPubSubListenOnRealLoop(
+        new PubSubListenQueueSubscription($emptyQueue, pushOnCancel: 'late'),
+        $lateHandler,
+        5,
+        [[0.2, SIGINT]],
+    );
+
+    expect($buffered['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a', 'finished:a'])
+        ->and($late['guardFired'])->toBeFalse()
+        ->and($lateHandler->log)->toBeEmpty();
+});
+
+it('returns 1 when the subscription ends without a signal', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $queue->complete();
+    $handler = new PubSubListenLoopHandler(0.1);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        5,
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a', 'finished:a'])
+        ->and($result['exitCode'])->toBe(1)
+        ->and($result['output'])->toContain('Subscription ended without a stop signal. Listener stopped.');
+});
+
+it('stops within shutdown_timeout when cancelling the subscription hangs', function (): void {
+    $subscription = new PubSubListenQueueSubscription(
+        new Queue(10),
+        completeOnCancel: false,
+        cancelSeconds: 3,
+    );
+
+    $result = runPubSubListenOnRealLoop(
+        $subscription,
+        new PubSubListenLoopHandler(0.1),
+        1,
+        [[0.2, SIGINT]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($result['exitCode'])->toBe(0)
+        ->and($result['elapsed'])->toBeLessThan(2.5);
+});
+
+it('ignores a second signal while stopping', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $subscription = new PubSubListenQueueSubscription($queue, completeOnCancel: false);
+    $handler = new PubSubListenLoopHandler(0.6);
+
+    $result = runPubSubListenOnRealLoop(
+        $subscription,
+        $handler,
+        5,
+        [[0.2, SIGINT], [0.3, SIGTERM]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($handler->log)->toBe(['started:a', 'finished:a'])
+        ->and($result['exitCode'])->toBe(0)
+        ->and($subscription->cancelCalls)->toBe(1)
+        ->and($result['elapsed'])->toBeLessThan(3.0);
+});
+
+it('surfaces a handler exception thrown while stopping', function (): void {
+    $queue = makePubSubListenQueue('a');
+    $failure = new RuntimeException('handler failed');
+    $handler = new PubSubListenLoopHandler(0.6, $failure);
+
+    $result = runPubSubListenOnRealLoop(
+        makePubSubListenRedisSubscription($queue),
+        $handler,
+        5,
+        [[0.2, SIGINT]],
+    );
+
+    expect($result['guardFired'])->toBeFalse()
+        ->and($result['exception'])->toBeInstanceOf(UncaughtThrowable::class)
+        ->and($result['exception']->getPrevious())->toBe($failure);
 });
