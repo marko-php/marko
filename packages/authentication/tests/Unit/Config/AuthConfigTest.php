@@ -80,6 +80,18 @@ describe('password reset', function (): void {
     });
 });
 
+describe('redirects', function (): void {
+    it('reads the login and home redirects', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
+            'authentication.redirects.login' => '/sign-in',
+            'authentication.redirects.home' => '/account',
+        ]));
+
+        expect($config->loginRedirect())->toBe('/sign-in')
+            ->and($config->homeRedirect())->toBe('/account');
+    });
+});
+
 describe('password confirmation', function (): void {
     it('loads the password confirmation route and maximum attempts', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([

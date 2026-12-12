@@ -39,6 +39,11 @@ return [
         'users' => [], // no 'class': the app's UserProviderInterface binding
     ],
 
+    'redirects' => [
+        'login' => '/login',   // where AuthMiddleware sends a guest
+        'home' => '/',         // where GuestMiddleware sends a signed-in user
+    ],
+
     'password' => [
         'bcrypt' => [
             'cost' => 12,
@@ -99,7 +104,7 @@ Each guard's `driver` picks how it is built. `session` is built in. The shipped 
 
 Each guard's `provider` names an entry in `providers`. See [User Providers](#user-providers).
 
-See [Remember Me](#remember-me) for what each `remember` option controls, [Login Throttling](#login-throttling) for `throttle`, [Password Reset](#password-reset) for `password_reset`, [Email Verification](#email-verification) for `verification`, [Password Confirmation](#password-confirmation) for `password_confirmation`, and [Validation Rules](#validation-rules) for the `password` rule keys.
+See [AuthMiddleware](#authmiddleware) and [GuestMiddleware](#guestmiddleware) for `redirects`, [Remember Me](#remember-me) for what each `remember` option controls, [Login Throttling](#login-throttling) for `throttle`, [Password Reset](#password-reset) for `password_reset`, [Email Verification](#email-verification) for `verification`, [Password Confirmation](#password-confirmation) for `password_confirmation`, and [Validation Rules](#validation-rules) for the `password` rule keys.
 
 ### Password Hashing
 
@@ -160,21 +165,36 @@ The session guard needs `SessionMiddleware` to be running. Inside a request wher
 Use `attempt()` to authenticate with credentials:
 
 ```php
-public function login(
-    Request $request,
-): Response {
-    $credentials = [
-        'email' => $request->post('email'),
-        'password' => $request->post('password'),
-    ];
+use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
 
-    if ($this->authManager->attempt($credentials)) {
-        return Response::redirect('/dashboard');
+class LoginController
+{
+    public function __construct(
+        private AuthManager $authManager,
+        private IntendedUrlInterface $intendedUrl,
+    ) {}
+
+    public function login(
+        Request $request,
+    ): Response {
+        $credentials = [
+            'email' => $request->post('email'),
+            'password' => $request->post('password'),
+        ];
+
+        if ($this->authManager->attempt($credentials)) {
+            return Response::redirect($this->intendedUrl->pull('/dashboard'));
+        }
+
+        return new Response('Invalid credentials', 401);
     }
-
-    return new Response('Invalid credentials', 401);
 }
 ```
+
+When [`AuthMiddleware`](#authmiddleware) sends a guest to the login page, it first remembers the URL they asked for. After a successful login, `pull()` returns that URL once, so the user lands on the page they wanted. The argument is where to go when nothing was remembered, such as a user who opened the login page directly. Redirect only to the value `pull()` returns, never to a URL taken from the request.
 
 `attempt()` is [throttled](#login-throttling): once a login identifier is locked out for a client, it throws `TooManyLoginAttemptsException` instead of returning `false`. Pass `remember: true` to keep the user signed in with a [remember-me cookie](#remember-me).
 
@@ -247,10 +267,12 @@ Each entry is a class implementing `LoginChallengeInterface`, resolved from the 
 ```php
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Http\Response;
 
+// $this->intendedUrl is an injected `private IntendedUrlInterface $intendedUrl`
 if ($this->authManager->attempt($credentials)) {
-    return Response::redirect('/dashboard');
+    return Response::redirect($this->intendedUrl->pull('/dashboard'));
 }
 
 $guard = $this->authManager->guard();
@@ -264,6 +286,8 @@ if (
 
 return new Response('Invalid credentials', 401);
 ```
+
+When `attempt()` returns `false` for a pending challenge, do not pull the intended URL yet. The remembered URL stays in the session, and your challenge handler pulls it after `completeChallenge()` logs the user in.
 
 `cancelChallenge()` forgets the pending user (for a "cancel" link), and `logout()` clears a pending challenge too. Guards without `challenges` behave exactly as before.
 
@@ -664,6 +688,7 @@ Pass `remember: true` to `attempt()` (or `login()`) to keep the user signed in a
 
 ```php title="LoginController.php"
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
@@ -671,6 +696,7 @@ class LoginController
 {
     public function __construct(
         private GuardInterface $guard,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     public function login(
@@ -685,7 +711,7 @@ class LoginController
             return new Response('Invalid credentials', 401);
         }
 
-        return Response::redirect('/dashboard');
+        return Response::redirect($this->intendedUrl->pull('/dashboard'));
     }
 }
 ```
@@ -1319,7 +1345,7 @@ Sensitive pages, such as two-factor setup or account deletion, can ask a signed-
 
 - `PasswordVerifierInterface` (`PasswordVerifier`) is the framework's one password check. `verify(?AuthenticatableInterface $user, string $password): bool` compares the password with the user's hash through `PasswordHasherInterface` and does nothing else. With a `null` user it still runs `verifyDummy()` and returns `false`, so timing doesn't reveal whether the user exists. Use it for any "is this the user's password?" check instead of calling the hasher yourself.
 - `PasswordConfirmationInterface` (`PasswordConfirmation`) keeps the proof. `confirm($user, $password)` verifies the password and, only when it matches, stamps the session key `auth.password_confirmed_at` with the time from `ClockInterface`. `isRecentlyConfirmed()` is true while that stamp is younger than `timeout_seconds`. `markConfirmed()` sets the stamp without a password, for other proofs of presence such as a passkey.
-- `IntendedUrlInterface` (`IntendedUrl`) remembers where the user was going. `remember(Request $request)` stores the request's path and query string in the session; `pull(string $default)` returns it once, or `$default`.
+- `IntendedUrlInterface` (`IntendedUrl`) remembers where the user was going. `remember(Request $request)` stores the request's path and query string in the session; `pull(string $default)` returns it once, or `$default`. The same service serves [login](#logging-in): `AuthMiddleware` remembers the page a guest asked for, and the login controller pulls it.
 
 `confirm()` is throttled per user through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`: after `throttle.max_attempts` attempts within `throttle.decay_seconds`, it throws `TooManyPasswordConfirmationAttemptsException` (429 with `Retry-After`). A correct password resets the count. The counters live in the cache, so a cache driver is required.
 
@@ -1494,7 +1520,7 @@ class DashboardController
 
 When the request is not authenticated, `AuthMiddleware` does one of two things:
 
-- **Redirects** to `redirectTo` (default `/login`) when the guard is stateful, such as `SessionGuard`, and the request does not want JSON. A redirect is a real response, not an error.
+- **Redirects** to `redirectTo` (default `authentication.redirects.login`, which is `/login`) when the guard is stateful, such as `SessionGuard`, and the request does not want JSON. A redirect is a real response, not an error. Before it redirects, the middleware remembers the requested path and query through [`IntendedUrlInterface`](#intendedurlinterface), so the login can send the user back (see [Logging In](#logging-in)). Only `GET` and `HEAD` requests are remembered; any other method forgets an earlier URL.
 - **Throws a `401` `UnauthenticatedException`** (an `HttpException`) otherwise: when `redirectTo` is `null`, when the request wants JSON (`Request::wantsJson()`, whatever the guard; see [JSON or HTML](/docs/packages/routing/#json-or-html)), and always for a [stateless guard](#stateless-guards) such as the token guard, because API clients can't follow a login redirect. A stateless guard's `401` also carries its `WWW-Authenticate` challenge (`WWW-Authenticate: Bearer` for the token guard).
 
 The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions), so the format comes from the request, not from the guard. It is JSON when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule, and a minimal HTML page otherwise:
@@ -1516,6 +1542,10 @@ return [
     ],
 ];
 ```
+
+The module sets the `intendedUrl` argument for you: the bound `IntendedUrlInterface` when a session driver is installed, `null` otherwise, so a token-only app needs no change. Set it to `null` yourself to turn remembering off. A background `fetch()` that should not replace the remembered page must send `Accept: application/json`, so it gets the `401` instead of a redirect.
+
+The module's `arguments` apply to `AuthMiddleware` itself and to a `#[Preference]` that replaces it. A subclass that is neither gets none of them: give it its own `arguments` entry for `redirectTo` and `intendedUrl`. Without a session driver, set `'intendedUrl' => null` for it.
 
 To change how the `401` looks (a branded page, a different JSON shape), replace `ExceptionRenderer` with a `#[Preference]`. See [Custom error pages](/docs/packages/routing/#custom-error-pages). Authorization failures from `#[Can]` and `Gate::authorize()` use the same renderer; see [Failure Responses](/docs/packages/authorization/#failure-responses).
 
@@ -1540,7 +1570,7 @@ class LoginController
 }
 ```
 
-Authenticated users are redirected to a configured path (default: `/`).
+Authenticated users are redirected to `redirectTo` (default `authentication.redirects.home`, which is `/`).
 
 ### RequirePasswordConfirmationMiddleware
 
@@ -1986,6 +2016,8 @@ Each method returns a new rule. `Password` implements `MultiMessageRuleInterface
 public function remember(Request $request): void; // GET/HEAD only; other methods forget the URL
 public function pull(string $default): string;
 ```
+
+Login and password confirmation share this service. `AuthConfig::loginRedirect()` and `homeRedirect()` return `authentication.redirects.login` and `authentication.redirects.home`.
 
 ### PasswordConfirmationRequiredException
 

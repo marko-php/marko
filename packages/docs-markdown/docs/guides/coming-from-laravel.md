@@ -1000,6 +1000,7 @@ declare(strict_types=1);
 namespace App\Account\Controller;
 
 use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Middleware;
@@ -1010,6 +1011,7 @@ readonly class LoginController
 {
     public function __construct(
         private AuthManager $authManager,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     #[Post('/login')]
@@ -1019,13 +1021,15 @@ readonly class LoginController
         #[FromBody] string $password,
     ): Response {
         if ($this->authManager->attempt(['email' => $email, 'password' => $password])) {
-            return Response::redirect('/dashboard', 303);
+            return Response::redirect($this->intendedUrl->pull('/dashboard'), 303);
         }
 
         return new Response('Invalid credentials.', 401);
     }
 }
 ```
+
+`AuthMiddleware` remembers the page a guest asked for, and `IntendedUrlInterface::pull()` is the counterpart of `redirect()->intended()`: it returns that page once, or the default you pass. See [Logging In](/docs/packages/authentication/#logging-in).
 
 Guards and user providers are configured in `config/authentication.php`, much as in Laravel's `config/auth.php`. The big difference is where users come from:
 

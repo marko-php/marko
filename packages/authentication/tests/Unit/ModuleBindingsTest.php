@@ -29,6 +29,7 @@ use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
 use Marko\Authentication\Hashing\PasswordVerifier;
 use Marko\Authentication\Http\IntendedUrl;
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
 use Marko\Authentication\PasswordReset\CachePasswordResetTokenRepository;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
@@ -95,6 +96,8 @@ function authManagerContainer(
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.remember.lifetime' => 43200,
         'authentication.guards' => ['web' => ['driver' => 'session']],
+        'authentication.redirects.login' => '/login',
+        'authentication.redirects.home' => '/',
     ]));
     if ($sessionDriver) {
         $container->instance(SessionInterface::class, new FakeSession());
@@ -506,6 +509,22 @@ it('builds AuthManager with the bound remember token storage', function () {
     $storage = new ReflectionProperty(AuthManager::class, 'rememberTokenStorage');
 
     expect($storage->getValue($container->get(AuthManager::class)))->toBe($bound);
+});
+
+it('gives AuthMiddleware the intended URL service when a session driver is bound', function () {
+    $container = authManagerContainer();
+
+    $intendedUrl = new ReflectionProperty(AuthMiddleware::class, 'intendedUrl');
+
+    expect($intendedUrl->getValue($container->get(AuthMiddleware::class)))->toBeInstanceOf(IntendedUrl::class);
+});
+
+it('builds AuthMiddleware without an intended URL service when no session driver is bound', function () {
+    $container = authManagerContainer(sessionDriver: false);
+
+    $intendedUrl = new ReflectionProperty(AuthMiddleware::class, 'intendedUrl');
+
+    expect($intendedUrl->getValue($container->get(AuthMiddleware::class)))->toBeNull();
 });
 
 it('builds AuthManager with a LoginChallengeResolver so guards get their configured challenges', function () {
