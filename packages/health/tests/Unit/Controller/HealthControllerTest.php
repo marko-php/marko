@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Health\Config\HealthConfig;
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Controller\HealthController;
@@ -49,6 +50,14 @@ function healthCheck(
     };
 }
 
+function controllerTestRegistry(): HealthCheckRegistry
+{
+    return new HealthCheckRegistry(
+        new HealthConfig(new FakeConfigRepository(['health.checks' => []])),
+        new Container(),
+    );
+}
+
 function healthController(
     HealthCheckRegistry $registry,
     mixed $secret = null,
@@ -60,7 +69,7 @@ function healthController(
 }
 
 it('aggregates all check results in HealthController', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
     $registry->register(healthCheck('cache', HealthStatus::Healthy, 'Cache OK'));
 
@@ -76,7 +85,7 @@ it('aggregates all check results in HealthController', function () {
 });
 
 it('returns 200 with healthy status when all checks pass', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
     $response = healthController($registry)->index(new Request());
@@ -89,7 +98,7 @@ it('returns 200 with healthy status when all checks pass', function () {
 });
 
 it('returns 503 with unhealthy status when any critical check fails', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Unhealthy, 'Database connection failed'));
 
     $response = healthController($registry)->index(new Request());
@@ -102,7 +111,7 @@ it('returns 503 with unhealthy status when any critical check fails', function (
 });
 
 it('never serializes the exception behind a failed check into the response', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck(
         'database',
         HealthStatus::Unhealthy,
@@ -134,7 +143,7 @@ it('exposes GET /health route via HealthController', function () {
 });
 
 it('serves the report without a secret when health.secret is not set', function (mixed $secret) {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
     $response = healthController($registry, $secret)->index(new Request());
@@ -146,7 +155,7 @@ it('serves the report without a secret when health.secret is not set', function 
 ]);
 
 it('responds 404 without running checks when the secret is missing', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $check = $this->createMock(HealthCheckInterface::class);
     $check->expects($this->never())->method('check');
     $registry->register($check);
@@ -156,7 +165,7 @@ it('responds 404 without running checks when the secret is missing', function ()
 });
 
 it('responds 404 when the secret does not match', function (Request $request) {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
     expect(fn () => healthController($registry, 's3cret')->index($request))
@@ -169,7 +178,7 @@ it('responds 404 when the secret does not match', function (Request $request) {
 ]);
 
 it('serves the report when the secret matches', function (Request $request) {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
     $registry->register(healthCheck('database', HealthStatus::Healthy, 'Database OK'));
 
     $response = healthController($registry, 's3cret')->index($request);
@@ -182,7 +191,7 @@ it('serves the report when the secret matches', function (Request $request) {
 ]);
 
 it('throws a loud error when health.secret is not a string', function () {
-    $registry = new HealthCheckRegistry();
+    $registry = controllerTestRegistry();
 
     expect(fn () => healthController($registry, 12345)->index(new Request()))
         ->toThrow(HealthException::class, "Config key 'health.secret' must be a string or null, int given.");
