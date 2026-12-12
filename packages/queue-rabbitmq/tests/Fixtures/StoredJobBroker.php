@@ -55,7 +55,7 @@ class StoredJobBroker extends AMQPChannel
     public function expire(
         string $delayQueue,
     ): void {
-        $target = substr($delayQueue, 0, -strlen('_delay'));
+        $target = preg_replace('/_delay(_\d+)?$/', '', $delayQueue);
 
         foreach ($this->queues[$delayQueue] ?? [] as $message) {
             unset($message['properties']['expiration']);

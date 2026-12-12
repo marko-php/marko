@@ -132,7 +132,8 @@ jobs:
   # in tests/Integration/App (Postgres and Redis), the database-pgsql and
   # database-mysql driver integration tests (MARKO_TEST_PGSQL_* and
   # MARKO_TEST_MYSQL_*) and the live Redis tests of pubsub-redis and
-  # broadcasting-amphp, and the RoadRunner end-to-end suite
+  # broadcasting-amphp, the live RabbitMQ tests of queue-rabbitmq
+  # (MARKO_TEST_RABBITMQ_*), and the RoadRunner end-to-end suite
   # (packages/roadrunner/tests/Integration, a real `rr serve`; the job installs
   # the binary). The database-mysql driver tests then run a second time
   # against MariaDB. MARKO_INTEGRATION_REQUIRED turns "service unreachable
@@ -204,6 +205,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      rabbitmq:
+        image: mirror.gcr.io/library/rabbitmq:4
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
@@ -224,6 +234,8 @@ jobs:
       MARKO_TEST_MYSQL_DATABASE: marko_test
       MARKO_TEST_MYSQL_USERNAME: root
       MARKO_TEST_MYSQL_PASSWORD: marko
+      MARKO_TEST_RABBITMQ_HOST: 127.0.0.1
+      MARKO_TEST_RABBITMQ_PORT: 5672
       # Fails a run that reached the other server (see ServerIdentityTest)
       MARKO_TEST_MYSQL_SERVER: mysql
       MARKO_INTEGRATION_REQUIRED: '1'

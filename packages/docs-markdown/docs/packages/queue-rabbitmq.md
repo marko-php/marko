@@ -79,6 +79,12 @@ rabbitmqctl add_user app 'a-long-random-password'
 rabbitmqctl set_permissions -p / app '.*' '.*' '.*'
 ```
 
+A user with restricted `configure` permissions must be allowed to declare everything the driver creates: the exchange, your queues, their delay queues `{queue}_delay_*`, and `failed_jobs`. Permission patterns are regular expressions, so for the `marko` exchange and the `default` queue:
+
+```bash
+rabbitmqctl set_permissions -p / app '^(marko|default|default_delay_.*|failed_jobs)$' '.*' '.*'
+```
+
 Use `tls` for any broker reached over a network.
 
 For `direct` and `topic` exchanges, the queue name is used as the routing key. `fanout` and `headers` exchanges use an empty routing key.
@@ -114,7 +120,15 @@ readonly class OrderProcessor
 }
 ```
 
-Delays are a `Duration`. RabbitMQ keeps milliseconds, so unlike the database and Redis drivers it does not round up to whole seconds. A zero `Duration` means no delay and a negative one throws.
+Delays are a `Duration`. RabbitMQ keeps milliseconds, so unlike the database and Redis drivers it does not round up to whole seconds. A zero `Duration` means no delay and a negative one throws. The longest delay is 10 years minus one minute.
+
+### Delay Queues
+
+Each delayed job goes to a delay queue for its queue and delay length, named `{queue}_delay_{milliseconds}`. When the delay has passed, RabbitMQ dead-letters the job into the real queue. Delay queues are always classic queues.
+
+A delay queue removes itself one minute after its delay has passed since the last job was put on it. An app that uses many different delays gets that many short-lived queues.
+
+Jobs that an earlier release left in `{queue}_delay` still run. That queue does not remove itself, so delete it once it is empty.
 
 ## API Reference
 
