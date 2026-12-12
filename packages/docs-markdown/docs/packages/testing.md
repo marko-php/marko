@@ -98,6 +98,8 @@ Sent and queued are kept apart: `assertSentTo()` and `assertSentTimes()` see onl
 
 A queued `SendNotificationJob` always resolves the concrete `NotificationSender`, so running the queue in a test delivers for real even with the fake bound.
 
+The fake records a `OnceNotificationInterface` every time it is sent and needs no claim store. It records what the code asks for, so sending a once notification twice gives two records. To test once-only delivery, use the real `NotificationSender` with a `NotificationClaimStoreInterface`.
+
 ### FakeQueue
 
 ```php

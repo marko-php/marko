@@ -9,6 +9,7 @@ use Marko\Notification\Channel\DatabaseChannel;
 use Marko\Notification\Channel\MailChannel;
 use Marko\Notification\Config\NotificationConfig;
 use Marko\Notification\Contracts\ChannelInterface;
+use Marko\Notification\Contracts\NotificationClaimStoreInterface;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
@@ -32,6 +33,13 @@ return [
                 QueueInterface::class,
             )
                 ? $container->get(QueueInterface::class)
+                : null,
+            // Null without a claim store. A once notification then throws NotificationException, naming
+            // the interface. Without this entry the container would try to build the interface itself.
+            'notificationClaimStore' => static fn (ContainerInterface $container): ?NotificationClaimStoreInterface => $container->has(
+                NotificationClaimStoreInterface::class,
+            )
+                ? $container->get(NotificationClaimStoreInterface::class)
                 : null,
         ],
     ],
