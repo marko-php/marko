@@ -26,11 +26,11 @@ composer create-project marko/skeleton my-api
 cd my-api
 composer require marko/core marko/routing marko/config marko/env \
     marko/database marko/database-pgsql marko/validation \
-    marko/authentication marko/authentication-token marko/session-file
+    marko/authentication marko/authentication-token
 cp .env.example .env
 ```
 
-`marko/session-file` is here because `AuthManager` needs a session driver to be installed, even when every request authenticates with a token. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
+For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
 
 Create an empty `my_api` database on your server, then add its connection settings to the end of your `.env`:
 

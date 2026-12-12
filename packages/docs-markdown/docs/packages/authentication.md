@@ -11,7 +11,7 @@ Session and token-based authentication — guards protect routes, events track a
 composer require marko/authentication
 ```
 
-You also need a session driver, such as [marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/): `AuthManager` can't be built without one, even when you only use token guards. [Login throttling](#login-throttling) is on by default and needs a cache driver, such as [marko/cache-file](/docs/packages/cache-file/).
+Session guards need a session driver, such as [marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/). An app that uses token guards alone boots and authenticates without a session driver, and building a session guard without one throws `NoDriverException`. [Login throttling](#login-throttling) is on by default and needs a cache driver, such as [marko/cache-file](/docs/packages/cache-file/).
 
 ## Configuration
 
