@@ -63,7 +63,10 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         $groups = [];
 
         foreach ($this->index->getPlugins() as $plugin) {
-            if (!$plugin->sortOrderKnown) {
+            if (
+                !$plugin->sortOrderKnown
+                || $plugin->target === ''
+            ) {
                 continue;
             }
 

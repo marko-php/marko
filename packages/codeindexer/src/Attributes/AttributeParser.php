@@ -94,7 +94,7 @@ class AttributeParser
 
                 foreach ($this->classAttributes($class) as $attr) {
                     if ($this->attrNameMatches($attr, 'Marko\Core\Attributes\Plugin')) {
-                        $pluginTarget = $this->getArgValueAsString($attr->args, 'target', 0) ?? '';
+                        $pluginTarget = $this->pluginTarget($attr->args);
                     }
                 }
 
@@ -475,6 +475,30 @@ class AttributeParser
         }
 
         return null;
+    }
+
+    /**
+     * The class a plugin targets, or '' when it cannot be read: a class constant
+     * other than ::class is a value this parser does not resolve.
+     *
+     * @param Arg[] $args
+     */
+    private function pluginTarget(
+        array $args,
+    ): string {
+        $value = $this->getArgValue($args, 'target', 0);
+
+        if (
+            $value instanceof Node\Expr\ClassConstFetch
+            && !(
+                $value->name instanceof Node\Identifier
+                && strtolower($value->name->toString()) === 'class'
+            )
+        ) {
+            return '';
+        }
+
+        return $this->getArgValueAsString($args, 'target', 0) ?? '';
     }
 
     /**
