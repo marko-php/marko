@@ -473,22 +473,49 @@ describe('DispatchWebhookJob retry delay', function (): void {
             ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(167_772_160));
     });
 
+    it('uses a base retry delay above 24 hours unchanged at any attempt', function (
+        int $retryDelay,
+        int $attemptNumber,
+    ): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: $retryDelay, attemptNumber: $attemptNumber);
+
+        expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($retryDelay));
+    })->with([
+        'base 172800 attempt 1' => [172_800, 1],
+        'base 172800 attempt 2' => [172_800, 2],
+        'base 172800 attempt 24' => [172_800, 24],
+        'base 172800 attempt 1000' => [172_800, 1000],
+        'base 86400 attempt 1' => [86_400, 1],
+        'base 86400 attempt 1000' => [86_400, 1000],
+    ]);
+
+    it('queues no retry at the highest attempt number', function (): void {
+        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: PHP_INT_MAX);
+
+        expect($queue->pushed)->toBeEmpty();
+    });
+
     it('names webhook.retry_delay when the configured delay is negative', function (): void {
         expect(fn () => failedWebhookDeliveryQueue(retryDelay: -5, attemptNumber: 1))
             ->toThrow(InvalidDurationException::class, "webhook.retry_delay': -5 seconds is negative");
     });
 
-    it('stops growing the retry delay instead of overflowing at very high attempt numbers', function (
+    it('caps the doubled retry delay at 24 hours', function (
         int $attemptNumber,
+        int $expectedSeconds,
     ): void {
         $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: $attemptNumber);
 
-        expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(167_772_160));
+        expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($expectedSeconds));
     })->with([
-        'attempt 24' => [24],
-        'attempt 62' => [62],
-        'attempt 63' => [63],
-        'attempt 64' => [64],
-        'attempt 1000' => [1000],
+        'attempt 1' => [1, 120],
+        'attempt 10' => [10, 61_440],
+        'attempt 11' => [11, 86_400],
+        'attempt 24' => [24, 86_400],
+        'attempt 62' => [62, 86_400],
+        'attempt 63' => [63, 86_400],
+        'attempt 64' => [64, 86_400],
+        'attempt 1000' => [1000, 86_400],
+        'attempt PHP_INT_MAX - 1' => [PHP_INT_MAX - 1, 86_400],
     ]);
 });

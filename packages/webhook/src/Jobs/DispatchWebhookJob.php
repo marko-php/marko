@@ -36,16 +36,21 @@ use Time\Duration;
 class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
 {
     /**
-     * The longest retry delay, 2^24 * 10 seconds or about 5.3 years. It only guards the queue drivers: RabbitMQ
-     * refuses a message expiration above 10 years and MySQL TIMESTAMP ends in 2038. It is not the 24 hour cap of
-     * the queue's built-in backoff, because webhook.retry_delay is a value the app sets itself.
+     * The longest the doubling may reach, 24 hours: an endpoint that stays down is retried about once a day
+     * instead of waiting months or years. It applies to the doubling, not to a longer base the app chose.
+     */
+    private const int MAX_DOUBLED_DELAY_SECONDS = 86_400;
+
+    /**
+     * The longest delay of any kind, 2^24 * 10 seconds. It only guards a base above 24 hours, because RabbitMQ
+     * refuses a message expiration above 10 years.
      */
     private const int MAX_RETRY_DELAY_SECONDS = 167_772_160;
 
     /**
-     * Doubling past 2^30 cannot matter: any non-zero delay is already at the ceiling, and a larger shift would overflow.
+     * 2^17 is the first power of two above 24 hours, so a larger shift changes nothing and could overflow.
      */
-    private const int MAX_BACKOFF_EXPONENT = 30;
+    private const int MAX_BACKOFF_EXPONENT = 17;
 
     private ?ContainerInterface $container = null;
 
@@ -155,7 +160,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
     }
 
     /**
-     * The base delay doubled once per attempt, never above MAX_RETRY_DELAY_SECONDS.
+     * The base delay doubled once per attempt, never above 24 hours. A base above 24 hours is used unchanged.
      *
      * @throws InvalidDurationException
      */
@@ -164,12 +169,12 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
     ): Duration {
         $baseSeconds = Durations::ofSeconds($retryDelay, 'webhook.retry_delay')->seconds;
 
-        if ($baseSeconds >= self::MAX_RETRY_DELAY_SECONDS) {
-            return Duration::fromSeconds(self::MAX_RETRY_DELAY_SECONDS);
+        if ($baseSeconds > self::MAX_DOUBLED_DELAY_SECONDS) {
+            return Duration::fromSeconds(min($baseSeconds, self::MAX_RETRY_DELAY_SECONDS));
         }
 
         $growth = 1 << min($this->attemptNumber, self::MAX_BACKOFF_EXPONENT);
 
-        return Duration::fromSeconds(min($baseSeconds * $growth, self::MAX_RETRY_DELAY_SECONDS));
+        return Duration::fromSeconds(min($baseSeconds * $growth, self::MAX_DOUBLED_DELAY_SECONDS));
     }
 }
