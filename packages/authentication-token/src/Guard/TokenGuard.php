@@ -55,7 +55,8 @@ use SensitiveParameter;
  * ability the token does not grant (see AbilityScopedGuardInterface).
  *
  * Resettable: AuthManager caches this guard for the life of a worker, and its
- * reset() (run between requests) forgets the request and token resolved last.
+ * reset() (run between requests) forgets the request, token and user resolved
+ * last. The user is loaded once per request: user() and hasAbility() share it.
  */
 class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface, ResettableInterface
 {
@@ -70,6 +71,11 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
     private ?PersonalAccessToken $resolvedToken = null;
 
+    /** Whether the user was loaded for the resolved token; null is a valid result. */
+    private bool $userResolved = false;
+
+    private ?AuthenticatableInterface $resolvedUser = null;
+
     /** The HTTP request a failure event was dispatched for, so each request reports at most one. */
     private ?Request $failureReportedFor = null;
 
@@ -81,6 +87,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         public UserProviderInterface $provider {
             set {
                 $this->provider = $value;
+                $this->forgetUser();
             }
         },
         private readonly string $name = 'token',
@@ -134,16 +141,18 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
             return null;
         }
 
-        $user = $this->provider->retrieveById($tokenEntity->tokenableId);
-
-        if (
-            $user === null
-            || !is_a($user, $tokenEntity->tokenableType)
-        ) {
-            return null;
+        if ($this->userResolved) {
+            return $this->resolvedUser;
         }
 
-        return $user;
+        $user = $this->provider->retrieveById($tokenEntity->tokenableId);
+
+        $this->userResolved = true;
+        $this->resolvedUser = ($user !== null && is_a($user, $tokenEntity->tokenableType))
+            ? $user
+            : null;
+
+        return $this->resolvedUser;
     }
 
     /**
@@ -201,8 +210,8 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     }
 
     /**
-     * Forget the request and token resolved last, so a long-running worker
-     * never holds a previous request's token between requests.
+     * Forget the request, token and user resolved last, so a long-running
+     * worker never holds a previous request's token or user between requests.
      */
     #[Override]
     public function reset(): void
@@ -210,21 +219,28 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         $this->resolvedFor = null;
         $this->tokenResolved = false;
         $this->resolvedToken = null;
+        $this->forgetUser();
         $this->failureReportedFor = null;
     }
 
     /**
      * Whether the current request's token grants the ability. A token with no
      * abilities (`[]` or NULL) or with `*` grants every ability; otherwise the
-     * ability must be listed exactly. False without a valid token, and for an
-     * abilities column that is not a JSON array (fail closed).
+     * ability must be listed exactly. False without a valid token, when the
+     * token's user cannot be loaded (the same cases where check() is false),
+     * and for an abilities column that is not a JSON array (fail closed).
+     *
+     * @throws AuthException
      */
     public function hasAbility(
         string $ability,
     ): bool {
         $tokenEntity = $this->resolveTokenEntity();
 
-        if ($tokenEntity === null) {
+        if (
+            $tokenEntity === null
+            || $this->user() === null
+        ) {
             return false;
         }
 
@@ -246,6 +262,15 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         }
 
         return in_array($ability, $abilities, true);
+    }
+
+    /**
+     * Forget the user loaded for the resolved token, so the provider is asked again.
+     */
+    private function forgetUser(): void
+    {
+        $this->userResolved = false;
+        $this->resolvedUser = null;
     }
 
     /**
@@ -273,6 +298,8 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
         $this->resolvedFor = $request;
         $this->tokenResolved = true;
+        $this->resolvedToken = null;
+        $this->forgetUser();
         $this->resolvedToken = $this->lookUpToken($request);
 
         return $this->resolvedToken;

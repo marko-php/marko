@@ -24,6 +24,7 @@ use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeUserProvider;
+use RuntimeException;
 
 function makeRequest(
     string $authHeader = '',
@@ -125,6 +126,53 @@ function makeUserProvider(
     ?AuthenticatableInterface $user = null,
 ): UserProviderInterface {
     return new FakeUserProvider($user !== null ? [$user->getAuthIdentifier() => $user] : []);
+}
+
+/**
+ * A user provider that counts how often it is asked for a user, and can throw on its first call.
+ */
+class TokenGuardTestCountingUserProvider extends FakeUserProvider
+{
+    public int $calls = 0;
+
+    /**
+     * @param array<int|string, AuthenticatableInterface> $users
+     */
+    public function __construct(
+        array $users = [],
+        private readonly bool $throwOnFirstCall = false,
+    ) {
+        parent::__construct($users);
+    }
+
+    public function retrieveById(
+        int|string $identifier,
+    ): ?AuthenticatableInterface {
+        $this->calls++;
+
+        if (
+            $this->throwOnFirstCall
+            && $this->calls === 1
+        ) {
+            throw new RuntimeException('The user store is unavailable');
+        }
+
+        return parent::retrieveById($identifier);
+    }
+}
+
+function makeGuardWithProvider(
+    TokenRepositoryInterface $repository,
+    CurrentRequest $currentRequest,
+    UserProviderInterface $provider,
+): TokenGuard {
+    return new TokenGuard(
+        repository: $repository,
+        currentRequest: $currentRequest,
+        clock: new FakeClock('2026-01-01 12:00:00+00:00'),
+        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
+        provider: $provider,
+    );
 }
 
 /**
@@ -305,6 +353,165 @@ it('denies every ability without a bearer token', function (): void {
     $guard = makeGuard(makeRepository(makeToken(abilities: json_encode([]))), makeCurrentRequest());
 
     expect($guard->hasAbility('read'))->toBeFalse();
+});
+
+it('denies every ability when the token\'s user no longer exists', function (): void {
+    $guard = makeGuard(
+        makeRepository(makeToken(abilities: json_encode(['posts:read']))),
+        makeCurrentRequest('Bearer orphan-token'),
+    );
+
+    expect($guard->check())->toBeFalse()
+        ->and($guard->hasAbility('posts:read'))->toBeFalse();
+});
+
+it(
+    'denies every ability when the provider returns a user of another type than the token was issued for',
+    function (): void {
+        $guard = makeGuard(
+            makeRepository(makeToken(
+                abilities: json_encode(['posts:read']),
+                tokenableType: TokenGuardTestAdminUser::class,
+            )),
+            makeCurrentRequest('Bearer admin-token'),
+            new FakeAuthenticatable(id: 1),
+        );
+
+        expect($guard->check())->toBeFalse()
+            ->and($guard->hasAbility('posts:read'))->toBeFalse();
+    },
+);
+
+it('denies an unrestricted token whose user no longer exists', function (?string $abilities): void {
+    $guard = makeGuard(
+        makeRepository(makeToken(abilities: $abilities)),
+        makeCurrentRequest('Bearer orphan-token'),
+    );
+
+    expect($guard->check())->toBeFalse()
+        ->and($guard->hasAbility('posts:read'))->toBeFalse();
+})->with([
+    'empty list' => ['[]'],
+    'null column' => [null],
+    'wildcard' => ['["*"]'],
+]);
+
+it(
+    'resolves the user once per request when user() and hasAbility() are both called',
+    function (array $users): void {
+        $provider = new TokenGuardTestCountingUserProvider($users);
+        $guard = makeGuardWithProvider(
+            makeRepository(makeToken(abilities: json_encode(['posts:read']))),
+            makeCurrentRequest('Bearer valid-token'),
+            $provider,
+        );
+
+        $guard->user();
+        $guard->hasAbility('posts:read');
+        $guard->hasAbility('posts:read');
+
+        expect($provider->calls)->toBe(1);
+    },
+)->with([
+    'with a user' => [[1 => new FakeAuthenticatable(id: 1)]],
+    'with nobody' => [[]],
+]);
+
+it('asks the user provider again after it threw', function (): void {
+    $user = new FakeAuthenticatable(id: 1);
+    $provider = new TokenGuardTestCountingUserProvider([1 => $user], throwOnFirstCall: true);
+    $guard = makeGuardWithProvider(
+        makeRepository(makeToken()),
+        makeCurrentRequest('Bearer valid-token'),
+        $provider,
+    );
+
+    expect(fn () => $guard->user())->toThrow(RuntimeException::class, 'The user store is unavailable')
+        ->and($guard->user())->toBe($user)
+        ->and($provider->calls)->toBe(2);
+});
+
+it('forgets the previous request\'s token when the next token lookup fails', function (): void {
+    $repository = new class () implements TokenRepositoryInterface
+    {
+        private int $lookups = 0;
+
+        public function find(
+            int $id,
+        ): ?PersonalAccessToken {
+            return null;
+        }
+
+        public function findByToken(
+            string $tokenHash,
+        ): ?PersonalAccessToken {
+            if (++$this->lookups > 1) {
+                throw new RuntimeException('The token store is unavailable');
+            }
+
+            return makeToken();
+        }
+
+        public function create(
+            PersonalAccessToken $token,
+        ): PersonalAccessToken {
+            return $token;
+        }
+
+        public function revoke(
+            int $id,
+        ): void {}
+
+        public function revokeAllForUser(
+            string $type,
+            int|string $id,
+        ): void {}
+    };
+    $currentRequest = makeCurrentRequest('Bearer first-token');
+    $guard = makeGuard($repository, $currentRequest, new FakeAuthenticatable(id: 1));
+
+    $guard->user();
+    $currentRequest->set(makeRequest('Bearer second-token'));
+
+    expect(fn () => $guard->user())->toThrow(RuntimeException::class, 'The token store is unavailable')
+        ->and($guard->user())->toBeNull()
+        ->and($guard->hasAbility('posts:read'))->toBeFalse();
+});
+
+it(
+    'forgets the resolved user when the guard is reset and when the request changes',
+    function (callable $moveOn): void {
+        $provider = new TokenGuardTestCountingUserProvider([1 => new FakeAuthenticatable(id: 1)]);
+        $currentRequest = makeCurrentRequest('Bearer valid-token');
+        $guard = makeGuardWithProvider(makeRepository(makeToken()), $currentRequest, $provider);
+
+        $guard->user();
+        $moveOn($guard, $currentRequest);
+        $guard->user();
+
+        expect($provider->calls)->toBe(2);
+    },
+)->with([
+    'reset' => [fn (TokenGuard $guard) => $guard->reset()],
+    'new request' => [
+        fn (TokenGuard $guard, CurrentRequest $currentRequest) => $currentRequest->set(
+            makeRequest('Bearer valid-token'),
+        ),
+    ],
+]);
+
+it('forgets the resolved user when the user provider is replaced', function (): void {
+    $replacement = new FakeAuthenticatable(id: 1);
+    $guard = makeGuard(
+        makeRepository(makeToken()),
+        makeCurrentRequest('Bearer valid-token'),
+        new FakeAuthenticatable(id: 1),
+    );
+
+    $guard->user();
+    $guard->provider = makeUserProvider($replacement);
+
+    expect($guard->user())->toBe($replacement);
 });
 
 it('rejects a token whose tokenable_type is a different model sharing the same id', function (): void {
