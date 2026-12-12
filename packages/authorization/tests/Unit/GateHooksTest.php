@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authorization\Tests\Unit;
 
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
+use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateHookInterface;
 use Marko\Authorization\Contracts\PolicyBeforeInterface;
@@ -171,7 +172,7 @@ function hookedGate(
     $policies->register(HookedTrack::class, HookedTrackPolicy::class);
 
     return new Gate(
-        guard: $guard,
+        guard: fn (): GuardInterface => $guard,
         policyRegistry: $policies,
         gateHookRegistry: $registry,
         eventDispatcher: $events ?? new FakeEventDispatcher(),

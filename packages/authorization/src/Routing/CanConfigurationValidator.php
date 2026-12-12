@@ -20,15 +20,16 @@ use Throwable;
  * When any route uses #[Can], builds the guard AuthorizationMiddleware
  * authenticates with (the same guard the Gate authorizes with) and the
  * Gate's PolicyRegistry, exactly once. Any failure becomes an
- * AuthorizationConfigurationException naming the guard and the #[Can] routes, instead of an error on the first #[Can] request.
+ * AuthorizationConfigurationException naming the guard and the #[Can] routes,
+ * instead of an error on the first #[Can] request.
  * Apps without #[Can] routes build nothing, so they still boot without any
  * authentication configuration.
  *
- * The GateInterface singleton itself is never built here. It keeps the guard
- * it is built with, so building it at boot would pin that guard and ignore a
- * guard swapped in later through AuthManager::useGuard() (as the HTTP test
- * client's actingAs() does). The Gate is still built lazily, on the first
- * #[Can] request.
+ * The GateInterface singleton itself is never built here: it is built on
+ * first use, on the first #[Can] request or when something else injects it.
+ * The Gate asks for its guard at every check, so a guard swapped in later
+ * through AuthManager::useGuard() (as the HTTP test client's actingAs() does)
+ * is still the one used.
  *
  * The services are resolved through the container on purpose: the point is
  * to check that the container can build them, and to wrap whatever it throws.

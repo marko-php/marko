@@ -469,7 +469,6 @@ describe('#[Can] boot validation', function (): void {
 
         $middleware = $app->container->get(AuthorizationMiddleware::class);
 
-        // The middleware and the Gate each keep the guard they got first, so useGuard() comes before the Gate.
         $guard = new FakeGuard(name: 'session');
         $guard->setUser(new CanBootUser());
         $app->container->get(AuthManager::class)->useGuard('session', $guard);

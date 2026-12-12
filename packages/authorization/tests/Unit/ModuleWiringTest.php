@@ -255,7 +255,7 @@ it('builds the middleware with the guard configured for authorization', function
     };
 
     $gate = new Gate(
-        guard: $apiGuard,
+        guard: fn (): GuardInterface => $apiGuard,
         policyRegistry: new PolicyRegistry(),
         gateHookRegistry: GateHooks::registry(),
         eventDispatcher: new FakeEventDispatcher(),

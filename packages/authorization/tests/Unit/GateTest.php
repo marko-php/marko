@@ -9,6 +9,8 @@ use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
+use Marko\Authorization\Event\AbilityCheckedEvent;
+use Marko\Authorization\Event\AbilityDecisionSource;
 use Marko\Authorization\Exceptions\AuthorizationException;
 use Marko\Authorization\Gate;
 use Marko\Authorization\PolicyRegistry;
@@ -18,6 +20,7 @@ use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
+use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeGuard;
 
@@ -124,14 +127,15 @@ class ScopedPostPolicy
 
 function createGate(
     ?FakeGuard $guard = null,
+    ?FakeEventDispatcher $events = null,
 ): Gate {
     $stubGuard = $guard ?? new FakeGuard(name: 'test', attemptResult: false);
 
     return new Gate(
-        guard: $stubGuard,
+        guard: fn (): GuardInterface => $stubGuard,
         policyRegistry: new PolicyRegistry(),
         gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        eventDispatcher: $events ?? new FakeEventDispatcher(),
     );
 }
 
@@ -273,7 +277,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
         $pluggedGuard = new PluginInterceptor($container, $registry, new InterceptorClassGenerator())
             ->createProxy(GuardInterface::class, ScopedFakeGuard::class, $guard);
         $gate = new Gate(
-            guard: $pluggedGuard,
+            guard: fn (): GuardInterface => $pluggedGuard,
             policyRegistry: new PolicyRegistry(),
             gateHookRegistry: GateHooks::registry(),
             eventDispatcher: new FakeEventDispatcher(),
@@ -329,5 +333,92 @@ describe('ability-scoped guards (API tokens)', function (): void {
 
         expect($gate->allows('public-page'))->toBeTrue()
             ->and($guard->checkedAbilities)->toBe([]);
+    });
+
+    it('denies an ability the token does not grant when the user is not authorizable', function (): void {
+        $guard = new ScopedFakeGuard(['posts:read']);
+        $guard->setUser(new FakeAuthenticatable());
+        $gate = createGate(guard: $guard);
+        $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
+
+        expect($gate->allows('posts:delete'))->toBeFalse();
+    });
+
+    it('reports TokenScope as the source of that decision', function (): void {
+        $guard = new ScopedFakeGuard(['posts:read']);
+        $guard->setUser(new FakeAuthenticatable());
+        $events = new FakeEventDispatcher();
+        $gate = createGate(guard: $guard, events: $events);
+        $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
+
+        $gate->allows('posts:delete');
+
+        /** @var AbilityCheckedEvent $event */
+        $event = $events->dispatched(AbilityCheckedEvent::class)[0];
+
+        expect($event->source)->toBe(AbilityDecisionSource::TokenScope)
+            ->and($event->result)->toBeFalse()
+            ->and($event->user)->toBeNull();
+    });
+
+    it('still lets a guest reach a closure on a token guard', function (): void {
+        $guard = new ScopedFakeGuard([]);
+        $gate = createGate(guard: $guard);
+        $gate->define('public-page', fn (?AuthorizableInterface $user): bool => $user === null);
+
+        expect($gate->allows('public-page'))->toBeTrue()
+            ->and($guard->checkedAbilities)->toBe([]);
+    });
+});
+
+describe('guard per check', function (): void {
+    it('resolves the guard again for every check', function (): void {
+        $first = new FakeGuard(name: 'first', attemptResult: false);
+        $first->setUser(new StubUser());
+        $second = new FakeGuard(name: 'second', attemptResult: false);
+        $second->setUser(new StubUser(id: 2));
+        $guards = [$first, $second];
+
+        $gate = new Gate(
+            guard: function () use (&$guards): GuardInterface {
+                return array_shift($guards);
+            },
+            policyRegistry: new PolicyRegistry(),
+            gateHookRegistry: GateHooks::registry(),
+            eventDispatcher: new FakeEventDispatcher(),
+        );
+
+        $receivedIds = [];
+        $gate->define('view-post', function (?AuthorizableInterface $user) use (&$receivedIds): bool {
+            $receivedIds[] = $user?->getAuthIdentifier();
+
+            return true;
+        });
+
+        $gate->allows('view-post');
+        $gate->allows('view-post');
+
+        expect($receivedIds)->toBe([1, 2]);
+    });
+
+    it('resolves the guard once within a check', function (): void {
+        $guard = new ScopedFakeGuard(['posts:read']);
+        $guard->setUser(new StubUser());
+        $calls = 0;
+
+        $gate = new Gate(
+            guard: function () use ($guard, &$calls): GuardInterface {
+                $calls++;
+
+                return $guard;
+            },
+            policyRegistry: new PolicyRegistry(),
+            gateHookRegistry: GateHooks::registry(),
+            eventDispatcher: new FakeEventDispatcher(),
+        );
+        $gate->define('posts:read', fn (?AuthorizableInterface $user): bool => true);
+
+        expect($gate->allows('posts:read'))->toBeTrue()
+            ->and($calls)->toBe(1);
     });
 });

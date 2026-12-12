@@ -112,8 +112,10 @@ class MiddlewareStatelessGuard extends FakeGuard implements StatelessGuardInterf
 function createMiddlewareGate(
     ?FakeGuard $guard = null,
 ): Gate {
+    $defaultGuard = $guard ?? new FakeGuard(name: 'middleware-test', attemptResult: false);
+
     return new Gate(
-        guard: $guard ?? new FakeGuard(name: 'middleware-test', attemptResult: false),
+        guard: fn (): GuardInterface => $defaultGuard,
         policyRegistry: new PolicyRegistry(),
         gateHookRegistry: GateHooks::registry(),
         eventDispatcher: new FakeEventDispatcher(),
@@ -385,7 +387,7 @@ it('never calls the gate or guard factory for an unmatched request', function ()
         ->and($spy->guardCalls)->toBe(0);
 });
 
-it('resolves the gate and guard once across repeated Can requests', function (): void {
+it('resolves the gate once and the guard on every Can request', function (): void {
     $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
     $guard->setUser(new MiddlewareStubUser());
     $gate = createMiddlewareGate(guard: $guard);
@@ -399,7 +401,7 @@ it('resolves the gate and guard once across repeated Can requests', function ():
     expect($first->statusCode())->toBe(200)
         ->and($second->statusCode())->toBe(200)
         ->and($spy->gateCalls)->toBe(1)
-        ->and($spy->guardCalls)->toBe(1);
+        ->and($spy->guardCalls)->toBe(2);
 });
 
 it('never calls the gate factory when the guard reports a guest', function (): void {
