@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Redis\Tests;
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Container\Container;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnection;
 use Marko\Redis\RedisConnectionFactory;
@@ -53,14 +54,15 @@ function redisConnectionSettings(
 
 describe('RedisConnectionFactory', function (): void {
     it('implements RedisConnectionFactoryInterface', function (): void {
-        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]));
+        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]), new Container());
 
         expect($factory)->toBeInstanceOf(RedisConnectionFactoryInterface::class);
     });
 
     it('builds a named connection from redis.connections config', function (): void {
-        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]));
+        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]), new Container());
 
+        /** @var RedisConnection $connection */
         $connection = $factory->connection('default');
 
         expect($connection)->toBeInstanceOf(RedisConnection::class)
@@ -72,7 +74,7 @@ describe('RedisConnectionFactory', function (): void {
     });
 
     it('returns the same instance for the same name', function (): void {
-        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]));
+        $factory = new RedisConnectionFactory(redisConfig(['default' => redisConnectionSettings()]), new Container());
 
         expect($factory->connection('default'))->toBe($factory->connection('default'));
     });
@@ -81,9 +83,11 @@ describe('RedisConnectionFactory', function (): void {
         $factory = new RedisConnectionFactory(redisConfig([
             'default' => redisConnectionSettings(database: 0),
             'cache' => redisConnectionSettings(host: 'cache.internal', database: 2),
-        ]));
+        ]), new Container());
 
+        /** @var RedisConnection $default */
         $default = $factory->connection('default');
+        /** @var RedisConnection $cache */
         $cache = $factory->connection('cache');
 
         expect($cache)->not->toBe($default)
@@ -96,7 +100,7 @@ describe('RedisConnectionFactory', function (): void {
         $factory = new RedisConnectionFactory(redisConfig([
             'none' => redisConnectionSettings(password: null),
             'empty' => redisConnectionSettings(password: ''),
-        ]));
+        ]), new Container());
 
         expect($factory->connection('none')->password)->toBeNull()
             ->and($factory->connection('empty')->password)->toBeNull();
@@ -106,7 +110,7 @@ describe('RedisConnectionFactory', function (): void {
         $settings = redisConnectionSettings();
         unset($settings['password']);
 
-        $factory = new RedisConnectionFactory(redisConfig(['default' => $settings]));
+        $factory = new RedisConnectionFactory(redisConfig(['default' => $settings]), new Container());
 
         expect(fn () => $factory->connection('default'))->toThrow(ConfigNotFoundException::class);
     });
@@ -115,7 +119,7 @@ describe('RedisConnectionFactory', function (): void {
         $factory = new RedisConnectionFactory(redisConfig([
             'default' => redisConnectionSettings(),
             'cache' => redisConnectionSettings(),
-        ]));
+        ]), new Container());
 
         try {
             $factory->connection('queue');

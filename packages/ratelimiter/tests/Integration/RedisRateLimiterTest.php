@@ -8,6 +8,7 @@ use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Driver\RedisCacheDriver;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Clock\SystemClock;
+use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Encryption\Config\EncryptionConfig;
@@ -95,7 +96,7 @@ function createRateLimiterRedisConnectionFactory(): RedisConnectionFactory
         $config["redis.connections.integration.$key"] = $value;
     }
 
-    return new RedisConnectionFactory(new FakeConfigRepository($config));
+    return new RedisConnectionFactory(new FakeConfigRepository($config), new Container());
 }
 
 function createRateLimiterRedisCache(
