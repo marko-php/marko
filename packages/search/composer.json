@@ -13,6 +13,7 @@
         "marko/testing": "self.version",
         "marko/database-mysql": "self.version",
         "marko/database-pgsql": "self.version",
+        "marko/database-sqlite": "self.version",
         "pestphp/pest": "^5.3"
     },
     "autoload": {
