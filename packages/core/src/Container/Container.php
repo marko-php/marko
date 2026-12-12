@@ -308,6 +308,33 @@ class Container implements ContainerInterface
     }
 
     /**
+     * Call a Closure binding with the container, then wrap and share the result under the requested id.
+     *
+     * @throws ArgumentException|ReflectionException|PluginException|PreferenceConflictException
+     */
+    private function resolveClosureBinding(
+        string $originalId,
+        string $id,
+        Closure $binding,
+    ): object {
+        if ($this->effectiveArguments($id) !== []) {
+            throw ArgumentException::closureBound($id);
+        }
+
+        $instance = $binding($this);
+
+        if ($this->pluginInterceptor !== null) {
+            $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
+        }
+
+        if (isset($this->shared[$originalId])) {
+            $this->instances[$originalId] = $instance;
+        }
+
+        return $instance;
+    }
+
+    /**
      * @throws ArgumentException|BindingException|CircularDependencyException|ReflectionException|PluginException|PreferenceConflictException
      */
     private function resolve(
@@ -333,24 +360,24 @@ class Container implements ContainerInterface
 
             // Closure bindings are called with the container
             if ($binding instanceof Closure) {
-                if ($this->effectiveArguments($id) !== []) {
-                    throw ArgumentException::closureBound($id);
-                }
-
-                $instance = $binding($this);
-
-                if ($this->pluginInterceptor !== null) {
-                    $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
-                }
-
-                if (isset($this->shared[$originalId])) {
-                    $this->instances[$originalId] = $instance;
-                }
-
-                return $instance;
+                return $this->resolveClosureBinding($originalId, $id, $binding);
             }
 
             $id = $binding;
+
+            // The bound class may itself be replaced. Only a Closure binding of the replacement
+            // is used: a class binding is never followed again (it could point back at the original).
+            $replacement = $this->preferenceRegistry?->getPreference($id);
+
+            if ($replacement !== null) {
+                $id = $replacement;
+
+                $replacementBinding = $this->bindings[$id] ?? null;
+
+                if ($replacementBinding instanceof Closure) {
+                    return $this->resolveClosureBinding($originalId, $id, $replacementBinding);
+                }
+            }
         }
 
         if (
