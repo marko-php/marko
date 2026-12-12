@@ -125,6 +125,18 @@ class PluginException extends MarkoException
         );
     }
 
+    public static function replacementNotSubtype(
+        string $pluginClass,
+        string $targetClass,
+        string $replacement,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' targets '$targetClass', but a Preference replaces it with '$replacement', which does not extend or implement '$targetClass', so the plugin's hooks cannot be applied safely",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: "Make '$replacement' extend or implement '$targetClass', or move the plugin to '$replacement'",
+        );
+    }
+
     /**
      * @param array<string> $interfaces
      */

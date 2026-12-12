@@ -732,10 +732,13 @@ Use the `#[Preference]` attribute on the replacement class to declare what it re
 
 When resolving a dependency:
 
-1. Check for explicit binding in the requesting context
-2. Check for preference that replaces the class
-3. Check module-level bindings (app overrides modules overrides vendor)
-4. Autowire if no binding exists
+1. Return the shared instance for the requested name, if there is one
+2. Check for a preference on the requested name (chains are followed to the last replacement)
+3. Check for a binding (module bindings: app overrides modules overrides vendor). A closure binding ends the search
+4. If the binding names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
+5. Autowire
+
+Shared instances are keyed by the requested name, so an interface and its class are separate instances.
 
 ### Conflict Handling
 
