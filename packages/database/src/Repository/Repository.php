@@ -772,29 +772,14 @@ abstract class Repository implements RepositoryInterface
      * Create a query builder for custom queries.
      *
      * Returns a RepositoryQueryBuilder that wraps QueryBuilderInterface
-     * and provides entity hydration via getEntities() method.
+     * and provides entity hydration via getEntities() method. Relationships
+     * named in with()->query() are kept and loaded by getEntities().
      *
      * @throws RepositoryException If no query builder factory was provided
      */
     public function query(): RepositoryQueryBuilder
     {
-        if ($this->queryBuilderFactory === null) {
-            throw RepositoryException::queryBuilderNotConfigured(static::class);
-        }
-
-        $queryBuilder = $this->queryBuilderFactory->create();
-
-        // Pre-configure the query builder with the table name
-        $queryBuilder->table($this->metadata->tableName);
-
-        return new RepositoryQueryBuilder(
-            $queryBuilder,
-            $this->hydrator,
-            $this->metadata,
-            static::ENTITY_CLASS,
-            null,
-            new RelationshipExistsCompiler($this->metadataFactory, $this->queryBuilderFactory),
-        );
+        return $this->newQueryBuilder();
     }
 
     /**
@@ -810,6 +795,23 @@ abstract class Repository implements RepositoryInterface
     public function matching(
         QuerySpecification ...$specifications,
     ): EntityCollection {
+        $repositoryQueryBuilder = $this->newQueryBuilder();
+
+        foreach ($specifications as $specification) {
+            $specification->apply($repositoryQueryBuilder);
+        }
+
+        return $repositoryQueryBuilder->getEntities();
+    }
+
+    /**
+     * Build the query builder shared by query() and matching(), pre-seeded
+     * with the relationships from with().
+     *
+     * @throws RepositoryException If no query builder factory was provided
+     */
+    private function newQueryBuilder(): RepositoryQueryBuilder
+    {
         if ($this->queryBuilderFactory === null) {
             throw RepositoryException::queryBuilderNotConfigured(static::class);
         }
@@ -826,16 +828,11 @@ abstract class Repository implements RepositoryInterface
             new RelationshipExistsCompiler($this->metadataFactory, $this->queryBuilderFactory),
         );
 
-        // Pre-seed call-site relationships (from $repo->with(...)->matching(...))
         if ($this->pendingRelationships !== []) {
             $repositoryQueryBuilder->with(...$this->pendingRelationships);
         }
 
-        foreach ($specifications as $specification) {
-            $specification->apply($repositoryQueryBuilder);
-        }
-
-        return $repositoryQueryBuilder->getEntities();
+        return $repositoryQueryBuilder;
     }
 
     /**
