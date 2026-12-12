@@ -104,6 +104,7 @@ test('it throws NotificationException when queue is not available and queue() is
 test('it queues notification via QueueInterface when available', function (): void {
     $notifiable = $this->createStub(NotifiableInterface::class);
     $notification = $this->createStub(NotificationInterface::class);
+    $notification->method('channels')->willReturn(['mail']);
 
     $queue = $this->createMock(QueueInterface::class);
     $queue->expects($this->once())
@@ -112,6 +113,7 @@ test('it queues notification via QueueInterface when available', function (): vo
         ->willReturn(PushResult::pushed('job-id-123'));
 
     $manager = new NotificationManager();
+    $manager->register('mail', $this->createStub(ChannelInterface::class));
     $sender = new NotificationSender($manager, $queue);
 
     $sender->queue($notifiable, $notification);

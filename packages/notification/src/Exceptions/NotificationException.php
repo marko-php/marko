@@ -18,6 +18,17 @@ class NotificationException extends MarkoException
         );
     }
 
+    public static function notABatchChannel(
+        string $channel,
+        string $class,
+    ): self {
+        return new self(
+            message: "Notification channel '$channel' is registered as a batch channel but $class does not implement BatchChannelInterface.",
+            context: "NotificationManager::register() was called with batch: true for '$channel', so a queued notification would send all its recipients in one job.",
+            suggestion: "Remove batch: true from the register() call for '$channel', or make $class implement BatchChannelInterface.",
+        );
+    }
+
     public static function noQueueAvailable(): self
     {
         return new self(

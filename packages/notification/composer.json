@@ -15,6 +15,7 @@
         "marko/queue": "Required for queued notification sending"
     },
     "require-dev": {
+        "marko/database-sqlite": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },
