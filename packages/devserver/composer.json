@@ -9,6 +9,10 @@
         "marko/core": "self.version"
     },
     "require-dev": {
+        "marko/amphp": "self.version",
+        "marko/broadcasting-amphp": "self.version",
+        "marko/pubsub": "self.version",
+        "marko/pubsub-redis": "self.version",
         "pestphp/pest": "^5.3"
     },
     "autoload": {
