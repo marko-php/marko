@@ -2,449 +2,426 @@
 
 declare(strict_types=1);
 
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
+namespace Marko\Database\ReadWrite\Tests\Module;
+
+use Marko\Core\Application;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
-use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
 use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
+use Marko\Database\Sqlite\Connection\SqliteConnection;
+use Marko\Database\Sqlite\Connection\SqliteConnectionFactory;
+use ReflectionClass;
 
-function makeTestConnection(): ConnectionInterface&TransactionInterface
+/**
+ * A connection factory that records every DatabaseConfig it is asked to build
+ * and passes the work on to the SQLite factory.
+ */
+class RecordingFactory implements ConnectionFactoryInterface
 {
-    return new class () implements ConnectionInterface, TransactionInterface
-    {
-        public function connect(): void {}
+    /** @var array<DatabaseConfig> */
+    public array $receivedConfigs = [];
 
-        public function disconnect(): void {}
+    public function __construct(
+        private readonly SqliteConnectionFactory $inner,
+    ) {}
 
-        public function isConnected(): bool
-        {
-            return true;
-        }
+    public function make(
+        DatabaseConfig $config,
+    ): ConnectionInterface {
+        $this->receivedConfigs[] = $config;
 
-        public function query(
-            string $sql,
-            array $bindings = [],
-        ): array {
-            return [];
-        }
-
-        public function execute(
-            string $sql,
-            array $bindings = [],
-        ): int {
-            return 0;
-        }
-
-        public function prepare(
-            string $sql,
-        ): StatementInterface {
-            throw new RuntimeException('Not implemented');
-        }
-
-        public function lastInsertId(): int
-        {
-            return 0;
-        }
-
-        public function driverName(): string
-        {
-            return 'mysql';
-        }
-
-        public function supportsReturning(): bool
-        {
-            return false;
-        }
-
-        public function quoteIdentifier(
-            string $identifier,
-        ): string {
-            return '"' . str_replace('"', '""', $identifier) . '"';
-        }
-
-        public function beginTransaction(): void {}
-
-        public function commit(): void {}
-
-        public function rollback(): void {}
-
-        public function inTransaction(): bool
-        {
-            return false;
-        }
-
-        public function transaction(
-            callable $callback,
-            int $attempts = 1,
-            int|Closure|null $backoff = null,
-        ): mixed {
-            return $callback();
-        }
-
-        public function transactionLevel(): int
-        {
-            return 0;
-        }
-
-        public function afterCommit(callable $callback): void {}
-
-        public function afterRollback(callable $callback): void {}
-    };
+        return $this->inner->make($config);
+    }
 }
 
-function getBootCallback(): Closure
-{
-    $module = require dirname(__DIR__, 2) . '/module.php';
+/**
+ * Build a project whose vendor/marko/* link to this monorepo, with an app module
+ * holding the given classes (one class per file), so the real module.php files run.
+ *
+ * @param array<string, mixed> $databaseConfig The contents of config/database.php
+ * @param array<string, string> $classes Class name => class body
+ * @return array{base: string, namespace: string}
+ */
+function readWriteBootProject(
+    array $databaseConfig,
+    array $classes = [],
+    ?string $moduleFile = null,
+): array {
+    $root = dirname(__DIR__, 4);
+    $base = sys_get_temp_dir() . '/marko-readwrite-boot-' . bin2hex(random_bytes(6));
+    $namespace = 'ReadWriteBoot' . bin2hex(random_bytes(6));
 
-    return $module['boot'];
-}
+    mkdir("$base/vendor/marko", 0755, true);
+    mkdir("$base/config", 0755, true);
+    mkdir("$base/app/shop/src", 0755, true);
 
-function makeConfigRepository(
-    string $driver = 'readwrite',
-    string $readStrategy = 'random',
-    array $extraReads = [],
-    ?string $timezone = null,
-): ConfigRepositoryInterface {
-    $reads = array_merge(
-        [['driver' => 'mysql', 'host' => 'read-host-1', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => '']],
-        $extraReads,
+    foreach (['core', 'clock', 'config', 'database', 'database-sqlite', 'database-readwrite'] as $package) {
+        symlink("$root/packages/$package", "$base/vendor/marko/$package");
+    }
+
+    file_put_contents(
+        "$base/config/database.php",
+        '<?php' . "\n\nreturn " . var_export($databaseConfig, true) . ";\n",
     );
 
-    return new readonly class ($driver, $readStrategy, $reads, $timezone) implements ConfigRepositoryInterface
-    {
-        public function __construct(
-            private string $driver,
-            private string $readStrategy,
-            private array $reads,
-            private ?string $timezone,
-        ) {}
+    file_put_contents(
+        "$base/app/shop/composer.json",
+        json_encode([
+            'name' => 'app/shop',
+            'require' => ['marko/database-readwrite' => '*'],
+            'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+            'extra' => ['marko' => ['module' => true]],
+        ], JSON_THROW_ON_ERROR),
+    );
 
-        public function get(
-            string $key,
-            ?string $scope = null,
-        ): mixed {
-            return match ($key) {
-                'database.driver' => $this->driver,
-                'database.timezone' => $this->timezone ?? throw new RuntimeException('database.timezone is not set'),
-                'database.connections' => [
-                    'write' => ['driver' => 'mysql', 'host' => 'write-host', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => ''],
-                    'read' => $this->reads,
-                    'read_strategy' => $this->readStrategy,
-                ],
-                default => null,
-            };
-        }
+    foreach ($classes as $name => $body) {
+        file_put_contents(
+            "$base/app/shop/src/$name.php",
+            "<?php\n\ndeclare(strict_types=1);\n\nnamespace $namespace;\n\n$body\n",
+        );
+    }
 
-        public function has(
-            string $key,
-            ?string $scope = null,
-        ): bool {
-            return $key !== 'database.timezone'
-                || $this->timezone !== null;
-        }
+    if ($moduleFile !== null) {
+        file_put_contents("$base/app/shop/module.php", $moduleFile);
+    }
 
-        public function getString(
-            string $key,
-            ?string $scope = null,
-        ): string {
-            return '';
-        }
-
-        public function getInt(
-            string $key,
-            ?string $scope = null,
-        ): int {
-            return 0;
-        }
-
-        public function getBool(
-            string $key,
-            ?string $scope = null,
-        ): bool {
-            return false;
-        }
-
-        public function getFloat(
-            string $key,
-            ?string $scope = null,
-        ): float {
-            return 0.0;
-        }
-
-        public function getArray(
-            string $key,
-            ?string $scope = null,
-        ): array {
-            return [];
-        }
-
-        public function all(
-            ?string $scope = null,
-        ): array {
-            return [];
-        }
-
-        public function withScope(
-            string $scope,
-        ): ConfigRepositoryInterface {
-            return $this;
-        }
-    };
+    return ['base' => $base, 'namespace' => $namespace];
 }
 
-function makeTestContainer(
-    ConfigRepositoryInterface $config,
-    ConnectionFactoryInterface $factory,
-): ContainerInterface {
-    return new class ($config, $factory) implements ContainerInterface
-    {
-        /** @var array<string, object> */
-        public array $registered = [];
+/**
+ * Delete a project built by readWriteBootProject(). Symlinks are unlinked, never followed.
+ */
+function readWriteBootCleanup(
+    string $path,
+): void {
+    if (
+        is_link($path)
+        || is_file($path)
+    ) {
+        unlink($path);
 
-        public function __construct(
-            private readonly ConfigRepositoryInterface $config,
-            private readonly ConnectionFactoryInterface $factory,
-        ) {}
+        return;
+    }
 
-        public function get(
-            string $id,
-        ): mixed {
-            return match ($id) {
-                ConfigRepositoryInterface::class => $this->config,
-                ConnectionFactoryInterface::class => $this->factory,
-                default => throw new RuntimeException("Unexpected get($id)"),
-            };
+    if (!is_dir($path)) {
+        return;
+    }
+
+    foreach (scandir($path) ?: [] as $item) {
+        if (
+            $item !== '.'
+            && $item !== '..'
+        ) {
+            readWriteBootCleanup("$path/$item");
         }
+    }
 
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {
-            $this->registered[$id] = $instance;
-        }
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return $callable($this);
-        }
-
-        /**
-         * @return array<string, object>
-         */
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    rmdir($path);
 }
 
-function makeSpyFactory(): ConnectionFactoryInterface
+/**
+ * @return array{driver: string, database: string}
+ */
+function readWriteBootNode(): array
 {
-    return new class () implements ConnectionFactoryInterface
-    {
-        public int $callCount = 0;
+    return ['driver' => 'sqlite', 'database' => ':memory:'];
+}
 
-        /** @var array<DatabaseConfig> */
-        public array $receivedConfigs = [];
+/**
+ * A readwrite database config with one write node and the given read nodes.
+ *
+ * @param array<int, array<string, mixed>>|null $reads
+ * @return array<string, mixed>
+ */
+function readWriteBootConfig(
+    string $readStrategy = 'random',
+    ?array $reads = null,
+    ?string $timezone = null,
+): array {
+    $config = [
+        'driver' => 'readwrite',
+        'connections' => [
+            'write' => readWriteBootNode(),
+            'read' => $reads ?? [readWriteBootNode()],
+            'read_strategy' => $readStrategy,
+        ],
+    ];
 
-        /** @var array<ConnectionInterface> */
-        public array $createdConnections = [];
+    if ($timezone !== null) {
+        $config['timezone'] = $timezone;
+    }
 
-        public function make(
-            DatabaseConfig $config,
-        ): ConnectionInterface {
-            $this->callCount++;
-            $this->receivedConfigs[] = $config;
-            $conn = makeTestConnection();
-            $this->createdConnections[] = $conn;
+    return $config;
+}
 
-            return $conn;
-        }
-    };
+/**
+ * The module.php text that makes the app use RecordingFactory as its connection factory.
+ */
+function readWriteBootRecordingModule(): string
+{
+    return <<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        use Marko\Database\Connection\ConnectionFactoryInterface;
+        use Marko\Database\ReadWrite\Tests\Module\RecordingFactory;
+
+        return [
+            'singletons' => [
+                ConnectionFactoryInterface::class => RecordingFactory::class,
+            ],
+        ];
+        PHP;
+}
+
+function readWriteBootSelector(
+    ConnectionInterface $connection,
+): object {
+    return (new ReflectionClass(ReadWriteConnection::class))
+        ->getProperty('replicaSelector')
+        ->getValue($connection);
 }
 
 describe('module boot callback', function (): void {
-    it('does not activate when driver is not readwrite', function (): void {
-        $config = makeConfigRepository(driver: 'mysql');
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
+    beforeEach(function (): void {
+        $this->savedEnv = [];
 
-        $boot = getBootCallback();
-        $boot($container);
+        foreach (['APP_ENV', 'MARKO_ENV', 'DISCOVERY_CACHE_ENABLED', 'DISCOVERY_CACHE_PATH'] as $key) {
+            $this->savedEnv[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+            unset($_ENV[$key]);
+            putenv($key);
+        }
 
-        expect($container->registered)->toBeEmpty();
+        $this->base = null;
+        $this->app = null;
+    });
+
+    afterEach(function (): void {
+        $this->app?->shutdown();
+
+        if ($this->base !== null) {
+            readWriteBootCleanup($this->base);
+        }
+
+        foreach ($this->savedEnv as $key => [$env, $process]) {
+            unset($_ENV[$key]);
+            putenv($key);
+
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+
+            if ($process !== false) {
+                putenv("$key=$process");
+            }
+        }
+    });
+
+    it(
+        'uses the Preference of ReadWriteConnection for ConnectionInterface and TransactionInterface',
+        function (): void {
+            $project = readWriteBootProject(readWriteBootConfig(), [
+                'CustomConnection' => <<<'PHP'
+                    use Marko\Core\Attributes\Preference;
+                    use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
+
+                    #[Preference(replaces: ReadWriteConnection::class)]
+                    class CustomConnection extends ReadWriteConnection {}
+                    PHP,
+            ]);
+            $this->base = $project['base'];
+            $this->app = Application::boot($this->base);
+            $expected = $project['namespace'] . '\CustomConnection';
+
+            expect($this->app->container->get(ConnectionInterface::class))->toBeInstanceOf($expected)
+                ->and($this->app->container->get(TransactionInterface::class))->toBeInstanceOf($expected);
+        },
+    );
+
+    it('uses the Preference of RandomReplicaSelector', function (): void {
+        $project = readWriteBootProject(readWriteBootConfig(), [
+            'CustomRandomSelector' => <<<'PHP'
+                use Marko\Core\Attributes\Preference;
+                use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
+
+                #[Preference(replaces: RandomReplicaSelector::class)]
+                readonly class CustomRandomSelector extends RandomReplicaSelector {}
+                PHP,
+        ]);
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+
+        $selector = readWriteBootSelector($this->app->container->get(ConnectionInterface::class));
+
+        expect($selector)->toBeInstanceOf($project['namespace'] . '\CustomRandomSelector');
+    });
+
+    it('uses the Preference of WeightedReplicaSelector with the configured weights', function (): void {
+        $project = readWriteBootProject(
+            readWriteBootConfig(
+                readStrategy: 'weighted',
+                reads: [readWriteBootNode() + ['weight' => 3], readWriteBootNode()],
+            ),
+            [
+                'CustomWeightedSelector' => <<<'PHP'
+                    use Marko\Core\Attributes\Preference;
+                    use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
+
+                    #[Preference(replaces: WeightedReplicaSelector::class)]
+                    readonly class CustomWeightedSelector extends WeightedReplicaSelector
+                    {
+                        public function __construct(
+                            public array $weights,
+                        ) {
+                            parent::__construct($weights);
+                        }
+                    }
+                    PHP,
+            ],
+        );
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+
+        $selector = readWriteBootSelector($this->app->container->get(ConnectionInterface::class));
+
+        expect($selector)->toBeInstanceOf($project['namespace'] . '\CustomWeightedSelector')
+            ->and($selector->weights)->toBe([3, 1]);
+    });
+
+    it('registers one shared object for both interfaces', function (): void {
+        $project = readWriteBootProject(readWriteBootConfig());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+
+        expect($this->app->container->get(TransactionInterface::class))
+            ->toBe($this->app->container->get(ConnectionInterface::class));
+    });
+
+    it('leaves the driver\'s connection in place when the driver is not readwrite', function (): void {
+        $project = readWriteBootProject(readWriteBootNode(), [
+            'CustomConnection' => <<<'PHP'
+                use Marko\Core\Attributes\Preference;
+                use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
+
+                #[Preference(replaces: ReadWriteConnection::class)]
+                class CustomConnection extends ReadWriteConnection {}
+                PHP,
+            'CustomRandomSelector' => <<<'PHP'
+                use Marko\Core\Attributes\Preference;
+                use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
+
+                #[Preference(replaces: RandomReplicaSelector::class)]
+                readonly class CustomRandomSelector extends RandomReplicaSelector {}
+                PHP,
+            'CustomWeightedSelector' => <<<'PHP'
+                use Marko\Core\Attributes\Preference;
+                use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
+
+                #[Preference(replaces: WeightedReplicaSelector::class)]
+                readonly class CustomWeightedSelector extends WeightedReplicaSelector {}
+                PHP,
+        ]);
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+
+        expect($this->app->container->get(ConnectionInterface::class))->toBeInstanceOf(SqliteConnection::class)
+            ->and($this->app->container->get(TransactionInterface::class))->toBeInstanceOf(SqliteConnection::class);
+    });
+
+    it('keeps the connection an app registers in a later boot callback', function (): void {
+        $project = readWriteBootProject(readWriteBootConfig(), moduleFile: <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Marko\Core\Container\ContainerInterface;
+            use Marko\Database\Config\DatabaseConfig;
+            use Marko\Database\Connection\ConnectionInterface;
+            use Marko\Database\Connection\TransactionInterface;
+            use Marko\Database\Sqlite\Connection\SqliteConnection;
+
+            return [
+                'boot' => function (ContainerInterface $container): void {
+                    $connection = new SqliteConnection(
+                        DatabaseConfig::fromArray(['driver' => 'sqlite', 'database' => ':memory:']),
+                    );
+                    $container->instance(ConnectionInterface::class, $connection);
+                    $container->instance(TransactionInterface::class, $connection);
+                    $container->instance('shop.connection', $connection);
+                },
+            ];
+            PHP);
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+        $container = $this->app->container;
+
+        expect($container->get(ConnectionInterface::class))->toBe($container->get('shop.connection'))
+            ->and($container->get(TransactionInterface::class))->toBe($container->get('shop.connection'));
     });
 
     it('registers ReadWriteConnection for ConnectionInterface when driver is readwrite', function (): void {
-        $config = makeConfigRepository(driver: 'readwrite');
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
+        $project = readWriteBootProject(readWriteBootConfig());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        $boot = getBootCallback();
-        $boot($container);
-
-        expect($container->registered)->toHaveKey(ConnectionInterface::class)
-            ->and($container->registered[ConnectionInterface::class])->toBeInstanceOf(ReadWriteConnection::class);
+        expect($this->app->container->get(ConnectionInterface::class))->toBeInstanceOf(ReadWriteConnection::class);
     });
 
     it('registers ReadWriteConnection for TransactionInterface when driver is readwrite', function (): void {
-        $config = makeConfigRepository(driver: 'readwrite');
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
+        $project = readWriteBootProject(readWriteBootConfig());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        $boot = getBootCallback();
-        $boot($container);
-
-        expect($container->registered)->toHaveKey(TransactionInterface::class)
-            ->and($container->registered[TransactionInterface::class])->toBeInstanceOf(ReadWriteConnection::class);
+        expect($this->app->container->get(TransactionInterface::class))->toBeInstanceOf(ReadWriteConnection::class);
     });
 
     it('uses the factory to build write and replica connections', function (): void {
-        $config = makeConfigRepository(driver: 'readwrite');
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
+        $project = readWriteBootProject(readWriteBootConfig(), moduleFile: readWriteBootRecordingModule());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        $boot = getBootCallback();
-        $boot($container);
+        $factory = $this->app->container->get(ConnectionFactoryInterface::class);
 
-        expect($factory->callCount)->toBe(2);
+        expect($factory->receivedConfigs)->toHaveCount(2);
     });
 
     it('uses RandomReplicaSelector when read_strategy is random', function (): void {
-        $config = makeConfigRepository(driver: 'readwrite', readStrategy: 'random');
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
+        $project = readWriteBootProject(readWriteBootConfig());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        $boot = getBootCallback();
-        $boot($container);
-
-        $rwConn = $container->registered[ConnectionInterface::class];
-
-        // Verify the connection is a ReadWriteConnection with a RandomReplicaSelector
-        // by reflection inspection
-        $reflection = new ReflectionClass($rwConn);
-        $selectorProp = $reflection->getProperty('replicaSelector');
-        $selector = $selectorProp->getValue($rwConn);
+        $selector = readWriteBootSelector($this->app->container->get(ConnectionInterface::class));
 
         expect($selector)->toBeInstanceOf(RandomReplicaSelector::class);
     });
 
     it('uses WeightedReplicaSelector when read_strategy is weighted', function (): void {
-        // Each read needs a weight when using the weighted strategy
-        $config = new class () implements ConfigRepositoryInterface
-        {
-            public function get(
-                string $key,
-                ?string $scope = null,
-            ): mixed {
-                return match ($key) {
-                    'database.driver' => 'readwrite',
-                    'database.connections' => [
-                        'write' => ['driver' => 'mysql', 'host' => 'write-host', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => ''],
-                        'read' => [
-                            ['driver' => 'mysql', 'host' => 'read-host-1', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => '', 'weight' => 1],
-                            ['driver' => 'mysql', 'host' => 'read-host-2', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => '', 'weight' => 2],
-                        ],
-                        'read_strategy' => 'weighted',
-                    ],
-                    default => null,
-                };
-            }
+        $project = readWriteBootProject(readWriteBootConfig(
+            readStrategy: 'weighted',
+            reads: [readWriteBootNode() + ['weight' => 1], readWriteBootNode() + ['weight' => 2]],
+        ));
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-            public function has(
-                string $key,
-                ?string $scope = null,
-            ): bool {
-                return true;
-            }
-
-            public function getString(
-                string $key,
-                ?string $scope = null,
-            ): string {
-                return '';
-            }
-
-            public function getInt(
-                string $key,
-                ?string $scope = null,
-            ): int {
-                return 0;
-            }
-
-            public function getBool(
-                string $key,
-                ?string $scope = null,
-            ): bool {
-                return false;
-            }
-
-            public function getFloat(
-                string $key,
-                ?string $scope = null,
-            ): float {
-                return 0.0;
-            }
-
-            public function getArray(
-                string $key,
-                ?string $scope = null,
-            ): array {
-                return [];
-            }
-
-            public function all(
-                ?string $scope = null,
-            ): array {
-                return [];
-            }
-
-            public function withScope(
-                string $scope,
-            ): ConfigRepositoryInterface {
-                return $this;
-            }
-        };
-
-        $factory = makeSpyFactory();
-        $container = makeTestContainer($config, $factory);
-
-        $boot = getBootCallback();
-        $boot($container);
-
-        $rwConn = $container->registered[ConnectionInterface::class];
-
-        $reflection = new ReflectionClass($rwConn);
-        $selectorProp = $reflection->getProperty('replicaSelector');
-        $selector = $selectorProp->getValue($rwConn);
+        $selector = readWriteBootSelector($this->app->container->get(ConnectionInterface::class));
 
         expect($selector)->toBeInstanceOf(WeightedReplicaSelector::class);
     });
-    it('builds the write and read connections with the top-level database timezone', function (): void {
-        $factory = makeSpyFactory();
-        $container = makeTestContainer(makeConfigRepository(timezone: 'America/New_York'), $factory);
 
-        getBootCallback()($container);
+    it('builds the write and read connections with the top-level database timezone', function (): void {
+        $project = readWriteBootProject(
+            readWriteBootConfig(timezone: 'America/New_York'),
+            moduleFile: readWriteBootRecordingModule(),
+        );
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
+
+        $factory = $this->app->container->get(ConnectionFactoryInterface::class);
 
         expect(array_map(
             static fn (DatabaseConfig $config): string => $config->timezone->getName(),
@@ -453,10 +430,11 @@ describe('module boot callback', function (): void {
     });
 
     it('builds the nodes in UTC when database.timezone is not set', function (): void {
-        $factory = makeSpyFactory();
-        $container = makeTestContainer(makeConfigRepository(), $factory);
+        $project = readWriteBootProject(readWriteBootConfig(), moduleFile: readWriteBootRecordingModule());
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        getBootCallback()($container);
+        $factory = $this->app->container->get(ConnectionFactoryInterface::class);
 
         expect(array_map(
             static fn (DatabaseConfig $config): string => $config->timezone->getName(),
@@ -465,15 +443,18 @@ describe('module boot callback', function (): void {
     });
 
     it('overrides a per-node timezone with the top-level database timezone', function (): void {
-        $factory = makeSpyFactory();
-        $replica = ['driver' => 'mysql', 'host' => 'read-host-2', 'port' => 3306, 'database' => 'db', 'username' => 'root', 'password' => '', 'timezone' => 'Asia/Tokyo'];
-        $container = makeTestContainer(
-            makeConfigRepository(extraReads: [$replica], timezone: 'Europe/Paris'),
-            $factory,
+        $project = readWriteBootProject(
+            readWriteBootConfig(
+                reads: [readWriteBootNode() + ['timezone' => 'Asia/Tokyo']],
+                timezone: 'Europe/Paris',
+            ),
+            moduleFile: readWriteBootRecordingModule(),
         );
+        $this->base = $project['base'];
+        $this->app = Application::boot($this->base);
 
-        getBootCallback()($container);
+        $factory = $this->app->container->get(ConnectionFactoryInterface::class);
 
-        expect($factory->receivedConfigs[2]->timezone->getName())->toBe('Europe/Paris');
+        expect($factory->receivedConfigs[1]->timezone->getName())->toBe('Europe/Paris');
     });
 });
