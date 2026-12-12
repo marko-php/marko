@@ -52,7 +52,7 @@ Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-enviro
 
 ### Status Codes and JSON
 
-In the web SAPI the handler clears any half-rendered output buffers, then sends status `500` --- or, for an `HttpExceptionInterface` thrown outside the routing pipeline, that exception's status and headers. When the client accepts JSON (`Accept` contains `application/json` or a `+json` type, or a JSON `Content-Type` with no `Accept`), it responds with `Content-Type: application/json`: `{"message": "Server Error"}` in production, or the message, exception class, location and a trace trimmed to 20 frames in development. This matches [marko/errors-simple](/docs/packages/errors-simple/#status-codes-and-json).
+In the web SAPI the handler clears any half-rendered output buffers, then sends status `500` --- or, for an `HttpExceptionInterface` thrown outside the routing pipeline, that exception's status and headers. When the request wants JSON (see [JSON or HTML](/docs/packages/routing/#json-or-html)), it responds with `Content-Type: application/json`: `{"message": "Server Error"}` in production, or the message, exception class, location and a trace trimmed to 20 frames in development. This matches [marko/errors-simple](/docs/packages/errors-simple/#status-codes-and-json).
 
 Client errors such as `404`, `419` and `422` are rendered by the routing pipeline and never reach this handler --- see [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
 

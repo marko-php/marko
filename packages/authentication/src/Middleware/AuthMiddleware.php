@@ -17,8 +17,8 @@ use Marko\Routing\Middleware\MiddlewareInterface;
  * Lets authenticated requests through.
  *
  * An unauthenticated request throws a 401 UnauthenticatedException, which the routing
- * pipeline renders through ExceptionRenderer as JSON or HTML according to the
- * request's Accept header. The one exception is a browser request on a
+ * pipeline renders through ExceptionRenderer as JSON or HTML according to
+ * Request::wantsJson(). The one exception is a browser request on a
  * stateful guard: it is redirected to `redirectTo` when one is set.
  *
  * A stateless guard (StatelessGuardInterface, e.g. the token guard) never

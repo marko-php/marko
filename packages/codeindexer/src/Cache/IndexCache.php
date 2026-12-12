@@ -12,6 +12,7 @@ use Marko\CodeIndexer\Module\ModuleOrder;
 use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\Translations\TranslationScanner;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
+use Marko\CodeIndexer\ValueObject\ConfigFileEntry;
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\ObserverEntry;
@@ -46,9 +47,10 @@ class IndexCache implements IndexCacheInterface
 
     /**
      * Shape of the stored payload. Raise it whenever a stored value object gains
-     * or loses data, so an index written by older code is rebuilt, not read.
+     * or loses data, or when a scanner records more or less than before, so an
+     * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 1;
+    private const int FORMAT = 3;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
@@ -77,6 +79,7 @@ class IndexCache implements IndexCacheInterface
         $commands = [];
         $routes = [];
         $configKeys = [];
+        $configFiles = [];
         $templates = [];
         $translationKeys = [];
 
@@ -87,6 +90,7 @@ class IndexCache implements IndexCacheInterface
             array_push($commands, ...$this->attributeParser->commands($module));
             array_push($routes, ...$this->attributeParser->routes($module));
             array_push($configKeys, ...$this->configScanner->scan($module));
+            array_push($configFiles, ...$this->configScanner->scanFiles($module));
             array_push($translationKeys, ...$this->translationScanner->scan($module));
         }
 
@@ -100,6 +104,10 @@ class IndexCache implements IndexCacheInterface
         array_push(
             $configKeys,
             ...$this->configScanner->scanDirectory($this->rootPath . '/config', self::ROOT_CONFIG_MODULE),
+        );
+        array_push(
+            $configFiles,
+            ...$this->configScanner->scanFilesInDirectory($this->rootPath . '/config', self::ROOT_CONFIG_MODULE),
         );
 
         $trackedPaths = $this->collectTrackedPaths();
@@ -115,6 +123,7 @@ class IndexCache implements IndexCacheInterface
             'commands',
             'routes',
             'configKeys',
+            'configFiles',
             'templates',
             'translationKeys',
             'trackedPaths',
@@ -467,6 +476,17 @@ class IndexCache implements IndexCacheInterface
     }
 
     /**
+     * @return list<ConfigFileEntry>
+     * @throws IndexCacheException
+     */
+    public function getConfigFiles(): array
+    {
+        $this->ensureLoaded();
+
+        return $this->data['configFiles'] ?? [];
+    }
+
+    /**
      * @return list<TemplateEntry>
      * @throws IndexCacheException
      */
@@ -549,6 +569,7 @@ class IndexCache implements IndexCacheInterface
         return ErrorCapture::run($reason, fn (): mixed => unserialize($raw, [
             'allowed_classes' => [
                 CommandEntry::class,
+                ConfigFileEntry::class,
                 ConfigKeyEntry::class,
                 ModuleInfo::class,
                 ObserverEntry::class,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Http;
 
+use Marko\Core\Http\JsonNegotiation;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UploadedFileException;
@@ -124,11 +125,14 @@ readonly class Request
     /**
      * Read a single uploaded file by field name; nested fields use dot-notation (`user.avatar`).
      *
-     * @throws UploadedFileException when the field holds several files (use files() instead)
+     * @throws UploadedFileException|RequestBodyTooLargeException when the field holds several files (use files() instead),
+     *     or the declared body is over the limit (post_max_size)
      */
     public function file(
         string $key,
     ): ?UploadedFile {
+        $this->body->ensureWithinLimit();
+
         $file = self::dataGet($this->files, $key);
 
         if (is_array($file)) {
@@ -143,10 +147,13 @@ readonly class Request
      * With a key, the files for that field as a list — a single file is wrapped in one.
      *
      * @return array<mixed>
+     * @throws RequestBodyTooLargeException
      */
     public function files(
         ?string $key = null,
     ): array {
+        $this->body->ensureWithinLimit();
+
         if ($key === null) {
             return $this->files;
         }
@@ -163,6 +170,8 @@ readonly class Request
     /**
      * Whether at least one file was uploaded for the field. Check isValid() on the file
      * before using it: an upload that failed (e.g. too large) is still present.
+     *
+     * @throws RequestBodyTooLargeException
      */
     public function hasFile(
         string $key,
@@ -175,20 +184,17 @@ readonly class Request
      */
     public function isJson(): bool
     {
-        return $this->isJsonMediaType($this->mediaType($this->header('Content-Type', '')));
+        return JsonNegotiation::isJson($this->header('Content-Type'));
     }
 
     /**
-     * Whether the client asked for a JSON response via its Accept header.
+     * Whether the response should be JSON: the higher `q` of HTML and JSON in the Accept header
+     * wins and JSON wins a tie. With no preference (Accept is missing, empty or accepts any type), a
+     * JSON request body ({@see isJson()}) means JSON. See {@see JsonNegotiation::wantsJson()}.
      */
     public function wantsJson(): bool
     {
-        $accept = $this->header('Accept', '');
-
-        return array_any(
-            explode(',', $accept),
-            fn (string $mediaRange): bool => $this->isJsonMediaType($this->mediaType($mediaRange)),
-        );
+        return JsonNegotiation::wantsJson($this->header('Accept'), $this->header('Content-Type'));
     }
 
     /**
@@ -421,6 +427,8 @@ readonly class Request
      */
     private function formFields(): array
     {
+        $this->body->ensureWithinLimit();
+
         if (
             $this->post === []
             && in_array($this->method(), ['PUT', 'PATCH', 'DELETE'], true)
@@ -436,13 +444,6 @@ readonly class Request
         string $headerValue,
     ): string {
         return strtolower(trim(explode(';', $headerValue, 2)[0]));
-    }
-
-    private function isJsonMediaType(
-        string $mediaType,
-    ): bool {
-        return $mediaType === 'application/json'
-            || str_ends_with($mediaType, '+json');
     }
 
     /**

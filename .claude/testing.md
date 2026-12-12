@@ -144,6 +144,7 @@ Unit tests build classes by hand with fakes. They cannot catch wiring bugs in `m
 - **The fixture app** (`tests/Integration/App`): boots a real application through `Application::boot()`, with the real module discovery and `module.php` wiring, against real Postgres and Redis.
 - **Driver integration tests** (`packages/database-pgsql/tests/Integration`, `packages/database-mysql/tests/Integration`): savepoints, row locks, upsert, constraint violations, concurrency errors and migrations against a real PostgreSQL or MySQL server.
 - **Live Redis tests** (`packages/pubsub-redis/tests/Integration/SharedConnectionLiveTest.php`, `packages/broadcasting-amphp/tests/Feature/RedisLiveTest.php`, `packages/cache-redis/tests/Integration/RedisCacheDriverIntegrationTest.php`, `packages/ratelimiter/tests/Integration/RedisRateLimiterTest.php`).
+- **Live RabbitMQ tests** (`packages/queue-rabbitmq/tests/Integration` and `tests/Integration/App/RabbitmqCommandsTest.php`): the queue and the queue commands against a real broker, for behaviour a fake channel cannot show (a short delay running before a longer one queued earlier, jobs left in the old delay queue, every queue command on a broker where no job has failed). They run only when `MARKO_TEST_RABBITMQ_HOST` is set, because they delete queues.
 - **RoadRunner end-to-end suite** (`packages/roadrunner/tests/Integration/EndToEndTest.php`): serves a fixture app through a real `rr serve` and checks session and auth isolation across requests. It needs the `rr` binary, not a database or Redis. Without `rr` it skips; with `MARKO_INTEGRATION_REQUIRED=1` it fails with the binary-not-found reason.
 
 ### Layout
@@ -156,7 +157,7 @@ Unit tests build classes by hand with fakes. They cannot catch wiring bugs in `m
 | `tests/Integration/App/*Test.php` | Cases grouped by topic (`ServicesTest`, `TransactionsTest`, `QueueTest`, `SchedulerTest`, `RateLimitTest`, `AuthTest`, `ErrorMappingTest`, ...), each tagged `->issue(N)` with the ticket it covers |
 | `tests/Integration/App/QueueSessionFixture/` | A third fixture with only marko/queue-database, marko/session-database and one database driver. `QueueSessionTablesPgSqlTest` (fixture server, its own `_tables` database) and `QueueSessionTablesMySqlTest` (`MARKO_TEST_MYSQL_*` server, its own `<database>_tables` database) run a fresh `db:migrate` against it and share their cases from `QueueSessionTables.php` |
 | `tests/Integration/App/DatabaseTestingFixture/` | A second, smaller fixture for `RefreshDatabaseTest` and `TruncateDatabaseTest`. `databaseTestingProject()` builds it once per process with its own `_dbtesting` database, because `TestDatabase` boots and migrates once and keeps its connection open |
-| `tests/Integration/compose.yml` | Postgres 17, MySQL 8.4 and Redis 7 for local runs, plus MariaDB 11.8 under the `mariadb` profile |
+| `tests/Integration/compose.yml` | Postgres 17, MySQL 8.4, Redis 7 and RabbitMQ 4 for local runs, plus MariaDB 11.8 under the `mariadb` profile |
 | `tests/Integration/postgres-init/` | Creates the `marko_test` database the pgsql driver tests use |
 
 Each fixture test copies the fixture into a fresh temporary directory and links the packages listed in `INTEGRATION_MODULES` into its `vendor/marko/` as symlinks. The test then drops and recreates its Postgres database and boots the app. Nothing is written into the repository. Each parallel worker gets its own database (`marko_integration_<TEST_TOKEN>`). The driver tests create and drop their own tables in `marko_test`, a separate database, because the fixture drops `marko_integration` before every case.
@@ -171,6 +172,7 @@ Each fixture test copies the fixture into a fresh temporary directory and links 
 | `MARKO_TEST_PGSQL_HOST`, `_PORT`, `_DATABASE`, `_USERNAME`, `_PASSWORD` | `database-pgsql` driver tests | unset (skip), `5432`, `marko_test`, `postgres`, empty |
 | `MARKO_TEST_MYSQL_HOST`, `_PORT`, `_DATABASE`, `_USERNAME`, `_PASSWORD` | `database-mysql` driver tests | unset (skip), `3306`, `marko_test`, `root`, empty |
 | `MARKO_TEST_MYSQL_SERVER` | `database-mysql` driver tests | unset: no check. `mysql` or `mariadb`: a run that reached the other server fails |
+| `MARKO_TEST_RABBITMQ_HOST`, `MARKO_TEST_RABBITMQ_PORT` | The `queue-rabbitmq` live tests. Use `127.0.0.1`: guest/guest is refused on a host that is not loopback. Unlike the Redis variables there is no default host, so unset means skip, never a guess | unset (skip), `5672` |
 | `MARKO_INTEGRATION_REQUIRED` | Every suite in the group | unset: a missing or unreachable service skips. `1`: it fails |
 
 ### Running locally
@@ -182,6 +184,7 @@ DB_HOST=127.0.0.1 DB_USERNAME=marko DB_PASSWORD=marko REDIS_HOST=127.0.0.1 \
 MARKO_TEST_REDIS_HOST=127.0.0.1 MARKO_TEST_REDIS_PORT=6379 \
 MARKO_TEST_PGSQL_HOST=127.0.0.1 MARKO_TEST_PGSQL_USERNAME=marko MARKO_TEST_PGSQL_PASSWORD=marko \
 MARKO_TEST_MYSQL_HOST=127.0.0.1 MARKO_TEST_MYSQL_PASSWORD=marko \
+MARKO_TEST_RABBITMQ_HOST=127.0.0.1 \
 composer test:integration
 ```
 
@@ -198,6 +201,9 @@ MARKO_TEST_MYSQL_HOST=127.0.0.1 MARKO_TEST_MYSQL_PASSWORD=marko \
 # Live Redis tests
 REDIS_HOST=127.0.0.1 ./vendor/bin/pest -c phpunit.xml --group=integration-services packages/pubsub-redis packages/broadcasting-amphp
 
+# Live RabbitMQ tests (a throwaway broker: they delete queues)
+MARKO_TEST_RABBITMQ_HOST=127.0.0.1 ./vendor/bin/pest -c phpunit.xml packages/queue-rabbitmq/tests/Integration tests/Integration/App/RabbitmqCommandsTest.php
+
 # RoadRunner end-to-end suite (install rr first)
 vendor/bin/rr get-binary --no-config --no-interaction
 ./vendor/bin/pest -c phpunit.xml packages/roadrunner/tests/Integration
@@ -213,7 +219,7 @@ MARKO_TEST_MYSQL_SERVER=mariadb \
   ./vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration
 ```
 
-If port 5432, 6379 or 3306 is already taken, start the services with `DB_PORT=55432 REDIS_PORT=56379 MYSQL_PORT=53306 docker compose -f tests/Integration/compose.yml up -d --wait` and export the same ports when running the suite (`DB_PORT`, `REDIS_PORT`, `MARKO_TEST_REDIS_PORT=56379`, `MARKO_TEST_PGSQL_PORT=55432`, `MARKO_TEST_MYSQL_PORT=53306`).
+If port 5432, 6379, 3306 or 5672 is already taken, start the services with `DB_PORT=55432 REDIS_PORT=56379 MYSQL_PORT=53306 RABBITMQ_PORT=55672 docker compose -f tests/Integration/compose.yml up -d --wait` and export the same ports when running the suite (`DB_PORT`, `REDIS_PORT`, `MARKO_TEST_REDIS_PORT=56379`, `MARKO_TEST_PGSQL_PORT=55432`, `MARKO_TEST_MYSQL_PORT=53306`, `MARKO_TEST_RABBITMQ_PORT=55672`).
 
 ### Skipping and required mode
 
@@ -222,7 +228,7 @@ If port 5432, 6379 or 3306 is already taken, start the services with `DB_PORT=55
 
 ### CI
 
-The **Integration** job in `.github/workflows/ci.yml` runs `composer test:integration` against `postgres:17`, `mysql:8.4` and `redis:7` service containers, with every variable above set and `marko_test` created on the Postgres service before the run. Before `composer test:integration` it installs the `rr` binary with `vendor/bin/rr get-binary --no-config --no-interaction` (with `GITHUB_TOKEN` set, to avoid GitHub API rate limits), so the RoadRunner end-to-end suite runs on every PR; the nightly workflow installs it too. It runs serially, because the driver tests share their databases. `tests/CiWorkflowTest.php` asserts the services and variables, so dropping one fails `composer test`.
+The **Integration** job in `.github/workflows/ci.yml` runs `composer test:integration` against `postgres:17`, `mysql:8.4`, `redis:7` and `rabbitmq:4` service containers, with every variable above set and `marko_test` created on the Postgres service before the run. Before `composer test:integration` it installs the `rr` binary with `vendor/bin/rr get-binary --no-config --no-interaction` (with `GITHUB_TOKEN` set, to avoid GitHub API rate limits), so the RoadRunner end-to-end suite runs on every PR; the nightly workflow installs it too. It runs serially, because the driver tests share their databases. `tests/CiWorkflowTest.php` asserts the services and variables, so dropping one fails `composer test`.
 
 The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisories and major versions") runs `composer deps:check` (`bin/deps-check.sh`) every night: `composer audit`, then a failure if any third-party dependency declared in the root `composer.json` or a `packages/*/composer.json` (excluding `php`, `ext-*` and `marko/*`) is a major version behind. It is nightly rather than per-PR so a new upstream major or advisory does not turn unrelated PRs red, and it is not part of `composer ci`. Dependabot (`.github/dependabot.yml`) covers `github-actions` and the docs `npm` packages weekly; Composer is not covered because `composer.lock` is not committed.
 

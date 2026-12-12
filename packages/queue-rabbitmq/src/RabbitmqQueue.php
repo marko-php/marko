@@ -29,6 +29,11 @@ class RabbitmqQueue implements QueueInterface
      */
     private const int CONFIRM_TIMEOUT_SECONDS = 10;
 
+    /**
+     * Milliseconds a delay queue lives after its last declare, on top of its delay.
+     */
+    private const int DELAY_QUEUE_GRACE_MILLISECONDS = 60_000;
+
     /** @var array<string, true> */
     private array $declaredQueues = [];
 
@@ -94,32 +99,11 @@ class RabbitmqQueue implements QueueInterface
         $this->declare($queue);
 
         $queueName = $queue ?? $this->defaultQueue;
-        $delayQueue = $queueName . '_delay';
-
-        $channel = $this->connection->channel();
-        $channel->queue_declare(
-            $delayQueue,
-            durable: true,
-            auto_delete: false,
-            arguments: new AMQPTable([
-                'x-dead-letter-exchange' => $this->exchangeConfig->name,
-                'x-dead-letter-routing-key' => $queueName,
-            ]),
-        );
 
         $id = $this->jobIdGenerator->generate();
         $job->setId($id);
 
-        $message = new AMQPMessage(
-            $this->jobEnvelope->wrap($job->serialize()),
-            [
-                'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-                'expiration' => (string) Durations::toMilliseconds($delay),
-                'application_headers' => new AMQPTable(['job_id' => $id]),
-            ],
-        );
-
-        $channel->basic_publish($message, '', $delayQueue);
+        $this->publishDelayed($queueName, $delay, $this->jobEnvelope->wrap($job->serialize()), $id);
 
         return PushResult::pushed($id);
     }
@@ -167,16 +151,13 @@ class RabbitmqQueue implements QueueInterface
     public function size(
         ?string $queue = null,
     ): int {
+        // A passive declare of a queue that does not exist makes the broker close the channel
+        $this->declare($queue);
+
         $queueName = $queue ?? $this->defaultQueue;
-        $channel = $this->connection->channel();
+        [, $messageCount] = $this->connection->channel()->queue_declare($queueName, passive: true);
 
-        try {
-            [, $messageCount] = $channel->queue_declare($queueName, passive: true);
-
-            return $messageCount;
-        } catch (Exception) {
-            return 0;
-        }
+        return $messageCount;
     }
 
     /**
@@ -258,28 +239,7 @@ class RabbitmqQueue implements QueueInterface
                 $this->resolveRoutingKey($queueName),
             );
         } else {
-            $delayQueue = $queueName . '_delay';
-
-            $channel->queue_declare(
-                $delayQueue,
-                durable: true,
-                auto_delete: false,
-                arguments: new AMQPTable([
-                    'x-dead-letter-exchange' => $this->exchangeConfig->name,
-                    'x-dead-letter-routing-key' => $queueName,
-                ]),
-            );
-
-            $message = new AMQPMessage(
-                $updatedBody,
-                [
-                    'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-                    'expiration' => (string) Durations::toMilliseconds($delay),
-                    'application_headers' => new AMQPTable(['job_id' => $jobId]),
-                ],
-            );
-
-            $channel->basic_publish($message, '', $delayQueue);
+            $this->publishDelayed($queueName, $delay, $updatedBody, $jobId);
         }
 
         $channel->wait_for_pending_acks(self::CONFIRM_TIMEOUT_SECONDS);
@@ -440,6 +400,55 @@ class RabbitmqQueue implements QueueInterface
         );
 
         $this->declaredQueues[$queueName] = true;
+    }
+
+    /**
+     * Publish a job to the delay queue of its queue and delay length, `{queue}_delay_{milliseconds}`.
+     *
+     * RabbitMQ only expires the message at the head of a queue, so a delay queue holds one delay length:
+     * the queue's message TTL is the delay and every message in it is due in the order it arrived. The
+     * queue dead-letters into the target queue and removes itself a minute after its last declare.
+     *
+     * Two rules keep jobs from being lost:
+     * - The queue is declared again for every delayed job, never remembered in $declaredQueues as declare()
+     *   does, because each declare renews x-expires. A remembered queue would expire with jobs in it.
+     * - x-queue-type stays classic. On a quorum queue a declare does not renew x-expires, so the queue would
+     *   be removed with jobs in it on a vhost whose default queue type is quorum.
+     *
+     * @throws Exception|InvalidDurationException
+     */
+    private function publishDelayed(
+        string $queueName,
+        Duration $delay,
+        string $body,
+        string $jobId,
+    ): void {
+        $milliseconds = Durations::toMilliseconds($delay);
+        $delayQueue = $queueName . '_delay_' . $milliseconds;
+        $channel = $this->connection->channel();
+
+        $channel->queue_declare(
+            $delayQueue,
+            durable: true,
+            auto_delete: false,
+            arguments: new AMQPTable([
+                'x-queue-type' => 'classic',
+                'x-dead-letter-exchange' => $this->exchangeConfig->name,
+                'x-dead-letter-routing-key' => $queueName,
+                'x-message-ttl' => $milliseconds,
+                'x-expires' => $milliseconds + self::DELAY_QUEUE_GRACE_MILLISECONDS,
+            ]),
+        );
+
+        $message = new AMQPMessage(
+            $body,
+            [
+                'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
+                'application_headers' => new AMQPTable(['job_id' => $jobId]),
+            ],
+        );
+
+        $channel->basic_publish($message, '', $delayQueue);
     }
 
     private function resolveRoutingKey(

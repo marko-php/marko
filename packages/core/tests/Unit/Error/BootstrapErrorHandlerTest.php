@@ -6,6 +6,8 @@ use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Exceptions\MarkoException;
 
+const BOOTSTRAP_HANDLER_NEGOTIATION_KEYS = ['HTTP_ACCEPT', 'CONTENT_TYPE', 'HTTP_CONTENT_TYPE'];
+
 function bootstrapHandlerRender(
     BootstrapErrorHandler $handler,
     Throwable $throwable,
@@ -79,18 +81,71 @@ function bootstrapTraceLog(
 
 describe('BootstrapErrorHandler', function (): void {
     beforeEach(function (): void {
-        $this->originalAccept = $_SERVER['HTTP_ACCEPT'] ?? null;
+        $this->originalServer = [];
+
+        foreach (BOOTSTRAP_HANDLER_NEGOTIATION_KEYS as $key) {
+            $this->originalServer[$key] = $_SERVER[$key] ?? null;
+            unset($_SERVER[$key]);
+        }
+
         $this->originalDisplayErrors = ini_get('display_errors');
     });
 
     afterEach(function (): void {
-        if ($this->originalAccept === null) {
-            unset($_SERVER['HTTP_ACCEPT']);
-        } else {
-            $_SERVER['HTTP_ACCEPT'] = $this->originalAccept;
+        foreach ($this->originalServer as $key => $value) {
+            if ($value === null) {
+                unset($_SERVER[$key]);
+            } else {
+                $_SERVER[$key] = $value;
+            }
         }
 
         ini_set('display_errors', (string) $this->originalDisplayErrors);
+    });
+
+    it('renders JSON for a JSON body without an Accept header', function (): void {
+        $_SERVER['CONTENT_TYPE'] = 'application/json';
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'production']));
+
+        $output = bootstrapHandlerRender($handler, new RuntimeException('secret detail'));
+
+        expect($output)->toBe('{"message":"Server Error"}');
+    });
+
+    it('renders a JSON body when the message, context or suggestion has invalid UTF-8', function (
+        MarkoException $exception,
+    ): void {
+        $_SERVER['HTTP_ACCEPT'] = 'application/json';
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+
+        $output = bootstrapHandlerRender($handler, $exception);
+        $body = json_decode($output, true);
+
+        expect($body)->toBeArray()
+            ->and($body['message'])->toBe('Server Error')
+            ->and(json_encode($body, JSON_UNESCAPED_UNICODE))->toContain("\u{FFFD}");
+    })->with([
+        'message' => [new MarkoException(message: "bad \xB1 byte")],
+        'context' => [new MarkoException(message: 'The message', context: "bad \xB1 byte")],
+        'suggestion' => [new MarkoException(message: 'The message', suggestion: "bad \xB1 byte")],
+    ]);
+
+    it('matches the Accept header without regard to case', function (): void {
+        $_SERVER['HTTP_ACCEPT'] = 'Application/JSON';
+        $handler = new BootstrapErrorHandler(new AppEnvironment([]));
+
+        $output = bootstrapHandlerRender($handler, new RuntimeException('secret detail'));
+
+        expect($output)->toBe('{"message":"Server Error"}');
+    });
+
+    it('renders text when the Accept header refuses JSON with q=0', function (): void {
+        $_SERVER['HTTP_ACCEPT'] = 'application/json;q=0';
+        $handler = new BootstrapErrorHandler(new AppEnvironment([]));
+
+        $output = bootstrapHandlerRender($handler, new RuntimeException('secret detail'));
+
+        expect($output)->toBe("Server Error\n");
     });
 
     it('renders a generic message without details outside development', function (): void {

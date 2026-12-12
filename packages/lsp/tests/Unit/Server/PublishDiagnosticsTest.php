@@ -284,7 +284,7 @@ it('publishes diagnostics on textDocument/didOpen when ConfigKeyFeature finds un
         'params' => [
             'textDocument' => [
                 'uri' => 'file:///app/Test.php',
-                'text' => "<?php\n\$val = \$config->get('not.a.real.key');\n",
+                'text' => "<?php\nfunction demo(\\Marko\\Config\\ConfigRepositoryInterface \$config): void\n{\n    \$val = \$config->get('not.a.real.key');\n}\n",
             ],
         ],
     ]);
@@ -323,7 +323,7 @@ it('publishes diagnostics on textDocument/didChange when document is modified', 
         'method' => 'textDocument/didChange',
         'params' => [
             'textDocument' => ['uri' => 'file:///app/Test.php'],
-            'contentChanges' => [['text' => "<?php\n\$config->get('missing.key');\n"]],
+            'contentChanges' => [['text' => "<?php\nfunction demo(\\Marko\\Config\\ConfigRepositoryInterface \$config): void\n{\n    \$config->get('missing.key');\n}\n"]],
         ],
     ]));
 
@@ -339,7 +339,7 @@ it('aggregates diagnostics from multiple features into one notification', functi
     [$server, $protocol, $out] = makeServerWithNotifier($index);
 
     // Text that triggers both config and translation diagnostics
-    $text = "<?php\n\$config->get('bad.config.key');\n\$trans->get('bad.translation.key');\n";
+    $text = "<?php\nfunction demo(\\Marko\\Config\\ConfigRepositoryInterface \$config, \\Marko\\Translation\\Contracts\\TranslatorInterface \$trans): void\n{\n    \$config->get('bad.config.key');\n    \$trans->get('bad.translation.key');\n}\n";
 
     $protocol->handleMessage(json_encode([
         'jsonrpc' => '2.0',
@@ -388,13 +388,14 @@ it('sets source to "marko-lsp" on every emitted diagnostic', function (): void {
         'params' => [
             'textDocument' => [
                 'uri' => 'file:///app/Test.php',
-                'text' => "<?php\n\$config->get('unknown.key');\n",
+                'text' => "<?php\nfunction demo(\\Marko\\Config\\ConfigRepositoryInterface \$config): void\n{\n    \$config->get('unknown.key');\n}\n",
             ],
         ],
     ]));
 
     $notifications = capturePublishedDiagnostics($out);
-    expect($notifications)->not->toBeEmpty();
+    expect($notifications)->not->toBeEmpty()
+        ->and($notifications[0]['params']['diagnostics'])->not->toBeEmpty();
 
     foreach ($notifications[0]['params']['diagnostics'] as $diag) {
         expect($diag['source'])->toBe('marko-lsp');

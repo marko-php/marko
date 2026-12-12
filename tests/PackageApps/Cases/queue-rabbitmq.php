@@ -9,8 +9,9 @@ use Marko\Tests\PackageApps\PackageCase;
 use PackageApps\QueueRabbitmq\RecordingJob;
 
 /*
- * A server driver: the case needs no RabbitMQ and proves the wiring up to the connection. Nothing in the
- * integration-services group covers the real use of this package, a live broker is not part of that group.
+ * A server driver: the case needs no RabbitMQ and proves the wiring up to the connection. The live tests of
+ * the package (packages/queue-rabbitmq/tests/Integration) run against a real broker in the integration-services
+ * group.
  */
 return new PackageCase(
     with: ['log-file', 'encryption-openssl'],

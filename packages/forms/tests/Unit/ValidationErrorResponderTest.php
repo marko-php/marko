@@ -188,6 +188,30 @@ describe('ValidationErrorResponder', function (): void {
         'json body' => [['CONTENT_TYPE' => 'application/json']],
     ]);
 
+    it('redirects a form post whose Accept prefers HTML over JSON', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            ['name' => 'Ann'],
+            ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5'],
+        ));
+
+        expect($response?->statusCode())->toBe(303);
+    });
+
+    it('passes for a JSON body even when Accept asks for HTML', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            ['name' => 'Ann'],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'text/html'],
+        ));
+        $harness->nextRequest();
+
+        expect($response)->toBeNull()
+            ->and($harness->state->hasErrors())->toBeFalse();
+    });
+
     it('passes when the route has no session', function (): void {
         $harness = new FormsHarness();
         $responder = new ValidationErrorResponder(new FakeSession(), $harness->writer, $harness->config);

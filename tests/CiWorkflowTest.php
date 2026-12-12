@@ -109,6 +109,17 @@ it('runs a mysql service with a health check in the integration job', function (
         ->toContain('--health-cmd "mysqladmin ping');
 });
 
+it('runs a rabbitmq service with a health check in the integration job', function () use ($ci): void {
+    $job = substr($ci, (int) strpos($ci, 'name: Integration'));
+
+    expect($job)
+        ->toContain('image: mirror.gcr.io/library/rabbitmq:4')
+        ->toContain('- 5672:5672')
+        ->toContain('--health-cmd "rabbitmq-diagnostics -q check_port_connectivity"')
+        ->toContain('MARKO_TEST_RABBITMQ_HOST: 127.0.0.1')
+        ->toContain('MARKO_TEST_RABBITMQ_PORT: 5672');
+});
+
 it('installs pdo_mysql alongside pdo_pgsql in the integration job', function () use ($ci): void {
     $job = substr($ci, (int) strpos($ci, 'name: Integration'));
 
@@ -200,6 +211,7 @@ it('defines every integration service in the local compose file', function (): v
         ->toContain('image: postgres:17')
         ->toContain('image: mysql:8.4')
         ->toContain('image: redis:7')
+        ->toContain('image: rabbitmq:4')
         ->toContain('MYSQL_DATABASE: marko_test')
         ->toContain('./postgres-init:/docker-entrypoint-initdb.d')
         ->and($init)->toContain('CREATE DATABASE marko_test');

@@ -653,7 +653,7 @@ public function create(
 $title = $request->input('title', 'Untitled');
 ```
 
-A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` checks the `Accept` header, so you can pick a response format for the client:
+A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` follows the [JSON or HTML](#json-or-html) rule, so you can pick a response format for the client:
 
 ```php
 if ($request->wantsJson()) {
@@ -689,7 +689,7 @@ public function upload(Request $request): Response
 }
 ```
 
-The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. A move or read that the operating system refuses throws the same exception with that reason in its context. Calling `file()` on a multi-file input also throws --- use `files()` there.
+The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. A move or read that the operating system refuses throws the same exception with that reason in its context. Calling `file()` on a multi-file input also throws --- use `files()` there. When the request's `Content-Length` is over `post_max_size`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, rendered as a `413` (see [Request](#request)).
 
 To check type and size with 422 errors in the same shape as the rest of the form, use the file rules in [`marko/validation`](/docs/packages/validation/#validating-file-uploads) (`file`, `image`, `mimes`, `mimetypes`, `max_size`, `min_size`) instead of hand-written checks. `UploadedFile` implements `Marko\Core\Contracts\UploadedFileInterface`, the contract those rules depend on.
 
@@ -1001,6 +1001,7 @@ These framework exceptions implement `HttpExceptionInterface`, so they render wi
 |---|---|---|
 | `Marko\Routing\Exceptions\InvalidRouteParameterException` | `400` | `{"message": "Missing required parameter 'id' of type 'int'"}` |
 | `Marko\Routing\Exceptions\UnsafePathException` | `404` | `{"message": "Not Found"}` (never the rejected path) |
+| `Marko\Routing\Exceptions\RequestBodyTooLargeException` | `413` | `{"message": "The request body is too large."}` |
 | `Marko\Security\Exceptions\CsrfTokenMismatchException` | `419` | `{"message": "CSRF token mismatch."}` |
 | `Marko\Validation\Exceptions\ValidationException` | `422` | `{"message": "The given data was invalid.", "errors": {"email": ["..."]}}` |
 | `Marko\Database\Exceptions\EntityNotFoundException` | `404` | `{"message": "Not found."}` (never the entity class or ID) |
@@ -1036,7 +1037,14 @@ Only `getResponseData()` reaches the client. The exception message, file, and tr
 
 #### JSON or HTML
 
-`ExceptionRenderer` renders JSON when the request's `Accept` header contains `application/json` or a `+json` type (for example `application/problem+json`), or when there is no `Accept` header and the `Content-Type` is JSON. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
+One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionRenderer`, the middleware that answer `401`, `403` and `423` instead of redirecting, the [marko/errors-simple](/docs/packages/errors-simple/) and [marko/errors-advanced](/docs/packages/errors-advanced/) handlers, and the boot error page all use it:
+
+- When `Accept` names HTML (`text/html`, `application/xhtml+xml`) or JSON (`application/json`, any `+json` type such as `application/problem+json`), the one with the higher `q` wins, and JSON wins a tie. `q=0` refuses a type.
+- With no `Accept` header, an empty one, or only `*/*`, a JSON `Content-Type` means JSON.
+- Anything else is not JSON. A wildcard next to a named type never beats it.
+- Media types match whole and without regard to case, so `application/json-seq` is not JSON.
+
+`ExceptionRenderer` renders JSON under this rule. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
 
 #### HTTP exception responders
 
@@ -1314,16 +1322,18 @@ class Request
 | Method | Description |
 | --- | --- |
 | `isJson()` | `true` when `Content-Type` is `application/json` or ends in `+json` (e.g. `application/vnd.api+json`) |
-| `wantsJson()` | `true` when the `Accept` header lists `application/json` or a `+json` type |
+| `wantsJson()` | `true` when the response should be JSON, by the [JSON or HTML](#json-or-html) rule |
 | `json($key, $default)` | The decoded JSON body, or one value from it by dot-notation key (`user.email`). Returns `[]` / `$default` for non-JSON requests and empty bodies. Throws `MalformedJsonException` for a malformed body |
-| `input($key, $default)` | The JSON body for JSON requests, form data otherwise, then the query string. With no key, the query string merged with the body (body values win) |
-| `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files |
-| `files($key)` | With no key, every uploaded file keyed like its form field. With a key, that field's files as a list |
-| `hasFile($key)` | Whether at least one file was uploaded for the field (check `isValid()` before using it) |
+| `input($key, $default)` | The JSON body for JSON requests, form data otherwise, then the query string. With no key, the query string merged with the body (body values win). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
+| `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files, and `RequestBodyTooLargeException` (`413`) when the body is over `post_max_size` |
+| `files($key)` | With no key, every uploaded file keyed like its form field. With a key, that field's files as a list. Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
+| `hasFile($key)` | Whether at least one file was uploaded for the field (check `isValid()` before using it). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
 
 The constructor accepts a `files` argument (`array<string, UploadedFile|array>`), so a request with uploads can be built without superglobals. Its `body` argument takes a string or a `RequestBody`.
 
-The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a POST declares a `Content-Length` over `post_max_size`, PHP has already discarded `$_POST` and `$_FILES`, so the body is never read: `post()`, `files()` and `input()` on a non-JSON request return empty results, and reading the body (`body()`, or `json()` / `input()` on a JSON request) throws `RequestBodyTooLargeException`, which the pipeline renders as a `413`. An oversized upload therefore reaches your code instead of exhausting `memory_limit`.
+The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a request declares a `Content-Length` over `post_max_size`, the body is never read. `body()`, `post()`, `input()`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, and the pipeline renders a `413`. For a POST, PHP has already discarded `$_POST` and `$_FILES`, so there is nothing valid to return. Nothing is thrown until one of these methods is called. `query()`, `header()`, `cookie()`, `server()` and `json()` on a non-JSON request do not throw. An oversized upload never exhausts `memory_limit`.
+
+An [HTTP exception responder](#http-exception-responders) that answers this `413` must not read the form fields or files, because that throws again.
 
 The `post_max_size` limit applies to every method, so a `PUT`, `PATCH`, `DELETE` or a `GET` with a body over it is answered with the same `413`. The read stops at the limit even when the request has no `Content-Length`. Urlencoded `PUT`, `PATCH` and `DELETE` bodies are parsed on first access, not while the request is built.
 
@@ -1337,6 +1347,7 @@ RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0
 RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
 public function exceedsLimit(): bool;            // checks the declared length without reading
+public function ensureWithinLimit(): void;       // throws RequestBodyTooLargeException when the declared length is over the limit; never reads the body
 ```
 
 `Request::fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
@@ -1681,7 +1692,6 @@ public function render(
     HttpExceptionInterface $exception,
     Request $request,
 ): Response; // asks the responders first
-public function wantsJson(Request $request): bool;
 protected function renderJson(
     int $statusCode,
     array $data,

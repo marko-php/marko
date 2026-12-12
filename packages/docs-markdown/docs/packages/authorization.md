@@ -393,7 +393,7 @@ Authorization failures are thrown as exceptions that implement `Marko\Core\Excep
 | `#[Can]` route, ability denied | `AuthorizationMiddleware` | `Marko\Authorization\Exceptions\AuthorizationException` | `403` |
 | `$gate->authorize()` denied in a controller or service | `Gate` | `Marko\Authorization\Exceptions\AuthorizationException` | `403` |
 
-The renderer picks the format from the request. It sends JSON when the `Accept` header asks for `application/json` or any `+json` type (such as `application/vnd.api+json`), or when the request has a JSON `Content-Type` and no `Accept` header. Otherwise it sends a minimal HTML page:
+The renderer picks the format from the request. It sends JSON when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule. Otherwise it sends a minimal HTML page:
 
 ```json
 {"message": "Unauthorized."}

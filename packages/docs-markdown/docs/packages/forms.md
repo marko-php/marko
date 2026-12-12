@@ -147,7 +147,7 @@ it('sends the registration form back with errors', function (): void {
 
 `ValidationErrorResponder` is an [HTTP exception responder](/docs/packages/routing/#http-exception-responders): the routing pipeline asks it before rendering an HTTP exception. When a controller or middleware throws `ValidationException`, it:
 
-1. Passes (returns `null`) if the request wants JSON (`Request::wantsJson()`) or sends a JSON body (`Request::isJson()`), so API clients get the `422` JSON response.
+1. Passes (returns `null`) if the request wants JSON ([`Request::wantsJson()`](/docs/packages/routing/#json-or-html)) or sends a JSON body (`Request::isJson()`), so API clients get the `422` JSON response.
 2. Flashes the errors and `$request->post()` for the next request, leaving out the `_token` CSRF field, uploaded files and every `never_flash` field.
 3. Redirects with `303 See Other` to the `Referer` --- only when its host, read as a browser reads it, has the request's host and port --- and otherwise to `fallback_redirect`. A redirect to the Referer is always a local path: only the Referer's path and query are used.
 
