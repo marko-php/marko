@@ -96,6 +96,10 @@ $container->get(FilesystemManagerInterface::class)->useDisk('s3', $fake);
 
 This is how tests put [`FakeFilesystem`](/docs/packages/testing/#fakefilesystem) in front of code that writes to a named disk. `useDisk(null, ...)` and `useDisk('<default disk name>', ...)` replace the same entry.
 
+:::caution[Plugins run twice on the injected filesystem]
+A plugin on `FilesystemInterface` runs for the injected default filesystem, and again for the disk it passes the call to. A `#[Before]` plugin that rewrites a path must be safe to run twice, for example by skipping a path that already has the prefix. Otherwise, replace the driver with a Preference. On a disk taken from `FilesystemManagerInterface::disk()`, the plugin runs once.
+:::
+
 ### Path Rules
 
 Every driver normalizes paths with the same `PathNormalizer`:

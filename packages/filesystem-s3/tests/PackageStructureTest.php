@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Filesystem\Attributes\FilesystemDriver;
 use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
@@ -97,7 +98,7 @@ it('creates S3Filesystem from config array with all required parameters', functi
     // We cannot test with a real S3Client without credentials, but we can
     // verify the factory validates and processes the config correctly
     // by testing it throws for missing keys and passes for complete configs.
-    $factory = new S3FilesystemFactory();
+    $factory = new S3FilesystemFactory(new Container());
 
     // This will create a real S3Client which doesn't actually connect yet
     $filesystem = $factory->create([
@@ -111,7 +112,7 @@ it('creates S3Filesystem from config array with all required parameters', functi
 });
 
 it('throws FilesystemException when required config keys are missing', function () {
-    $factory = new S3FilesystemFactory();
+    $factory = new S3FilesystemFactory(new Container());
     $factory->create([
         'region' => 'us-east-1',
         'key' => 'test-key',
@@ -121,7 +122,7 @@ it('throws FilesystemException when required config keys are missing', function 
 })->throws(FilesystemException::class, "Missing required S3 config key: 'bucket'");
 
 it('redacts secret in error context when config validation fails', function () {
-    $factory = new S3FilesystemFactory();
+    $factory = new S3FilesystemFactory(new Container());
 
     try {
         $factory->create([
@@ -141,7 +142,7 @@ it('redacts secret in error context when config validation fails', function () {
 });
 
 it('passes optional config values to S3Config', function () {
-    $factory = new S3FilesystemFactory();
+    $factory = new S3FilesystemFactory(new Container());
 
     $filesystem = $factory->create([
         'bucket' => 'test-bucket',

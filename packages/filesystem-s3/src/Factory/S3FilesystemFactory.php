@@ -5,21 +5,33 @@ declare(strict_types=1);
 namespace Marko\Filesystem\S3\Factory;
 
 use Aws\S3\S3Client;
+use JsonException;
+use Marko\Core\Container\ObjectFactoryInterface;
+use Marko\Core\Exceptions\ArgumentException;
+use Marko\Core\Exceptions\BindingException;
+use Marko\Core\Exceptions\CircularDependencyException;
+use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Filesystem\Attributes\FilesystemDriver;
 use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\S3\Config\S3Config;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
+use ReflectionException;
 
 #[FilesystemDriver('s3')]
 class S3FilesystemFactory implements FilesystemDriverFactoryInterface
 {
     private const array REQUIRED_KEYS = ['bucket', 'region', 'key', 'secret'];
 
+    public function __construct(
+        private ObjectFactoryInterface $objectFactory,
+    ) {}
+
     /**
      * @param array<string, mixed> $config
-     * @throws FilesystemException
+     * @throws JsonException|FilesystemException|ArgumentException|BindingException|CircularDependencyException|PluginException|PreferenceConflictException|ReflectionException
      */
     public function create(
         array $config,
@@ -39,12 +51,15 @@ class S3FilesystemFactory implements FilesystemDriverFactoryInterface
 
         $client = new S3Client($s3Config->toClientOptions());
 
-        return new S3Filesystem($client, $s3Config);
+        return $this->objectFactory->make(S3Filesystem::class, [
+            'client' => $client,
+            'config' => $s3Config,
+        ]);
     }
 
     /**
      * @param array<string, mixed> $config
-     * @throws FilesystemException
+     * @throws JsonException|FilesystemException
      */
     private function validateConfig(
         array $config,
