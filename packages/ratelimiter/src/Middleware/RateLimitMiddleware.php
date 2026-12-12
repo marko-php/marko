@@ -7,6 +7,8 @@ namespace Marko\RateLimiter\Middleware;
 use JsonException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
@@ -48,7 +50,7 @@ class RateLimitMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws ClientIpException|ConfigNotFoundException|InvalidKeyException|JsonException|RateLimitException|ReflectionException
+     * @throws ClientIpException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|JsonException|RateLimitException|ReflectionException
      */
     public function handle(
         Request $request,
@@ -62,11 +64,14 @@ class RateLimitMiddleware implements MiddlewareInterface
         $rateLimit = $route !== null ? $this->rateLimitFor($route, $controller, $action) : null;
 
         $maxAttempts = $rateLimit?->maxAttempts ?? $this->rateLimiterConfig->defaultMaxAttempts();
-        $decaySeconds = $rateLimit?->decaySeconds ?? $this->rateLimiterConfig->defaultDecaySeconds();
+        $decaySeconds = $rateLimit?->decaySeconds;
+        $decay = $decaySeconds !== null
+            ? Durations::ofSeconds($decaySeconds, '#[RateLimit] decaySeconds')
+            : $this->rateLimiterConfig->defaultDecay();
         $bucket = $rateLimit?->name ?? $route ?? self::UNROUTED_BUCKET;
 
         $key = $bucket . '|' . $this->rateLimitKeyResolver->resolve($request);
-        $result = $this->rateLimiter->attempt($key, $maxAttempts, $decaySeconds);
+        $result = $this->rateLimiter->attempt($key, $maxAttempts, $decay);
 
         if (!$result->allowed()) {
             $headers = [
@@ -75,7 +80,7 @@ class RateLimitMiddleware implements MiddlewareInterface
             ];
 
             if ($result->retryAfter() !== null) {
-                $headers['Retry-After'] = (string) $result->retryAfter();
+                $headers['Retry-After'] = (string) Durations::toSeconds($result->retryAfter());
             }
 
             return Response::json(['message' => 'Too Many Requests'], 429)->withHeaders($headers);

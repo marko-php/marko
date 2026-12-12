@@ -37,6 +37,7 @@ use Marko\View\ViewInterface;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
+use Time\Duration;
 
 // Stub for ViewInterface
 class LoginStubView implements ViewInterface
@@ -134,7 +135,7 @@ class CountingRateLimiter implements RateLimiterInterface
     public function attempt(
         string $key,
         int $maxAttempts,
-        int $decaySeconds,
+        Duration $decay,
     ): RateLimitResult {
         $this->attempts++;
 

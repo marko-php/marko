@@ -6,9 +6,12 @@ namespace Marko\Routing\Exceptions;
 
 use InvalidArgumentException;
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Http\HttpStatus;
 use Throwable;
+use Time\Duration;
 
 /**
  * Throw from a controller or middleware to respond with an HTTP error status.
@@ -114,11 +117,14 @@ class HttpException extends MarkoException implements HttpExceptionInterface
         return new self(statusCode: 409, message: $message);
     }
 
+    /**
+     * @throws InvalidDurationException
+     */
     public static function tooManyRequests(
-        ?int $retryAfter = null,
+        ?Duration $retryAfter = null,
         string $message = '',
     ): self {
-        $headers = $retryAfter !== null ? ['Retry-After' => (string) $retryAfter] : [];
+        $headers = $retryAfter !== null ? ['Retry-After' => (string) Durations::toSeconds($retryAfter)] : [];
 
         return new self(statusCode: 429, message: $message, headers: $headers);
     }

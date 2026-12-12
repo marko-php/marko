@@ -6,6 +6,7 @@ namespace Marko\Authentication\Contracts;
 
 use Marko\Authentication\PasswordReset\ResetLinkStatus;
 use Marko\Authentication\PasswordReset\ResetStatus;
+use Marko\Core\Exceptions\InvalidDurationException;
 use SensitiveParameter;
 
 interface PasswordResetBrokerInterface
@@ -21,6 +22,7 @@ interface PasswordResetBrokerInterface
      * returns Sent without issuing a token or notifying.
      *
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
+     * @throws InvalidDurationException
      */
     public function sendResetLink(
         #[SensitiveParameter] array $credentials,

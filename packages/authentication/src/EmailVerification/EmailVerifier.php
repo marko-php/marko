@@ -15,6 +15,8 @@ use Marko\Authentication\MustVerifyEmailInterface;
 use Marko\Authentication\UserPersisterResolver;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\UrlGenerationException;
@@ -50,7 +52,7 @@ readonly class EmailVerifier implements EmailVerifierInterface
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException|UrlGenerationException|UrlSigningException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException|UrlGenerationException|UrlSigningException
      */
     public function sendVerificationLink(
         MustVerifyEmailInterface $user,
@@ -62,7 +64,10 @@ readonly class EmailVerifier implements EmailVerifierInterface
         $attempt = $this->rateLimiter->attempt(
             'email_verification:' . $user::class . ':' . $user->getAuthIdentifier(),
             1,
-            $this->authConfig->verificationThrottleSeconds(),
+            Durations::ofSeconds(
+                $this->authConfig->verificationThrottleSeconds(),
+                'authentication.verification.throttle_seconds',
+            ),
         );
 
         if (!$attempt->allowed()) {

@@ -6,6 +6,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Exceptions\ClientIpException;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 describe('RateLimiterConfig', function (): void {
     it('reads default limits from config', function (): void {
@@ -14,8 +15,15 @@ describe('RateLimiterConfig', function (): void {
             'ratelimiter.default_decay_seconds' => 30,
         ]));
 
-        expect($config->defaultMaxAttempts())->toBe(120)
-            ->and($config->defaultDecaySeconds())->toBe(30);
+        expect($config->defaultMaxAttempts())->toBe(120);
+    });
+
+    it('returns the default window from config as a Duration', function (): void {
+        $config = new RateLimiterConfig(new FakeConfigRepository([
+            'ratelimiter.default_decay_seconds' => 30,
+        ]));
+
+        expect($config->defaultDecay())->toEqual(Duration::fromSeconds(30));
     });
 
     it('throws when a default limit is missing from config', function (): void {

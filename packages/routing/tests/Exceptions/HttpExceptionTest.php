@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\HttpStatus;
+use Time\Duration;
 
 describe('HttpException', function (): void {
     it('creates an HttpException with status, message and headers', function (): void {
@@ -70,9 +72,20 @@ describe('HttpException', function (): void {
             ->and($exception->getHeaders())->toBe(['Allow' => 'GET, HEAD, OPTIONS']);
     });
 
-    it('sets the Retry-After header for tooManyRequests when given', function (): void {
-        expect(HttpException::tooManyRequests(retryAfter: 60)->getHeaders())->toBe(['Retry-After' => '60'])
-            ->and(HttpException::tooManyRequests()->getHeaders())->toBeEmpty();
+    it('sets Retry-After in whole seconds from a Duration on a 429', function (): void {
+        expect(HttpException::tooManyRequests(retryAfter: Duration::fromMinutes(1))->getHeaders())
+            ->toBe(['Retry-After' => '60'])
+            ->and(HttpException::tooManyRequests(retryAfter: Duration::fromMilliseconds(1500))->getHeaders())
+            ->toBe(['Retry-After' => '2']);
+    });
+
+    it('sends no Retry-After header when no Duration is given', function (): void {
+        expect(HttpException::tooManyRequests()->getHeaders())->toBeEmpty();
+    });
+
+    it('throws InvalidDurationException for a negative retry after', function (): void {
+        expect(fn (): HttpException => HttpException::tooManyRequests(retryAfter: Duration::fromSeconds(1)->negate()))
+            ->toThrow(InvalidDurationException::class);
     });
 });
 

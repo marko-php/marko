@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Http;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\CookieException;
+use Time\Duration;
 
 readonly class Cookie
 {
@@ -22,7 +25,7 @@ readonly class Cookie
         private bool $secure = false,
         private bool $httpOnly = false,
         private ?string $sameSite = null,
-        private ?int $maxAge = null,
+        private ?Duration $maxAge = null,
     ) {
         if (
             $this->name === ''
@@ -86,18 +89,20 @@ readonly class Cookie
     }
 
     /**
-     * The lifetime in seconds from when the client receives the cookie; null when not set.
+     * The lifetime from when the client receives the cookie; null when not set.
      * Zero or negative deletes the cookie. Browsers prefer Max-Age over Expires (RFC 6265 §5.3).
      */
-    public function maxAge(): ?int
+    public function maxAge(): ?Duration
     {
         return $this->maxAge;
     }
 
     /**
-     * The Set-Cookie header value. Max-Age is sent as given (zero for a negative value);
-     * no Expires attribute is derived from it, so pass $expires as well for clients that
+     * The Set-Cookie header value. Max-Age is sent in whole seconds, rounded up (zero for a
+     * negative value); no Expires attribute is derived from it, so pass $expires as well for clients that
      * predate Max-Age.
+     *
+     * @throws InvalidDurationException
      */
     public function toSetCookieString(): string
     {
@@ -111,7 +116,7 @@ readonly class Cookie
         }
 
         if ($this->maxAge !== null) {
-            $parts[] = 'Max-Age=' . max(0, $this->maxAge);
+            $parts[] = 'Max-Age=' . ($this->maxAge->negative ? 0 : Durations::toSeconds($this->maxAge));
         }
 
         if ($this->path !== null) {

@@ -20,6 +20,8 @@ use Marko\Authentication\UserPersisterResolver;
 use Marko\Authentication\UserProviderResolver;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
@@ -61,7 +63,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     ) {}
 
     /**
-     * @throws AuthException|UserPersisterException|ConfigNotFoundException|JsonException|RandomException
+     * @throws AuthException|UserPersisterException|ConfigNotFoundException|InvalidDurationException|JsonException|RandomException
      */
     public function sendResetLink(
         #[SensitiveParameter] array $credentials,
@@ -207,12 +209,19 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
     private function attempt(
         string $key,
     ): bool {
-        return $this->rateLimiter->attempt($key, 1, $this->authConfig->passwordResetThrottleSeconds())->allowed();
+        return $this->rateLimiter->attempt(
+            $key,
+            1,
+            Durations::ofSeconds(
+                $this->authConfig->passwordResetThrottleSeconds(),
+                'authentication.password_reset.throttle_seconds',
+            ),
+        )->allowed();
     }
 
     /**

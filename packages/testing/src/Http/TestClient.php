@@ -21,11 +21,13 @@ use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\CommandException;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Exceptions\EventException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\RequestStateResetter;
 use Marko\Core\Support\UriReader;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Cookie;
@@ -40,6 +42,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * Sends requests through a booted Marko application in process, the way a
@@ -1114,6 +1117,8 @@ class TestClient
     /**
      * When a cookie the response sets expires, as a Unix timestamp: Max-Age counted from $now wins
      * over Expires (RFC 6265 §5.3 step 3); null for a session cookie (no expiry, or Expires 0).
+     *
+     * @throws InvalidDurationException
      */
     private static function expiresAt(
         Cookie $cookie,
@@ -1122,11 +1127,14 @@ class TestClient
         $maxAge = $cookie->maxAge();
 
         if ($maxAge !== null) {
-            if ($maxAge <= 0) {
+            if (
+                $maxAge->negative
+                || $maxAge == Duration::fromSeconds(0)
+            ) {
                 return $now;
             }
 
-            return $maxAge > PHP_INT_MAX - $now ? PHP_INT_MAX : $now + $maxAge;
+            return $now + Durations::toSeconds($maxAge);
         }
 
         $expires = $cookie->expires();

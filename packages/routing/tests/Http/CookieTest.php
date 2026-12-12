@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Routing\Exceptions\CookieException;
 use Marko\Routing\Http\Cookie;
+use Time\Duration;
 
 it('renders name and value as a set-cookie string', function (): void {
     $cookie = new Cookie(name: 'session_id', value: 'abc123');
@@ -107,10 +108,10 @@ it('defaults to an empty value, no expiry and no flags', function (): void {
         ->and($cookie->sameSite())->toBeNull();
 });
 
-it('returns the max age it was given', function (): void {
-    $cookie = new Cookie(name: 'remember', value: 'r', maxAge: 2592000);
+it('returns the max age it was given as a Duration', function (): void {
+    $cookie = new Cookie(name: 'remember', value: 'r', maxAge: Duration::fromSeconds(2592000));
 
-    expect($cookie->maxAge())->toBe(2592000);
+    expect($cookie->maxAge())->toEqual(Duration::fromSeconds(2592000));
 });
 
 it('defaults max age to null and emits no Max-Age attribute', function (): void {
@@ -121,27 +122,46 @@ it('defaults max age to null and emits no Max-Age attribute', function (): void 
 });
 
 it('emits Max-Age after Expires in the Set-Cookie string', function (): void {
-    $cookie = new Cookie(name: 'remember', value: 'r', expires: 1704067200, path: '/', maxAge: 3600);
+    $cookie = new Cookie(
+        name: 'remember',
+        value: 'r',
+        expires: 1704067200,
+        path: '/',
+        maxAge: Duration::fromSeconds(3600),
+    );
 
     expect($cookie->toSetCookieString())
         ->toBe('remember=r; Expires=Mon, 01 Jan 2024 00:00:00 GMT; Max-Age=3600; Path=/');
 });
 
-it('emits Max-Age=0 for a max age of 0, which deletes the cookie', function (): void {
-    $cookie = new Cookie(name: 'remember', maxAge: 0);
+it('writes Max-Age in whole seconds from a Duration', function (): void {
+    $cookie = new Cookie(name: 'remember', maxAge: Duration::fromMinutes(90));
+
+    expect($cookie->toSetCookieString())->toBe('remember=; Max-Age=5400');
+});
+
+it('rounds a sub-second max age up to one second', function (): void {
+    $cookie = new Cookie(name: 'remember', maxAge: Duration::fromMilliseconds(200));
+
+    expect($cookie->toSetCookieString())->toBe('remember=; Max-Age=1');
+});
+
+it('writes Max-Age=0 for a zero Duration', function (): void {
+    $cookie = new Cookie(name: 'remember', maxAge: Duration::fromSeconds(0));
 
     expect($cookie->toSetCookieString())->toBe('remember=; Max-Age=0');
 });
 
-it('emits Max-Age=0 for a negative max age', function (): void {
-    $cookie = new Cookie(name: 'remember', maxAge: -60);
+it('writes Max-Age=0 for a negative Duration', function (): void {
+    $negative = Duration::fromSeconds(60)->negate();
+    $cookie = new Cookie(name: 'remember', maxAge: $negative);
 
-    expect($cookie->maxAge())->toBe(-60)
+    expect($cookie->maxAge())->toEqual($negative)
         ->and($cookie->toSetCookieString())->toBe('remember=; Max-Age=0');
 });
 
 it('does not derive an Expires attribute from max age', function (): void {
-    $cookie = new Cookie(name: 'remember', value: 'r', maxAge: 3600);
+    $cookie = new Cookie(name: 'remember', value: 'r', maxAge: Duration::fromSeconds(3600));
 
     expect($cookie->toSetCookieString())->toBe('remember=r; Max-Age=3600');
 });

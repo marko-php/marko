@@ -4,21 +4,25 @@ declare(strict_types=1);
 
 namespace Marko\RateLimiter\Contracts;
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\RateLimiter\RateLimitResult;
+use Time\Duration;
 
 interface RateLimiterInterface
 {
     /**
      * Attempt to perform an action, incrementing the attempt count.
      *
-     * @param string $key         The rate limit key (e.g., client IP)
-     * @param int    $maxAttempts Maximum number of attempts allowed
-     * @param int    $decaySeconds Time window in seconds before attempts reset
+     * @param string   $key         The rate limit key (e.g., client IP)
+     * @param int      $maxAttempts Maximum number of attempts allowed
+     * @param Duration $decay       Time window before attempts reset
+     *
+     * @throws InvalidDurationException
      */
     public function attempt(
         string $key,
         int $maxAttempts,
-        int $decaySeconds,
+        Duration $decay,
     ): RateLimitResult;
 
     /**
