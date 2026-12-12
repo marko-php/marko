@@ -40,7 +40,6 @@ return [
     ],
 
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 12,
         ],
@@ -104,7 +103,9 @@ See [Remember Me](#remember-me) for what each `remember` option controls, [Login
 
 ### Password Hashing
 
-`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.driver` and `.bcrypt` are then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
+`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.bcrypt` is then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
+
+The built-in hasher only knows bcrypt. To use another algorithm, install `marko/hashing` and set `HASH_DRIVER`, for example to `argon2id`.
 
 The container builds `BcryptPasswordHasher`, so a `#[Preference]` on it applies when marko/hashing is not installed. If your replacement has its own constructor, it must keep the `$cost` parameter. Without it, boot fails with an `ArgumentException`.
 

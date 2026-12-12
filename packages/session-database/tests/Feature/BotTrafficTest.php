@@ -141,7 +141,7 @@ readonly class BotTrafficController
 }
 
 /**
- * @return array{router: Router, connection: StatementRecordingConnection}
+ * @return array{router: Router, connection: StatementRecordingConnection, clock: FakeClock}
  */
 function botTrafficHarness(): array
 {
@@ -189,6 +189,7 @@ function botTrafficHarness(): array
     return [
         'router' => new Router(new RouteMatcher($routes), $container, [SessionMiddleware::class]),
         'connection' => $connection,
+        'clock' => $clock,
     ];
 }
 
@@ -268,9 +269,12 @@ it('creates no session row when an unknown cookie is replayed repeatedly', funct
 })->issue(266);
 
 it('refreshes last activity without rewriting the payload for a resumed unmodified session', function (): void {
-    ['router' => $router, 'connection' => $connection] = botTrafficHarness();
+    ['router' => $router, 'connection' => $connection, 'clock' => $clock] = botTrafficHarness();
     $knownId = str_repeat('b', 40);
-    $connection->storedPayloads[$knownId] = serialize(['cart' => ['sku-1']]);
+    $connection->storedPayloads[$knownId] = serialize([
+        'cart' => ['sku-1'],
+        SessionMiddleware::COOKIE_SENT_AT_KEY => $clock->now()->getTimestamp(),
+    ]);
 
     $response = $router->handle(botGetWithCookie('/', $knownId));
 
