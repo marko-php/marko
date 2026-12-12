@@ -213,7 +213,7 @@ abstract class Repository implements RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      * @return EntityCollection<TEntity>
      *
      * @throws EntityException|RepositoryException
@@ -255,7 +255,7 @@ abstract class Repository implements RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      * @return TEntity|null
      *
      * @throws EntityException|RepositoryException
@@ -918,7 +918,7 @@ abstract class Repository implements RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      *
      * @throws EntityException|RepositoryException
      */
@@ -984,7 +984,7 @@ abstract class Repository implements RepositoryInterface
     }
 
     /**
-     * Convert a criteria value through the cast pipeline when the key is a mapped property.
+     * Convert a criteria value through the cast pipeline when the key is a mapped property or its column.
      *
      * @throws EntityException
      */
@@ -992,15 +992,28 @@ abstract class Repository implements RepositoryInterface
         string|int $property,
         mixed $value,
     ): mixed {
-        $propertyMetadata = $this->metadata->properties[$property] ?? null;
+        $propertyMetadata = $this->metadata->properties[$property] ?? $this->propertyByColumn($property);
 
         if ($propertyMetadata?->encrypted === true) {
-            throw EntityException::encryptedCriteria($this->metadata->entityClass, (string) $property);
+            throw EntityException::encryptedCriteria($this->metadata->entityClass, $propertyMetadata->name);
         }
 
         return $propertyMetadata !== null
             ? $this->hydrator->toDatabaseValue($value, $propertyMetadata)
             : $value;
+    }
+
+    /**
+     * Find the property whose column has this name.
+     */
+    private function propertyByColumn(
+        string|int $column,
+    ): ?PropertyMetadata {
+        $property = $this->metadata->getColumnToPropertyMap()[$column] ?? null;
+
+        return $property !== null
+            ? $this->metadata->properties[$property]
+            : null;
     }
 
     /**

@@ -46,7 +46,7 @@ interface RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `Repository::query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      * @return EntityCollection<TEntity> Matching entities
      *
      * @throws EntityException|RepositoryException
@@ -59,7 +59,7 @@ interface RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `Repository::query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      * @return TEntity|null The entity or null if not found
      *
      * @throws EntityException|RepositoryException
@@ -72,7 +72,7 @@ interface RepositoryInterface
      * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
      * value, use `Repository::query()->whereNull()`.
      *
-     * @param array<string, mixed> $criteria Column-value pairs to match
+     * @param array<string, mixed> $criteria Pairs to match, keyed by property name or its column name
      *
      * @throws EntityException|RepositoryException
      */
