@@ -35,13 +35,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
     public function store(
         FailedJob $failedJob,
     ): void {
-        $channel = $this->connection->channel();
-
-        $channel->queue_declare(
-            self::QUEUE_NAME,
-            durable: true,
-            auto_delete: false,
-        );
+        $channel = $this->declaredChannel();
 
         $body = json_encode([
             'id' => $failedJob->id,
@@ -68,7 +62,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
      */
     public function all(): array
     {
-        $channel = $this->connection->channel();
+        $channel = $this->declaredChannel();
         $drained = $this->drain($channel);
 
         try {
@@ -84,7 +78,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
     public function find(
         string $id,
     ): ?FailedJob {
-        $channel = $this->connection->channel();
+        $channel = $this->declaredChannel();
         $drained = $this->drain($channel);
 
         try {
@@ -106,7 +100,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
     public function delete(
         string $id,
     ): bool {
-        $channel = $this->connection->channel();
+        $channel = $this->declaredChannel();
         $matched = [];
         $kept = [];
 
@@ -134,7 +128,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
      */
     public function clear(): int
     {
-        $channel = $this->connection->channel();
+        $channel = $this->declaredChannel();
 
         return (int) $channel->queue_purge(self::QUEUE_NAME);
     }
@@ -144,11 +138,32 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
      */
     public function count(): int
     {
-        $channel = $this->connection->channel();
+        $channel = $this->declaredChannel();
 
         [, $messageCount] = $channel->queue_declare(self::QUEUE_NAME, passive: true);
 
         return (int) $messageCount;
+    }
+
+    /**
+     * The channel, with the failed_jobs queue declared on it.
+     *
+     * RabbitMQ closes the channel when an operation names a queue that does not exist, and nothing else
+     * creates failed_jobs before the first job fails. Declaring a queue that exists changes nothing.
+     *
+     * @throws Exception
+     */
+    private function declaredChannel(): AMQPChannel
+    {
+        $channel = $this->connection->channel();
+
+        $channel->queue_declare(
+            self::QUEUE_NAME,
+            durable: true,
+            auto_delete: false,
+        );
+
+        return $channel;
     }
 
     /**

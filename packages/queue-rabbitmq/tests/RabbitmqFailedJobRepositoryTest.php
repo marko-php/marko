@@ -32,6 +32,13 @@ class MockFailedJobChannel extends AMQPChannel
     public int $passiveDeclareCount = 0;
 
     /**
+     * Every queue_declare() call, in order.
+     *
+     * @var list<array{queue: string, passive: bool, durable: bool, auto_delete: bool}>
+     */
+    public array $declarations = [];
+
+    /**
      * Ready messages, in queue order, like a broker queue.
      *
      * @var list<array{body: string, message_id: ?string, seq: int}>
@@ -80,11 +87,37 @@ class MockFailedJobChannel extends AMQPChannel
         $arguments = [],
         $ticket = null,
     ): ?array {
+        $this->declarations[] = [
+            'queue' => $queue,
+            'passive' => $passive,
+            'durable' => $durable,
+            'auto_delete' => $auto_delete,
+        ];
+
         if ($passive) {
+            $this->assertQueueExists($queue);
+
             return [$queue, $this->passiveDeclareCount, 0];
         }
 
         return [$queue, 0, 0];
+    }
+
+    /**
+     * The broker closes the channel when an operation names a queue nobody declared.
+     */
+    private function assertQueueExists(
+        string $queue,
+    ): void {
+        $declared = array_any(
+            $this->declarations,
+            fn (array $declaration): bool => $declaration['queue'] === $queue
+                && !$declaration['passive'],
+        );
+
+        if (!$declared) {
+            throw new RuntimeException("NOT_FOUND - no queue '$queue' in vhost '/'");
+        }
     }
 
     public function basic_publish(
@@ -108,6 +141,8 @@ class MockFailedJobChannel extends AMQPChannel
         $no_ack = false,
         $ticket = null,
     ): ?AMQPMessage {
+        $this->assertQueueExists($queue);
+
         $messageData = array_shift($this->queuedMessages);
 
         if ($messageData === null) {
@@ -173,6 +208,8 @@ class MockFailedJobChannel extends AMQPChannel
         $nowait = false,
         $ticket = null,
     ): ?int {
+        $this->assertQueueExists($queue);
+
         $count = count($this->queuedMessages);
         $this->queuedMessages = [];
         $this->purgeCount++;
@@ -461,6 +498,30 @@ test('it counts failed jobs via passive queue declare', function (): void {
 
     expect($count)->toBe(5);
 });
+
+it(
+    'declares the failed jobs queue before listing, counting, finding, deleting or clearing',
+    function (string $operation): void {
+        $channel = new MockFailedJobChannel();
+        $repository = new RabbitmqFailedJobRepository(createFailedJobTestConnection($channel));
+
+        match ($operation) {
+            'all' => $repository->all(),
+            'count' => $repository->count(),
+            'find' => $repository->find('missing'),
+            'delete' => $repository->delete('missing'),
+            'clear' => $repository->clear(),
+        };
+
+        // The same durable, non-auto-delete declare as store(): other arguments make the broker refuse it
+        expect($channel->declarations[0])->toBe([
+            'queue' => 'failed_jobs',
+            'passive' => false,
+            'durable' => true,
+            'auto_delete' => false,
+        ]);
+    },
+)->with(['all', 'count', 'find', 'delete', 'clear']);
 
 it('sets the AMQP message_id to the failed job id when storing a failed job', function (): void {
     $channel = new MockFailedJobChannel();
