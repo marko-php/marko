@@ -464,12 +464,26 @@ it('does not generate a constructor for concrete subclasses', function (): void 
     expect($code)->not->toContain('__construct');
 });
 
-it('throws PluginException when target class is readonly', function (): void {
-    $registry = new PluginRegistry();
+it('generates a readonly subclass for a readonly class', function (): void {
+    $registry = makeRegistryWithPlugin(ReadonlySampleClass::class, 'getValue');
     $generator = new InterceptorClassGenerator();
 
-    expect(fn () => $generator->generateConcreteSubclass(ReadonlySampleClass::class, $registry))
-        ->toThrow(PluginException::class);
+    $className = $generator->generateConcreteSubclass(ReadonlySampleClass::class, $registry);
+    $reflection = new ReflectionClass($className);
+
+    expect($reflection->isReadOnly())->toBeTrue()
+        ->and($reflection->getParentClass()->getName())->toBe(ReadonlySampleClass::class);
+});
+
+it('generates a plain subclass for a class that is not readonly', function (): void {
+    $registry = makeRegistryWithPlugin(ConcreteSampleClass::class, 'pluggedMethod');
+    $generator = new InterceptorClassGenerator();
+
+    $className = $generator->generateConcreteSubclass(ConcreteSampleClass::class, $registry);
+    $reflection = new ReflectionClass($className);
+
+    expect($reflection->isReadOnly())->toBeFalse()
+        ->and($reflection->getParentClass()->getName())->toBe(ConcreteSampleClass::class);
 });
 
 it('throws PluginException instead of a php fatal when target class is final', function (): void {

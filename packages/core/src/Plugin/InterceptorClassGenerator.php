@@ -11,6 +11,7 @@ use ReflectionIntersectionType;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
 use UnitEnum;
@@ -40,10 +41,21 @@ class InterceptorClassGenerator
     private const array RESERVED_METHOD_NAMES = [
         'initInterception',
         'getPluginTarget',
+        'getPluginTargetClass',
         'interceptCall',
         'interceptParentCall',
         'runBeforePlugins',
         'runAfterPlugins',
+    ];
+
+    /**
+     * Properties the interception trait declares on a generated class.
+     */
+    private const array RESERVED_PROPERTY_NAMES = [
+        'pluginTarget',
+        'pluginTargetClass',
+        'pluginContainer',
+        'pluginRegistry',
     ];
 
     /**
@@ -136,13 +148,17 @@ class InterceptorClassGenerator
      * Generate and eval a concrete subclass, returning the generated class name.
      *
      * @param class-string $targetClass
+     * @param class-string|null $pluginTarget The class or interface the plugins are registered under;
+     *     defaults to $targetClass
      * @throws PluginException|ReflectionException
      */
     public function generateConcreteSubclass(
         string $targetClass,
         PluginRegistry $pluginRegistry,
+        ?string $pluginTarget = null,
     ): string {
-        $pluggedMethods = $this->resolvePluggedMethods($targetClass, $pluginRegistry);
+        $pluginTarget ??= $targetClass;
+        $pluggedMethods = $this->resolvePluggedMethods($pluginTarget, $pluginRegistry);
         sort($pluggedMethods);
         $cacheKey = 'subclass:' . $targetClass . ':' . implode(',', $pluggedMethods);
 
@@ -150,7 +166,7 @@ class InterceptorClassGenerator
             return $this->cache[$cacheKey];
         }
 
-        $code = $this->generateConcreteSubclassCode($targetClass, $pluginRegistry);
+        $code = $this->generateConcreteSubclassCode($targetClass, $pluginRegistry, $pluginTarget);
         $className = $this->extractClassName($code);
 
         if (!class_exists($className)) {
@@ -166,45 +182,157 @@ class InterceptorClassGenerator
      * Generate the PHP code string for a concrete subclass.
      *
      * @param class-string $targetClass
+     * @param class-string|null $pluginTarget The class or interface the plugins are registered under;
+     *     defaults to $targetClass
      * @throws PluginException|ReflectionException
      */
     public function generateConcreteSubclassCode(
         string $targetClass,
         PluginRegistry $pluginRegistry,
+        ?string $pluginTarget = null,
     ): string {
         $reflection = new ReflectionClass($targetClass);
-
-        if ($reflection->isReadOnly()) {
-            throw PluginException::cannotInterceptReadonly($targetClass);
-        }
 
         if ($reflection->isFinal()) {
             throw PluginException::cannotInterceptFinal($targetClass);
         }
 
-        $pluggedMethods = $this->resolvePluggedMethods($targetClass, $pluginRegistry);
+        $pluggedMethods = $this->resolvePluggedMethods($pluginTarget ?? $targetClass, $pluginRegistry);
         sort($pluggedMethods);
         $methodsHash = substr(md5(implode(',', $pluggedMethods)), 0, 8);
         $className = $this->buildClassName($targetClass) . '_' . $methodsHash;
 
         $methodCode = implode("\n\n", array_map(
             $this->generateSubclassMethod(?),
-            array_filter(
-                $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-                fn (ReflectionMethod $m) => in_array($m->getName(), $pluggedMethods, true)
-                    && !$m->isConstructor()
-                    && !$m->isStatic(),
-            ),
+            $this->hookedMethods($reflection, $pluggedMethods),
         ));
 
+        $readonly = $reflection->isReadOnly()
+            ? 'readonly '
+            : '';
+
         return <<<PHP
-        class $className extends \\$targetClass implements \\Marko\\Core\\Plugin\\PluginInterceptedInterface
+        {$readonly}class $className extends \\$targetClass implements \\Marko\\Core\\Plugin\\PluginInterceptedInterface
         {
             use \\Marko\\Core\\Plugin\\PluginInterception;
 
         $methodCode
         }
         PHP;
+    }
+
+    /**
+     * Check whether a subclass of a class can carry the plugins registered under $pluginTarget.
+     *
+     * A subclass is refused when the class is final or anonymous, is itself an interceptor (a second
+     * use of the trait would override the first one's methods), is or extends a class internal to
+     * PHP (copyProperties() cannot copy internal state), or uses a name the interception trait
+     * declares. It is also refused when a hooked method, as the class declares it, is final, returns
+     * or takes a parameter by reference, returns never or has an object default: the generated
+     * method would be a fatal error in eval(), which cannot be caught.
+     *
+     * @param class-string $class
+     * @param class-string $pluginTarget
+     * @throws ReflectionException
+     */
+    public function canExtend(
+        string $class,
+        string $pluginTarget,
+        PluginRegistry $pluginRegistry,
+    ): bool {
+        $reflection = new ReflectionClass($class);
+
+        return !$reflection->isFinal()
+            && !$reflection->isAnonymous()
+            && !$reflection->implementsInterface(PluginInterceptedInterface::class)
+            && !$this->extendsInternalClass($reflection)
+            && !$this->usesReservedName($reflection)
+            && !array_any(
+                $this->hookedMethods($reflection, $this->resolvePluggedMethods($pluginTarget, $pluginRegistry)),
+                $this->cannotBeOverridden(?),
+            );
+    }
+
+    /**
+     * The public, non-static methods of a class that carry a plugin hook, constructor excluded.
+     *
+     * @param ReflectionClass<object> $reflection
+     * @param array<string> $pluggedMethods
+     *
+     * @return array<ReflectionMethod>
+     */
+    private function hookedMethods(
+        ReflectionClass $reflection,
+        array $pluggedMethods,
+    ): array {
+        return array_filter(
+            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
+            fn (ReflectionMethod $m) => in_array($m->getName(), $pluggedMethods, true)
+                && !$m->isConstructor()
+                && !$m->isStatic(),
+        );
+    }
+
+    /**
+     * Check if the class, or any parent, is internal to PHP.
+     *
+     * @param ReflectionClass<object> $reflection
+     */
+    private function extendsInternalClass(
+        ReflectionClass $reflection,
+    ): bool {
+        for ($class = $reflection; $class !== false; $class = $class->getParentClass()) {
+            if ($class->isInternal()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if the class has a non-private method or property that the interception trait also declares.
+     *
+     * @param ReflectionClass<object> $reflection
+     */
+    private function usesReservedName(
+        ReflectionClass $reflection,
+    ): bool {
+        $reservedMethods = array_map(strtolower(?), self::RESERVED_METHOD_NAMES);
+
+        return array_any(
+            $reflection->getMethods(),
+            fn (ReflectionMethod $m) => !$m->isPrivate()
+                && in_array(strtolower($m->getName()), $reservedMethods, true),
+        )
+            || array_any(
+                $reflection->getProperties(),
+                fn (ReflectionProperty $p) => !$p->isPrivate()
+                    && in_array($p->getName(), self::RESERVED_PROPERTY_NAMES, true),
+            );
+    }
+
+    /**
+     * Check if a generated override of a method would be a fatal error.
+     *
+     * @throws ReflectionException
+     */
+    private function cannotBeOverridden(
+        ReflectionMethod $method,
+    ): bool {
+        $returnType = $method->getReturnType();
+
+        return $method->isFinal()
+            || $method->returnsReference()
+            || (
+                $returnType instanceof ReflectionNamedType
+                && $returnType->getName() === 'never'
+            )
+            || array_any(
+                $method->getParameters(),
+                fn (ReflectionParameter $p) => $p->isPassedByReference()
+                    || $this->hasObjectDefault($p),
+            );
     }
 
     /**

@@ -36,6 +36,14 @@ it('declares initInterception with the signature the trait implements', function
         ->toBe(['object', 'string', ContainerInterface::class, PluginRegistry::class]);
 });
 
+it('declares getPluginTargetClass on the interface, not only on the trait', function (): void {
+    $reflection = new ReflectionClass(PluginInterceptedInterface::class);
+
+    expect($reflection->hasMethod('getPluginTargetClass'))->toBeTrue(
+        'PluginInterceptor reads the plugin key through this interface, so the interface must declare it',
+    );
+});
+
 it('is satisfied by the trait every interceptor uses', function (): void {
     $interceptor = new class () implements PluginInterceptedInterface
     {

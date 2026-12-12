@@ -4,27 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Exceptions\PluginException;
 
-describe('cannotInterceptReadonly', function (): void {
-    it('creates cannotInterceptReadonly exception with class name in message', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception->getMessage())->toContain('App\Models\User');
-    });
-
-    it('includes suggestion to target the interface instead in cannotInterceptReadonly', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception->getMessage())->toContain('App\Models\User')
-            ->and($exception->getSuggestion())->toContain('interface');
-    });
-
-    it('creates cannotInterceptReadonly exception that is instance of PluginException', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception)->toBeInstanceOf(PluginException::class);
-    });
-});
-
 describe('final targets', function (): void {
     it('suggests targeting an interface when a plugin targets a final class', function (): void {
         $exception = PluginException::cannotTargetFinalClass('App\\Plugin\\FooPlugin', 'Vendor\\Foo');
