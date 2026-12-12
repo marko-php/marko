@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\DevAi\Agents\CursorAgent;
 use Marko\DevAi\Contract\AgentInterface;
+use Marko\DevAi\Exceptions\UnreadableConfigException;
 use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
@@ -163,4 +164,26 @@ it('copies skills to .agents/skills for Cursor', function (): void {
 
     expect(file_get_contents($this->root . '/.agents/skills/web-skill/SKILL.md'))->toBe('# Web')
         ->and(is_dir($this->root . '/.cursor/skills'))->toBeFalse();
+});
+
+it('writes the server type for Cursor', function (): void {
+    (new CursorAgent(devaiRunner()))->install(devaiContext(), $this->root);
+
+    $decoded = json_decode((string) file_get_contents($this->root . '/.cursor/mcp.json'), true);
+
+    expect($decoded['mcpServers']['marko-mcp']['type'])->toBe('stdio');
+});
+
+it('still writes guidelines and skills when mcp.json cannot be read', function (): void {
+    $unreadable = "{\n  // my servers\n}\n";
+    mkdir($this->root . '/.cursor', 0755, true);
+    file_put_contents($this->root . '/.cursor/mcp.json', $unreadable);
+    $bundle = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+
+    expect(fn () => (new CursorAgent(devaiRunner()))->install(devaiContext(skills: [$bundle]), $this->root))
+        ->toThrow(UnreadableConfigException::class)
+        ->and(file_get_contents($this->root . '/.cursor/mcp.json'))->toBe($unreadable)
+        ->and(file_get_contents($this->root . '/.agents/skills/web-skill/SKILL.md'))->toBe('# Web')
+        ->and(file_get_contents($this->root . '/AGENTS.md'))->toContain('# Marko Guidelines')
+        ->and(is_file($this->root . '/.cursor/rules/marko.mdc'))->toBeTrue();
 });

@@ -311,3 +311,77 @@ it('returns a non-zero exit code through the real console', function (array $arg
     'no agent found' => [[], 'No AI agents to configure.'],
     'misspelled agent' => [['--agents=claud'], 'claud'],
 ]);
+
+it('does not change a config file it cannot read', function (string $agent, string $file, string $content): void {
+    $root = devaiProjectWithModuleSkill();
+
+    try {
+        mkdir(dirname("$root/$file"), 0755, true);
+        file_put_contents("$root/$file", $content);
+        SkillsDistributor::takeNotices();
+        $runner = devaiRunner();
+        $container = bootDevAiContainer($root, $runner);
+
+        $container->get(InstallationOrchestrator::class)->install(
+            new InstallationContext(selectedAgents: [$agent], skipLspDeps: true),
+            $root,
+        );
+
+        expect(file_get_contents("$root/$file"))->toBe($content)
+            ->and(array_column($runner->calls, 'command'))->not->toContain('claude');
+    } finally {
+        devaiRemoveDir($root);
+    }
+})->with(function (): Generator {
+    $files = [
+        'cursor' => '.cursor/mcp.json',
+        'copilot' => '.vscode/mcp.json',
+        'claude-code' => '.claude/settings.json',
+    ];
+    $contents = [
+        'with comments' => "{\n  // my servers\n  \"mcpServers\": {\"mine\": {\"command\": \"x\"}}\n}\n",
+        'with a trailing comma' => "{\n  \"servers\": {\"mine\": {\"command\": \"x\"},},\n}\n",
+        'with a JSON list' => "[\"mine\"]\n",
+    ];
+
+    foreach ($files as $agent => $file) {
+        foreach ($contents as $label => $content) {
+            yield "$agent $label" => [$agent, $file, $content];
+        }
+    }
+});
+
+it('installs the other agents when one mcp.json cannot be read', function (): void {
+    $root = devaiProjectWithModuleSkill();
+
+    try {
+        $unreadable = "{\n  // my servers\n  \"mcpServers\": {}\n}\n";
+        mkdir($root . '/.cursor', 0755, true);
+        file_put_contents($root . '/.cursor/mcp.json', $unreadable);
+        SkillsDistributor::takeNotices();
+        $runner = devaiRunner();
+        $container = bootDevAiContainer($root, $runner);
+        $agents = ['cursor', 'copilot', 'gemini-cli'];
+
+        $result = $container->get(InstallationOrchestrator::class)->install(
+            new InstallationContext(selectedAgents: $agents, skipLspDeps: true),
+            $root,
+        );
+
+        $log = implode("\n", $result['log'] ?? []);
+        $marker = json_decode((string) file_get_contents($root . '/.marko/devai.json'), true);
+
+        expect(file_get_contents($root . '/.cursor/mcp.json'))->toBe($unreadable)
+            ->and(is_file($root . '/.vscode/mcp.json'))->toBeTrue()
+            ->and(array_column($runner->calls, 'command'))->toContain('gemini')
+            ->and($result['status'])->toBe('installed')
+            ->and(array_keys($result['failures'] ?? []))->toBe(['cursor'])
+            ->and($log)->toContain('[cursor] FAILED:')
+            ->not->toContain('[cursor] configured')
+            ->toContain('[copilot] configured')
+            ->toContain('[gemini-cli] configured')
+            ->and($marker['agents'])->toBe($agents);
+    } finally {
+        devaiRemoveDir($root);
+    }
+});

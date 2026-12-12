@@ -88,7 +88,6 @@ function makeInstallCmdOrchestrator(
         guidelinesAggregator: new GuidelinesAggregator(devaiWalker(), '/dev/null'),
         skillsDistributor: new SkillsDistributor(devaiWalker(), '/dev/null'),
         runner: $runner,
-        docsDriverResolver: new DocsDriverResolver(),
     );
 }
 
@@ -599,4 +598,29 @@ it('keeps devai dependent on the marko/docs contract only (no driver in require)
 
     expect($require)->toHaveKey('marko/docs')
         ->and($driverKeys)->toBeEmpty();
+});
+
+it('reports the failed agent and exits with 1 when its mcp.json cannot be read', function (): void {
+    mkdir($this->tempRoot . '/.cursor', 0755, true);
+    file_put_contents($this->tempRoot . '/.cursor/mcp.json', "{\n  // my servers\n}\n");
+    chdir($this->tempRoot);
+    $runner = devaiRunner();
+    $cmd = makeInstallCmd(
+        orchestrator: makeInstallCmdOrchestrator($this->tempRoot, $runner),
+        resolver: new DocsDriverResolver(),
+        prompter: new FakeConfirmationPrompter(interactive: false),
+        runner: $runner,
+    );
+    ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
+
+    $exitCode = $cmd->execute(new Input(['marko', 'devai:install', '--agents=cursor,codex']), $output);
+
+    $printed = readInstallCmdOutput($stream);
+    expect($exitCode)->toBe(1)
+        ->and($printed)->toContain('Installation summary:')
+        ->toContain('[codex] configured')
+        ->toContain('Error: [cursor] Cannot read .cursor/mcp.json')
+        ->toContain('  Context: ')
+        ->toContain('  Suggestion: ')
+        ->toContain('marko devai:update');
 });
