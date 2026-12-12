@@ -9,6 +9,8 @@ use Marko\AdminAuth\Entity\AdminUserInterface;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\AdminPanel\Config\AdminPanelConfigInterface;
 use Marko\AdminPanel\Menu\AdminMenuBuilderInterface;
+use Marko\Authentication\Exceptions\AuthException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Http\Request;
@@ -25,9 +27,12 @@ class DashboardController
     ) {}
 
     /**
-     * Shows only the sections the current admin user can reach. A user that is
-     * not an admin user sees none; AdminAuthMiddleware already rejects them,
-     * so this only keeps the page closed if it is reached without it.
+     * Shows only the sections and sidebar menu items the current admin user can
+     * reach. A user that is not an admin user sees none; AdminAuthMiddleware
+     * already rejects them, so this only keeps the page closed if it is reached
+     * without it.
+     *
+     * @throws AuthException|ConfigNotFoundException
      */
     #[Get(path: '/admin')]
     #[Middleware(AdminAuthMiddleware::class)]
@@ -36,12 +41,18 @@ class DashboardController
     ): Response {
         $user = $this->adminGuard->guard()->user();
 
-        $sections = $user instanceof AdminUserInterface
-            ? $this->menuBuilder->buildDashboardSections($user)
-            : [];
+        $sections = [];
+        $menuItems = [];
+
+        if ($user instanceof AdminUserInterface) {
+            $sections = $this->menuBuilder->buildDashboardSections($user);
+            $menu = $this->menuBuilder->build($user, $request->path());
+            $menuItems = array_merge(...array_column($menu, 'items'));
+        }
 
         return $this->view->render('admin-panel::dashboard/index', [
             'sections' => $sections,
+            'menuItems' => $menuItems,
             'currentUser' => $user,
             'pageTitle' => $this->config->getPageTitle(),
         ]);
