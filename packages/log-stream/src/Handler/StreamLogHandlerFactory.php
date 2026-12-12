@@ -7,13 +7,12 @@ namespace Marko\Log\Stream\Handler;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Support\StreamContext;
-use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\Stream\Exceptions\InvalidStreamTargetException;
 use StreamException;
 
 /**
- * Opens the stream named in 'log.stream.target' and builds the handler around it.
+ * Checks the target named in 'log.stream.target' and opens its stream for StreamLogHandler.
  */
 readonly class StreamLogHandlerFactory
 {
@@ -21,13 +20,13 @@ readonly class StreamLogHandlerFactory
 
     public function __construct(
         private ConfigRepositoryInterface $config,
-        private LogFormatterInterface $formatter,
     ) {}
 
     /**
+     * @return resource
      * @throws ConfigNotFoundException|InvalidStreamTargetException|LogWriteException
      */
-    public function create(): StreamLogHandler
+    public function open(): mixed
     {
         $target = $this->config->getString('log.stream.target');
 
@@ -56,7 +55,7 @@ readonly class StreamLogHandlerFactory
             );
         }
 
-        return new StreamLogHandler($stream, $target, $this->formatter);
+        return $stream;
     }
 
     private function underRoadRunner(): bool

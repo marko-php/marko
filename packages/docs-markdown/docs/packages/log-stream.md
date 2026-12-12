@@ -149,10 +149,10 @@ Each record is written with one `fwrite` call. The handler only writes again to 
 
 ### StreamLogHandlerFactory
 
-Builds the handler the module binds: reads `log.stream.target`, validates it, and opens the stream.
+Opens the stream the module passes to `StreamLogHandler`: reads `log.stream.target`, validates it, and returns the open stream. The container builds `StreamLogHandler`, so a Preference on it applies. A replacement with its own constructor must keep the `$stream` and `$name` parameters the module sets, or boot fails with an `ArgumentException`.
 
 ```php
-public function create(): StreamLogHandler;
+public function open(): mixed; // the open stream resource
 ```
 
 ## Related Packages
