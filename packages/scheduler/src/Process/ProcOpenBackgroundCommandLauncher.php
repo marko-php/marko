@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Scheduler\Process;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Command\RunBackgroundCommand;
 use Marko\Scheduler\Exceptions\SchedulerException;
+use Time\Duration;
 
 /**
  * Starts `php vendor/bin/marko <command> <args>` detached, with proc_open().
@@ -31,13 +34,13 @@ readonly class ProcOpenBackgroundCommandLauncher implements BackgroundCommandLau
 
     /**
      * @param list<string> $arguments
-     * @throws SchedulerException When the marko binary is missing or the process cannot be started
+     * @throws SchedulerException|InvalidDurationException When the marko binary is missing, the process cannot be started, or the Duration is negative
      */
     public function launch(
         string $command,
         array $arguments,
         ?string $mutexName,
-        ?int $mutexExpiresAfterSeconds,
+        ?Duration $mutexExpiresAfter,
     ): void {
         if (!is_file($this->markoBinary)) {
             throw SchedulerException::markoBinaryNotFound($this->markoBinary);
@@ -46,11 +49,13 @@ readonly class ProcOpenBackgroundCommandLauncher implements BackgroundCommandLau
         $argv = [$this->phpBinary, $this->markoBinary];
 
         if ($mutexName !== null) {
+            $expirySeconds = $mutexExpiresAfter === null ? '' : Durations::toSeconds($mutexExpiresAfter);
+
             array_push(
                 $argv,
                 RunBackgroundCommand::NAME,
                 '--' . RunBackgroundCommand::MUTEX_OPTION . '=' . $mutexName,
-                '--' . RunBackgroundCommand::EXPIRY_OPTION . '=' . $mutexExpiresAfterSeconds,
+                '--' . RunBackgroundCommand::EXPIRY_OPTION . '=' . $expirySeconds,
                 '--',
             );
         }

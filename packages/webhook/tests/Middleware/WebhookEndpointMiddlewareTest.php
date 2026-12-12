@@ -23,6 +23,7 @@ use Marko\Webhook\Middleware\WebhookEndpointMiddleware;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
+use Time\Duration;
 
 class OrdersWebhookController
 {
@@ -211,7 +212,7 @@ describe('WebhookEndpointMiddleware', function (): void {
 
             public function claim(
                 string $webhookId,
-                int $ttl,
+                Duration $ttl,
             ): bool {
                 if (isset($this->seen[$webhookId])) {
                     return false;

@@ -131,7 +131,7 @@ $schedule->call(function () {
 })->everyMinute()->description('Import product feed')->withoutOverlapping();
 ```
 
-A closure task must have a `description()`, which keys its mutex; a command task defaults to its command name and arguments. A held mutex is considered stale after 24 hours by default; pass a number of minutes to change that, such as `withoutOverlapping(90)`. The default mutex is a local file lock, so it only protects processes on one server --- see the [package reference](/docs/packages/scheduler/#customization) for swapping in a shared mutex.
+A closure task must have a `description()`, which keys its mutex; a command task defaults to its command name and arguments. A held mutex is considered stale after 24 hours by default; pass a `Time\Duration` to change that, such as `withoutOverlapping(Duration::fromMinutes(90))` (the minimum is one minute). The default mutex is a local file lock, so it only protects processes on one server --- see the [package reference](/docs/packages/scheduler/#customization) for swapping in a shared mutex.
 
 ## Querying Due Tasks
 

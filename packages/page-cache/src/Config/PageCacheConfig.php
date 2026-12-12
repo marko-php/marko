@@ -6,7 +6,10 @@ namespace Marko\PageCache\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\PageCache\Exceptions\PageCacheException;
+use Time\Duration;
 
 readonly class PageCacheConfig
 {
@@ -31,11 +34,11 @@ readonly class PageCacheConfig
     }
 
     /**
-     * Default page ttl in seconds. 0 means cached pages never expire and are only removed by a purge or clear.
+     * Default page ttl. A zero Duration means cached pages never expire and are only removed by a purge or clear.
      *
-     * @throws ConfigNotFoundException|PageCacheException
+     * @throws ConfigNotFoundException|InvalidDurationException|PageCacheException
      */
-    public function defaultTtl(): int
+    public function defaultTtl(): Duration
     {
         $ttl = $this->configRepository->getInt('page-cache.default_ttl');
 
@@ -43,7 +46,7 @@ readonly class PageCacheConfig
             throw PageCacheException::negativeDefaultTtl($ttl);
         }
 
-        return $ttl;
+        return Durations::ofSeconds($ttl, 'page-cache.default_ttl');
     }
 
     /**

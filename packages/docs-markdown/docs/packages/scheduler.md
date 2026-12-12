@@ -207,14 +207,17 @@ $schedule->call(function () {
 
 While the mutex is held, the run prints `Skipped (still running): Import product feed` and moves on. The mutex is released when the task finishes, including when it throws. For a `runInBackground()` task the child process holds the mutex instead (see [Running Commands in the Background](#running-commands-in-the-background)).
 
-`withoutOverlapping()` takes the number of minutes after which a held mutex is considered stale, for when its holder hung. It defaults to `1440` (24 hours):
+`withoutOverlapping()` takes a `Time\Duration` after which a held mutex is considered stale, for when its holder hung. Without an argument (or with `null`) it is 24 hours:
 
 ```php
-$schedule->call($callback)->hourly()->description('Rebuild search index')->withoutOverlapping(90);
+use Time\Duration;
+
+$schedule->call($callback)->hourly()->description('Rebuild search index')->withoutOverlapping(Duration::fromMinutes(90));
 ```
 
-The mutex is keyed on the task's expression and description, because closures have no stable identity. A command task's description defaults to its command name and arguments. A closure task that uses `withoutOverlapping()` without a `description()` makes `schedule:run` and `schedule:work` throw `SchedulerException` before any task runs, whether or not that task is due. An expiry below 1 minute also throws `SchedulerException`.
+Upgrade note: `withoutOverlapping(90)` now fails with a `TypeError`. Pass `Duration::fromMinutes(90)`. Custom `TaskMutexInterface` and `BackgroundCommandLauncherInterface` implementations take a `Duration` too (see [Shared Mutex](#shared-mutex)), and `ScheduledTask::getOverlapExpiresAfterMinutes()` is now `getOverlapExpiresAfter(): ?Duration`.
 
+The mutex is keyed on the task's expression and description, because closures have no stable identity. A command task's description defaults to its command name and arguments. A closure task that uses `withoutOverlapping()` without a `description()` makes `schedule:run` and `schedule:work` throw `SchedulerException` before any task runs, whether or not that task is due. An expiry below 1 minute also throws `SchedulerException`.
 The default `FileTaskMutex` holds an exclusive `flock()` on `storage/framework/schedule-{hash}` under the project root while the task runs, and records the expiry time in that file. If the process crashes, the operating system releases the lock. A lock that is still held past its expiry is reclaimed by the next run. If the lock directory cannot be created or the lock file cannot be opened, `FileTaskMutex` throws a `SchedulerException` that names the operating system's reason. File locks only protect processes on the same server --- see [Running on Several Servers](#running-on-several-servers) for multi-server setups.
 
 ### Running on Several Servers
@@ -252,7 +255,7 @@ return [
 ];
 ```
 
-`LockTaskMutex` takes a lock named after the task's `mutexName()`, expiring after the `withoutOverlapping()` minutes, and keeps its owner token, so it only ever releases its own lock --- never one another server took after its own expired. It checks the lock store when it is built, so a missing or non-distributed store throws `SchedulerException` before any task runs. It also protects `runInBackground()` tasks, whose child process takes the mutex through the same binding.
+`LockTaskMutex` takes a lock named after the task's `mutexName()`, expiring after the `withoutOverlapping()` duration, and keeps its owner token, so it only ever releases its own lock --- never one another server took after its own expired. It checks the lock store when it is built, so a missing or non-distributed store throws `SchedulerException` before any task runs. It also protects `runInBackground()` tasks, whose child process takes the mutex through the same binding.
 
 ### Running the Scheduler
 
@@ -358,6 +361,8 @@ it('sends the report on the first of the month', function (): void {
 });
 ```
 
+`ScheduleWorkCommand` takes an optional fourth constructor argument, a sleeper `Closure(Duration): mixed`, that replaces `sleep()` in tests. It receives the time left until the next minute as a `Duration`. Upgrade note: a sleeper written as `fn (int $seconds) => ...` now fails with a `TypeError`; type it `Duration`.
+
 ## Customization
 
 ### Background Launcher
@@ -366,7 +371,7 @@ it('sends the report on the first of the month', function (): void {
 
 ### Shared Mutex
 
-Overlap protection depends on `TaskMutexInterface`, which `marko/scheduler` binds to `FileTaskMutex`. To share the mutex across several servers, bind the shipped `LockTaskMutex` (see [Running on Several Servers](#running-on-several-servers)). To use another store, implement the interface and bind your class the same way. The mutex is keyed on the task's `mutexName()`. `acquire()` must be atomic and non-blocking, and must treat a mutex older than `$expiresAfterSeconds` as free.
+Overlap protection depends on `TaskMutexInterface`, which `marko/scheduler` binds to `FileTaskMutex`. To share the mutex across several servers, bind the shipped `LockTaskMutex` (see [Running on Several Servers](#running-on-several-servers)). To use another store, implement the interface and bind your class the same way. The mutex is keyed on the task's `mutexName()`. `acquire()` must be atomic and non-blocking, and must treat a mutex older than `$expiresAfter` (a `Duration`) as free. A negative `Duration` throws `InvalidDurationException`.
 
 ### Server Claim
 
@@ -424,9 +429,9 @@ public function when(Closure $condition): self;
 public function skip(Closure $condition): self;
 public function passesConditions(): bool;
 public function description(string $description): self;
-public function withoutOverlapping(int $expiresAfterMinutes = 1440): self;
+public function withoutOverlapping(?Duration $expiresAfter = null): self;
 public function preventsOverlapping(): bool;
-public function getOverlapExpiresAfterMinutes(): ?int;
+public function getOverlapExpiresAfter(): ?Duration;
 public function mutexName(): string;
 public function getDescription(): ?string;
 public function getExpression(): string;
@@ -442,7 +447,7 @@ public function run(): mixed;
 
 `getDescription()` returns the command name and arguments for a command task without a description. `runInBackground()` throws `SchedulerException` on a closure task. `getCallback()` and `run()` throw `SchedulerException` on a command task, which `ScheduleRunner` runs through the `CommandRunner`.
 
-`mutexName()` throws `SchedulerException` when a closure task has no description. `withoutOverlapping()` throws `SchedulerException` when the expiry is below 1 minute. The time helpers throw `SchedulerException` for an invalid time, day or hour, `timezone()` for an unknown zone name, and `passesConditions()` when a condition returns something other than a `bool` (an exception thrown by a condition propagates as is).
+`mutexName()` throws `SchedulerException` when a closure task has no description. `withoutOverlapping()` throws `SchedulerException` when the expiry is below 1 minute (`null` means 24 hours). The time helpers throw `SchedulerException` for an invalid time, day or hour, `timezone()` for an unknown zone name, and `passesConditions()` when a condition returns something other than a `bool` (an exception thrown by a condition propagates as is).
 
 ### ScheduledCommand
 
@@ -493,9 +498,11 @@ public function hasFailures(): bool;
 ### TaskMutexInterface
 
 ```php
+use Time\Duration;
+
 public function acquire(
     string $name,
-    int $expiresAfterSeconds,
+    Duration $expiresAfter,
 ): bool;
 public function release(string $name): void;
 public function exists(string $name): bool;
@@ -520,13 +527,17 @@ public function assertCanClaim(ScheduledTask $task): void;
 ### BackgroundCommandLauncherInterface
 
 ```php
+use Time\Duration;
+
 public function launch(
     string $command,
     array $arguments,
     ?string $mutexName,
-    ?int $mutexExpiresAfterSeconds,
+    ?Duration $mutexExpiresAfter,
 ): void;
 ```
+
+`$mutexExpiresAfter` is given whenever `$mutexName` is. The command line to the child still carries whole seconds: `schedule:run-background` takes its expiry option as an integer number of seconds of at least 1, so a sub-second `Duration` rounds up.
 
 `ProcOpenBackgroundCommandLauncher` throws `SchedulerException` when `vendor/bin/marko` is missing or the process cannot be started.
 

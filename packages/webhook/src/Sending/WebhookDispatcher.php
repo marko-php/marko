@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Webhook\Sending;
 
 use JsonException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
@@ -47,7 +49,7 @@ readonly class WebhookDispatcher implements WebhookDispatcherInterface
      * ResponseTooLargeException, an HttpException. Content decoding is off, so a compressed response is
      * counted as received and never expanded.
      *
-     * @throws UnsafeWebhookUrlException|InvalidWebhookPayloadException|InvalidWebhookSecretException|ConnectionException|ResponseTooLargeException|HttpException
+     * @throws UnsafeWebhookUrlException|InvalidWebhookPayloadException|InvalidWebhookSecretException|ConnectionException|ResponseTooLargeException|HttpException|InvalidDurationException
      */
     public function dispatch(
         WebhookPayload $payload,
@@ -73,7 +75,7 @@ readonly class WebhookDispatcher implements WebhookDispatcherInterface
             RequestOptions::BODY => $body,
             RequestOptions::HTTP_ERRORS => false,
             RequestOptions::ALLOW_REDIRECTS => false,
-            RequestOptions::TIMEOUT => $this->config->timeout,
+            RequestOptions::TIMEOUT => Durations::toFloatSeconds($this->config->timeout),
             RequestOptions::MAX_RESPONSE_BYTES => $this->config->maxResponseBytes,
             RequestOptions::DECODE_CONTENT => false,
             RequestOptions::RESOLVE_TO => $address,

@@ -9,6 +9,7 @@ use Marko\Broadcasting\BroadcasterInterface;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 describe('broadcasting-amphp module', function (): void {
     it('binds BroadcasterInterface to AmphpBroadcaster', function (): void {
@@ -40,15 +41,43 @@ describe('broadcasting-amphp module', function (): void {
             ->and($config->healthDetail)->toBeFalse()
             ->and($config->healthSecret)->toBe('')
             ->and($config->appKey)->toBe('secret')
-            ->and($config->heartbeat)->toBe(15)
+            ->and($config->heartbeat)->toEqual(Duration::fromSeconds(15))
             ->and($config->replayBuffer)->toBe(100)
-            ->and($config->replayTtl)->toBe(300)
+            ->and($config->replayTtl)->toEqual(Duration::fromSeconds(300))
             ->and($config->maxConnections)->toBe(10000)
             ->and($config->maxConnectionsPerIp)->toBe(100)
             ->and($config->allowedOrigins)->toBe(['https://app.test'])
             ->and($config->trustedProxies)->toBeEmpty()
-            ->and($config->tokenTtl)->toBe(3600)
-            ->and($config->logInterval)->toBe(60);
+            ->and($config->tokenTtl)->toEqual(Duration::fromSeconds(3600))
+            ->and($config->logInterval)->toEqual(Duration::fromSeconds(60));
+    });
+
+    it('binds the config with each broadcasting-amphp seconds value converted to a Duration', function (): void {
+        $module = require dirname(__DIR__) . '/module.php';
+        $defaults = require dirname(__DIR__) . '/config/broadcasting-amphp.php';
+        $seconds = [
+            'heartbeat' => 2,
+            'replay_ttl' => 3,
+            'token_ttl' => 4,
+            'log_interval' => 5,
+            'idle_timeout' => 6,
+        ];
+
+        $values = [];
+        foreach ([...$defaults, ...$seconds] as $key => $value) {
+            $values["broadcasting-amphp.$key"] = $value;
+        }
+
+        $container = new Container();
+        $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($values));
+
+        $config = $module['bindings'][AmphpBroadcastingConfig::class]($container);
+
+        expect($config->heartbeat)->toEqual(Duration::fromSeconds(2))
+            ->and($config->replayTtl)->toEqual(Duration::fromSeconds(3))
+            ->and($config->tokenTtl)->toEqual(Duration::fromSeconds(4))
+            ->and($config->logInterval)->toEqual(Duration::fromSeconds(5))
+            ->and($config->idleTimeout)->toEqual(Duration::fromSeconds(6));
     });
 
     it('binds the idle timeout from broadcasting-amphp.idle_timeout', function (): void {
@@ -65,7 +94,7 @@ describe('broadcasting-amphp module', function (): void {
 
         $config = $module['bindings'][AmphpBroadcastingConfig::class]($container);
 
-        expect($config->idleTimeout)->toBe(3);
+        expect($config->idleTimeout)->toEqual(Duration::fromSeconds(3));
     });
 
     it('reads the idle timeout from BROADCASTING_AMPHP_IDLE_TIMEOUT', function (): void {

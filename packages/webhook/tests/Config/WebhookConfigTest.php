@@ -8,6 +8,7 @@ use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Webhook\Config\WebhookConfig;
+use Time\Duration;
 
 describe('WebhookConfig', function (): void {
     it('reads every webhook config value', function (): void {
@@ -21,13 +22,61 @@ describe('WebhookConfig', function (): void {
             'webhook.replay_protection' => true,
         ]));
 
-        expect($config->timeout)->toBe(15)
+        expect($config->timeout)->toEqual(Duration::fromSeconds(15))
             ->and($config->maxRetries)->toBe(4)
-            ->and($config->retryDelay)->toBe(90)
-            ->and($config->timestampTolerance)->toBe(120)
+            ->and($config->retryDelay)->toEqual(Duration::fromSeconds(90))
+            ->and($config->timestampTolerance)->toEqual(Duration::fromSeconds(120))
             ->and($config->maxBodyBytes)->toBe(2048)
             ->and($config->maxResponseBytes)->toBe(4096)
             ->and($config->replayProtection)->toBeTrue();
+    });
+
+    it('reads webhook.timeout seconds as a Duration', function (): void {
+        $config = new WebhookConfig(new FakeConfigRepository([
+            'webhook.timeout' => 30,
+            'webhook.max_retries' => 3,
+            'webhook.retry_delay' => 60,
+            'webhook.timestamp_tolerance' => 300,
+            'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
+            'webhook.replay_protection' => false,
+        ]));
+
+        expect($config->timeout)
+            ->toBeInstanceOf(Duration::class)
+            ->toEqual(Duration::fromSeconds(30));
+    });
+
+    it('reads webhook.retry_delay seconds as a Duration', function (): void {
+        $config = new WebhookConfig(new FakeConfigRepository([
+            'webhook.timeout' => 30,
+            'webhook.max_retries' => 3,
+            'webhook.retry_delay' => 60,
+            'webhook.timestamp_tolerance' => 300,
+            'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
+            'webhook.replay_protection' => false,
+        ]));
+
+        expect($config->retryDelay)
+            ->toBeInstanceOf(Duration::class)
+            ->toEqual(Duration::fromSeconds(60));
+    });
+
+    it('reads webhook.timestamp_tolerance seconds as a Duration', function (): void {
+        $config = new WebhookConfig(new FakeConfigRepository([
+            'webhook.timeout' => 30,
+            'webhook.max_retries' => 3,
+            'webhook.retry_delay' => 60,
+            'webhook.timestamp_tolerance' => 300,
+            'webhook.max_body_bytes' => 1048576,
+            'webhook.max_response_bytes' => 65536,
+            'webhook.replay_protection' => false,
+        ]));
+
+        expect($config->timestampTolerance)
+            ->toBeInstanceOf(Duration::class)
+            ->toEqual(Duration::fromSeconds(300));
     });
 
     it('throws a config exception naming webhook.timeout when the timeout is not positive', function (
@@ -107,8 +156,8 @@ describe('WebhookConfig', function (): void {
         ]));
 
         expect($config->maxRetries)->toBe(0)
-            ->and($config->retryDelay)->toBe(0)
-            ->and($config->timestampTolerance)->toBe(1);
+            ->and($config->retryDelay)->toEqual(Duration::fromSeconds(0))
+            ->and($config->timestampTolerance)->toEqual(Duration::fromSeconds(1));
     });
 
     it('throws ConfigNotFoundException when webhook.timeout is missing', function (): void {

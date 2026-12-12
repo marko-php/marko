@@ -13,6 +13,8 @@ use Marko\Broadcasting\Channel;
 use Marko\Broadcasting\ChannelRegistry;
 use Marko\Broadcasting\Exceptions\BroadcastException;
 use Marko\Broadcasting\Exceptions\ChannelAuthorizationException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -36,7 +38,7 @@ readonly class AmphpSubscriberToken
      * Sign a token listing the private channels the user is authorized for.
      *
      * @param list<string|Channel> $channels Plain strings are public channels
-     * @throws AmphpBroadcastException|BroadcastException|ChannelAuthorizationException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
+     * @throws AmphpBroadcastException|BroadcastException|ChannelAuthorizationException|InvalidDurationException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function for(
         array $channels,
@@ -62,7 +64,7 @@ readonly class AmphpSubscriberToken
         return $this->amphpSignature->sign(
             $user?->getAuthIdentifier(),
             $authorized,
-            $this->clock->now()->getTimestamp() + $this->amphpBroadcastingConfig->tokenTtl,
+            $this->clock->now()->getTimestamp() + Durations::toSeconds($this->amphpBroadcastingConfig->tokenTtl),
         );
     }
 
@@ -70,7 +72,7 @@ readonly class AmphpSubscriberToken
      * The URL for the browser's EventSource. A token is added when any private channel is requested.
      *
      * @param list<string|Channel> $channels
-     * @throws AmphpBroadcastException|BroadcastException|ChannelAuthorizationException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
+     * @throws AmphpBroadcastException|BroadcastException|ChannelAuthorizationException|InvalidDurationException|ReflectionException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function streamUrl(
         array $channels,

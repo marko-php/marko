@@ -7,6 +7,7 @@ namespace Marko\Scheduler;
 use DateTimeInterface;
 use Marko\Core\Command\CommandRunner;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\Mutex\TaskServerClaimInterface;
@@ -39,7 +40,7 @@ readonly class ScheduleRunner
     ) {}
 
     /**
-     * @throws SchedulerException When an overlap-protected or onOneServer() task has no description,
+     * @throws SchedulerException|InvalidDurationException When an overlap-protected or onOneServer() task has no description,
      *     onOneServer() has no distributed lock store, or a mutex cannot be stored
      */
     public function run(
@@ -112,7 +113,7 @@ readonly class ScheduleRunner
                         $command->name,
                         $command->arguments,
                         $task->preventsOverlapping() ? $task->mutexName() : null,
-                        $task->preventsOverlapping() ? (int) $task->getOverlapExpiresAfterMinutes() * 60 : null,
+                        $task->preventsOverlapping() ? $task->getOverlapExpiresAfter() : null,
                     );
                     $output->writeLine("Launched: $description");
                     $launched++;
@@ -124,12 +125,12 @@ readonly class ScheduleRunner
                 continue;
             }
 
-            $mutexName = $task->preventsOverlapping() ? $task->mutexName() : null;
+            $overlapExpiresAfter = $task->getOverlapExpiresAfter();
+            $mutexName = $overlapExpiresAfter !== null ? $task->mutexName() : null;
 
             if (
-                $mutexName !== null
-                && !$this->taskMutex->acquire($mutexName, (int) $task->getOverlapExpiresAfterMinutes() * 60)
-
+                $overlapExpiresAfter !== null
+                && !$this->taskMutex->acquire($mutexName, $overlapExpiresAfter)
             ) {
                 $output->writeLine("Skipped (still running): $description");
                 $skipped++;

@@ -2,14 +2,40 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
 use Marko\Sse\Exceptions\SseException;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 describe('SseStream', function (): void {
+    it(
+        'rejects a negative heartbeat, timeout or poll interval when the stream is built',
+        function (string $argument): void {
+            expect(fn (): SseStream => new SseStream(
+                ...[
+                    'dataProvider' => fn (): array => [],
+                    $argument => Duration::fromSeconds(1)->negate(),
+                ],
+            ))->toThrow(InvalidDurationException::class);
+        },
+    )->with(['heartbeatInterval', 'timeout', 'pollInterval']);
+
+    it('reports the stream timeout as a Duration', function (): void {
+        $stream = new SseStream(dataProvider: fn (): array => [], timeout: Duration::fromSeconds(42));
+
+        expect($stream->timeout())->toEqual(Duration::fromSeconds(42));
+    });
+
+    it('falls back to the default timeout Duration of 300 seconds when none is given', function (): void {
+        $stream = new SseStream(dataProvider: fn (): array => []);
+
+        expect($stream->timeout())->toEqual(Duration::fromSeconds(300));
+    });
+
     it('creates SseStream with subscription parameter', function (): void {
         $subscription = new class () implements Subscription
         {
@@ -38,7 +64,7 @@ describe('SseStream', function (): void {
             public function cancel(): void {}
         };
 
-        $stream = new SseStream(subscription: $subscription, timeout: 300);
+        $stream = new SseStream(subscription: $subscription, timeout: Duration::fromSeconds(300));
         $chunks = iterator_to_array($stream);
 
         expect($chunks)->toHaveCount(2);
@@ -81,7 +107,7 @@ describe('SseStream', function (): void {
     it('maintains existing dataProvider behavior unchanged', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [new SseEvent(data: 'legacy', event: 'update')],
-            timeout: 0,
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
@@ -115,7 +141,7 @@ describe('SseStream', function (): void {
     it('yields formatted events from data provider', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [new SseEvent(data: 'hello', event: 'message', id: '1')],
-            timeout: 0,
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
@@ -127,8 +153,8 @@ describe('SseStream', function (): void {
     it('yields heartbeat comment when no events and heartbeat interval elapsed', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [],
-            heartbeatInterval: 0,
-            timeout: 0,
+            heartbeatInterval: Duration::fromSeconds(0),
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
@@ -145,12 +171,12 @@ describe('SseStream', function (): void {
 
                 return [new SseEvent(data: "event-$callCount")];
             },
-            timeout: 0,
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
 
-        // With timeout: 0, only 1 tick runs
+        // With timeout: Duration::fromSeconds(0), only 1 tick runs
         expect($chunks)->toHaveCount(1);
     });
 
@@ -166,8 +192,8 @@ describe('SseStream', function (): void {
                     ? [new SseEvent(data: "event-$callCount")]
                     : [];
             },
-            timeout: 3,
-            pollInterval: 0,
+            timeout: Duration::fromSeconds(3),
+            pollInterval: Duration::fromSeconds(0),
             clock: $clock,
         );
 
@@ -182,8 +208,8 @@ describe('SseStream', function (): void {
     it('does not yield heartbeat when events were sent within interval', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [new SseEvent(data: 'test')],
-            heartbeatInterval: 60,  // 60s interval - won't trigger
-            timeout: 0,
+            heartbeatInterval: Duration::fromSeconds(60),  // 60s interval - won't trigger
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
@@ -199,8 +225,8 @@ describe('SseStream', function (): void {
     it('yields no output when data provider returns empty and heartbeat not due', function (): void {
         $stream = new SseStream(
             dataProvider: fn (): array => [],
-            heartbeatInterval: 60,  // 60s - won't trigger immediately
-            timeout: 0,
+            heartbeatInterval: Duration::fromSeconds(60),  // 60s - won't trigger immediately
+            timeout: Duration::fromSeconds(0),
         );
 
         $chunks = iterator_to_array($stream);
@@ -220,7 +246,11 @@ describe('SseStream', function (): void {
             public function cancel(): void {}
         };
 
-        $stream = new SseStream(subscription: $subscription, timeout: 300, pollInterval: 0);
+        $stream = new SseStream(
+            subscription: $subscription,
+            timeout: Duration::fromSeconds(300),
+            pollInterval: Duration::fromSeconds(0),
+        );
         $chunks = iterator_to_array($stream);
         $dataChunks = array_values(array_filter($chunks, fn (string $c): bool => str_starts_with($c, 'event:')));
 
@@ -243,7 +273,12 @@ describe('SseStream', function (): void {
             public function cancel(): void {}
         };
 
-        $stream = new SseStream(subscription: $subscription, timeout: 0, pollInterval: 0, heartbeatInterval: 9999);
+        $stream = new SseStream(
+            subscription: $subscription,
+            timeout: Duration::fromSeconds(0),
+            pollInterval: Duration::fromSeconds(0),
+            heartbeatInterval: Duration::fromSeconds(9999),
+        );
         $chunks = iterator_to_array($stream);
 
         // With timeout=0 the stream must terminate (not loop forever)
@@ -268,9 +303,9 @@ describe('SseStream', function (): void {
 
         $stream = new SseStream(
             subscription: $subscription,
-            timeout: 300,
-            pollInterval: 0,
-            heartbeatInterval: 0,
+            timeout: Duration::fromSeconds(300),
+            pollInterval: Duration::fromSeconds(0),
+            heartbeatInterval: Duration::fromSeconds(0),
         );
         $chunks = iterator_to_array($stream);
         $heartbeats = array_filter($chunks, fn (string $c): bool => str_starts_with($c, ': keepalive'));
@@ -293,9 +328,9 @@ describe('SseStream', function (): void {
 
         $stream = new SseStream(
             subscription: $subscription,
-            timeout: 300,
-            pollInterval: 0,
-            heartbeatInterval: 9999,
+            timeout: Duration::fromSeconds(300),
+            pollInterval: Duration::fromSeconds(0),
+            heartbeatInterval: Duration::fromSeconds(9999),
         );
         $chunks = iterator_to_array($stream);
         $heartbeats = array_filter($chunks, fn (string $c): bool => str_starts_with($c, ': keepalive'));
@@ -327,7 +362,7 @@ describe('SseStream', function (): void {
             }
         };
 
-        $stream = new SseStream(subscription: $subscription, pollInterval: 0);
+        $stream = new SseStream(subscription: $subscription, pollInterval: Duration::fromSeconds(0));
         $stream->close();
 
         expect($cancelled)->toBeTrue();

@@ -131,7 +131,7 @@ describe('WebhookDispatcher', function (): void {
         expect($httpClient->requests[0]->options[RequestOptions::HTTP_ERRORS])->toBeFalse();
     });
 
-    it('sends the configured webhook.timeout as the request timeout', function (): void {
+    it('sends the request with the timeout in seconds', function (): void {
         $httpClient = new FakeHttpClient()->stub('https://example.com/webhook', new HttpResponse(200, 'OK'));
 
         $dispatcher = new WebhookDispatcher(
@@ -142,7 +142,7 @@ describe('WebhookDispatcher', function (): void {
         );
         $dispatcher->dispatch(webhookDispatcherPayload());
 
-        expect($httpClient->requests[0]->options[RequestOptions::TIMEOUT])->toBe(7);
+        expect($httpClient->requests[0]->options[RequestOptions::TIMEOUT])->toBe(7.0);
     });
 
     it('dispatches webhooks with the configured maximum response size', function (): void {

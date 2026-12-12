@@ -16,6 +16,7 @@ use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
+use Time\Duration;
 
 function makeWebhookReceiver(
     int $maxBodyBytes = 1048576,
@@ -66,12 +67,12 @@ function recordingReplayGuard(): WebhookReplayGuardInterface
 {
     return new class () implements WebhookReplayGuardInterface
     {
-        /** @var array<string, int> */
+        /** @var array<string, Duration> */
         public array $claims = [];
 
         public function claim(
             string $webhookId,
-            int $ttl,
+            Duration $ttl,
         ): bool {
             if (array_key_exists($webhookId, $this->claims)) {
                 return false;
@@ -209,13 +210,13 @@ describe('WebhookReceiver', function (): void {
             ->toThrow(InvalidSignatureException::class, 'Webhook delivery "delivery-1" was already received.');
     });
 
-    it('remembers a delivery ID for twice the timestamp tolerance', function (): void {
+    it('claims a delivery for twice the tolerance Duration', function (): void {
         $guard = recordingReplayGuard();
 
         makeWebhookReceiver(replayProtection: true, replayGuard: $guard)
             ->receive(signedWebhookRequest('{"event":"order.created"}'), 'my-signing-secret');
 
-        expect($guard->claims)->toBe(['delivery-1' => 600]);
+        expect($guard->claims)->toEqual(['delivery-1' => Duration::fromSeconds(600)]);
     });
 
     it('accepts different delivery IDs when replay protection is on', function (): void {

@@ -8,6 +8,7 @@ use Marko\Broadcasting\Pusher\PusherConfig;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 describe('broadcasting-pusher module', function (): void {
     it('binds BroadcasterInterface to PusherBroadcaster', function (): void {
@@ -35,7 +36,24 @@ describe('broadcasting-pusher module', function (): void {
             ->and($config->key)->toBe('app-key')
             ->and($config->secret)->toBe('app-secret')
             ->and($config->baseUrl())->toBe('http://reverb.test:8080')
-            ->and($config->timeout)->toBe(5);
+            ->and($config->timeout)->toEqual(Duration::fromSeconds(5));
+    });
+
+    it('binds PusherConfig with the configured seconds converted to a Duration', function (): void {
+        $module = require dirname(__DIR__) . '/module.php';
+        $defaults = require dirname(__DIR__) . '/config/broadcasting-pusher.php';
+
+        $values = [];
+        foreach ([...$defaults, 'app_id' => '42', 'timeout' => 9] as $key => $value) {
+            $values["broadcasting-pusher.$key"] = $value;
+        }
+
+        $container = new Container();
+        $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($values));
+
+        $config = $module['bindings'][PusherConfig::class]($container);
+
+        expect($config->timeout)->toEqual(Duration::fromSeconds(9));
     });
 
     it('derives the api host from the cluster when no host is configured', function (): void {

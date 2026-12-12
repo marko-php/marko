@@ -15,7 +15,11 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Revolt\EventLoop\UnsupportedFeatureException;
+use Time\Duration;
+use Time\TimeException;
 
 /**
  * Runs the native SSE server until SIGINT or SIGTERM, then shuts it down gracefully within
@@ -37,7 +41,7 @@ readonly class ServeCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws AmphpBroadcastException|ConfigNotFoundException
+     * @throws AmphpBroadcastException|ConfigNotFoundException|InvalidDurationException|TimeException
      */
     public function execute(
         Input $input,
@@ -45,7 +49,7 @@ readonly class ServeCommand implements CommandInterface
     ): int {
         $host = $input->getOption('host');
         $port = $this->port($input->getOption('port'));
-        $shutdownTimeout = (float) $this->amphpConfig->shutdownTimeout();
+        $shutdownTimeout = Durations::ofSeconds($this->amphpConfig->shutdownTimeout(), 'amphp.shutdown_timeout');
 
         $this->amphpSseServer->start($host, $port);
 
@@ -68,7 +72,7 @@ readonly class ServeCommand implements CommandInterface
             $this->runner->onSignal(SIGINT, $shutdown);
             $this->runner->onSignal(SIGTERM, $shutdown);
         } catch (UnsupportedFeatureException $e) {
-            $this->amphpSseServer->stop(0.0);
+            $this->amphpSseServer->stop(Duration::fromSeconds(0));
 
             throw AmphpBroadcastException::signalsUnsupported($e);
         }

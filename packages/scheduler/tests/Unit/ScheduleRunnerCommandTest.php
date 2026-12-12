@@ -9,6 +9,7 @@ use Marko\Scheduler\Mutex\FileTaskMutex;
 use Marko\Scheduler\Tests\Fixtures\RecordingBackgroundCommandLauncher;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 beforeEach(function (): void {
     $this->mutexDirectory = sys_get_temp_dir() . '/marko-scheduler-commands-' . bin2hex(random_bytes(6));
@@ -98,7 +99,7 @@ it('hands a background task to the launcher without waiting for it', function ()
     $result = $this->runner->run($this->now, $this->output);
 
     expect($this->launcher->launches)->toBe([
-        ['command' => 'app:prune', 'arguments' => ['--days=30'], 'mutexName' => null, 'mutexExpiresAfterSeconds' => null],
+        ['command' => 'app:prune', 'arguments' => ['--days=30'], 'mutexName' => null, 'mutexExpiresAfter' => null],
     ])
         ->and($this->ran)->toBe([])
         ->and($result->launched)->toBe(1)
@@ -108,20 +109,22 @@ it('hands a background task to the launcher without waiting for it', function ()
         ->and(($this->outputContent)())->not->toContain('Executed: app:prune');
 });
 
-it('passes the overlap mutex name and expiry to the child instead of taking the mutex itself', function (): void {
-    $task = $this->schedule->command('app:prune')->everyMinute()->withoutOverlapping(90)->runInBackground();
+it('hands the overlap Duration to the task mutex and the background launcher unchanged', function (): void {
+    $task = $this->schedule->command('app:prune')->everyMinute()->withoutOverlapping(
+        Duration::fromMinutes(90),
+    )->runInBackground();
 
     $this->runner->run($this->now, $this->output);
 
     expect($this->launcher->launches[0]['mutexName'])->toBe($task->mutexName())
-        ->and($this->launcher->launches[0]['mutexExpiresAfterSeconds'])->toBe(5400)
+        ->and($this->launcher->launches[0]['mutexExpiresAfter'])->toEqual(Duration::fromMinutes(90))
         ->and($this->mutex->exists($task->mutexName()))->toBeFalse();
 });
 
 it('launches a background task while an earlier run holds its mutex, so the child decides to skip', function (): void {
     $task = $this->schedule->command('app:prune')->everyMinute()->withoutOverlapping()->runInBackground();
     $earlierRun = new FileTaskMutex($this->mutexDirectory, $this->clock);
-    $earlierRun->acquire($task->mutexName(), 3600);
+    $earlierRun->acquire($task->mutexName(), Duration::fromHours(1));
 
     try {
         $this->runner->run($this->now, $this->output);

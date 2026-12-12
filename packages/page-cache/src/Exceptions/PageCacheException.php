@@ -23,7 +23,7 @@ class PageCacheException extends MarkoException
         int $ttl,
     ): self {
         return new self(
-            message: "Invalid #[Cacheable] ttl $ttl: the ttl cannot be negative.",
+            message: "Invalid #[Cacheable] ttlSeconds $ttl: ttlSeconds cannot be negative.",
             context: 'While constructing a #[Cacheable] attribute on a controller action.',
             suggestion: 'Use a positive number of seconds, or 0 to fall back to page-cache.default_ttl.',
         );
@@ -37,7 +37,7 @@ class PageCacheException extends MarkoException
         return new self(
             message: "Invalid #[Cacheable] query parameter $given: each entry must be a non-empty parameter name.",
             context: 'While constructing a #[Cacheable] attribute on a controller action.',
-            suggestion: "List the query parameter names that change the page, e.g. #[Cacheable(ttl: 300, query: ['page', 'sort'])].",
+            suggestion: "List the query parameter names that change the page, e.g. #[Cacheable(ttlSeconds: 300, query: ['page', 'sort'])].",
         );
     }
 

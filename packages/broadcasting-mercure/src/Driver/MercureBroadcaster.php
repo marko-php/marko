@@ -12,6 +12,8 @@ use Marko\Broadcasting\Exceptions\BroadcastException;
 use Marko\Broadcasting\Mercure\Exceptions\MercureException;
 use Marko\Broadcasting\Mercure\Jwt\MercureJwt;
 use Marko\Broadcasting\Mercure\MercureConfig;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\HttpException;
 use Marko\Http\RequestOptions;
@@ -31,7 +33,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
     ) {}
 
     /**
-     * @throws BroadcastException|MercureException
+     * @throws BroadcastException|InvalidDurationException|MercureException
      */
     public function broadcast(
         string|Channel $channel,
@@ -67,7 +69,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
     }
 
     /**
-     * @throws BroadcastException|MercureException
+     * @throws BroadcastException|InvalidDurationException|MercureException
      */
     public function dispatch(
         BroadcastableInterface $broadcastable,
@@ -79,7 +81,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
 
     /**
      * @param array<string, string> $fields
-     * @throws BroadcastException|MercureException
+     * @throws BroadcastException|InvalidDurationException|MercureException
      */
     private function sendRequest(
         Channel $channel,
@@ -95,7 +97,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
             $response = $this->httpClient->post($this->mercureConfig->hubUrl, [
                 RequestOptions::HEADERS => $headers,
                 RequestOptions::BODY => http_build_query($fields, '', '&', PHP_QUERY_RFC3986),
-                RequestOptions::TIMEOUT => $this->mercureConfig->timeout,
+                RequestOptions::TIMEOUT => Durations::toFloatSeconds($this->mercureConfig->timeout),
                 RequestOptions::HTTP_ERRORS => false,
             ]);
         } catch (HttpException $e) {

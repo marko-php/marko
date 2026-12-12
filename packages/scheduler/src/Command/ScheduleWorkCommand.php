@@ -10,11 +10,15 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\ScheduleRunner;
 use Psr\Clock\ClockInterface;
 use Throwable;
+use Time\Duration;
+use Time\TimeException;
 
 /**
  * Foreground scheduler loop for local development and containers without a cron daemon.
@@ -33,7 +37,7 @@ class ScheduleWorkCommand implements CommandInterface
     private bool $shouldStop = false;
 
     /**
-     * @param Closure(int): mixed|null $sleeper Sleeps for the given number of seconds; defaults to sleep()
+     * @param Closure(Duration): mixed|null $sleeper Sleeps for the given Duration; defaults to sleep()
      */
     public function __construct(
         private readonly ScheduleRunner $scheduleRunner,
@@ -43,7 +47,7 @@ class ScheduleWorkCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws SchedulerException|Throwable
+     * @throws SchedulerException|InvalidDurationException|TimeException|Throwable
      */
     public function execute(
         Input $input,
@@ -58,10 +62,10 @@ class ScheduleWorkCommand implements CommandInterface
             $nextRun = $this->startOfNextMinute($this->clock->now());
 
             while (!$this->shouldStop) {
-                $secondsUntilNextRun = $nextRun->getTimestamp() - $this->clock->now()->getTimestamp();
+                $now = $this->clock->now();
 
-                if ($secondsUntilNextRun > 0) {
-                    $this->sleep($secondsUntilNextRun);
+                if ($nextRun > $now) {
+                    $this->sleep(Durations::between($now, $nextRun));
 
                     continue;
                 }
@@ -87,17 +91,20 @@ class ScheduleWorkCommand implements CommandInterface
         $this->shouldStop = true;
     }
 
+    /**
+     * @throws InvalidDurationException
+     */
     private function sleep(
-        int $seconds,
+        Duration $duration,
     ): void {
         if ($this->sleeper !== null) {
-            ($this->sleeper)($seconds);
+            ($this->sleeper)($duration);
 
             return;
         }
 
         // Returns early when a signal arrives, so the loop notices stop() promptly.
-        sleep($seconds);
+        sleep(Durations::toSeconds($duration));
     }
 
     private function startOfNextMinute(

@@ -9,6 +9,7 @@ use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\ScheduleRunResult;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 beforeEach(function (): void {
     $this->mutexDirectory = sys_get_temp_dir() . '/marko-scheduler-runner-' . bin2hex(random_bytes(6));
@@ -89,7 +90,7 @@ it('skips an overlapping task whose mutex is held', function (): void {
         $executed = true;
     })->everyMinute()->description('Long import')->withoutOverlapping();
     $otherProcess = new FileTaskMutex($this->mutexDirectory, $this->clock);
-    $otherProcess->acquire($task->mutexName(), 3600);
+    $otherProcess->acquire($task->mutexName(), Duration::fromHours(1));
 
     $result = $this->runner->run($this->now, $this->output);
 
@@ -111,23 +112,23 @@ it('holds the mutex while an overlapping task runs and releases it afterwards', 
         ->and($this->mutex->exists($task->mutexName()))->toBeFalse();
 });
 
-it('acquires the mutex with the configured expiry in seconds', function (): void {
+it('hands the overlap Duration to the task mutex and the background launcher unchanged', function (): void {
     $this->schedule->call(fn (): null => null)
         ->everyMinute()
         ->description('Short expiry')
-        ->withoutOverlapping(5);
+        ->withoutOverlapping(Duration::fromMinutes(5));
     $recordingMutex = new class () implements TaskMutexInterface
     {
-        /** @var array<int> */
+        /** @var array<Duration> */
         public array $acquired = [];
 
         public int $released = 0;
 
         public function acquire(
             string $name,
-            int $expiresAfterSeconds,
+            Duration $expiresAfter,
         ): bool {
-            $this->acquired[] = $expiresAfterSeconds;
+            $this->acquired[] = $expiresAfter;
 
             return true;
         }
@@ -147,7 +148,7 @@ it('acquires the mutex with the configured expiry in seconds', function (): void
 
     SchedulerFactory::runner($this->schedule, $recordingMutex)->run($this->now, $this->output);
 
-    expect($recordingMutex->acquired)->toBe([300])
+    expect($recordingMutex->acquired)->toEqual([Duration::fromMinutes(5)])
         ->and($recordingMutex->released)->toBe(1);
 });
 
@@ -160,7 +161,12 @@ it('releases the mutex when the task throws', function (): void {
 
     expect($result->failed)->toBe(1)
         ->and($this->mutex->exists($task->mutexName()))->toBeFalse()
-        ->and(new FileTaskMutex($this->mutexDirectory, $this->clock)->acquire($task->mutexName(), 60))->toBeTrue();
+        ->and(
+            new FileTaskMutex($this->mutexDirectory, $this->clock)->acquire(
+                $task->mutexName(),
+                Duration::fromSeconds(60),
+            ),
+        )->toBeTrue();
 });
 
 it('throws before running anything when an overlapping task has no description', function (): void {
@@ -247,7 +253,7 @@ it('checks conditions before acquiring the overlap mutex', function (): void {
 
         public function acquire(
             string $name,
-            int $expiresAfterSeconds,
+            Duration $expiresAfter,
         ): bool {
             $this->acquired++;
 

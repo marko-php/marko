@@ -14,20 +14,23 @@ use Marko\Broadcasting\PresenceChannel;
 use Marko\Broadcasting\PrivateChannel;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 function amphpBroadcastingTestConfig(
     string $appKey = 'app-secret',
+    ?Duration $tokenTtl = null,
 ): AmphpBroadcastingConfig {
     return new AmphpBroadcastingConfig(
         publicUrl: 'https://realtime.example.com/',
         appKey: $appKey,
-        tokenTtl: 600,
+        tokenTtl: $tokenTtl ?? Duration::fromSeconds(600),
     );
 }
 
 function amphpSubscriberToken(
     string $appKey = 'app-secret',
     ?FakeClock $clock = null,
+    ?Duration $tokenTtl = null,
 ): AmphpSubscriberToken {
     /** @noinspection PhpMissingParentConstructorInspection - Test stub replaces discovery-backed authorization */
     $channelRegistry = new class () extends ChannelRegistry
@@ -47,7 +50,7 @@ function amphpSubscriberToken(
         }
     };
 
-    $config = amphpBroadcastingTestConfig($appKey);
+    $config = amphpBroadcastingTestConfig($appKey, $tokenTtl);
     $clock ??= new FakeClock();
 
     return new AmphpSubscriberToken(
@@ -71,16 +74,48 @@ describe('AmphpSubscriberToken', function (): void {
             ->and($claims?->userId)->toBe('7');
     });
 
-    it('signs subscriber tokens that expire token_ttl seconds after the injected clock', function (): void {
+    it('issues a subscriber token that expires the token ttl Duration from now', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-        $token = amphpSubscriberToken(clock: $clock)->for(
+        $token = amphpSubscriberToken(clock: $clock, tokenTtl: Duration::fromSeconds(90))->for(
             [new PrivateChannel('orders.7')],
             new FakeAuthenticatable(id: 7),
         );
 
         $claims = new AmphpSignature(amphpBroadcastingTestConfig(), $clock)->verify($token);
 
-        expect($claims?->expiresAt)->toBe(1767268800 + 600);
+        expect($claims?->expiresAt)->toBe(1767268800 + 90);
+    });
+
+    it('accepts a subscriber token issued before the upgrade', function (): void {
+        // Issued by the release before Durations, with app key "app-secret", a 600 second ttl,
+        // the clock at 2026-01-01 12:00:00 UTC, user 7 and channel private-orders.7.
+        $issuedBeforeUpgrade = 'eyJ1IjoiNyIsImMiOlsicHJpdmF0ZS1vcmRlcnMuNyJdLCJlIjoxNzY3MjY5NDAwfQ.RoiArsLJ66WTAHWSyFgXaJbZouOMLFAmlXXkIbQ_5J0';
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $signature = new AmphpSignature(amphpBroadcastingTestConfig(), $clock);
+
+        $claims = $signature->verify($issuedBeforeUpgrade);
+        $clock->travel('+601 seconds');
+
+        expect($claims?->userId)->toBe('7')
+            ->and($claims?->channels)->toBe(['private-orders.7'])
+            ->and($claims?->expiresAt)->toBe(1767269400)
+            ->and($signature->verify($issuedBeforeUpgrade))->toBeNull()
+            ->and(amphpSubscriberToken(clock: new FakeClock('2026-01-01 12:00:00 UTC'))->for(
+                [new PrivateChannel('orders.7')],
+                new FakeAuthenticatable(id: 7),
+            ))->toBe($issuedBeforeUpgrade);
+    });
+
+    it('keeps the token expiry claim an integer when the token ttl has a fraction of a second', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $token = amphpSubscriberToken(clock: $clock, tokenTtl: Duration::fromMilliseconds(90_500))->for(
+            [new PrivateChannel('orders.7')],
+            new FakeAuthenticatable(id: 7),
+        );
+
+        $claims = new AmphpSignature(amphpBroadcastingTestConfig(), $clock)->verify($token);
+
+        expect($claims?->expiresAt)->toBeInt()->toBe(1767268800 + 91);
     });
 
     it('denies private channels to guests when the authorizer requires a user', function (): void {

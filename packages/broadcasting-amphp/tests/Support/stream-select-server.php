@@ -16,6 +16,7 @@ use Marko\Clock\SystemClock;
 use Marko\Log\LogLevel;
 use Marko\Testing\Fake\FakeLogger;
 use Revolt\EventLoop;
+use Time\Duration;
 
 require dirname(__DIR__, 4) . '/vendor/autoload.php';
 
@@ -24,9 +25,9 @@ $config = new AmphpBroadcastingConfig(
     port: 0,
     channelPrefix: 'b.',
     appKey: 'app-secret',
-    heartbeat: 30,
+    heartbeat: Duration::fromSeconds(30),
     maxConnections: 5000,
-    logInterval: 0,
+    logInterval: Duration::fromSeconds(0),
 );
 $logger = new FakeLogger();
 $clock = new SystemClock();
@@ -54,4 +55,4 @@ echo json_encode([
     'warnings' => array_column($logger->entriesForLevel(LogLevel::Warning), 'message'),
 ], JSON_THROW_ON_ERROR), "\n";
 
-$server->stop(1.0);
+$server->stop(Duration::fromSeconds(1));

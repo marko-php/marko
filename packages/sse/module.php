@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Time\Durations;
 use Marko\Sse\SseConnectionLimiter;
+use Time\Duration;
 
 return [
     'bindings' => [],
@@ -17,9 +19,10 @@ return [
                     ? null
                     : $config->getInt(key: 'sse.max_connections');
             },
-            'retryAfter' => static fn (ContainerInterface $container): int => $container
-                ->get(ConfigRepositoryInterface::class)
-                ->getInt(key: 'sse.retry_after'),
+            'retryAfter' => static fn (ContainerInterface $container): Duration => Durations::ofSeconds(
+                $container->get(ConfigRepositoryInterface::class)->getInt(key: 'sse.retry_after'),
+                'sse.retry_after',
+            ),
         ],
     ],
 ];

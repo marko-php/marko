@@ -8,9 +8,9 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
 use Marko\Sse\Exceptions\SseException;
 use Random\RandomException;
+use Time\Duration;
 
 /**
  * Caps concurrent SSE streams across all PHP processes (config `sse.max_connections`).
@@ -39,7 +39,7 @@ readonly class SseConnectionLimiter
     public function __construct(
         private CacheInterface $cache,
         private ?int $maxConnections,
-        private int $retryAfter,
+        private Duration $retryAfter,
     ) {
         if ($this->maxConnections === null) {
             return;
@@ -62,27 +62,29 @@ readonly class SseConnectionLimiter
     }
 
     /**
-     * Seconds a rejected client should wait before reconnecting.
+     * How long a rejected client should wait before reconnecting.
      */
-    public function retryAfter(): int
+    public function retryAfter(): Duration
     {
         return $this->retryAfter;
     }
 
     /**
-     * Take a free slot, held for at most $ttl seconds.
+     * Take a free slot, held for at most $ttl.
      *
      * @return int|null The slot number, or null when every slot is taken (or the guard is disabled)
      * @throws InvalidKeyException|CacheException|RandomException|InvalidDurationException
      */
     public function acquire(
-        int $ttl,
+        Duration $ttl,
     ): ?int {
         if ($this->maxConnections === null) {
             return null;
         }
 
-        $slotTtl = Durations::ofSeconds($ttl, 'SseConnectionLimiter::acquire() $ttl');
+        if ($ttl->negative) {
+            throw InvalidDurationException::negativeDuration(__METHOD__);
+        }
 
         // Start at a random slot so concurrent requests don't all contend for slot 0.
         $offset = random_int(0, $this->maxConnections - 1);
@@ -90,7 +92,7 @@ readonly class SseConnectionLimiter
         for ($i = 0; $i < $this->maxConnections; $i++) {
             $slot = ($offset + $i) % $this->maxConnections;
 
-            if ($this->cache->increment($this->slotKey($slot), $slotTtl) === 1) {
+            if ($this->cache->increment($this->slotKey($slot), $ttl) === 1) {
                 return $slot;
             }
         }

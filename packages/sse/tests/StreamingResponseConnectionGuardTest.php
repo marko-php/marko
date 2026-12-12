@@ -8,6 +8,7 @@ use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
 use Marko\Sse\Tests\Support\RecordingCache;
+use Marko\Testing\Fake\FakeClock;
 use Time\Duration;
 
 /**
@@ -62,8 +63,8 @@ function singleEventStream(
 
             return [new SseEvent(data: 'payload')];
         },
-        timeout: 0,
-        pollInterval: 0,
+        timeout: Duration::fromSeconds(0),
+        pollInterval: Duration::fromSeconds(0),
     );
 }
 
@@ -74,22 +75,34 @@ describe('StreamingResponse connection guard', function (): void {
 
     it('streams without touching the cache when the limiter is disabled', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: null, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: null, retryAfter: Duration::fromSeconds(5));
 
         expect(captureSend(guardedStreamingResponse(singleEventStream(), $limiter)))->toContain('data: payload')
             ->and($cache->increments)->toBeEmpty()
             ->and($cache->deletes)->toBeEmpty();
     });
 
-    it('takes a slot sized to the stream timeout and releases it after streaming', function (): void {
+    it('holds a connection slot for the stream timeout plus the grace period', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
 
-        $output = captureSend(guardedStreamingResponse(singleEventStream(), $limiter));
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $stream = new SseStream(
+            dataProvider: function () use ($clock): array {
+                $clock->travel('+30 seconds');
+
+                return [new SseEvent(data: 'payload')];
+            },
+            timeout: Duration::fromSeconds(30),
+            pollInterval: Duration::fromSeconds(0),
+            clock: $clock,
+        );
+
+        $output = captureSend(guardedStreamingResponse($stream, $limiter));
 
         expect($output)->toContain('data: payload')
             ->and($cache->increments[0]['ttl'])->toEqual(
-                Duration::fromSeconds(StreamingResponse::SLOT_TTL_GRACE_SECONDS),
+                Duration::fromSeconds(30 + StreamingResponse::SLOT_TTL_GRACE_SECONDS),
             )
             ->and($cache->deletes)->toBe(['sse.connection_slot.0'])
             ->and($cache->values)->toBeEmpty();
@@ -97,7 +110,7 @@ describe('StreamingResponse connection guard', function (): void {
 
     it('releases its slot when the stream throws', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
         $stream = singleEventStream(fn () => throw new RuntimeException('data source failed'));
 
         expect(fn () => captureSend(guardedStreamingResponse($stream, $limiter)))
@@ -107,7 +120,7 @@ describe('StreamingResponse connection guard', function (): void {
 
     it('releases its slot when the client aborts', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
 
         $output = captureSend(guardedStreamingResponse(singleEventStream(), $limiter, aborted: true));
 
@@ -117,8 +130,8 @@ describe('StreamingResponse connection guard', function (): void {
 
     it('does not stream or release when no slot is free', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
-        $limiter->acquire(ttl: 60);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
+        $limiter->acquire(ttl: Duration::fromSeconds(60));
         $polled = false;
 
         $output = captureSend(guardedStreamingResponse(singleEventStream(function () use (&$polled): void {
@@ -132,7 +145,7 @@ describe('StreamingResponse connection guard', function (): void {
 
     it('acquires no connection slot and does not stream when the body was omitted', function (): void {
         $cache = new RecordingCache();
-        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: 5);
+        $limiter = new SseConnectionLimiter(cache: $cache, maxConnections: 1, retryAfter: Duration::fromSeconds(5));
         $polled = false;
         $response = guardedStreamingResponse(singleEventStream(function () use (&$polled): void {
             $polled = true;
@@ -144,8 +157,12 @@ describe('StreamingResponse connection guard', function (): void {
             ->and($cache->deletes)->toBeEmpty();
     });
 
-    it('responds 503 with Retry-After when no slot is free', function (): void {
-        $limiter = new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 1, retryAfter: 7);
+    it('writes Retry-After in whole seconds when the connection limit is reached', function (): void {
+        $limiter = new SseConnectionLimiter(
+            cache: new RecordingCache(),
+            maxConnections: 1,
+            retryAfter: Duration::fromSeconds(7),
+        );
         $response = new StreamingResponse(stream: singleEventStream(), connectionLimiter: $limiter);
 
         $unavailable = $response->serviceUnavailableResponse();

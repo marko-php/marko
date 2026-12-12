@@ -227,6 +227,22 @@ public function encode(
 
 Readonly value object built from `config/broadcasting-mercure.php` by the module binding. Replace the `MercureConfig` binding in your own module to build it differently.
 
+`subscriberJwtTtl` and `timeout` are `Time\Duration` values, each nullable in the constructor. `null` means 3600 seconds for `subscriberJwtTtl` and 5 seconds for `timeout`. The config file keeps whole seconds. The JWT `exp` claim and the cookie expiry are still whole-second timestamps, and tokens issued before the upgrade stay valid.
+
+```php
+use Marko\Broadcasting\Mercure\MercureConfig;
+use Time\Duration;
+
+$config = new MercureConfig(
+    hubUrl: 'http://hub/.well-known/mercure',
+    publicUrl: 'https://example.com/.well-known/mercure',
+    subscriberJwtTtl: Duration::fromMinutes(30),
+    timeout: Duration::fromSeconds(10),
+);
+```
+
+Upgrade note: `new MercureConfig(timeout: 10)` now fails with a `TypeError`. Pass `Duration::fromSeconds(10)`, and read `$config->subscriberJwtTtl` and `$config->timeout` as a `Duration`. A negative `Duration` throws `InvalidDurationException` when the config is used.
+
 ### Exceptions
 
 | Exception | Thrown when |

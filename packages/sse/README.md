@@ -16,6 +16,7 @@ composer require marko/sse
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 $stream = new SseStream(
     dataProvider: function () use (&$lastEventId): array {
@@ -27,8 +28,8 @@ $stream = new SseStream(
             id: $msg->id,
         ), $messages);
     },
-    pollInterval: 1,
-    timeout: 300,
+    pollInterval: Duration::fromSeconds(1),
+    timeout: Duration::fromMinutes(5),
 );
 
 return new StreamingResponse($stream);

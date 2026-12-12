@@ -16,6 +16,7 @@ use Marko\Scheduler\Schedule;
 use Marko\Scheduler\ScheduleRunner;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /*
  * Two scheduler "servers" sharing one real Redis server through cache-redis (see
@@ -108,9 +109,13 @@ it('keeps a withoutOverlapping task from overlapping across two servers with Loc
         }
     };
     $firstSchedule = SchedulerFactory::schedule();
-    $firstSchedule->call($longImport)->everyMinute()->description('Long import')->withoutOverlapping(5);
+    $firstSchedule->call($longImport)->everyMinute()->description('Long import')->withoutOverlapping(
+        Duration::fromMinutes(5),
+    );
     $secondSchedule = SchedulerFactory::schedule();
-    $secondSchedule->call($longImport)->everyMinute()->description('Long import')->withoutOverlapping(5);
+    $secondSchedule->call($longImport)->everyMinute()->description('Long import')->withoutOverlapping(
+        Duration::fromMinutes(5),
+    );
     $secondRunner = ($this->server)($secondSchedule, new LockTaskMutex(($this->lockResolver)()));
 
     $firstResult = ($this->server)($firstSchedule, new LockTaskMutex(($this->lockResolver)()))

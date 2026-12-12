@@ -9,6 +9,7 @@ use Marko\PageCache\CachePolicy;
 use Marko\PageCache\Exceptions\PageCacheException;
 use Marko\Routing\Http\Response;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 $tmpDir = null;
 
@@ -40,7 +41,7 @@ it('returns null on lookup when no entry exists for the request', function (): v
 it('returns the stored Response on lookup when the entry is fresh', function (): void {
     $request = createTestRequest('GET', '/test');
     $response = new Response(body: 'Hello World', statusCode: 200, headers: ['X-Custom' => 'value']);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $this->driver->store($request, $response, $policy);
     $result = $this->driver->lookup($request, []);
@@ -66,7 +67,7 @@ it('returns null on lookup when the entry has expired and deletes the expired fi
 it('stores a Response with status code, body, headers, ttl, and tags', function (): void {
     $request = createTestRequest('GET', '/product/1');
     $response = new Response(body: '<html>product</html>', statusCode: 200, headers: ['Content-Type' => 'text/html']);
-    $policy = new CachePolicy(ttl: 600, tags: ['product-1', 'category-5']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(600), tags: ['product-1', 'category-5']);
 
     $this->driver->store($request, $response, $policy);
 
@@ -86,7 +87,7 @@ it('stores a Response with status code, body, headers, ttl, and tags', function 
 it('returns the same Response from store unchanged in v1', function (): void {
     $request = createTestRequest('GET', '/test');
     $response = new Response(body: 'body', statusCode: 200, headers: ['X-Header' => 'val']);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $returned = $this->driver->store($request, $response, $policy);
 
@@ -98,7 +99,7 @@ it('uses the configured default ttl when CachePolicy ttl equals zero', function 
     $driver = createPageCacheFileDriver($this->tmpDir, $defaultTtl, $this->clock);
     $request = createTestRequest('GET', '/test');
     $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: 0, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(0), tags: []);
 
     $driver->store($request, $response, $policy);
 
@@ -113,7 +114,7 @@ it('uses an explicit ttl from CachePolicy when greater than zero', function (): 
     $explicitTtl = 120;
     $request = createTestRequest('GET', '/test');
     $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: $explicitTtl, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds($explicitTtl), tags: []);
 
     $this->driver->store($request, $response, $policy);
 
@@ -127,7 +128,7 @@ it('uses an explicit ttl from CachePolicy when greater than zero', function (): 
 it('deletes the corresponding cache file when purgeUrl is called for an existing URL', function (): void {
     $request = createTestRequest('GET', '/products');
     $response = new Response(body: 'products page', statusCode: 200);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $this->driver->store($request, $response, $policy);
 
@@ -149,7 +150,7 @@ it('returns true from purgeUrl when no entry exists', function (): void {
 });
 
 it('keeps pages for the same path on different hosts apart', function (): void {
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store(createTestRequest('GET', '/home', host: 'a.example.com'), new Response(body: 'A'), $policy);
 
     expect($this->driver->lookup(createTestRequest('GET', '/home', host: 'b.example.com'), []))->toBeNull()
@@ -157,7 +158,7 @@ it('keeps pages for the same path on different hosts apart', function (): void {
 });
 
 it('keeps pages for the same path over http and https apart', function (): void {
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store(createTestRequest('GET', '/home', https: true), new Response(body: 'secure'), $policy);
 
     expect($this->driver->lookup(createTestRequest('GET', '/home'), []))->toBeNull()
@@ -165,7 +166,7 @@ it('keeps pages for the same path over http and https apart', function (): void 
 });
 
 it('purges a URL over both http and https', function (): void {
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store(createTestRequest('GET', '/home'), new Response(body: 'plain'), $policy);
     $this->driver->store(createTestRequest('GET', '/home', https: true), new Response(body: 'secure'), $policy);
 
@@ -177,7 +178,7 @@ it('purges a URL over both http and https', function (): void {
 
 it('purges a relative URL for every exact trusted host', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, trustedHosts: ['example.com', 'www.example.com', '*.cdn.test']);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $driver->store(createTestRequest('GET', '/home'), new Response(body: 'apex'), $policy);
     $driver->store(createTestRequest('GET', '/home', host: 'www.example.com'), new Response(body: 'www'), $policy);
 
@@ -196,7 +197,7 @@ it(
     function (): void {
         $request = createTestRequest('GET', '/search', ['q' => 'hello', 'page' => '2']);
         $response = new Response(body: 'search results', statusCode: 200);
-        $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['q', 'page']);
+        $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['q', 'page']);
 
         $this->driver->store($request, $response, $policy);
 
@@ -217,7 +218,7 @@ it(
     function (): void {
         $request = createTestRequest('GET', '/items', ['a' => '1', 'b' => '2']);
         $response = new Response(body: 'items page', statusCode: 200);
-        $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['a', 'b']);
+        $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['a', 'b']);
 
         $this->driver->store($request, $response, $policy);
 
@@ -235,7 +236,7 @@ it(
 
 it('purges an entry stored with a raw-bracket query', function (): void {
     $request = createTestRequest('GET', '/products', ['filter' => ['color' => 'red']]);
-    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['filter']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: [], queryParams: ['filter']);
     $this->driver->store($request, new Response(body: 'products'), $policy);
 
     expect($this->driver->lookup($request, ['filter']))->not->toBeNull()
@@ -245,7 +246,7 @@ it('purges an entry stored with a raw-bracket query', function (): void {
 
 it('purges the named host and port for a URL written as host:port/path', function (): void {
     $request = createTestRequest('GET', '/home', host: 'localhost:8000');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store($request, new Response(body: 'home'), $policy);
 
     expect($this->driver->lookup($request, []))->not->toBeNull()
@@ -255,7 +256,7 @@ it('purges the named host and port for a URL written as host:port/path', functio
 
 it('purges the named host for a scheme-relative URL', function (): void {
     $request = createTestRequest('GET', '/home');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store($request, new Response(body: 'home'), $policy);
 
     expect($this->driver->purgeUrl('//example.com/home'))->toBeTrue()
@@ -264,7 +265,7 @@ it('purges the named host for a scheme-relative URL', function (): void {
 
 it('purges the entry a browser request created when the URL is given unencoded', function (): void {
     $request = createTestRequest('GET', '/a%20b');
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
     $this->driver->store($request, new Response(body: 'spaced'), $policy);
 
     expect($this->driver->lookup($request, []))->not->toBeNull()
@@ -280,7 +281,7 @@ it('deletes all page cache files when clear is called', function (): void {
     $request1 = createTestRequest('GET', '/page1');
     $request2 = createTestRequest('GET', '/page2');
     $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $this->driver->store($request1, $response, $policy);
     $this->driver->store($request2, $response, $policy);
@@ -307,7 +308,7 @@ it('returns true from clear when the cache directory does not exist', function (
 it('still round-trips a legitimately stored page-cache entry', function (): void {
     $request = createTestRequest('GET', '/roundtrip');
     $response = new Response(body: 'Hello Roundtrip', statusCode: 200, headers: ['X-Test' => 'value']);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $this->driver->store($request, $response, $policy);
     $result = $this->driver->lookup($request, []);
@@ -321,7 +322,7 @@ it('still round-trips a legitimately stored page-cache entry', function (): void
 it('hydrates a cached response with no cookies', function (): void {
     $request = createTestRequest('GET', '/no-cookies');
     $response = new Response(body: 'no cookies here', statusCode: 200);
-    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
 
     $this->driver->store($request, $response, $policy);
     $result = $this->driver->lookup($request, []);
@@ -389,7 +390,11 @@ it('does not instantiate a disallowed class when decoding a tampered page-cache 
 
 it('serves a stored page until its ttl has elapsed on the clock', function (): void {
     $request = createTestRequest('GET', '/clock');
-    $this->driver->store($request, new Response(body: 'fresh', statusCode: 200), new CachePolicy(ttl: 60, tags: []));
+    $this->driver->store(
+        $request,
+        new Response(body: 'fresh', statusCode: 200),
+        new CachePolicy(ttl: Duration::fromSeconds(60), tags: []),
+    );
 
     $this->clock->travel('+60 seconds');
 
@@ -398,7 +403,11 @@ it('serves a stored page until its ttl has elapsed on the clock', function (): v
 
 it('misses a stored page once the clock passes its expiry', function (): void {
     $request = createTestRequest('GET', '/clock');
-    $this->driver->store($request, new Response(body: 'fresh', statusCode: 200), new CachePolicy(ttl: 60, tags: []));
+    $this->driver->store(
+        $request,
+        new Response(body: 'fresh', statusCode: 200),
+        new CachePolicy(ttl: Duration::fromSeconds(60), tags: []),
+    );
 
     $this->clock->travel('+61 seconds');
     $cacheFile = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request, [])->hash() . '.cache';
@@ -411,7 +420,11 @@ it('serves an entry stored with a zero effective ttl', function (): void {
     $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $this->clock);
     $request = createTestRequest('GET', '/forever');
 
-    $driver->store($request, new Response(body: 'forever', statusCode: 200), new CachePolicy(ttl: 0, tags: []));
+    $driver->store(
+        $request,
+        new Response(body: 'forever', statusCode: 200),
+        new CachePolicy(ttl: Duration::fromSeconds(0), tags: []),
+    );
 
     expect($driver->lookup($request, [])?->body())->toBe('forever');
 });
@@ -420,7 +433,11 @@ it('keeps serving a never-expiring entry however far the clock advances', functi
     $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $this->clock);
     $request = createTestRequest('GET', '/forever');
 
-    $driver->store($request, new Response(body: 'forever', statusCode: 200), new CachePolicy(ttl: 0, tags: []));
+    $driver->store(
+        $request,
+        new Response(body: 'forever', statusCode: 200),
+        new CachePolicy(ttl: Duration::fromSeconds(0), tags: []),
+    );
     $this->clock->travel('+50 years');
 
     expect($driver->lookup($request, [])?->body())->toBe('forever');
@@ -430,7 +447,7 @@ it('removes a never-expiring entry with purgeUrl, purgeTag and clear', function 
     $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $this->clock);
     $request = createTestRequest('GET', '/forever');
     $response = new Response(body: 'forever', statusCode: 200);
-    $policy = new CachePolicy(ttl: 0, tags: ['pages']);
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(0), tags: ['pages']);
 
     $driver->store($request, $response, $policy);
     $servedBeforePurge = $driver->lookup($request, []);
@@ -548,7 +565,11 @@ it(
         });
 
         try {
-            $returned = $this->driver->store($request, $response, new CachePolicy(ttl: 3600, tags: []));
+            $returned = $this->driver->store(
+                $request,
+                $response,
+                new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+            );
         } finally {
             restore_error_handler();
         }
@@ -561,7 +582,11 @@ it(
 
 it('raises no PHP error when purgeUrl cannot remove a page file', function (): void {
     $request = createTestRequest('GET', '/products');
-    $this->driver->store($request, new Response(body: 'products page'), new CachePolicy(ttl: 3600, tags: []));
+    $this->driver->store(
+        $request,
+        new Response(body: 'products page'),
+        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+    );
     $pagesDir = $this->tmpDir . '/pages';
     $errors = [];
     chmod($pagesDir, 0555);
@@ -585,7 +610,11 @@ it('raises no PHP error when purgeUrl cannot remove a page file', function (): v
 
 it('raises no PHP error when clear cannot remove a page file', function (): void {
     $request = createTestRequest('GET', '/products');
-    $this->driver->store($request, new Response(body: 'products page'), new CachePolicy(ttl: 3600, tags: []));
+    $this->driver->store(
+        $request,
+        new Response(body: 'products page'),
+        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+    );
     $pagesDir = $this->tmpDir . '/pages';
     $errors = [];
     chmod($pagesDir, 0555);
@@ -609,7 +638,11 @@ it('raises no PHP error when clear cannot remove a page file', function (): void
 
 it('raises no PHP error when clear cannot remove a marker directory', function (): void {
     $request = createTestRequest('GET', '/product/1');
-    $this->driver->store($request, new Response(body: 'product'), new CachePolicy(ttl: 3600, tags: ['product-1']));
+    $this->driver->store(
+        $request,
+        new Response(body: 'product'),
+        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product-1']),
+    );
     $tagDir = $this->tmpDir . '/tags/' . hash('xxh128', 'product-1');
     $errors = [];
     chmod($tagDir, 0555);
@@ -630,3 +663,111 @@ it('raises no PHP error when clear cannot remove a marker directory', function (
         ->and($errors)->toBeEmpty();
 })->skip(fn () => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can write to any directory');
+
+it('stores a page that expires the policy\'s Duration from now', function (): void {
+    $request = createTestRequest('GET', '/ttl');
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(90), tags: []);
+
+    $this->driver->store($request, new Response(body: 'body', statusCode: 200), $policy);
+
+    $cacheFile = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request, [])->hash() . '.cache';
+    $data = unserialize(file_get_contents($cacheFile));
+
+    expect($data['expires_at'])->toBe($this->clock->now()->getTimestamp() + 90);
+});
+
+it('falls back to the default ttl Duration when the policy\'s Duration is zero', function (): void {
+    $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 1800, clock: $this->clock);
+    $request = createTestRequest('GET', '/fallback');
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(0), tags: []);
+
+    $driver->store($request, new Response(body: 'body', statusCode: 200), $policy);
+
+    $cacheFile = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request, [])->hash() . '.cache';
+    $data = unserialize(file_get_contents($cacheFile));
+
+    expect($data['expires_at'])->toBe($this->clock->now()->getTimestamp() + 1800);
+});
+
+it('stores a page that never expires when both the policy and the default are zero', function (): void {
+    $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $this->clock);
+    $request = createTestRequest('GET', '/never');
+    $policy = new CachePolicy(ttl: Duration::fromSeconds(0), tags: []);
+
+    $driver->store($request, new Response(body: 'body', statusCode: 200), $policy);
+
+    $cacheFile = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request, [])->hash() . '.cache';
+    $data = unserialize(file_get_contents($cacheFile));
+
+    expect($data['expires_at'])->toBeNull();
+});
+
+it('rounds a sub-second policy ttl up to one second', function (): void {
+    $request = createTestRequest('GET', '/subsecond');
+    $policy = new CachePolicy(ttl: Duration::fromMilliseconds(400), tags: []);
+
+    $this->driver->store($request, new Response(body: 'body', statusCode: 200), $policy);
+
+    $cacheFile = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request, [])->hash() . '.cache';
+    $data = unserialize(file_get_contents($cacheFile));
+
+    expect($data['expires_at'])->toBe($this->clock->now()->getTimestamp() + 1);
+});
+
+it('serves a page stored before the upgrade until it expires', function (): void {
+    $pageFile = $this->tmpDir . '/pages/38ce0edd84b0cbcf39915dc61b3afae4.cache';
+    mkdir(dirname($pageFile), 0755, true);
+    file_put_contents(
+        $pageFile,
+        'a:6:{s:11:"status_code";i:200;s:4:"body";s:11:"cached body";s:7:"headers";a:1:{s:12:"Content-Type";s:9:"text/html";}s:4:"tags";a:1:{i:0;s:8:"products";}s:10:"expires_at";i:1767269400;s:10:"created_at";i:1767268800;}',
+    );
+    $request = createTestRequest();
+
+    $this->clock->travel('+600 seconds');
+    $servedAtExpiry = $this->driver->lookup($request, []);
+    $this->clock->travel('+1 second');
+    $servedAfterExpiry = $this->driver->lookup($request, []);
+
+    expect($servedAtExpiry?->body())->toBe('cached body')
+        ->and($servedAfterExpiry)->toBeNull()
+        ->and(file_exists($pageFile))->toBeFalse();
+});
+
+it('writes the same bytes as before the upgrade for a page stored with a 600 second policy', function (): void {
+    $this->driver->store(
+        createTestRequest(),
+        new Response(body: 'cached body', statusCode: 200, headers: ['Content-Type' => 'text/html']),
+        new CachePolicy(ttl: Duration::fromSeconds(600), tags: ['products']),
+    );
+
+    expect(file_get_contents($this->tmpDir . '/pages/38ce0edd84b0cbcf39915dc61b3afae4.cache'))->toBe(
+        'a:6:{s:11:"status_code";i:200;s:4:"body";s:11:"cached body";s:7:"headers";a:1:{s:12:"Content-Type";s:9:"text/html";}s:4:"tags";a:1:{i:0;s:8:"products";}s:10:"expires_at";i:1767269400;s:10:"created_at";i:1767268800;}',
+    );
+});
+
+it('serves a page stored before the upgrade with no expiry for good', function (): void {
+    $pageFile = $this->tmpDir . '/pages/38ce0edd84b0cbcf39915dc61b3afae4.cache';
+    mkdir(dirname($pageFile), 0755, true);
+    file_put_contents(
+        $pageFile,
+        'a:6:{s:11:"status_code";i:200;s:4:"body";s:11:"cached body";s:7:"headers";a:1:{s:12:"Content-Type";s:9:"text/html";}s:4:"tags";a:1:{i:0;s:8:"products";}s:10:"expires_at";N;s:10:"created_at";i:1767268800;}',
+    );
+
+    $this->clock->travel('+50 years');
+
+    expect($this->driver->lookup(createTestRequest(), [])?->body())->toBe('cached body');
+});
+
+it('writes the same bytes as before the upgrade for a page stored with no expiry', function (): void {
+    $driver = createPageCacheFileDriver($this->tmpDir, defaultTtl: 0, clock: $this->clock);
+
+    $driver->store(
+        createTestRequest(),
+        new Response(body: 'cached body', statusCode: 200, headers: ['Content-Type' => 'text/html']),
+        new CachePolicy(ttl: Duration::fromSeconds(0), tags: ['products']),
+    );
+
+    expect(file_get_contents($this->tmpDir . '/pages/38ce0edd84b0cbcf39915dc61b3afae4.cache'))->toBe(
+        'a:6:{s:11:"status_code";i:200;s:4:"body";s:11:"cached body";s:7:"headers";a:1:{s:12:"Content-Type";s:9:"text/html";}s:4:"tags";a:1:{i:0;s:8:"products";}s:10:"expires_at";N;s:10:"created_at";i:1767268800;}',
+    );
+});

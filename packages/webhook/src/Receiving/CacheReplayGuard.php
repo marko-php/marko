@@ -8,8 +8,8 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
+use Time\Duration;
 
 /**
  * Replay guard backed by marko/cache. Uses the cache's atomic increment(), so only the first
@@ -32,11 +32,11 @@ readonly class CacheReplayGuard implements WebhookReplayGuardInterface
      */
     public function claim(
         string $webhookId,
-        int $ttl,
+        Duration $ttl,
     ): bool {
         return $this->cache->increment(
             self::KEY_PREFIX . hash('sha256', $webhookId),
-            Durations::ofSeconds($ttl, 'CacheReplayGuard::claim() $ttl'),
+            $ttl,
         ) === 1;
     }
 }

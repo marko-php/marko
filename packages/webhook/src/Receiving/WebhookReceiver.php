@@ -6,6 +6,8 @@ namespace Marko\Webhook\Receiving;
 
 use JsonException;
 use Marko\Config\Exceptions\ConfigException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Http\Request;
 use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Contracts\WebhookReceiverInterface;
@@ -17,6 +19,7 @@ use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
 use Marko\Webhook\WebhookSecret;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
+use Time\TimeException;
 
 class WebhookReceiver implements WebhookReceiverInterface
 {
@@ -34,7 +37,7 @@ class WebhookReceiver implements WebhookReceiverInterface
      *
      * @return array<string, mixed>
      *
-     * @throws InvalidSignatureException|InvalidWebhookSecretException|InvalidWebhookPayloadException|ConfigException
+     * @throws InvalidSignatureException|InvalidWebhookSecretException|InvalidWebhookPayloadException|ConfigException|InvalidDurationException|TimeException
      */
     public function receive(
         Request $request,
@@ -66,7 +69,7 @@ class WebhookReceiver implements WebhookReceiverInterface
         $ts = (int) $timestamp;
         $now = $this->clock->now()->getTimestamp();
 
-        if (abs($now - $ts) > $this->webhookConfig->timestampTolerance) {
+        if (abs($now - $ts) > Durations::toSeconds($this->webhookConfig->timestampTolerance)) {
             throw InvalidSignatureException::staleTimestamp($ts, $this->webhookConfig->timestampTolerance, $now);
         }
 
@@ -110,10 +113,10 @@ class WebhookReceiver implements WebhookReceiverInterface
     }
 
     /**
-     * A delivery stays claimed for twice the tolerance: its timestamp is accepted from `tolerance` seconds
-     * before to `tolerance` seconds after it was signed, so it cannot be replayed once the claim expires.
+     * A delivery stays claimed for twice the tolerance: its timestamp is accepted from one tolerance
+     * before to one tolerance after it was signed, so it cannot be replayed once the claim expires.
      *
-     * @throws InvalidSignatureException|ConfigException
+     * @throws InvalidSignatureException|ConfigException|InvalidDurationException|TimeException
      */
     private function claim(
         string $webhookId,
@@ -130,7 +133,7 @@ class WebhookReceiver implements WebhookReceiverInterface
             );
         }
 
-        if (!$this->replayGuard->claim($webhookId, $this->webhookConfig->timestampTolerance * 2)) {
+        if (!$this->replayGuard->claim($webhookId, $this->webhookConfig->timestampTolerance->multiplyBy(2))) {
             throw InvalidSignatureException::replayed($webhookId);
         }
     }

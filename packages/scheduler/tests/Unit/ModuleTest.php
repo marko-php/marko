@@ -27,6 +27,7 @@ use Marko\Scheduler\Process\ProcOpenBackgroundCommandLauncher;
 use Marko\Scheduler\Schedule;
 use Marko\Scheduler\Tests\Fixtures\RecordingCommand;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Build a container wired exactly as the Application does: the real scheduler
@@ -94,7 +95,7 @@ it('builds FileTaskMutex with the storage framework directory', function (): voi
     $container = bootSchedulerContainer($this->basePath);
 
     $mutex = $container->get(TaskMutexInterface::class);
-    $mutex->acquire('module-test-task', 60);
+    $mutex->acquire('module-test-task', Duration::fromSeconds(60));
 
     expect($mutex)->toBeInstanceOf(FileTaskMutex::class)
         ->and(is_file($this->basePath . '/storage/framework/module-test-task'))->toBeTrue();

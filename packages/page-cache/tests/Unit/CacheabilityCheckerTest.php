@@ -18,7 +18,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 // Fixture controllers for attribute testing
 class CacheableActionController
 {
-    #[Cacheable(ttl: 3600, tags: ['products'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function index(): void {}
 
     public function show(): void {}
@@ -305,7 +305,7 @@ it('returns the Cacheable attribute when the matched route declares it', functio
     $attribute = $checker->getRouteAttribute($request);
 
     expect($attribute)->toBeInstanceOf(Cacheable::class)
-        ->and($attribute->ttl)->toBe(3600)
+        ->and($attribute->ttlSeconds)->toBe(3600)
         ->and($attribute->tags)->toBe(['products']);
 });
 
@@ -452,7 +452,7 @@ it('accepts a request whose query parameters are all declared', function (): voi
         query: ['page' => '2'],
     );
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeTrue();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeTrue();
 });
 
 it('rejects a request with an undeclared query parameter', function (): void {
@@ -462,14 +462,14 @@ it('rejects a request with an undeclared query parameter', function (): void {
         query: ['page' => '2', 'evil' => '1'],
     );
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeFalse();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeFalse();
 });
 
 it('rejects a raw query pair that PHP drops from the parsed query', function (): void {
     $checker = makeChecker(makeNullMatcher());
     $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?=payload']);
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttl: 60, query: ['page'])))->toBeFalse();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeFalse();
 });
 
 // ─── non-canonical paths ──────────────────────────────────────────────────────

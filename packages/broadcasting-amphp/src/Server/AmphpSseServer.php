@@ -27,6 +27,8 @@ use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
 use Marko\Broadcasting\Amphp\Auth\AmphpSignature;
 use Marko\Broadcasting\Amphp\Exceptions\AmphpBroadcastException;
 use Marko\Broadcasting\Amphp\Log\PsrLoggerBridge;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\PubSub\SubscriberInterface;
 use Psr\Clock\ClockInterface;
@@ -34,6 +36,8 @@ use Psr\Log\LoggerInterface as PsrLogger;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Driver\StreamSelectDriver;
 use Throwable;
+use Time\Duration;
+use Time\TimeException;
 
 /**
  * The `broadcasting:serve` HTTP server: an amphp/http-server instance that holds every
@@ -60,6 +64,16 @@ class AmphpSseServer
     public const int STREAM_SELECT_LIMIT = 1000;
 
     /**
+     * How long stop() waits for in-flight writes when no timeout is given.
+     */
+    public const int DEFAULT_STOP_TIMEOUT_SECONDS = 30;
+
+    /**
+     * Floor for the HTTP driver's stream timeout, in seconds.
+     */
+    private const int MIN_STREAM_TIMEOUT_SECONDS = 60;
+
+    /**
      * Sockets accepted beyond max_connections for requests that are rejected or are health checks.
      */
     public const int SOCKET_HEADROOM = 8;
@@ -84,7 +98,7 @@ class AmphpSseServer
     /**
      * Bind and start serving. Pass port 0 to bind a random free port (see port()).
      *
-     * @throws AmphpBroadcastException
+     * @throws AmphpBroadcastException|InvalidDurationException|TimeException
      */
     public function start(
         ?string $host = null,
@@ -120,7 +134,7 @@ class AmphpSseServer
             ),
             [],
             ['GET', 'HEAD', 'OPTIONS'],
-            new DefaultHttpDriverFactory($psrLogger, streamTimeout: $this->streamTimeout()),
+            new DefaultHttpDriverFactory($psrLogger, streamTimeout: Durations::toSeconds($this->streamTimeout())),
         );
 
         try {
@@ -150,10 +164,13 @@ class AmphpSseServer
         }
 
         $this->httpServer = $httpServer;
-        $this->timers[] = EventLoop::repeat((float) $config->heartbeat, $channelHub->heartbeat(...));
+        $this->timers[] = EventLoop::repeat(
+            Durations::toFloatSeconds($config->heartbeat),
+            $channelHub->heartbeat(...),
+        );
 
-        if ($config->logInterval > 0) {
-            $this->timers[] = EventLoop::repeat((float) $config->logInterval, $this->logStats(...));
+        if ($config->logInterval > Duration::fromSeconds(0)) {
+            $this->timers[] = EventLoop::repeat(Durations::toFloatSeconds($config->logInterval), $this->logStats(...));
         }
 
         if ($maxConnections < $config->maxConnections) {
@@ -188,11 +205,17 @@ class AmphpSseServer
 
     /**
      * Stop accepting connections, send every stream a reconnect frame, close the streams and
-     * cancel all pub/sub subscriptions. Gives in-flight writes up to $timeout seconds.
+     * cancel all pub/sub subscriptions. Gives in-flight writes up to $timeout (30 seconds when null).
+     *
+     * @throws InvalidDurationException When the timeout is negative
      */
     public function stop(
-        float $timeout = 30.0,
+        ?Duration $timeout = null,
     ): void {
+        $timeoutSeconds = Durations::toFloatSeconds(
+            $timeout ?? Duration::fromSeconds(self::DEFAULT_STOP_TIMEOUT_SECONDS),
+        );
+
         foreach ($this->timers as $timer) {
             EventLoop::cancel($timer);
         }
@@ -206,7 +229,7 @@ class AmphpSseServer
         }
 
         try {
-            async($httpServer->stop(...))->await(new TimeoutCancellation($timeout));
+            async($httpServer->stop(...))->await(new TimeoutCancellation($timeoutSeconds));
         } catch (Throwable $e) {
             $this->logger->warning('Broadcasting server did not stop cleanly within the shutdown timeout', [
                 'exception' => $e,
@@ -314,9 +337,9 @@ class AmphpSseServer
     }
 
     /**
-     * Seconds a connection may stay open without sending a request.
+     * How long a connection may stay open without sending a request.
      */
-    protected function idleConnectionTimeout(): int
+    protected function idleConnectionTimeout(): Duration
     {
         return $this->amphpBroadcastingConfig->idleTimeout;
     }
@@ -324,10 +347,15 @@ class AmphpSseServer
     /**
      * HTTP driver idle timeout. It is only refreshed by body writes, so it must stay well above
      * the heartbeat or idle streams are dropped.
+     *
+     * @throws TimeException
      */
-    protected function streamTimeout(): int
+    protected function streamTimeout(): Duration
     {
-        return max(60, $this->amphpBroadcastingConfig->heartbeat * 3);
+        return max(
+            Duration::fromSeconds(self::MIN_STREAM_TIMEOUT_SECONDS),
+            $this->amphpBroadcastingConfig->heartbeat->multiplyBy(3),
+        );
     }
 
     private function logStats(): void

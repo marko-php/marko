@@ -7,17 +7,20 @@ namespace Marko\Webhook\Config;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 /** @noinspection PhpUnused */
 readonly class WebhookConfig
 {
-    public int $timeout;
+    public Duration $timeout;
 
     public int $maxRetries;
 
-    public int $retryDelay;
+    public Duration $retryDelay;
 
-    public int $timestampTolerance;
+    public Duration $timestampTolerance;
 
     public int $maxBodyBytes;
 
@@ -26,23 +29,32 @@ readonly class WebhookConfig
     public bool $replayProtection;
 
     /**
-     * @throws ConfigException|ConfigNotFoundException
+     * @throws ConfigException|ConfigNotFoundException|InvalidDurationException
      */
     public function __construct(
         ConfigRepositoryInterface $config,
     ) {
-        $this->timeout = $this->positiveTimeout($config->getInt('webhook.timeout'));
+        $this->timeout = Durations::ofSeconds(
+            $this->positiveTimeout($config->getInt('webhook.timeout')),
+            'webhook.timeout',
+        );
         $this->maxRetries = $this->nonNegative(
             'webhook.max_retries',
             $config->getInt('webhook.max_retries'),
             'Set it to how many times a failed delivery is retried, or 0 to never retry (e.g. 3).',
         );
-        $this->retryDelay = $this->nonNegative(
+        $this->retryDelay = Durations::ofSeconds(
+            $this->nonNegative(
+                'webhook.retry_delay',
+                $config->getInt('webhook.retry_delay'),
+                'Set it to the base number of seconds before the first retry; each later retry doubles it (e.g. 60). A negative delay is not a valid backoff.',
+            ),
             'webhook.retry_delay',
-            $config->getInt('webhook.retry_delay'),
-            'Set it to the base number of seconds before the first retry; each later retry doubles it (e.g. 60). A negative delay is not a valid backoff.',
         );
-        $this->timestampTolerance = $this->positiveTolerance($config->getInt('webhook.timestamp_tolerance'));
+        $this->timestampTolerance = Durations::ofSeconds(
+            $this->positiveTolerance($config->getInt('webhook.timestamp_tolerance')),
+            'webhook.timestamp_tolerance',
+        );
         $this->maxBodyBytes = $this->positiveMaxBodyBytes($config->getInt('webhook.max_body_bytes'));
         $this->maxResponseBytes = $this->positiveMaxResponseBytes($config->getInt('webhook.max_response_bytes'));
         $this->replayProtection = $config->getBool('webhook.replay_protection');

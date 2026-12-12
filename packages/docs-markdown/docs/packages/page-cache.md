@@ -33,7 +33,7 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttl: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
     public function show(int $id): Response
     {
         // This response will be cached for 1 hour
@@ -48,15 +48,24 @@ class ProductController
 
 The effective TTL of a stored page is worked out in two steps:
 
-1. A positive `#[Cacheable(ttl: ...)]` is used as-is (seconds).
-2. `#[Cacheable(ttl: 0)]` falls back to `page-cache.default_ttl` (`PAGE_CACHE_TTL`, default `3600`).
+1. A positive `#[Cacheable(ttlSeconds: ...)]` is used as-is (seconds). It stays an integer because an attribute argument cannot be a `Duration`.
+2. `#[Cacheable(ttlSeconds: 0)]` falls back to `page-cache.default_ttl` (`PAGE_CACHE_TTL`, default `3600`).
 
-When the effective TTL is `0` --- that is, `PAGE_CACHE_TTL=0` and the attribute uses `ttl: 0` --- the page **never expires**. It is served until it is removed by a tag purge (`purgeTag()`, which [marko/page-cache-entity](/docs/packages/page-cache-entity/) calls when an entity is saved or deleted), a URL purge (`purgeUrl()` / `marko page-cache:purge <url>`), or `marko page-cache:clear`. This suits content that is purged when it changes.
+When the effective TTL is `0` --- that is, `PAGE_CACHE_TTL=0` and the attribute uses `ttlSeconds: 0` --- the page **never expires**. It is served until it is removed by a tag purge (`purgeTag()`, which [marko/page-cache-entity](/docs/packages/page-cache-entity/) calls when an entity is saved or deleted), a URL purge (`purgeUrl()` / `marko page-cache:purge <url>`), or `marko page-cache:clear`. This suits content that is purged when it changes.
 
 A negative TTL is always a mistake and fails loudly with a `PageCacheException`:
 
-- A negative `#[Cacheable]` ttl throws when routes are discovered, at application boot.
+- A negative `#[Cacheable]` `ttlSeconds` throws when routes are discovered, at application boot.
 - A negative `page-cache.default_ttl` throws when the driver first reads it, on the first cache miss of a cacheable route.
+
+The config key and `PAGE_CACHE_TTL` stay whole seconds. The middleware turns the attribute's seconds into a `Duration` for `CachePolicy`, and `PageCacheConfig::defaultTtl()` returns a `Duration`.
+
+#### Upgrade note: `Time\Duration`
+
+- Rename `#[Cacheable(ttl: 3600)]` to `#[Cacheable(ttlSeconds: 3600)]`. The old name is now an unknown named parameter and throws an `Error`.
+- Custom `PageCacheInterface` drivers read `CachePolicy::$ttl` as a `Duration`, not an `int`. Use `Marko\Core\Time\Durations::toSeconds()` to get whole seconds (a sub-second value rounds up; a negative one throws `InvalidDurationException`). `Duration::fromSeconds(0)` still means "use the default".
+- Code that calls `PageCacheConfig::defaultTtl()` receives a `Duration`.
+- Config, env variables and the stored page format are unchanged. Pages written before the upgrade are still served until they expire.
 
 ### Cookies Are Never Cached
 
@@ -90,7 +99,7 @@ List each parameter that changes the page:
 
 ```php
 #[Get('/blog')]
-#[Cacheable(ttl: 600, tags: ['posts'], query: ['page', 'sort'])]
+#[Cacheable(ttlSeconds: 600, tags: ['posts'], query: ['page', 'sort'])]
 public function index(): Response
 {
     // /blog?page=2&sort=new and /blog?page=3 are cached separately;
@@ -162,7 +171,7 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttl: 3600, tags: ['products'], provider: ProductTagProvider::class)]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'], provider: ProductTagProvider::class)]
     public function show(int $id): Response
     {
         return Response::ok($this->productRepository->find($id));
@@ -226,7 +235,7 @@ return [
 |---|---|---|---|
 | `driver` | `PAGE_CACHE_DRIVER` | `file` | Driver name |
 | `path` | `PAGE_CACHE_PATH` | `storage/page-cache` | Root storage directory |
-| `default_ttl` | `PAGE_CACHE_TTL` | `3600` | TTL in seconds used when `#[Cacheable]` has `ttl: 0`. `0` means pages never expire and are only removed by a purge or `page-cache:clear`. Negative values throw a `PageCacheException`. A `PAGE_CACHE_TTL` that is not a non-negative integer (`abc`, `1h`, `1.5`, `-1`) fails config load with a `ConfigException` rather than silently becoming `0`. |
+| `default_ttl` | `PAGE_CACHE_TTL` | `3600` | TTL in seconds used when `#[Cacheable]` has `ttlSeconds: 0`. `0` means pages never expire and are only removed by a purge or `page-cache:clear`. Negative values throw a `PageCacheException`. A `PAGE_CACHE_TTL` that is not a non-negative integer (`abc`, `1h`, `1.5`, `-1`) fails config load with a `ConfigException` rather than silently becoming `0`. |
 | `max_variants_per_path` | --- | `1000` | Maximum cached entries per URL path (all query variants, hosts, schemes and methods). Further variants of a path at the limit are served uncached. `0` disables the limit; negative values throw a `PageCacheException`. See [Query Parameters Must Be Listed](#query-parameters-must-be-listed). |
 | `cacheable_status_codes` | --- | `[200, 301]` | Response status codes eligible for caching |
 | `cacheable_methods` | --- | `['GET', 'HEAD']` | Request methods eligible for caching |
@@ -297,7 +306,7 @@ use Marko\PageCache\Attributes\Cacheable;
 readonly class Cacheable
 {
     public function __construct(
-        public int $ttl,
+        public int $ttlSeconds,
         public array $tags = [],
         public ?string $provider = null,
         public array $query = [],
@@ -305,7 +314,7 @@ readonly class Cacheable
 }
 ```
 
-`ttl` is in seconds; `0` falls back to `page-cache.default_ttl` and a negative value throws `PageCacheException` (see [Cache Lifetime (TTL)](#cache-lifetime-ttl)). The optional `provider` parameter accepts a class name implementing `CacheTagProviderInterface`. When set, the provider is resolved via the DI container at request time and its returned tags are appended to the static `tags` array (deduplicated). `query` lists the query parameter names that form part of the cache key; a request with any other parameter bypasses the cache (see [Query Parameters Must Be Listed](#query-parameters-must-be-listed)).
+`ttlSeconds` is in seconds; `0` falls back to `page-cache.default_ttl` and a negative value throws `PageCacheException` (see [Cache Lifetime (TTL)](#cache-lifetime-ttl)). The optional `provider` parameter accepts a class name implementing `CacheTagProviderInterface`. When set, the provider is resolved via the DI container at request time and its returned tags are appended to the static `tags` array (deduplicated). `query` lists the query parameter names that form part of the cache key; a request with any other parameter bypasses the cache (see [Query Parameters Must Be Listed](#query-parameters-must-be-listed)).
 
 ### CacheTagProviderInterface
 
@@ -367,9 +376,10 @@ public function hash(): string;
 
 ```php
 use Marko\PageCache\CachePolicy;
+use Time\Duration;
 
 public function __construct(
-    public int $ttl,
+    public Duration $ttl,
     public array $tags,
     public array $queryParams = [],
 ) {}
@@ -379,10 +389,11 @@ public function __construct(
 
 ```php
 use Marko\PageCache\Config\PageCacheConfig;
+use Time\Duration;
 
 public function driver(): string;
 public function path(): string;
-public function defaultTtl(): int;
+public function defaultTtl(): Duration;
 public function cacheableStatusCodes(): array;
 public function cacheableMethods(): array;
 public function bypassCookies(): array;
@@ -399,7 +410,7 @@ public function authMiddlewarePatterns(): array;
 |---|---|
 | `PageCacheException` | Base exception for all page-cache errors |
 | `NoDriverException` | Thrown when no driver is bound to `PageCacheInterface` |
-| `PageCacheException::negativeTtl()` | Thrown when a `#[Cacheable]` attribute declares a negative `ttl` (at route discovery) |
+| `PageCacheException::negativeTtl()` | Thrown when a `#[Cacheable]` attribute declares a negative `ttlSeconds` (at route discovery) |
 | `PageCacheException::invalidQueryParam()` | Thrown when a `#[Cacheable]` `query` entry is not a non-empty string (at route discovery) |
 | `PageCacheException::negativeMaxVariantsPerPath()` | Thrown when `page-cache.max_variants_per_path` is negative |
 | `PageCacheException::negativeDefaultTtl()` | Thrown when `page-cache.default_ttl` (`PAGE_CACHE_TTL`) is negative |

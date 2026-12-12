@@ -6,13 +6,14 @@ namespace Marko\Scheduler\Tests\Fixtures;
 
 use Marko\Scheduler\Process\BackgroundCommandLauncherInterface;
 use Throwable;
+use Time\Duration;
 
 /**
  * Records every launch instead of starting a process. Throws $failWith for the commands named in $failFor.
  */
 class RecordingBackgroundCommandLauncher implements BackgroundCommandLauncherInterface
 {
-    /** @var list<array{command: string, arguments: list<string>, mutexName: ?string, mutexExpiresAfterSeconds: ?int}> */
+    /** @var list<array{command: string, arguments: list<string>, mutexName: ?string, mutexExpiresAfter: ?Duration}> */
     public array $launches = [];
 
     /**
@@ -30,7 +31,7 @@ class RecordingBackgroundCommandLauncher implements BackgroundCommandLauncherInt
         string $command,
         array $arguments,
         ?string $mutexName,
-        ?int $mutexExpiresAfterSeconds,
+        ?Duration $mutexExpiresAfter,
     ): void {
         if (
             $this->failWith !== null
@@ -43,7 +44,7 @@ class RecordingBackgroundCommandLauncher implements BackgroundCommandLauncherInt
             'command' => $command,
             'arguments' => $arguments,
             'mutexName' => $mutexName,
-            'mutexExpiresAfterSeconds' => $mutexExpiresAfterSeconds,
+            'mutexExpiresAfter' => $mutexExpiresAfter,
         ];
     }
 }

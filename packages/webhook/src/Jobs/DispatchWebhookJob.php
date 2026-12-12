@@ -7,6 +7,8 @@ namespace Marko\Webhook\Jobs;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Http\Exceptions\ResponseTooLargeException;
@@ -25,7 +27,6 @@ use Random\RandomException;
 use RuntimeException;
 use Throwable;
 use Time\Duration;
-use Time\TimeException;
 
 /**
  * Sends one webhook delivery from the queue. The job carries a SealedWebhookPayload, so the signing
@@ -34,6 +35,23 @@ use Time\TimeException;
  */
 class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
 {
+    /**
+     * The longest the doubling may reach, 24 hours: an endpoint that stays down is retried about once a day
+     * instead of waiting months or years. It applies to the doubling, not to a longer base the app chose.
+     */
+    private const int MAX_DOUBLED_DELAY_SECONDS = 86_400;
+
+    /**
+     * The longest delay of any kind, 2^24 * 10 seconds. It only guards a base above 24 hours, because RabbitMQ
+     * refuses a message expiration above 10 years.
+     */
+    private const int MAX_RETRY_DELAY_SECONDS = 167_772_160;
+
+    /**
+     * 2^17 is the first power of two above 24 hours, so a larger shift changes nothing and could overflow.
+     */
+    private const int MAX_BACKOFF_EXPONENT = 17;
+
     private ?ContainerInterface $container = null;
 
     public function __construct(
@@ -59,7 +77,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
     }
 
     /**
-     * @throws RuntimeException|ContainerExceptionInterface|NotFoundExceptionInterface|DecryptionException|InvalidWebhookPayloadException|RandomException|TimeException
+     * @throws RuntimeException|ContainerExceptionInterface|NotFoundExceptionInterface|DecryptionException|InvalidWebhookPayloadException|RandomException|InvalidDurationException
      */
     public function handle(): void
     {
@@ -114,7 +132,7 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
      * Re-queue the next attempt with exponential backoff, unless retries are exhausted or not configured.
      * The retry carries the same sealed payload, so it keeps the delivery ID (X-Webhook-Id).
      *
-     * @throws ContainerExceptionInterface|NotFoundExceptionInterface|TimeException
+     * @throws ContainerExceptionInterface|NotFoundExceptionInterface|InvalidDurationException
      */
     private function scheduleRetry(
         ContainerInterface $container,
@@ -136,8 +154,27 @@ class DispatchWebhookJob extends Job implements ContainerAwareJobInterface
         /** @var QueueInterface $queue */
         $queue = $container->get(QueueInterface::class);
         $queue->later(
-            Duration::fromSeconds($retryDelay * (2 ** $this->attemptNumber)),
+            $this->retryDelayFor($retryDelay),
             new self($this->payload, $this->attemptNumber + 1),
         );
+    }
+
+    /**
+     * The base delay doubled once per attempt, never above 24 hours. A base above 24 hours is used unchanged.
+     *
+     * @throws InvalidDurationException
+     */
+    private function retryDelayFor(
+        int $retryDelay,
+    ): Duration {
+        $baseSeconds = Durations::ofSeconds($retryDelay, 'webhook.retry_delay')->seconds;
+
+        if ($baseSeconds > self::MAX_DOUBLED_DELAY_SECONDS) {
+            return Duration::fromSeconds(min($baseSeconds, self::MAX_RETRY_DELAY_SECONDS));
+        }
+
+        $growth = 1 << min($this->attemptNumber, self::MAX_BACKOFF_EXPONENT);
+
+        return Duration::fromSeconds(min($baseSeconds * $growth, self::MAX_DOUBLED_DELAY_SECONDS));
     }
 }

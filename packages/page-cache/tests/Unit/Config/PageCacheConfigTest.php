@@ -6,6 +6,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\PageCache\Config\PageCacheConfig;
 use Marko\PageCache\Exceptions\PageCacheException;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 it('returns the configured driver name', function (): void {
     $config = new PageCacheConfig(new FakeConfigRepository([
@@ -23,20 +24,20 @@ it('returns the configured storage path', function (): void {
     expect($config->path())->toBe('/tmp/page-cache');
 });
 
-it('returns the configured default ttl as int', function (): void {
+it('returns page-cache.default_ttl seconds as a Duration', function (): void {
     $config = new PageCacheConfig(new FakeConfigRepository([
         'page-cache.default_ttl' => 7200,
     ]));
 
-    expect($config->defaultTtl())->toBe(7200);
+    expect($config->defaultTtl())->toEqual(Duration::fromSeconds(7200));
 });
 
-it('returns a default ttl of zero', function (): void {
+it('returns a zero Duration for a default ttl of 0', function (): void {
     $config = new PageCacheConfig(new FakeConfigRepository([
         'page-cache.default_ttl' => 0,
     ]));
 
-    expect($config->defaultTtl())->toBe(0);
+    expect($config->defaultTtl())->toEqual(Duration::fromSeconds(0));
 });
 
 it('throws a PageCacheException when the default ttl is negative', function (): void {

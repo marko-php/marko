@@ -13,6 +13,7 @@ use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
 use Marko\Webhook\WebhookSecret;
+use Time\Duration;
 
 function makeSecretTestReceiver(
     FakeClock $clock,
@@ -42,7 +43,7 @@ describe('webhook secret strength', function (): void {
         $timestamp = (string) $clock->now()->getTimestamp();
         $forged = 'sha256=' . hash_hmac('sha256', "delivery-1.$timestamp.$body", '');
 
-        expect(fn () => $verifier->verify($body, $timestamp, $forged, '', 300, 'delivery-1'))
+        expect(fn () => $verifier->verify($body, $timestamp, $forged, '', Duration::fromSeconds(300), 'delivery-1'))
             ->toThrow(InvalidWebhookSecretException::class, 'Webhook secret is empty');
     });
 
@@ -80,7 +81,16 @@ describe('webhook secret strength', function (): void {
         $secret = str_repeat('a', WebhookSecret::MIN_LENGTH - 1);
         $signature = 'sha256=' . hash_hmac('sha256', "delivery-1.$timestamp.$body", $secret);
 
-        expect(fn () => $verifier->verify($body, $timestamp, $signature, $secret, 300, 'delivery-1'))
+        expect(
+            fn () => $verifier->verify(
+                $body,
+                $timestamp,
+                $signature,
+                $secret,
+                Duration::fromSeconds(300),
+                'delivery-1',
+            ),
+        )
             ->toThrow(InvalidWebhookSecretException::class, 'at least 16 bytes');
     });
 
@@ -100,7 +110,16 @@ describe('webhook secret strength', function (): void {
 
         $signature = WebhookSignature::sign($body, $secret, $timestamp, 'delivery-1');
 
-        expect($verifier->verify($body, (string) $timestamp, $signature, $secret, 300, 'delivery-1'))->toBeTrue();
+        expect(
+            $verifier->verify(
+                $body,
+                (string) $timestamp,
+                $signature,
+                $secret,
+                Duration::fromSeconds(300),
+                'delivery-1',
+            ),
+        )->toBeTrue();
     });
 
     it('accepts a secret longer than the minimum length when receiving', function (): void {

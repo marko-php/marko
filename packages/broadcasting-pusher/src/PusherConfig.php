@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace Marko\Broadcasting\Pusher;
 
 use SensitiveParameter;
+use Time\Duration;
 
 /**
  * Pusher driver settings, built from config/broadcasting-pusher.php by the module.php binding.
  */
 readonly class PusherConfig
 {
+    private const int DEFAULT_TIMEOUT_SECONDS = 5;
+
+    public Duration $timeout;
+
     public function __construct(
         public string $appId,
         public string $key,
@@ -19,8 +24,10 @@ readonly class PusherConfig
         public string $host = '',
         public int $port = 443,
         public string $scheme = 'https',
-        public int $timeout = 5,
-    ) {}
+        ?Duration $timeout = null,
+    ) {
+        $this->timeout = $timeout ?? Duration::fromSeconds(self::DEFAULT_TIMEOUT_SECONDS);
+    }
 
     public function apiHost(): string
     {

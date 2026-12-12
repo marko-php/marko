@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\Process\BackgroundCommandLauncherInterface;
 use Marko\Scheduler\Process\ProcOpenBackgroundCommandLauncher;
+use Time\Duration;
 
 /**
  * Poll until the file exists, for at most $seconds.
@@ -73,9 +74,9 @@ it('starts the command in the background and returns without waiting for it', fu
 });
 
 it(
-    'runs the command through schedule:run-background with the mutex name and expiry when one is given',
+    'writes the mutex expiry on the background command line in whole seconds',
     function (): void {
-        $this->launcher->launch('app:prune', ['--days=30'], 'schedule-abc123', 5400);
+        $this->launcher->launch('app:prune', ['--days=30'], 'schedule-abc123', Duration::fromMinutes(90));
 
         expect(waitForLauncherFile($this->record))->toBeTrue();
 
@@ -89,6 +90,20 @@ it(
         ]);
     },
 );
+
+it('still names the mutex when no expiry is given so the child refuses to run', function (): void {
+    $this->launcher->launch('app:prune', [], 'schedule-abc123', null);
+
+    expect(waitForLauncherFile($this->record))->toBeTrue();
+
+    expect(json_decode(file_get_contents($this->record), true)['argv'])->toBe([
+        'schedule:run-background',
+        '--schedule-mutex=schedule-abc123',
+        '--schedule-mutex-expires=',
+        '--',
+        'app:prune',
+    ]);
+});
 
 it('throws when the marko binary does not exist', function (): void {
     $launcher = new ProcOpenBackgroundCommandLauncher(

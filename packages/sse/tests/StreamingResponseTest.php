@@ -6,6 +6,7 @@ use Marko\Routing\Http\Response;
 use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
+use Time\Duration;
 
 describe('StreamingResponse', function (): void {
     it('extends Response', function (): void {
@@ -122,9 +123,10 @@ describe('StreamingResponse', function (): void {
             use Marko\Sse\SseEvent;
             use Marko\Sse\SseStream;
             use Marko\Sse\StreamingResponse;
+            use Time\Duration;
 
             \$response = new StreamingResponse(
-                stream: new SseStream(dataProvider: fn (): array => [new SseEvent(data: 'payload')], timeout: 0),
+                stream: new SseStream(dataProvider: fn (): array => [new SseEvent(data: 'payload')], timeout: Duration::fromSeconds(0)),
             );
 
             \$response->withHeader('X-Custom-Header', 'custom-value')->send();
@@ -173,7 +175,7 @@ describe('StreamingResponse', function (): void {
 
                     return [new SseEvent(data: 'payload')];
                 },
-                timeout: 0,
+                timeout: Duration::fromSeconds(0),
             ),
         );
 

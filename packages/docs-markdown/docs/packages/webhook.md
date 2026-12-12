@@ -40,6 +40,8 @@ The `timestamp_tolerance` limits how long a captured request can be replayed. Re
 
 `max_response_bytes` caps the response read from a receiver when sending. `WebhookDispatcher` passes it to the HTTP client together with content decoding turned off, so a receiver that answers with a huge or gzip-bomb body can't exhaust the memory of a queue worker. A response over the limit throws `ResponseTooLargeException`, which is recorded as a failed attempt and not retried.
 
+The config keys stay whole seconds. `WebhookConfig` turns `timeout`, `retry_delay` and `timestamp_tolerance` into `Time\Duration` properties (see [WebhookConfig](#webhookconfig)).
+
 `WebhookConfig` also validates the other numeric keys: a negative `max_retries`, a negative `retry_delay`, or a `timestamp_tolerance`, `max_body_bytes` or `max_response_bytes` of `0` or less throws a `ConfigException` naming the key.
 
 `allow_http` is read by the [webhook URL policy](#outgoing-url-policy). Leave it `false` in production so payloads and signatures are never sent in clear text; set it to `true` only for local development against a plain-HTTP receiver.
@@ -182,7 +184,7 @@ The job decides what to do from the outcome of each attempt:
 | URL rejected by the [URL policy](#outgoing-url-policy) (nothing is sent) | Failure: the `UnsafeWebhookUrlException` message | No. The URL would be rejected again |
 | `data` cannot be encoded as JSON (nothing is sent) | Failure: the `InvalidWebhookPayloadException` message | No. The data would fail again |
 
-Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. When `max_retries` or `retry_delay` is missing from config, the attempt is still recorded but not retried. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
+Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. The doubled delay is capped at 24 hours (86400 seconds), so an endpoint that stays down is retried about once a day. A `retry_delay` above 24 hours is used as it is, without doubling. A negative `retry_delay` gives an error naming `webhook.retry_delay`. Webhook jobs queued before an upgrade still run, because the job keeps its integer attempt number and reads `retry_delay` from config when it fails. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. When `max_retries` or `retry_delay` is missing from config, the attempt is still recorded but not retried. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
 
 ### Receiving Webhooks
 
@@ -285,6 +287,8 @@ return [
 The receiver then records every accepted `X-Webhook-Id` through `WebhookReplayGuardInterface`. The default `CacheReplayGuard` uses [marko/cache](/docs/packages/cache/)'s atomic `increment()`, so two concurrent requests with the same ID cannot both be accepted, and keeps each ID for twice `timestamp_tolerance` (the whole window in which its timestamp is accepted). Use a cache driver shared by every web server, such as `marko/cache-redis`; a per-process or per-server cache only catches replays that reach the same process or server. Only requests that pass every other check are recorded, so a forged request cannot block a real delivery ID.
 
 `marko/cache` is optional: with `replay_protection` on and no `marko/cache` installed, resolving the receiver throws a `ConfigException` that says so. `replay_protection` applies to every receiver the container builds, including one resolved through `WebhookReceiverInterface`. To store seen IDs elsewhere, bind your own `WebhookReplayGuardInterface`. A sender that retries a delivery you already accepted gets a `401` for the retry, which Marko senders record as a final rejection.
+
+Upgrade note: `WebhookReplayGuardInterface::claim()` takes a `Time\Duration`, so change `int $ttl` to `Duration $ttl` in your own guards. `WebhookVerifier::verify()` takes its tolerance as a `Duration`; an `int` fails with a `TypeError`. `WebhookConfig::$timeout`, `$retryDelay` and `$timestampTolerance` are `Duration` values too.
 
 ### Delivery Tracking
 
@@ -478,15 +482,17 @@ public function receive(
 
 ```php
 use Marko\Webhook\Receiving\WebhookVerifier;
+use Time\Duration;
 
 // Checks the signature over "{webhookId}.{timestamp}.{body}" and the timestamp freshness
 // @throws InvalidWebhookSecretException when $secret is shorter than WebhookSecret::MIN_LENGTH
+// @throws InvalidDurationException when $tolerance is negative
 public function verify(
     string $body,
     string $timestamp,
     string $signature,
     string $secret,
-    int $tolerance,
+    Duration $tolerance,
     string $webhookId,
 ): bool;
 ```
@@ -535,15 +541,16 @@ public function __construct(
 ```php
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Webhook\Receiving\CacheReplayGuard;
+use Time\Duration;
 
 public function __construct(
     CacheInterface $cache,
 );
 
-// True the first time $webhookId is claimed within $ttl seconds; uses CacheInterface::increment()
+// True the first time $webhookId is claimed within $ttl; uses CacheInterface::increment()
 public function claim(
     string $webhookId,
-    int $ttl,
+    Duration $ttl,
 ): bool;
 ```
 
@@ -604,11 +611,12 @@ public function recordFailure(
 
 ```php
 use Marko\Webhook\Config\WebhookConfig;
+use Time\Duration;
 
-public int $timeout;             // from webhook.timeout; ConfigException when not positive
-public int $maxRetries;          // from webhook.max_retries; ConfigException when negative
-public int $retryDelay;          // from webhook.retry_delay; ConfigException when negative
-public int $timestampTolerance;  // from webhook.timestamp_tolerance; ConfigException when 0 or less
+public Duration $timeout;             // from webhook.timeout (whole seconds); ConfigException when not positive
+public int $maxRetries;               // from webhook.max_retries; ConfigException when negative
+public Duration $retryDelay;          // from webhook.retry_delay (whole seconds); ConfigException when negative
+public Duration $timestampTolerance;  // from webhook.timestamp_tolerance (whole seconds); ConfigException when 0 or less
 public int $maxBodyBytes;        // from webhook.max_body_bytes; ConfigException when 0 or less
 public bool $replayProtection;   // from webhook.replay_protection
 ```
@@ -625,7 +633,7 @@ InvalidSignatureException::missingTimestamp();
 InvalidSignatureException::missingWebhookId();
 
 // Thrown when the timestamp is outside the tolerance window
-InvalidSignatureException::staleTimestamp(int $timestamp, int $tolerance, int $now);
+InvalidSignatureException::staleTimestamp(int $timestamp, Duration $tolerance, int $now);
 
 // Thrown when the HMAC signature does not match
 InvalidSignatureException::forRequest();
@@ -716,12 +724,13 @@ interface WebhookReceiverInterface {
 
 ```php
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
+use Time\Duration;
 
 interface WebhookReplayGuardInterface {
-    // Atomically record $webhookId for $ttl seconds; false when it was already recorded
+    // Atomically record $webhookId for $ttl; false when it was already recorded
     public function claim(
         string $webhookId,
-        int $ttl,
+        Duration $ttl,
     ): bool;
 }
 ```

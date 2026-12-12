@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Broadcasting\Amphp\Server;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Bounded, per-process history of received events for Last-Event-ID replay.
@@ -36,6 +39,8 @@ class ReplayBuffer
      */
     private array $evictedUpTo = [];
 
+    private readonly float $ttlSeconds;
+
     /**
      * @var array<string, int>
      */
@@ -43,13 +48,16 @@ class ReplayBuffer
 
     /**
      * @param int $size Events kept per channel (0 disables replay)
-     * @param int $ttl Seconds an event stays replayable
+     * @param Duration $ttl How long an event stays replayable
+     * @throws InvalidDurationException When the ttl is negative
      */
     public function __construct(
         private readonly int $size,
-        private readonly int $ttl,
+        Duration $ttl,
         private readonly ClockInterface $clock,
-    ) {}
+    ) {
+        $this->ttlSeconds = Durations::toFloatSeconds($ttl);
+    }
 
     /**
      * Mark a channel as subscribed from now on: later events are complete for it.
@@ -176,7 +184,7 @@ class ReplayBuffer
 
     private function evictExpired(): void
     {
-        $cutoff = $this->now() - $this->ttl;
+        $cutoff = $this->now() - $this->ttlSeconds;
 
         foreach ($this->events as $channel => $events) {
             while (

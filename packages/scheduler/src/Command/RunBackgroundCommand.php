@@ -10,9 +10,12 @@ use Marko\Core\Command\CommandRunner;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Exceptions\CommandException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\ScheduledCommand;
+use Time\Duration;
 
 /**
  * Internal: the child process of a runInBackground() task that uses withoutOverlapping().
@@ -46,7 +49,7 @@ readonly class RunBackgroundCommand implements CommandInterface
 
     /**
      * @return int The command's exit code, or 0 when it was skipped
-     * @throws SchedulerException|CommandException
+     * @throws SchedulerException|CommandException|InvalidDurationException
      */
     public function execute(
         Input $input,
@@ -61,7 +64,7 @@ readonly class RunBackgroundCommand implements CommandInterface
             throw SchedulerException::backgroundMutexOptionMissing(self::NAME, self::MUTEX_OPTION);
         }
 
-        $expiresAfterSeconds = $this->expiresAfterSeconds($input);
+        $expiresAfter = $this->expiresAfter($input);
         $arguments = $input->getArguments();
 
         if ($arguments === []) {
@@ -70,7 +73,7 @@ readonly class RunBackgroundCommand implements CommandInterface
 
         $command = new ScheduledCommand(array_shift($arguments), $arguments);
 
-        if (!$this->taskMutex->acquire($mutexName, $expiresAfterSeconds)) {
+        if (!$this->taskMutex->acquire($mutexName, $expiresAfter)) {
             $output->writeLine('Skipped (still running): ' . $command->description());
 
             return 0;
@@ -84,11 +87,11 @@ readonly class RunBackgroundCommand implements CommandInterface
     }
 
     /**
-     * @throws SchedulerException When the expiry option is missing or not a whole number of seconds of at least 1
+     * @throws SchedulerException|InvalidDurationException When the expiry option is missing or not a whole number of seconds of at least 1
      */
-    private function expiresAfterSeconds(
+    private function expiresAfter(
         Input $input,
-    ): int {
+    ): Duration {
         $value = $input->getOption(self::EXPIRY_OPTION) ?? '';
 
         if (
@@ -98,6 +101,6 @@ readonly class RunBackgroundCommand implements CommandInterface
             throw SchedulerException::invalidMutexExpiry(self::NAME, self::EXPIRY_OPTION, $value);
         }
 
-        return (int) $value;
+        return Durations::ofSeconds((int) $value, '--' . self::EXPIRY_OPTION);
     }
 }

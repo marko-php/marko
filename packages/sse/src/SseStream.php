@@ -9,24 +9,50 @@ use Generator;
 use IteratorAggregate;
 use JsonException;
 use Marko\Clock\SystemClock;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\PubSub\Subscription;
 use Marko\Sse\Exceptions\SseException;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 readonly class SseStream implements IteratorAggregate
 {
+    private const int DEFAULT_HEARTBEAT_SECONDS = 15;
+
+    private const int DEFAULT_TIMEOUT_SECONDS = 300;
+
+    private const int DEFAULT_POLL_SECONDS = 1;
+
+    private Duration $timeout;
+
+    private int $heartbeatSeconds;
+
+    private int $pollSeconds;
+
+    private int $timeoutSeconds;
+
     /**
      * @param ClockInterface $clock Measures the heartbeat interval and timeout; pass a FakeClock in tests
-     * @throws SseException
+     * @throws SseException|InvalidDurationException
      */
     public function __construct(
         private ?Closure $dataProvider = null,
         private ?Subscription $subscription = null,
-        private int $heartbeatInterval = 15,
-        private int $timeout = 300,
-        private int $pollInterval = 1,
+        ?Duration $heartbeatInterval = null,
+        ?Duration $timeout = null,
+        ?Duration $pollInterval = null,
         private ClockInterface $clock = new SystemClock(),
     ) {
+        $this->heartbeatSeconds = Durations::toSeconds(
+            $heartbeatInterval ?? Duration::fromSeconds(self::DEFAULT_HEARTBEAT_SECONDS),
+        );
+        $this->pollSeconds = Durations::toSeconds(
+            $pollInterval ?? Duration::fromSeconds(self::DEFAULT_POLL_SECONDS),
+        );
+        $this->timeout = $timeout ?? Duration::fromSeconds(self::DEFAULT_TIMEOUT_SECONDS);
+        $this->timeoutSeconds = Durations::toSeconds($this->timeout);
+
         if (
             $this->dataProvider !== null
             && $this->subscription !== null
@@ -43,9 +69,9 @@ readonly class SseStream implements IteratorAggregate
     }
 
     /**
-     * Maximum stream duration in seconds.
+     * Maximum stream duration.
      */
-    public function timeout(): int
+    public function timeout(): Duration
     {
         return $this->timeout;
     }
@@ -82,7 +108,7 @@ readonly class SseStream implements IteratorAggregate
         $iterator->rewind();
 
         while ($iterator->valid()) {
-            if ($this->now() - $startTime >= $this->timeout) {
+            if ($this->now() - $startTime >= $this->timeoutSeconds) {
                 return;
             }
 
@@ -96,12 +122,12 @@ readonly class SseStream implements IteratorAggregate
                 yield $event->format();
                 $lastActivity = $this->now();
             } else {
-                if ($this->now() - $lastActivity >= $this->heartbeatInterval) {
+                if ($this->now() - $lastActivity >= $this->heartbeatSeconds) {
                     yield ": keepalive\n\n";
                     $lastActivity = $this->now();
                 }
 
-                sleep($this->pollInterval);
+                sleep($this->pollSeconds);
             }
 
             $iterator->next();
@@ -129,17 +155,17 @@ readonly class SseStream implements IteratorAggregate
 
             if (
                 !$hasEvents
-                && ($this->now() - $lastHeartbeat) >= $this->heartbeatInterval
+                && ($this->now() - $lastHeartbeat) >= $this->heartbeatSeconds
             ) {
                 yield ": keepalive\n\n";
                 $lastHeartbeat = $this->now();
             }
 
-            if ($this->now() - $startTime >= $this->timeout) {
+            if ($this->now() - $startTime >= $this->timeoutSeconds) {
                 return;
             }
 
-            sleep($this->pollInterval);
+            sleep($this->pollSeconds);
         } while (true);
     }
 

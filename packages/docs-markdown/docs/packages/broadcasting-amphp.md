@@ -329,7 +329,27 @@ $signature->verify($token); // null: expired
 
 ### AmphpBroadcastingConfig
 
-A readonly value object built from `config/broadcasting-amphp.php` by the module binding.
+A readonly value object built from `config/broadcasting-amphp.php` by the module binding. The config file keeps whole seconds, but the object takes and exposes `Time\Duration` values for `heartbeat`, `replayTtl`, `tokenTtl`, `logInterval` and `idleTimeout`. Each is nullable in the constructor, and `null` means the default (15, 300, 3600, 60 and 10 seconds).
+
+```php
+use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
+use Time\Duration;
+
+$config = new AmphpBroadcastingConfig(
+    appKey: 'secret',
+    tokenTtl: Duration::fromMinutes(30),
+);
+```
+
+### AmphpSseServer
+
+```php
+public function stop(?Duration $timeout = null): void;
+```
+
+`stop()` takes a `Duration`. With `null` it waits up to 30 seconds. A negative `Duration` throws `InvalidDurationException`. Subclasses that override the protected hooks `idleConnectionTimeout()` and `streamTimeout()` now return a `Duration` instead of an `int`.
+
+Upgrade note: `new AmphpBroadcastingConfig(tokenTtl: 600)` and `$server->stop(10)` now fail with a `TypeError`. Pass `Duration::fromSeconds(600)` and `Duration::fromSeconds(10)`, and read `$config->heartbeat` and the other time fields as a `Duration`. `config/broadcasting-amphp.php` and the environment variables are unchanged. Subscriber tokens issued before the upgrade stay valid, and their expiry claim is still a whole-second Unix timestamp.
 
 ### Exceptions
 
