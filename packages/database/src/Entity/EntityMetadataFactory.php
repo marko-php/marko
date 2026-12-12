@@ -23,6 +23,7 @@ use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\MissingPrimaryKeyException;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use ReflectionClass;
+use ReflectionEnum;
 use ReflectionException;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -116,7 +117,7 @@ class EntityMetadataFactory
 
             if ($type instanceof ReflectionNamedType) {
                 $phpType = $type->getName();
-                $dbType = $columnAttr->type ?? $this->inferDatabaseType($phpType);
+                $dbType = $columnAttr->type;
                 $nullable = $type->allowsNull();
             } elseif ($type instanceof ReflectionUnionType) {
                 // A union type (e.g. a polymorphic foreign key declared as `int|string`)
@@ -157,6 +158,8 @@ class EntityMetadataFactory
                 $dbType = 'text';
             }
 
+            $dbType ??= $this->inferDatabaseType($entityClass, $propertyName, $phpType, $castClass !== null);
+
             if (
                 $castClass === null
                 && $columnAttr->type === 'json'
@@ -166,15 +169,14 @@ class EntityMetadataFactory
             }
 
             if (
-                $columnAttr->type === 'json'
-                && $columnAttr->nullable !== null
+                $columnAttr->nullable !== null
                 && $columnAttr->nullable !== $nullable
             ) {
-                throw EntityException::jsonColumnNullableMismatch(
+                throw EntityException::columnNullableMismatch(
                     $entityClass,
                     $propertyName,
                     $columnAttr->nullable,
-                    $nullable,
+                    (string) $type,
                 );
             }
 
@@ -837,11 +839,36 @@ class EntityMetadataFactory
     }
 
     /**
-     * Infer the database type from a PHP type.
+     * Infer the database type from a PHP type, in this order: the scalar and array
+     * map, varchar for any other type a cast converts, datetime for DateTimeImmutable,
+     * and integer or varchar for a backed enum, by its backing type.
+     *
+     * @param class-string $entityClass
+     *
+     * @throws EntityException
      */
     private function inferDatabaseType(
+        string $entityClass,
+        string $propertyName,
         string $phpType,
+        bool $hasCast,
     ): string {
-        return self::TYPE_MAP[$phpType] ?? 'varchar';
+        if (isset(self::TYPE_MAP[$phpType])) {
+            return self::TYPE_MAP[$phpType];
+        }
+
+        if ($hasCast) {
+            return 'varchar';
+        }
+
+        if ($phpType === DateTimeImmutable::class) {
+            return 'datetime';
+        }
+
+        if (is_subclass_of($phpType, BackedEnum::class)) {
+            return new ReflectionEnum($phpType)->getBackingType()?->getName() === 'int' ? 'integer' : 'varchar';
+        }
+
+        throw EntityException::columnTypeNotInferable($entityClass, $propertyName, $phpType);
     }
 }

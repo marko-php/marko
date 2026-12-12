@@ -181,8 +181,8 @@ PostgreSQL has excellent support for advanced data types. Marko leverages these 
 | PHP Type | PostgreSQL Type |
 |---|---|
 | `array` | JSONB |
-| `DateTimeImmutable` with `type: 'timestamp'` or `type: 'datetime'` | TIMESTAMP (without time zone; without a declared type, VARCHAR) |
-| `BackedEnum` | VARCHAR (enum values as strings) |
+| `DateTimeImmutable` | TIMESTAMP (without time zone), with or without a declared `type` |
+| `BackedEnum` | INTEGER for an int-backed enum, VARCHAR for a string-backed one |
 
 ### JSONB Columns
 

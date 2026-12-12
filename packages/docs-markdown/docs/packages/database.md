@@ -121,11 +121,15 @@ Marko infers database types from PHP types:
 | `bool` | BOOLEAN |
 | `float` | DECIMAL(10,2) --- use `type: 'float'` or `type: 'double'` for a floating-point column |
 | `?type` | Column is NULLABLE |
-| `DateTimeImmutable` | VARCHAR unless declared --- use `type: 'timestamp'` or `type: 'datetime'` |
-| `BackedEnum` | VARCHAR(255) holding the backing value. Declare `type: 'integer'` for an int-backed enum: a VARCHAR column reads back as a string, which an int-backed enum rejects with a `TypeError` |
+| `DateTimeImmutable` | DATETIME (TIMESTAMP on PostgreSQL); `type: 'timestamp'` still works |
+| `BackedEnum` | INT for an int-backed enum, VARCHAR(255) for a string-backed one, holding the backing value |
 | `array` or `?array` | JSON (MySQL, SQLite) / JSONB (PostgreSQL) |
 | Union type (e.g. `int\|string`) | No inference — requires an explicit `type:` |
 | Default values | From property initializers |
+
+A property with `#[Cast]` and no `type:` keeps VARCHAR unless its PHP type is `int`, `string`, `float`, `bool` or `array`. Any other type with no cast and no `type:` throws an `EntityException`, which asks for `type:` together with `#[Cast]`, or for a PHP type Marko maps.
+
+`nullable:` on `#[Column]` is optional. The PHP type decides: a `?type` property is nullable and any other is not. A `nullable:` value that contradicts the PHP type throws an `EntityException`.
 
 ### Column Defaults
 
@@ -395,7 +399,7 @@ In tests, `DatabaseTimezoneConfig::fromName('UTC')` builds one without reading `
 
 > **Behaviour change:** the tables above used to be written in the clock's timezone (PHP's default timezone for `SystemClock`). An app whose PHP default timezone isn't its database timezone has existing rows holding local wall-clock times. See [upgrading the queue tables](/docs/packages/queue-database/#upgrading-rows-written-in-the-old-timezone) for the drain-or-convert steps; the same conversion SQL applies to the other tables.
 
-Datetimes are stored to the second (`Y-m-d H:i:s`). Declare the column type explicitly --- `#[Column(type: 'timestamp')]` or `#[Column(type: 'datetime')]` --- because a `DateTimeImmutable` property does not infer one.
+Datetimes are stored to the second (`Y-m-d H:i:s`). A `DateTimeImmutable` property infers a `datetime` column (`TIMESTAMP` on PostgreSQL). `#[Column(type: 'timestamp')]` or `#[Column(type: 'datetime')]` overrides it.
 
 #### The database session time zone
 

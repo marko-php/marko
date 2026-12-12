@@ -4,10 +4,19 @@ declare(strict_types=1);
 
 namespace Marko\Database\Tests\Entity;
 
+use Closure;
+use DateTime;
+use DateTimeImmutable;
+use DateTimeInterface;
+use Marko\Database\Attributes\Cast;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\ForeignKey;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Cast\DateTimeCast;
+use Marko\Database\Entity\Cast\EnumCast;
+use Marko\Database\Entity\Cast\JsonCast;
+use Marko\Database\Entity\Cast\ScalarCast;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
@@ -26,6 +35,24 @@ use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\ExtenderWithOwnNameEnti
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\ExtenderWithPrimaryKeyEntity;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\ExtenderWithRelationshipEntity;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\TableWithNeitherNameNorExtendsEntity;
+use stdClass;
+
+enum InferredLevel: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+enum InferredSuit: string
+{
+    case Hearts = 'hearts';
+    case Spades = 'spades';
+}
+
+enum InferredEmpty
+{
+    case One;
+}
 
 beforeEach(function (): void {
     $this->factory = new EntityMetadataFactory();
@@ -977,4 +1004,315 @@ it('throws for an array passed as the column default', function (): void {
             ->and($thrown->getMessage())->toContain('metadata')
             ->and($thrown->getSuggestion())->toContain('new Expression(');
     }
+});
+
+it('infers datetime for a DateTimeImmutable property', function (): void {
+    $entity = new #[Table('events')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public DateTimeImmutable $startsAt;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public ?DateTimeImmutable $endsAt = null;
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['starts_at']->type)->toBe('datetime')
+        ->and($columns['starts_at']->nullable)->toBeFalse()
+        ->and($columns['ends_at']->type)->toBe('datetime')
+        ->and($columns['ends_at']->nullable)->toBeTrue();
+});
+
+it('infers integer for an int-backed enum', function (): void {
+    $entity = new #[Table('tickets')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public InferredLevel $level = InferredLevel::Low;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public ?InferredLevel $escalation = null;
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['level']->type)->toBe('integer')
+        ->and($columns['level']->nullable)->toBeFalse()
+        ->and($columns['level']->default)->toBe(1)
+        ->and($columns['escalation']->type)->toBe('integer')
+        ->and($columns['escalation']->nullable)->toBeTrue();
+});
+
+it('infers varchar for a string-backed enum', function (): void {
+    $entity = new #[Table('cards')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public InferredSuit $suit = InferredSuit::Hearts;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public ?InferredSuit $trump = null;
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['suit']->type)->toBe('varchar')
+        ->and($columns['suit']->default)->toBe('hearts')
+        ->and($columns['trump']->type)->toBe('varchar')
+        ->and($columns['trump']->nullable)->toBeTrue();
+});
+
+it('keeps an explicit type over the inferred one', function (): void {
+    $entity = new #[Table('overrides')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'timestamp')]
+        public ?DateTimeImmutable $seenAt = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'varchar')]
+        public InferredLevel $level = InferredLevel::Low;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'varchar')]
+        public ?DateTime $legacy = null;
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['seen_at']->type)->toBe('timestamp')
+        ->and($columns['level']->type)->toBe('varchar')
+        ->and($columns['legacy']->type)->toBe('varchar');
+});
+
+it('keeps varchar for a cast property without a type', function (): void {
+    $entity = new #[Table('casts')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        #[Cast(JsonCast::class)]
+        public ?stdClass $payload = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        #[Cast(DateTimeCast::class)]
+        public ?DateTimeImmutable $at = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        #[Cast(EnumCast::class)]
+        public InferredLevel $level = InferredLevel::Low;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        #[Cast(ScalarCast::class)]
+        public int $count = 0;
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['payload']->type)->toBe('varchar')
+        ->and($columns['at']->type)->toBe('varchar')
+        ->and($columns['level']->type)->toBe('varchar')
+        ->and($columns['count']->type)->toBe('integer');
+});
+
+dataset('uninferable class types', [
+    'DateTime' => [
+        fn (): string => new #[Table('bad_dates')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public ?DateTime $value = null;
+        }::class,
+        'DateTime',
+    ],
+    'DateTimeInterface' => [
+        fn (): string => new #[Table('bad_interfaces')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public ?DateTimeInterface $value = null;
+        }::class,
+        'DateTimeInterface',
+    ],
+    'mixed' => [
+        fn (): string => new #[Table('bad_mixed')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public mixed $value = null;
+        }::class,
+        'mixed',
+    ],
+    'enum without backing values' => [
+        fn (): string => new #[Table('bad_enums')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public ?InferredEmpty $value = null;
+        }::class,
+        InferredEmpty::class,
+    ],
+]);
+
+it('throws for a class type that has no cast', function (Closure $entityClass, string $phpType): void {
+    $class = $entityClass();
+    $thrown = null;
+
+    try {
+        $this->factory->parse($class);
+    } catch (EntityException $exception) {
+        $thrown = $exception;
+    }
+
+    expect($thrown)->toBeInstanceOf(EntityException::class)
+        ->and($thrown->getMessage())
+        ->toContain("'value'")
+        ->toContain($phpType)
+        ->and($thrown->getSuggestion())
+        ->toContain('type:')
+        ->toContain('#[Cast');
+})->with('uninferable class types');
+
+dataset('contradicting nullable arguments', [
+    'nullable true on string' => [
+        fn (): string => new #[Table('bad_nullable_string')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(nullable: true)]
+            public string $note = '';
+        }::class,
+        'array',
+    ],
+    'nullable false on ?string' => [
+        fn (): string => new #[Table('bad_nullable_optional')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(nullable: false)]
+            public ?string $note = null;
+        }::class,
+        'array',
+    ],
+    'nullable true on a union' => [
+        fn (): string => new #[Table('bad_nullable_union')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(type: 'varchar', nullable: true)]
+            public int|string $note = '';
+        }::class,
+        'array',
+    ],
+    'nullable false on ?array json' => [
+        fn (): string => new #[Table('bad_nullable_json')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public ?int $id = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(type: 'json', nullable: false)]
+            public ?array $note = null;
+        }::class,
+        null,
+    ],
+]);
+
+it('throws when nullable contradicts the property type', function (Closure $entityClass, ?string $absentWord): void {
+    $thrown = null;
+
+    try {
+        $this->factory->parse($entityClass());
+    } catch (EntityException $exception) {
+        $thrown = $exception;
+    }
+
+    expect($thrown)->toBeInstanceOf(EntityException::class)
+        ->and($thrown->getMessage())
+        ->toContain("'note'")
+        ->toContain('must agree');
+
+    if ($absentWord !== null) {
+        expect($thrown->getMessage())->not->toContain($absentWord);
+    }
+})->with('contradicting nullable arguments');
+
+it('accepts nullable when it agrees with the property type', function (): void {
+    $entity = new #[Table('agreeing_nullable')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public ?int $id = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(nullable: true)]
+        public ?string $optional = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'varchar', nullable: true)]
+        public int|string|null $either = null;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(nullable: false)]
+        public string $required = '';
+    };
+
+    $columns = array_column($this->factory->parse($entity::class)->columns, null, 'name');
+
+    expect($columns['optional']->nullable)->toBeTrue()
+        ->and($columns['either']->nullable)->toBeTrue()
+        ->and($columns['required']->nullable)->toBeFalse();
 });

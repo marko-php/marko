@@ -16,6 +16,7 @@ use Marko\Database\Entity\Cast\ScalarCast;
 use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Exceptions\EntityException;
 use stdClass;
+use TypeError;
 
 class PrefixCast implements CastInterface
 {
@@ -63,6 +64,18 @@ readonly class DependentCast implements CastInterface
 enum ResolverSuit: string
 {
     case Hearts = 'H';
+}
+
+enum ResolverRank: int
+{
+    case Debt = -1;
+    case Low = 1;
+    case High = 2;
+}
+
+enum ResolverDigit: string
+{
+    case One = '1';
 }
 
 it('resolves cast classes through the container', function (): void {
@@ -120,4 +133,18 @@ it('converts json, enum, datetime and scalar values through built-in casts', fun
         ->and(new ScalarCast()->toPhp('42', $int))->toBe(42)
         ->and(new ScalarCast()->toPhp(0, $bool))->toBeFalse()
         ->and(new ScalarCast()->toDatabase(true, $bool))->toBeTrue();
+});
+
+it('reads an int-backed enum stored as text', function (): void {
+    $rank = new PropertyMetadata('rank', 'rank', ResolverRank::class, enumClass: ResolverRank::class);
+    $digit = new PropertyMetadata('digit', 'digit', ResolverDigit::class, enumClass: ResolverDigit::class);
+    $cast = new EnumCast();
+
+    expect($cast->toPhp('1', $rank))->toBe(ResolverRank::Low)
+        ->and($cast->toPhp(1, $rank))->toBe(ResolverRank::Low)
+        ->and($cast->toPhp('-1', $rank))->toBe(ResolverRank::Debt)
+        ->and($cast->toPhp('1', $digit))->toBe(ResolverDigit::One)
+        ->and(fn () => $cast->toPhp('abc', $rank))->toThrow(TypeError::class)
+        ->and(fn () => $cast->toPhp('1.5', $rank))->toThrow(TypeError::class)
+        ->and(fn () => $cast->toPhp('', $rank))->toThrow(TypeError::class);
 });
