@@ -266,7 +266,7 @@ url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
 
 The route prefix is checked when `AdminConfig` reads it, and again when the application boots (the `Marko\Admin\Observer\CheckRoutePrefixOnBoot` observer), so an invalid value fails the boot instead of a later request:
 
-- A prefix without a leading `/` throws `InvalidAdminConfigException`.
+- A prefix without a leading `/` throws `InvalidAdminConfigException`. With `marko/admin-panel` or `marko/admin-api` installed, the router rejects it first, with a `RouteException`.
 - Trailing slashes are dropped: `/admin/` reads as `/admin`.
 - A prefix of only slashes, such as `/`, throws `InvalidAdminConfigException`.
 
