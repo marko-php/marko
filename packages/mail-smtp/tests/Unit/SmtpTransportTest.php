@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp\Tests\Unit;
 
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use SensitiveParameterValue;

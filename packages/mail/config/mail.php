@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Marko\Config\Env;
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -19,12 +21,13 @@ return [
     | Global "From" Address
     |--------------------------------------------------------------------------
     |
-    | The default "from" address and name used for all outgoing emails.
+    | The sender of messages that do not call from(). With an empty address,
+    | those messages throw a MessageException.
     |
     */
     'from' => [
-        'address' => 'hello@example.com',
-        'name' => 'Marko Application',
+        'address' => Env::string('MAIL_FROM_ADDRESS', ''),
+        'name' => Env::string('MAIL_FROM_NAME', 'Marko Application'),
     ],
 
     /*

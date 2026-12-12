@@ -75,8 +75,7 @@ it('discovers exception classes outside an Exceptions directory', function () us
     $files = (new UnsupportedFeatureDiscovery())->discover(dirname(__DIR__) . '/packages');
     $classes = $detector->declaredClasses($files);
 
-    expect($classes)->toHaveKey('Marko\Mail\Exception\TransportException')
-        ->and($classes)->toHaveKey('Marko\Core\Plugin\PluginArgumentCountException')
+    expect($classes)->toHaveKey('Marko\Core\Plugin\PluginArgumentCountException')
         ->and(array_filter($files, fn (string $file): bool => str_contains($file, '/tests/Fixtures/')))
         ->toBeEmpty();
 });

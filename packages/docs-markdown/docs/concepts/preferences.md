@@ -88,7 +88,7 @@ Preferences can chain. If module A prefers `PostController` → `CustomPostContr
 
 Marko enforces explicit, deterministic Preference resolution — no silent "last one wins" behavior.
 
-**Same-priority conflict:** If two modules at the same priority level (e.g., two `vendor/` packages) both define a Preference for the same class, Marko throws a `PreferenceConflictException` naming both modules. You must resolve the conflict by moving one Preference to a higher-priority module or removing the duplicate.
+**Same-priority conflict:** If two modules at the same priority level (e.g., two `vendor/` packages) both define a Preference for the same class, Marko throws a `PreferenceConflictException` naming both modules. You must resolve the conflict by moving one Preference to a higher-priority module or removing the duplicate. A Preference in a higher-priority module, such as your `app/` module, settles a conflict between two packages. The result does not depend on load order and is the same on a cached boot. `marko discovery:cache` fails while a Preference conflict remains.
 
 **Different priorities:** Higher-priority modules override lower ones silently, as designed. `app/` beats `modules/` beats `vendor/`. This is the intended mechanism for customization.
 

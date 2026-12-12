@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\ContainerInterface;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Mail\Exceptions\ViewNotInstalledException;
 use Marko\Mail\Message;
 use Marko\Mail\Plugin\MessageTemplatePlugin;

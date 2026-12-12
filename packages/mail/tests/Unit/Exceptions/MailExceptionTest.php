@@ -3,7 +3,33 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\MarkoException;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Address;
+use Marko\Mail\Exceptions\MailException;
+use Marko\Mail\Message;
+
+it('lets a catch of MailException handle an invalid address', function () {
+    $caught = null;
+
+    try {
+        new Address('not-an-address');
+    } catch (MailException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(MailException::class);
+});
+
+it('lets a catch of MailException handle a missing attachment', function () {
+    $caught = null;
+
+    try {
+        Message::create()->attach('/nonexistent/path/to/file.pdf');
+    } catch (MailException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(MailException::class);
+});
 
 test('MailException::noDriverInstalled() method is removed', function () {
     expect(method_exists(MailException::class, 'noDriverInstalled'))->toBeFalse();

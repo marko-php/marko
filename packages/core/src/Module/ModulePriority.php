@@ -7,8 +7,8 @@ namespace Marko\Core\Module;
 use Marko\Core\Container\BindingRegistry;
 
 /**
- * Ranks modules by where they come from, for config and templates: vendor, then
- * modules/, then app/. An unknown or empty source ranks as vendor.
+ * Ranks modules by where they come from, for config, templates and registration: vendor,
+ * then modules/, then app/. An unknown or empty source ranks as vendor.
  */
 readonly class ModulePriority
 {
@@ -24,6 +24,23 @@ readonly class ModulePriority
         usort(
             $modules,
             fn (ModuleManifest $a, ModuleManifest $b): int => $this->tier($a) <=> $this->tier($b),
+        );
+
+        return $modules;
+    }
+
+    /**
+     * @param array<ModuleManifest> $modules In module load order
+     * @return list<ModuleManifest> Highest priority first: by source tier, then by load order
+     */
+    public function highestFirst(
+        array $modules,
+    ): array {
+        $modules = array_values($modules);
+
+        usort(
+            $modules,
+            fn (ModuleManifest $a, ModuleManifest $b): int => $this->tier($b) <=> $this->tier($a),
         );
 
         return $modules;

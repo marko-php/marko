@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Notification\Channel;
 
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;

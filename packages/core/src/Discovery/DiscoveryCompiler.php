@@ -9,12 +9,15 @@ use Marko\Core\Command\CommandDiscovery;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceDiscovery;
 use Marko\Core\Container\PreferenceRecord;
+use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Event\ObserverDiscovery;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\GlobalMiddlewareResolver;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Module\ModulePriority;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -44,7 +47,7 @@ readonly class DiscoveryCompiler
      * @param array<ModuleManifest> $modules Enabled modules in load order
      * @return array{version: int, modules: array<ModuleManifest>, preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>}
      *
-     * @throws DiscoveryCacheException|ModuleException|ContainerExceptionInterface
+     * @throws DiscoveryCacheException|ModuleException|PreferenceConflictException|ContainerExceptionInterface
      */
     public function compile(
         array $modules,
@@ -62,20 +65,30 @@ readonly class DiscoveryCompiler
     }
 
     /**
+     * Only the winning Preference of each replaced class is compiled, so a cached boot picks the
+     * same one as a live boot. Every record still goes through a registry, which rejects a
+     * conflict between modules of the same priority.
+     *
      * @param array<ModuleManifest> $modules
      * @return PreferenceRecord[]
+     *
+     * @throws ModuleException|PreferenceConflictException
      */
     private function runPreferenceDiscovery(
         array $modules,
     ): array {
         $discovery = new PreferenceDiscovery();
-        $records = [];
+        $registry = new PreferenceRegistry();
+        $winners = [];
 
-        foreach ($modules as $module) {
-            $records = array_merge($records, $discovery->discoverInModule($module));
+        foreach (new ModulePriority()->highestFirst($modules) as $module) {
+            foreach ($discovery->discoverInModule($module) as $record) {
+                $registry->register($record->replaces, $record->replacement, $module->name, $module->source);
+                $winners[$record->replaces] ??= $record;
+            }
         }
 
-        return $records;
+        return array_values($winners);
     }
 
     /**

@@ -6,7 +6,7 @@ namespace Marko\Mail\Tests\Integration;
 
 use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Mail\Smtp\SmtpConfig;
 use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpMailerFactory;

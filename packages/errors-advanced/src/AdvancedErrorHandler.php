@@ -41,8 +41,8 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
     /**
      * The pretty formatter defaults to one built for the real environment, so
      * production gets the safe generic page. The container cannot autowire
-     * the nullable FormatterInterface; module.php binds this class with a
-     * closure that passes an Environment backed by the container's shared
+     * the nullable FormatterInterface; module.php sets prettyHtmlFormatter to
+     * null, and the container autowires an Environment backed by its shared
      * AppEnvironment, so this handler and errors-simple agree on which
      * environments show details.
      */

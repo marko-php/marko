@@ -516,7 +516,7 @@ Use `TestClient::forApplication($app)` to wrap an `Application` you booted yours
 
 ### Shutdown after each test
 
-Booting runs every module's `boot` callback, and an errors module ([marko/errors-simple](/docs/packages/errors-simple/) or [marko/errors-advanced](/docs/packages/errors-advanced/)) uses it to install a global error handler and exception handler. Left in place, they would make PHPUnit report every HTTP test as risky ("did not remove its own error handlers") and pile up within a process.
+Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/packages/errors-simple/) uses it to install a global error handler and exception handler, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. Left in place, they would make PHPUnit report every HTTP test as risky ("did not remove its own error handlers") and pile up within a process.
 
 `marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 

@@ -226,7 +226,7 @@ return [
 ];
 ```
 
-If two modules at the **same priority** set the same argument of the same class, the container throws an `ArgumentConflictException` naming both modules, the same rule as binding and preference conflicts.
+If two modules at the **same priority** set the same argument of the same class, the container throws an `ArgumentConflictException` naming both modules, the same rule as binding and preference conflicts. A module of higher priority settles the conflict by setting the argument itself, whatever its `require` or `sequence`.
 
 ### Arguments and Preferences
 
@@ -403,7 +403,9 @@ In all cases, Marko throws a loud, helpful error explaining exactly what's missi
 
 Sometimes a module needs to replace a binding that a different module — often a vendor package — has already registered. The static `bindings` key cannot do this: the `BindingRegistry` throws a `BindingConflictException` when two same-priority modules attempt to bind the same interface, protecting against accidental conflicts.
 
-The supported escape hatch is a `boot` callback. Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
+Modules register highest priority first (`app/`, then `modules/`, then `vendor/`). So when two packages bind the same interface, a module of higher priority settles the conflict by binding the interface itself, whatever its `require` or `sequence`. Two modules of the same priority with nothing above them still throw.
+
+A package that needs to override another package of the same priority uses a `boot` callback. Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
 
 ```php title="module.php"
 <?php

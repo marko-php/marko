@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Mail\Config\MailConfig;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 test('MailConfig loads driver setting', function (): void {
@@ -83,7 +83,30 @@ test('it reads from name from config without fallback', function (): void {
 
 test('config file contains all required keys with defaults', function (): void {
     $configPath = dirname(__DIR__, 3) . '/config/mail.php';
-    $config = require $configPath;
+    $saved = [];
+
+    foreach (['MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME'] as $key) {
+        $saved[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+        unset($_ENV[$key]);
+        putenv($key);
+    }
+
+    try {
+        $config = require $configPath;
+    } finally {
+        foreach ($saved as $key => [$env, $process]) {
+            unset($_ENV[$key]);
+            putenv($key);
+
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+
+            if ($process !== false) {
+                putenv("$key=$process");
+            }
+        }
+    }
 
     expect($config)->toBeArray()
         ->toHaveKey('driver')
@@ -92,7 +115,7 @@ test('config file contains all required keys with defaults', function (): void {
         ->toHaveKey('address')
         ->toHaveKey('name')
         ->and($config['driver'])->toBe('smtp')
-        ->and($config['from']['address'])->toBe('hello@example.com')
+        ->and($config['from']['address'])->toBe('')
         ->and($config['from']['name'])->toBe('Marko Application');
 });
 

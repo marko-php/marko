@@ -32,7 +32,7 @@ use StreamException;
  */
 class DiscoveryCache
 {
-    public const int CACHE_VERSION = 5;
+    public const int CACHE_VERSION = 6;
 
     private const array REQUIRED_KEYS = [
         'fingerprint',

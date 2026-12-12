@@ -7,9 +7,8 @@ namespace Marko\Mail\Smtp;
 use Marko\Mail\Address;
 use Marko\Mail\Attachment;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\MessageException;
-use Marko\Mail\Exception\TransportException;
-use Marko\Mail\Exceptions\MessageException as SmtpMessageException;
+use Marko\Mail\Exceptions\MessageException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 use Random\RandomException;
 
@@ -20,7 +19,7 @@ readonly class SmtpMailer implements MailerInterface
     ) {}
 
     /**
-     * @throws MessageException|SmtpMessageException|TransportException|RandomException
+     * @throws MessageException|TransportException|RandomException
      */
     public function send(
         Message $message,
@@ -31,6 +30,10 @@ readonly class SmtpMailer implements MailerInterface
         // Validate recipients
         if ($recipients === []) {
             throw MessageException::noRecipients();
+        }
+
+        if ($from === null) {
+            throw MessageException::noSender();
         }
 
         // Send envelope
@@ -48,7 +51,7 @@ readonly class SmtpMailer implements MailerInterface
     }
 
     /**
-     * @throws SmtpMessageException|TransportException
+     * @throws MessageException|TransportException
      */
     public function sendRaw(
         string $to,
@@ -102,7 +105,7 @@ readonly class SmtpMailer implements MailerInterface
     }
 
     /**
-     * @throws SmtpMessageException|RandomException
+     * @throws MessageException|RandomException
      */
     private function buildMessage(
         Message $message,
@@ -151,7 +154,7 @@ readonly class SmtpMailer implements MailerInterface
     }
 
     /**
-     * @throws SmtpMessageException
+     * @throws MessageException
      */
     private function buildHeaders(
         Message $message,
@@ -471,7 +474,7 @@ readonly class SmtpMailer implements MailerInterface
     }
 
     /**
-     * @throws SmtpMessageException
+     * @throws MessageException
      */
     private function assertNoCrlf(
         string $field,
@@ -482,7 +485,7 @@ readonly class SmtpMailer implements MailerInterface
             || str_contains($value, "\n")
             || str_contains($value, "\x00")
         ) {
-            throw SmtpMessageException::headerInjection($field, $value);
+            throw MessageException::headerInjection($field, $value);
         }
     }
 
@@ -493,7 +496,7 @@ readonly class SmtpMailer implements MailerInterface
      * wraps it in a quoted-string when it contains RFC 5322 specials. The injection check runs on
      * the raw value, since encoding would otherwise hide a CR or LF.
      *
-     * @throws SmtpMessageException
+     * @throws MessageException
      */
     private function formatAddress(
         string $field,

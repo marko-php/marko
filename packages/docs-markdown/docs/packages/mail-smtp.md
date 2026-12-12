@@ -25,7 +25,7 @@ use Marko\Config\Env;
 return [
     'driver' => 'smtp',
     'from' => [
-        'address' => Env::string('MAIL_FROM_ADDRESS', 'noreply@example.com'),
+        'address' => Env::string('MAIL_FROM_ADDRESS', ''),
         'name' => Env::string('MAIL_FROM_NAME', 'My App'),
     ],
     'smtp' => [

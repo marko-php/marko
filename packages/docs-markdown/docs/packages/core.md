@@ -252,7 +252,7 @@ Any other name (for example `staging`) is none of these. Code that should only a
 
 ### Errors During Boot
 
-An errors module ([marko/errors-simple](/docs/packages/errors-simple/) or [marko/errors-advanced](/docs/packages/errors-advanced/)) registers its handler from its boot callback, which runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
+[marko/errors-simple](/docs/packages/errors-simple/) registers the error handler from its boot callback, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. The boot callback runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
 
 - Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request's `Accept` header asks for JSON. The full exception, stack trace included, goes to `error_log()`. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
 - In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped.
@@ -462,7 +462,7 @@ Without a cache, every boot discovers the application from scratch: it scans eve
 The cache holds:
 
 - the resolved module list, in load order (the `composer.json` fields only --- each `module.php` is still loaded, so its bindings and `boot` closures stay live)
-- preferences, plugins, observers and commands
+- the winning Preference for each replaced class, plus plugins, observers and commands
 - the global middleware order
 - one section per [discovery contributor](#adding-a-section-to-the-discovery-cache): routes from [`marko/routing`](/docs/packages/routing/#route-cache), entities from [`marko/database`](/docs/packages/database/#entity-discovery-cache), the merged config from [`marko/config`](/docs/packages/config/#config-caching)
 - a fingerprint of the installed packages, module directories and root config files, so a stale cache fails loudly

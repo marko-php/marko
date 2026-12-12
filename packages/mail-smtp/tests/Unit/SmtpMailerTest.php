@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp\Tests\Unit;
 
+use Marko\Mail\Address;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\MessageException;
-use Marko\Mail\Exception\TransportException;
-use Marko\Mail\Exceptions\MessageException as SmtpMessageException;
+use Marko\Mail\Exceptions\MessageException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use ReflectionProperty;
+use Throwable;
 use Time\Duration;
 
 it('throws a loud TransportException when the server rejects a RCPT TO recipient', function (): void {
@@ -331,6 +332,22 @@ test('SmtpMailer throws on no recipients', function (): void {
 
     $mailer->send($message);
 })->throws(MessageException::class, 'No recipients specified');
+
+it('throws MessageException from a hand-built SmtpMailer when the message has no sender', function (): void {
+    $socket = new SmtpMockSocket([
+        '220 smtp.example.com ESMTP ready',
+    ]);
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587);
+    $mailer = new SmtpMailer($transport);
+    $message = Message::create()
+        ->to('rcpt@example.com')
+        ->subject('No Sender')
+        ->text('This has no sender');
+
+    expect(fn () => $mailer->send($message))->toThrow(MessageException::class, 'No sender specified')
+        ->and(implode('', $socket->written))->not->toContain('MAIL FROM');
+});
 
 test('SmtpMailer generates correct MIME boundaries', function (): void {
     $socket = new SmtpMockSocket([
@@ -944,7 +961,7 @@ it('rejects a custom header value containing CR or LF when building headers', fu
     $reflection->setValue($message, ['X-Evil' => "safe\r\nBcc: injected@evil.com"]);
 
     expect(fn () => $mailer->send($message))
-        ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
+        ->toThrow(MessageException::class, 'Header injection attempt detected');
 });
 
 it('rejects a custom header name containing CR or LF when building headers', function (): void {
@@ -971,7 +988,7 @@ it('rejects a custom header name containing CR or LF when building headers', fun
     $reflection->setValue($message, ["X-Evil\r\nBcc" => 'injected@evil.com']);
 
     expect(fn () => $mailer->send($message))
-        ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
+        ->toThrow(MessageException::class, 'Header injection attempt detected');
 });
 
 function createSmtpMockTransport(
@@ -1134,7 +1151,7 @@ it('rejects a sendRaw recipient containing CRLF before writing to the socket', f
     $rawMessage = "From: sender@example.com\r\nSubject: Raw\r\n\r\nBody";
 
     expect(fn () => $mailer->sendRaw("a@x.com>\r\nRCPT TO:<victim@y.com", $rawMessage))
-        ->toThrow(SmtpMessageException::class)
+        ->toThrow(MessageException::class)
         ->and($socket->written)->toBe([]);
 });
 
@@ -1148,6 +1165,35 @@ it('rejects an invalid sendRaw recipient address before writing to the socket', 
     $mailer = new SmtpMailer($transport);
 
     expect(fn () => $mailer->sendRaw('not-an-email', "From: a@b.com\r\n\r\nBody"))
-        ->toThrow(SmtpMessageException::class, "Invalid email address: 'not-an-email'")
+        ->toThrow(MessageException::class, "Invalid email address: 'not-an-email'")
         ->and($socket->written)->toBe([]);
+});
+
+it('has one MessageException, used for addresses and for missing recipients', function (): void {
+    $socket = new SmtpMockSocket([
+        '220 smtp.example.com ESMTP ready',
+    ]);
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587);
+    $mailer = new SmtpMailer($transport);
+
+    $addressException = null;
+    $recipientsException = null;
+
+    try {
+        new Address('not-an-address');
+    } catch (MessageException $e) {
+        $addressException = $e;
+    }
+
+    try {
+        $mailer->send(Message::create()->from('sender@example.com')->text('No recipients'));
+    } catch (Throwable $e) {
+        $recipientsException = $e;
+    }
+
+    expect($addressException)->toBeInstanceOf(MessageException::class)
+        ->and($recipientsException)->toBeInstanceOf(Throwable::class)
+        ->and($recipientsException::class)->toBe($addressException::class)
+        ->and($addressException::class)->toBe(MessageException::class);
 });

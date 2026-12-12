@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Marko\Mail\Exception\MailException;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\MailException;
+use Marko\Mail\Exceptions\TransportException;
 use Time\Duration;
 
 test('TransportException has connectionFailed factory method', function () {
