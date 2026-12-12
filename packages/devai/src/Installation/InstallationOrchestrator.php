@@ -15,6 +15,7 @@ use Marko\DevAi\Skills\SkillsDistributor;
 use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
+use Marko\DevAi\Writing\McpJsonFile;
 
 class InstallationOrchestrator
 {
@@ -109,6 +110,10 @@ class InstallationOrchestrator
         }
 
         foreach (GuidelinesWriter::takeNotices() as $notice) {
+            $this->log[] = $notice;
+        }
+
+        foreach (McpJsonFile::takeNotices() as $notice) {
             $this->log[] = $notice;
         }
 

@@ -16,6 +16,7 @@ use Marko\DevAi\ValueObject\GuidelinesContent;
 use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
 use Marko\DevAi\Writing\JsonConfigFile;
+use stdClass;
 
 class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
 {
@@ -123,13 +124,13 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
      * Write (or merge) .claude/settings.json with the Marko marketplace registration
      * and enabled-plugin list. Cleans up any legacy LSP/MCP artifacts.
      *
-     * @return array<string, mixed> the settings that were written
+     * @return stdClass the settings that were written
      * @throws DevAiInstallException|UnreadableConfigException
      */
     private function writeSettings(
         string $projectRoot,
         bool $force,
-    ): array {
+    ): stdClass {
         $existing = $this->readExistingSettings($projectRoot);
 
         $this->cleanupLegacyLspFile($projectRoot);
@@ -143,12 +144,9 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
         return $merged;
     }
 
-    /**
-     * @param array<string, mixed> $settings
-     */
     private function writeSettingsFile(
         string $projectRoot,
-        array $settings,
+        stdClass $settings,
     ): void {
         $claudeDir = $projectRoot . '/.claude';
         if (!is_dir($claudeDir)) {
@@ -186,12 +184,11 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
      * The CLI rewrites settings.json on every project-scope install, so the settings
      * devai built are written again afterwards to keep the file's output stable.
      *
-     * @param array<string, mixed> $settings
      * @throws DevAiInstallException when `claude plugin list` does not show every plugin enabled
      */
     private function installPlugins(
         string $projectRoot,
-        array $settings,
+        stdClass $settings,
     ): void {
         if ($this->isMonorepo($projectRoot)) {
             return;
@@ -365,28 +362,27 @@ CLAUDE;
     }
 
     /**
-     * @return array<string, mixed>
+     * Decoded to objects, so an empty object stays one when the file is written back.
+     *
      * @throws UnreadableConfigException when settings.json exists but is not a JSON object
      */
     private function readExistingSettings(
         string $projectRoot,
-    ): array {
+    ): stdClass {
         return json_decode(
             JsonConfigFile::read(
                 $projectRoot,
                 self::SETTINGS_FILE,
                 UnreadableConfigException::settingsSuggestion(),
             ),
-            true,
         );
     }
 
     /**
-     * @param array<string, mixed> $existing
      * @throws DevAiInstallException
      */
     private function assertNotAlreadyRegistered(
-        array $existing,
+        stdClass $existing,
         string $projectRoot,
         bool $force,
     ): void {
@@ -394,7 +390,7 @@ CLAUDE;
             return;
         }
 
-        $hasMarketplace = isset($existing['extraKnownMarketplaces']['marko']);
+        $hasMarketplace = isset($this->asObject($existing->extraKnownMarketplaces ?? null)->marko);
         $hasPlugin = $this->hasAnyMarkoPlugin($existing);
 
         if (
@@ -405,19 +401,13 @@ CLAUDE;
         }
     }
 
-    /**
-     * @param array<string, mixed> $existing
-     */
     private function hasAnyMarkoPlugin(
-        array $existing,
+        stdClass $existing,
     ): bool {
-        $plugins = $existing['enabledPlugins'] ?? [];
-        if (!is_array($plugins)) {
-            return false;
-        }
+        $plugins = $this->asObject($existing->enabledPlugins ?? null);
 
         return array_any(
-            array_keys($plugins),
+            array_keys(get_object_vars($plugins)),
             fn (string|int $key): bool => str_ends_with((string) $key, '@marko'),
         );
     }
@@ -426,38 +416,46 @@ CLAUDE;
      * Merge marko keys into existing settings, preserving all unrelated keys.
      * When force is in effect, marko-prefixed plugin keys and the marko marketplace
      * entry are replaced; everything else is preserved.
-     *
-     * @param array<string, mixed> $existing
-     * @return array<string, mixed>
      */
     private function mergeSettings(
-        array $existing,
+        stdClass $existing,
         string $projectRoot,
-    ): array {
-        $merged = $existing;
+    ): stdClass {
+        $merged = clone $existing;
 
         // Marketplace
-        $merged['extraKnownMarketplaces'] = $existing['extraKnownMarketplaces'] ?? [];
-        $merged['extraKnownMarketplaces']['marko'] = $this->buildMarketplaceEntry($projectRoot);
+        $marketplaces = $this->asObject($existing->extraKnownMarketplaces ?? null);
+        $marketplaces->marko = $this->buildMarketplaceEntry($projectRoot);
+        $merged->extraKnownMarketplaces = $marketplaces;
 
         // enabledPlugins — keep unrelated plugins, replace *@marko ones
-        $currentPlugins = $existing['enabledPlugins'] ?? [];
-        if (!is_array($currentPlugins)) {
-            $currentPlugins = [];
-        }
+        $currentPlugins = $this->asObject($existing->enabledPlugins ?? null);
         // Remove old marko plugin entries
-        foreach (array_keys($currentPlugins) as $key) {
+        foreach (array_keys(get_object_vars($currentPlugins)) as $key) {
             if (str_ends_with((string) $key, '@marko')) {
-                unset($currentPlugins[$key]);
+                unset($currentPlugins->$key);
             }
         }
         // Add canonical marko plugin entries
         foreach (self::PLUGINS as $plugin) {
-            $currentPlugins[$plugin] = true;
+            $currentPlugins->$plugin = true;
         }
-        $merged['enabledPlugins'] = $currentPlugins;
+        $merged->enabledPlugins = $currentPlugins;
 
         return $merged;
+    }
+
+    /**
+     * An older devai run could write `[]` where Claude Code expects an object.
+     */
+    private function asObject(
+        mixed $value,
+    ): stdClass {
+        if (is_array($value)) {
+            return (object) $value;
+        }
+
+        return $value instanceof stdClass ? $value : new stdClass();
     }
 
     /**
