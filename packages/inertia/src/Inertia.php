@@ -10,6 +10,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Inertia\Exceptions\InertiaConfigurationException;
+use Marko\Inertia\Exceptions\SsrException;
 use Marko\Inertia\Ssr\SsrClient;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -90,7 +91,7 @@ class Inertia implements ResettableInterface
      *
      * @param array<string, mixed> $props
      *
-     * @throws InertiaConfigurationException|JsonException
+     * @throws InertiaConfigurationException|JsonException|SsrException
      */
     public function render(
         Request $request,
@@ -252,7 +253,7 @@ class Inertia implements ResettableInterface
      *
      * @param array<string, mixed> $page
      *
-     * @throws InertiaConfigurationException|JsonException
+     * @throws InertiaConfigurationException|JsonException|SsrException
      */
     private function renderRootView(
         array $page,
@@ -269,6 +270,7 @@ class Inertia implements ResettableInterface
 
         $ssrHead = $ssr['head'] ?? '';
         $ssrBody = $ssr['body'] ?? null;
+        $defaultTitle = preg_match('/<title[\s>]/i', $ssrHead) === 1 ? '' : '<title>Marko + Inertia</title>';
 
         if ($ssrBody !== null) {
             $bodyHtml = $ssrBody;
@@ -283,7 +285,7 @@ class Inertia implements ResettableInterface
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Marko + Inertia</title>
+    $defaultTitle
     $headTags
     $ssrHead
 </head>
@@ -303,13 +305,15 @@ HTML;
     }
 
     /**
-     * Try to render the page via SSR server. Returns null on failure
-     * so client-side rendering can take over gracefully.
+     * Try to render the page via SSR server. Returns null when the server cannot be
+     * reached, or in any environment but development when its answer cannot be used,
+     * so client-side rendering can take over gracefully. In development an unusable
+     * answer throws.
      *
      * @param array<string, mixed> $page
      * @return array{head: string, body: string}|null
      *
-     * @throws InertiaConfigurationException
+     * @throws InertiaConfigurationException|SsrException
      */
     private function trySsr(
         array $page,
