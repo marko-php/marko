@@ -30,13 +30,18 @@ class HashManager
     }
 
     /**
+     * A bcrypt hash always goes to the bcrypt hasher, even when the default is another algorithm,
+     * because only that hasher rejects values bcrypt cannot check in full (over 72 bytes or a NUL byte).
+     *
      * @throws HasherNotFoundException
      */
     public function verify(
         #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
-        return $this->hasher()->verify($value, $hash);
+        $hasher = str_starts_with($hash, '$2') ? $this->hasher('bcrypt') : $this->hasher();
+
+        return $hasher->verify($value, $hash);
     }
 
     /**
