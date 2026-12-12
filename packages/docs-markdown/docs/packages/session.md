@@ -255,7 +255,7 @@ On these routes the session is never started. The session handler is never calle
 Code that needs the session fails loudly on a stateless route. It never starts a session behind your back:
 
 - `SessionInterface::get()`, `set()` and the other data methods throw `SessionNotStartedException`.
-- The session guard from [`marko/authentication`](/docs/packages/authentication/) throws `SessionNotStartedException` from `check()`, `user()` and `id()`, and `AuthException` ("Session not started") from `login()`. Authenticate stateless APIs with a bearer token instead: [`marko/authentication-token`](/docs/packages/authentication-token/). The same applies to `#[Can]` checks on these routes.
+- The session guard from [`marko/authentication`](/docs/packages/authentication/) throws `AuthException` from `check()`, `user()`, `id()` and `guest()` (the message names `SessionMiddleware`), and from `login()`. Authenticate stateless APIs with a bearer token instead: [`marko/authentication-token`](/docs/packages/authentication-token/). The same applies to `#[Can]` checks on these routes.
 - CSRF protection that keeps its token in the session can't work there either. That's expected for token-authenticated APIs and signed webhooks. With [`marko/security`](/docs/packages/security/) installed, `CsrfMiddleware` is global, so a stateless route that accepts `POST`, `PUT`, `PATCH` or `DELETE` must exclude it too --- `#[WithoutMiddleware([SessionMiddleware::class, CsrfMiddleware::class])]` --- or the request fails with `CsrfSessionUnavailableException`.
 
 Excluding `SessionMiddleware` requires a session driver (`marko/session-file` or `marko/session-database`) to be installed, because the driver registers the middleware. Without a driver, the exclusion names a middleware that isn't in the stack, and boot fails with a `RouteException`.
@@ -496,6 +496,6 @@ public function gcDivisor(): int;
 | Exception | Description |
 |-----------|-------------|
 | `SessionException` | Base exception for all session errors --- includes `getContext()` and `getSuggestion()` methods |
-| `SessionNotStartedException` | Thrown when accessing session data before calling `start()` |
+| `SessionNotStartedException` | Thrown when accessing session data while no session is started or armed, for example on a route without `SessionMiddleware` or in a command. The session guard of `marko/authentication` throws `AuthException` instead |
 | `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters), including when a handler's `create_sid()` returns one while `start()` or `regenerate()` runs. The message reports only the ID's length and the handler class |
 | `InvalidFlashDataException` | Thrown when `FlashDataInterface::put()` gets a closure or other object, naming the nested path |

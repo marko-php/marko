@@ -84,6 +84,43 @@ function makeRepository(
     };
 }
 
+/**
+ * A repository that counts how often a token is looked up.
+ */
+class TokenGuardTestCountingRepository implements TokenRepositoryInterface
+{
+    public int $lookups = 0;
+
+    public function find(
+        int $id,
+    ): ?PersonalAccessToken {
+        return null;
+    }
+
+    public function findByToken(
+        string $tokenHash,
+    ): ?PersonalAccessToken {
+        $this->lookups++;
+
+        return makeToken();
+    }
+
+    public function create(
+        PersonalAccessToken $token,
+    ): PersonalAccessToken {
+        return $token;
+    }
+
+    public function revoke(
+        int $id,
+    ): void {}
+
+    public function revokeAllForUser(
+        string $type,
+        int|string $id,
+    ): void {}
+}
+
 function makeUserProvider(
     ?AuthenticatableInterface $user = null,
 ): UserProviderInterface {
@@ -164,18 +201,33 @@ it('returns null user when token is not found or revoked', function (): void {
     expect($guard->user())->toBeNull();
 });
 
-it('treats a missing current request as a guest without dispatching an event', function (): void {
+it('looks up no token and dispatches no event outside a request', function (): void {
     $events = new FakeEventDispatcher();
+    $repository = new TokenGuardTestCountingRepository();
     $guard = makeGuard(
-        makeRepository(makeToken()),
+        $repository,
         new CurrentRequest(),
         new FakeAuthenticatable(id: 1),
         eventDispatcher: $events,
     );
 
-    expect($guard->user())->toBeNull()
-        ->and($guard->extractToken())->toBeNull()
+    expect(fn () => $guard->user())->toThrow(AuthException::class, 'no HTTP request is being handled')
+        ->and(fn () => $guard->id())->toThrow(AuthException::class, 'no HTTP request is being handled')
+        ->and($guard->check())->toBeFalse()
+        ->and($guard->guest())->toBeTrue()
+        ->and($repository->lookups)->toBe(0)
         ->and($events->dispatched)->toBeEmpty();
+});
+
+it('denies every ability and extracts no token outside a request', function (): void {
+    $guard = makeGuard(
+        makeRepository(makeToken()),
+        new CurrentRequest(),
+        new FakeAuthenticatable(id: 1),
+    );
+
+    expect($guard->hasAbility('read'))->toBeFalse()
+        ->and($guard->extractToken())->toBeNull();
 });
 
 it('checks token abilities for fine-grained authorization', function (): void {

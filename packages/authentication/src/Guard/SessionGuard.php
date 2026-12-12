@@ -30,7 +30,9 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Session\Contracts\SessionInterface;
+use Marko\Session\Middleware\SessionMiddleware;
 use Override;
 use Random\RandomException;
 use SensitiveParameter;
@@ -64,6 +66,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         private readonly ?string $providerName = null,
         private readonly array $challenges = [],
         private readonly ?PrimaryReadScopeInterface $primaryReadScope = null,
+        private readonly ?ActiveRequest $activeRequest = null,
     ) {}
 
     /**
@@ -71,6 +74,17 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     public function check(): bool
     {
+        if (
+            $this->cachedUser === null
+            && !$this->session->isAvailable()
+        ) {
+            if ($this->inRequest()) {
+                throw $this->sessionUnavailable();
+            }
+
+            return false;
+        }
+
         return $this->user() !== null;
     }
 
@@ -89,6 +103,10 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     {
         if ($this->cachedUser !== null) {
             return $this->cachedUser;
+        }
+
+        if (!$this->session->isAvailable()) {
+            throw $this->sessionUnavailable();
         }
 
         $id = $this->session->get($this->getSessionKey());
@@ -726,6 +744,23 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
+     * Whether an HTTP request is being handled: the router says so before any
+     * middleware runs, QueuedCookiesMiddleware records it for the guards built without one.
+     */
+    private function inRequest(): bool
+    {
+        return $this->activeRequest?->isActive() === true
+            || $this->currentRequest?->get() !== null;
+    }
+
+    private function sessionUnavailable(): AuthException
+    {
+        return $this->inRequest()
+            ? AuthException::middlewareNotRun($this->name, SessionMiddleware::class)
+            : AuthException::noCurrentRequest($this->name);
+    }
+
+    /**
      * @throws AuthException
      */
     private function ensureSessionAvailable(): void
@@ -867,7 +902,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     public function logoutOtherDevices(
         AuthenticatableInterface $user,
     ): void {
-        $currentUser = $this->user();
+        $currentUser = $this->check() ? $this->user() : null;
         $isCurrentUser = $currentUser !== null
             && (string) $currentUser->getAuthIdentifier() === (string) $user->getAuthIdentifier();
 

@@ -8,6 +8,7 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\AuthenticationToken\Contracts\TokenRepositoryInterface;
 use Marko\AuthenticationToken\Entity\PersonalAccessToken;
 use Marko\AuthenticationToken\Event\TokenAuthenticationFailedEvent;
@@ -17,6 +18,7 @@ use Marko\AuthenticationToken\Http\CurrentRequest;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Config\DatabaseTimezoneConfig;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Routing\Http\Request;
 use Override;
 use Psr\Clock\ClockInterface;
@@ -34,6 +36,13 @@ use SensitiveParameter;
  * An unknown, revoked or expired token dispatches one
  * TokenAuthenticationFailedEvent per request. A missing token and a
  * successful authentication dispatch nothing.
+ *
+ * The guard reads the request that TokenRequestMiddleware passed on, else the
+ * one the router received (ActiveRequest), so it finds the user in any
+ * middleware, on a 404 page and while a response is streamed. With neither
+ * request (a command, a queue job, boot code) user() and id() throw an
+ * AuthException, check() returns false and guest() returns true. Inside a
+ * request it never throws: no token or a bad token is a guest.
  *
  * The user is loaded through the provider by the token's tokenable_id, and
  * accepted only when it is an instance of the token's tokenable_type (the
@@ -61,6 +70,9 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
     private ?PersonalAccessToken $resolvedToken = null;
 
+    /** The HTTP request a failure event was dispatched for, so each request reports at most one. */
+    private ?Request $failureReportedFor = null;
+
     public function __construct(
         private readonly TokenRepositoryInterface $repository,
         private readonly CurrentRequest $currentRequest,
@@ -73,13 +85,21 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         },
         private readonly string $name = 'token',
         private readonly ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?ActiveRequest $activeRequest = null,
     ) {}
 
+    /**
+     * @throws AuthException
+     */
     public function check(): bool
     {
-        return $this->user() !== null;
+        return $this->request() !== null
+            && $this->user() !== null;
     }
 
+    /**
+     * @throws AuthException
+     */
     public function guest(): bool
     {
         return !$this->check();
@@ -87,7 +107,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
     public function extractToken(): ?string
     {
-        $header = $this->currentRequest->get()?->header('Authorization');
+        $header = $this->request()?->header('Authorization');
 
         if (
             $header === null
@@ -99,8 +119,15 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         return substr($header, strlen(self::BEARER_PREFIX));
     }
 
+    /**
+     * @throws AuthException
+     */
     public function user(): ?AuthenticatableInterface
     {
+        if ($this->request() === null) {
+            throw AuthException::noCurrentRequest($this->name);
+        }
+
         $tokenEntity = $this->resolveTokenEntity();
 
         if ($tokenEntity === null) {
@@ -119,6 +146,9 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         return $user;
     }
 
+    /**
+     * @throws AuthException
+     */
     public function id(): int|string|null
     {
         return $this->user()?->getAuthIdentifier();
@@ -180,6 +210,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         $this->resolvedFor = null;
         $this->tokenResolved = false;
         $this->resolvedToken = null;
+        $this->failureReportedFor = null;
     }
 
     /**
@@ -218,11 +249,20 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     }
 
     /**
+     * The request the guard reads: the one TokenRequestMiddleware passed on,
+     * else the one the router received.
+     */
+    private function request(): ?Request
+    {
+        return $this->currentRequest->get() ?? $this->activeRequest?->get();
+    }
+
+    /**
      * Resolve the valid token entity for the current request, once per request.
      */
     private function resolveTokenEntity(): ?PersonalAccessToken
     {
-        $request = $this->currentRequest->get();
+        $request = $this->request();
 
         if (
             $this->tokenResolved
@@ -277,6 +317,13 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         TokenFailureReason $reason,
         ?int $tokenId,
     ): void {
+        $httpRequest = $this->activeRequest?->get() ?? $request;
+
+        if ($this->failureReportedFor === $httpRequest) {
+            return;
+        }
+
+        $this->failureReportedFor = $httpRequest;
         $this->eventDispatcher?->dispatch(new TokenAuthenticationFailedEvent(
             guard: $this->name,
             reason: $reason,
