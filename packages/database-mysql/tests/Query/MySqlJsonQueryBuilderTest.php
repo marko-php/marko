@@ -6,6 +6,7 @@ namespace Marko\Database\MySql\Tests\Query;
 
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\StatementInterface;
+use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
 use RuntimeException;
 use SortDirection;
@@ -237,6 +238,25 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
                 ->toContain("NOT JSON_CONTAINS_PATH(`data`, 'one', '$.addr')");
         },
     );
+
+    it('compiles a JSON path in orderBy with the driver\'s JSON operators', function (): void {
+        $connection = new MySqlMockConnection();
+
+        new MySqlQueryBuilder($connection)->table('users')
+            ->orderBy('data->user->>name', SortDirection::Descending)->get();
+        $mixed = $connection->lastQuerySql;
+
+        new MySqlQueryBuilder($connection)->table('users')->orderBy('data->age')->get();
+
+        expect($mixed)->toContain("ORDER BY JSON_UNQUOTE(JSON_EXTRACT(`data`, '$.user.name')) DESC")
+            ->and($connection->lastQuerySql)->toContain("ORDER BY JSON_EXTRACT(`data`, '$.age') ASC");
+    });
+
+    it('rejects an invalid JSON path in orderBy', function (): void {
+        $builder = new MySqlQueryBuilder(new MySqlMockConnection())->table('users');
+
+        expect(fn () => $builder->orderBy('data->user name'))->toThrow(InvalidJsonPathException::class);
+    });
 
     it('composes JSON path operators with WHERE, GROUP BY, HAVING, ORDER BY, and LIMIT correctly', function (): void {
         $connection = new MySqlMockConnection();

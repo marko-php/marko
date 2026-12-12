@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Query;
 
+use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
 use SortDirection;
 
@@ -162,6 +163,25 @@ describe('PgSqlQueryBuilder JSON operators', function (): void {
 
         expect($connection->lastQuerySql)->not->toContain($maliciousValue)
             ->and($connection->lastQueryBindings)->toBe([$maliciousValue]);
+    });
+
+    it('compiles a JSON path in orderBy with the driver\'s JSON operators', function (): void {
+        $connection = new MockConnection();
+
+        new PgSqlQueryBuilder($connection)->table('users')
+            ->orderBy('data->user->>name', SortDirection::Descending)->get();
+        $mixed = $connection->lastQuerySql;
+
+        new PgSqlQueryBuilder($connection)->table('users')->orderBy('data->age')->get();
+
+        expect($mixed)->toContain('ORDER BY "data"->\'user\'->>\'name\' DESC')
+            ->and($connection->lastQuerySql)->toContain('ORDER BY "data"->\'age\' ASC');
+    });
+
+    it('rejects an invalid JSON path in orderBy', function (): void {
+        $builder = new PgSqlQueryBuilder(new MockConnection())->table('users');
+
+        expect(fn () => $builder->orderBy('data->user name'))->toThrow(InvalidJsonPathException::class);
     });
 
     it('composes JSON path operators with WHERE, GROUP BY, HAVING, ORDER BY, and LIMIT correctly', function (): void {
