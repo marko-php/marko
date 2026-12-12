@@ -2398,7 +2398,6 @@ use Marko\Database\Query\QueryBuilderInterface;
 // connects and authenticates without modification.
 
 return [
-    // Type the parameter as ContainerInterface: the concrete Container resolves to a new, empty container
     'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
         $container->bind(IntrospectorInterface::class, CockroachDbIntrospector::class);

@@ -156,6 +156,11 @@ describe('DispatchWebhookJob retry', function (): void {
                 return true;
             }
 
+            public function bind(
+                string $interface,
+                string|Closure $implementation,
+            ): void {}
+
             public function singleton(string $id): void {}
 
             public function instance(
@@ -316,6 +321,11 @@ describe('DispatchWebhookJob retry', function (): void {
                 return true;
             }
 
+            public function bind(
+                string $interface,
+                string|Closure $implementation,
+            ): void {}
+
             public function singleton(string $id): void {}
 
             public function instance(
@@ -411,6 +421,11 @@ function failedWebhookDeliveryQueue(
         ): bool {
             return true;
         }
+
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
 
         public function singleton(string $id): void {}
 

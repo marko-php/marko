@@ -25,6 +25,29 @@ it('declares resolved instances on the container contract', function (): void {
         ->and($parameter->getDefaultValue())->toBeNull();
 });
 
+it('declares bind on ContainerInterface', function (): void {
+    $reflection = new ReflectionClass(ContainerInterface::class);
+
+    expect($reflection->hasMethod('bind'))->toBeTrue();
+
+    $method = $reflection->getMethod('bind');
+    [$interface, $implementation] = $method->getParameters();
+    $implementationType = $implementation->getType();
+
+    expect($method->getNumberOfParameters())->toBe(2)
+        ->and($interface->getName())->toBe('interface')
+        ->and((string) $interface->getType())->toBe('string')
+        ->and($implementation->getName())->toBe('implementation')
+        ->and($implementationType)->toBeInstanceOf(ReflectionUnionType::class)
+        ->and(
+            array_map(
+                fn (ReflectionNamedType $type): string => $type->getName(),
+                $implementationType->getTypes(),
+            ),
+        )->toEqualCanonicalizing(['string', Closure::class])
+        ->and((string) $method->getReturnType())->toBe('void');
+});
+
 it('resolves already built instances through the interface type', function (): void {
     $container = new Container();
     $container->singleton(ContainerInterfaceTestService::class);

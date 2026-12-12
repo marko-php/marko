@@ -177,6 +177,11 @@ final class SerializableWebhookJobTestHelpers
                 return true;
             }
 
+            public function bind(
+                string $interface,
+                string|Closure $implementation,
+            ): void {}
+
             public function singleton(string $id): void {}
 
             public function instance(
@@ -216,6 +221,11 @@ final class SerializableWebhookJobTestHelpers
             ): bool {
                 return false;
             }
+
+            public function bind(
+                string $interface,
+                string|Closure $implementation,
+            ): void {}
 
             public function singleton(string $id): void {}
 

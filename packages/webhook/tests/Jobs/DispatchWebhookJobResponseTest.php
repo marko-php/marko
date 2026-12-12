@@ -119,6 +119,11 @@ function webhookJob(
             return isset($this->services[$id]);
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(string $id): void {}
 
         public function instance(

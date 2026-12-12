@@ -67,6 +67,11 @@ function makeFileDriverMiddleware(
             return class_exists($id);
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(
             string $id,
         ): void {}

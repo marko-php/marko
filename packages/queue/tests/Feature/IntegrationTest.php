@@ -55,6 +55,11 @@ function createIntegrationNullContainer(): ContainerInterface
             return false;
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(string $id): void {}
 
         public function instance(
@@ -405,6 +410,11 @@ describe('Integration Tests', function (): void {
                 return true;
             }
 
+            public function bind(
+                string $interface,
+                string|Closure $implementation,
+            ): void {}
+
             public function singleton(string $id): void {}
 
             public function instance(
@@ -479,6 +489,11 @@ describe('Integration Tests', function (): void {
                 ): bool {
                     return true;
                 }
+
+                public function bind(
+                    string $interface,
+                    string|Closure $implementation,
+                ): void {}
 
                 public function singleton(string $id): void {}
 
@@ -578,6 +593,11 @@ describe('Integration Tests', function (): void {
                 ): bool {
                     return true;
                 }
+
+                public function bind(
+                    string $interface,
+                    string|Closure $implementation,
+                ): void {}
 
                 public function singleton(string $id): void {}
 

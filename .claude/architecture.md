@@ -718,7 +718,7 @@ interface ResettableInterface
 }
 ```
 
-`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process discovers what to reset via `Container::resolvedInstances(ResettableInterface::class)`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. `resolvedInstances()` lives on the concrete `Container` class, not on `ContainerInterface`.
+`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process discovers what to reset via `Container::resolvedInstances(ResettableInterface::class)`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. `resolvedInstances()` is declared on `ContainerInterface` and implemented by `Container`.
 
 Current implementors: `Session`, `AuthManager`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), and `Inertia` (`marko/inertia`).
 
@@ -752,7 +752,7 @@ Boot callbacks support auto-injection: any dependency registered in the containe
 
 ```php
 // module.php
-use Psr\Container\ContainerInterface;
+use Marko\Core\Container\ContainerInterface;
 
 return [
     'bindings' => [
