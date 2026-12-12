@@ -333,6 +333,27 @@ it('tracks whether entity is new (no ID) or persisted (has ID)', function (): vo
     expect($hydrator->isNew($persistedEntity, $metadata))->toBeFalse();
 });
 
+it('does not report a primary key missing from the snapshot as changed', function (): void {
+    $hydrator = new EntityHydrator();
+    $metadata = createUserMetadata();
+
+    $loaded = $hydrator->hydrate(HydratorTestUser::class, [
+        'name' => 'John Doe',
+        'email_address' => 'john@example.com',
+        'is_active' => 1,
+        'bio' => 'A developer',
+    ], $metadata);
+    $loaded->id = 3;
+    $loaded->name = 'Jane Doe';
+
+    $unsnapshotted = new HydratorTestUser();
+    $unsnapshotted->id = 3;
+    $unsnapshotted->name = 'Jane Doe';
+
+    expect($hydrator->getDirtyProperties($loaded, $metadata))->toBe(['name'])
+        ->and($hydrator->getDirtyProperties($unsnapshotted, $metadata))->toBe(['name']);
+});
+
 it('preserves original values for dirty checking', function (): void {
     $hydrator = new EntityHydrator();
     $metadata = createUserMetadata();
