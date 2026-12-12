@@ -92,13 +92,92 @@ it('resolves goto-definition to the translation file and line', function () {
 it('publishes a diagnostic when a translation key is missing from the default locale', function () {
     $feature = new TranslationFeature(makeStandardIndex());
 
-    $doc = "<?php \$translator->get('auth.unknown_key');";
+    $doc = "<?php function demo(Marko\\Translation\\Contracts\\TranslatorInterface \$translator) { \$translator->get('auth.unknown_key'); }";
     $diagnostics = $feature->diagnostics($doc);
 
     expect($diagnostics)->toHaveCount(1)
         ->and($diagnostics[0]['severity'])->toBe(1)
         ->and($diagnostics[0]['message'])->toBe('Unknown translation key: auth.unknown_key')
         ->and($diagnostics[0]['code'])->toBe('marko.translation.unknown_key');
+});
+
+it('reports nothing for a get call on a container or session', function () {
+    $feature = new TranslationFeature(makeStandardIndex());
+
+    $doc = "<?php\n\$container->get('some.service');\n\$this->session->get('cart');\n";
+
+    expect($feature->diagnostics($doc))->toBeEmpty();
+});
+
+it('does not check a config get call against translation keys', function () {
+    $feature = new TranslationFeature(makeStandardIndex());
+
+    $doc = <<<'PHP'
+        <?php
+        use Marko\Config\ConfigRepositoryInterface;
+
+        function demo(
+            ConfigRepositoryInterface $config,
+        ): void {
+            $config->get('session.lifetime');
+        }
+        PHP;
+
+    expect($feature->diagnostics($doc))->toBeEmpty();
+});
+
+it('still reports an unknown key on a typed translator', function () {
+    $feature = new TranslationFeature(makeStandardIndex());
+
+    $doc = <<<'PHP'
+        <?php
+        use Marko\Translation\Translator;
+
+        class Demo
+        {
+            public function __construct(private Translator $translator) {}
+
+            public function run(): void
+            {
+                $this->translator->get('auth.unknown_key');
+                $this->anything->choice('auth.unknown_choice', 2);
+            }
+        }
+        PHP;
+    $diagnostics = $feature->diagnostics($doc);
+
+    expect(array_column($diagnostics, 'message'))->toBe([
+        'Unknown translation key: auth.unknown_key',
+        'Unknown translation key: auth.unknown_choice',
+    ])
+        ->and($diagnostics[0]['range'])->toBe([
+            'start' => ['line' => 9, 'character' => 32],
+            'end' => ['line' => 9, 'character' => 48],
+        ]);
+});
+
+it('reports nothing for has calls', function () {
+    $feature = new TranslationFeature(makeStandardIndex());
+
+    $doc = <<<'PHP'
+        <?php
+        function demo(
+            Marko\Translation\Contracts\TranslatorInterface $translator,
+        ): void {
+            $translator->has('auth.unknown_key');
+        }
+        PHP;
+
+    expect($feature->diagnostics($doc))->toBeEmpty();
+});
+
+it('keeps offering completion inside a get call on an untyped receiver', function () {
+    $feature = new TranslationFeature(makeStandardIndex());
+
+    $lineText = '$session->get(\'mess';
+
+    expect($feature->detectContext($lineText, strlen($lineText)))->toBe('mess')
+        ->and($feature->detectContext('$translator->has(\'mess', 22))->toBeNull();
 });
 
 it('suggests closest-match keys in the diagnostic code action', function () {

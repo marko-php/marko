@@ -8,11 +8,21 @@ use Marko\CodeIndexer\Cache\IndexCache;
 
 readonly class TranslationFeature
 {
-    private const array TRANSLATOR_METHODS = ['get', 'choice', 'has'];
+    private const array TRANSLATOR_METHODS = ['get', 'choice'];
+
+    /** Methods only the translator has: checked on any receiver */
+    private const array TRANSLATOR_ONLY_METHODS = ['choice'];
+
+    /** Receivers whose `get` call reads a translation key */
+    private const array TRANSLATOR_TYPES = [
+        'Marko\Translation\Contracts\TranslatorInterface',
+        'Marko\Translation\Translator',
+    ];
 
     public function __construct(
         private IndexCache $index,
         private string $defaultLocale = 'en',
+        private ReceiverCalls $calls = new ReceiverCalls(),
     ) {}
 
     /**
@@ -151,28 +161,23 @@ readonly class TranslationFeature
         }
 
         $diagnostics = [];
-        $lines = explode("\n", $documentText);
 
-        foreach ($lines as $lineNum => $line) {
-            $pattern = '/->\s*(' . implode('|', self::TRANSLATOR_METHODS) . ')\s*\(\s*[\'"]([^\'"]+)[\'"]/';
+        foreach ($this->calls->find($documentText, self::TRANSLATOR_ONLY_METHODS, self::TRANSLATOR_TYPES) as $call) {
+            $key = $call['key'];
 
-            if (preg_match_all($pattern, $line, $matches, PREG_OFFSET_CAPTURE)) {
-                foreach ($matches[2] as [$key, $offset]) {
-                    if (in_array($key, $known, true)) {
-                        continue;
-                    }
-
-                    $diagnostics[] = [
-                        'range' => [
-                            'start' => ['line' => $lineNum, 'character' => $offset],
-                            'end' => ['line' => $lineNum, 'character' => $offset + strlen($key)],
-                        ],
-                        'severity' => 1,
-                        'message' => "Unknown translation key: $key",
-                        'code' => 'marko.translation.unknown_key',
-                    ];
-                }
+            if (in_array($key, $known, true)) {
+                continue;
             }
+
+            $diagnostics[] = [
+                'range' => [
+                    'start' => ['line' => $call['line'], 'character' => $call['character']],
+                    'end' => ['line' => $call['line'], 'character' => $call['character'] + strlen($key)],
+                ],
+                'severity' => 1,
+                'message' => "Unknown translation key: $key",
+                'code' => 'marko.translation.unknown_key',
+            ];
         }
 
         return $diagnostics;

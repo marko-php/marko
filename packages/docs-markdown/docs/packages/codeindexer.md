@@ -103,6 +103,8 @@ Hand edits to individual files inside `vendor/` are not tracked. Use `marko inde
 
 Config keys from the project-root `config/` directory are recorded with the module name `project` (`IndexCache::ROOT_CONFIG_MODULE`), so tooling such as `marko-lsp` recognizes app-level keys and overrides.
 
+Array sections are indexed as keys of type `array`, next to the keys inside them. Their default value is not recorded.
+
 ## API Reference
 
 ### `IndexCache`
@@ -121,6 +123,7 @@ The concrete indexer. Holds both the raw key/value cache and the high-level symb
 | `getCommands()` | `list<CommandEntry>` | All `#[Command]` registrations |
 | `getRoutes()` | `list<RouteEntry>` | All route attributes |
 | `getConfigKeys()` | `list<ConfigKeyEntry>` | All config keys |
+| `getConfigFiles()` | `list<ConfigFileEntry>` | Every config file, with the prefixes below which not every key can be listed |
 | `getTemplates()` | `list<TemplateEntry>` | Latte and Twig templates of enabled modules, strongest module first |
 | `getTranslationKeys()` | `list<TranslationEntry>` | All translation keys |
 | `findObserversForEvent(string $eventClass)` | `list<ObserverEntry>` | Observers listening to a given event |
