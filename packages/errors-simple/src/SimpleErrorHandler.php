@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\ErrorsSimple;
 
 use ErrorException;
+use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
@@ -201,7 +202,16 @@ class SimpleErrorHandler implements ErrorHandlerInterface
             return;
         }
 
-        $this->previousExceptionHandler = set_exception_handler([$this, 'handleException']);
+        // PHP ends with status 0 when an exception handler returns. Keep its failure status on the
+        // command line, so cron jobs and deploy scripts see that the script failed. Only the registered
+        // function exits: code that calls handle() or handleException() itself keeps running.
+        $this->previousExceptionHandler = set_exception_handler(function (Throwable $exception): void {
+            $this->handleException($exception);
+
+            if ($this->environment->isCli()) {
+                exit(BootstrapErrorHandler::EXIT_STATUS);
+            }
+        });
         $this->previousErrorHandler = set_error_handler([$this, 'handleError']);
         register_shutdown_function([$this, 'handleShutdown']);
         $this->registered = true;
