@@ -44,19 +44,6 @@ function rateLimiterProxyProject(
         'extra' => ['marko' => ['module' => true]],
     ], JSON_THROW_ON_ERROR));
 
-    // One counter store for the whole process, as a real cache driver is.
-    file_put_contents("$base/app/shop/module.php", <<<'PHP'
-        <?php
-
-        declare(strict_types=1);
-
-        use Marko\Cache\Contracts\CacheInterface;
-
-        return [
-            'singletons' => [CacheInterface::class],
-        ];
-        PHP);
-
     file_put_contents("$base/app/shop/src/ShopController.php", <<<PHP
         <?php
 
