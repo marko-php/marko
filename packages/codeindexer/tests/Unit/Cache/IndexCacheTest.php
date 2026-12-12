@@ -19,7 +19,6 @@ use Marko\CodeIndexer\ValueObject\TemplateEntry;
 use Marko\CodeIndexer\ValueObject\TranslationEntry;
 use Marko\CodeIndexer\Views\TemplateScanner;
 use Marko\Core\Path\ProjectPaths;
-use StreamException;
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 

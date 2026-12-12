@@ -768,7 +768,7 @@ php vendor/bin/marko queue:restart
 
 Any other value fails loudly: resolving `RestartSignalInterface` (so `queue:work` and `queue:restart`) throws a `QueueException` naming the valid drivers. There is no fallback from one driver to the other.
 
-`FileRestartSignal` writes the token to the file named by `queue.restart_signal` (`storage/queue/restart` under the project root by default; set `QUEUE_RESTART_SIGNAL` to change it). It writes to a temp file and renames it into place, so a worker never reads a half-written token. Run `queue:restart` as a user that can create and write that file, and run the workers as a user that can read it. When the file or its directory cannot be written or read, `FileRestartSignal` throws a `QueueException` that names the operating system's reason, with the original `StreamException` as `previous`.
+`FileRestartSignal` writes the token to the file named by `queue.restart_signal` (`storage/queue/restart` under the project root by default; set `QUEUE_RESTART_SIGNAL` to change it). It writes to a temp file and renames it into place, so a worker never reads a half-written token. Run `queue:restart` as a user that can create and write that file, and run the workers as a user that can read it. When the file or its directory cannot be written or read, `FileRestartSignal` throws a `QueueException` that names the operating system's reason. When PHP reported the failure as a `StreamException`, it is the `previous`.
 
 ##### Workers on several hosts
 
