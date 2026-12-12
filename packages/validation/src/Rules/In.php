@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Validation\Rules;
 
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
-class In implements RuleInterface
+class In implements ParameterizedRuleInterface
 {
     /**
      * @var array<mixed>
@@ -46,11 +46,21 @@ class In implements RuleInterface
         string $field,
         mixed $value,
     ): string {
-        $allowed = implode(', ', array_map(
-            static fn ($v) => is_string($v) ? "'$v'" : (string) $v,
+        return "The $field field must be one of: {$this->allowed()}.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'values' => $this->allowed(),
+        ];
+    }
+
+    private function allowed(): string
+    {
+        return implode(', ', array_map(
+            static fn (mixed $v): string => is_string($v) ? "'$v'" : (string) $v,
             $this->values,
         ));
-
-        return "The $field field must be one of: $allowed.";
     }
 }

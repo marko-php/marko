@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use Marko\Core\Contracts\UploadedFileInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 
-readonly class Max extends AbstractSizeRule
+readonly class Max extends AbstractSizeRule implements ParameterizedRuleInterface
 {
     public function __construct(
         private int|float $maximum,
@@ -19,6 +20,13 @@ readonly class Max extends AbstractSizeRule
     public function asNumeric(): RuleInterface
     {
         return new self($this->maximum, true);
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'max' => $this->maximum,
+        ];
     }
 
     public function passes(

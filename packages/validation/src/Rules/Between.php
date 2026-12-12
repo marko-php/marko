@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use Marko\Core\Contracts\UploadedFileInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 
-readonly class Between extends AbstractSizeRule
+readonly class Between extends AbstractSizeRule implements ParameterizedRuleInterface
 {
     public function __construct(
         private int|float $minimum,
@@ -20,6 +21,14 @@ readonly class Between extends AbstractSizeRule
     public function asNumeric(): RuleInterface
     {
         return new self($this->minimum, $this->maximum, true);
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'min' => $this->minimum,
+            'max' => $this->maximum,
+        ];
     }
 
     public function passes(

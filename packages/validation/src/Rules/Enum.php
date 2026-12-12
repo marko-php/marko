@@ -6,7 +6,7 @@ namespace Marko\Validation\Rules;
 
 use BackedEnum;
 use InvalidArgumentException;
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use ReflectionEnum;
 use ReflectionNamedType;
 
@@ -16,7 +16,7 @@ use ReflectionNamedType;
  * An int-backed enum also accepts an integer string (`"2"`), since form input is always a
  * string. There is no `enum:` rule string: build it with Enum::of(Status::class).
  */
-readonly class Enum implements RuleInterface
+readonly class Enum implements ParameterizedRuleInterface
 {
     /**
      * @var list<BackedEnum>
@@ -122,12 +122,22 @@ readonly class Enum implements RuleInterface
         string $field,
         mixed $value,
     ): string {
-        $allowed = implode(', ', array_map(
+        return "The $field field must be one of: {$this->allowed()}.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'values' => $this->allowed(),
+        ];
+    }
+
+    private function allowed(): string
+    {
+        return implode(', ', array_map(
             static fn (BackedEnum $case): string => is_string($case->value) ? "'$case->value'" : (string) $case->value,
             $this->cases,
         ));
-
-        return "The $field field must be one of: $allowed.";
     }
 
     private function resolve(

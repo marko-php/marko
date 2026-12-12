@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Validation\Rules;
 
-use Marko\Validation\Contracts\RuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
-readonly class Regex implements RuleInterface
+readonly class Regex implements ParameterizedRuleInterface
 {
     public function __construct(
         private string $pattern,
@@ -39,5 +39,12 @@ readonly class Regex implements RuleInterface
         mixed $value,
     ): string {
         return "The $field field format is invalid.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'pattern' => $this->pattern,
+        ];
     }
 }
