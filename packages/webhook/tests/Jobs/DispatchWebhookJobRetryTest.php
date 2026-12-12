@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Tests\Jobs;
 
-use Closure;
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
-use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\HttpResponse;
-use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeQueue;
@@ -113,63 +108,9 @@ describe('DispatchWebhookJob retry', function (): void {
         );
         $fakeQueue = new FakeQueue();
 
-        $container = new readonly class ($dispatcher, $deliveryService, $config, $fakeQueue) implements ContainerInterface
-        {
-            public function __construct(
-                private WebhookDispatcher $dispatcher,
-                private WebhookDeliveryService $deliveryService,
-                private ConfigRepositoryInterface $config,
-                private QueueInterface $queue,
-            ) {}
-
-            public function get(
-                string $id,
-            ): object {
-                return match ($id) {
-                    EncryptorInterface::class => new FakeEncryptor(),
-                    WebhookDispatcherInterface::class => $this->dispatcher,
-                    WebhookDeliveryService::class => $this->deliveryService,
-                    ConfigRepositoryInterface::class => $this->config,
-                    QueueInterface::class => $this->queue,
-                    default => throw new RuntimeException("No binding for: $id"),
-                };
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return true;
-            }
-
-            public function bind(
-                string $interface,
-                string|Closure $implementation,
-            ): void {}
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
-
         // Attempt 1: first failure should re-queue with delay = 60 * 2^1 = 120
         $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 1);
-        $job->setContainer($container);
-        $job->handle();
+        $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $fakeQueue);
 
         // Should have re-queued with delay
         expect($fakeQueue->pushed)->toHaveCount(1)
@@ -264,63 +205,9 @@ describe('DispatchWebhookJob retry', function (): void {
         );
         $fakeQueue = new FakeQueue();
 
-        $container = new readonly class ($dispatcher, $deliveryService, $config, $fakeQueue) implements ContainerInterface
-        {
-            public function __construct(
-                private WebhookDispatcher $dispatcher,
-                private WebhookDeliveryService $deliveryService,
-                private ConfigRepositoryInterface $config,
-                private QueueInterface $queue,
-            ) {}
-
-            public function get(
-                string $id,
-            ): object {
-                return match ($id) {
-                    EncryptorInterface::class => new FakeEncryptor(),
-                    WebhookDispatcherInterface::class => $this->dispatcher,
-                    WebhookDeliveryService::class => $this->deliveryService,
-                    ConfigRepositoryInterface::class => $this->config,
-                    QueueInterface::class => $this->queue,
-                    default => throw new RuntimeException("No binding for: $id"),
-                };
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return true;
-            }
-
-            public function bind(
-                string $interface,
-                string|Closure $implementation,
-            ): void {}
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
-
         // Attempt 3 = max_retries, should NOT re-queue
         $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 3);
-        $job->setContainer($container);
-        $job->handle();
+        $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $fakeQueue);
 
         // Should NOT have re-queued
         expect($fakeQueue->pushed)->toBeEmpty();
@@ -358,59 +245,6 @@ function failedWebhookDeliveryQueue(
         new FakeClock(),
         DatabaseTimezoneConfig::fromName('UTC'),
     );
-    $container = new readonly class ($dispatcher, $deliveryService, $config, $queue) implements ContainerInterface
-    {
-        public function __construct(
-            private WebhookDispatcherInterface $dispatcher,
-            private WebhookDeliveryService $deliveryService,
-            private ConfigRepositoryInterface $config,
-            private QueueInterface $queue,
-        ) {}
-
-        public function get(
-            string $id,
-        ): object {
-            return match ($id) {
-                EncryptorInterface::class => new FakeEncryptor(),
-                WebhookDispatcherInterface::class => $this->dispatcher,
-                WebhookDeliveryService::class => $this->deliveryService,
-                ConfigRepositoryInterface::class => $this->config,
-                QueueInterface::class => $this->queue,
-                default => throw new RuntimeException("No binding for: $id"),
-            };
-        }
-
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
-
     $payload = new WebhookPayload(
         url: 'https://example.com/webhook',
         event: 'order.created',
@@ -418,8 +252,7 @@ function failedWebhookDeliveryQueue(
         secret: 'my-signing-secret',
     );
     $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), $attemptNumber);
-    $job->setContainer($container);
-    $job->handle();
+    $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $queue);
 
     return $queue;
 }

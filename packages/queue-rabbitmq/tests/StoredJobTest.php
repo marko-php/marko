@@ -84,7 +84,7 @@ function storedRabbitmqJobWorker(
     $clock = new FakeClock();
     $logger = new FakeLogger();
     $events = new FakeEventDispatcher();
-    $runner = new JobRunner(new Container(), $envelope, $events);
+    $runner = new JobRunner(new Container(), $events);
     $config = new QueueConfig(new FakeConfigRepository([
         'queue.queue' => 'default',
         'queue.max_attempts' => 3,

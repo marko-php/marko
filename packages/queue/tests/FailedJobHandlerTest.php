@@ -8,7 +8,6 @@ use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\QueueException;
@@ -206,35 +205,44 @@ class HandlerLoggerProbeJob extends Job implements FailableJobInterface
     }
 }
 
-class HandlerContainerAwareFailableJob extends Job implements ContainerAwareJobInterface, FailableJobInterface
+class HandlerCleanupService
 {
-    private ?ContainerInterface $container = null;
+    public ?ArrayObject $log = null;
 
-    public ?object $resolvedInFailed = null;
+    /** @var list<Throwable> */
+    public array $failures = [];
 
-    public function setContainer(
-        ContainerInterface $container,
+    public function record(
+        Throwable $exception,
     ): void {
-        $this->container = $container;
+        $this->log?->append('failed:' . $exception->getMessage());
+        $this->failures[] = $exception;
     }
+}
 
-    public function setJobEnvelope(JobEnvelope $jobEnvelope): void {}
+interface HandlerUnboundService {}
 
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
+class HandlerServiceFailableJob extends Job implements FailableJobInterface
+{
     public function handle(): void {}
 
     public function failed(
         Throwable $exception,
+        HandlerCleanupService $service,
     ): void {
-        $this->resolvedInFailed = $this->container?->get(HandlerCleanupService::class);
+        $service->record($exception);
     }
 }
 
-class HandlerCleanupService {}
+class HandlerUnboundServiceFailableJob extends Job implements FailableJobInterface
+{
+    public function handle(): void {}
+
+    public function failed(
+        Throwable $exception,
+        HandlerUnboundService $service,
+    ): void {}
+}
 
 /**
  * @return array{
@@ -256,7 +264,7 @@ function createLoggingFailedJobHandler(
     $handler = new FailedJobHandler(
         $repository,
         $envelope,
-        new JobRunner($container, $envelope, new FakeEventDispatcher()),
+        new JobRunner($container, new FakeEventDispatcher()),
         $events,
         new FakeClock('2026-10-31 09:30:00'),
         $logger,
@@ -470,19 +478,6 @@ describe('FailedJobHandler', function (): void {
             ->and($errors[0]['message'])->toContain('(id plain) failed on queue default: RuntimeException: boom');
     });
 
-    it('gives a container-aware job its container while failed() runs, then releases it', function (): void {
-        $service = new HandlerCleanupService();
-        $container = new Container();
-        $container->instance(HandlerCleanupService::class, $service);
-        ['handler' => $handler] = createLoggingFailedJobHandler(container: $container);
-        $job = new HandlerContainerAwareFailableJob();
-        $job->setId('aware');
-
-        $handler->handle($job, 'default', new RuntimeException('boom'));
-
-        expect($job->resolvedInFailed)->toBe($service);
-    });
-
     it(
         'stores a job whose payload cannot be serialized with a placeholder and still calls failed()',
         function (): void {
@@ -653,6 +648,46 @@ describe('FailedJobHandler', function (): void {
             ->and($stored->exception)->toContain('plain reason')
             ->and($stored->exception)->toContain('never unserialized');
     })->issue(419);
+
+    it('calls failed() with the exception and its services after the job is stored', function (): void {
+        $log = new ArrayObject();
+        $service = new HandlerCleanupService();
+        $service->log = $log;
+        $container = new Container();
+        $container->instance(HandlerCleanupService::class, $service);
+        ['handler' => $handler] = createLoggingFailedJobHandler($log, container: $container);
+        $job = new HandlerServiceFailableJob();
+        $job->setId('with-service');
+        $exception = new RuntimeException('boom');
+
+        $handler->handle($job, 'default', $exception);
+
+        expect($service->failures)->toBe([$exception])
+            ->and($log->getArrayCopy())->toBe([
+                'store:with-service',
+                'failed:boom',
+                'event:' . JobFailedEvent::class,
+            ]);
+    });
+
+    it(
+        'logs a failed() hook whose service cannot be resolved and still dispatches JobFailedEvent',
+        function (): void {
+            ['handler' => $handler, 'events' => $events, 'logger' => $logger] = createLoggingFailedJobHandler();
+            $job = new HandlerUnboundServiceFailableJob();
+            $job->setId('unbound');
+
+            $handler->handle($job, 'default', new RuntimeException('boom'));
+
+            $errors = $logger->entriesForLevel(LogLevel::Error);
+
+            expect($errors)->toHaveCount(2)
+                ->and($errors[1]['message'])
+                ->toContain('failed() of job ' . HandlerUnboundServiceFailableJob::class)
+                ->toContain('BindingException')
+                ->and($events->events)->toHaveCount(1);
+        },
+    );
 });
 
 /**

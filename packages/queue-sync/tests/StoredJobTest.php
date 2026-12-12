@@ -42,7 +42,7 @@ function storedSyncJobQueue(): SyncQueue
 {
     $envelope = storedSyncJobEnvelope();
     $events = new FakeEventDispatcher();
-    $runner = new JobRunner(new Container(), $envelope, $events);
+    $runner = new JobRunner(new Container(), $events);
 
     return new SyncQueue(
         $runner,

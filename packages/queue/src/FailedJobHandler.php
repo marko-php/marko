@@ -157,14 +157,14 @@ class FailedJobHandler implements FailedJobHandlerInterface
     }
 
     /**
-     * Call failed() with the container a container-aware job holds during handle().
+     * Call failed() through the job runner, so the services it type-hints come from the container.
      */
     private function callFailedHook(
         FailableJobInterface&JobInterface $job,
         Throwable $exception,
     ): void {
         try {
-            $this->jobRunner->withContainer($job, static fn () => $job->failed($exception));
+            $this->jobRunner->callFailed($job, $exception);
         } catch (Throwable $hookError) {
             $this->logger->error(sprintf(
                 '[marko/queue] failed() of job %s (id %s) threw %s: %s',

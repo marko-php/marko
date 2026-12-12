@@ -4,66 +4,38 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use AllowDynamicProperties;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Queue\Exceptions\SerializationException;
-use RuntimeException;
+use Psr\Container\ContainerExceptionInterface;
 
-class AsyncObserverJob extends Job implements ContainerAwareJobInterface
+/*
+ * A payload stored by 0.16 holds the removed container and jobEnvelope properties. Without this attribute
+ * PHP reports a deprecation for each of them when such a job is unserialized.
+ */
+#[AllowDynamicProperties]
+class AsyncObserverJob extends Job
 {
-    private ?ContainerInterface $container = null;
-
-    private ?JobEnvelope $jobEnvelope = null;
-
     public function __construct(
         public readonly string $observerClass,
         public readonly string $eventData,
     ) {}
 
-    public function setContainer(
-        ContainerInterface $container,
-    ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
-    ): void {
-        $this->jobEnvelope = $jobEnvelope;
-    }
-
     /**
      * Execute the async observer job.
      *
-     * Resolves the observer from the container and invokes its handle() method
-     * with the deserialized event. When a JobEnvelope has been set, the eventData
-     * is treated as an HMAC-signed envelope and verified before unserializing.
+     * Verifies and unwraps the HMAC-signed eventData before unserializing it, then gets the observer
+     * from the container by class name and invokes its handle() method with the event.
      *
-     * The worker and the sync driver call releaseContainer() afterwards, even on failure.
-     *
-     * @throws SerializationException|RuntimeException
+     * @throws ContainerExceptionInterface|SerializationException
      */
-    public function handle(): void
-    {
-        if ($this->container === null) {
-            throw new RuntimeException(
-                'AsyncObserverJob::handle() was called without a container. '
-                . 'Call setContainer() before handle() to provide the DI container for observer resolution.',
-            );
-        }
+    public function handle(
+        ContainerInterface $container,
+        JobEnvelope $jobEnvelope,
+    ): void {
+        $event = unserialize($jobEnvelope->verifyAndUnwrap($this->eventData));
 
-        $rawEventData = $this->jobEnvelope !== null
-            ? $this->jobEnvelope->verifyAndUnwrap($this->eventData)
-            : $this->eventData;
-
-        $event = unserialize($rawEventData);
-
-        $observer = $this->container->get($this->observerClass);
+        $observer = $container->get($this->observerClass);
         $observer->handle($event);
-    }
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-        $this->jobEnvelope = null;
     }
 }

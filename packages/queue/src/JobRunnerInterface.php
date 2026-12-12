@@ -13,10 +13,10 @@ use Throwable;
 interface JobRunnerInterface
 {
     /**
-     * Run one attempt of the job: count the attempt, call handle(), and count an exception
-     * before rethrowing it. JobProcessingEvent is dispatched before handle() and JobProcessedEvent
+     * Run one attempt of the job: count the attempt, call handle() with the services it type-hints, and count
+     * an exception before rethrowing it. JobProcessingEvent is dispatched before handle() and JobProcessedEvent
      * after it returns, both carrying $queue: the queue the job was taken from (or, for the sync
-     * driver, pushed onto). A container-aware job holds the container only while it runs.
+     * driver, pushed onto).
      *
      * @throws Throwable Whatever handle() throws
      */
@@ -26,16 +26,13 @@ interface JobRunnerInterface
     ): void;
 
     /**
-     * Call the callback with the container and job envelope given to a container-aware job,
-     * and release them afterwards whether the callback returns or throws.
+     * Call failed() of a failable job: the Throwable goes in as its first parameter, whatever it is called,
+     * and the container resolves the others.
      *
-     * @template T
-     * @param callable(): T $callback
-     * @return T
-     * @throws Throwable Whatever the callback throws
+     * @throws Throwable Whatever failed() throws, or the container's error when a service cannot be built
      */
-    public function withContainer(
-        JobInterface $job,
-        callable $callback,
-    ): mixed;
+    public function callFailed(
+        FailableJobInterface&JobInterface $job,
+        Throwable $exception,
+    ): void;
 }

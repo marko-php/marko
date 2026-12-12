@@ -106,7 +106,7 @@ $queue->assertNothingPushed();
 $queue->assertNotPushed(ProcessPaymentJob::class);
 ```
 
-`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; [`marko/cache-array`](/docs/packages/cache-array/)'s `ArrayLockStore` keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Jobs that aren't unique never need it:
+`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; [`marko/cache-array`](/docs/packages/cache-array/)'s `ArrayLockStore` keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Like a real queue, it also [refuses a job](/docs/packages/queue/#what-a-push-checks) with no public `handle()`, or a `FailableJobInterface` job without a valid `failed()`, by throwing a `QueueException`. Jobs that aren't unique never need the lock factory:
 
 ```php
 use Marko\Cache\Lock\LockFactory;

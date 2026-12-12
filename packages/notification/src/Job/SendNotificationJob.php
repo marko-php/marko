@@ -4,55 +4,33 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Job;
 
-use Marko\Core\Container\ContainerInterface;
+use AllowDynamicProperties;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
+use Marko\Notification\Exceptions\ChannelException;
+use Marko\Notification\Exceptions\NotificationException;
 use Marko\Notification\NotificationSender;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Job;
-use Marko\Queue\JobEnvelope;
-use RuntimeException;
 
-class SendNotificationJob extends Job implements ContainerAwareJobInterface
+/**
+ * A payload stored by 0.16 holds the removed private container property. Without the attribute PHP reports a
+ * deprecation for that dynamic property when it loads the job.
+ */
+#[AllowDynamicProperties]
+class SendNotificationJob extends Job
 {
-    private ?ContainerInterface $container = null;
-
     public function __construct(
         /** @var NotifiableInterface|array<NotifiableInterface> */
         public readonly NotifiableInterface|array $notifiables,
         public readonly NotificationInterface $notification,
     ) {}
 
-    public function setContainer(
-        ContainerInterface $container,
-    ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
-    ): void {
-        // Not needed for this job — HMAC envelope is only for AsyncObserverJob event data
-    }
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
     /**
-     * @throws RuntimeException
+     * @throws NotificationException|ChannelException
      */
-    public function handle(): void
-    {
-        if ($this->container === null) {
-            throw new RuntimeException(
-                'SendNotificationJob::handle() was called without a container. '
-                . 'Call setContainer() before handle() to provide the DI container for service resolution.',
-            );
-        }
-
-        $sender = $this->container->get(NotificationSender::class);
+    public function handle(
+        NotificationSender $sender,
+    ): void {
         $sender->send($this->notifiables, $this->notification);
     }
 }

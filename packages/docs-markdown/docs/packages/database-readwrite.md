@@ -220,17 +220,20 @@ Beyond clearing the sticky flag, `reset()` also rolls back any transaction left 
 ```php
 use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Queue\JobInterface;
+use Marko\Queue\JobRunnerInterface;
 
 class JobWorker
 {
     public function __construct(
         private ConnectionInterface $connection,
+        private JobRunnerInterface $jobRunner,
     ) {}
 
-    public function run(Job $job): void
+    public function run(JobInterface $job): void
     {
         try {
-            $job->handle();
+            $this->jobRunner->run($job, 'default');
         } finally {
             // Always reset between jobs — even if the job threw
             if ($this->connection instanceof ReadWriteConnection) {
