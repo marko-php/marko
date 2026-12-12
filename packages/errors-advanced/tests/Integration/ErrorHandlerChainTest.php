@@ -2,15 +2,11 @@
 
 declare(strict_types=1);
 
-use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
-use Marko\ErrorsAdvanced\AdvancedErrorHandler;
-use Marko\ErrorsAdvanced\Tests\Fixtures\ClockedContainer;
 use Marko\ErrorsAdvanced\Tests\Fixtures\OutputSafeAdvancedErrorHandler;
 use Marko\ErrorsSimple\Environment;
-use Marko\ErrorsSimple\SimpleErrorHandler;
 use Marko\Testing\Fake\FakeClock;
 
 describe('Error Handler Chain Integration', function () {
@@ -129,54 +125,5 @@ describe('Error Handler Chain Integration', function () {
             ->and($output)->toContain('Web environment test')
             ->and($output)->toContain('prefers-color-scheme: dark')
             ->and($output)->toContain('<style>');
-    });
-
-    it('module bindings resolve correctly', function () {
-        $modulePath = dirname(__DIR__, 2) . '/module.php';
-        $config = require $modulePath;
-
-        // Bindings map interface to implementation, and the boot function is callable
-        expect($config['bindings'])->toHaveKey(ErrorHandlerInterface::class)
-            ->and(ClockedContainer::withModule($config)->get(ErrorHandlerInterface::class))
-            ->toBeInstanceOf(AdvancedErrorHandler::class)
-            ->and($config['boot'])->toBeCallable();
-
-        // AdvancedErrorHandler implements the interface correctly
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock());
-        expect($handler)->toBeInstanceOf(ErrorHandlerInterface::class);
-    });
-
-    it('preference system works', function () {
-        // Both packages bind to the same interface
-        $simpleModulePath = dirname(__DIR__, 3) . '/errors-simple/module.php';
-        $advancedModulePath = dirname(__DIR__, 2) . '/module.php';
-
-        $simpleConfig = require $simpleModulePath;
-        $advancedConfig = require $advancedModulePath;
-
-        // errors-simple binds SimpleErrorHandler; errors-advanced binds AdvancedErrorHandler (overrides simple)
-        expect($simpleConfig['bindings'][ErrorHandlerInterface::class])
-            ->toBe(SimpleErrorHandler::class)
-            ->and(ClockedContainer::withModule($advancedConfig)->get(ErrorHandlerInterface::class))
-            ->toBeInstanceOf(AdvancedErrorHandler::class);
-
-        // Both handlers implement the same interface
-        $environment = new Environment();
-        $simpleHandler = new SimpleErrorHandler($environment, new FakeClock());
-        $advancedHandler = new OutputSafeAdvancedErrorHandler(new FakeClock());
-
-        expect($simpleHandler)->toBeInstanceOf(ErrorHandlerInterface::class)
-            ->and($advancedHandler)->toBeInstanceOf(ErrorHandlerInterface::class);
-
-        // When errors-advanced is loaded after errors-simple, its binding takes precedence
-        // (Simulated by checking that AdvancedErrorHandler is the final binding)
-        $mergedBindings = array_merge(
-            $simpleConfig['bindings'],
-            $advancedConfig['bindings'],
-        );
-
-        expect($mergedBindings[ErrorHandlerInterface::class])->toBe(AdvancedErrorHandler::class)
-            ->and(ClockedContainer::withModule($advancedConfig)->get(ErrorHandlerInterface::class))
-            ->toBeInstanceOf(AdvancedErrorHandler::class);
     });
 });

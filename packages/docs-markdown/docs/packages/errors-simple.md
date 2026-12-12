@@ -22,7 +22,7 @@ The one exception is a warning in a development web request (`MARKO_ENV` of `dev
 composer require marko/errors-simple
 ```
 
-The handler registers automatically via module boot --- no configuration required. `ErrorHandlerInterface` is bound as a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
+The handler registers automatically via module boot --- no configuration required. The module binds `ErrorHandlerInterface` to `AdvancedErrorHandler` when `marko/errors-advanced` is installed, and to `SimpleErrorHandler` otherwise. A binding in an app module, or a Preference on `ErrorHandlerInterface`, still wins. The handler is a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
 
 ## Usage
 
