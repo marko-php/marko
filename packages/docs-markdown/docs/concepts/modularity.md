@@ -25,7 +25,7 @@ The module system treats a module as any Composer package that Marko recognizes.
 }
 ```
 
-The `extra.marko.module` flag tells Marko this package should be wired into the application. Without it, the package is treated as a plain Composer dependency — installed but not discovered by the module system.
+The `extra.marko.module` flag tells Marko this package should be wired into the application. Without it, a package in `vendor/` is treated as a plain Composer dependency — installed but not discovered by the module system. In `app/`, a folder with a `src/` directory or a `module.php` and no flag throws an error instead, so a forgotten flag is never silent. Set the flag to `false` to say the folder is not a module.
 
 No service provider registration, no boot methods, no kernel configuration. Marko discovers modules automatically.
 
@@ -81,6 +81,8 @@ return [
 | `shutdown` | Closure run when the application shuts down, with its parameters injected |
 | `globalMiddleware` | Middleware classes that run on every route |
 | `discovery` | Classes that add their own section to the discovery cache |
+
+These are the only valid keys. An unknown key, such as `preferences`, throws an error that lists the valid keys and, for a typo, suggests the closest one.
 
 ## Interface/Implementation Split
 
