@@ -468,7 +468,7 @@ function makeRqb(
 
 it('accepts relationship names via with', function (): void {
     $stub = makeRqbStubBuilder();
-    $rqb = makeRqb($stub);
+    $rqb = makeRqb($stub, makeRqbLoader());
 
     $result = $rqb->with('profile');
 
@@ -514,7 +514,7 @@ it('returns null from firstEntity without loading when no result', function (): 
 
 it('chains with and where clauses fluently', function (): void {
     $stub = makeRqbStubBuilder([]);
-    $rqb = makeRqb($stub);
+    $rqb = makeRqb($stub, makeRqbLoader());
 
     $result = $rqb->with('profile')->where('name', '=', 'Alice');
 
@@ -857,9 +857,16 @@ it('throws when whereHas is called without a RelationshipExistsCompiler', functi
 });
 
 it('lists the available relationships when with() names an unknown one', function (): void {
-    expect(fn () => makeRqb(makeRqbStubBuilder())->with('comments'))->toThrow(
+    expect(fn () => makeRqb(makeRqbStubBuilder(), makeRqbLoader())->with('comments'))->toThrow(
         RepositoryException::class,
         "Entity '" . RqbUser::class . "' does not have a relationship named 'comments'. "
         . 'Available relationships: profile, posts.',
+    );
+});
+
+it('throws when with is called on a query builder without a relationship loader', function (): void {
+    expect(fn () => makeRqb(makeRqbStubBuilder())->with('profile'))->toThrow(
+        RepositoryException::class,
+        'No RelationshipLoader is configured for',
     );
 });
