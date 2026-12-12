@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Marko\Search\Contracts\SearchInterface;
-use Marko\Search\Driver\DatabaseSearchDriver;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
+use Marko\Search\Driver\DatabaseSearchDriverFactory;
 
 return [
     'bindings' => [
-        SearchInterface::class => DatabaseSearchDriver::class,
+        SearchDriverFactoryInterface::class => DatabaseSearchDriverFactory::class,
     ],
 ];
