@@ -7,9 +7,14 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Plugin\InterceptorClassGenerator;
+use Marko\Core\Plugin\PluginDiscovery;
+use Marko\Core\Plugin\PluginInterceptor;
+use Marko\Core\Plugin\PluginRegistry;
 use Marko\Core\RequestStateResetter;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
+use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\FailedJob;
@@ -18,12 +23,14 @@ use Marko\Queue\Job;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobInterface;
 use Marko\Queue\JobRunner;
+use Marko\Queue\Plugin\JobMethodsPlugin;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Tests\Command\Helpers;
 use Marko\Queue\Tests\Command\StubFailedJobRepository;
+use Marko\Queue\Tests\Fixtures\InMemoryQueue;
 use Marko\Queue\Worker;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -44,6 +51,17 @@ class TestRetryJob extends Job
     {
         // Do nothing
     }
+}
+
+class RetryAllNoHandleJob extends Job {}
+
+class RetryAllNarrowFailedJob extends Job implements FailableJobInterface
+{
+    public function handle(): void {}
+
+    public function failed(
+        RuntimeException $exception,
+    ): void {}
 }
 
 function createRetryCommandEnvelope(
@@ -766,3 +784,152 @@ it('skips an undecodable-payload failed job in queue:retry and retries the other
         ->toContain('Job poison-1 cannot be retried')
         ->toContain('could not be verified or decoded when it was popped');
 })->issue(419);
+
+/**
+ * A queue resolved from a container with the real JobMethodsPlugin, as an app resolves it. The driver is
+ * InMemoryQueue, which has no checks of its own, so only the plugin can refuse a job.
+ */
+function createRetryAllPluginQueue(): QueueInterface
+{
+    $container = new Container();
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDiscovery()->parsePluginClass(JobMethodsPlugin::class));
+    $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));
+    $container->bind(QueueInterface::class, InMemoryQueue::class);
+
+    return $container->get(QueueInterface::class);
+}
+
+function createRetryAllFailedJob(
+    string $id,
+    JobInterface $job,
+): FailedJob {
+    return new FailedJob(
+        id: $id,
+        queue: 'default',
+        payload: createRetryCommandEnvelope()->wrap($job->serialize()),
+        exception: 'Test exception',
+        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+    );
+}
+
+it('reports a job without a valid handle() when retrying all and retries the others', function (
+    JobInterface $badJob,
+    string $badClass,
+    string $reason,
+): void {
+    $queue = createRetryAllPluginQueue();
+    $repository = Helpers::createStubFailedJobRepository([
+        createFailedJob('job-1'),
+        createRetryAllFailedJob('bad-job', $badJob),
+        createFailedJob('job-2'),
+    ]);
+    $command = new RetryCommand($repository, $queue, createRetryCommandEnvelope());
+
+    ['output' => $output, 'stream' => $stream] = Helpers::createOutputStream();
+    $exitCode = $command->execute(new Input(['marko', 'queue:retry', '--all']), $output);
+
+    expect($exitCode)->toBe(1)
+        ->and(Helpers::getOutputContent($stream))
+        ->toContain('Job bad-job cannot be retried:')
+        ->toContain($badClass)
+        ->toContain($reason)
+        ->toContain('2 jobs pushed back to queue.')
+        ->toContain('1 job skipped.')
+        ->and($queue->size())->toBe(2)
+        ->and($repository->deletedIds)->toBe(['job-1', 'job-2'])
+        ->and($repository->find('bad-job'))->not->toBeNull();
+})->with([
+    'no handle()' => [
+        new RetryAllNoHandleJob(),
+        RetryAllNoHandleJob::class,
+        'The class has no handle() method.',
+    ],
+    'failed() without a Throwable' => [
+        new RetryAllNarrowFailedJob(),
+        RetryAllNarrowFailedJob::class,
+        'which not every Throwable fits.',
+    ],
+]);
+
+it('reports a row it cannot verify when retrying all and retries the others', function (): void {
+    $otherKeyRow = createFailedJob('old-key-job', envelope: createRetryCommandEnvelope('a-previous-key'));
+    $repository = Helpers::createStubFailedJobRepository([
+        createFailedJob('job-1'),
+        $otherKeyRow,
+        createFailedJob('job-2'),
+    ]);
+    $queue = Helpers::createStubQueue();
+    $command = new RetryCommand($repository, $queue, createRetryCommandEnvelope());
+
+    ['output' => $output, 'stream' => $stream] = Helpers::createOutputStream();
+    $exitCode = $command->execute(new Input(['marko', 'queue:retry', '--all']), $output);
+
+    expect($exitCode)->toBe(1)
+        ->and(Helpers::getOutputContent($stream))
+        ->toContain('Job old-key-job cannot be retried:')
+        ->toContain('encryption.key')
+        ->toContain('was not unserialized')
+        ->toContain('2 jobs pushed back to queue.')
+        ->toContain('1 job skipped.')
+        ->not->toContain($otherKeyRow->payload)
+        ->and($queue->pushedJobs)->toHaveCount(2)
+        ->and($repository->deletedIds)->toBe(['job-1', 'job-2'])
+        ->and($repository->find('old-key-job'))->not->toBeNull();
+});
+
+it('throws when the signing key is empty when retrying all', function (): void {
+    $repository = Helpers::createStubFailedJobRepository([createFailedJob('job-1')]);
+    $queue = Helpers::createStubQueue();
+    $command = new RetryCommand($repository, $queue, createRetryCommandEnvelope(''));
+
+    ['output' => $output] = Helpers::createOutputStream();
+
+    expect(fn () => $command->execute(new Input(['marko', 'queue:retry', '--all']), $output))
+        ->toThrow(SerializationException::class)
+        ->and($queue->pushedJobs)->toBeEmpty()
+        ->and($repository->deletedIds)->toBeEmpty();
+});
+
+/**
+ * A queue whose backend is down: every push throws, as a broker driver does.
+ */
+class RetryAllBrokenQueue extends RetryRoundTripQueue
+{
+    public function push(
+        JobInterface $job,
+        ?string $queue = null,
+    ): PushResult {
+        throw new QueueException(
+            message: 'The broker is down.',
+            context: 'While pushing a job',
+            suggestion: 'Start the broker',
+        );
+    }
+}
+
+it('stops retrying all when the queue itself fails', function (): void {
+    $repository = Helpers::createStubFailedJobRepository([createFailedJob('job-1'), createFailedJob('job-2')]);
+    $command = new RetryCommand($repository, new RetryAllBrokenQueue(), createRetryCommandEnvelope());
+
+    ['output' => $output, 'stream' => $stream] = Helpers::createOutputStream();
+
+    expect(fn () => $command->execute(new Input(['marko', 'queue:retry', '--all']), $output))
+        ->toThrow(QueueException::class, 'The broker is down.')
+        ->and($repository->deletedIds)->toBeEmpty()
+        ->and(Helpers::getOutputContent($stream))->not->toContain('cannot be retried');
+});
+
+it('still throws for a job without a valid handle() when retrying it by id', function (): void {
+    $repository = Helpers::createStubFailedJobRepository([
+        createRetryAllFailedJob('bad-job', new RetryAllNoHandleJob()),
+    ]);
+    $command = new RetryCommand($repository, createRetryAllPluginQueue(), createRetryCommandEnvelope());
+
+    ['output' => $output] = Helpers::createOutputStream();
+
+    expect(fn () => $command->execute(new Input(['marko', 'queue:retry', 'bad-job']), $output))
+        ->toThrow(QueueException::class)
+        ->and($repository->deletedIds)->toBeEmpty()
+        ->and($repository->find('bad-job'))->not->toBeNull();
+});

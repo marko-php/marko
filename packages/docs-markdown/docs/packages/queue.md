@@ -425,6 +425,8 @@ A payload whose signature doesn't verify (a changed `encryption.key`, a tampered
 
 `queue:failed` lists such a row with the job `Unknown`. `queue:retry` skips it with a message (exit code 1) and leaves the row in place. If the failed-job store can't take it, `handleUndecodablePayload()` throws `FailedJobNotStoredException` and the driver leaves the payload reserved. See [`marko/queue-database`](/docs/packages/queue-database/#bad-payloads-and-key-rotation) and [`marko/queue-redis`](/docs/packages/queue-redis/#bad-payloads-and-key-rotation).
 
+A failed-job row whose own signature does not verify, for example one stored before `encryption.key` changed, is listed by `queue:failed` as `Unverified`.
+
 ### Running One Attempt
 
 `JobRunnerInterface` (bound to `JobRunner`) runs one attempt of a job. The worker and the [sync driver](/docs/packages/queue-sync/) both run jobs through it, so the attempt lifecycle is written once:
@@ -893,7 +895,7 @@ When an async observer fires, `QueueAsyncObserverDispatcher` serializes the even
 |---------|-------------|
 | `marko queue:failed` | List failed jobs |
 | `marko queue:retry <id>` | Retry a failed job (resets its attempt and exception counts so it gets its full `maxAttempts` and `maxExceptions`, and clears its retry deadline so a fresh one is captured on push). When the push is skipped, for example because a copy of a [unique job](#unique-jobs) is already queued, the failed-job row is kept, the skip reason is printed and the command returns exit code 1 |
-| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), and rows whose push was skipped, are kept and reported, and the command returns exit code 1 if any were skipped |
+| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), rows whose push was skipped, and jobs whose `handle()` or `failed()` is not usable, are kept and reported, and the command goes on with the rest. The command returns exit code 1 if any were skipped |
 | `marko queue:clear` | Clear all jobs from a queue |
 | `marko queue:status` | Show queue size |
 
