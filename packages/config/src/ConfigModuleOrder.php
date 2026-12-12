@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Config;
 
-use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Module\ModulePriority;
 
 /**
  * Orders module paths for config merging: source tier first (vendor, then
@@ -14,6 +14,10 @@ use Marko\Core\Module\ModuleManifest;
  */
 readonly class ConfigModuleOrder
 {
+    public function __construct(
+        private ModulePriority $modulePriority = new ModulePriority(),
+    ) {}
+
     /**
      * @param array<ModuleManifest> $modules In module load order
      * @return list<string> Module paths, lowest priority first
@@ -21,14 +25,9 @@ readonly class ConfigModuleOrder
     public function paths(
         array $modules,
     ): array {
-        $modules = array_values($modules);
-
-        usort(
-            $modules,
-            fn (ModuleManifest $a, ModuleManifest $b): int => (BindingRegistry::SOURCE_PRIORITY[$a->source] ?? 0)
-                <=> (BindingRegistry::SOURCE_PRIORITY[$b->source] ?? 0),
+        return array_map(
+            fn (ModuleManifest $module): string => $module->path,
+            $this->modulePriority->order($modules),
         );
-
-        return array_map(fn (ModuleManifest $module): string => $module->path, $modules);
     }
 }

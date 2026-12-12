@@ -127,7 +127,7 @@ Template 'blog::post/show' failed to compile: Unknown "notATag" tag.
   in /var/www/app/blog/resources/views/post/show.twig:2
 ```
 
-Only the template that wins resolution is compiled, so an `app/` override is compiled and the module template it shadows is skipped. Auto-refresh is always on while precompiling, so a template changed since the last compile is compiled again even when `auto_refresh` is `false`.
+Only the template that wins resolution is compiled (see [Template Search Order](/docs/packages/view/#template-search-order)), so an `app/` override is compiled and the module template it shadows is skipped. Auto-refresh is always on while precompiling, so a template changed since the last compile is compiled again even when `auto_refresh` is `false`.
 
 In production, run `view:cache` on every deploy, on the server at the path the app runs from, and set `auto_refresh` to `false`. Compiled files are keyed by absolute path, so templates compiled during an image build at another path are not reused. See [deploying to production](/docs/packages/view/#deploying-to-production).
 
