@@ -177,7 +177,7 @@ new SseEvent(
 
 ### PubSub integration
 
-`SseStream` accepts a `Subscription` from `marko/pubsub` as an alternative to the `dataProvider` closure. Unlike the polling `dataProvider` approach, subscription mode delivers events instantly --- the stream blocks on the pub/sub channel and yields each message the moment it arrives. Messages are automatically converted to SSE events, with the channel as the event name and the payload as data. You must provide exactly one source --- either a `dataProvider` or a `subscription`, not both.
+`SseStream` accepts a `Subscription` from `marko/pubsub` as an alternative to the `dataProvider` closure. Unlike the polling `dataProvider` approach, subscription mode delivers events instantly --- the stream blocks on the pub/sub channel and yields each message the moment it arrives. By default, messages are converted to SSE events with the channel as the event name and the payload as data, and no id. You must provide exactly one source --- either a `dataProvider` or a `subscription`, not both.
 
 ```php
 use Marko\PubSub\Subscription;
@@ -192,6 +192,61 @@ $stream = new SseStream(
 
 return new StreamingResponse($stream);
 ```
+
+The stream sends a keepalive when no message arrives within `heartbeatInterval`, and ends after `timeout`. It checks both about every 250 milliseconds while it waits.
+
+#### Event ids and replay
+
+Two optional arguments work only with a `subscription`:
+
+- `eventFactory` is a `Closure(Message): SseEvent`. It builds the event for each message, for example to set its `id`.
+- `replay` is a `Closure(): iterable<SseEvent>`. It returns the events the client missed. The stream calls it once, after the subscription has started, and sends those events before the live messages.
+
+```php
+use App\Space\Repository\SpaceMessageRepository;
+use Marko\PubSub\Message;
+use Marko\PubSub\SubscriberInterface;
+use Marko\Routing\Http\Request;
+use Marko\Sse\SseEvent;
+use Marko\Sse\SseStream;
+use Marko\Sse\StreamingResponse;
+
+public function __construct(
+    private SubscriberInterface $subscriber,
+    private SpaceMessageRepository $spaceMessageRepository,
+) {}
+
+public function stream(
+    Request $request,
+    int $spaceId,
+): StreamingResponse {
+    $lastEventId = (int) $request->header('Last-Event-ID');
+
+    $stream = new SseStream(
+        subscription: $this->subscriber->subscribe("space.$spaceId"),
+        eventFactory: function (Message $message): SseEvent {
+            $payload = json_decode($message->payload, true, flags: JSON_THROW_ON_ERROR);
+
+            return new SseEvent(
+                data: $message->payload,
+                event: $message->channel,
+                id: $payload['id'],
+            );
+        },
+        replay: fn (): array => $this->spaceMessageRepository->eventsSince($spaceId, $lastEventId),
+    );
+
+    return new StreamingResponse($stream);
+}
+```
+
+Passing `eventFactory` or `replay` with a `dataProvider` throws `SseException::requiresSubscription()`. A `dataProvider` already returns finished `SseEvent` objects.
+
+Limits of a subscription stream:
+
+- Delivery is at most once. A client that is not connected gets nothing, so use `replay` to recover what it missed.
+- A message published while the subscription is being opened can be missed.
+- An event published while the replay runs can arrive both replayed and live. Clients should skip ids they already have.
 
 ### Deployment considerations
 
@@ -271,6 +326,8 @@ public function __construct(
     ?Duration $timeout = null,           // default 5 minutes
     ?Duration $pollInterval = null,      // default 1 second
     private ClockInterface $clock = new SystemClock(),
+    private ?Closure $eventFactory = null, // Closure(Message): SseEvent, subscription only
+    private ?Closure $replay = null,       // Closure(): iterable<SseEvent>, subscription only
 )
 
 public function timeout(): Duration;
@@ -286,6 +343,8 @@ public function getIterator(): Generator;
 | `pollInterval` | Yes | No — events arrive instantly |
 | `heartbeatInterval` | Yes | Yes — keepalive emitted when no messages arrive within the interval |
 | `clock` | Yes | Yes — measures `timeout` and `heartbeatInterval` |
+| `eventFactory` | No — throws `SseException::requiresSubscription()` | Yes — builds the `SseEvent` for each message |
+| `replay` | No — throws `SseException::requiresSubscription()` | Yes — called once after the subscription starts; its events are sent first |
 
 The three durations are whole seconds in effect: a sub-second `Duration` rounds up, and a negative one throws `InvalidDurationException`.
 
@@ -348,6 +407,7 @@ Extends [`MarkoException`](/docs/packages/core/). Includes factory methods:
 
 - `SseException::ambiguousSource()` --- thrown when both a `dataProvider` and a `subscription` are passed to `SseStream`.
 - `SseException::noSource()` --- thrown when neither a `dataProvider` nor a `subscription` is provided.
+- `SseException::requiresSubscription(string $argument)` --- thrown when `eventFactory` or `replay` is passed together with a `dataProvider`. `$argument` names the one passed.
 - `SseException::invalidField(string $field, string $value)` --- thrown by `SseEvent` constructor when the `event` or `id` field contains a CR (`\r`), LF (`\n`) or NUL (`\0`) character. SSE field values must not span multiple lines; passing a value with embedded newlines is an error.
 - `SseException::invalidMaxConnections(int $maxConnections)` --- thrown when `sse.max_connections` is below 1.
 - `SseException::processLocalCache(string $cacheClass)` --- thrown when the connection guard is enabled but `CacheInterface` is bound to a process-local driver such as `marko/cache-array`.

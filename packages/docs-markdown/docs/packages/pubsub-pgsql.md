@@ -207,7 +207,7 @@ Implements `Subscription`. Wraps PostgreSQL listener(s) and yields `Message` ins
 | Method | Description |
 |---|---|
 | `__construct(array $listeners, string $prefix)` | Create a subscription from an array of `PostgresListener` instances and the channel prefix |
-| `getIterator(): Generator` | Yields `Message` instances as notifications arrive --- strips the prefix from channel names |
+| `getIterator(?Duration $idleAfter = null): Generator` | Yields `Message` instances as notifications arrive --- strips the prefix from channel names. With `$idleAfter`, also yields `null` each time that long passes without a notification. Iterate a subscription once: iterating again can lose a message that was read ahead |
 | `cancel(): void` | Unlisten from all channels and stop receiving notifications |
 
 ### PgSqlPubSubConnection

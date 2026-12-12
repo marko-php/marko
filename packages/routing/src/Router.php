@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use Closure;
 use JsonException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Plugin\PluginInterceptedInterface;
 use Marko\Routing\Attributes\InputSource;
@@ -14,10 +16,12 @@ use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Exceptions\InvalidRouteParameterException;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RouteException;
+use Marko\Routing\Exceptions\TrustedProxyException;
 use Marko\Routing\Http\ActiveRequest;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\Middleware\MiddlewarePipeline;
 use Psr\Container\ContainerExceptionInterface;
@@ -35,6 +39,8 @@ readonly class Router
 
     /**
      * @param array<class-string<MiddlewareInterface>> $globalMiddleware
+     * @param (Closure(): ?TrustedProxies)|null $trustedProxies gives the trusted proxies,
+     *     or null when the app has none to read
      */
     public function __construct(
         private RouteMatcherInterface $matcher,
@@ -42,6 +48,7 @@ readonly class Router
         private array $globalMiddleware = [],
         ExceptionRenderer $exceptionRenderer = new ExceptionRenderer(),
         private ?ActiveRequest $activeRequest = null,
+        private ?Closure $trustedProxies = null,
     ) {
         $this->pipeline = new MiddlewarePipeline($container, $exceptionRenderer);
     }
@@ -55,16 +62,49 @@ readonly class Router
      * or — for OPTIONS — an automatic 204 with `Allow`. Responses to HEAD
      * never carry a body.
      *
-     * @throws ContainerExceptionInterface|ReflectionException|JsonException
+     * @throws ContainerExceptionInterface|ReflectionException|JsonException|ConfigNotFoundException|TrustedProxyException
      */
     public function handle(
         Request $request,
     ): Response {
+        $request = $this->withForwardedOrigin($request);
         $this->activeRequest?->begin($request);
 
         $response = $this->dispatch($request);
 
         return $request->method() === 'HEAD' ? $response->withoutBody() : $response;
+    }
+
+    /**
+     * The request with what a trusted proxy says about the visitor. Only a request that carries
+     * a forwarded header reads the setting, so an app without proxies never builds it.
+     *
+     * @throws ContainerExceptionInterface|ConfigNotFoundException|TrustedProxyException
+     */
+    private function withForwardedOrigin(
+        Request $request,
+    ): Request {
+        if ($this->trustedProxies === null) {
+            return $request;
+        }
+
+        $server = [];
+
+        foreach (TrustedProxies::FORWARDED_HEADERS as $key) {
+            $value = $request->server($key);
+
+            if ($value !== null) {
+                $server[$key] = $value;
+            }
+        }
+
+        if ($server === []) {
+            return $request;
+        }
+
+        $origin = ($this->trustedProxies)()?->resolve([...$server, 'REMOTE_ADDR' => $request->server('REMOTE_ADDR')]);
+
+        return $origin === null ? $request : $request->withForwardedOrigin($origin);
     }
 
     /**

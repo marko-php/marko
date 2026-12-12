@@ -15,6 +15,7 @@ use Marko\PubSub\Message;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 // Test stubs
 class FakeSubscriber implements SubscriberInterface
@@ -56,8 +57,9 @@ class FakeSubscription implements Subscription
         private array $messages,
     ) {}
 
-    public function getIterator(): Generator
-    {
+    public function getIterator(
+        ?Duration $idleAfter = null,
+    ): Generator {
         foreach ($this->messages as $message) {
             yield $message;
         }

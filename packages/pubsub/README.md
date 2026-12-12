@@ -96,8 +96,13 @@ readonly class Message
 ```php
 interface Subscription extends IteratorAggregate
 {
-    /** @return Generator<int, Message> */
-    public function getIterator(): Generator;
+    /**
+     * With $idleAfter, also yields null each time that long passes without a message.
+     * Iterate a subscription once: iterating again can lose a message read ahead.
+     *
+     * @return ($idleAfter is null ? Generator<int, Message> : Generator<int, Message|null>)
+     */
+    public function getIterator(?Duration $idleAfter = null): Generator;
     public function cancel(): void;
 }
 ```

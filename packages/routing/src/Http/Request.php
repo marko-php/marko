@@ -18,6 +18,11 @@ readonly class Request
     private RequestBody $body;
 
     /**
+     * What a trusted proxy says about the visitor, set once by the router ({@see withForwardedOrigin()}).
+     */
+    private ?ForwardedOrigin $forwardedOrigin;
+
+    /**
      * @param array<string, mixed> $server
      * @param array<string, mixed> $query
      * @param array<string, mixed> $post
@@ -36,6 +41,7 @@ readonly class Request
         private array $files = [],
     ) {
         $this->body = $body instanceof RequestBody ? $body : RequestBody::fromString($body);
+        $this->forwardedOrigin = null;
     }
 
     public static function fromGlobals(): self
@@ -245,6 +251,9 @@ readonly class Request
             ?? self::dataGet($this->query, $key, $default);
     }
 
+    /**
+     * A raw server variable, exactly as the web server gave it, whatever a proxy says.
+     */
     public function server(
         string $key,
     ): ?string {
@@ -253,9 +262,62 @@ readonly class Request
         return $value !== null ? (string) $value : null;
     }
 
+    /**
+     * The visitor's address: the one a trusted proxy reports, else the peer that connected.
+     * The peer itself is always `server('REMOTE_ADDR')`.
+     */
     public function ip(): ?string
     {
-        return $this->server('REMOTE_ADDR');
+        return $this->forwardedOrigin?->ip ?? $this->server('REMOTE_ADDR');
+    }
+
+    /**
+     * The scheme the visitor used: the one a trusted proxy reports, else the server's own
+     * (`HTTPS`, then `REQUEST_SCHEME`). A reported `http` wins over `HTTPS=on`, because it is
+     * what the visitor used.
+     */
+    public function scheme(): string
+    {
+        if ($this->forwardedOrigin?->scheme !== null) {
+            return $this->forwardedOrigin->scheme;
+        }
+
+        $https = $this->server('HTTPS');
+
+        if (
+            $https !== null
+            && $https !== ''
+            && strtolower($https) !== 'off'
+        ) {
+            return 'https';
+        }
+
+        return strtolower($this->server('REQUEST_SCHEME') ?? '') === 'https' ? 'https' : 'http';
+    }
+
+    public function isSecure(): bool
+    {
+        return $this->scheme() === 'https';
+    }
+
+    /**
+     * The host the visitor asked for, with its port, as sent: the one a trusted proxy reports,
+     * else `HTTP_HOST`, else `SERVER_NAME`. Only a missing `HTTP_HOST` falls back, not an empty one.
+     */
+    public function host(): ?string
+    {
+        return $this->forwardedOrigin?->host
+            ?? $this->server('HTTP_HOST')
+            ?? $this->server('SERVER_NAME');
+    }
+
+    #[NoDiscard]
+    public function withForwardedOrigin(
+        ForwardedOrigin $origin,
+    ): self {
+        return clone($this, [
+            'forwardedOrigin' => $origin,
+        ]);
     }
 
     #[NoDiscard]
@@ -279,6 +341,9 @@ readonly class Request
         return $this->action;
     }
 
+    /**
+     * A raw request header, exactly as sent, whatever a proxy says.
+     */
     public function header(
         string $name,
         ?string $default = null,
@@ -304,6 +369,8 @@ readonly class Request
     }
 
     /**
+     * Every raw request header, exactly as sent, whatever a proxy says.
+     *
      * @return array<string, string>
      */
     public function headers(): array

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
@@ -21,6 +22,7 @@ use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\ActiveRequest;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\HttpExceptionResponderRegistry;
+use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
@@ -86,6 +88,15 @@ readonly class RoutingBootstrapper
         $activeRequest = $this->container->get(ActiveRequest::class);
         $this->container->instance(ActiveRequest::class, $activeRequest);
 
+        // The proxies are read on the first request that carries a forwarded header, never here:
+        // building them builds the config repository, and an app without the setting must not pay
+        // for that. An app without a config repository has no proxies.
+        $this->container->singleton(TrustedProxies::class);
+        $container = $this->container;
+        $trustedProxies = static fn (): ?TrustedProxies => $container->has(ConfigRepositoryInterface::class)
+            ? $container->get(TrustedProxies::class)
+            : null;
+
         // Create and register Router. The renderer is resolved through the
         // container so an app-level #[Preference] on ExceptionRenderer applies.
         $router = new Router(
@@ -94,6 +105,7 @@ readonly class RoutingBootstrapper
             $globalMiddleware,
             $this->container->get(ExceptionRenderer::class),
             $activeRequest,
+            $trustedProxies,
         );
         $this->container->instance(Router::class, $router);
 

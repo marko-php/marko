@@ -132,6 +132,7 @@ return new PackageCase(
             use Generator;
             use Marko\PubSub\Message;
             use Marko\PubSub\Subscription;
+            use Time\Duration;
 
             class InMemorySubscription implements Subscription
             {
@@ -160,8 +161,9 @@ return new PackageCase(
                     $this->inbox[] = $message;
                 }
 
-                public function getIterator(): Generator
-                {
+                public function getIterator(
+                    ?Duration $idleAfter = null,
+                ): Generator {
                     while ($this->inbox !== []) {
                         yield array_shift($this->inbox);
                     }

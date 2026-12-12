@@ -7,6 +7,7 @@ use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
+use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\RequestBody;
 use Marko\Routing\RouteCollection;
@@ -100,6 +101,24 @@ function withQuery(
 }
 
 describe('HmacUrlSigner', function (): void {
+    it('verifies against the visitor\'s host behind a trusted proxy', function (): void {
+        $signer = urlSigner();
+        $url = $signer->sign('https://shop.example/newsletter?list=weekly');
+        $request = new Request(
+            server: [
+                'REQUEST_METHOD' => 'GET',
+                'REQUEST_URI' => '/newsletter?list=weekly',
+                'HTTP_HOST' => 'internal.local:8080',
+            ],
+            query: ['list' => 'weekly', 'signature' => substr($url, strrpos($url, '=') + 1)],
+        );
+
+        expect($signer->hasValidSignature($request))->toBeFalse()
+            ->and($signer->hasValidSignature($request->withForwardedOrigin(
+                new ForwardedOrigin(scheme: 'https', host: 'shop.example'),
+            )))->toBeTrue();
+    });
+
     it('rejects a signed request whose JSON body repeats a signed query parameter', function (): void {
         $signer = urlSigner();
         $url = $signer->signedRoute('newsletter.unsubscribe', ['id' => 7, 'list' => 'weekly']);

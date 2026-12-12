@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
 
 it('creates request from PHP superglobals', function (): void {
@@ -223,4 +224,101 @@ it('preserves cookies through withRoute', function (): void {
     $routed = $request->withRoute('App\\Controllers\\HomeController', 'index');
 
     expect($routed->cookie('session_id'))->toBe('abc123');
+});
+
+describe('scheme, host and address behind a proxy', function (): void {
+    it(
+        'gives the server\'s own scheme when no proxy is known',
+        function (array $server, string $scheme): void {
+            $request = new Request(server: [...$server, 'HTTP_X_FORWARDED_PROTO' => 'https']);
+
+            expect($request->scheme())->toBe($scheme)
+                ->and($request->isSecure())->toBe($scheme === 'https');
+        },
+    )->with([
+        'HTTPS unset' => [[], 'http'],
+        'HTTPS on' => [['HTTPS' => 'on'], 'https'],
+        'HTTPS 1' => [['HTTPS' => '1'], 'https'],
+        'HTTPS off' => [['HTTPS' => 'off'], 'http'],
+        'HTTPS OFF' => [['HTTPS' => 'OFF'], 'http'],
+        'HTTPS empty' => [['HTTPS' => ''], 'http'],
+        'REQUEST_SCHEME https' => [['REQUEST_SCHEME' => 'https'], 'https'],
+        'REQUEST_SCHEME HTTPS' => [['REQUEST_SCHEME' => 'HTTPS'], 'https'],
+        'REQUEST_SCHEME http' => [['REQUEST_SCHEME' => 'http'], 'http'],
+    ]);
+
+    it('gives the Host header as host and falls back to SERVER_NAME', function (): void {
+        expect(new Request(server: ['HTTP_HOST' => 'Shop.Example:8080', 'SERVER_NAME' => 'internal'])->host())
+            ->toBe('Shop.Example:8080')
+            ->and(new Request(server: ['SERVER_NAME' => 'internal'])->host())->toBe('internal')
+            ->and(new Request(server: ['HTTP_HOST' => '', 'SERVER_NAME' => 'internal'])->host())->toBe('')
+            ->and(new Request()->host())->toBeNull();
+    });
+
+    it('prefers a forwarded http over HTTPS on', function (): void {
+        $request = new Request(server: ['HTTPS' => 'on'])->withForwardedOrigin(new ForwardedOrigin(scheme: 'http'));
+
+        expect($request->scheme())->toBe('http')
+            ->and($request->isSecure())->toBeFalse();
+    });
+
+    it('takes the address, scheme and host of the forwarded origin', function (): void {
+        $request = new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_HOST' => 'internal',
+        ])->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example:8443'));
+
+        expect($request->ip())->toBe('203.0.113.9')
+            ->and($request->scheme())->toBe('https')
+            ->and($request->isSecure())->toBeTrue()
+            ->and($request->host())->toBe('shop.example:8443');
+    });
+
+    it('falls back to the raw value for each part the proxy did not give', function (): void {
+        $server = ['REMOTE_ADDR' => '10.0.0.1', 'HTTPS' => 'on', 'HTTP_HOST' => 'internal'];
+        $request = new Request(server: $server);
+
+        $onlyAddress = $request->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9'));
+        $onlyScheme = $request->withForwardedOrigin(new ForwardedOrigin(scheme: 'http'));
+        $onlyHost = $request->withForwardedOrigin(new ForwardedOrigin(host: 'shop.example'));
+        $nothing = $request->withForwardedOrigin(new ForwardedOrigin());
+
+        expect([$onlyAddress->ip(), $onlyAddress->scheme(), $onlyAddress->host()])
+            ->toBe(['203.0.113.9', 'https', 'internal'])
+            ->and([$onlyScheme->ip(), $onlyScheme->scheme(), $onlyScheme->host()])
+            ->toBe(['10.0.0.1', 'http', 'internal'])
+            ->and([$onlyHost->ip(), $onlyHost->scheme(), $onlyHost->host()])
+            ->toBe(['10.0.0.1', 'https', 'shop.example'])
+            ->and([$nothing->ip(), $nothing->scheme(), $nothing->host()])
+            ->toBe(['10.0.0.1', 'https', 'internal']);
+    });
+
+    it('keeps the raw peer in server() and the raw headers', function (): void {
+        $request = new Request(server: [
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_HOST' => 'internal',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.9',
+            'HTTP_X_FORWARDED_HOST' => 'shop.example',
+        ])->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example'));
+
+        expect($request->server('REMOTE_ADDR'))->toBe('10.0.0.1')
+            ->and($request->server('HTTP_HOST'))->toBe('internal')
+            ->and($request->header('Host'))->toBe('internal')
+            ->and($request->header('X-Forwarded-For'))->toBe('203.0.113.9')
+            ->and($request->headers())->toBe([
+                'Host' => 'internal',
+                'X-Forwarded-For' => '203.0.113.9',
+                'X-Forwarded-Host' => 'shop.example',
+            ]);
+    });
+
+    it('keeps the resolved origin through withRoute()', function (): void {
+        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])
+            ->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example'))
+            ->withRoute('App\\Controllers\\HomeController', 'index');
+
+        expect($request->ip())->toBe('203.0.113.9')
+            ->and($request->scheme())->toBe('https')
+            ->and($request->host())->toBe('shop.example');
+    });
 });
