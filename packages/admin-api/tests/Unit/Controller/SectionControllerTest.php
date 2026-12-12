@@ -6,6 +6,8 @@ namespace Marko\AdminApi\Tests\Unit\Controller;
 
 use Marko\Admin\AdminSectionRegistry;
 use Marko\Admin\Contracts\AdminSectionInterface;
+use Marko\Admin\Discovery\AdminSectionDefinition;
+use Marko\Admin\Exceptions\AdminException;
 use Marko\Admin\MenuItem;
 use Marko\AdminApi\Controller\SectionController;
 use Marko\AdminApi\Tests\Fixtures\FixedAdminGuardResolver;
@@ -13,6 +15,7 @@ use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\AdminAuth\PermissionRegistry;
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Core\Container\Container;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -23,6 +26,65 @@ use Marko\Testing\Fake\FakeGuard;
 use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
+
+class UnbuildableSection implements AdminSectionInterface
+{
+    public function __construct()
+    {
+        throw new RuntimeException('database is down');
+    }
+
+    public function getId(): string
+    {
+        return 'broken';
+    }
+
+    public function getLabel(): string
+    {
+        return 'Broken';
+    }
+
+    public function getIcon(): string
+    {
+        return '';
+    }
+
+    public function getSortOrder(): int
+    {
+        return 0;
+    }
+
+    public function getMenuItems(): array
+    {
+        return [];
+    }
+}
+
+/**
+ * Checks permissions by exact key only, so a wildcard grant is left to the controller.
+ */
+class ExactKeyAdminUser extends AdminUser
+{
+    public function hasPermission(
+        string $key,
+    ): bool {
+        return in_array($key, $this->getPermissionKeys(), true);
+    }
+}
+
+function createRegistryWithUnbuildableSection(): AdminSectionRegistry
+{
+    $registry = new AdminSectionRegistry(new Container());
+    $registry->registerDefinition(new AdminSectionDefinition(
+        className: UnbuildableSection::class,
+        id: 'broken',
+        label: 'Broken',
+        icon: '',
+        sortOrder: 0,
+    ));
+
+    return $registry;
+}
 
 function createTestSection(
     string $id,
@@ -92,6 +154,31 @@ function createTestAdminUser(
     $user->setRoles(roles: $roles, permissionKeys: $permissionKeys);
 
     return $user;
+}
+
+function createEditorUser(
+    array $permissionKeys,
+): AdminUser {
+    $editorRole = new Role();
+    $editorRole->id = 2;
+    $editorRole->name = 'Editor';
+    $editorRole->slug = 'editor';
+
+    return createTestAdminUser(roles: [$editorRole], permissionKeys: $permissionKeys);
+}
+
+function createSectionDetailController(
+    AdminSectionRegistry $registry,
+    AuthenticatableInterface $user,
+): SectionController {
+    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard->setUser($user);
+
+    return new SectionController(
+        sectionRegistry: $registry,
+        adminGuard: new FixedAdminGuardResolver($guard),
+        permissionRegistry: new PermissionRegistry(),
+    );
 }
 
 it('returns list of admin sections on GET /admin/api/v1/sections', function (): void {
@@ -549,4 +636,133 @@ it('applies AdminAuthMiddleware to all routes', function (): void {
         ->and($middlewareAttributes[0]->newInstance()->middleware)->toContain(AdminAuthMiddleware::class)
         ->and($indexRouteAttributes)->toHaveCount(1)
         ->and($showRouteAttributes)->toHaveCount(1);
+});
+
+it('leaves out menu items the user has no permission for', function (): void {
+    $registry = new AdminSectionRegistry(new Container());
+    $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
+        new MenuItem(
+            id: 'products',
+            label: 'Products',
+            url: '/admin/catalog/products',
+            permission: 'catalog.products.view',
+        ),
+        new MenuItem(
+            id: 'categories',
+            label: 'Categories',
+            url: '/admin/catalog/categories',
+            permission: 'catalog.categories.view',
+        ),
+    ]));
+    $controller = createSectionDetailController($registry, createEditorUser(['catalog.products.view']));
+
+    $body = json_decode($controller->show('catalog')->body(), true);
+
+    expect(array_column($body['data']['menu_items'], 'id'))->toBe(['products']);
+});
+
+it('keeps items without a permission, and items covered by a wildcard permission', function (): void {
+    $registry = new AdminSectionRegistry(new Container());
+    $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
+        new MenuItem(id: 'overview', label: 'Overview', url: '/admin/catalog'),
+        new MenuItem(
+            id: 'products',
+            label: 'Products',
+            url: '/admin/catalog/products',
+            permission: 'catalog.products.view',
+        ),
+        new MenuItem(id: 'orders', label: 'Orders', url: '/admin/sales/orders', permission: 'sales.orders.view'),
+    ]));
+    $user = new ExactKeyAdminUser();
+    $user->id = 1;
+    $user->email = 'admin@example.com';
+    $user->password = 'hashed';
+    $user->name = 'Admin User';
+    $user->setRoles(roles: [], permissionKeys: ['catalog.*']);
+    $controller = createSectionDetailController($registry, $user);
+
+    $body = json_decode($controller->show('catalog')->body(), true);
+
+    expect(array_column($body['data']['menu_items'], 'id'))->toBe(['overview', 'products']);
+});
+
+it('returns menu_items as a JSON array when the first item is filtered out', function (): void {
+    $registry = new AdminSectionRegistry(new Container());
+    $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
+        new MenuItem(
+            id: 'categories',
+            label: 'Categories',
+            url: '/admin/catalog/categories',
+            permission: 'catalog.categories.view',
+        ),
+        new MenuItem(
+            id: 'products',
+            label: 'Products',
+            url: '/admin/catalog/products',
+            permission: 'catalog.products.view',
+        ),
+    ]));
+    $controller = createSectionDetailController($registry, createEditorUser(['catalog.products.view']));
+
+    $response = $controller->show('catalog');
+    $menuItems = json_decode($response->body(), true)['data']['menu_items'];
+
+    expect(array_is_list($menuItems))->toBeTrue()
+        ->and(array_column($menuItems, 'id'))->toBe(['products'])
+        ->and($response->body())->toContain('"menu_items":[');
+});
+
+it('answers 404 for an unknown section and for a section the user cannot see, with the same body', function (): void {
+    $user = createEditorUser(['sales.orders.view']);
+    $withoutSection = new AdminSectionRegistry(new Container());
+    $withHiddenSection = new AdminSectionRegistry(new Container());
+    $withHiddenSection->register(createTestSection('catalog', 'Catalog', 'box', 10, [
+        new MenuItem(
+            id: 'products',
+            label: 'Products',
+            url: '/admin/catalog/products',
+            permission: 'catalog.products.view',
+        ),
+    ]));
+
+    $unknown = catchSectionHttpException(
+        fn () => createSectionDetailController($withoutSection, $user)->show('catalog'),
+    );
+    $hidden = catchSectionHttpException(
+        fn () => createSectionDetailController($withHiddenSection, $user)->show('catalog'),
+    );
+
+    expect($hidden->getStatusCode())->toBe(404)
+        ->and($hidden->getStatusCode())->toBe($unknown->getStatusCode())
+        ->and($hidden->getHeaders())->toBe($unknown->getHeaders())
+        ->and($hidden->getResponseData())->toBe($unknown->getResponseData());
+});
+
+it('lets a section build failure through instead of answering 404', function (): void {
+    $controller = createSectionDetailController(
+        createRegistryWithUnbuildableSection(),
+        createEditorUser(['catalog.products.view']),
+    );
+
+    expect(fn () => $controller->show('broken'))->toThrow(AdminException::class, 'database is down');
+});
+
+it('answers 404 to a user who is not an admin, even for a section that cannot be built', function (): void {
+    $registry = createRegistryWithUnbuildableSection();
+    $guardWithoutUser = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guardWithPlainUser = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guardWithPlainUser->setUser(new FakeAuthenticatable(id: 7));
+
+    foreach ([$guardWithPlainUser, $guardWithoutUser] as $guard) {
+        $controller = new SectionController(
+            sectionRegistry: $registry,
+            adminGuard: new FixedAdminGuardResolver($guard),
+            permissionRegistry: new PermissionRegistry(),
+        );
+
+        $exception = catchSectionHttpException(fn () => $controller->show('broken'));
+
+        expect($exception->getStatusCode())->toBe(404)
+            ->and($exception->getResponseData())->toBe(['message' => "Section 'broken' not found"]);
+    }
 });
