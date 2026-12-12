@@ -12,4 +12,16 @@ return [
      * the endpoint public.
      */
     'secret' => Env::nullableString('HEALTH_SECRET'),
+
+    /*
+     * Class names of the health checks to run, built on the first request to
+     * /health. None run by default: the endpoint is public, the cache and
+     * filesystem checks write on every call, and a failing check answers 503.
+     * Configured checks run before the ones registered in a boot callback.
+     */
+    'checks' => [
+        // \Marko\Health\Checks\DatabaseHealthCheck::class,
+        // \Marko\Health\Checks\CacheHealthCheck::class,
+        // \Marko\Health\Checks\FilesystemHealthCheck::class,
+    ],
 ];

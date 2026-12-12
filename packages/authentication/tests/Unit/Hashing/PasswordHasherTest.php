@@ -7,6 +7,20 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\InvalidPasswordException;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 
+class DummyCallRecordingPasswordHasher extends BcryptPasswordHasher
+{
+    /** @var array<int, string> */
+    public array $dummyPasswords = [];
+
+    public function verifyDummy(
+        #[SensitiveParameter] string $password,
+    ): void {
+        $this->dummyPasswords[] = $password;
+
+        parent::verifyDummy($password);
+    }
+}
+
 it('creates PasswordHasherInterface with hash method', function () {
     $interface = new ReflectionClass(PasswordHasherInterface::class);
 
@@ -265,22 +279,45 @@ it('does not throw when a dummy verification receives an unhashable password', f
     expect(true)->toBeTrue();
 });
 
-it('spends real hashing work when rejecting an oversize password during verification', function () {
-    $costlyHasher = new BcryptPasswordHasher(cost: 10);
+it('runs the dummy verification when rejecting an oversize password', function () {
+    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $hash = $hasher->hash(str_repeat('a', 72));
+    $oversize = str_repeat('a', 72) . 'Y';
+
+    // Rejecting at once for a known account, while an unknown account gets a full-cost dummy check,
+    // would let response time reveal which accounts exist
+    expect($hasher->verify($oversize, $hash))->toBeFalse()
+        ->and($hasher->dummyPasswords)->toBe([$oversize]);
+});
+
+it('spends the configured cost on the dummy verification', function () {
     $cheapHasher = new BcryptPasswordHasher(cost: 4);
-    $cheapHash = $cheapHasher->hash('secret');
+    $costlyHasher = new BcryptPasswordHasher(cost: 10);
 
-    $start = hrtime(true);
-    $costlyHasher->verify(str_repeat('a', 100), $cheapHash);
-    $rejectedNs = hrtime(true) - $start;
+    // Cost 10 does 64x the rounds of cost 4. Each timing is the fastest of several runs: load only makes a
+    // run slower, so the minimum stays close to the real cost where a single sample would not.
+    $fastestNs = function (BcryptPasswordHasher $hasher): int {
+        $samples = [];
 
-    $start = hrtime(true);
-    $cheapHasher->verify('attacker-guess', $cheapHash);
-    $cheapNs = hrtime(true) - $start;
+        for ($run = 0; $run < 5; $run++) {
+            $start = hrtime(true);
+            $hasher->verifyDummy('attacker-guess');
+            $samples[] = hrtime(true) - $start;
+        }
 
-    // An instant false for a known account would contrast with verifyDummy's full-cost run for an unknown
-    // one, letting response timing reveal which accounts exist
-    expect($rejectedNs)->toBeGreaterThan($cheapNs * 4);
+        return min($samples);
+    };
+
+    expect($fastestNs($costlyHasher))->toBeGreaterThan($fastestNs($cheapHasher) * 4);
+});
+
+it('does not run the dummy verification for a password it can check', function () {
+    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $hash = $hasher->hash('secret');
+
+    expect($hasher->verify('secret', $hash))->toBeTrue()
+        ->and($hasher->verify('wrong-password', $hash))->toBeFalse()
+        ->and($hasher->dummyPasswords)->toBeEmpty();
 });
 
 it('builds InvalidPasswordException with context and suggestion', function () {
