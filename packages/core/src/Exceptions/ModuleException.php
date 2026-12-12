@@ -37,7 +37,7 @@ class ModuleException extends MarkoException
 
         if ($key === 'preferences') {
             $fix = "to bind an interface to a class, use 'bindings'; to replace a class, put "
-                . "#[Preference(replaces: ...)] on the replacement class. $fix";
+                . '#[Preference(replaces: ...)] on the replacement class. ' . ucfirst($fix);
         }
 
         return new self(

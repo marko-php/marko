@@ -8,6 +8,7 @@ use Closure;
 use DateTimeInterface;
 use Marko\Core\Command\CommandRegistry;
 use Marko\Core\Command\Input;
+use Marko\Scheduler\Exceptions\InvalidCronExpressionException;
 use Marko\Scheduler\Exceptions\SchedulerException;
 
 class Schedule
@@ -69,7 +70,10 @@ class Schedule
         return $this->tasks;
     }
 
-    /** @return array<ScheduledTask> */
+    /**
+     * @return array<ScheduledTask>
+     * @throws InvalidCronExpressionException
+     */
     public function dueTasksAt(
         DateTimeInterface $time,
     ): array {

@@ -19,7 +19,7 @@ A minimal Marko module requires only a `composer.json` with two things:
 }
 ```
 
-That's it. Drop this in `app/`, `modules/`, or publish to Packagist and the framework discovers it automatically.
+That's it. Drop this in `app/`, `modules/`, or publish to Packagist and the framework discovers it automatically. An `app/` folder that has a `module.php` or a `src/` directory but not this flag fails the boot with a `ModuleException`; set `"module": false` to keep such a folder out on purpose.
 
 ---
 
@@ -71,7 +71,7 @@ The `extra.marko` object tells the framework this package is a Marko module:
 }
 ```
 
-Without `"module": true`, the package is treated as a regular Composer dependency and won't be loaded by the module system.
+Without `"module": true`, a package in `vendor/` is treated as a regular Composer dependency and won't be loaded by the module system.
 
 ### Full Example
 
@@ -119,7 +119,7 @@ A complete module composer.json with all common fields:
 
 ## module.php (Optional)
 
-The `module.php` file provides Marko-specific configuration. It's optional—only create it when you need bindings or to disable the module.
+The `module.php` file provides Marko-specific configuration. It's optional—only create it when you need one of the options below. An unknown key throws a `ModuleException`.
 
 ### Location
 
@@ -153,6 +153,12 @@ return [
 |------------|-------|---------|--------------------------------------|
 | `enabled`  | bool  | `true`  | Set to `false` to disable the module |
 | `bindings` | array | `[]`    | Interface to implementation mappings |
+| `singletons` | array | `[]`  | Classes and interfaces built once and shared |
+| `sequence` | array | `[]`    | Load order hints: `after` and `before` lists of module names |
+| `boot` | `Closure` | `null`  | Runs after all bindings are registered; its parameters are injected |
+| `shutdown` | `Closure` | `null` | Runs in `Application::shutdown()`, in reverse load order; its parameters are injected |
+| `globalMiddleware` | array | `[]` | Global HTTP middleware classes |
+| `discovery` | array | `[]`   | Discovery cache contributor classes |
 | `arguments` | array | `[]`   | Constructor argument values by class and parameter name; unlisted parameters autowire. Values: a class name, a literal, an enum case, `null`, or a closure factory `fn (ContainerInterface $c) => ...`. Prefer over a closure binding |
 
 ### Simple Bindings
@@ -256,7 +262,7 @@ Modules can live in three places, with later locations taking priority:
 
 ### Override Priority
 
-When the same binding or preference exists in multiple modules, later locations win:
+When the same binding or preference exists in multiple modules, later locations win. Two modules in the same location are a conflict and fail the boot:
 
 1. `vendor/acme/blog` defines `BlogServiceInterface => BasicBlog`
 2. `app/blog` defines `BlogServiceInterface => CustomBlog`
@@ -301,7 +307,7 @@ For modules in `app/`, use `App` as the vendor namespace:
     "name": "app/blog",
     "autoload": {
         "psr-4": {
-            "App\\Blog\\": ""
+            "App\\Blog\\": "src/"
         }
     }
 }
@@ -347,7 +353,7 @@ app/payments/
     "name": "app/payments",
     "autoload": {
         "psr-4": {
-            "App\\Payments\\": ""
+            "App\\Payments\\": "src/"
         }
     },
     "extra": {
@@ -499,7 +505,7 @@ If your module has PHP classes, you need autoload configuration:
     "name": "app/blog",
     "autoload": {
         "psr-4": {
-            "App\\Blog\\": ""
+            "App\\Blog\\": "src/"
         }
     },
     "extra": {
@@ -519,7 +525,7 @@ Before publishing or using a module:
 - [ ] `composer.json` has `name` field
 - [ ] `composer.json` has `extra.marko.module: true`
 - [ ] Autoload configured if module has PHP classes
-- [ ] `module.php` exists only if needed (bindings, disable)
+- [ ] `module.php` exists only if needed
 - [ ] Directory structure follows conventions
 - [ ] Seeders are in `src/Seed/` directory with `#[Seeder]` attribute
 - [ ] A new package has a case in `tests/PackageApps/Cases/<package>.php`

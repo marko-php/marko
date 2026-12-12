@@ -7,6 +7,7 @@ namespace Marko\Admin\Discovery;
 use Marko\Admin\Exceptions\AdminException;
 use Marko\Core\Discovery\DiscoveryCacheContributorInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionException;
 
@@ -35,7 +36,7 @@ readonly class AdminSectionCacheContributor implements DiscoveryCacheContributor
      * @param array<ModuleManifest> $modules
      * @return array<int, array{className: string, id: string, label: string, icon: string, sortOrder: int, permissions: array<int, array{id: string, label: string}>}>
      *
-     * @throws AdminException|ReflectionException
+     * @throws AdminException|ModuleException|ReflectionException
      */
     public function compile(
         array $modules,

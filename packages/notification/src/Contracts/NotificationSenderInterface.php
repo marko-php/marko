@@ -6,6 +6,7 @@ namespace Marko\Notification\Contracts;
 
 use Marko\Notification\Exceptions\ChannelException;
 use Marko\Notification\Exceptions\NotificationException;
+use Throwable;
 
 interface NotificationSenderInterface
 {
@@ -13,9 +14,10 @@ interface NotificationSenderInterface
      * Send a notification to the given notifiable(s) on every channel the notification declares.
      *
      * Throws NotificationException for a OnceNotificationInterface when no NotificationClaimStoreInterface is bound.
+     * What the claim store throws reaches the caller unchanged.
      *
      * @param NotifiableInterface|array<NotifiableInterface> $notifiables
-     * @throws NotificationException|ChannelException
+     * @throws NotificationException|ChannelException|Throwable
      */
     public function send(
         NotifiableInterface|array $notifiables,

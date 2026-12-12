@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 use Marko\CodeIndexer\ValueObject\TemplateEntry;
 use Marko\CodeIndexer\Views\TemplateLookup;
 
@@ -35,7 +36,10 @@ readonly class TemplateFeature
         return null;
     }
 
-    /** @return list<array{label: string, kind: int, detail: string, insertText: string}> */
+    /**
+     * @return list<array{label: string, kind: int, detail: string, insertText: string}>
+     * @throws IndexCacheException
+     */
     public function complete(
         string $partial,
     ): array {
@@ -78,7 +82,10 @@ readonly class TemplateFeature
         return $items;
     }
 
-    /** @return ?array{uri: string, range: array} */
+    /**
+     * @return ?array{uri: string, range: array}
+     * @throws IndexCacheException
+     */
     public function gotoDefinition(
         string $template,
     ): ?array {
@@ -99,6 +106,8 @@ readonly class TemplateFeature
 
     /**
      * Markdown hover content for a template, or null if unknown.
+     *
+     * @throws IndexCacheException
      */
     public function hover(
         string $template,
@@ -112,7 +121,10 @@ readonly class TemplateFeature
         return "**{$found->qualifiedName()}** _{$found->extension}_\n\nFile: `$found->absolutePath`";
     }
 
-    /** @return list<array{range: array, severity: int, message: string, code: string}> */
+    /**
+     * @return list<array{range: array, severity: int, message: string, code: string}>
+     * @throws IndexCacheException
+     */
     public function diagnostics(
         string $documentText,
     ): array {
@@ -146,7 +158,10 @@ readonly class TemplateFeature
         return $diagnostics;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     * @throws IndexCacheException
+     */
     public function suggestSimilar(
         string $template,
         int $max = 3,
