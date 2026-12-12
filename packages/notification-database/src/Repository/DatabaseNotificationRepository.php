@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Database\Repository;
 
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Entity\DatabaseNotification;
+use Marko\Notification\Database\Exceptions\InvalidLimitException;
+use Marko\Pagination\Config\PaginationConfig;
+use Marko\Pagination\Contracts\PaginatorInterface;
+use Marko\Pagination\Exceptions\PaginationException;
+use Marko\Pagination\OffsetPaginator;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -22,6 +28,7 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
         private ConnectionInterface $connection,
         private ClockInterface $clock,
         private DatabaseTimezoneConfig $databaseTimezoneConfig,
+        private PaginationConfig $paginationConfig,
     ) {}
 
     /**
@@ -33,31 +40,101 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
     }
 
     /**
+     * @throws PaginationException|ConfigNotFoundException
+     */
+    public function paginate(
+        NotifiableInterface $notifiable,
+        int $page = 1,
+        ?int $perPage = null,
+        ReadState $readState = ReadState::All,
+        ?string $type = null,
+    ): PaginatorInterface {
+        if ($page < 1) {
+            throw PaginationException::invalidPage($page);
+        }
+
+        $perPage = $this->paginationConfig->clampPerPage($perPage ?? $this->paginationConfig->perPage());
+        $offset = ($page - 1) * $perPage;
+        $total = $this->count($notifiable, $readState, $type);
+
+        // On overflow the offset turns into a float. Compare it here and never pass it on as an int.
+        if ($offset >= $total) {
+            return new OffsetPaginator([], $total, $perPage, $page);
+        }
+
+        $items = $this->newestFirst($notifiable, $readState, $type, $perPage, (int) $offset);
+
+        return new OffsetPaginator($items, $total, $perPage, $page);
+    }
+
+    /**
+     * @throws InvalidLimitException
+     */
+    public function latest(
+        NotifiableInterface $notifiable,
+        int $limit,
+        ReadState $readState = ReadState::All,
+        ?string $type = null,
+    ): array {
+        if ($limit < 1) {
+            throw InvalidLimitException::belowOne($limit);
+        }
+
+        return $this->newestFirst($notifiable, $readState, $type, $limit, 0);
+    }
+
+    /**
+     * LIMIT and OFFSET are written into the SQL as integers, not bound: a bound limit can pass on SQLite and fail
+     * on MySQL. The id breaks ties between rows that share a created_at, as a batch send gives them, so a row
+     * cannot appear on two pages or on none.
+     *
      * @return array<DatabaseNotification>
      */
-    public function forNotifiable(
+    private function newestFirst(
         NotifiableInterface $notifiable,
+        ReadState $readState,
+        ?string $type,
+        int $limit,
+        int $offset,
     ): array {
+        [$where, $bindings] = $this->conditions($notifiable, $readState, $type);
         $rows = $this->connection->query(
-            "SELECT * FROM {$this->table()} WHERE notifiable_type = ? AND notifiable_id = ? ORDER BY created_at DESC",
-            [$notifiable->getNotifiableType(), (string) $notifiable->getNotifiableId()],
+            "SELECT * FROM {$this->table()} WHERE $where ORDER BY created_at DESC, id DESC LIMIT $limit OFFSET $offset",
+            $bindings,
         );
 
         return array_map($this->hydrate(...), $rows);
     }
 
     /**
-     * @return array<DatabaseNotification>
+     * The WHERE conditions and bindings shared by every inbox query, so a page and its total cannot disagree.
+     *
+     * @return array{string, array<string>}
      */
-    public function unread(
+    private function conditions(
         NotifiableInterface $notifiable,
+        ReadState $readState,
+        ?string $type,
     ): array {
-        $rows = $this->connection->query(
-            "SELECT * FROM {$this->table()} WHERE notifiable_type = ? AND notifiable_id = ? AND read_at IS NULL ORDER BY created_at DESC",
-            [$notifiable->getNotifiableType(), (string) $notifiable->getNotifiableId()],
-        );
+        $conditions = ['notifiable_type = ?', 'notifiable_id = ?'];
+        $bindings = [$notifiable->getNotifiableType(), (string) $notifiable->getNotifiableId()];
 
-        return array_map($this->hydrate(...), $rows);
+        $readCondition = match ($readState) {
+            ReadState::All => null,
+            ReadState::Unread => 'read_at IS NULL',
+            ReadState::Read => 'read_at IS NOT NULL',
+        };
+
+        if ($readCondition !== null) {
+            $conditions[] = $readCondition;
+        }
+
+        if ($type !== null) {
+            $conditions[] = 'type = ?';
+            $bindings[] = $type;
+        }
+
+        return [implode(' AND ', $conditions), $bindings];
     }
 
     public function markAsRead(
@@ -142,10 +219,20 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
 
     public function unreadCount(
         NotifiableInterface $notifiable,
+        ?string $type = null,
     ): int {
+        return $this->count($notifiable, ReadState::Unread, $type);
+    }
+
+    private function count(
+        NotifiableInterface $notifiable,
+        ReadState $readState,
+        ?string $type,
+    ): int {
+        [$where, $bindings] = $this->conditions($notifiable, $readState, $type);
         $result = $this->connection->query(
-            "SELECT COUNT(*) as count FROM {$this->table()} WHERE notifiable_type = ? AND notifiable_id = ? AND read_at IS NULL",
-            [$notifiable->getNotifiableType(), (string) $notifiable->getNotifiableId()],
+            "SELECT COUNT(*) as count FROM {$this->table()} WHERE $where",
+            $bindings,
         );
 
         return (int) ($result[0]['count'] ?? 0);
