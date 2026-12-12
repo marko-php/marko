@@ -124,8 +124,13 @@ return [
     'arguments' => [
         // Per-device remember-me tokens are used when a module (e.g. marko/admin-auth) binds
         // RememberTokenStorageInterface; without one, session guards fall back to the user
-        // provider's single remember_token column.
+        // provider's single remember_token column. The session is optional because only session
+        // guards need it; an API with token guards only runs without a session driver.
         AuthManager::class => [
+            'session' => fn (ContainerInterface $container): ?SessionInterface => $container
+                ->has(SessionInterface::class)
+                ? $container->get(SessionInterface::class)
+                : null,
             'rememberTokenStorage' => fn (ContainerInterface $container): ?RememberTokenStorageInterface => $container
                 ->has(RememberTokenStorageInterface::class)
                 ? $container->get(RememberTokenStorageInterface::class)
@@ -150,8 +155,8 @@ return [
                 return null;
             },
         ],
-        // AuthManager needs a SessionInterface, which only the session driver packages bind. Without one there are
-        // no sessions for a reset to end, and the broker must still build.
+        // Only the session driver packages bind a SessionInterface. Without one there are no sessions for a reset
+        // to end, and the broker would otherwise build its session guards and fail.
         PasswordResetBroker::class => [
             'authManager' => fn (ContainerInterface $container): ?AuthManager => $container->has(
                 SessionInterface::class,

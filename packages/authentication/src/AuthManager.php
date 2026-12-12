@@ -23,6 +23,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Session\Contracts\SessionInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Override;
 use SensitiveParameter;
 
@@ -41,7 +42,7 @@ class AuthManager implements ResettableInterface
 
     public function __construct(
         private readonly AuthConfig $config,
-        private readonly SessionInterface $session,
+        private readonly ?SessionInterface $session,
         private readonly UserProviderResolver $providerResolver,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly CookieJarInterface $cookieJar,
@@ -56,7 +57,7 @@ class AuthManager implements ResettableInterface
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function guard(
         ?string $name = null,
@@ -116,7 +117,7 @@ class AuthManager implements ResettableInterface
      * the built-in session guard receives the resolved challenges.
      *
      * @param array<string, mixed> $guardConfig
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     private function createGuard(
         string $driver,
@@ -184,7 +185,7 @@ class AuthManager implements ResettableInterface
     /**
      * @param array<string, mixed> $guardConfig
      * @param list<LoginChallengeInterface> $challenges
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     private function createSessionGuard(
         string $name,
@@ -192,6 +193,10 @@ class AuthManager implements ResettableInterface
         UserProviderInterface $provider,
         array $challenges = [],
     ): SessionGuard {
+        if ($this->session === null) {
+            throw NoDriverException::noDriverInstalled();
+        }
+
         return new SessionGuard(
             session: $this->session,
             provider: $provider,
@@ -211,7 +216,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function check(): bool
     {
@@ -219,7 +224,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function user(): ?AuthenticatableInterface
     {
@@ -227,7 +232,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function id(): int|string|null
     {
@@ -239,7 +244,7 @@ class AuthManager implements ResettableInterface
      *
      * @param array<string, mixed> $credentials
      * @param bool $remember Keep the user signed in with a remember-me cookie once logged in
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function attempt(
         #[SensitiveParameter] array $credentials,
@@ -249,7 +254,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function logout(): void
     {
@@ -261,7 +266,7 @@ class AuthManager implements ResettableInterface
      * default guard), keeping the current session and remember token. Typically called
      * after the user changed or reset their password.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function logoutOtherDevices(
         AuthenticatableInterface $user,
@@ -280,7 +285,7 @@ class AuthManager implements ResettableInterface
      * End the user's other sessions and remember-me devices on every configured guard that uses the
      * given user provider.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function logoutOtherDevicesForProvider(
         AuthenticatableInterface $user,
