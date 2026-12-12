@@ -6,6 +6,7 @@ namespace Marko\Core\Container;
 
 use Closure;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
+use SensitiveParameter;
 
 interface ContainerInterface extends PsrContainerInterface
 {
@@ -31,9 +32,14 @@ interface ContainerInterface extends PsrContainerInterface
     ): void;
 
     /**
-     * Invoke a callable with auto-resolved dependencies.
+     * Invoke a callable. A parameter named in $arguments gets that value as it is; the others are resolved from the container.
+     *
+     * @param array<string, mixed> $arguments Values keyed by parameter name
      */
-    public function call(Closure $callable): mixed;
+    public function call(
+        Closure $callable,
+        #[SensitiveParameter] array $arguments = [],
+    ): mixed;
 
     /**
      * Instances already resolved, keyed by binding identifier. Never

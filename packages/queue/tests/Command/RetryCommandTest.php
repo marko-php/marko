@@ -10,7 +10,6 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\FailedJob;
@@ -506,7 +505,7 @@ it('refuses to retry a failed job whose payload is not a job', function (): void
 });
 
 /**
- * Service a retried container-aware job resolves from whichever container the worker gives it.
+ * Service a retried job gets from whichever container the worker has.
  */
 class RetryRecordingService
 {
@@ -519,31 +518,17 @@ class RetryRecordingService
 }
 
 /**
- * Container-aware job that resolves RetryRecordingService when it runs.
+ * Job that takes RetryRecordingService as a parameter of handle().
  */
-class RetryContainerAwareJob extends Job implements ContainerAwareJobInterface
+class RetryServiceJob extends Job
 {
-    public private(set) ?ContainerInterface $container = null;
-
     public private(set) int $attemptsWhenHandled = 0;
 
-    public function setContainer(
-        ContainerInterface $container,
+    public function handle(
+        RetryRecordingService $service,
     ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(JobEnvelope $jobEnvelope): void {}
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
-    public function handle(): void
-    {
         $this->attemptsWhenHandled = $this->attempts;
-        $this->container->get(RetryRecordingService::class)->run();
+        $service->run();
     }
 }
 
@@ -607,48 +592,17 @@ class RetryRoundTripQueue implements QueueInterface
 }
 
 /**
- * A container that cannot be serialized (anonymous class) and resolves nothing.
+ * A container whose binding for RetryRecordingService throws, as a service that is down.
  */
 function createFailingRetryContainer(): ContainerInterface
 {
-    return new class () implements ContainerInterface
-    {
-        public function get(
-            string $id,
-        ): never {
-            throw new RuntimeException("Service unavailable: $id");
-        }
+    $container = new Container();
+    $container->bind(
+        RetryRecordingService::class,
+        fn (): never => throw new RuntimeException('Service unavailable: ' . RetryRecordingService::class),
+    );
 
-        public function has(
-            string $id,
-        ): bool {
-            return false;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 function createRetryWorker(
@@ -661,7 +615,7 @@ function createRetryWorker(
         new FailedJobHandler(
             $failedJobRepository,
             createRetryCommandEnvelope(),
-            new JobRunner($container, createRetryCommandEnvelope(), new FakeEventDispatcher()),
+            new JobRunner($container, new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
             logger: new FakeLogger(),
@@ -670,7 +624,7 @@ function createRetryWorker(
             'queue.queue' => 'default',
             'queue.max_attempts' => 1,
         ])),
-        new JobRunner($container, createRetryCommandEnvelope(), new FakeEventDispatcher()),
+        new JobRunner($container, new FakeEventDispatcher()),
         new RetryPolicy(new QueueConfig(new FakeConfigRepository([
             'queue.queue' => 'default',
             'queue.max_attempts' => 1,
@@ -682,32 +636,32 @@ function createRetryWorker(
 }
 
 /**
- * Fail a RetryContainerAwareJob for the last time under a container that resolves nothing.
+ * Fail a RetryServiceJob for the last time under a container whose service is down.
  *
  * @return array{queue: RetryRoundTripQueue, failed: StubFailedJobRepository}
  */
-function failContainerAwareJobForTheLastTime(): array
+function failServiceJobForTheLastTime(): array
 {
     $queue = new RetryRoundTripQueue();
     $failedRepository = Helpers::createStubFailedJobRepository();
-    $queue->push(new RetryContainerAwareJob());
+    $queue->push(new RetryServiceJob());
 
     createRetryWorker($queue, $failedRepository, createFailingRetryContainer())->work(once: true);
 
     return ['queue' => $queue, 'failed' => $failedRepository];
 }
 
-it('stores the failed container-aware job payload without the container', function (): void {
-    ['failed' => $failedRepository] = failContainerAwareJobForTheLastTime();
+it('stores a job as failed when its service cannot be resolved', function (): void {
+    ['failed' => $failedRepository] = failServiceJobForTheLastTime();
 
     $stored = unserialize(createRetryCommandEnvelope()->verifyAndUnwrap($failedRepository->all()[0]->payload));
 
-    expect($stored)->toBeInstanceOf(RetryContainerAwareJob::class)
-        ->and($stored->container)->toBeNull();
+    expect($stored)->toBeInstanceOf(RetryServiceJob::class)
+        ->and($failedRepository->all()[0]->exception)->toContain('Service unavailable');
 });
 
-it('retries a stored failed container-aware job and runs it with a fresh container', function (): void {
-    ['queue' => $queue, 'failed' => $failedRepository] = failContainerAwareJobForTheLastTime();
+it('retries a stored failed job and runs it with the services of a fresh container', function (): void {
+    ['queue' => $queue, 'failed' => $failedRepository] = failServiceJobForTheLastTime();
 
     $service = new RetryRecordingService();
     $freshContainer = new Container();
@@ -724,14 +678,14 @@ it('retries a stored failed container-aware job and runs it with a fresh contain
         ->and($failedRepository->count())->toBe(0);
 });
 
-it('resets the retried container-aware job attempts before it runs again', function (): void {
-    ['queue' => $queue, 'failed' => $failedRepository] = failContainerAwareJobForTheLastTime();
+it('resets the retried job attempts before it runs again', function (): void {
+    ['queue' => $queue, 'failed' => $failedRepository] = failServiceJobForTheLastTime();
 
     ['output' => $output] = Helpers::createOutputStream();
     new RetryCommand($failedRepository, $queue, createRetryCommandEnvelope())
         ->execute(new Input(['marko', 'queue:retry', 'round-trip-job']), $output);
 
-    /** @var RetryContainerAwareJob $retried */
+    /** @var RetryServiceJob $retried */
     $retried = $queue->pop();
     $queue->push($retried);
 

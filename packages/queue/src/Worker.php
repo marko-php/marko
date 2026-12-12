@@ -236,10 +236,6 @@ class Worker implements WorkerInterface
         $this->timedOut = true;
         $this->running = false;
 
-        if ($job instanceof ContainerAwareJobInterface) {
-            $job->releaseContainer();
-        }
-
         // A timed-out attempt ended in an exception, so it counts toward maxExceptions like one that threw
         $job->incrementExceptions();
         $exception = JobTimedOutException::exceeded($job::class, Durations::toSeconds($timeout));

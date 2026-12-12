@@ -574,10 +574,16 @@ public function __construct(
     SealedWebhookPayload $payload,
     int $attemptNumber = 1,
 );
-public function handle(): void;
+public function handle(
+    EncryptorInterface $encryptor,
+    WebhookDispatcherInterface $dispatcher,
+    WebhookDeliveryService $deliveryService,
+    ConfigRepositoryInterface $config,
+    QueueInterface $queue,
+): void;
 ```
 
-Implements `ContainerAwareJobInterface` from [`marko/queue`](/docs/packages/queue/). Create it with `WebhookQueue::push()`. The job stores only the `SealedWebhookPayload` value object (signing secret encrypted) and the attempt number; services (`EncryptorInterface`, `WebhookDispatcherInterface`, `WebhookDeliveryService`, `QueueInterface`, config) are resolved from the container at `handle()` time by the queue `Worker`, which releases the container (`releaseContainer()`) once `handle()` returns or throws, so a job that fails for the last time can still be serialized into the failed-job store. Do not inject services via the constructor.
+Extends `Job` from [`marko/queue`](/docs/packages/queue/). Create it with `WebhookQueue::push()`. The job stores only the `SealedWebhookPayload` value object (signing secret encrypted) and the attempt number. The services are parameters of `handle()`: the container resolves them for each run and never stores them on the job, so a job that fails for the last time can still be serialized into the failed-job store. Do not inject services via the constructor.
 
 ### WebhookDeliveryService
 

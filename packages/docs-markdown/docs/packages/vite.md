@@ -17,6 +17,7 @@ Configure via `config/vite.php`:
 
 ```php title="config/vite.php"
 use Marko\Config\Env;
+use Marko\Core\Environment\AppEnvironment;
 
 return [
     'entry' => Env::string('VITE_ENTRY', ''),
@@ -24,7 +25,7 @@ return [
     'manifestFilename' => '.vite/manifest.json',
     'devServerUrl' => Env::string('VITE_DEV_SERVER_URL', ''),
     'devServerStylesheets' => [],
-    'useDevServer' => Env::bool('VITE_USE_DEV_SERVER', Env::string('APP_ENV', 'local') === 'local'),
+    'useDevServer' => Env::bool('VITE_USE_DEV_SERVER', new AppEnvironment()->isDevelopment()),
 ];
 ```
 
@@ -35,7 +36,7 @@ return [
 | `manifestFilename` | Manifest path relative to `public/{buildDirectory}/`. Defaults to `.vite/manifest.json`. |
 | `devServerUrl` | URL of the running Vite dev server. Required when `useDevServer` is true. |
 | `devServerStylesheets` | Stylesheets served directly by Vite during dev (e.g. Tailwind entrypoints). |
-| `useDevServer` | When true, emit dev-server tags. When false, read the production manifest. |
+| `useDevServer` | When true, emit dev-server tags. When false, read the production manifest. Defaults to on in a development environment (`development`, `dev` or `local`, from `MARKO_ENV` and then `APP_ENV`) and off otherwise, also when neither is set. `VITE_USE_DEV_SERVER` overrides it. |
 
 ## Usage
 

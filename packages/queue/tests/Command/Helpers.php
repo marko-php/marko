@@ -196,7 +196,7 @@ final class Helpers
         new FailedJobHandler(
             $repository,
             $envelope,
-            new JobRunner(new Container(), $envelope, new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
             new FakeLogger(),

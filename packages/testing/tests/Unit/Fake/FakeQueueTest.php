@@ -117,6 +117,16 @@ it('pops jobs in FIFO order', function () {
         ->and($queue->pushed)->toHaveCount(0);
 });
 
+it('refuses a job without handle() as a real queue does', function () {
+    $queue = new FakeQueue();
+    $job = new class () extends Job {};
+
+    expect(fn () => $queue->push($job))->toThrow(QueueException::class)
+        ->and(fn () => $queue->later(Duration::fromSeconds(30), $job))->toThrow(QueueException::class)
+        ->and($queue->pushed)->toBeEmpty()
+        ->and($queue->skipped)->toBeEmpty();
+});
+
 it('returns null when popping from empty queue', function () {
     $queue = new FakeQueue();
 

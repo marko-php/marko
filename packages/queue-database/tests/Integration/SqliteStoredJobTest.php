@@ -90,7 +90,7 @@ function storedSqliteJobWorker(
             $clock,
         ),
         $config,
-        new JobRunner(new Container(), $envelope, $events),
+        new JobRunner(new Container(), $events),
         TestRetryPolicy::create(3, $clock),
         $clock,
         new FakeLogger(),

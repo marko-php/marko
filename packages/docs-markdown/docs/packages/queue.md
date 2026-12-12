@@ -68,6 +68,22 @@ This release changes the queue contracts once for the per-job features built on 
 6. **Code that called `Worker::backoffFor()`** calls `RetryPolicy::backoffFor()` instead. It takes the same job and returns the same delay.
 7. **A job that calls `release()` inside `handle()`** is now released by the worker after the delay it asked for instead of being deleted. See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
 
+#### Upgrading: jobs take services as parameters
+
+A job type-hints the services it needs on `handle()` and `failed()`, and the container passes them in for each run. See [Jobs That Need Container Services](#jobs-that-need-container-services).
+
+1. **`handle()` and `failed()` leave the interfaces.** `JobInterface` no longer declares `handle()`, and `FailableJobInterface` no longer declares `failed()`. A job with a plain `handle(): void` or `failed(Throwable $exception): void` keeps working. Code that calls `$job->handle()` through the interface uses `JobRunnerInterface::run()`, or `$container->call($job->handle(...))`.
+2. **Remove `#[\Override]` from `handle()` and `failed()`.** No parent declares them now, so the attribute is a PHP fatal error.
+3. **An optional class-typed parameter**, such as `handle(?LoggerInterface $logger = null)`, got its default before. Now the container resolves it, and it is `null` only when the type is nullable and the container does not have it.
+4. **A push checks the job.** Pushing a job with no public `handle()` throws a `QueueException`. So does pushing a `FailableJobInterface` job whose `failed()` is missing, is not public, or does not take the `Throwable` as its first parameter.
+5. **`ContainerAwareJobInterface` is removed.** Delete `setContainer()`, `setJobEnvelope()`, `releaseContainer()` and the container property from the job, and type-hint the services on `handle()` and `failed()`. Type-hint `JobEnvelope` or `ContainerInterface` if the job used them.
+6. **Jobs already queued keep running.** A job class of the app that drops its private `$container` property gets one PHP deprecation notice ("Creation of dynamic property") per old payload when it loads. Let the queue drain before the deploy, or add `#[AllowDynamicProperties]` to the class until it has drained.
+7. **Custom `ContainerInterface` implementations** add the second parameter of `call()`: `call(Closure $callable, array $arguments = []): mixed`.
+8. **Custom `JobRunnerInterface` implementations** drop `withContainer()` and add `callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void`.
+9. **Code that constructs `JobRunner` by hand** passes `(ContainerInterface $container, EventDispatcherInterface $eventDispatcher)`. The `JobEnvelope` argument is gone. Containers that autowire it need no change.
+10. **Subclasses of `DispatchWebhookJob`, `SendNotificationJob` and `AsyncObserverJob`** that override `handle()` or call the parent follow the new signatures, which take their services as parameters.
+11. **`AsyncObserverJob` always verifies the signature of its event data.** Before, a job that was run by hand without an envelope read unsigned data.
+
 #### Upgrade note: `handleUndecodablePayload()`
 
 **Custom `FailedJobHandlerInterface` implementations** (and test doubles) add `handleUndecodablePayload(string $jobId, string $queue, string $payload, Throwable $reason): void`. Store a failed job that keeps the raw payload as a string, log without the payload, and throw `FailedJobNotStoredException` when the store can't take it. See [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded).
@@ -262,7 +278,7 @@ A job that threw is failed with its own exception, and the reason it wasn't retr
 
 #### Implementing `JobInterface` Directly
 
-Extending `Job` is the recommended way to write a job. A class that implements `JobInterface` itself must declare every property and method of the interface (see [JobInterface](#jobinterface)), including the per-job state above:
+Extending `Job` is the recommended way to write a job. A class that implements `JobInterface` itself must declare every property and method of the interface (see [JobInterface](#jobinterface)), including the per-job state above, and a public `handle()`:
 
 ```php
 use DateTimeImmutable;
@@ -346,40 +362,22 @@ class CustomJob implements JobInterface
 
 ### Jobs That Need Container Services
 
-If your job needs to resolve services (like a mailer or repository) from the container at handle-time rather than serializing them, implement `ContainerAwareJobInterface`. The worker injects the container before calling `handle()`, and calls `releaseContainer()` afterwards:
+If your job needs a service (like a mailer or repository), type-hint it on `handle()` instead of serializing it. The container resolves each parameter for that call only, so the job keeps nothing but its own data:
 
 ```php
-use Marko\Core\Container\ContainerInterface;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\Job;
-use Marko\Queue\JobEnvelope;
 
-class SendOrderEmail extends Job implements ContainerAwareJobInterface
+class SendOrderEmail extends Job
 {
-    private ?ContainerInterface $container = null;
-
     public function __construct(
         private readonly int $orderId,
         private readonly string $email,
     ) {}
 
-    public function setContainer(ContainerInterface $container): void
+    public function handle(MailerInterface $mailer): void
     {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(JobEnvelope $jobEnvelope): void {}
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
-    public function handle(): void
-    {
-        $mailer = $this->container->get(MailerInterface::class);
         $mailer->send(
             Message::create()
                 ->to($this->email)
@@ -391,9 +389,21 @@ class SendOrderEmail extends Job implements ContainerAwareJobInterface
 }
 ```
 
-Store only scalar values (IDs, strings) in the job's constructor — resolve heavy services from the container in `handle()`. This avoids serializing objects that may not survive across queue backends.
+Store only scalar values (IDs, strings) in the job's constructor and take the services as parameters of `handle()`. This avoids serializing objects that may not survive across queue backends. The services are never stored on the job, so a job that fails for the last time is serialized into the failed-job store without them.
 
-`releaseContainer()` must drop everything `setContainer()` and `setJobEnvelope()` stored, so the job holds only serializable data again. `JobRunner` (see [Running One Attempt](#running-one-attempt)) calls it in a `finally` block around `handle()`, so it runs when the job succeeds and when it throws. That matters on the job's last attempt: the worker serializes the failed job into the failed-job store, and the container holds closures that cannot be serialized. Make `releaseContainer()` safe to call more than once, and before anything was injected.
+The container resolves each class-typed parameter for every run. A nullable parameter is `null` when the container does not have that type. A parameter with a builtin type (such as `int` or `string`) is filled from its default, and one with no default throws a `BindingException` that names the job and the parameter. A job that needs to look up a class by name type-hints `ContainerInterface` and calls `$container->get()`.
+
+A job that needs the `JobEnvelope`, such as `AsyncObserverJob`, type-hints that too.
+
+#### What a Push Checks
+
+`push()` and `later()` check the job on every driver, and on [`FakeQueue`](/docs/packages/testing/), before anything is stored. Nothing is queued and a `QueueException` is thrown when:
+
+- the job has no public `handle()` method
+- the job implements `FailableJobInterface` and its `failed()` is missing or not public
+- `failed()` does not take the `Throwable` as its first parameter, or types it so that not every `Throwable` fits
+
+The check does not resolve the services. A service that can't be built fails when the job runs, and the container's error names it.
 
 ### When a Failed Job Cannot Be Serialized
 
@@ -419,15 +429,13 @@ A payload whose signature doesn't verify (a changed `encryption.key`, a tampered
 
 `JobRunnerInterface` (bound to `JobRunner`) runs one attempt of a job. The worker and the [sync driver](/docs/packages/queue-sync/) both run jobs through it, so the attempt lifecycle is written once:
 
-1. A `ContainerAwareJobInterface` job gets the container and the `JobEnvelope`.
-2. Any release request left over from an earlier attempt is cleared, and `attempts` is incremented.
-3. `JobProcessingEvent` is dispatched.
-4. `handle()` runs. If it throws, `incrementExceptions()` is called and the exception is rethrown. If it returns, `JobProcessedEvent` is dispatched.
+1. Any release request left over from an earlier attempt is cleared, and `attempts` is incremented.
+2. `JobProcessingEvent` is dispatched.
+3. `handle()` runs through the container's `call()`, which resolves the services it type-hints for this call only. If it throws, `incrementExceptions()` is called and the exception is rethrown. If it returns, `JobProcessedEvent` is dispatched.
 
 `run()` takes the queue name along with the job and passes it to both events. The worker passes the queue it popped the job from. The sync driver passes the queue given to `push()`, or the configured default when none is given.
-5. A container-aware job's `releaseContainer()` runs, whether `handle()` returned or threw.
 
-`withContainer(JobInterface $job, callable $callback): mixed` does steps 1 and 5 around any callback and returns its result. Use it to call something else on a container-aware job with the container in place.
+`callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void` calls `failed()` the same way. The exception goes in as the first parameter, whatever it is called, and the container resolves the others. A job with no usable `failed()` throws a `QueueException`.
 
 ### When a Job Fails for Good
 
@@ -460,6 +468,7 @@ How each caller reacts:
 Implement `FailableJobInterface` to put domain state back when a job gives up, so records don't stay stuck in an in-progress state:
 
 ```php
+use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
 use Throwable;
@@ -475,15 +484,19 @@ class RegenerateTranscript extends Job implements FailableJobInterface
         // ... regenerate the transcript
     }
 
-    public function failed(Throwable $exception): void
-    {
+    public function failed(
+        Throwable $exception,
+        LoggerInterface $logger,
+    ): void {
+        $logger->error("Transcript of video $this->videoId failed: {$exception->getMessage()}");
+
         // Put the video back to "needs review" so it doesn't stay "regenerating" forever
     }
 }
 ```
 
 - `failed()` runs once, on the final failure only. It doesn't run on an attempt that is released for a retry, and `queue:retry` doesn't call it.
-- A `ContainerAwareJobInterface` job has its container while `failed()` runs, through `JobRunner::withContainer()`, so it can resolve the same services as `handle()`.
+- The first parameter of `failed()` is the exception, whatever its name. The container resolves every other parameter, as it does for `handle()`, through `JobRunnerInterface::callFailed()`. Its first parameter must accept any `Throwable`.
 - If `failed()` throws, the error is [logged](#worker-logs) at `error` level with the job class and id, `JobFailedEvent` is still dispatched, and the worker keeps running.
 - On a [timeout](#worker-limits-and-shutdown), `failed()` runs inside the alarm signal handler, just before the worker process exits. Keep it short.
 - When the database or Redis driver fails a job whose workers crashed, `failed()` gets a `JobAttemptsExhaustedException`, because no exception was thrown: the workers died.
@@ -903,7 +916,7 @@ it('records when a job failed', function (): void {
     $clock = new FakeClock('2026-03-01 09:15:00 UTC');
     $events = new FakeEventDispatcher();
     $logger = new FakeLogger();
-    $runner = new JobRunner($container, $envelope, $events);
+    $runner = new JobRunner($container, $events);
     $worker = new Worker(
         $queue,
         new FailedJobHandler($failedJobs, $envelope, $runner, $events, $clock, $logger),
@@ -1103,7 +1116,6 @@ public ?int $maxExceptions { get; } // null = no exception limit
 public int $exceptions { get; }
 public ?DateTimeImmutable $retryDeadline { get; }
 public ?int $releaseDelay { get; } // set by release(), null when no release was requested
-public function handle(): void;
 public function setId(string $id): void;
 public function incrementAttempts(): void;
 public function resetAttempts(): void;
@@ -1116,6 +1128,8 @@ public function clearRelease(): void;
 public function serialize(): string;
 public static function unserialize(string $data): static;
 ```
+
+`JobInterface` does not declare `handle()`. A job has a public `handle()` with the services it needs as parameters, and a push [checks it](#what-a-push-checks).
 
 ### RetryUntilInterface
 
@@ -1165,13 +1179,13 @@ public function run(
     JobInterface $job,
     string $queue,
 ): void; // rethrows whatever handle() throws
-public function withContainer(
-    JobInterface $job,
-    callable $callback,
-): mixed;
+public function callFailed(
+    FailableJobInterface&JobInterface $job,
+    Throwable $exception,
+): void; // rethrows whatever failed() throws
 ```
 
-Bound to `JobRunner`, which is constructed with the container, the `JobEnvelope` and the `EventDispatcherInterface`. See [Running One Attempt](#running-one-attempt).
+Bound to `JobRunner`, which is constructed with the `ContainerInterface` and the `EventDispatcherInterface`: `new JobRunner($container, $eventDispatcher)`. See [Running One Attempt](#running-one-attempt).
 
 ### FailedJobHandlerInterface
 
@@ -1201,8 +1215,10 @@ public function handleUndecodablePayload(
 ```php
 use Marko\Queue\FailableJobInterface;
 
-public function failed(Throwable $exception): void;
+// a marker with no methods: the job has a public failed(Throwable $exception, ...services): void
 ```
+
+`FailableJobInterface` declares no method. The job's `failed()` takes the `Throwable` first, then the services it needs. See [When a Job Fails for Good](#when-a-job-fails-for-good).
 
 ### WorkerInterface
 
@@ -1304,22 +1320,6 @@ public function backoff(): array|int|null; // int, list<int>, or null; throws Qu
 public function restartSignalDriver(): string; // 'file' or 'cache', as configured
 public function restartSignal(): string;   // path of the restart signal file, as configured
 ```
-
-### ContainerAwareJobInterface
-
-```php
-use Marko\Queue\ContainerAwareJobInterface;
-use Marko\Queue\JobEnvelope;
-use Marko\Core\Container\ContainerInterface;
-
-public function setContainer(ContainerInterface $container): void;
-public function setJobEnvelope(JobEnvelope $jobEnvelope): void;
-public function releaseContainer(): void;
-```
-
-Implement this interface on any job class that needs to resolve services from the container when `handle()` runs. `JobRunner`, which the `Worker` and the [sync driver](/docs/packages/queue-sync/) both run jobs through, detects the interface, calls both setters before invoking `handle()`, and calls `releaseContainer()` once `handle()` returns or throws. Keep job constructor arguments to scalars and IDs only --- resolve services inside `handle()`.
-
-`releaseContainer()` is part of the contract: a job written before it existed must add it. It must drop the container, the envelope and anything else the setters stored. See [Jobs That Need Container Services](#jobs-that-need-container-services).
 
 ### QueueAsyncObserverDispatcher
 

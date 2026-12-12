@@ -949,7 +949,7 @@ Any class that injects `Magento\Framework\MessageQueue\PublisherInterface` throu
 $this->publisher->publish('blog.welcome_email', $userId);
 ```
 
-In Marko, a job class extends `Marko\Queue\Job` and implements `handle()`. It is both the message and its handler, so there is no topic, consumer, topology or publisher configuration:
+In Marko, a job class extends `Marko\Queue\Job` and implements `handle()`. It is both the message and its handler, so there is no topic, consumer, topology or publisher configuration. `handle()` type-hints the services it needs, and the container passes them in for each run:
 
 ```php title="app/blog/src/Job/SendWelcomeEmail.php"
 <?php
@@ -958,6 +958,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Job;
 
+use Marko\Mail\Contracts\MailerInterface;
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -966,9 +967,9 @@ class SendWelcomeEmail extends Job
         private int $userId,
     ) {}
 
-    public function handle(): void
+    public function handle(MailerInterface $mailer): void
     {
-        // ...
+        // Send the email with $mailer...
     }
 }
 ```

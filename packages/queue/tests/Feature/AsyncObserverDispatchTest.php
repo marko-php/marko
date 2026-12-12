@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\AsyncObserverDispatcherInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcher;
@@ -58,6 +59,7 @@ function createAsyncDispatchContainer(
     JobEnvelope $jobEnvelope,
 ): Container {
     $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
     $container->instance(QueueInterface::class, $queue);
     $container->instance(JobEnvelope::class, $jobEnvelope);
     $container->bind(AsyncObserverDispatcherInterface::class, QueueAsyncObserverDispatcher::class);
@@ -154,13 +156,13 @@ describe('async observer dispatch through marko/queue', function (): void {
             new FailedJobHandler(
                 $failedJobRepository,
                 $jobEnvelope,
-                new JobRunner($container, $jobEnvelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner($container, $jobEnvelope, new FakeEventDispatcher()),
+            new JobRunner($container, new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),

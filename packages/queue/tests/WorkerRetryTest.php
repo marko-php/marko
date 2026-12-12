@@ -172,7 +172,7 @@ function createWorkerRetryWorker(
     $events = new FakeEventDispatcher();
     $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'retry-key'])));
     $config = new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default', 'queue.max_attempts' => 3]));
-    $runner = new JobRunner(new Container(), $envelope, new FakeEventDispatcher());
+    $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 
     $worker = new Worker(
         $queue,

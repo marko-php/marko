@@ -27,8 +27,7 @@ readonly class SyncQueue implements QueueInterface
 
     /**
      * Run the job immediately through the shared JobRunner, exactly as a worker runs one attempt:
-     * container-aware jobs (such as AsyncObserverJob) get the container and job envelope first
-     * and release them once handle() returns or throws.
+     * the container passes the services handle() type-hints, for that call only.
      *
      * A job that throws has no further attempts, so it goes through the failed-job handler
      * (its failed() hook runs and JobFailedEvent is dispatched) before JobFailedException is thrown.

@@ -39,46 +39,16 @@ function createIntegrationJobEnvelope(
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
 }
 
-function createIntegrationNullContainer(): ContainerInterface
-{
-    return new class () implements ContainerInterface
-    {
-        public function get(
-            string $id,
-        ): never {
-            throw new RuntimeException("No container binding for: $id");
-        }
+function createIntegrationObserverContainer(
+    object $observer,
+    JobEnvelope $envelope,
+): Container {
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(JobEnvelope::class, $envelope);
+    $container->instance($observer::class, $observer);
 
-        public function has(
-            string $id,
-        ): bool {
-            return false;
-        }
-
-        public function bind(
-            string $interface,
-            string|Closure $implementation,
-        ): void {}
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 /**
@@ -308,8 +278,7 @@ describe('Integration Tests', function (): void {
                 $failedRepository,
                 createIntegrationJobEnvelope(),
                 new JobRunner(
-                    createIntegrationNullContainer(),
-                    createIntegrationJobEnvelope(),
+                    new Container(),
                     new FakeEventDispatcher(),
                 ),
                 new FakeEventDispatcher(),
@@ -317,7 +286,7 @@ describe('Integration Tests', function (): void {
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createIntegrationNullContainer(), createIntegrationJobEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -371,10 +340,11 @@ describe('Integration Tests', function (): void {
         $event->type = 'user.created';
         $event->userId = 123;
 
-        // Create AsyncObserverJob
+        // Create AsyncObserverJob with signed event data, as the dispatcher does
+        $envelope = createIntegrationJobEnvelope();
         $job = new AsyncObserverJob(
             observerClass: $observer::class,
-            eventData: serialize($event),
+            eventData: $envelope->wrap(serialize($event)),
         );
 
         // Create queue and push the job
@@ -391,52 +361,10 @@ describe('Integration Tests', function (): void {
 
         expect($poppedJob)->toBeInstanceOf(AsyncObserverJob::class);
 
-        // Set up the container on the popped job (as Worker does) and execute
-        $container = new readonly class ($observer) implements ContainerInterface
-        {
-            public function __construct(
-                private object $observer,
-            ) {}
+        // Run the popped job with the container and the envelope (as the runner does)
+        $container = createIntegrationObserverContainer($observer, $envelope);
 
-            public function get(
-                string $id,
-            ): object {
-                return $this->observer;
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return true;
-            }
-
-            public function bind(
-                string $interface,
-                string|Closure $implementation,
-            ): void {}
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
-
-        $poppedJob->setContainer($container);
-        $poppedJob->handle();
+        $poppedJob->handle($container, $envelope);
 
         // Verify observer was called with the correct event
         expect($capture->called)->toBeTrue()
@@ -472,48 +400,7 @@ describe('Integration Tests', function (): void {
             $event->userId = 99;
 
             $envelope = createIntegrationJobEnvelope();
-            $container = new readonly class ($observer) implements ContainerInterface
-            {
-                public function __construct(
-                    private object $observer,
-                ) {}
-
-                public function get(
-                    string $id,
-                ): object {
-                    return $this->observer;
-                }
-
-                public function has(
-                    string $id,
-                ): bool {
-                    return true;
-                }
-
-                public function bind(
-                    string $interface,
-                    string|Closure $implementation,
-                ): void {}
-
-                public function singleton(string $id): void {}
-
-                public function instance(
-                    string $id,
-                    object $instance,
-                ): void {}
-
-                public function call(
-                    Closure $callable,
-                ): mixed {
-                    return null;
-                }
-
-                public function resolvedInstances(
-                    ?string $interface = null,
-                ): array {
-                    return [];
-                }
-            };
+            $container = createIntegrationObserverContainer($observer, $envelope);
 
             // Simulate EventDispatcher: wraps serialized event and pushes the job
             $job = new AsyncObserverJob(
@@ -527,19 +414,19 @@ describe('Integration Tests', function (): void {
             $failedRepository = createIntegrationFailedJobRepository();
             $config = createIntegrationQueueConfig();
 
-            // Worker holds envelope + container; injects both into popped AsyncObserverJob
+            // The runner's container passes itself and the envelope to handle()
             $worker = new Worker(
                 $queue,
                 new FailedJobHandler(
                     $failedRepository,
                     $envelope,
-                    new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                    new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
                     logger: new FakeLogger(),
                 ),
                 $config,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
                 clock: new FakeClock(),
                 logger: new FakeLogger(),
@@ -576,48 +463,7 @@ describe('Integration Tests', function (): void {
             $event->name = 'payload-test';
 
             $envelope = createIntegrationJobEnvelope();
-            $container = new readonly class ($observer) implements ContainerInterface
-            {
-                public function __construct(
-                    private object $observer,
-                ) {}
-
-                public function get(
-                    string $id,
-                ): object {
-                    return $this->observer;
-                }
-
-                public function has(
-                    string $id,
-                ): bool {
-                    return true;
-                }
-
-                public function bind(
-                    string $interface,
-                    string|Closure $implementation,
-                ): void {}
-
-                public function singleton(string $id): void {}
-
-                public function instance(
-                    string $id,
-                    object $instance,
-                ): void {}
-
-                public function call(
-                    Closure $callable,
-                ): mixed {
-                    return null;
-                }
-
-                public function resolvedInstances(
-                    ?string $interface = null,
-                ): array {
-                    return [];
-                }
-            };
+            $container = createIntegrationObserverContainer($observer, $envelope);
 
             $job = new AsyncObserverJob(
                 observerClass: $observer::class,
@@ -635,13 +481,13 @@ describe('Integration Tests', function (): void {
                 new FailedJobHandler(
                     $failedRepository,
                     $envelope,
-                    new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                    new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
                     logger: new FakeLogger(),
                 ),
                 $config,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
                 clock: new FakeClock(),
                 logger: new FakeLogger(),
@@ -683,8 +529,7 @@ describe('Integration Tests', function (): void {
                 $failedRepository,
                 createIntegrationJobEnvelope(),
                 new JobRunner(
-                    createIntegrationNullContainer(),
-                    createIntegrationJobEnvelope(),
+                    new Container(),
                     new FakeEventDispatcher(),
                 ),
                 new FakeEventDispatcher(),
@@ -692,7 +537,7 @@ describe('Integration Tests', function (): void {
                 logger: new FakeLogger(),
             ),
             $config,
-            new JobRunner(createIntegrationNullContainer(), createIntegrationJobEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
             processControl: $processControl,
             clock: new FakeClock(),
@@ -751,8 +596,7 @@ describe('Integration Tests', function (): void {
 
         // Verify SyncQueue implements QueueInterface
         $syncRunner = new JobRunner(
-            createIntegrationNullContainer(),
-            createIntegrationJobEnvelope(),
+            new Container(),
             new FakeEventDispatcher(),
         );
         $syncQueue = new SyncQueue(
@@ -782,8 +626,7 @@ describe('Integration Tests', function (): void {
                 $nullRepository,
                 createIntegrationJobEnvelope(),
                 new JobRunner(
-                    createIntegrationNullContainer(),
-                    createIntegrationJobEnvelope(),
+                    new Container(),
                     new FakeEventDispatcher(),
                 ),
                 new FakeEventDispatcher(),
@@ -791,7 +634,7 @@ describe('Integration Tests', function (): void {
                 logger: new FakeLogger(),
             ),
             $queueConfig,
-            new JobRunner(createIntegrationNullContainer(), createIntegrationJobEnvelope(), new FakeEventDispatcher()),
+            new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($queueConfig, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
