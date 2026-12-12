@@ -455,6 +455,11 @@ describe('TestClient cookie jar SameSite', function (): void {
             ->assertJsonPath('cookies', ['strict' => '1', 'lax' => '1', 'none' => '1', 'unset' => '1']);
     });
 
+    it('reads an upper-case Origin host with a default port as the same site', function (): void {
+        $this->client->post('https://app.example.test/jar/x', headers: ['Origin' => 'https://APP.example.test:443'])
+            ->assertJsonPath('cookies', ['strict' => '1', 'lax' => '1', 'none' => '1', 'unset' => '1']);
+    });
+
     it('treats Sec-Fetch-Site: cross-site as a cross-site request', function (): void {
         $this->client->get('https://app.example.test/jar/x', headers: ['Sec-Fetch-Site' => 'cross-site'])
             ->assertJsonPath('cookies', ['lax' => '1', 'none' => '1', 'unset' => '1']);

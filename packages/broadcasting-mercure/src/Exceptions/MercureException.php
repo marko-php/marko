@@ -35,6 +35,18 @@ class MercureException extends BroadcastException
         );
     }
 
+    public static function invalidPublicUrl(
+        string $publicUrl,
+    ): self {
+        $printable = addcslashes($publicUrl, "\0..\37\177");
+
+        return new self(
+            message: 'The Mercure public URL is not a valid URL.',
+            context: "'broadcasting-mercure.public_url' is '$printable', which is not an http or https URL a browser can connect to",
+            suggestion: 'Set it to the hub URL the browser connects to, for example https://example.com/.well-known/mercure.',
+        );
+    }
+
     public static function unsafeTopic(
         string $topic,
     ): self {

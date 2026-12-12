@@ -17,6 +17,7 @@ use Marko\Routing\Http\Response;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 use SplFileInfo;
+use Uri\WhatWg\Url;
 
 /**
  * Stores pages as files under {path}/pages/{hash}.cache.
@@ -34,6 +35,9 @@ readonly class FilePageCacheDriver implements PageCacheInterface
 
     /** Marker mtime recorded for entries without an expiry (2100-01-01). */
     private const int NEVER_EXPIRES = 4102444800;
+
+    /** A host that cannot be real (RFC 2606), used as the base when reading a path. */
+    private const string PURGE_BASE_HOST = 'purge.invalid';
 
     public function __construct(
         private PageCacheConfig $pageCache,
@@ -301,15 +305,15 @@ readonly class FilePageCacheDriver implements PageCacheInterface
     public function purgeUrl(
         string $url,
     ): bool {
-        $parsed = parse_url($url);
+        $parsed = $this->parsePurgeUrl($url);
 
-        if ($parsed === false) {
+        if ($parsed === null) {
             return false;
         }
 
-        $path = $parsed['path'] ?? '/';
-        $query = CacheKey::normalizeQuery($parsed['query'] ?? '');
-        $hosts = $this->purgeHosts($url, $parsed);
+        $path = $parsed->getPath();
+        $query = CacheKey::normalizeQuery($parsed->getQuery() ?? '');
+        $hosts = $this->purgeHosts($url, $this->namedHost($parsed));
         $success = true;
 
         foreach ($hosts as $host) {
@@ -336,19 +340,53 @@ readonly class FilePageCacheDriver implements PageCacheInterface
     }
 
     /**
-     * @param array<string, int|string> $parsed
+     * Read the URL as a browser would. A path is read against a base on a host that cannot exist.
+     */
+    private function parsePurgeUrl(
+        string $url,
+    ): ?Url {
+        $absolute = Url::parse($url);
+
+        if (
+            $absolute !== null
+            && in_array($absolute->getScheme(), ['http', 'https'], true)
+        ) {
+            return $absolute;
+        }
+
+        // "localhost:8000/x" reads as scheme "localhost"; it is a host:port.
+        return Url::parse(
+            $absolute === null ? $url : '//' . $url,
+            new Url('https://' . self::PURGE_BASE_HOST . '/'),
+        );
+    }
+
+    /**
+     * The host and port the URL names, or null when it is a path.
+     */
+    private function namedHost(
+        Url $parsed,
+    ): ?string {
+        $host = $parsed->getAsciiHost();
+
+        if ($host === self::PURGE_BASE_HOST) {
+            return null;
+        }
+
+        return $parsed->getPort() === null ? $host : $host . ':' . $parsed->getPort();
+    }
+
+    /**
      * @return array<string>
      *
      * @throws ConfigNotFoundException|PageCacheException
      */
     private function purgeHosts(
         string $url,
-        array $parsed,
+        ?string $namedHost,
     ): array {
-        if (isset($parsed['host'])) {
-            $host = (string) $parsed['host'];
-
-            return [isset($parsed['port']) ? "$host:{$parsed['port']}" : $host];
+        if ($namedHost !== null) {
+            return [$namedHost];
         }
 
         $hosts = array_values(array_filter(

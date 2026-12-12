@@ -705,6 +705,21 @@ ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
 
 `publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
 
+### Reading a URL
+
+`UriReader::read()` reads a URL into a `Uri\Rfc3986\Uri`. The host is read strictly by RFC 3986. The path and query are read loosely, so a space or a non-ASCII byte there is accepted. It returns `null` for a control character, a host part that is not valid, or a port above 65535 or longer than five digits. Use it to read a URL, never to decide whether a URL is safe to fetch.
+
+```php
+use Marko\Core\Support\UriReader;
+
+$uri = UriReader::read('https://example.com:8443/a b?x=1');
+
+$uri?->getHost(); // "example.com"
+$uri?->getPort(); // 8443
+
+UriReader::read('https://example.com:99999/'); // null
+```
+
 ## API Reference
 
 ### Attributes

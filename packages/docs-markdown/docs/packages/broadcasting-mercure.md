@@ -63,7 +63,7 @@ return [
 | Key | Purpose |
 |---|---|
 | `hub_url` | URL PHP publishes to (may be an internal address) |
-| `public_url` | URL browsers connect to with `EventSource` |
+| `public_url` | URL browsers connect to with `EventSource`. An `http` or `https` URL, or a path; anything else throws `MercureException` |
 | `publisher_jwt_key` | HS256 key the hub uses to verify publisher tokens; the driver signs a token with a `mercure.publish: ["*"]` claim |
 | `publisher_jwt` | A pre-generated publisher token, used instead of signing one when set |
 | `subscriber_jwt_key` | HS256 key the hub uses to verify subscriber tokens |

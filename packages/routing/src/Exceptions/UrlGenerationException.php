@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Exceptions;
 
+use Throwable;
+
 class UrlGenerationException extends RouteException
 {
     /**
@@ -87,6 +89,19 @@ class UrlGenerationException extends RouteException
             message: "Cannot generate an absolute URL for route '$name': no base URL is configured",
             context: 'routing.url is empty (it defaults to the APP_URL environment variable)',
             suggestion: 'Set APP_URL in your environment (e.g. APP_URL=https://example.com), or set routing.url in config/routing.php',
+        );
+    }
+
+    public static function invalidRoutePath(
+        string $name,
+        string $path,
+        ?Throwable $previous = null,
+    ): self {
+        return new self(
+            message: "The path of route '$name' is not a valid URL path: $path",
+            context: 'While generating a URL',
+            suggestion: 'Start the route path with a single slash, and write characters a URL cannot hold percent-encoded, for example /caf%C3%A9 instead of /café',
+            previous: $previous,
         );
     }
 }

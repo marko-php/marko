@@ -509,6 +509,8 @@ $client->actingAs($user)->get('/dashboard')->assertOk();
 $client->withCookie('locale', 'nl')->get('/')->assertSee('Welkom');
 ```
 
+A request URL is a path starting with `/` or an absolute `http` or `https` URL. A URL without a scheme (`localhost:8000/x`) or one that cannot be read throws `TestClientException`. A space or non-ASCII byte in the path is sent percent-encoded, and dot segments (`/a/../b`) are sent as written.
+
 Use `TestClient::forApplication($app)` to wrap an `Application` you booted yourself. `TestClient::boot()` throws when the base path does not exist.
 
 ### Shutdown after each test

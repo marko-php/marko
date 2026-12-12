@@ -318,7 +318,7 @@ Every method returns a new rule and leaves the original unchanged. Like the othe
 
 ### Validating URLs
 
-`url` accepts only `http` and `https` URLs that have a host. Values such as `javascript://%0aalert(1)`, `file:///etc/passwd` and `gopher://127.0.0.1:6379/_x` fail, so a validated URL is safe to render as a link's `href`. List the schemes to allow others; the list replaces the default, and schemes compare case-insensitively:
+`url` accepts only `http` and `https` URLs that have a host. Values such as `javascript://%0aalert(1)`, `file:///etc/passwd` and `gopher://127.0.0.1:6379/_x` fail, as does a host that ends in a number but is not an IPv4 address (`http://example.123/`) and `file://localhost/...` even when `file` is allowed. So a validated URL is safe to render as a link's `href`. List the schemes to allow others; the list replaces the default, and schemes compare case-insensitively:
 
 ```php
 use Marko\Validation\Rules\Url;

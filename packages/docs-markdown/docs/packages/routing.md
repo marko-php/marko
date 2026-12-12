@@ -252,6 +252,7 @@ Each of these throws a `UrlGenerationException`:
 - a value that fails the parameter's constraint
 - a value the router would not match back (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)): a `/`, `.`, `..` or NUL byte in a normal parameter, or a `.`/`..` segment or NUL byte in a catch-all
 - an absolute URL when no base URL is configured
+- a route whose static path holds a character a browser rewrites (a space, a non-ASCII character, `"`, `<`, `>`, `^`, a backtick, `\` or `#`), or that starts with `//`. Start the path with a single slash and write those characters percent-encoded in the route attribute, for example `/caf%C3%A9` instead of `/café`.
 
 Templates get the same generator through `route()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/).
 
@@ -302,7 +303,7 @@ public function unsubscribe(int $id): Response { /* ... */ }
 A missing, tampered or expired signature throws `InvalidSignatureException`, an `HttpException` that renders as 403 with the message `This link is invalid.` or `This link has expired.`. To check a signature yourself, call `$urlSigner->hasValidSignature($request)` (returns a `bool`) or `$urlSigner->assertValidSignature($request)` (throws).
 
 - `signedRoute()` builds an absolute URL by default. With `absolute: false` it returns a path, signed for the host of `APP_URL`, so it only validates there.
-- `sign($url, $expiresAt)` signs a URL you built yourself, e.g. on a tenant's own host: `$urlSigner->sign('https://acme.example.com/share/abc')`. The URL must not already carry `signature` or `expires`, or a `#fragment`.
+- `sign($url, $expiresAt)` signs a URL you built yourself, e.g. on a tenant's own host: `$urlSigner->sign('https://acme.example.com/share/abc')`. The URL must not already carry `signature` or `expires`, or a `#fragment`. `sign()` also refuses a broken or non-ASCII host, a control character, and a URL with a scheme but no host (such as `mailto:`).
 - The HMAC-SHA256 signature covers the scheme, host, path, query string and expiry. A link signed for one host doesn't validate on another. Query parameters are sorted first, so reordering them doesn't break a link; adding, removing or changing one does. Signatures are compared with `hash_equals()`.
 - Query parameters listed in `signing.ignored_parameters` are left out of the signature, so a link still validates when an email client or tracker appends them (`['utm_source', 'utm_medium', 'fbclid']`). `#[Middleware]` takes class names only, so this list is global.
 - A request with a valid signature is still rejected with the same `This link is invalid.` 403 when its body (JSON or form) contains a key that is also a signed query parameter, including a dotted JSON key such as `user.id` against a signed `user[id]`. Otherwise `input()` and `#[FromInput]`, which prefer the body, would let the holder of the link substitute a signed value. Parameters in `signing.ignored_parameters` don't count.
