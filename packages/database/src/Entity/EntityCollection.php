@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace Marko\Database\Entity;
 
 use ArrayIterator;
+use BackedEnum;
 use Countable;
+use DateTimeInterface;
 use IteratorAggregate;
+use Marko\Database\Config\DatabaseTimezoneConfig;
+use Marko\Database\Exceptions\EntityException;
 use SortDirection;
+use Stringable;
 use Traversable;
 
 /**
@@ -127,7 +132,7 @@ class EntityCollection implements Countable, IteratorAggregate
     ): self {
         $sorted = $this->entities;
         usort($sorted, function (Entity $a, Entity $b) use ($property, $direction): int {
-            $result = $a->$property <=> $b->$property;
+            $result = $this->comparableValue($a->$property) <=> $this->comparableValue($b->$property);
 
             return $direction === SortDirection::Descending ? -$result : $result;
         });
@@ -137,13 +142,14 @@ class EntityCollection implements Countable, IteratorAggregate
 
     /**
      * @return array<string, self<T>>
+     * @throws EntityException
      */
     public function groupBy(
         string $property,
     ): array {
         $groups = [];
         foreach ($this->entities as $entity) {
-            $key = (string) $entity->$property;
+            $key = $this->groupKey($entity, $property);
             if (!isset($groups[$key])) {
                 $groups[$key] = [];
             }
@@ -163,5 +169,38 @@ class EntityCollection implements Countable, IteratorAggregate
         $chunks = array_chunk($this->entities, $size);
 
         return array_map(fn (array $chunk): self => new self($chunk), $chunks);
+    }
+
+    /**
+     * @throws EntityException
+     */
+    private function groupKey(
+        Entity $entity,
+        string $property,
+    ): string {
+        $value = $this->comparableValue($entity->$property);
+
+        if ($value instanceof DateTimeInterface) {
+            return $value->format(DatabaseTimezoneConfig::FORMAT);
+        }
+
+        if (
+            is_object($value)
+            && !$value instanceof Stringable
+        ) {
+            throw EntityException::invalidGroupKey(
+                entityClass: $entity::class,
+                property: $property,
+                type: get_debug_type($value),
+            );
+        }
+
+        return (string) $value;
+    }
+
+    private function comparableValue(
+        mixed $value,
+    ): mixed {
+        return $value instanceof BackedEnum ? $value->value : $value;
     }
 }

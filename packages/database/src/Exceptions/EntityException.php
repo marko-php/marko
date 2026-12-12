@@ -890,4 +890,19 @@ class EntityException extends MarkoException
             suggestion: 'Set the property before saving. The database would store the column default as plain text, and the next load could not decrypt it',
         );
     }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function invalidGroupKey(
+        string $entityClass,
+        string $property,
+        string $type,
+    ): self {
+        return new self(
+            message: "Property '$property' on entity '$entityClass' cannot be used as a group key: its value is of type '$type'",
+            context: "Grouping a collection by '$entityClass::\$$property'",
+            suggestion: 'Group by a property that holds a string, number, boolean, backed enum or date, and give an enum without a backing value one',
+        );
+    }
 }
