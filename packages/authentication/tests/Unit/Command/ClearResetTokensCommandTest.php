@@ -45,6 +45,12 @@ it('is named auth:clear-reset-tokens', function (): void {
         ->and($command->description)->not->toBeEmpty();
 });
 
+it('marks auth:clear-reset-tokens as destructive', function (): void {
+    $command = new ReflectionClass(ClearResetTokensCommand::class)->getAttributes(Command::class)[0]->newInstance();
+
+    expect($command->destructive)->toBeTrue();
+});
+
 it('deletes tokens older than expire_seconds and keeps newer ones', function (): void {
     $clock = new FakeClock('2026-06-01 12:00:00');
     $repository = new InMemoryPasswordResetTokenRepository();
