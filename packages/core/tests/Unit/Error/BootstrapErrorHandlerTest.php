@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
+use Marko\Core\Exceptions\MarkoException;
 
 function bootstrapHandlerRender(
     BootstrapErrorHandler $handler,
@@ -118,6 +119,121 @@ describe('BootstrapErrorHandler', function (): void {
             ->and($output)->not->toContain('<script>');
     });
 
+    it('shows the context and suggestion of a MarkoException in development', function (): void {
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+
+        $output = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(
+                message: 'The message',
+                context: 'The context',
+                suggestion: 'The suggestion',
+            ),
+        );
+
+        expect($output)->toBe(
+            "Server Error: Marko\\Core\\Exceptions\\MarkoException: The message\n"
+            . "Context: The context\n"
+            . "Suggestion: The suggestion\n",
+        );
+    });
+
+    it('escapes the context and suggestion in development', function (): void {
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+
+        $output = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(
+                message: 'The message',
+                context: '<b>"ctx"</b>',
+                suggestion: "<script>it's</script>\nsecond line",
+            ),
+        );
+
+        expect($output)->toBe(
+            "Server Error: Marko\\Core\\Exceptions\\MarkoException: The message\n"
+            . "Context: &lt;b&gt;&quot;ctx&quot;&lt;/b&gt;\n"
+            . "Suggestion: &lt;script&gt;it&#039;s&lt;/script&gt;\nsecond line\n",
+        );
+    });
+
+    it('leaves out an empty context or suggestion', function (): void {
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+        $head = "Server Error: Marko\\Core\\Exceptions\\MarkoException: The message\n";
+
+        $onlySuggestion = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(message: 'The message', suggestion: 'The suggestion'),
+        );
+        $onlyContext = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(message: 'The message', context: 'The context'),
+        );
+        $neither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+
+        expect($onlySuggestion)->toBe($head . "Suggestion: The suggestion\n")
+            ->and($onlyContext)->toBe($head . "Context: The context\n")
+            ->and($neither)->toBe($head);
+
+        $_SERVER['HTTP_ACCEPT'] = 'application/json';
+        $jsonHead = '{"message":"Server Error","exception":"Marko\\\\Core\\\\Exceptions\\\\MarkoException: The message"';
+
+        $jsonOnlySuggestion = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(message: 'The message', suggestion: 'The suggestion'),
+        );
+        $jsonOnlyContext = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(message: 'The message', context: 'The context'),
+        );
+        $jsonNeither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+
+        expect($jsonOnlySuggestion)->toBe($jsonHead . ',"suggestion":"The suggestion"}')
+            ->and($jsonOnlyContext)->toBe($jsonHead . ',"context":"The context"}')
+            ->and($jsonNeither)->toBe($jsonHead . '}');
+    });
+
+    it('includes the context and suggestion in the JSON body in development', function (): void {
+        $_SERVER['HTTP_ACCEPT'] = 'application/json';
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+
+        $output = bootstrapHandlerRender(
+            $handler,
+            new MarkoException(
+                message: 'The message',
+                context: 'The context',
+                suggestion: 'The suggestion',
+            ),
+        );
+
+        expect($output)->toBe(
+            '{"message":"Server Error","exception":"Marko\\\\Core\\\\Exceptions\\\\MarkoException: The message",'
+            . '"context":"The context","suggestion":"The suggestion"}',
+        );
+    });
+
+    it('never shows the context or suggestion outside development', function (): void {
+        $exception = new MarkoException(
+            message: 'The message',
+            context: 'The context',
+            suggestion: 'The suggestion',
+        );
+        $unset = new BootstrapErrorHandler(new AppEnvironment([]));
+        $production = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'production']));
+
+        $textUnset = bootstrapHandlerRender($unset, $exception);
+        $textProduction = bootstrapHandlerRender($production, $exception);
+
+        $_SERVER['HTTP_ACCEPT'] = 'application/json';
+        $jsonUnset = bootstrapHandlerRender($unset, $exception);
+        $jsonProduction = bootstrapHandlerRender($production, $exception);
+
+        expect($textUnset)->toBe("Server Error\n")
+            ->and($textProduction)->toBe("Server Error\n")
+            ->and($jsonUnset)->toBe('{"message":"Server Error"}')
+            ->and($jsonProduction)->toBe('{"message":"Server Error"}');
+    });
+
     it('writes the full exception to error_log', function (): void {
         $handler = new BootstrapErrorHandler(new AppEnvironment([]));
         $originalLog = ini_get('error_log');
@@ -134,6 +250,22 @@ describe('BootstrapErrorHandler', function (): void {
 
         expect($log)->toContain('RuntimeException: logged detail')
             ->and($log)->toContain('Stack trace');
+    });
+
+    it('writes the context and suggestion to the error log', function (): void {
+        $log = bootstrapTraceLog(
+            new MarkoException(
+                message: 'The message',
+                context: '<b>The context</b>',
+                suggestion: "It's the suggestion",
+            ),
+        );
+
+        expect($log)->toContain("\nContext: <b>The context</b>\nSuggestion: It's the suggestion\n")
+            ->toEndWith("Suggestion: It's the suggestion\n")
+            ->not->toEndWith("\n\n")
+            ->and(strrpos($log, 'Stack trace'))->toBeLessThan(strpos($log, "\nContext: "))
+            ->and(bootstrapTraceLog(new RuntimeException('plain')))->not->toContain('Context:');
     });
 
     it('logs boot failure call arguments when php.ini allows them', function (): void {
