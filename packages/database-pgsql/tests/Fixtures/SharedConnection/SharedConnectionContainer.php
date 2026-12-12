@@ -8,6 +8,7 @@ use Marko\Clock\SystemClock;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
@@ -33,6 +34,7 @@ class SharedConnectionContainer
     ): Container {
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);
+        $container->instance(ObjectFactoryInterface::class, $container);
         $container->instance(Container::class, $container);
         $container->instance(DatabaseConfig::class, $config);
         $container->instance(ClockInterface::class, new SystemClock());

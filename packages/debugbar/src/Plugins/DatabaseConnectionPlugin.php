@@ -7,6 +7,7 @@ namespace Marko\Debugbar\Plugins;
 use Marko\Core\Attributes\After;
 use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
+use Marko\Core\Plugin\PluginInterceptedInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Debugbar\Debugbar;
 
@@ -78,7 +79,10 @@ class DatabaseConnectionPlugin
         string $type,
         string $sql,
     ): void {
-        if (! $this->debugbar->isEnabled()) {
+        if (
+            ! $this->debugbar->isEnabled()
+            || $this->isNested($type, $sql)
+        ) {
             return;
         }
 
@@ -94,7 +98,10 @@ class DatabaseConnectionPlugin
         array $bindings,
         int $rows,
     ): void {
-        if (! $this->debugbar->isEnabled()) {
+        if (
+            ! $this->debugbar->isEnabled()
+            || $this->isNested($type, $sql)
+        ) {
             return;
         }
 
@@ -113,6 +120,34 @@ class DatabaseConnectionPlugin
             durationMs: round((microtime(true) - $start) * 1000, 2),
             rows: $rows,
         );
+    }
+
+    /**
+     * True when this call is the inner one of a connection passing the same statement to another
+     * connection, such as a read/write connection to a node: only the outer call is recorded.
+     * The call stack decides, not the start times left in $started: a call that threw runs no
+     * after hook, so a leftover start time does not mean a call is still running.
+     */
+    private function isNested(
+        string $type,
+        string $sql,
+    ): bool {
+        $interceptors = [];
+
+        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT) as $frame) {
+            $object = $frame['object'] ?? null;
+
+            if (
+                $object instanceof PluginInterceptedInterface
+                && $object instanceof ConnectionInterface
+                && $frame['function'] === $type
+                && ($frame['args'][0] ?? null) === $sql
+            ) {
+                $interceptors[spl_object_id($object)] = true;
+            }
+        }
+
+        return count($interceptors) > 1;
     }
 
     private function key(

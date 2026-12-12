@@ -2362,6 +2362,8 @@ A wire-compatible variant inherits the parent's `ConnectionInterface` and `Conne
 
 `Marko\Database\Query\SqlQueryBuilder` is an abstract class that holds the dialect-neutral query compilation. The MySQL, PostgreSQL and SQLite builders all extend it, so a new driver or variant can too. A subclass supplies only the dialect parts: `quoteIdentifier()`, `insertAndReturnKey()`, the JSON compilers (`compileJsonPath()`, `compileJsonContains()`, `compileJsonPathExists()`), `buildUpsertConflictClause()` and `compileLockClause()`. It may also override `hashStartsComment()`, `offsetOnlyLimitClause()`, `wrapUnionPart()` and `buildLimitOffsetClause()` where the dialect differs.
 
+To replace a driver's query builder or connection, extend it and add `#[Preference(replaces: SqliteQueryBuilder::class)]` to your class. The driver factories build through the object factory, so a query builder Preference applies to injected builders and to repositories, and a connection Preference also applies to the nodes of `marko/database-readwrite`. If your class has its own constructor, keep the driver's parameter names.
+
 ### Implementing `ConnectionInterface`
 
 A class that implements `ConnectionInterface` itself (a new driver, a decorator or a test fake) must implement every method, including `quoteIdentifier()`, or PHP refuses to load it. Keep one quoting rule per driver and use it in the connection, the SQL generator and the query builder, as `MySqlIdentifier`, `PgSqlIdentifier` and `SqliteIdentifier` do. `quoteIdentifier()` must:

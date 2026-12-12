@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Connection;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionBackoff;
 use Marko\Database\MySql\Connection\MySqlConnection;
@@ -14,7 +15,7 @@ use ReflectionProperty;
 describe('MySqlConnectionFactory', function (): void {
     it('creates a MySqlConnection from a DatabaseConfig', function (): void {
         $config = createTestDatabaseConfig();
-        $factory = new MySqlConnectionFactory();
+        $factory = new MySqlConnectionFactory(new Container());
 
         $connection = $factory->make($config);
 
@@ -24,7 +25,7 @@ describe('MySqlConnectionFactory', function (): void {
 
     it('uses the default utf8mb4 charset', function (): void {
         $config = createTestDatabaseConfig();
-        $factory = new MySqlConnectionFactory();
+        $factory = new MySqlConnectionFactory(new Container());
 
         $connection = $factory->make($config);
 
@@ -35,7 +36,7 @@ describe('MySqlConnectionFactory', function (): void {
 
     it('passes the TransactionBackoff to connections made by MySqlConnectionFactory', function (): void {
         $backoff = new TransactionBackoff(new FakeSleeper());
-        $factory = new MySqlConnectionFactory(transactionBackoff: $backoff);
+        $factory = new MySqlConnectionFactory(new Container(), transactionBackoff: $backoff);
 
         $connection = $factory->make(createTestDatabaseConfig());
 

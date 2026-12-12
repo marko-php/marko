@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\QueryException;
@@ -32,7 +33,7 @@ class MySqlQueryBuilder extends SqlQueryBuilder
 
         parent::__construct(
             $connection,
-            $queryBuilderFactory ?? new MySqlQueryBuilderFactory($connection, $this->server),
+            $queryBuilderFactory ?? new MySqlQueryBuilderFactory($connection, new Container(), $this->server),
         );
     }
 

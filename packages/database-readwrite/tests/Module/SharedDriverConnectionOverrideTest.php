@@ -8,6 +8,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
@@ -125,6 +126,7 @@ function buildReadWriteOverContainer(
 
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new SharedOverrideConfigRepository($driver));
     // marko/core binds the default sleeper in a real application.
     $container->bind(SleeperInterface::class, UsleepSleeper::class);

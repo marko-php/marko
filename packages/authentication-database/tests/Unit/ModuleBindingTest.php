@@ -40,7 +40,10 @@ it('replaces the cache token repository once this module is installed', function
         new ModuleManifest(name: 'marko/authentication-database', version: '1.0.0'),
     ]));
     $container->instance(ConnectionInterface::class, $connection);
-    $container->instance(QueryBuilderFactoryInterface::class, new PgSqlQueryBuilderFactory($connection));
+    $container->instance(
+        QueryBuilderFactoryInterface::class,
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+    );
     $container->instance(DatabaseTimezoneConfig::class, DatabaseTimezoneConfig::fromName('UTC'));
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.password_reset.provider' => 'users',
