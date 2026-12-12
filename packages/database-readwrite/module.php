@@ -12,45 +12,61 @@ use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\ReadWrite\Config\ReadWriteConnectionConfig;
 use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
+use Marko\Database\ReadWrite\Replica\ReplicaSelectorInterface;
 use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
+
+// Shared by the closures below
+$readWriteConfig = static function (ContainerInterface $container): ReadWriteConnectionConfig {
+    $connections = $container->get(ConfigRepositoryInterface::class)->get('database.connections');
+
+    return ReadWriteConnectionConfig::fromArray(['connections' => $connections]);
+};
+
+// Every node pins its session to the one top-level database.timezone (the zone DatabaseTimezoneConfig
+// formats stored datetimes in), so the primary and the replicas agree. A per-node timezone is ignored.
+$makeNode = static function (ContainerInterface $container, array $node): ConnectionInterface {
+    $config = $container->get(ConfigRepositoryInterface::class);
+    $timezone = $config->has('database.timezone') ? $config->get('database.timezone') : null;
+
+    return $container->get(ConnectionFactoryInterface::class)->make(DatabaseConfig::fromArray([
+        ...$node,
+        'timezone' => $timezone ?? DatabaseTimezoneConfig::DEFAULT_TIMEZONE,
+    ]));
+};
 
 return [
     'bindings' => [],
+    'arguments' => [
+        ReadWriteConnection::class => [
+            'write' => static fn (ContainerInterface $container): ConnectionInterface => $makeNode(
+                $container,
+                $readWriteConfig($container)->write,
+            ),
+            'replicas' => static fn (ContainerInterface $container): array => array_map(
+                static fn (array $node): ConnectionInterface => $makeNode($container, $node),
+                $readWriteConfig($container)->reads,
+            ),
+            'replicaSelector' => static fn (ContainerInterface $container): ReplicaSelectorInterface => match (
+                $readWriteConfig($container)->readStrategy
+            ) {
+                'weighted' => $container->get(WeightedReplicaSelector::class),
+                default => $container->get(RandomReplicaSelector::class),
+            },
+        ],
+        WeightedReplicaSelector::class => [
+            'weights' => static fn (ContainerInterface $container): array => array_map(
+                static fn (array $node): int => $node['weight'] ?? 1,
+                $readWriteConfig($container)->reads,
+            ),
+        ],
+    ],
     'boot' => function (ContainerInterface $container): void {
-        $config = $container->get(ConfigRepositoryInterface::class);
-
-        if ($config->get('database.driver') !== 'readwrite') {
+        if ($container->get(ConfigRepositoryInterface::class)->get('database.driver') !== 'readwrite') {
             return;
         }
 
-        $connections = $config->get('database.connections');
-        $rwConfig = ReadWriteConnectionConfig::fromArray(['connections' => $connections]);
-
-        // Every node pins its session to the one top-level database.timezone (the zone DatabaseTimezoneConfig
-        // formats stored datetimes in), so the primary and the replicas agree. A per-node timezone is ignored.
-        $timezone = $config->has('database.timezone') ? $config->get('database.timezone') : null;
-        $nodeConfig = static fn (array $node): DatabaseConfig => DatabaseConfig::fromArray([
-            ...$node,
-            'timezone' => $timezone ?? DatabaseTimezoneConfig::DEFAULT_TIMEZONE,
-        ]);
-
-        $factory = $container->get(ConnectionFactoryInterface::class);
-        $writeConnection = $factory->make($nodeConfig($rwConfig->write));
-
-        $replicaConnections = array_map(
-            fn (array $replicaConfig) => $factory->make($nodeConfig($replicaConfig)),
-            $rwConfig->reads,
-        );
-
-        $selector = match ($rwConfig->readStrategy) {
-            'weighted' => new WeightedReplicaSelector(
-                array_map(fn (array $r) => $r['weight'] ?? 1, $rwConfig->reads),
-            ),
-            default => new RandomReplicaSelector(),
-        };
-
-        $readWriteConnection = new ReadWriteConnection($writeConnection, $replicaConnections, $selector);
-        $container->instance(ConnectionInterface::class, $readWriteConnection);
-        $container->instance(TransactionInterface::class, $readWriteConnection);
+        $connection = $container->get(ReadWriteConnection::class);
+        $container->instance(ConnectionInterface::class, $connection);
+        $container->instance(TransactionInterface::class, $connection);
     },
 ];
