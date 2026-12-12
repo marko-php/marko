@@ -7,6 +7,7 @@ namespace Marko\AdminPanel\Controller;
 use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminAuth\AdminGuardResolver;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -76,7 +77,9 @@ readonly class LoginController
             return $this->view->render('admin-panel::auth/login', [
                 'loginUrl' => $this->adminConfig->getRoutePrefix() . '/login',
                 'csrfToken' => $this->csrfTokenManager->get(),
-                'error' => 'Too many login attempts. Please try again in ' . $exception->getRetryAfter() . ' seconds.',
+                'error' => 'Too many login attempts. Please try again in ' . Durations::describe(
+                    $exception->getRetryAfter(),
+                ) . '.',
             ])->withStatus(429)->withHeaders($exception->getHeaders());
         }
 

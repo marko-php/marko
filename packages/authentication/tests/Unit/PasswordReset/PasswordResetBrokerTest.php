@@ -287,6 +287,17 @@ it('rejects a token older than expire_seconds and deletes it', function (): void
         ->and($harness->tokens->find(7))->toBeNull();
 });
 
+it('treats a reset token as expired once the expiry Duration has passed since it was created', function (): void {
+    $harness = new PasswordResetHarness();
+    $broker = $harness->broker();
+    $harness->clock->setNow('2026-06-01 12:00:00.900000');
+    $broker->sendResetLink(['email' => 'ada@example.com']);
+    $harness->clock->setNow('2026-06-01 13:00:00.100000');
+
+    expect($broker->reset(['email' => 'ada@example.com'], $harness->sentToken(), 'new-secret-password'))
+        ->toBe(ResetStatus::InvalidToken);
+});
+
 it('accepts a token just inside expire_seconds', function (): void {
     $harness = new PasswordResetHarness();
     $broker = $harness->broker();

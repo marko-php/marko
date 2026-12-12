@@ -6,6 +6,7 @@ namespace Marko\Authentication\Contracts;
 
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use SensitiveParameter;
 
 /**
@@ -31,7 +32,7 @@ interface LoginThrottleInterface
      *
      * @param array<string, mixed> $credentials
      *
-     * @throws TooManyLoginAttemptsException
+     * @throws TooManyLoginAttemptsException|InvalidDurationException
      */
     public function ensureNotLockedOut(
         string $guard,
@@ -43,6 +44,8 @@ interface LoginThrottleInterface
      * Count a failed attempt, starting a lockout once the limit is reached.
      *
      * @param array<string, mixed> $credentials
+     *
+     * @throws InvalidDurationException
      */
     public function recordFailure(
         string $guard,

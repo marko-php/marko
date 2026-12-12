@@ -390,7 +390,7 @@ it('re-renders the login form as 429 with Retry-After when the login is locked o
             array $credentials,
             bool $remember = false,
         ): bool {
-            throw TooManyLoginAttemptsException::lockedOut('admin', 45);
+            throw TooManyLoginAttemptsException::lockedOut('admin', Duration::fromSeconds(45));
         }
     };
 
@@ -413,6 +413,44 @@ it('re-renders the login form as 429 with Retry-After when the login is locked o
         ->and($view->lastData['csrfToken'])->toBe('test-csrf-token')
         ->and($view->lastData['loginUrl'])->toBe('/admin/login');
 });
+
+it('tells a locked out admin how many seconds to wait', function (Duration $wait, string $text): void {
+    $view = new LoginStubView();
+    $guard = new class (name: 'admin', wait: $wait) extends FakeGuard
+    {
+        public function __construct(
+            string $name,
+            private readonly Duration $wait,
+        ) {
+            parent::__construct(name: $name);
+        }
+
+        public function attempt(
+            array $credentials,
+            bool $remember = false,
+        ): bool {
+            throw TooManyLoginAttemptsException::lockedOut('admin', $this->wait);
+        }
+    };
+
+    $controller = new LoginController(
+        view: $view,
+        adminGuard: new FixedAdminGuardResolver($guard),
+        adminConfig: new LoginStubAdminConfig(),
+        csrfTokenManager: new LoginStubCsrfTokenManager(),
+    );
+
+    $controller->authenticate(new Request(post: [
+        'email' => 'admin@example.com',
+        'password' => 'guess',
+    ]));
+
+    expect($view->lastData['error'])->toBe("Too many login attempts. Please try again in $text.");
+})->with([
+    '45 seconds' => [Duration::fromSeconds(45), '45 seconds'],
+    '1.5 seconds rounds up' => [Duration::fromMilliseconds(1500), '2 seconds'],
+    'one second' => [Duration::fromSeconds(1), '1 second'],
+]);
 
 it('logs out user on POST /admin/logout and redirects to login', function (): void {
     $view = new LoginStubView();

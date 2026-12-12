@@ -511,6 +511,29 @@ describe('strict session ids', function (): void {
             ->and($this->handler->validateId('aging-session'))->toBeFalse();
     });
 
+    it('treats a file session as expired once the lifetime Duration has passed', function (): void {
+        $shipped = require dirname(__DIR__, 3) . '/session/config/session.php';
+        $handler = new FileSessionHandler(
+            new SessionConfig(new FakeConfigRepository([
+                'session.path' => $this->sessionPath,
+                'session.lifetime' => $shipped['lifetime'],
+            ])),
+            $this->clock,
+            new ProjectPaths(sys_get_temp_dir()),
+            new SessionIdGenerator(),
+        );
+        $handler->open($this->sessionPath, 'PHPSESSID');
+        $handler->write('edge-session', 'data');
+        $file = $this->sessionPath . '/sess_edge-session';
+
+        touch($file, $this->clock->now()->getTimestamp() - 7200);
+        $atLimit = $handler->validateId('edge-session');
+        touch($file, $this->clock->now()->getTimestamp() - 7201);
+
+        expect($atLimit)->toBeTrue()
+            ->and($handler->validateId('edge-session'))->toBeFalse();
+    });
+
     it('updates the session file timestamp without changing its payload', function (): void {
         $this->handler->open($this->sessionPath, 'PHPSESSID');
         $this->handler->write('touched-session', 'payload');

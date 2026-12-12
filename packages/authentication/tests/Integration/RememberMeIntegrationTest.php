@@ -49,6 +49,7 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 use Psr\Clock\ClockInterface;
 use ReflectionProperty;
+use Time\Duration;
 
 class RecordingAuthObserver
 {
@@ -206,7 +207,7 @@ describe('booted container', function (): void {
     it('builds the token manager with the configured remember lifetime', function (): void {
         $container = bootAuthContainer(new FakeUserProvider());
 
-        expect($container->get(RememberTokenManager::class)->lifetimeMinutes())->toBe(43200);
+        expect($container->get(RememberTokenManager::class)->lifetime())->toEqual(Duration::fromMinutes(43200));
     });
 
     it('registers QueuedCookiesMiddleware as global middleware after the session drivers', function (): void {

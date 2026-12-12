@@ -170,6 +170,24 @@ it(
     },
 );
 
+it('signs a verification link that expires the verification Duration from now', function (): void {
+    $harness = new EmailVerifierHarness();
+    $url = $harness->sendLink();
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    expect($query['expires'])->toBe((string) ($harness->clock->now()->getTimestamp() + 3600));
+});
+
+it('signs the link expiry in exact elapsed seconds across the autumn clock change', function (): void {
+    $harness = new EmailVerifierHarness();
+    $harness->clock->setNow(new DateTimeImmutable('2026-11-01 01:30:00', new DateTimeZone('America/New_York')));
+
+    $url = $harness->sendLink();
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    expect($query['expires'])->toBe((string) ($harness->clock->now()->getTimestamp() + 3600));
+});
+
 it('verifies and persists the user from a valid link', function (): void {
     $harness = new EmailVerifierHarness();
     $request = $harness->click($harness->sendLink());

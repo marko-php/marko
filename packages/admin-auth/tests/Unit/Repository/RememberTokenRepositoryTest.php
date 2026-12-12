@@ -18,6 +18,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
+use Time\Duration;
 
 function rememberTokenRepository(
     SqliteRememberTokenConnection $connection,
@@ -168,7 +169,7 @@ it('clears every row with clearAllTokens', function (): void {
 
 describe('SessionGuard over the remember_tokens table', function (): void {
     beforeEach(function (): void {
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetimeMinutes: 60);
+        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
         $this->user = new FakeAuthenticatable(id: 5);
         $this->provider = new FakeUserProvider([5 => $this->user]);
         $this->guardFor = function (FakeCookieJar $cookieJar): SessionGuard {

@@ -260,7 +260,7 @@ class AuthException extends Exception
 
     public static function invalidThrottleLimit(
         string $name,
-        int $value,
+        string $value,
     ): self {
         return new self(
             message: "authentication.throttle.$name must be a positive integer, got $value",

@@ -483,6 +483,26 @@ describe('strict session ids', function (): void {
         expect($this->handler->validateId('stale-id'))->toBeFalse();
     });
 
+    it('treats a database session as expired once the lifetime Duration has passed', function (): void {
+        $shipped = require dirname(__DIR__, 3) . '/session/config/session.php';
+        $handler = new DatabaseSessionHandler(
+            $this->connection,
+            new SessionConfig(new FakeConfigRepository(['session.lifetime' => $shipped['lifetime']])),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
+        $this->connection->sessions['edge-id'] = [
+            'id' => 'edge-id',
+            'payload' => 'data',
+            'last_activity' => $this->clock->now()->getTimestamp() - 7200,
+        ];
+        $atLimit = $handler->validateId('edge-id');
+        $this->connection->sessions['edge-id']['last_activity'] = $this->clock->now()->getTimestamp() - 7201;
+
+        expect($atLimit)->toBeTrue()
+            ->and($handler->validateId('edge-id'))->toBeFalse();
+    });
+
     it('updates only last_activity when updating the timestamp', function (): void {
         $this->connection->sessions['touched-id'] = [
             'id' => 'touched-id',

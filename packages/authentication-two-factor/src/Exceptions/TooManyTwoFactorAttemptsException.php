@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationTwoFactor\Exceptions;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\HttpException;
+use Time\Duration;
 
 /**
  * Too many two-factor codes were tried for this pending user.
@@ -14,27 +17,30 @@ use Marko\Routing\Exceptions\HttpException;
  */
 class TooManyTwoFactorAttemptsException extends HttpException
 {
+    /**
+     * @throws InvalidDurationException
+     */
     public static function lockedOut(
         string $guard,
-        int $retryAfter,
+        Duration $retryAfter,
     ): self {
-        $retryAfter = max(1, $retryAfter);
+        $retryAfterSeconds = max(1, Durations::toSeconds($retryAfter));
 
         return new self(
             statusCode: 429,
             message: 'Too many two-factor attempts. Please try again later.',
-            headers: ['Retry-After' => (string) $retryAfter],
-            data: ['retry_after' => $retryAfter],
-            context: "Two-factor codes for this pending user on guard '$guard' are locked out for $retryAfter more seconds",
+            headers: ['Retry-After' => (string) $retryAfterSeconds],
+            data: ['retry_after' => $retryAfterSeconds],
+            context: "Two-factor codes for this pending user on guard '$guard' are locked out for $retryAfterSeconds more seconds",
             suggestion: 'Wait until the lockout ends, or tune authentication-two-factor.throttle (max_attempts, decay_seconds)',
         );
     }
 
     /**
-     * Seconds until the user may try again.
+     * Time until the user may try again, in whole seconds.
      */
-    public function getRetryAfter(): int
+    public function getRetryAfter(): Duration
     {
-        return (int) $this->getHeaders()['Retry-After'];
+        return Duration::fromSeconds((int) $this->getHeaders()['Retry-After']);
     }
 }

@@ -12,6 +12,7 @@ use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeSession;
+use Time\Duration;
 
 /*
  * A real SessionGuard over a replica that still holds the rows as they were before a password reset ended
@@ -29,7 +30,10 @@ function laggingUsers(
     string $replicaVersion,
     bool $replicaTokenRevoked,
 ): array {
-    $tokenManager = new RememberTokenManager(new FakeClock('2026-01-01 12:00:00'), lifetimeMinutes: 60);
+    $tokenManager = new RememberTokenManager(
+        new FakeClock('2026-01-01 12:00:00'),
+        lifetime: Duration::fromMinutes(60),
+    );
     $lagging = new LaggingReplicaConnection(
         new SqlitePasswordResetTokenConnection(),
         new SqlitePasswordResetTokenConnection(),
@@ -78,7 +82,7 @@ it('validates the session guard against the primary while the replica lags', fun
     }
 
     if ($cookie) {
-        $cookies->set('remember_web', '1|' . REMEMBER_PLAIN_TOKEN, 60);
+        $cookies->set('remember_web', '1|' . REMEMBER_PLAIN_TOKEN, Duration::fromMinutes(60));
     }
 
     $guard = new SessionGuard(

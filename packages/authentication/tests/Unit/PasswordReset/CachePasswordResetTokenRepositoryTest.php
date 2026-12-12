@@ -149,3 +149,64 @@ it('lets only one caller consume a token even when the entry is read again befor
     expect($first)->not->toBeNull()
         ->and($second)->toBeNull();
 });
+
+it('stores a reset token in the cache for the reset expiry Duration', function (): void {
+    [$repository, $clock] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+
+    $clock->travel('+599 seconds');
+    $stillThere = $repository->find(7) !== null;
+    $clock->travel('+2 seconds');
+
+    expect($stillThere)->toBeTrue()
+        ->and($repository->find(7))->toBeNull();
+});
+
+it('keeps the cache entry shape of a token hash and an integer creation timestamp', function (): void {
+    [$repository, $clock, $cache] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+
+    expect($cache->get('auth.password_reset.' . hash('sha256', '7')))
+        ->toBe(['token_hash' => 'hash-7', 'created_at' => $clock->now()->getTimestamp()]);
+});
+
+it('still finds and consumes a token cached before the upgrade, once', function (): void {
+    [$repository, $clock, $cache] = cacheResetTokenRepository();
+    $createdAt = $clock->now()->getTimestamp() - 100;
+    $cache->set(
+        'auth.password_reset.' . hash('sha256', '7'),
+        ['token_hash' => 'old-hash', 'created_at' => $createdAt],
+    );
+
+    $found = $repository->find(7);
+    $first = $repository->consume(7, 'old-hash');
+    $cache->set(
+        'auth.password_reset.' . hash('sha256', '7'),
+        ['token_hash' => 'old-hash', 'created_at' => $createdAt],
+    );
+
+    expect($found->createdAt->getTimestamp())->toBe($createdAt)
+        ->and($first->tokenHash)->toBe('old-hash')
+        ->and($repository->consume(7, 'old-hash'))->toBeNull();
+});
+
+it('still blocks a second use when a consumed marker was written before the upgrade', function (): void {
+    [$repository, $clock, $cache] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+    $cache->set('auth.password_reset.consumed.hash-7', true);
+
+    expect($repository->consume(7, 'hash-7'))->toBeNull();
+});
+
+it('keeps a consumed marker for the reset expiry Duration', function (): void {
+    [$repository, $clock, $cache] = cacheResetTokenRepository();
+    $repository->store(7, 'hash-7', $clock->now());
+    $repository->consume(7, 'hash-7');
+
+    $clock->travel('+599 seconds');
+    $stillMarked = $cache->has('auth.password_reset.consumed.hash-7');
+    $clock->travel('+2 seconds');
+
+    expect($stillMarked)->toBeTrue()
+        ->and($cache->has('auth.password_reset.consumed.hash-7'))->toBeFalse();
+});

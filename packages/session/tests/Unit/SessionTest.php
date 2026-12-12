@@ -14,11 +14,12 @@ use Marko\Testing\Fake\FakeConfigRepository;
 /**
  * Builds the SessionConfig shared by the tests in this file.
  */
-function createTestSessionConfig(): SessionConfig
-{
+function createTestSessionConfig(
+    int $lifetime = 120,
+): SessionConfig {
     return new SessionConfig(new FakeConfigRepository([
         'session.driver' => 'array',
-        'session.lifetime' => 120,
+        'session.lifetime' => $lifetime,
         'session.expire_on_close' => false,
         'session.path' => '/tmp',
         'session.cookie.name' => 'PHPSESSID',
@@ -255,6 +256,34 @@ it('disables sapi cookie emission when the session starts', function (): void {
 
     try {
         expect(ini_get('session.use_cookies'))->toBe('0');
+    } finally {
+        $session->discard();
+    }
+});
+
+it('sets session.gc_maxlifetime to the lifetime in whole seconds', function (): void {
+    $shipped = require dirname(__DIR__, 2) . '/config/session.php';
+    $session = new Session(
+        createInMemorySessionHandler(),
+        createTestSessionConfig(lifetime: $shipped['lifetime']),
+    );
+
+    $session->start();
+
+    try {
+        expect(ini_get('session.gc_maxlifetime'))->toBe('7200');
+    } finally {
+        $session->discard();
+    }
+});
+
+it('sets session.gc_maxlifetime to 0 for a lifetime of 0', function (): void {
+    $session = new Session(createInMemorySessionHandler(), createTestSessionConfig(lifetime: 0));
+
+    $session->start();
+
+    try {
+        expect(ini_get('session.gc_maxlifetime'))->toBe('0');
     } finally {
         $session->discard();
     }

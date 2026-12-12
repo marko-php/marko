@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Session\Middleware;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\CookieException;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Request;
@@ -16,8 +18,6 @@ use Psr\Clock\ClockInterface;
 
 readonly class SessionMiddleware implements MiddlewareInterface
 {
-    private const int SECONDS_PER_MINUTE = 60;
-
     private const int EXPIRED_COOKIE_OFFSET_SECONDS = 42000;
 
     public function __construct(
@@ -43,7 +43,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
      * expired or malformed) is expired on the response unless a new session
      * was persisted in its place, so the client stops replaying it.
      *
-     * @throws CookieException
+     * @throws CookieException|InvalidDurationException
      */
     public function handle(
         Request $request,
@@ -145,7 +145,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
     }
 
     /**
-     * @throws CookieException
+     * @throws CookieException|InvalidDurationException
      */
     private function attachSessionCookie(
         Response $response,
@@ -165,7 +165,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
     }
 
     /**
-     * @throws CookieException
+     * @throws CookieException|InvalidDurationException
      */
     private function freshCookie(
         string $id,
@@ -175,7 +175,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
             value: $id,
             expires: $this->sessionConfig->expireOnClose()
                 ? null
-                : $this->clock->now()->getTimestamp() + $this->sessionConfig->lifetime() * self::SECONDS_PER_MINUTE,
+                : $this->clock->now()->getTimestamp() + Durations::toSeconds($this->sessionConfig->lifetime()),
             path: $this->sessionConfig->cookiePath(),
             domain: $this->sessionConfig->cookieDomain(),
             secure: $this->sessionConfig->cookieSecure(),

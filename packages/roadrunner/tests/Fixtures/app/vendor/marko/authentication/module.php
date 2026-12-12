@@ -43,7 +43,7 @@ return [
         RememberTokenManager::class => function (ContainerInterface $container): RememberTokenManager {
             return new RememberTokenManager(
                 clock: $container->get(ClockInterface::class),
-                lifetimeMinutes: $container->get(AuthConfig::class)->rememberLifetime(),
+                lifetime: $container->get(AuthConfig::class)->rememberLifetime(),
             );
         },
         // The guard and QueuedCookiesMiddleware must share one jar so queued cookies reach the response.
@@ -84,9 +84,9 @@ return [
                 clock: $container->get(ClockInterface::class),
                 currentRequest: $container->get(CurrentRequest::class),
                 maxAttempts: $config->throttleMaxAttempts(),
-                decaySeconds: $config->throttleDecaySeconds(),
-                lockoutSeconds: $config->throttleLockoutSeconds(),
-                maxLockoutSeconds: $config->throttleMaxLockoutSeconds(),
+                decay: $config->throttleDecay(),
+                lockout: $config->throttleLockout(),
+                maxLockout: $config->throttleMaxLockout(),
                 rateLimitKeyResolver: $container->has(RateLimitKeyResolverInterface::class)
                     ? $container->get(RateLimitKeyResolverInterface::class)
                     : null,

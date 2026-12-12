@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Authentication\Exceptions;
 
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 /**
  * The user has made too many password confirmation attempts.
@@ -14,27 +17,31 @@ use Marko\Core\Exceptions\HttpExceptionInterface;
  */
 class TooManyPasswordConfirmationAttemptsException extends AuthException implements HttpExceptionInterface
 {
-    private int $retryAfter = 1;
+    private int $retryAfterSeconds = 1;
 
+    /**
+     * @throws InvalidDurationException
+     */
     public static function lockedOut(
-        int $retryAfter,
+        Duration $retryAfter,
     ): self {
+        $retryAfterSeconds = max(1, Durations::toSeconds($retryAfter));
         $exception = new self(
             message: 'Too many password confirmation attempts. Please try again later.',
-            context: "Password confirmation attempts for this user are locked out for $retryAfter more seconds",
+            context: "Password confirmation attempts for this user are locked out for $retryAfterSeconds more seconds",
             suggestion: 'Wait until the lockout ends, or tune authentication.password_confirmation.throttle (max_attempts, decay_seconds)',
         );
-        $exception->retryAfter = max(1, $retryAfter);
+        $exception->retryAfterSeconds = $retryAfterSeconds;
 
         return $exception;
     }
 
     /**
-     * Seconds until the user may try again.
+     * How long until the user may try again, in whole seconds and at least one.
      */
-    public function getRetryAfter(): int
+    public function getRetryAfter(): Duration
     {
-        return $this->retryAfter;
+        return Duration::fromSeconds($this->retryAfterSeconds);
     }
 
     public function getStatusCode(): int
@@ -47,7 +54,7 @@ class TooManyPasswordConfirmationAttemptsException extends AuthException impleme
      */
     public function getHeaders(): array
     {
-        return ['Retry-After' => (string) $this->retryAfter];
+        return ['Retry-After' => (string) $this->retryAfterSeconds];
     }
 
     /**
@@ -57,7 +64,7 @@ class TooManyPasswordConfirmationAttemptsException extends AuthException impleme
     {
         return [
             'message' => $this->getMessage(),
-            'retry_after' => $this->retryAfter,
+            'retry_after' => $this->retryAfterSeconds,
         ];
     }
 }

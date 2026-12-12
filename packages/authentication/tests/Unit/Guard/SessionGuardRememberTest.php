@@ -18,6 +18,7 @@ use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
+use Time\Duration;
 
 function startedRememberSession(): FakeSession
 {
@@ -162,7 +163,7 @@ describe('SessionGuard remember-me', function (): void {
         $user = new FakeAuthenticatable(id: 42);
         $cookieJar = new class () implements CookieJarInterface
         {
-            public ?int $minutes = null;
+            public ?Duration $lifetime = null;
 
             public function get(
                 string $name,
@@ -173,9 +174,9 @@ describe('SessionGuard remember-me', function (): void {
             public function set(
                 string $name,
                 string $value,
-                int $minutes = 0,
+                ?Duration $lifetime = null,
             ): void {
-                $this->minutes = $minutes;
+                $this->lifetime = $lifetime;
             }
 
             public function delete(string $name): void {}
@@ -186,11 +187,11 @@ describe('SessionGuard remember-me', function (): void {
             provider: new FakeUserProvider([42 => $user]),
             name: 'web',
             cookieJar: $cookieJar,
-            tokenManager: new RememberTokenManager(new FakeClock(), lifetimeMinutes: 90),
+            tokenManager: new RememberTokenManager(new FakeClock(), lifetime: Duration::fromMinutes(90)),
         );
         $guard->login($user, remember: true);
 
-        expect($cookieJar->minutes)->toBe(90);
+        expect($cookieJar->lifetime)->toEqual(Duration::fromMinutes(90));
     });
 
     it('names the remember cookie with the configured prefix', function (): void {
@@ -221,7 +222,7 @@ function rememberedUser(
     bool $withExpiry = true,
 ): array {
     $clock = new FakeClock('2026-01-01 12:00:00');
-    $tokenManager = new RememberTokenManager($clock, lifetimeMinutes: 60);
+    $tokenManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
     $user = new FakeAuthenticatable(id: 42);
     $user->setRememberToken($tokenManager->hash('plain-token'));
     $user->setRememberTokenExpiresAt($withExpiry ? $tokenManager->expiresAt() : null);
@@ -263,7 +264,7 @@ describe('SessionGuard remember-me expiry', function (): void {
             provider: $provider,
             name: 'web',
             cookieJar: new FakeCookieJar(),
-            tokenManager: new RememberTokenManager($clock, lifetimeMinutes: 60),
+            tokenManager: new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60)),
         );
         $guard->login($user, remember: true);
 
@@ -318,13 +319,13 @@ describe('SessionGuard remember-me expiry', function (): void {
 
     it('sets the rotated cookie for the time remaining until the original expiry', function (): void {
         $clock = new FakeClock('2026-01-01 12:30:00');
-        $tokenManager = new RememberTokenManager($clock, lifetimeMinutes: 60);
+        $tokenManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
         $user = new FakeAuthenticatable(id: 42);
         $user->setRememberToken($tokenManager->hash('plain-token'));
         $user->setRememberTokenExpiresAt(new DateTimeImmutable('2026-01-01 13:00:00'));
         $cookieJar = new class () implements CookieJarInterface
         {
-            public ?int $minutes = null;
+            public ?Duration $lifetime = null;
 
             public function get(
                 string $name,
@@ -335,9 +336,9 @@ describe('SessionGuard remember-me expiry', function (): void {
             public function set(
                 string $name,
                 string $value,
-                int $minutes = 0,
+                ?Duration $lifetime = null,
             ): void {
-                $this->minutes = $minutes;
+                $this->lifetime = $lifetime;
             }
 
             public function delete(string $name): void {}
@@ -352,7 +353,7 @@ describe('SessionGuard remember-me expiry', function (): void {
         );
         $guard->user();
 
-        expect($cookieJar->minutes)->toBe(30);
+        expect($cookieJar->lifetime)->toEqual(Duration::fromMinutes(30));
     });
 
     it('throws AuthException when the user provider does not store the remember token expiry', function (): void {

@@ -7,6 +7,9 @@ namespace Marko\Authentication\Config;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 readonly class AuthConfig
 {
@@ -186,13 +189,16 @@ readonly class AuthConfig
     }
 
     /**
-     * Remember-me lifetime in minutes.
+     * How long a remember-me login lasts.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
-    public function rememberLifetime(): int
+    public function rememberLifetime(): Duration
     {
-        return $this->config->getInt('authentication.remember.lifetime');
+        return Durations::ofMinutes(
+            $this->config->getInt('authentication.remember.lifetime'),
+            'authentication.remember.lifetime',
+        );
     }
 
     /**
@@ -273,33 +279,42 @@ readonly class AuthConfig
     }
 
     /**
-     * Seconds over which failed logins are counted.
+     * How long failed logins are counted for.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
-    public function throttleDecaySeconds(): int
+    public function throttleDecay(): Duration
     {
-        return $this->config->getInt('authentication.throttle.decay_seconds');
+        return Durations::ofSeconds(
+            $this->config->getInt('authentication.throttle.decay_seconds'),
+            'authentication.throttle.decay_seconds',
+        );
     }
 
     /**
-     * Length in seconds of the first lockout; each further lockout doubles it.
+     * Length of the first lockout; each further lockout doubles it.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
-    public function throttleLockoutSeconds(): int
+    public function throttleLockout(): Duration
     {
-        return $this->config->getInt('authentication.throttle.lockout_seconds');
+        return Durations::ofSeconds(
+            $this->config->getInt('authentication.throttle.lockout_seconds'),
+            'authentication.throttle.lockout_seconds',
+        );
     }
 
     /**
-     * The longest a lockout can grow to, in seconds.
+     * The longest a lockout can grow to.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
-    public function throttleMaxLockoutSeconds(): int
+    public function throttleMaxLockout(): Duration
     {
-        return $this->config->getInt('authentication.throttle.max_lockout_seconds');
+        return Durations::ofSeconds(
+            $this->config->getInt('authentication.throttle.max_lockout_seconds'),
+            'authentication.throttle.max_lockout_seconds',
+        );
     }
 
     /**
@@ -313,33 +328,42 @@ readonly class AuthConfig
     }
 
     /**
-     * How long a password reset token stays valid, in seconds.
+     * How long a password reset token stays valid.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function passwordResetExpireSeconds(): int
+    public function passwordResetExpire(): Duration
     {
-        return $this->positiveInt('authentication.password_reset.expire_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.password_reset.expire_seconds'),
+            'authentication.password_reset.expire_seconds',
+        );
     }
 
     /**
-     * The minimum time between two reset link requests for one user, in seconds.
+     * The minimum time between two reset link requests for one user.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function passwordResetThrottleSeconds(): int
+    public function passwordResetThrottle(): Duration
     {
-        return $this->positiveInt('authentication.password_reset.throttle_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.password_reset.throttle_seconds'),
+            'authentication.password_reset.throttle_seconds',
+        );
     }
 
     /**
-     * How long a password confirmation stays valid, in seconds.
+     * How long a password confirmation stays valid.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function passwordConfirmationTimeoutSeconds(): int
+    public function passwordConfirmationTimeout(): Duration
     {
-        return $this->positiveInt('authentication.password_confirmation.timeout_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.password_confirmation.timeout_seconds'),
+            'authentication.password_confirmation.timeout_seconds',
+        );
     }
 
     /**
@@ -363,13 +387,16 @@ readonly class AuthConfig
     }
 
     /**
-     * Seconds over which password confirmation attempts are counted.
+     * How long password confirmation attempts are counted for.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function passwordConfirmationThrottleDecaySeconds(): int
+    public function passwordConfirmationThrottleDecay(): Duration
     {
-        return $this->positiveInt('authentication.password_confirmation.throttle.decay_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.password_confirmation.throttle.decay_seconds'),
+            'authentication.password_confirmation.throttle.decay_seconds',
+        );
     }
 
     /**
@@ -393,23 +420,29 @@ readonly class AuthConfig
     }
 
     /**
-     * How long a verification link stays valid, in seconds.
+     * How long a verification link stays valid.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function verificationExpireSeconds(): int
+    public function verificationExpire(): Duration
     {
-        return $this->positiveInt('authentication.verification.expire_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.verification.expire_seconds'),
+            'authentication.verification.expire_seconds',
+        );
     }
 
     /**
-     * The minimum time between two verification links for one user, in seconds.
+     * The minimum time between two verification links for one user.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
-    public function verificationThrottleSeconds(): int
+    public function verificationThrottle(): Duration
     {
-        return $this->positiveInt('authentication.verification.throttle_seconds');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication.verification.throttle_seconds'),
+            'authentication.verification.throttle_seconds',
+        );
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Testing\Fake;
 
 use Marko\Authentication\Contracts\CookieJarInterface;
+use Time\Duration;
 
 class FakeCookieJar implements CookieJarInterface
 {
@@ -20,7 +21,7 @@ class FakeCookieJar implements CookieJarInterface
     public function set(
         string $name,
         string $value,
-        int $minutes = 0,
+        ?Duration $lifetime = null,
     ): void {
         $this->cookies[$name] = $value;
     }

@@ -175,15 +175,22 @@ Counters live in the cache, so login throttling needs a cache driver such as [ma
 
 ```php
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use Marko\Core\Time\Durations;
 
 try {
     $loggedIn = $this->authManager->attempt($credentials);
 } catch (TooManyLoginAttemptsException $exception) {
+    $retryAfter = Durations::describe($exception->getRetryAfter());
+
     return $this->view->render('auth/login', [
-        'error' => "Too many attempts. Try again in {$exception->getRetryAfter()} seconds.",
+        'error' => "Too many attempts. Try again in $retryAfter.",
     ])->withStatus(429)->withHeaders($exception->getHeaders());
 }
 ```
+
+`getRetryAfter()` returns a PHP 8.6 `Time\Duration`, always whole seconds and at least one, so it has no string cast. Use `Durations::describe()` for a message or `Durations::toSeconds()` for a number. The `Retry-After` header and the `retry_after` response field stay whole seconds. The same applies to `TooManyPasswordConfirmationAttemptsException`.
+
+The `AuthConfig` getters for time settings return a `Duration`: `rememberLifetime()`, `throttleDecay()`, `throttleLockout()`, `throttleMaxLockout()`, `passwordResetExpire()`, `passwordResetThrottle()`, `passwordConfirmationTimeout()`, `passwordConfirmationThrottleDecay()`, `verificationExpire()` and `verificationThrottle()`. The config keys hold integers: minutes for `remember.lifetime`, seconds for the rest. A negative `remember.lifetime` or `throttle` value throws `Marko\Core\Exceptions\InvalidDurationException`. The password reset, confirmation and verification settings must be 1 or more, or the getter throws `AuthException`.
 
 The throttle limits guesses against one account. To also cap how many accounts one IP can try, add [`#[RateLimit]`](/docs/packages/ratelimiter/) with `RateLimitMiddleware` to your login route.
 
@@ -754,9 +761,10 @@ Remember-token expiry (`RememberTokenManager`) and remember-cookie expiry (`Requ
 ```php
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-$manager = new RememberTokenManager($clock, lifetimeMinutes: 60);
+$manager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
 $expiresAt = $manager->expiresAt(); // 13:00:00
 
 $clock->travel('+59 minutes');
@@ -1962,8 +1970,8 @@ Extends `HttpException` (403). Thrown by `EnsureEmailVerifiedMiddleware` for a r
 Extends `AuthException` and implements `HttpExceptionInterface` (429, `Retry-After`).
 
 ```php
-public static function lockedOut(int $retryAfter): self;
-public function getRetryAfter(): int;
+public static function lockedOut(Duration $retryAfter): self;
+public function getRetryAfter(): Duration; // whole seconds, at least one
 ```
 
 ### UserProviderInterface
@@ -2091,9 +2099,9 @@ Extends `AuthException` and implements `HttpExceptionInterface` (429, `Retry-Aft
 ```php
 public static function lockedOut(
     string $guard,
-    int $retryAfter,
+    Duration $retryAfter,
 ): self;
-public function getRetryAfter(): int;
+public function getRetryAfter(): Duration; // whole seconds, at least one
 public function getStatusCode(): int; // 429
 public function getHeaders(): array; // ['Retry-After' => '...']
 public function getResponseData(): array; // ['message' => ..., 'retry_after' => ...]
@@ -2106,18 +2114,21 @@ public function get(string $name): ?string;
 public function set(
     string $name,
     string $value,
-    int $minutes = 0,
+    ?Duration $lifetime = null,
 ): void;
 public function delete(string $name): void;
 ```
+
+`null` or a zero `Duration` makes a session cookie. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`.
 
 ### RememberTokenManager
 
 ```php
 public function __construct(
     ClockInterface $clock,
-    ?int $lifetimeMinutes = null,
+    ?Duration $lifetime = null,
 );
+public function lifetime(): Duration;
 public function generate(): string;
 public function generateSelector(): string;
 public function hash(string $token): string;
@@ -2127,7 +2138,7 @@ public function validate(
 ): bool;
 public function expiresAt(): DateTimeImmutable;
 public function hasExpired(DateTimeImmutable $expiresAt): bool;
-public function minutesUntil(DateTimeImmutable $expiresAt): int;
+public function timeUntil(DateTimeImmutable $expiresAt): Duration; // whole minutes, at least one
 public function isExpired(DateTimeImmutable $createdAt): bool;
 ```
 

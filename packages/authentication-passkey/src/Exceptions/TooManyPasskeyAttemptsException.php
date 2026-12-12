@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationPasskey\Exceptions;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\HttpException;
+use Time\Duration;
 
 /**
  * Too many passkey assertions failed from this client. Rendered as 429 Too
@@ -12,30 +15,33 @@ use Marko\Routing\Exceptions\HttpException;
  */
 class TooManyPasskeyAttemptsException extends HttpException
 {
-    private int $retryAfter = 1;
+    private int $retryAfterSeconds = 1;
 
+    /**
+     * @throws InvalidDurationException
+     */
     public static function lockedOut(
-        int $retryAfter,
+        Duration $retryAfter,
     ): self {
-        $retryAfter = max(1, $retryAfter);
+        $retryAfterSeconds = max(1, Durations::toSeconds($retryAfter));
         $exception = new self(
             statusCode: 429,
             message: 'Too many passkey attempts. Please try again later.',
-            headers: ['Retry-After' => (string) $retryAfter],
-            data: ['retry_after' => $retryAfter],
-            context: "Passkey assertions from this client are locked out for $retryAfter more seconds",
+            headers: ['Retry-After' => (string) $retryAfterSeconds],
+            data: ['retry_after' => $retryAfterSeconds],
+            context: "Passkey assertions from this client are locked out for $retryAfterSeconds more seconds",
             suggestion: 'Wait until the lockout ends, or tune authentication-passkey.throttle (max_attempts, decay_seconds)',
         );
-        $exception->retryAfter = $retryAfter;
+        $exception->retryAfterSeconds = $retryAfterSeconds;
 
         return $exception;
     }
 
     /**
-     * Seconds until the client may try again.
+     * Time until the client may try again.
      */
-    public function getRetryAfter(): int
+    public function getRetryAfter(): Duration
     {
-        return $this->retryAfter;
+        return Duration::fromSeconds($this->retryAfterSeconds);
     }
 }

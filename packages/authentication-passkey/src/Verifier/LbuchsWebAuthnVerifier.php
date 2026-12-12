@@ -17,6 +17,7 @@ use Marko\AuthenticationPasskey\Contracts\PasskeyVerifierInterface;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Event\PasskeyFailureReason;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
+use Marko\Core\Time\Durations;
 use SensitiveParameter;
 
 /**
@@ -57,7 +58,7 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
                 static fn (int $algorithm): array => ['type' => 'public-key', 'alg' => $algorithm],
                 self::ALGORITHMS,
             ),
-            'timeout' => $this->config->timeoutSeconds() * 1000,
+            'timeout' => Durations::toMilliseconds($this->config->timeout()),
             'excludeCredentials' => $this->descriptors($excludeCredentials),
             'authenticatorSelection' => [
                 'residentKey' => 'required',
@@ -109,7 +110,7 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
         return [
             'rpId' => $this->config->relyingPartyId(),
             'challenge' => Base64Url::encode($challenge),
-            'timeout' => $this->config->timeoutSeconds() * 1000,
+            'timeout' => Durations::toMilliseconds($this->config->timeout()),
             'allowCredentials' => $this->descriptors($allowCredentials),
             'userVerification' => 'required',
         ];

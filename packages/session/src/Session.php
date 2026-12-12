@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Session;
 
 use Marko\Core\Contracts\ResettableInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Contracts\SessionInterface;
@@ -59,7 +61,7 @@ class Session implements SessionInterface, ResettableInterface
     ) {}
 
     /**
-     * @throws SessionException|InvalidSessionIdException
+     * @throws SessionException|InvalidSessionIdException|InvalidDurationException
      */
     public function start(): void
     {
@@ -128,7 +130,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function get(
         string $key,
@@ -140,7 +142,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function set(
         string $key,
@@ -152,7 +154,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function has(
         string $key,
@@ -163,7 +165,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function remove(
         string $key,
@@ -174,7 +176,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function clear(): void
     {
@@ -187,7 +189,7 @@ class Session implements SessionInterface, ResettableInterface
     /**
      * @return array<string, mixed>
      *
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function all(): array
     {
@@ -197,7 +199,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException|InvalidSessionIdException
+     * @throws SessionNotStartedException|SessionException|InvalidSessionIdException|InvalidDurationException
      */
     public function regenerate(
         bool $deleteOldSession = true,
@@ -218,7 +220,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function destroy(): void
     {
@@ -271,7 +273,7 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     public function flash(): FlashBag
     {
@@ -334,12 +336,12 @@ class Session implements SessionInterface, ResettableInterface
     }
 
     /**
-     * @throws SessionException
+     * @throws SessionException|InvalidDurationException
      */
     private function configure(): void
     {
         // Note: session.save_handler is automatically set to 'user' by session_set_save_handler()
-        ini_set('session.gc_maxlifetime', (string) ($this->config->lifetime() * 60));
+        ini_set('session.gc_maxlifetime', (string) Durations::toSeconds($this->config->lifetime()));
         ini_set('session.gc_probability', (string) $this->config->gcProbability());
         ini_set('session.gc_divisor', (string) $this->config->gcDivisor());
         // Strict mode makes PHP ask the handler's validateId() before resuming
@@ -374,7 +376,7 @@ class Session implements SessionInterface, ResettableInterface
      * loudly: only SessionMiddleware prepares a session, so access outside it
      * never starts one behind the caller's back.
      *
-     * @throws SessionNotStartedException|SessionException
+     * @throws SessionNotStartedException|SessionException|InvalidDurationException
      */
     private function ensureStarted(
         string $operation,

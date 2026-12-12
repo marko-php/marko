@@ -23,6 +23,7 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserPersister;
 use Marko\Testing\Fake\FakeUserProvider;
+use Time\Duration;
 
 /**
  * One versioned user, a second (unversioned) user, and the browsers (a session plus a cookie jar each)
@@ -50,7 +51,7 @@ class OtherDeviceWorld
         public bool $deviceStorage = true,
     ) {
         $this->clock = new FakeClock('2026-01-01 12:00:00');
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetimeMinutes: 60);
+        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
         $this->storage = new InMemoryRememberTokenStorage($this->clock);
         $this->user = new VersionedUser(id: 42);
         $this->plainUser = new FakeAuthenticatable(id: 7);

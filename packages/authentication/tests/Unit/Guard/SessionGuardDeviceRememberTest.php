@@ -17,6 +17,7 @@ use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
+use Time\Duration;
 
 /**
  * One user, per-device token storage, and a clock shared by every device (browser) built with deviceGuard().
@@ -36,7 +37,7 @@ class DeviceRememberWorld
     public function __construct()
     {
         $this->clock = new FakeClock('2026-01-01 12:00:00');
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetimeMinutes: 60);
+        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
         $this->storage = new InMemoryRememberTokenStorage($this->clock);
         $this->user = new FakeAuthenticatable(id: 42);
         $this->provider = new FakeUserProvider([42 => $this->user]);
