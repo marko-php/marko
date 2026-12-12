@@ -18,7 +18,7 @@ use Marko\Routing\Http\Response;
 class ApiResponse
 {
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>|list<mixed> $data
      * @param array<string, mixed> $meta
      * @throws JsonException
      */

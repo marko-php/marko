@@ -9,6 +9,7 @@ use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
 use Marko\Admin\Exceptions\AdminException;
+use Marko\Admin\Exceptions\AdminSectionNotFoundException;
 use Marko\AdminApi\ApiResponse;
 use Marko\AdminAuth\AdminGuardResolver;
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
@@ -57,19 +58,23 @@ readonly class SectionController
     }
 
     /**
-     * @throws HttpException|JsonException
+     * @throws AdminException|HttpException|JsonException
      */
     #[Get('/sections/{id}')]
     public function show(
         string $id,
     ): Response {
-        try {
-            $section = $this->sectionRegistry->get($id);
-        } catch (AdminException $e) {
-            throw $this->sectionNotFound($id, $e);
+        $user = $this->adminGuard->guard()->user();
+
+        if (!$user instanceof AdminUserInterface) {
+            throw $this->sectionNotFound($id);
         }
 
-        $user = $this->adminGuard->guard()->user();
+        try {
+            $section = $this->sectionRegistry->get($id);
+        } catch (AdminSectionNotFoundException $e) {
+            throw $this->sectionNotFound($id, $e);
+        }
 
         if (!$this->userCanAccessSection($user, $section)) {
             throw $this->sectionNotFound($id);
@@ -84,7 +89,10 @@ readonly class SectionController
                 'sort_order' => $menuItem->getSortOrder(),
                 'permission' => $menuItem->getPermission(),
             ],
-            $section->getMenuItems(),
+            array_values(array_filter(
+                $section->getMenuItems(),
+                $this->userCanAccessMenuItem($user, ?),
+            )),
         );
 
         return ApiResponse::success(data: [
@@ -102,7 +110,7 @@ readonly class SectionController
      */
     private function sectionNotFound(
         string $id,
-        ?AdminException $previous = null,
+        ?AdminSectionNotFoundException $previous = null,
     ): HttpException {
         return new HttpException(
             statusCode: 404,
