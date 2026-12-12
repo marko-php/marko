@@ -6,6 +6,7 @@ namespace Marko\Database\Query;
 
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
@@ -624,8 +625,14 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      */
     public function first(): ?array
     {
+        $previousLimit = $this->limitValue;
         $this->limit(1);
-        $results = $this->get();
+
+        try {
+            $results = $this->get();
+        } finally {
+            $this->limitValue = $previousLimit;
+        }
 
         return $results[0] ?? null;
     }
@@ -710,12 +717,13 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|LockException
      */
     public function count(
         ?string $column = null,
     ): int {
         $this->assertNotLocked('count()');
+        $this->assertAggregatable('count()');
 
         if ($column !== null) {
             IdentifierValidator::assertValidIdentifier($column);
@@ -729,63 +737,67 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|LockException
      */
     public function min(
         string $column,
-    ): int|float|null {
+    ): int|float|string|null {
         $this->assertNotLocked('min()');
+        $this->assertAggregatable('min()');
 
-        if (!IdentifierValidator::isValidIdentifier($column)) {
-            throw InvalidColumnException::invalidColumn($column);
-        }
+        IdentifierValidator::assertValidIdentifier($column);
 
-        return $this->runAggregate('MIN(' . $this->quoteIdentifier($column) . ') as aggregate');
+        return $this->numericOrText(
+            $this->runAggregate('MIN(' . $this->quoteIdentifier($column) . ') as aggregate'),
+        );
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|LockException
      */
     public function max(
         string $column,
-    ): int|float|null {
+    ): int|float|string|null {
         $this->assertNotLocked('max()');
+        $this->assertAggregatable('max()');
 
-        if (!IdentifierValidator::isValidIdentifier($column)) {
-            throw InvalidColumnException::invalidColumn($column);
-        }
+        IdentifierValidator::assertValidIdentifier($column);
 
-        return $this->runAggregate('MAX(' . $this->quoteIdentifier($column) . ') as aggregate');
+        return $this->numericOrText(
+            $this->runAggregate('MAX(' . $this->quoteIdentifier($column) . ') as aggregate'),
+        );
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|LockException
      */
     public function sum(
         string $column,
     ): int|float|null {
         $this->assertNotLocked('sum()');
+        $this->assertAggregatable('sum()');
 
-        if (!IdentifierValidator::isValidIdentifier($column)) {
-            throw InvalidColumnException::invalidColumn($column);
-        }
+        IdentifierValidator::assertValidIdentifier($column);
 
-        return $this->runAggregate('SUM(' . $this->quoteIdentifier($column) . ') as aggregate');
+        return $this->numeric(
+            $this->runAggregate('SUM(' . $this->quoteIdentifier($column) . ') as aggregate'),
+        );
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|LockException
      */
     public function avg(
         string $column,
     ): int|float|null {
         $this->assertNotLocked('avg()');
+        $this->assertAggregatable('avg()');
 
-        if (!IdentifierValidator::isValidIdentifier($column)) {
-            throw InvalidColumnException::invalidColumn($column);
-        }
+        IdentifierValidator::assertValidIdentifier($column);
 
-        return $this->runAggregate('AVG(' . $this->quoteIdentifier($column) . ') as aggregate');
+        return $this->numeric(
+            $this->runAggregate('AVG(' . $this->quoteIdentifier($column) . ') as aggregate'),
+        );
     }
 
     public function raw(
@@ -968,13 +980,13 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * Execute an aggregate query and return the raw value or null.
+     * Execute an aggregate query and return the value as the database sent it, or null.
      *
-     * Reuses buildWhereClause() so any WHERE conditions are respected.
+     * Includes the joins and the WHERE conditions of the query.
      */
     private function runAggregate(
         string $aggregateExpr,
-    ): int|float|null {
+    ): int|float|string|null {
         $this->bindings = [];
 
         $sql = sprintf(
@@ -983,16 +995,38 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
             $this->compileTableReference(),
         );
 
+        $sql .= $this->buildJoinClause();
         $sql .= $this->buildWhereClause();
 
         $result = $this->connection->query($sql, $this->bindings);
-        $value = $result[0]['aggregate'] ?? null;
 
+        return $result[0]['aggregate'] ?? null;
+    }
+
+    /**
+     * Convert an aggregate value by numeric addition. A non-numeric string throws, never becomes 0.
+     */
+    private function numeric(
+        int|float|string|null $value,
+    ): int|float|null {
         if ($value === null) {
             return null;
         }
 
-        return is_int($value + 0) ? (int) $value : (float) $value;
+        return $value + 0;
+    }
+
+    /**
+     * Convert a numeric aggregate value to an int or float and return any other value unchanged.
+     */
+    private function numericOrText(
+        int|float|string|null $value,
+    ): int|float|string|null {
+        if (is_numeric($value)) {
+            return $value + 0;
+        }
+
+        return $value;
     }
 
     /**
@@ -1482,6 +1516,27 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     ): void {
         if ($this->lockMode !== null) {
             throw LockException::unsupportedOperation($operation);
+        }
+    }
+
+    /**
+     * @throws InvalidAggregateException
+     */
+    private function assertAggregatable(
+        string $aggregate,
+    ): void {
+        $clause = match (true) {
+            $this->distinct => 'distinct()',
+            $this->groups !== [] => 'groupBy()',
+            $this->havingClause !== null => 'having()',
+            $this->limitValue !== null => 'limit()',
+            $this->offsetValue !== null => 'offset()',
+            $this->unions !== [] => $this->unions[0]['type'] === 'UNION' ? 'union()' : 'unionAll()',
+            default => null,
+        };
+
+        if ($clause !== null) {
+            throw InvalidAggregateException::cannotCombine($aggregate, $clause);
         }
     }
 }

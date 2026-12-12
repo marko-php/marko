@@ -405,31 +405,40 @@ describe('QueryBuilderInterface', function (): void {
         expect($returnType?->getName())->toBe('static');
     });
 
-    it('defines min(), max(), sum(), avg() aggregate methods returning int|float|null', function (): void {
-        $reflection = new ReflectionClass(QueryBuilderInterface::class);
+    it(
+        'defines min() and max() returning int|float|string|null and sum() and avg() returning int|float|null',
+        function (): void {
+            $reflection = new ReflectionClass(QueryBuilderInterface::class);
+            $expected = [
+                'min' => ['float', 'int', 'null', 'string'],
+                'max' => ['float', 'int', 'null', 'string'],
+                'sum' => ['float', 'int', 'null'],
+                'avg' => ['float', 'int', 'null'],
+            ];
 
-        foreach (['min', 'max', 'sum', 'avg'] as $method) {
-            expect($reflection->hasMethod($method))->toBeTrue();
+            foreach ($expected as $method => $expectedTypeNames) {
+                expect($reflection->hasMethod($method))->toBeTrue();
 
-            $m = $reflection->getMethod($method);
-            $params = $m->getParameters();
+                $m = $reflection->getMethod($method);
+                $params = $m->getParameters();
+                $returnType = $m->getReturnType();
 
-            expect($params)->toHaveCount(1)
-                ->and($params[0]->getName())->toBe('column')
-                ->and($params[0]->getType()?->getName())->toBe('string');
+                expect($params)->toHaveCount(1)
+                    ->and($params[0]->getName())->toBe('column')
+                    ->and($params[0]->getType()?->getName())->toBe('string')
+                    ->and($returnType)->toBeInstanceOf(ReflectionUnionType::class);
 
-            $returnType = $m->getReturnType();
-            expect($returnType)->toBeInstanceOf(ReflectionUnionType::class);
+                $typeNames = array_map(
+                    fn (ReflectionNamedType $t) => $t->getName(),
+                    $returnType->getTypes(),
+                );
+                sort($typeNames);
 
-            $typeNames = array_map(
-                fn (ReflectionNamedType $t) => $t->getName(),
-                $returnType->getTypes(),
-            );
-            expect($typeNames)->toContain('int')
-                ->and($typeNames)->toContain('float')
-                ->and($returnType->allowsNull())->toBeTrue();
-        }
-    });
+                expect($typeNames)->toBe($expectedTypeNames)
+                    ->and($returnType->allowsNull())->toBeTrue();
+            }
+        },
+    );
 
     it('declares lockForUpdate, sharedLock, skipLocked and noWait returning static', function (string $name): void {
         $method = new ReflectionMethod(QueryBuilderInterface::class, $name);
