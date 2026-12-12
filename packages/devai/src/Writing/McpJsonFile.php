@@ -10,6 +10,9 @@ use stdClass;
 
 class McpJsonFile
 {
+    /** @var list<string> */
+    private static array $notices = [];
+
     /**
      * Add the registration to an mcp.json, keeping everything else in it.
      *
@@ -22,6 +25,13 @@ class McpJsonFile
         string $serversKey,
         McpRegistration $registration,
     ): void {
+        if (JsonConfigFile::invalidJsonHasKey($projectRoot, $relativePath, $registration->serverName)) {
+            self::$notices[] = "$relativePath is not valid JSON and already has $registration->serverName,"
+                . ' so devai left it as it is and did not check the entry.';
+
+            return;
+        }
+
         $entry = self::entry($registration);
         $suggestion = UnreadableConfigException::mcpJsonSuggestion($serversKey, $registration->serverName, $entry);
         $config = json_decode(JsonConfigFile::read($projectRoot, $relativePath, $suggestion));
@@ -47,6 +57,17 @@ class McpJsonFile
         $servers->{$registration->serverName} = $entry;
 
         file_put_contents($path, json_encode($config, JSON_PRETTY_PRINT));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function takeNotices(): array
+    {
+        $notices = self::$notices;
+        self::$notices = [];
+
+        return $notices;
     }
 
     /**

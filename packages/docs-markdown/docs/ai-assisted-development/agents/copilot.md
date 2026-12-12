@@ -41,7 +41,7 @@ The `.github/copilot-instructions.md` file is read by Copilot Chat for every wor
 
 The `.vscode/mcp.json` file registers `marko mcp:serve` as an MCP server using the `servers` key (not `mcpServers`). Each entry includes a `type` field for the transport. Copilot Chat's agent mode can call tools like `find_event_observers` and `validate_module` when answering questions about your project.
 
-If `.vscode/mcp.json` has comments or trailing commas, or is not a JSON object, devai leaves it as it is. The command prints the error and exits with code 1. The guidelines and skills are still written, and the other agents are still installed. Fix the file and run `marko devai:update`, or add the entry by hand. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
+If `.vscode/mcp.json` has comments or trailing commas but already has the `marko-mcp` entry, devai leaves it as it is, prints a notice that it did not check the entry, and does not fail. Without the entry, or if the file is not a JSON object, devai leaves it as it is, prints the error and exits with code 1. The guidelines and skills are still written, and the other agents are still installed. Fix the file and run `marko devai:update`, or add the entry by hand. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
 
 ### AGENTS.md
 

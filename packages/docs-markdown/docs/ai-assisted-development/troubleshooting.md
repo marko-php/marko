@@ -53,6 +53,8 @@ The error names one of these files:
 
 devai reads the file as plain JSON. It cannot read a file with comments, trailing commas, or a top-level value that is not a JSON object. It does not guess and it does not replace the file. The file stays as it is, so nothing in it is lost.
 
+The exception is `.cursor/mcp.json` or `.vscode/mcp.json` that is not valid JSON but already has the `marko-mcp` entry outside a comment. devai accepts it: the file stays as it is, a notice says devai did not check the entry, and the command does not fail because of it. Without the entry, it fails as described here. A file that is valid JSON but not an object, a file that may not be read, and `.claude/settings.json` always fail.
+
 The other agents are still installed. The failed agent is only partly installed:
 
 | Agent | Still written | Not done until the file is fixed |
@@ -83,7 +85,7 @@ For Cursor and Copilot you can add the entry by hand instead. Use `mcpServers` i
 }
 ```
 
-With the entry in place, the MCP server works and you can keep your comments. But `devai:update` still cannot read the file, so it keeps reporting it and exits with code 1. For a clean run, make the file valid JSON.
+With the entry in place, the MCP server works and you can keep your comments. `devai:install` and `devai:update` leave the file as it is and print a notice that they did not check the entry. They do not fail because of it. Because devai does not check the entry, a project that was moved or copied needs its `command` path updated by hand.
 
 Claude Code has no entry to add by hand. Fix `.claude/settings.json` and run `marko devai:update`.
 
@@ -145,7 +147,7 @@ marko mcp:serve
 
 If it prints `Refusing to start the MCP server in the 'production' environment`, set `APP_ENV=local` in the project's `.env`. An unset `APP_ENV` counts as production.
 
-2. Check the agent's MCP configuration file references the correct command. `devai:install` registers the absolute path of the project's own binary, so a project that was moved or copied points at the old location. Run `marko devai:update` to rewrite it.
+2. Check the agent's MCP configuration file references the correct command. `devai:install` registers the absolute path of the project's own binary, so a project that was moved or copied points at the old location. Run `marko devai:update` to rewrite it. If the file has comments and you added the entry by hand, devai does not rewrite it: update the `command` path yourself.
 
 3. If you registered the server by hand as plain `marko`, ensure the `marko` binary is on the `PATH` the agent uses. Some agents launch their MCP servers in a restricted environment. If `marko` is not on the agent's `PATH`, point the registration at the absolute path of the binary:
 
