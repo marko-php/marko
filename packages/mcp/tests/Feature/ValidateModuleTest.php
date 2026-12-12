@@ -43,9 +43,10 @@ function validateModuleTestRemove(
 /**
  * Write modules with plugins under a new temporary project and return the project path.
  *
- * @param array<string, array{name: string, namespace: string, plugins: list<array{class: string, type: string, sortOrder?: int, attribute?: string, constant?: int}>}> $modules
+ * @param array<string, array{name: string, namespace: string, plugins: list<array{class: string, type: string, sortOrder?: int, attribute?: string, constant?: int, target?: string}>}> $modules
  *        Keyed by the folder under the project (app/web); each plugin hooks SessionConfig::driver().
- *        "attribute" replaces the generated attribute line, "constant" adds a SORT_ORDER constant to the class
+ *        "attribute" replaces the generated attribute line, "constant" adds a SORT_ORDER constant to the class,
+ *        "target" is the PHP source of the plugin target (default SessionConfig::class)
  */
 function validateModuleTestProject(
     array $modules,
@@ -69,6 +70,7 @@ function validateModuleTestProject(
                 $plugin['type'],
             ) . '(sortOrder: ' . $plugin['sortOrder'] . ')]';
             $constant = isset($plugin['constant']) ? "public const int SORT_ORDER = {$plugin['constant']};\n" : '';
+            $target = $plugin['target'] ?? 'SessionConfig::class';
             file_put_contents(
                 $base . '/' . $folder . '/src/Plugin/' . $plugin['class'] . '.php',
                 <<<PHP
@@ -83,7 +85,7 @@ function validateModuleTestProject(
                     use Marko\\Core\\Attributes\\Plugin;
                     use Marko\\Session\\Config\\SessionConfig;
 
-                    #[Plugin(target: SessionConfig::class)]
+                    #[Plugin(target: $target)]
                     class {$plugin['class']}
                     {
                         $constant
@@ -323,6 +325,48 @@ it('reports two plugins with the same negative sort order', function (): void {
     $text = validateModuleTestTool($base)->handler->handle(['module' => 'app/web'])['content'][0]['text'];
 
     expect($text)->toContain('conflicting sort order (-10) for before hook')
+        ->and(substr_count($text, '[error]'))->toBe(1);
+});
+
+it('does not report two plugins whose targets cannot be read', function (string $one, string $two): void {
+    $base = validateModuleTestProject([
+        'app/web' => [
+            'name' => 'app/web',
+            'namespace' => 'App\\Web\\',
+            'plugins' => [
+                ['class' => 'OnePlugin', 'type' => 'before', 'sortOrder' => 10, 'target' => $one],
+                ['class' => 'TwoPlugin', 'type' => 'before', 'sortOrder' => 10, 'target' => $two],
+            ],
+        ],
+    ]);
+
+    $text = validateModuleTestTool($base)->handler->handle(['module' => 'app/web'])['content'][0]['text'];
+
+    expect($text)->toBe('Module app/web: no issues found.');
+})->with([
+    'concatenation' => ["'One' . 'Service'", "'Two' . 'Service'"],
+    'bare constant' => ['ONE_TARGET', 'TWO_TARGET'],
+    'self constant' => ['self::TARGET', 'self::TARGET'],
+    'class constants' => ['Targets::ONE', 'Targets::TWO'],
+]);
+
+it('still reports two plugins with the same target written as a string', function (): void {
+    $base = validateModuleTestProject([
+        'app/web' => [
+            'name' => 'app/web',
+            'namespace' => 'App\\Web\\',
+            'plugins' => [
+                ['class' => 'OnePlugin', 'type' => 'before', 'sortOrder' => 10, 'target' => "'App\\\\Service'"],
+                ['class' => 'TwoPlugin', 'type' => 'before', 'sortOrder' => 10, 'target' => "'App\\\\Service'"],
+            ],
+        ],
+    ]);
+
+    $text = validateModuleTestTool($base)->handler->handle(['module' => 'app/web'])['content'][0]['text'];
+
+    expect($text)->toContain(
+        "- [error] Plugins have conflicting sort order (10) for before hook on 'App\\Service::driver()': App\\Web\\Plugin\\OnePlugin and App\\Web\\Plugin\\TwoPlugin ($base/app/web:0)\n",
+    )
         ->and(substr_count($text, '[error]'))->toBe(1);
 });
 

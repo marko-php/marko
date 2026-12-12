@@ -116,7 +116,13 @@ class FileTranslationLoader implements TranslationLoaderInterface
         foreach (array_intersect_key($second, $first) as $key => $value) {
             if (
                 array_key_exists($key, $settled)
-                && !is_array($settled[$key])
+                && (
+                    !is_array($settled[$key])
+                    || (
+                        !is_array($value)
+                        && !is_array($first[$key])
+                    )
+                )
             ) {
                 continue;
             }

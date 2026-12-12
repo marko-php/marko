@@ -173,7 +173,7 @@ To handle validation failures differently, register your own responder with a hi
 | Variable | Type | Latte | Twig |
 |----------|------|-------|------|
 | `$errors` | `ValidationErrors` | `{$errors->first('email')}` | `{{ errors.first('email') }}` |
-| `$old` | `OldInput` | `{$old['email']}`, `{$old['address.city']}` | `{{ old.email }}`, `{{ old.address.city }}` |
+| `$old` | `OldInput` | `{$old['email']}`, `{$old['address.city']}` | `{{ old.email }}`, `{{ old['address.city'] }}` |
 
 Old values are escaped like any other output. `$old` is read-only array access; a missing field reads as `null`. Data passed to `render()` under the key `errors` or `old` wins over the shared value. `ValidationErrors` has `has()`, `first()`, `get()`, `all()`, `keys()`, `isEmpty()` and `count()` --- see [marko/validation](/docs/packages/validation/#validationerrors).
 

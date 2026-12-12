@@ -29,7 +29,7 @@ function makeTranslationEntry(
     string $group = 'messages',
     string $locale = 'en',
     ?string $namespace = null,
-    string $file = '/resources/translations/en/messages.php',
+    string $file = '/lang/en/messages.php',
     int $line = 5,
     string $module = 'TestModule',
 ): TranslationEntry {
@@ -46,10 +46,16 @@ function makeTranslationEntry(
 function makeStandardIndex(): IndexCache
 {
     return makeTranslationIndex([
-        makeTranslationEntry('welcome', 'messages', 'en'),
-        makeTranslationEntry('title', 'messages.posts', 'en', null, '/resources/translations/en/messages.php', 10),
-        makeTranslationEntry('welcome', 'messages', 'es', null, '/resources/translations/es/messages.php', 5),
-        makeTranslationEntry('title', 'login', 'en', 'auth', '/modules/auth/resources/translations/en/login.php', 3),
+        makeTranslationEntry('messages.welcome'),
+        makeTranslationEntry('messages.posts.title', line: 10),
+        makeTranslationEntry('messages.welcome', locale: 'es', file: '/lang/es/messages.php'),
+        makeTranslationEntry(
+            'login.title',
+            group: 'login',
+            namespace: 'auth',
+            file: '/modules/auth/lang/en/login.php',
+            line: 3,
+        ),
     ]);
 }
 
@@ -84,7 +90,7 @@ it('resolves goto-definition to the translation file and line', function () {
     $result = $feature->gotoDefinition('messages.welcome');
 
     expect($result)->not->toBeNull()
-        ->and($result['uri'])->toBe('file:///resources/translations/en/messages.php')
+        ->and($result['uri'])->toBe('file:///lang/en/messages.php')
         ->and($result['range']['start']['line'])->toBe(4)
         ->and($result['range']['end']['line'])->toBe(4);
 });

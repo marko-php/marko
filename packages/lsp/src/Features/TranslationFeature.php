@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
+use Marko\CodeIndexer\ValueObject\ModuleInfo;
 
 readonly class TranslationFeature
 {
@@ -47,6 +49,7 @@ readonly class TranslationFeature
      * Returns LSP completion items filtered to the default locale to avoid duplicates.
      *
      * @return list<array{label: string, kind: int, detail: string, documentation: string, insertText: string}>
+     * @throws IndexCacheException
      */
     public function complete(
         string $partial,
@@ -58,9 +61,7 @@ readonly class TranslationFeature
                 continue;
             }
 
-            $fullKey = $entry->namespace !== null
-                ? $entry->namespace . '::' . $entry->group . '.' . $entry->key
-                : $entry->group . '.' . $entry->key;
+            $fullKey = $entry->reference();
 
             if (
                 $partial !== ''
@@ -83,32 +84,45 @@ readonly class TranslationFeature
 
     /**
      * @return ?array{uri: string, range: array}
+     * @throws IndexCacheException
      */
     public function gotoDefinition(
         string $key,
     ): ?array {
-        foreach ($this->index->getTranslationKeys() as $entry) {
-            $fullKey = $entry->namespace !== null
-                ? $entry->namespace . '::' . $entry->group . '.' . $entry->key
-                : $entry->group . '.' . $entry->key;
+        $match = null;
 
-            if ($fullKey === $key) {
-                return [
-                    'uri' => 'file://' . $entry->file,
-                    'range' => [
-                        'start' => ['line' => max(0, $entry->line - 1), 'character' => 0],
-                        'end' => ['line' => max(0, $entry->line - 1), 'character' => 0],
-                    ],
-                ];
+        foreach ($this->index->getTranslationKeys() as $entry) {
+            if ($entry->reference() !== $key) {
+                continue;
             }
+
+            if ($entry->locale === $this->defaultLocale) {
+                $match = $entry;
+
+                break;
+            }
+
+            $match ??= $entry;
         }
 
-        return null;
+        if ($match === null) {
+            return null;
+        }
+
+        return [
+            'uri' => 'file://' . $match->file,
+            'range' => [
+                'start' => ['line' => max(0, $match->line - 1), 'character' => 0],
+                'end' => ['line' => max(0, $match->line - 1), 'character' => 0],
+            ],
+        ];
     }
 
     /**
      * Markdown hover content for a translation key, or null if unknown.
      * Lists every locale that defines the key.
+     *
+     * @throws IndexCacheException
      */
     public function hover(
         string $key,
@@ -116,11 +130,7 @@ readonly class TranslationFeature
         $matches = [];
 
         foreach ($this->index->getTranslationKeys() as $entry) {
-            $fullKey = $entry->namespace !== null
-                ? $entry->namespace . '::' . $entry->group . '.' . $entry->key
-                : $entry->group . '.' . $entry->key;
-
-            if ($fullKey === $key) {
+            if ($entry->reference() === $key) {
                 $matches[$entry->locale] = "$entry->file:$entry->line";
             }
         }
@@ -142,6 +152,7 @@ readonly class TranslationFeature
      * Returns diagnostics for translation keys missing from the default locale.
      *
      * @return list<array{range: array, severity: int, message: string, code: string}>
+     * @throws IndexCacheException
      */
     public function diagnostics(
         string $documentText,
@@ -153,20 +164,30 @@ readonly class TranslationFeature
                 continue;
             }
 
-            $fullKey = $entry->namespace !== null
-                ? $entry->namespace . '::' . $entry->group . '.' . $entry->key
-                : $entry->group . '.' . $entry->key;
-
-            $known[] = $fullKey;
+            $known[] = $entry->reference();
         }
 
         $diagnostics = [];
+        $moduleNames = null;
 
         foreach ($this->calls->find($documentText, self::TRANSLATOR_ONLY_METHODS, self::TRANSLATOR_TYPES) as $call) {
             $key = $call['key'];
 
             if (in_array($key, $known, true)) {
                 continue;
+            }
+
+            $namespace = $this->namespaceOf($key);
+
+            if ($namespace !== null) {
+                $moduleNames ??= array_map(
+                    fn (ModuleInfo $module): string => $module->shortName(),
+                    $this->index->getModules(),
+                );
+
+                if (!in_array($namespace, $moduleNames, true)) {
+                    continue;
+                }
             }
 
             $diagnostics[] = [
@@ -183,8 +204,17 @@ readonly class TranslationFeature
         return $diagnostics;
     }
 
+    private function namespaceOf(
+        string $key,
+    ): ?string {
+        $position = strpos($key, '::');
+
+        return $position === false ? null : substr($key, 0, $position);
+    }
+
     /**
      * @return list<string>
+     * @throws IndexCacheException
      */
     public function suggestSimilar(
         string $key,
@@ -197,9 +227,7 @@ readonly class TranslationFeature
                 continue;
             }
 
-            $candidates[] = $entry->namespace !== null
-                ? $entry->namespace . '::' . $entry->group . '.' . $entry->key
-                : $entry->group . '.' . $entry->key;
+            $candidates[] = $entry->reference();
         }
 
         $scored = array_map(fn (string $c) => ['key' => $c, 'distance' => levenshtein($key, $c)], $candidates);

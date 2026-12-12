@@ -128,6 +128,62 @@ describe('Module translations', function (): void {
         expect($loader->load('en', 'posts'))->toBe(['title' => 'Project title']);
     });
 
+    it(
+        'lets a higher source settle two different strings with an array',
+        function (array $blog, array $shop, array $project): void {
+            moduleTranslationsWrite("$this->base/vendor/acme/blog", ['en/posts' => $blog]);
+            moduleTranslationsWrite("$this->base/vendor/acme/shop", ['en/posts' => $shop]);
+            moduleTranslationsWrite($this->base, ['en/posts' => $project]);
+
+            $loader = new FileTranslationLoader(
+                basePath: $this->base,
+                modulePaths: [
+                    'acme/blog' => "$this->base/vendor/acme/blog",
+                    'acme/shop' => "$this->base/vendor/acme/shop",
+                ],
+                moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+            );
+
+            expect($loader->load('en', 'posts'))->toBe($project);
+        },
+    )->with([
+        'a top-level key' => [
+            ['title' => 'Blog'],
+            ['title' => 'Shop'],
+            ['title' => ['short' => 'Project']],
+        ],
+        'a nested key' => [
+            ['card' => ['title' => 'Blog']],
+            ['card' => ['title' => 'Shop']],
+            ['card' => ['title' => ['short' => 'Project']]],
+        ],
+        'an empty array' => [
+            ['title' => 'Blog'],
+            ['title' => 'Shop'],
+            ['title' => []],
+        ],
+    ]);
+
+    it(
+        'still throws when one module sets a string, the other an array, and a higher source an array',
+        function (): void {
+            moduleTranslationsWrite("$this->base/vendor/acme/blog", ['en/posts' => ['title' => 'Blog']]);
+            moduleTranslationsWrite("$this->base/vendor/acme/shop", ['en/posts' => ['title' => ['short' => 'Shop']]]);
+            moduleTranslationsWrite($this->base, ['en/posts' => ['title' => ['short' => 'Project']]]);
+
+            $loader = new FileTranslationLoader(
+                basePath: $this->base,
+                modulePaths: [
+                    'acme/blog' => "$this->base/vendor/acme/blog",
+                    'acme/shop' => "$this->base/vendor/acme/shop",
+                ],
+                moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+            );
+
+            expect(fn () => $loader->load('en', 'posts'))->toThrow(TranslationException::class);
+        },
+    );
+
     it('prefers a registered namespace over a module with the same short name', function (): void {
         moduleTranslationsWrite("$this->base/vendor/acme/blog", ['en/posts' => ['title' => 'Module title']]);
         moduleTranslationsWrite("$this->base/elsewhere", ['en/posts' => ['title' => 'Registered title']]);
@@ -198,6 +254,24 @@ describe('Module translations', function (): void {
             ->toContain("short name 'blog'")
             ->toContain('rename')
             ->not->toContain('lang/ folder');
+    });
+
+    it('lets an app module settle two different strings with an array for a namespaced key', function (): void {
+        moduleTranslationsWrite("$this->base/vendor/acme/blog", ['en/errors' => ['404' => 'Not found']]);
+        moduleTranslationsWrite("$this->base/vendor/other/blog", ['en/errors' => ['404' => 'Missing']]);
+        moduleTranslationsWrite("$this->base/app/blog", ['en/errors' => ['404' => ['title' => 'Gone']]]);
+
+        $loader = new FileTranslationLoader(
+            basePath: $this->base,
+            modulePaths: [
+                'acme/blog' => "$this->base/vendor/acme/blog",
+                'other/blog' => "$this->base/vendor/other/blog",
+                'app/blog' => "$this->base/app/blog",
+            ],
+            moduleTiers: ['acme/blog' => 0, 'other/blog' => 0, 'app/blog' => 2],
+        );
+
+        expect($loader->load('en', 'errors', 'blog'))->toBe(['404' => ['title' => 'Gone']]);
     });
 
     it('throws for a namespace that is neither registered nor a module name', function (): void {
