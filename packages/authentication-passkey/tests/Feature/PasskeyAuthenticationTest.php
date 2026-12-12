@@ -18,6 +18,7 @@ use Marko\AuthenticationPasskey\Tests\Fixtures\ConcurrentUsePasskeyCredentialRep
 use Marko\AuthenticationPasskey\Tests\Fixtures\PasskeyHarness;
 use Marko\AuthenticationPasskey\Tests\Fixtures\ReplicaPasskeyConnection;
 use Marko\AuthenticationPasskey\Tests\Fixtures\SoftwareAuthenticator;
+use Marko\Core\Time\Durations;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Testing\Fake\FakeGuard;
@@ -270,7 +271,9 @@ it('throttles failed assertions per client and resets the count on success', fun
         $this->fail('Expected a lockout');
     } catch (TooManyPasskeyAttemptsException $exception) {
         expect($exception->getStatusCode())->toBe(429)
-            ->and($exception->getHeaders()['Retry-After'])->toBe((string) $exception->getRetryAfter());
+            ->and($exception->getHeaders()['Retry-After'])->toBe(
+                (string) Durations::toSeconds($exception->getRetryAfter()),
+            );
     }
 });
 

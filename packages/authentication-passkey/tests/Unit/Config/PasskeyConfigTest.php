@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Marko\AuthenticationPasskey\Config\PasskeyConfig;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\AuthenticationPasskey\Tests\Fixtures\PasskeyHarness;
+use Marko\Core\Time\Durations;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function passkeyConfig(
     array $overrides = [],
@@ -25,9 +27,9 @@ it('reads a valid configuration', function (): void {
             ['https://example.com', 'https://app.example.com', 'https://example.com:8443'],
         )
         ->and($config->guard())->toBe('session')
-        ->and($config->timeoutSeconds())->toBe(300)
+        ->and($config->timeout())->toEqual(Duration::fromSeconds(300))
         ->and($config->throttleMaxAttempts())->toBe(5)
-        ->and($config->throttleDecaySeconds())->toBe(60);
+        ->and($config->throttleDecay())->toEqual(Duration::fromSeconds(60));
 });
 
 it('accepts plain http for localhost only', function (): void {
@@ -56,9 +58,9 @@ it('throws on misconfiguration', function (array $overrides, string $method, str
     'origin with query' => [['authentication-passkey.allowed_origins' => ['https://example.com?x=1']], 'allowedOrigins', 'scheme://host[:port]'],
     'origin not a string' => [['authentication-passkey.allowed_origins' => [42]], 'allowedOrigins', 'scheme://host[:port]'],
     'missing guard' => [['authentication-passkey.guard' => ''], 'guard', 'must name a guard'],
-    'zero timeout' => [['authentication-passkey.timeout_seconds' => 0], 'timeoutSeconds', 'must be a positive integer'],
+    'zero timeout' => [['authentication-passkey.timeout_seconds' => 0], 'timeout', 'must be a positive integer'],
     'string max attempts' => [['authentication-passkey.throttle.max_attempts' => '5'], 'throttleMaxAttempts', 'must be a positive integer'],
-    'missing decay' => [['authentication-passkey.throttle.decay_seconds' => null], 'throttleDecaySeconds', 'must be a positive integer'],
+    'missing decay' => [['authentication-passkey.throttle.decay_seconds' => null], 'throttleDecay', 'must be a positive integer'],
 ]);
 
 it('ships a config file whose required values come from the environment', function (): void {
@@ -114,3 +116,16 @@ it('rejects an origin whose host is not valid in a URL', function (string $origi
     'pipe' => 'https://evil.com|.example.com',
     'non-ascii letter' => 'https://ä.example.com',
 ]);
+
+it('returns the ceremony timeout and the throttle decay from config as Durations', function (): void {
+    $shipped = require dirname(__DIR__, 3) . '/config/authentication-passkey.php';
+    $config = new PasskeyConfig(new FakeConfigRepository([
+        ...PasskeyHarness::PASSKEY_CONFIG,
+        'authentication-passkey.timeout_seconds' => $shipped['timeout_seconds'],
+        'authentication-passkey.throttle.decay_seconds' => $shipped['throttle']['decay_seconds'],
+    ]));
+
+    expect(Durations::toSeconds($config->timeout()))->toBe(300)
+        ->and(Durations::toMilliseconds($config->timeout()))->toBe(300000)
+        ->and(Durations::toSeconds($config->throttleDecay()))->toBe(60);
+});

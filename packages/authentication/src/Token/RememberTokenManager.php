@@ -4,25 +4,29 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Token;
 
-use DateMalformedStringException;
 use DateTimeImmutable;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use Time\Duration;
 
 class RememberTokenManager
 {
-    private int $lifetimeMinutes;
+    private const int DEFAULT_LIFETIME_MINUTES = 43200; // 30 days
+
+    private Duration $lifetime;
 
     public function __construct(
         private readonly ClockInterface $clock,
-        ?int $lifetimeMinutes = null,
+        ?Duration $lifetime = null,
     ) {
-        $this->lifetimeMinutes = $lifetimeMinutes ?? 43200; // 30 days default
+        $this->lifetime = $lifetime ?? Duration::fromMinutes(self::DEFAULT_LIFETIME_MINUTES);
     }
 
-    public function lifetimeMinutes(): int
+    public function lifetime(): Duration
     {
-        return $this->lifetimeMinutes;
+        return $this->lifetime;
     }
 
     /**
@@ -59,11 +63,11 @@ class RememberTokenManager
     /**
      * When a token issued now stops being accepted.
      *
-     * @throws DateMalformedStringException
+     * @throws InvalidDurationException
      */
     public function expiresAt(): DateTimeImmutable
     {
-        return $this->clock->now()->modify("+$this->lifetimeMinutes minutes");
+        return Durations::after($this->clock->now(), $this->lifetime);
     }
 
     /**
@@ -76,23 +80,23 @@ class RememberTokenManager
     }
 
     /**
-     * Whole minutes until the given expiry, at least one, for the cookie lifetime.
+     * Time until the given expiry, rounded up to whole minutes and at least one, for the cookie lifetime.
      */
-    public function minutesUntil(
+    public function timeUntil(
         DateTimeImmutable $expiresAt,
-    ): int {
+    ): Duration {
         $seconds = $expiresAt->getTimestamp() - $this->clock->now()->getTimestamp();
 
-        return max(1, (int) ceil($seconds / 60));
+        return Duration::fromMinutes(max(1, (int) ceil($seconds / 60)));
     }
 
     /**
-     * @throws DateMalformedStringException
+     * @throws InvalidDurationException
      */
     public function isExpired(
         DateTimeImmutable $createdAt,
     ): bool {
-        $expiresAt = $createdAt->modify("+$this->lifetimeMinutes minutes");
+        $expiresAt = Durations::after($createdAt, $this->lifetime);
 
         return $expiresAt < $this->clock->now();
     }
@@ -100,7 +104,7 @@ class RememberTokenManager
     /**
      * @param array<int, array{hash: string, created_at: DateTimeImmutable}> $tokens
      * @return array<int, array{hash: string, created_at: DateTimeImmutable}>
-     * @throws DateMalformedStringException
+     * @throws InvalidDurationException
      */
     public function filterExpired(
         array $tokens,

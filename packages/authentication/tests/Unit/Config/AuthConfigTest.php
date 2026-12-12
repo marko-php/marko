@@ -4,19 +4,57 @@ declare(strict_types=1);
 
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Exceptions\AuthException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
+
+/**
+ * An AuthConfig holding the values the package config file ships for the given keys.
+ *
+ * @param string ...$keys dot-notation keys below "authentication"
+ */
+function shippedAuthConfig(
+    string ...$keys,
+): AuthConfig {
+    $defaults = require dirname(__DIR__, 3) . '/config/authentication.php';
+    $config = [];
+
+    foreach ($keys as $key) {
+        $config["authentication.$key"] = array_reduce(
+            explode('.', $key),
+            fn (mixed $value, string $segment): mixed => $value[$segment],
+            $defaults,
+        );
+    }
+
+    return new AuthConfig(new FakeConfigRepository($config));
+}
 
 describe('password reset', function (): void {
-    it('loads the password reset provider, expiry and throttle', function (): void {
+    it('loads the password reset provider', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
             'authentication.password_reset.provider' => 'customers',
+        ]));
+
+        expect($config->passwordResetProvider())->toBe('customers');
+    });
+
+    it('returns the password reset expiry and throttle from config as Durations', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
             'authentication.password_reset.expire_seconds' => 900,
             'authentication.password_reset.throttle_seconds' => 30,
         ]));
 
-        expect($config->passwordResetProvider())->toBe('customers')
-            ->and($config->passwordResetExpireSeconds())->toBe(900)
-            ->and($config->passwordResetThrottleSeconds())->toBe(30);
+        expect($config->passwordResetExpire())->toEqual(Duration::fromSeconds(900))
+            ->and($config->passwordResetThrottle())->toEqual(Duration::fromSeconds(30));
+    });
+
+    it('ships a password reset expiry of 3600 seconds and throttle of 60 seconds', function (): void {
+        $config = shippedAuthConfig('password_reset.expire_seconds', 'password_reset.throttle_seconds');
+
+        expect(Durations::toSeconds($config->passwordResetExpire()))->toBe(3600)
+            ->and(Durations::toSeconds($config->passwordResetThrottle()))->toBe(60);
     });
 
     it('rejects a password reset expiry or throttle below one second', function (string $key, string $method): void {
@@ -27,8 +65,8 @@ describe('password reset', function (): void {
         expect(fn () => $config->$method())
             ->toThrow(AuthException::class, "authentication.password_reset.$key must be a positive integer, got 0");
     })->with([
-        ['expire_seconds', 'passwordResetExpireSeconds'],
-        ['throttle_seconds', 'passwordResetThrottleSeconds'],
+        ['expire_seconds', 'passwordResetExpire'],
+        ['throttle_seconds', 'passwordResetThrottle'],
     ]);
 
     it('ships password reset defaults in the package config file', function (): void {
@@ -43,18 +81,34 @@ describe('password reset', function (): void {
 });
 
 describe('password confirmation', function (): void {
-    it('loads the password confirmation timeout, route and throttle', function (): void {
+    it('loads the password confirmation route and maximum attempts', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
-            'authentication.password_confirmation.timeout_seconds' => 900,
             'authentication.password_confirmation.route' => '/user/confirm-password',
             'authentication.password_confirmation.throttle.max_attempts' => 3,
+        ]));
+
+        expect($config->passwordConfirmationRoute())->toBe('/user/confirm-password')
+            ->and($config->passwordConfirmationThrottleMaxAttempts())->toBe(3);
+    });
+
+    it('returns the password confirmation timeout and throttle decay from config as Durations', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
+            'authentication.password_confirmation.timeout_seconds' => 900,
             'authentication.password_confirmation.throttle.decay_seconds' => 120,
         ]));
 
-        expect($config->passwordConfirmationTimeoutSeconds())->toBe(900)
-            ->and($config->passwordConfirmationRoute())->toBe('/user/confirm-password')
-            ->and($config->passwordConfirmationThrottleMaxAttempts())->toBe(3)
-            ->and($config->passwordConfirmationThrottleDecaySeconds())->toBe(120);
+        expect($config->passwordConfirmationTimeout())->toEqual(Duration::fromSeconds(900))
+            ->and($config->passwordConfirmationThrottleDecay())->toEqual(Duration::fromSeconds(120));
+    });
+
+    it('ships a password confirmation timeout of 10800 seconds and throttle decay of 60 seconds', function (): void {
+        $config = shippedAuthConfig(
+            'password_confirmation.timeout_seconds',
+            'password_confirmation.throttle.decay_seconds',
+        );
+
+        expect(Durations::toSeconds($config->passwordConfirmationTimeout()))->toBe(10800)
+            ->and(Durations::toSeconds($config->passwordConfirmationThrottleDecay()))->toBe(60);
     });
 
     it('rejects a password confirmation number below one', function (string $key, string $method): void {
@@ -68,9 +122,9 @@ describe('password confirmation', function (): void {
                 "authentication.password_confirmation.$key must be a positive integer, got 0",
             );
     })->with([
-        ['timeout_seconds', 'passwordConfirmationTimeoutSeconds'],
+        ['timeout_seconds', 'passwordConfirmationTimeout'],
         ['throttle.max_attempts', 'passwordConfirmationThrottleMaxAttempts'],
-        ['throttle.decay_seconds', 'passwordConfirmationThrottleDecaySeconds'],
+        ['throttle.decay_seconds', 'passwordConfirmationThrottleDecay'],
     ]);
 
     it('ships password confirmation defaults in the package config file', function (): void {
@@ -88,18 +142,31 @@ describe('password confirmation', function (): void {
 });
 
 describe('email verification', function (): void {
-    it('loads the verification routes, expiry and throttle', function (): void {
+    it('loads the verification routes', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
             'authentication.verification.verify_route' => 'account.verify',
             'authentication.verification.notice_route' => '/account/verify',
+        ]));
+
+        expect($config->verificationVerifyRoute())->toBe('account.verify')
+            ->and($config->verificationNoticeRoute())->toBe('/account/verify');
+    });
+
+    it('returns the verification expiry and throttle from config as Durations', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
             'authentication.verification.expire_seconds' => 900,
             'authentication.verification.throttle_seconds' => 30,
         ]));
 
-        expect($config->verificationVerifyRoute())->toBe('account.verify')
-            ->and($config->verificationNoticeRoute())->toBe('/account/verify')
-            ->and($config->verificationExpireSeconds())->toBe(900)
-            ->and($config->verificationThrottleSeconds())->toBe(30);
+        expect($config->verificationExpire())->toEqual(Duration::fromSeconds(900))
+            ->and($config->verificationThrottle())->toEqual(Duration::fromSeconds(30));
+    });
+
+    it('ships a verification expiry of 3600 seconds and throttle of 60 seconds', function (): void {
+        $config = shippedAuthConfig('verification.expire_seconds', 'verification.throttle_seconds');
+
+        expect(Durations::toSeconds($config->verificationExpire()))->toBe(3600)
+            ->and(Durations::toSeconds($config->verificationThrottle()))->toBe(60);
     });
 
     it('rejects a verification expiry or throttle below one second', function (string $key, string $method): void {
@@ -110,8 +177,8 @@ describe('email verification', function (): void {
         expect(fn () => $config->$method())
             ->toThrow(AuthException::class, "authentication.verification.$key must be a positive integer, got 0");
     })->with([
-        ['expire_seconds', 'verificationExpireSeconds'],
-        ['throttle_seconds', 'verificationThrottleSeconds'],
+        ['expire_seconds', 'verificationExpire'],
+        ['throttle_seconds', 'verificationThrottle'],
     ]);
 
     it('ships email verification defaults in the package config file', function (): void {
@@ -242,13 +309,59 @@ it('config file contains all required keys with defaults', function () {
         ->and($config['password']['bcrypt'])->toHaveKey('cost');
 });
 
+describe('login throttle', function (): void {
+    it('returns the three throttle windows from config as Durations', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
+            'authentication.throttle.decay_seconds' => 90,
+            'authentication.throttle.lockout_seconds' => 45,
+            'authentication.throttle.max_lockout_seconds' => 7200,
+        ]));
+
+        expect($config->throttleDecay())->toEqual(Duration::fromSeconds(90))
+            ->and($config->throttleLockout())->toEqual(Duration::fromSeconds(45))
+            ->and($config->throttleMaxLockout())->toEqual(Duration::fromSeconds(7200));
+    });
+
+    it('ships throttle windows of 60, 60 and 3600 seconds in the package config file', function (): void {
+        $config = shippedAuthConfig(
+            'throttle.decay_seconds',
+            'throttle.lockout_seconds',
+            'throttle.max_lockout_seconds',
+        );
+
+        expect(Durations::toSeconds($config->throttleDecay()))->toBe(60)
+            ->and(Durations::toSeconds($config->throttleLockout()))->toBe(60)
+            ->and(Durations::toSeconds($config->throttleMaxLockout()))->toBe(3600);
+    });
+
+    it('rejects a negative throttle window naming the config key', function (string $key, string $method): void {
+        $config = new AuthConfig(new FakeConfigRepository([
+            "authentication.throttle.$key" => -5,
+        ]));
+
+        expect(fn () => $config->$method())
+            ->toThrow(InvalidDurationException::class, "authentication.throttle.$key");
+    })->with([
+        ['decay_seconds', 'throttleDecay'],
+        ['lockout_seconds', 'throttleLockout'],
+        ['max_lockout_seconds', 'throttleMaxLockout'],
+    ]);
+});
+
 describe('remember cookie', function (): void {
-    it('returns remember lifetime in minutes from config', function (): void {
+    it('returns authentication.remember.lifetime minutes as a Duration', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
             'authentication.remember.lifetime' => 1440,
         ]));
 
-        expect($config->rememberLifetime())->toBe(1440);
+        expect($config->rememberLifetime())->toEqual(Duration::fromMinutes(1440))
+            ->and(Durations::toSeconds($config->rememberLifetime()))->toBe(86400);
+    });
+
+    it('ships a remember lifetime of 30 days in the package config file', function (): void {
+        $config = shippedAuthConfig('remember.lifetime');
+
+        expect(Durations::toSeconds($config->rememberLifetime()))->toBe(2_592_000);
     });
 
     it('returns remember cookie prefix from config', function (): void {

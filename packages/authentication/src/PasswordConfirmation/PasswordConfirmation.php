@@ -46,17 +46,12 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
         $attempt = $this->rateLimiter->attempt(
             $throttleKey,
             $this->authConfig->passwordConfirmationThrottleMaxAttempts(),
-            Durations::ofSeconds(
-                $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
-                'authentication.password_confirmation.throttle.decay_seconds',
-            ),
+            $this->authConfig->passwordConfirmationThrottleDecay(),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyPasswordConfirmationAttemptsException::lockedOut(
-                $attempt->retryAfter() !== null
-                    ? Durations::toSeconds($attempt->retryAfter())
-                    : $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
+                $attempt->retryAfter() ?? $this->authConfig->passwordConfirmationThrottleDecay(),
             );
         }
 
@@ -75,6 +70,9 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
         $this->session->set(self::SESSION_KEY, $this->clock->now()->getTimestamp());
     }
 
+    /**
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
+     */
     public function isRecentlyConfirmed(): bool
     {
         $confirmedAt = $this->session->get(self::SESSION_KEY);
@@ -86,7 +84,7 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
         $age = $this->clock->now()->getTimestamp() - $confirmedAt;
 
         return $age >= 0
-            && $age < $this->authConfig->passwordConfirmationTimeoutSeconds();
+            && $age < Durations::toSeconds($this->authConfig->passwordConfirmationTimeout());
     }
 
     private function throttleKey(

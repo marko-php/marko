@@ -51,6 +51,37 @@ it('expires a challenge after timeout_seconds and removes it either way', functi
         ->and($harness->session->get('passkey.challenge.authentication'))->toBeNull();
 });
 
+it('accepts a challenge answered within the timeout Duration', function (): void {
+    $harness = new PasskeyHarness();
+    $store = $harness->challengeStore();
+    $challenge = $store->issue(PasskeyChallengeStore::AUTHENTICATION);
+    $harness->clock->travel('+300 seconds');
+
+    expect($store->consume(PasskeyChallengeStore::AUTHENTICATION))->toBe($challenge);
+});
+
+it('accepts a challenge whose issued_at was stored as a plain integer before the upgrade', function (): void {
+    $harness = new PasskeyHarness();
+    $challenge = random_bytes(32);
+    $harness->session->set('passkey.challenge.authentication', [
+        'challenge' => Base64Url::encode($challenge),
+        'issued_at' => $harness->clock->now()->getTimestamp() - 300,
+        'owner' => '',
+    ]);
+
+    expect($harness->challengeStore()->consume(PasskeyChallengeStore::AUTHENTICATION))->toBe($challenge);
+});
+
+it('rejects a challenge answered after the timeout Duration', function (): void {
+    $harness = new PasskeyHarness();
+    $store = $harness->challengeStore();
+    $store->issue(PasskeyChallengeStore::AUTHENTICATION);
+    $harness->clock->travel('+301 seconds');
+
+    expect(fn () => $store->consume(PasskeyChallengeStore::AUTHENTICATION))
+        ->toThrow(PasskeyVerificationException::class);
+});
+
 it('rejects malformed credential JSON with a MalformedResponse reason', function (array $credential): void {
     try {
         AssertionResponse::fromArray($credential);

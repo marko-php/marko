@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationTwoFactor;
 
-use DateMalformedStringException;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Exceptions\AuthException;
@@ -95,7 +94,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
      * devices on the guard (AuthManager::logoutOtherDevices()), since none of
      * them passed a two-factor challenge.
      *
-     * @throws AuthException|CacheException|ConfigNotFoundException|DateMalformedStringException|InvalidDurationException|InvalidKeyException|RandomException|TwoFactorException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|RandomException|TwoFactorException|UserPersisterException
      */
     public function confirm(
         TwoFactorAuthenticatableInterface $user,

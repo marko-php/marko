@@ -27,7 +27,6 @@ use Marko\AuthenticationPasskey\Guard\PasskeyGuard;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Psr\Clock\ClockInterface;
@@ -73,7 +72,7 @@ readonly class PasskeyAuthentication
      * form, or confirm() for the signed-in user) only their passkeys are allowed.
      *
      * @return array<string, mixed>
-     * @throws PasskeyConfigurationException|ConfigNotFoundException|RandomException
+     * @throws PasskeyConfigurationException|ConfigNotFoundException|RandomException|InvalidDurationException
      */
     public function requestOptions(
         ?AuthenticatableInterface $user = null,
@@ -157,17 +156,12 @@ readonly class PasskeyAuthentication
         $attempt = $this->rateLimiter->attempt(
             $key,
             $this->config->throttleMaxAttempts(),
-            Durations::ofSeconds(
-                $this->config->throttleDecaySeconds(),
-                'authentication-passkey.throttle.decay_seconds',
-            ),
+            $this->config->throttleDecay(),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyPasskeyAttemptsException::lockedOut(
-                $attempt->retryAfter() !== null
-                    ? Durations::toSeconds($attempt->retryAfter())
-                    : $this->config->throttleDecaySeconds(),
+                $attempt->retryAfter() ?? $this->config->throttleDecay(),
             );
         }
 
@@ -178,7 +172,7 @@ readonly class PasskeyAuthentication
      * @param array<mixed> $credential
      * @param AuthenticatableInterface|null $expectedUser The user the passkey must belong to, or null for any user
      * @return AuthenticatableInterface The passkey's owner, once the use is recorded
-     * @throws PasskeyAuthenticationFailedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyAuthenticationFailedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|InvalidDurationException
      */
     private function verify(
         array $credential,

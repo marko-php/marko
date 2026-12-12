@@ -169,7 +169,7 @@ class PasskeyLoginController
 - stores the new counter and `lastUsedAt` with `recordUse()`, a compare-and-set on the stored counter: if another sign-in with the same passkey changed it first, this one is rejected as `SignCountRegressed`, so two parallel requests cannot both replay one assertion. Then logs the owner in with `GuardInterface::login()` (which fires `LoginEvent`)
 - marks the session as password-confirmed (see below)
 
-A rejected sign-in dispatches `PasskeyLoginFailedEvent` and throws `PasskeyAuthenticationFailedException`, rendered as a 401 with the same message whatever went wrong. After `max_attempts` attempts from one client within `decay_seconds`, further attempts throw `TooManyPasskeyAttemptsException` (429 with `Retry-After`) without being verified.
+A rejected sign-in dispatches `PasskeyLoginFailedEvent` and throws `PasskeyAuthenticationFailedException`, rendered as a 401 with the same message whatever went wrong. After `max_attempts` attempts from one client within `decay_seconds`, further attempts throw `TooManyPasskeyAttemptsException` (429 with `Retry-After`) without being verified. `getRetryAfter()` returns a `Time\Duration`, always whole seconds and at least one; `PasskeyConfig::timeout()` and `throttleDecay()` return a `Duration` too. The config keys keep their units.
 
 ### Two-Factor Authentication
 

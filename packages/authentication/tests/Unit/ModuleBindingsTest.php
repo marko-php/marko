@@ -52,6 +52,7 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Register a module.php array's bindings, singletons and arguments the way the application does.
@@ -193,18 +194,18 @@ it('delegates password hashing to marko/hashing when that module is loaded', fun
     expect($binding($container))->toBe($hashingHasher);
 });
 
-it('declares only the lifetimeMinutes argument for RememberTokenManager', function () {
+it('declares only the lifetime argument for RememberTokenManager', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(RememberTokenManager::class)
-        ->and(array_keys($config['arguments'][RememberTokenManager::class]))->toBe(['lifetimeMinutes']);
+        ->and(array_keys($config['arguments'][RememberTokenManager::class]))->toBe(['lifetime']);
 });
 
 it('builds RememberTokenManager with the configured remember lifetime', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     $authConfig = $this->createStub(AuthConfig::class);
-    $authConfig->method('rememberLifetime')->willReturn(60);
+    $authConfig->method('rememberLifetime')->willReturn(Duration::fromMinutes(60));
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
     $container = new Container();

@@ -101,7 +101,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * @throws AuthException|UserPersisterException|ConfigNotFoundException
+     * @throws AuthException|UserPersisterException|ConfigNotFoundException|InvalidDurationException
      */
     public function tokenIsValid(
         #[SensitiveParameter] array $credentials,
@@ -125,7 +125,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * @throws AuthException|UserPersisterException|ConfigNotFoundException
+     * @throws AuthException|UserPersisterException|ConfigNotFoundException|InvalidDurationException
      */
     public function reset(
         #[SensitiveParameter] array $credentials,
@@ -198,18 +198,20 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
     private function isExpired(
         PasswordResetTokenRecord $record,
     ): bool {
-        $expiresAt = $record->createdAt->getTimestamp() + $this->authConfig->passwordResetExpireSeconds();
+        $expiresAt = $record->createdAt->getTimestamp() + Durations::toSeconds(
+            $this->authConfig->passwordResetExpire(),
+        );
 
         return $this->clock->now()->getTimestamp() >= $expiresAt;
     }
 
     /**
-     * @throws ConfigNotFoundException|InvalidDurationException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException
      */
     private function attempt(
         string $key,
@@ -217,10 +219,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
         return $this->rateLimiter->attempt(
             $key,
             1,
-            Durations::ofSeconds(
-                $this->authConfig->passwordResetThrottleSeconds(),
-                'authentication.password_reset.throttle_seconds',
-            ),
+            $this->authConfig->passwordResetThrottle(),
         )->allowed();
     }
 

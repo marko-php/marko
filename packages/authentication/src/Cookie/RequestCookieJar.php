@@ -9,11 +9,14 @@ use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Contracts\ResettableInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\CookieException;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Request;
 use Override;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Cookie jar backed by the current HTTP request.
@@ -25,8 +28,6 @@ use Psr\Clock\ClockInterface;
  */
 class RequestCookieJar implements CookieJarInterface, ResettableInterface
 {
-    private const int SECONDS_PER_MINUTE = 60;
-
     private const int EXPIRED_COOKIE_OFFSET_SECONDS = 42000;
 
     private ?Request $request = null;
@@ -64,17 +65,19 @@ class RequestCookieJar implements CookieJarInterface, ResettableInterface
     }
 
     /**
-     * @throws AuthException|ConfigNotFoundException|CookieException
+     * @throws AuthException|ConfigNotFoundException|CookieException|InvalidDurationException
      */
     public function set(
         string $name,
         string $value,
-        int $minutes = 0,
+        ?Duration $lifetime = null,
     ): void {
+        $seconds = $lifetime === null ? 0 : Durations::toSeconds($lifetime);
+
         $this->queue(
             name: $name,
             value: $value,
-            expires: $minutes > 0 ? $this->clock->now()->getTimestamp() + $minutes * self::SECONDS_PER_MINUTE : null,
+            expires: $seconds > 0 ? $this->clock->now()->getTimestamp() + $seconds : null,
         );
         $this->queuedValues[$name] = $value;
     }

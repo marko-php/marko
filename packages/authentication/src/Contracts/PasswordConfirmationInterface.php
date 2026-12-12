@@ -47,7 +47,7 @@ interface PasswordConfirmationInterface
      * Whether the session was confirmed within
      * authentication.password_confirmation.timeout_seconds.
      *
-     * @throws AuthException When the timeout setting is invalid
+     * @throws AuthException|InvalidDurationException When the timeout setting is invalid
      */
     public function isRecentlyConfirmed(): bool;
 }

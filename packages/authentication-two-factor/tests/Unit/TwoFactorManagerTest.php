@@ -18,6 +18,7 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeUserPersister;
+use Time\Duration;
 
 it('implements TwoFactorManagerInterface', function (): void {
     expect(new TwoFactorHarness()->manager())->toBeInstanceOf(TwoFactorManagerInterface::class);
@@ -461,3 +462,41 @@ function configureAdminGuard(
 }
 
 class AdminUserPersister extends FakeUserPersister {}
+
+describe('claim lifetimes', function (): void {
+    it('claims a redeemed TOTP step for 300 seconds', function (): void {
+        $harness = new TwoFactorHarness();
+        $harness->enableTwoFactor();
+        $cache = $harness->recordCache();
+
+        $harness->manager()->verify($harness->user, $harness->currentCode());
+
+        expect($cache->ttls('add', ''))->toEqual([Duration::fromSeconds(300)]);
+    });
+
+    it('claims a spent recovery code with a zero Duration so the claim never expires', function (): void {
+        $harness = new TwoFactorHarness();
+        $codes = $harness->enableTwoFactor();
+        $cache = $harness->recordCache();
+
+        $harness->manager()->verify($harness->user, $codes[0]);
+
+        expect($cache->ttls('add', ''))->toEqual([Duration::fromSeconds(0)]);
+    });
+
+    it('still blocks reuse of a claim stored before the upgrade as true', function (string $kind): void {
+        $harness = new TwoFactorHarness();
+        $codes = $harness->enableTwoFactor();
+        $cache = $harness->recordCache();
+        $stale = clone $harness->user;
+        $code = $kind === 'totp' ? $harness->currentCode() : $codes[0];
+        $harness->manager()->verify($harness->user, $code);
+        $claimKeys = array_column($cache->writes, 'key');
+        $cache->clear();
+        foreach ($claimKeys as $key) {
+            $cache->set($key, true);
+        }
+
+        expect($harness->manager()->verify($stale, $code))->toBeFalse();
+    })->with(['totp', 'recovery']);
+});

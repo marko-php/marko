@@ -8,6 +8,8 @@ use Marko\AuthenticationPasskey\Config\PasskeyConfig;
 use Marko\AuthenticationPasskey\Event\PasskeyFailureReason;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Session\Contracts\SessionInterface;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
@@ -58,7 +60,7 @@ readonly class PasskeyChallengeStore
      * Take the pending challenge for $ceremony out of the session.
      *
      * @return string The challenge bytes
-     * @throws PasskeyVerificationException|PasskeyConfigurationException
+     * @throws PasskeyVerificationException|PasskeyConfigurationException|InvalidDurationException
      */
     public function consume(
         string $ceremony,
@@ -84,7 +86,7 @@ readonly class PasskeyChallengeStore
 
         if (
             $age < 0
-            || $age > $this->config->timeoutSeconds()
+            || $age > Durations::toSeconds($this->config->timeout())
         ) {
             throw PasskeyVerificationException::because(
                 PasskeyFailureReason::ChallengeMismatch,

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Session\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 readonly class SessionConfig
 {
@@ -17,9 +20,12 @@ readonly class SessionConfig
         return $this->config->getString('session.driver');
     }
 
-    public function lifetime(): int
+    /**
+     * @throws InvalidDurationException
+     */
+    public function lifetime(): Duration
     {
-        return $this->config->getInt('session.lifetime');
+        return Durations::ofMinutes($this->config->getInt('session.lifetime'), 'session.lifetime');
     }
 
     public function expireOnClose(): bool

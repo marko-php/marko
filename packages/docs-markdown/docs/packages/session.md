@@ -53,7 +53,7 @@ class MyService
     public function setup(): void
     {
         $driver = $this->sessionConfig->driver();
-        $lifetime = $this->sessionConfig->lifetime();
+        $lifetime = $this->sessionConfig->lifetime(); // a Time\Duration
         $expireOnClose = $this->sessionConfig->expireOnClose();
         $cookieName = $this->sessionConfig->cookieName();
     }
@@ -427,6 +427,7 @@ To store sessions somewhere else, implement `SessionHandlerInterface` and bind i
 - `updateTimestamp(string $id, string $data): bool` --- refresh the expiry of an existing session without rewriting its payload. PHP calls it instead of `write()` when the data didn't change. It must never create a session that doesn't exist; return `true` when there's nothing to update.
 
 ```php title="app/sessions/src/Handler/RedisSessionHandler.php"
+use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\SessionIdGenerator;
@@ -457,7 +458,7 @@ class RedisSessionHandler implements SessionHandlerInterface
         string $id,
         string $data,
     ): bool {
-        $this->redis->expire('session:' . $id, $this->sessionConfig->lifetime() * 60, 'XX');
+        $this->redis->expire('session:' . $id, Durations::toSeconds($this->sessionConfig->lifetime()), 'XX');
 
         return true;
     }
@@ -474,7 +475,7 @@ A handler that returns `true` from `validateId()` for every ID turns strict mode
 use Marko\Session\Config\SessionConfig;
 
 public function driver(): string;
-public function lifetime(): int;
+public function lifetime(): Duration;
 public function expireOnClose(): bool;
 public function path(): string;
 public function cookieName(): string;
@@ -486,6 +487,8 @@ public function cookieSameSite(): string;
 public function gcProbability(): int;
 public function gcDivisor(): int;
 ```
+
+`lifetime()` returns a PHP 8.6 `Time\Duration`, not a number of minutes. The `session.lifetime` config key is still in minutes. A negative value throws `Marko\Core\Exceptions\InvalidDurationException`. To get a number, use `Durations::toSeconds($config->lifetime())` from `Marko\Core\Time\Durations`.
 
 ### Exceptions
 

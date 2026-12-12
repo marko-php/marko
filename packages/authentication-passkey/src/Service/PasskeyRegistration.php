@@ -23,6 +23,7 @@ use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
 use Marko\AuthenticationPasskey\Guard\PasskeyGuard;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 
@@ -56,7 +57,7 @@ readonly class PasskeyRegistration
      * @param string $userName The account name the authenticator shows, e.g. the email address
      * @param string $displayName The user's name, e.g. "Ada Lovelace"
      * @return array<string, mixed>
-     * @throws UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|RandomException
+     * @throws UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|InvalidDurationException|RandomException
      */
     public function creationOptions(
         string $userName,
@@ -90,7 +91,7 @@ readonly class PasskeyRegistration
      *
      * @param array<mixed> $credential The PublicKeyCredential JSON from the browser
      * @param string $name A label for the passkey, e.g. "MacBook Touch ID"
-     * @throws PasskeyVerificationException|InvalidPasskeyNameException|UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyVerificationException|InvalidPasskeyNameException|UnauthenticatedException|PasswordConfirmationRequiredException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|InvalidDurationException
      */
     public function register(
         array $credential,

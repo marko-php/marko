@@ -8,6 +8,8 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 
@@ -20,11 +22,14 @@ readonly class GarbageCollectCommand implements CommandInterface
         private SessionConfig $config,
     ) {}
 
+    /**
+     * @throws InvalidDurationException
+     */
     public function execute(
         Input $input,
         Output $output,
     ): int {
-        $maxLifetime = $this->config->lifetime() * 60;
+        $maxLifetime = Durations::toSeconds($this->config->lifetime());
 
         $result = $this->handler->gc($maxLifetime);
 

@@ -9,6 +9,7 @@ use Marko\Authentication\Guard\SessionGuard;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
+use Time\Duration;
 
 class RecordingLoginThrottle implements LoginThrottleInterface
 {
@@ -27,7 +28,7 @@ class RecordingLoginThrottle implements LoginThrottleInterface
         $this->calls[] = $user === null ? "check:$guard" : "check-user:$guard";
 
         if ($this->lockedOut) {
-            throw TooManyLoginAttemptsException::lockedOut($guard, 30);
+            throw TooManyLoginAttemptsException::lockedOut($guard, Duration::fromSeconds(30));
         }
     }
 

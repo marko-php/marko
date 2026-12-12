@@ -166,9 +166,10 @@ Unlike `Session`, a fake that was neither armed nor started does not throw on da
 
 ```php
 use Marko\Testing\Fake\FakeCookieJar;
+use Time\Duration;
 
 $cookies = new FakeCookieJar();
-$cookies->set('remember_me', 'token-value', minutes: 60);
+$cookies->set('remember_me', 'token-value', lifetime: Duration::fromMinutes(60));
 
 expect($cookies->get('remember_me'))->toBe('token-value');
 
@@ -1126,7 +1127,7 @@ public function get(string $name): ?string;
 public function set(
     string $name,
     string $value,
-    int $minutes = 0,
+    ?Duration $lifetime = null,
 ): void;
 public function delete(string $name): void;
 ```

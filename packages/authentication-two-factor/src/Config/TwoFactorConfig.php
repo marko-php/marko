@@ -7,6 +7,9 @@ namespace Marko\AuthenticationTwoFactor\Config;
 use Marko\AuthenticationTwoFactor\Exceptions\TwoFactorException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 readonly class TwoFactorConfig
 {
@@ -60,11 +63,14 @@ readonly class TwoFactorConfig
     }
 
     /**
-     * @throws TwoFactorException|ConfigNotFoundException
+     * @throws TwoFactorException|ConfigNotFoundException|InvalidDurationException
      */
-    public function throttleDecaySeconds(): int
+    public function throttleDecay(): Duration
     {
-        return $this->positive('authentication-two-factor.throttle.decay_seconds');
+        return Durations::ofSeconds(
+            $this->positive('authentication-two-factor.throttle.decay_seconds'),
+            'authentication-two-factor.throttle.decay_seconds',
+        );
     }
 
     /**
@@ -76,19 +82,25 @@ readonly class TwoFactorConfig
     }
 
     /**
-     * @throws TwoFactorException|ConfigNotFoundException
+     * @throws TwoFactorException|ConfigNotFoundException|InvalidDurationException
      */
-    public function lockoutSeconds(): int
+    public function lockout(): Duration
     {
-        return $this->positive('authentication-two-factor.lockout.lockout_seconds');
+        return Durations::ofSeconds(
+            $this->positive('authentication-two-factor.lockout.lockout_seconds'),
+            'authentication-two-factor.lockout.lockout_seconds',
+        );
     }
 
     /**
-     * @throws TwoFactorException|ConfigNotFoundException
+     * @throws TwoFactorException|ConfigNotFoundException|InvalidDurationException
      */
-    public function maxLockoutSeconds(): int
+    public function maxLockout(): Duration
     {
-        return $this->positive('authentication-two-factor.lockout.max_lockout_seconds');
+        return Durations::ofSeconds(
+            $this->positive('authentication-two-factor.lockout.max_lockout_seconds'),
+            'authentication-two-factor.lockout.max_lockout_seconds',
+        );
     }
 
     /**

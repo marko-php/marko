@@ -6,6 +6,7 @@ namespace Marko\AuthenticationTwoFactor\Event;
 
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorAuthenticatableInterface;
 use Marko\Core\Event\Event;
+use Time\Duration;
 
 /**
  * Dispatched when too many wrong two-factor codes lock a user out of the
@@ -17,7 +18,7 @@ class TwoFactorLockedOutEvent extends Event
     public function __construct(
         public readonly TwoFactorAuthenticatableInterface $user,
         public readonly string $guard,
-        public readonly int $lockoutSeconds,
+        public readonly Duration $lockout,
     ) {}
 
     public function getUser(): TwoFactorAuthenticatableInterface
@@ -30,8 +31,8 @@ class TwoFactorLockedOutEvent extends Event
         return $this->guard;
     }
 
-    public function getLockoutSeconds(): int
+    public function getLockout(): Duration
     {
-        return $this->lockoutSeconds;
+        return $this->lockout;
     }
 }

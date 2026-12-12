@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Guard;
 
-use DateMalformedStringException;
 use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
@@ -30,6 +29,7 @@ use Marko\Authentication\UserPersisterResolver;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Session\Contracts\SessionInterface;
 use Override;
 use Random\RandomException;
@@ -67,7 +67,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     ) {}
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function check(): bool
     {
@@ -75,7 +75,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function guest(): bool
     {
@@ -83,7 +83,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function user(): ?AuthenticatableInterface
     {
@@ -172,7 +172,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * the storage was installed) it is "id|token", checked against the user's
      * single remember_token column.
      *
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     private function authenticateViaRememberCookie(): ?AuthenticatableInterface
     {
@@ -208,7 +208,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     /**
      * The single-column path: an "id|token" cookie checked against the user's remember_token.
      *
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     private function authenticateViaUserToken(
         string $cookieValue,
@@ -272,7 +272,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     /**
      * The per-device path: a "selector:validator" cookie checked against this device's stored token.
      *
-     * @throws AuthException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     private function authenticateViaDeviceToken(
         string $cookieValue,
@@ -347,7 +347,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $cookieJar->set(
             $this->getRememberCookieName(),
             $selector . ':' . $newValidator,
-            $tokenManager->minutesUntil($record->expiresAt),
+            $tokenManager->timeUntil($record->expiresAt),
         );
 
         $this->dispatchLoginEvent($user, true);
@@ -356,7 +356,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function id(): int|string|null
     {
@@ -374,7 +374,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      *
      * @param array<string, mixed> $credentials
      *
-     * @throws AuthException|DateMalformedStringException|RandomException|TooManyLoginAttemptsException
+     * @throws AuthException|InvalidDurationException|RandomException|TooManyLoginAttemptsException
      */
     public function attempt(
         #[SensitiveParameter] array $credentials,
@@ -456,7 +456,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     /**
      * @param bool|null $remember null keeps the flag the pending login was attempted with
      *
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function completeChallenge(
         ?bool $remember = null,
@@ -556,7 +556,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function login(
         AuthenticatableInterface $user,
@@ -606,7 +606,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     /**
      * Issue a new remember token, expiring at $expiresAt (default: a full lifetime from now).
      *
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     private function createRememberToken(
         AuthenticatableInterface $user,
@@ -628,7 +628,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $this->cookieJar->set(
             $this->getRememberCookieName(),
             $cookieValue,
-            $this->tokenManager->minutesUntil($expiresAt),
+            $this->tokenManager->timeUntil($expiresAt),
         );
     }
 
@@ -740,7 +740,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function loginById(
         int|string $id,
@@ -757,7 +757,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     public function logout(): void
     {
@@ -861,7 +861,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * this device holds it (keeping its expiry), or cleared otherwise, so no other
      * device's cookie matches it again.
      *
-     * @throws AuthException|ConfigNotFoundException|DateMalformedStringException|RandomException|UserPersisterException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException|RandomException|UserPersisterException
      */
     #[Override]
     public function logoutOtherDevices(
@@ -919,7 +919,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      * Invalidate the single-column remember token on every other device: rotate it when
      * this device's "id|token" cookie holds it, otherwise clear it.
      *
-     * @throws AuthException|DateMalformedStringException|RandomException
+     * @throws AuthException|InvalidDurationException|RandomException
      */
     private function replaceUserToken(
         AuthenticatableInterface $user,

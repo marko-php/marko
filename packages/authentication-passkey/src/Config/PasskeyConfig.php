@@ -6,6 +6,9 @@ namespace Marko\AuthenticationPasskey\Config;
 
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 use Uri\Rfc3986\Uri;
 use Uri\Rfc3986\UriType;
 
@@ -140,11 +143,14 @@ readonly class PasskeyConfig
     }
 
     /**
-     * @throws PasskeyConfigurationException
+     * @throws PasskeyConfigurationException|InvalidDurationException
      */
-    public function timeoutSeconds(): int
+    public function timeout(): Duration
     {
-        return $this->positiveInt('authentication-passkey.timeout_seconds', 'e.g. 300 for five minutes');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication-passkey.timeout_seconds', 'e.g. 300 for five minutes'),
+            'authentication-passkey.timeout_seconds',
+        );
     }
 
     /**
@@ -156,11 +162,14 @@ readonly class PasskeyConfig
     }
 
     /**
-     * @throws PasskeyConfigurationException
+     * @throws PasskeyConfigurationException|InvalidDurationException
      */
-    public function throttleDecaySeconds(): int
+    public function throttleDecay(): Duration
     {
-        return $this->positiveInt('authentication-passkey.throttle.decay_seconds', 'e.g. 60');
+        return Durations::ofSeconds(
+            $this->positiveInt('authentication-passkey.throttle.decay_seconds', 'e.g. 60'),
+            'authentication-passkey.throttle.decay_seconds',
+        );
     }
 
     /**

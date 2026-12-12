@@ -344,6 +344,43 @@ it('sets the session cookie expiry to now plus the configured lifetime', functio
     expect(strtotime($matches[1]))->toBe($clock->now()->getTimestamp() + 30 * 60);
 });
 
+it('sets the session cookie to expire the lifetime Duration from now', function (): void {
+    $shipped = require dirname(__DIR__, 3) . '/config/session.php';
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $session = createFakeSession();
+    $middleware = new SessionMiddleware(
+        $session,
+        createMiddlewareSessionConfig(['session.lifetime' => $shipped['lifetime']]),
+        $clock,
+    );
+
+    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+
+    $response = $middleware->handle($request, writingHandler($session));
+
+    preg_match('/Expires=([^;]+)/', $response->cookies()[0]->toSetCookieString(), $matches);
+
+    expect(strtotime($matches[1]))->toBe($clock->now()->getTimestamp() + 7200);
+});
+
+it('expires the session cookie at now for a lifetime of 0', function (): void {
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $session = createFakeSession();
+    $middleware = new SessionMiddleware(
+        $session,
+        createMiddlewareSessionConfig(['session.lifetime' => 0]),
+        $clock,
+    );
+
+    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+
+    $response = $middleware->handle($request, writingHandler($session));
+
+    preg_match('/Expires=([^;]+)/', $response->cookies()[0]->toSetCookieString(), $matches);
+
+    expect(strtotime($matches[1]))->toBe($clock->now()->getTimestamp());
+});
+
 it('marks the session cookie httponly and applies the configured samesite value', function (): void {
     $session = createFakeSession();
     $sessionConfig = createMiddlewareSessionConfig([

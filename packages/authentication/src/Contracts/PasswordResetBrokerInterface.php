@@ -37,6 +37,7 @@ interface PasswordResetBrokerInterface
      * A token this reports valid is one reset() accepts at the same moment.
      *
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
+     * @throws InvalidDurationException
      */
     public function tokenIsValid(
         #[SensitiveParameter] array $credentials,
@@ -53,6 +54,7 @@ interface PasswordResetBrokerInterface
      * emails are registered.
      *
      * @param array<string, mixed> $credentials e.g. ['email' => $email]
+     * @throws InvalidDurationException
      */
     public function reset(
         #[SensitiveParameter] array $credentials,

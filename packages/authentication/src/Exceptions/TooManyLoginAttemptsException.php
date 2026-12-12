@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Authentication\Exceptions;
 
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 /**
  * Login attempts for these credentials are locked out for this client.
@@ -14,28 +17,32 @@ use Marko\Core\Exceptions\HttpExceptionInterface;
  */
 class TooManyLoginAttemptsException extends AuthException implements HttpExceptionInterface
 {
-    private int $retryAfter = 1;
+    private int $retryAfterSeconds = 1;
 
+    /**
+     * @throws InvalidDurationException
+     */
     public static function lockedOut(
         string $guard,
-        int $retryAfter,
+        Duration $retryAfter,
     ): self {
+        $retryAfterSeconds = max(1, Durations::toSeconds($retryAfter));
         $exception = new self(
             message: 'Too many login attempts. Please try again later.',
-            context: "Login attempts on guard '$guard' for these credentials are locked out for this client for $retryAfter more seconds",
+            context: "Login attempts on guard '$guard' for these credentials are locked out for this client for $retryAfterSeconds more seconds",
             suggestion: 'Wait until the lockout ends, or tune authentication.throttle (max_attempts, decay_seconds, lockout_seconds, max_lockout_seconds)',
         );
-        $exception->retryAfter = max(1, $retryAfter);
+        $exception->retryAfterSeconds = $retryAfterSeconds;
 
         return $exception;
     }
 
     /**
-     * Seconds until the client may try again.
+     * How long until the client may try again, in whole seconds and at least one.
      */
-    public function getRetryAfter(): int
+    public function getRetryAfter(): Duration
     {
-        return $this->retryAfter;
+        return Duration::fromSeconds($this->retryAfterSeconds);
     }
 
     public function getStatusCode(): int
@@ -48,7 +55,7 @@ class TooManyLoginAttemptsException extends AuthException implements HttpExcepti
      */
     public function getHeaders(): array
     {
-        return ['Retry-After' => (string) $this->retryAfter];
+        return ['Retry-After' => (string) $this->retryAfterSeconds];
     }
 
     /**
@@ -58,7 +65,7 @@ class TooManyLoginAttemptsException extends AuthException implements HttpExcepti
     {
         return [
             'message' => $this->getMessage(),
-            'retry_after' => $this->retryAfter,
+            'retry_after' => $this->retryAfterSeconds,
         ];
     }
 }

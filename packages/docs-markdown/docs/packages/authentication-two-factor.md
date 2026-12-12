@@ -242,7 +242,7 @@ Every method takes an optional `guard` argument for guards other than `authentic
 
 ### Throttling
 
-`verify()` counts every attempt per guard and pending user through marko/ratelimiter's `RateLimiterInterface`. More than `throttle.max_attempts` within `throttle.decay_seconds` throws `TooManyTwoFactorAttemptsException` --- even for the right code --- until the window passes. A successful code clears the count. The exception renders as `429 Too Many Requests` with a `Retry-After` header if you don't catch it; `getRetryAfter()` gives the seconds to wait.
+`verify()` counts every attempt per guard and pending user through marko/ratelimiter's `RateLimiterInterface`. More than `throttle.max_attempts` within `throttle.decay_seconds` throws `TooManyTwoFactorAttemptsException` --- even for the right code --- until the window passes. A successful code clears the count. The exception renders as `429 Too Many Requests` with a `Retry-After` header if you don't catch it; `getRetryAfter()` returns a `Time\Duration`, always whole seconds and at least one. Use `Durations::describe()` or `Durations::toSeconds()` from `Marko\Core\Time\Durations` to show it. `TwoFactorConfig::throttleDecay()`, `lockout()` and `maxLockout()` return a `Duration` too; the config keys stay in seconds.
 
 ### Lockout
 
@@ -327,7 +327,7 @@ All events live in `Marko\AuthenticationTwoFactor\Event`. None carries a secret 
 | `TwoFactorDisabledEvent` | `disable()`, for a user who had two-factor confirmed | `user` |
 | `RecoveryCodeUsedEvent` | `verify()` / `TwoFactorChallenge::verify()`, when a recovery code is spent | `user`, `remainingCodes` |
 | `TwoFactorChallengeFailedEvent` | `TwoFactorChallenge::verify()`, for a wrong code | `user`, `guard` |
-| `TwoFactorLockedOutEvent` | `TwoFactorChallenge::verify()`, when wrong codes trigger a lockout | `user`, `guard`, `lockoutSeconds` |
+| `TwoFactorLockedOutEvent` | `TwoFactorChallenge::verify()`, when wrong codes trigger a lockout | `user`, `guard`, `lockout` (a `Duration`, read with `getLockout()`) |
 
 ```php title="app/web/src/Observer/LowRecoveryCodesObserver.php"
 use Marko\AuthenticationTwoFactor\Event\RecoveryCodeUsedEvent;

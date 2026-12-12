@@ -100,18 +100,13 @@ readonly class TwoFactorChallenge
         $attempt = $this->rateLimiter->attempt(
             $throttleKey,
             $this->twoFactorConfig->throttleMaxAttempts(),
-            Durations::ofSeconds(
-                $this->twoFactorConfig->throttleDecaySeconds(),
-                'authentication-two-factor.throttle.decay_seconds',
-            ),
+            $this->twoFactorConfig->throttleDecay(),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyTwoFactorAttemptsException::lockedOut(
                 $guardName,
-                $attempt->retryAfter() !== null
-                    ? Durations::toSeconds($attempt->retryAfter())
-                    : $this->twoFactorConfig->throttleDecaySeconds(),
+                $attempt->retryAfter() ?? $this->twoFactorConfig->throttleDecay(),
             );
         }
 
@@ -143,7 +138,7 @@ readonly class TwoFactorChallenge
     ): void {
         $failures = $this->cache->increment(
             $this->lockoutKey($guardName, $user, 'failures'),
-            Duration::fromSeconds(2 * $this->twoFactorConfig->maxLockoutSeconds()),
+            $this->twoFactorConfig->maxLockout()->multiplyBy(2),
         );
 
         if ($failures < $this->twoFactorConfig->lockoutMaxFailedAttempts()) {
@@ -154,51 +149,54 @@ readonly class TwoFactorChallenge
 
         $lockouts = $this->cache->increment(
             $this->lockoutKey($guardName, $user, 'lockouts'),
-            Duration::fromSeconds(2 * $this->twoFactorConfig->maxLockoutSeconds()),
+            $this->twoFactorConfig->maxLockout()->multiplyBy(2),
         );
-        $duration = $this->lockoutDuration($lockouts);
+        $lockout = $this->lockoutDuration($lockouts);
         $this->cache->set(
             $this->lockoutKey($guardName, $user, 'lockout'),
-            $this->clock->now()->getTimestamp() + $duration,
-            Duration::fromSeconds($duration),
+            $this->clock->now()->getTimestamp() + Durations::toSeconds($lockout),
+            $lockout,
         );
         $challengeableGuard->cancelChallenge();
-        $this->eventDispatcher->dispatch(new TwoFactorLockedOutEvent($user, $guardName, $duration));
+        $this->eventDispatcher->dispatch(new TwoFactorLockedOutEvent($user, $guardName, $lockout));
     }
 
     /**
-     * lockoutSeconds doubled for every lockout before this one, capped at maxLockoutSeconds.
+     * The lockout doubled for every lockout before this one, capped at the maximum lockout.
      *
-     * @throws ConfigNotFoundException|TwoFactorException
+     * @throws ConfigNotFoundException|InvalidDurationException|TwoFactorException
      */
     private function lockoutDuration(
         int $lockouts,
-    ): int {
-        $max = $this->twoFactorConfig->maxLockoutSeconds();
-        $duration = $this->twoFactorConfig->lockoutSeconds();
+    ): Duration {
+        $max = $this->twoFactorConfig->maxLockout();
+        $duration = $this->twoFactorConfig->lockout();
 
         for ($i = 1; $i < $lockouts
             && $duration < $max; $i++) {
-            $duration *= 2;
+            $duration = $duration->multiplyBy(2);
         }
 
-        return min($duration, $max);
+        return $duration > $max ? $max : $duration;
     }
 
     /**
-     * @throws CacheException|InvalidKeyException|TooManyTwoFactorAttemptsException
+     * @throws CacheException|InvalidDurationException|InvalidKeyException|TooManyTwoFactorAttemptsException
      */
     private function assertNotLockedOut(
         string $guardName,
         TwoFactorAuthenticatableInterface $user,
     ): void {
         $lockedUntil = $this->cache->get($this->lockoutKey($guardName, $user, 'lockout'));
-        $retryAfter = is_int($lockedUntil)
+        $secondsLeft = is_int($lockedUntil)
             ? $lockedUntil - $this->clock->now()->getTimestamp()
             : 0;
 
-        if ($retryAfter > 0) {
-            throw TooManyTwoFactorAttemptsException::lockedOut($guardName, $retryAfter);
+        if ($secondsLeft > 0) {
+            throw TooManyTwoFactorAttemptsException::lockedOut(
+                $guardName,
+                Durations::ofSeconds($secondsLeft, 'two-factor lockout cache entry'),
+            );
         }
     }
 
