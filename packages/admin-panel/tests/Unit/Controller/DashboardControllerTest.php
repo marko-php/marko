@@ -288,3 +288,68 @@ it('passes the configured admin-panel.page_title to the template as pageTitle', 
     expect($view->lastData)->toHaveKey('pageTitle')
         ->and($view->lastData['pageTitle'])->toBe('Acme Back Office');
 });
+
+it('passes the menu items the user may see to the dashboard template', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toHaveCount(2)
+        ->and($view->lastData['menuItems'][0])->toBeInstanceOf(MenuItemInterface::class)
+        ->and($view->lastData['menuItems'][0]->getUrl())->toBe('/admin/catalog')
+        ->and($view->lastData['menuItems'][1])->toBeInstanceOf(MenuItemInterface::class)
+        ->and($view->lastData['menuItems'][1]->getUrl())->toBe('/admin/content');
+});
+
+it('leaves out menu items the user has no permission for', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $registry->register(createDashboardSection('settings', 'Settings', 30));
+    $guard->setUser(createDashboardAdminUser(permissionKeys: ['content.view']));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toHaveCount(1)
+        ->and($view->lastData['menuItems'][0]->getUrl())->toBe('/admin/content');
+});
+
+it('passes an empty list when no section has an accessible item', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $guard->setUser(createDashboardAdminUser(permissionKeys: ['settings.view']));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toBeEmpty();
+});
+
+it('passes no menu items for a user that is not an admin user', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog'));
+    $guard->setUser(new FakeAuthenticatable(id: 9));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toBeEmpty();
+});
