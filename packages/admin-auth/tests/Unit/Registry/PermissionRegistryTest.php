@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\AdminAuth\Tests\Unit\Registry;
 
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
+use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Exceptions\AdminAuthException;
 use Marko\AdminAuth\PermissionRegistry;
 
@@ -159,3 +160,26 @@ it('matches single asterisk against any permission', function (): void {
         ->and($registry->matches('*', 'analytics.reports.view'))->toBeTrue()
         ->and($registry->matches('*', 'system.config.edit'))->toBeTrue();
 });
+
+it('makes the registry and the user agree for the same pattern and key', function (
+    string $pattern,
+    string $key,
+    bool $expected,
+): void {
+    $user = new AdminUser();
+    $user->setRoles([], [$pattern]);
+
+    expect(new PermissionRegistry()->matches($pattern, $key))->toBe($expected)
+        ->and($user->hasPermission($key))->toBe($expected);
+})->with([
+    'exact match' => ['blog.posts.edit', 'blog.posts.edit', true],
+    'exact mismatch' => ['blog.posts.edit', 'blog.posts.view', false],
+    'prefix wildcard covers key' => ['catalog.*', 'catalog.products.view', true],
+    'prefix wildcard needs the dot' => ['catalog.*', 'catalogue.view', false],
+    'deeper prefix wildcard misses sibling' => ['catalog.products.*', 'catalog.orders', false],
+    'star matches any key' => ['*', 'orders.view', true],
+    'partial segment wildcard matches' => ['blog.posts.ed*', 'blog.posts.edit', true],
+    'partial segment wildcard misses' => ['blog.posts.ed*', 'blog.posts.view', false],
+    'middle wildcard matches' => ['blog.*.edit', 'blog.posts.edit', true],
+    'middle wildcard misses' => ['blog.*.edit', 'blog.posts.view', false],
+]);
