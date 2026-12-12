@@ -1,6 +1,6 @@
 ---
 title: marko/ratelimiter
-description: Cache-backed rate limiter with route middleware — per-route limits via an attribute, IPv6 /64 bucketing, CIDR trusted proxies and automatic Retry-After headers.
+description: Cache-backed rate limiter with route middleware — per-route limits via an attribute, IPv6 /64 bucketing, proxy-aware client addresses and automatic Retry-After headers.
 ---
 
 Cache-backed rate limiter with route middleware --- set limits per route with `#[RateLimit]`, throttle by client IP (or any identity you choose), and send `Retry-After` headers automatically. Rate limiting uses the [cache](/docs/packages/cache/) layer to count attempts per key with atomic increments, so it works with every cache driver, including [`marko/cache-redis`](/docs/packages/cache-redis/). When a limit is exceeded, the middleware returns a JSON 429 response. Every response includes `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers so clients can throttle themselves.
@@ -21,7 +21,6 @@ Publish the default config and add it to your project:
 return [
     'default_max_attempts' => 60,
     'default_decay_seconds' => 60,
-    'trusted_proxies' => [],
     'ipv6_prefix' => 64,
 ];
 ```
@@ -30,8 +29,9 @@ return [
 |---|---|---|
 | `default_max_attempts` | `60` | Requests allowed per window on a route without a `#[RateLimit]` attribute, or whose attribute leaves `maxAttempts` unset. |
 | `default_decay_seconds` | `60` | Window length in seconds on a route without a `#[RateLimit]` attribute, or whose attribute leaves `decaySeconds` unset. |
-| `trusted_proxies` | `[]` | Trusted reverse proxies: IP addresses (IPv4 or IPv6) or CIDR ranges such as `10.0.0.0/8` or `2001:db8::/32`. When empty, `REMOTE_ADDR` is always used and `X-Forwarded-For` is ignored. An invalid entry throws `ClientIpException`. |
 | `ipv6_prefix` | `64` | Network prefix length (1--128) IPv6 clients are bucketed by. `128` keys by the full address. |
+
+Behind a reverse proxy, list the proxy in `routing.trusted_proxies`. That one setting is shared by every package, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). The app does not boot while `ratelimiter.trusted_proxies` still lists a proxy, and the error names the new key.
 
 ## Usage
 
@@ -95,13 +95,13 @@ Give routes the same `name` to make them share one counter (for example, login a
 
 ### Client Identity
 
-The middleware asks `RateLimitKeyResolverInterface` who the request belongs to. The default binding, `ClientIpKeyResolver`, returns the real client IP through `ClientIpResolver`. `REMOTE_ADDR` is used directly unless it is a configured trusted proxy. In that case the right-most untrusted hop from `X-Forwarded-For` is used instead. IPv4 and IPv6 clients are both supported. A hop written as `ip:port` or `[v6]:port` is normalised to the bare address. A hop that still can't be parsed stops the walk and the peer address (`REMOTE_ADDR`) is used, rather than trusting a client-supplied hop before it.
+The middleware asks `RateLimitKeyResolverInterface` who the request belongs to. The default binding, `ClientIpKeyResolver`, returns the real client IP through `ClientIpResolver`, which is `Request::ip()`. The address that connected (`REMOTE_ADDR`) is used directly unless it is listed in `routing.trusted_proxies`. In that case the visitor's address from the forwarded headers is used instead, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). IPv4 and IPv6 clients are both supported. A hop that can't be parsed stops the walk and the peer address (`REMOTE_ADDR`) is used, rather than trusting a client-supplied hop before it.
 
 IPv6 clients are limited per network, not per address. One subscriber is usually handed a whole `/64`, so keying by the full address would let a single client rotate through 2^64 fresh buckets. `ClientIpKeyResolver` masks IPv6 addresses to `ratelimiter.ipv6_prefix` bits (`2001:db8:aa:bb::1` and `2001:db8:aa:bb:dead:beef::7` both become `2001:db8:aa:bb::/64`). IPv4 clients, including IPv4-mapped IPv6 addresses such as `::ffff:203.0.113.9`, are keyed by their full IPv4 address.
 
 Behind a cloud load balancer whose addresses change, trust its subnet with a CIDR range:
 
-```php title="config/ratelimiter.php"
+```php title="config/routing.php"
 'trusted_proxies' => ['10.0.0.0/8', 'fd00::/8'],
 ```
 
@@ -334,7 +334,7 @@ Bound to `ClientIpKeyResolver` by default, which returns the client IP from `Cli
 
 ### ClientIpResolver
 
-Resolves the real client IP from a request, respecting the `ratelimiter.trusted_proxies` config (exact addresses and CIDR ranges). It returns the full address; use `ClientIpKeyResolver` for a rate-limit key that buckets IPv6 networks. When `REMOTE_ADDR` is not in the trusted list, `X-Forwarded-For` is ignored entirely, which prevents header forgery. When it is trusted, the right-most untrusted hop in the `X-Forwarded-For` chain is returned.
+Returns the client IP of a request: `Request::ip()`, which respects `routing.trusted_proxies` (exact addresses and CIDR ranges). It returns the full address; use `ClientIpKeyResolver` for a rate-limit key that buckets IPv6 networks. When `REMOTE_ADDR` is not a trusted proxy, forwarded headers are ignored entirely, which prevents header forgery. When it is, the right-most hop that is not a trusted proxy is returned. The class has no constructor parameters and reads no config.
 
 ```php
 use Marko\RateLimiter\ClientIpResolver;
@@ -342,7 +342,7 @@ use Marko\RateLimiter\ClientIpResolver;
 public function resolve(Request $request): string;
 ```
 
-Throws `ClientIpException` if `REMOTE_ADDR` is missing or a `trusted_proxies` entry is not a valid address or CIDR range, and `ConfigNotFoundException` if the config key is absent.
+Throws `ClientIpException` if the request has no address. A wrong `routing.trusted_proxies` entry throws `TrustedProxyException` from the router, on the first request that carries a forwarded header.
 
 ### RateLimiterConfig
 

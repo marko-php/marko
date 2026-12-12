@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Marko\RateLimiter\Support;
+namespace Marko\Routing\Http;
 
 /**
  * Byte-level IP helpers shared by trusted-proxy CIDR matching and IPv6

@@ -72,8 +72,11 @@ it('rejects a DEBUGBAR_STORAGE_MAX_FILES that is not an integer', function (): v
 it('keeps production access off by default', function (): void {
     $config = require DEBUGBAR_CONFIG_FILE;
 
-    expect($config['allow_production'])->toBeFalse()
-        ->and($config['route']['trusted_proxies'])->toBeEmpty();
+    expect($config['allow_production'])->toBeFalse();
+});
+
+it('ships no route.trusted_proxies key', function (): void {
+    expect((require DEBUGBAR_CONFIG_FILE)['route'])->not->toHaveKey('trusted_proxies');
 });
 
 it('ships route.allowed_hosts with only the .localhost wildcard', function (): void {
