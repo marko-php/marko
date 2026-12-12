@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Discovery\DiscoveryCacheContributorInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
+use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
 
 /**
@@ -39,7 +42,7 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
      * @param array<ModuleManifest> $modules
      * @return array<int, array{method: string, path: string, controller: string, action: string, middleware: array<int, string>, name: ?string, withoutMiddleware: array<int, string>}>
      *
-     * @throws RouteException|RouteConflictException|ReflectionException
+     * @throws RouteException|RouteConflictException|ReflectionException|ModuleException|ConfigException|ContainerExceptionInterface
      */
     public function compile(
         array $modules,

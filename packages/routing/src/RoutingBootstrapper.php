@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Discovery\HttpExceptionResponderCacheContributor;
 use Marko\Routing\Discovery\HttpExceptionResponderDefinition;
@@ -41,7 +43,7 @@ readonly class RoutingBootstrapper
         PreferenceRegistry $preferenceRegistry,
         ClassFileParser $classFileParser,
     ) {
-        $this->routeCollector = new RouteCollector($preferenceRegistry, $classFileParser);
+        $this->routeCollector = new RouteCollector($preferenceRegistry, $classFileParser, $this->container);
         $this->routeCache = new RouteCacheContributor($this->routeCollector);
         $this->responderDiscovery = new HttpExceptionResponderDiscovery($classFileParser);
         $this->responderCache = new HttpExceptionResponderCacheContributor($this->responderDiscovery);
@@ -54,7 +56,7 @@ readonly class RoutingBootstrapper
      * CachedDiscovery); otherwise every module is scanned.
      *
      * @param array<class-string<MiddlewareInterface>> $globalMiddleware
-     * @throws RouteException|RouteConflictException|ReflectionException|ContainerExceptionInterface|DiscoveryCacheException|HttpExceptionResponderException
+     * @throws RouteException|RouteConflictException|ReflectionException|ContainerExceptionInterface|DiscoveryCacheException|HttpExceptionResponderException|ModuleException|ConfigException
      */
     public function boot(
         array $globalMiddleware = [],
@@ -118,7 +120,7 @@ readonly class RoutingBootstrapper
      * this boot used it, otherwise from a scan of every module.
      *
      * @return array<int, HttpExceptionResponderDefinition>
-     * @throws ContainerExceptionInterface|DiscoveryCacheException|HttpExceptionResponderException
+     * @throws ContainerExceptionInterface|DiscoveryCacheException|HttpExceptionResponderException|ModuleException
      */
     private function loadResponders(): array
     {
@@ -132,7 +134,7 @@ readonly class RoutingBootstrapper
     }
 
     /**
-     * @throws RouteException|RouteConflictException|ReflectionException|ContainerExceptionInterface|DiscoveryCacheException
+     * @throws RouteException|RouteConflictException|ReflectionException|ContainerExceptionInterface|DiscoveryCacheException|ModuleException|ConfigException
      */
     private function loadRoutes(): RouteCollection
     {
