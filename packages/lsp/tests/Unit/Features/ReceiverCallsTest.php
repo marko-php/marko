@@ -564,10 +564,10 @@ it('returns the line and character of the key', function (): void {
     $calls = new ReceiverCalls()->find($document, [], RECEIVER_CALLS_CONFIG_TYPES);
 
     expect($calls)->toBe([
-        ['key' => 'a.b', 'line' => 3, 'character' => strpos($lines[3], 'a.b')],
-        ['key' => 'c.d', 'line' => 3, 'character' => strpos($lines[3], 'c.d')],
-        ['key' => 'e.f', 'line' => 4, 'character' => strpos($lines[4], 'e.f')],
-        ['key' => 'g.h', 'line' => 5, 'character' => strpos($lines[5], 'g.h')],
+        ['key' => 'a.b', 'line' => 4, 'character' => strpos($lines[4], 'a.b')],
+        ['key' => 'c.d', 'line' => 4, 'character' => strpos($lines[4], 'c.d')],
+        ['key' => 'e.f', 'line' => 5, 'character' => strpos($lines[5], 'e.f')],
+        ['key' => 'g.h', 'line' => 6, 'character' => strpos($lines[6], 'g.h')],
     ]);
 });
 
