@@ -8,7 +8,7 @@ use Marko\Inertia\Svelte\SvelteInertiaFrontend;
 test('inertia-svelte config overlays the parent inertia config', function () {
     $config = require dirname(__DIR__).'/config/inertia.php';
 
-    expect($config['assetEntry'])->toBe('app/svelte-web/resources/js/app.js');
+    expect($config['asset_entry'])->toBe('app/svelte-web/resources/js/app.js');
     expect($config)->not->toHaveKey('ssrEntry');
 });
 

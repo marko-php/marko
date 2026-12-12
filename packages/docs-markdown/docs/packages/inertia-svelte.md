@@ -31,13 +31,13 @@ This package contributes defaults to the parent `config/inertia.php` namespace:
 use Marko\Config\Env;
 
 return [
-    'assetEntry' => Env::string('INERTIA_SVELTE_CLIENT_ENTRY', 'app/svelte-web/resources/js/app.js'),
+    'asset_entry' => Env::string('INERTIA_SVELTE_CLIENT_ENTRY', 'app/svelte-web/resources/js/app.js'),
 ];
 ```
 
 | Key | Purpose |
 | --- | --- |
-| `assetEntry` | Vite entry used by browser-rendered Inertia responses. |
+| `asset_entry` | Vite entry used by browser-rendered Inertia responses. |
 
 ## Usage
 

@@ -13,12 +13,12 @@ This automatically installs `marko/filesystem` and `aws/aws-sdk-php`.
 ## Quick Example
 
 ```php
-use Marko\Filesystem\Manager\FilesystemManager;
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 
 class MediaService
 {
     public function __construct(
-        private FilesystemManager $filesystemManager,
+        private FilesystemManagerInterface $filesystemManager,
     ) {}
 
     public function upload(
