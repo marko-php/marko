@@ -228,14 +228,14 @@ class Application
                 : new CachedDiscovery(),
         );
 
-        // Fork 1 — preferences (independent of the other three)
+        // Fork 1 — preferences (independent of observers and commands; MUST run before plugins, which read them)
         if ($cachePayload !== null) {
             $this->registerPreferencesFromCache($cachePayload['preferences']);
         } else {
             $this->discoverPreferences();
         }
 
-        // Fork 2 — plugins (independent of the other three)
+        // Fork 2 — plugins (MUST run after preferences: a plugin on a replaced class is also registered on its replacement)
         if ($cachePayload !== null) {
             $this->registerPluginsFromCache($cachePayload['plugins']);
         } else {
@@ -406,7 +406,7 @@ class Application
     }
 
     /**
-     * @throws PluginException|ReflectionException
+     * @throws ModuleException|PluginException|PreferenceConflictException|ReflectionException
      */
     private function discoverPlugins(): void
     {
@@ -416,7 +416,7 @@ class Application
             $definitions = $pluginDiscovery->discoverInModule($module);
 
             foreach ($definitions as $definition) {
-                $this->pluginRegistry->register($definition);
+                $this->registerPlugin($definition);
             }
         }
     }
@@ -475,14 +475,52 @@ class Application
     /**
      * @param PluginDefinition[] $definitions
      *
-     * @throws PluginException|ReflectionException
+     * @throws PluginException|PreferenceConflictException|ReflectionException
      */
     private function registerPluginsFromCache(
         array $definitions,
     ): void {
         foreach ($definitions as $definition) {
-            $this->pluginRegistry->register($definition);
+            $this->registerPlugin($definition);
         }
+    }
+
+    /**
+     * Register a plugin as declared. When a Preference replaces its target class, register a copy
+     * on the final replacement too, so the plugin keeps running once the replacement is built.
+     * A plugin on an interface needs no copy: the container finds it through the interface.
+     *
+     * @throws PluginException|PreferenceConflictException|ReflectionException
+     */
+    private function registerPlugin(
+        PluginDefinition $definition,
+    ): void {
+        $this->pluginRegistry->register($definition);
+
+        $replacement = $this->preferenceRegistry->getPreference($definition->targetClass);
+
+        if ($replacement === null) {
+            return;
+        }
+
+        if (!is_a($replacement, $definition->targetClass, true)) {
+            throw PluginException::replacementNotSubtype(
+                pluginClass: $definition->pluginClass,
+                targetClass: $definition->targetClass,
+                replacement: $replacement,
+            );
+        }
+
+        if (interface_exists($definition->targetClass)) {
+            return;
+        }
+
+        $this->pluginRegistry->register(new PluginDefinition(
+            pluginClass: $definition->pluginClass,
+            targetClass: $replacement,
+            beforeMethods: $definition->beforeMethods,
+            afterMethods: $definition->afterMethods,
+        ));
     }
 
     /**

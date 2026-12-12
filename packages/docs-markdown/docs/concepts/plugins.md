@@ -312,6 +312,15 @@ When a plugin targets an interface, it fires regardless of which concrete implem
 - **Target the concrete class** when your plugin is specific to one implementation (e.g., tuning bcrypt cost)
 :::
 
+### Plugins on a replaced class
+
+A plugin on a class that a Preference replaces also runs on the final replacement. The replacement must extend or implement the plugin's target, class or interface, or boot fails with a `PluginException`.
+
+For a class target, boot also fails when:
+
+- the replacement is final, or overrides a hooked method as final
+- a plugin on the replaced class and a plugin on the replacement hook the same method with the same timing and sort order
+
 ### Other interfaces of the target
 
 The object the container returns for an interface plugin also implements the other interfaces of the concrete class behind it. Say a plugin targets `ConnectionInterface` (as `marko/debugbar` does) and the real connection also implements `TransactionInterface`. Code that checks `$connection instanceof TransactionInterface`, or injects `TransactionInterface`, still works.

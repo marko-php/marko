@@ -51,6 +51,27 @@ describe('final targets', function (): void {
     });
 });
 
+describe('replacementNotSubtype', function (): void {
+    it(
+        'names the plugin, the replaced class and the replacement when a replacement is not a subtype',
+        function (): void {
+            $exception = PluginException::replacementNotSubtype(
+                'App\\Plugin\\FooPlugin',
+                'Vendor\\Foo',
+                'App\\Custom\\Foo',
+            );
+
+            expect($exception)->toBeInstanceOf(PluginException::class)
+                ->and($exception->getMessage())
+                ->toContain('App\\Plugin\\FooPlugin')
+                ->toContain('Vendor\\Foo')
+                ->toContain('App\\Custom\\Foo')
+                ->and($exception->getContext())->toContain('App\\Plugin\\FooPlugin')
+                ->and($exception->getSuggestion())->toContain('App\\Custom\\Foo');
+        },
+    );
+});
+
 describe('ambiguousInterfacePlugins', function (): void {
     it('creates ambiguousInterfacePlugins exception listing the conflicting interfaces', function (): void {
         $exception = PluginException::ambiguousInterfacePlugins(

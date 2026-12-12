@@ -11,6 +11,8 @@ Stateless API token authentication --- issue personal access tokens with scoped 
 composer require marko/authentication-token
 ```
 
+An API that only uses token guards needs no session driver.
+
 ## Configuration
 
 Override defaults in `config/authentication-token.php`:
