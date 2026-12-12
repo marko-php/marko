@@ -13,6 +13,7 @@ use Marko\Core\Command\StdinConfirmationPrompter;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Container\PreferenceDiscovery;
 use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Container\PreferenceRegistry;
@@ -199,6 +200,7 @@ class Application
         $this->container = $container;
         $this->container->instance(ContainerInterface::class, $this->container);
         $this->container->instance(Container::class, $this->container);
+        $this->container->instance(ObjectFactoryInterface::class, $this->container);
         $this->container->instance(PsrContainerInterface::class, $this->container);
         $this->container->instance(PreferenceRegistry::class, $this->preferenceRegistry);
         $this->container->instance(ClassFileParser::class, $this->classFileParser);

@@ -14,6 +14,7 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
 use ReflectionUnionType;
+use SensitiveParameter;
 use UnitEnum;
 
 class ArgumentResolver
@@ -21,12 +22,14 @@ class ArgumentResolver
     /**
      * @param ReflectionClass<object> $class
      * @param array<string, mixed> $arguments
+     * @param bool $acceptObjects Values come from ObjectFactoryInterface::make(): any object that fits the type is accepted
      * @throws ArgumentException
      */
     public function validate(
         ReflectionClass $class,
-        array $arguments,
+        #[SensitiveParameter] array $arguments,
         ?string $inheritedFrom = null,
+        bool $acceptObjects = false,
     ): void {
         $constructor = $class->getConstructor();
 
@@ -54,7 +57,7 @@ class ArgumentResolver
                 throw ArgumentException::unknownParameter($class->getName(), (string) $name, array_keys($parameters));
             }
 
-            $this->validateValue($parameters[$name], $value, $class->getName());
+            $this->validateValue($parameters[$name], $value, $class->getName(), $acceptObjects);
         }
     }
 
@@ -63,14 +66,24 @@ class ArgumentResolver
      */
     public function validateValue(
         ReflectionParameter $parameter,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         string $class,
+        bool $acceptObjects = false,
     ): void {
         if ($parameter->isVariadic()) {
             throw ArgumentException::variadicParameter($class, $parameter->getName());
         }
 
         if ($value instanceof Closure) {
+            return;
+        }
+
+        if (
+            $acceptObjects
+            && is_object($value)
+        ) {
+            $this->checkFactoryResult($parameter, $value, $class);
+
             return;
         }
 
@@ -93,7 +106,7 @@ class ArgumentResolver
             return;
         }
 
-        $this->validateClassName($parameter, $type->getName(), $value, $class);
+        $this->validateClassName($parameter, $type->getName(), $value, $class, $acceptObjects);
     }
 
     /**
@@ -101,11 +114,12 @@ class ArgumentResolver
      */
     public function resolveValue(
         ReflectionParameter $parameter,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         string $class,
         ContainerInterface $container,
+        bool $acceptObjects = false,
     ): mixed {
-        $this->validateValue($parameter, $value, $class);
+        $this->validateValue($parameter, $value, $class, $acceptObjects);
 
         $type = $parameter->getType();
 
@@ -137,7 +151,7 @@ class ArgumentResolver
      */
     private function checkFactoryResult(
         ReflectionParameter $parameter,
-        mixed $result,
+        #[SensitiveParameter] mixed $result,
         string $class,
     ): mixed {
         $type = $parameter->getType();
@@ -159,7 +173,7 @@ class ArgumentResolver
 
     private function matchesType(
         ReflectionType $type,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         ReflectionParameter $parameter,
     ): bool {
         if ($type instanceof ReflectionUnionType) {
@@ -192,7 +206,7 @@ class ArgumentResolver
 
     private function matchesNamedType(
         ReflectionNamedType $type,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         ReflectionParameter $parameter,
     ): bool {
         $name = $type->getName();
@@ -223,13 +237,16 @@ class ArgumentResolver
     }
 
     /**
+     * @param bool $runtime A value passed to ObjectFactoryInterface::make(): a string that names no class or
+     *                      interface is reported by type only, because it may be a secret
      * @throws ArgumentException
      */
     private function validateClassName(
         ReflectionParameter $parameter,
         string $type,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         string $class,
+        bool $runtime = false,
     ): void {
         if (
             $value instanceof UnitEnum
@@ -247,7 +264,14 @@ class ArgumentResolver
             );
         }
 
-        if (!is_string($value)) {
+        if (
+            !is_string($value)
+            || (
+                $runtime
+                && !class_exists($value)
+                && !interface_exists($value)
+            )
+        ) {
             throw ArgumentException::typeMismatch($class, $parameter->getName(), $type, get_debug_type($value));
         }
 
@@ -262,7 +286,7 @@ class ArgumentResolver
     private function validateLiteral(
         ReflectionParameter $parameter,
         string $type,
-        mixed $value,
+        #[SensitiveParameter] mixed $value,
         string $class,
     ): void {
         $matches = match ($type) {

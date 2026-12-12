@@ -648,7 +648,7 @@ Bindings tell the container what to create when something requests an interface.
 ],
 ```
 
-**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic like calling a method, reading config, or passing specific constructor values:
+**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic, like calling a method on another service or choosing between classes:
 
 ```php
 'bindings' => [
@@ -656,17 +656,32 @@ Bindings tell the container what to create when something requests an interface.
     GuardInterface::class => function (ContainerInterface $container): GuardInterface {
         return $container->get(AuthManager::class)->guard();
     },
-
-    // Need to pass a config value to the constructor
-    PasswordHasherInterface::class => function (ContainerInterface $container): PasswordHasherInterface {
-        $config = $container->get(AuthConfig::class);
-
-        return new BcryptPasswordHasher(
-            cost: $config->bcryptCost(),
-        );
-    },
 ],
 ```
+
+**A config value for the constructor is not a reason for a closure.** Bind the interface to the class and set the value with `arguments`, so the container still builds the class and Preferences and plugins apply:
+
+```php
+'bindings' => [
+    PasswordHasherInterface::class => BcryptPasswordHasher::class,
+],
+'arguments' => [
+    BcryptPasswordHasher::class => [
+        'cost' => fn (ContainerInterface $container): int => $container->get(AuthConfig::class)->bcryptCost(),
+    ],
+],
+```
+
+**Building with `new`, `arguments` or `make()`:**
+
+| What you are building | How |
+|---|---|
+| A service: a driver, connection, formatter, guard, mailer, or anything else behind an interface, with values from config | bind the class and set the values with `arguments`; a factory calls `$container->get()` |
+| The same, with values known only at runtime | `ObjectFactoryInterface::make()` |
+| A value: an entity, message, record, paginator, config object or exception | `new`. Preferences do not apply to values |
+| Anything that must work when the container does not, such as an error handler's formatters | `new` |
+
+`ObjectFactoryInterface` (`Marko\Core\Container`) is implemented by `Container` and registered by `Application`. `make($class, $arguments)` builds a new instance with Preferences, plugins and `arguments` applied; values passed to it win. It throws for a class bound to a closure.
 
 **Prefer simple bindings, then arguments, then closures.** If a class takes only type-hinted interfaces/classes as constructor params, it's autowirable — no closure needed. If most parameters autowire and one or two need a value, bind the interface to the class and set those with `arguments` (`'arguments' => [Gate::class => ['guard' => fn (ContainerInterface $c) => ...]]`). Only use a closure binding when the construction has real branching. A closure binding that calls `new Foo(...)` bypasses `Foo`'s arguments. Once a class has arguments, its constructor parameter names are public API.
 

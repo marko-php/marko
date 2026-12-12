@@ -16,8 +16,9 @@ use ReflectionException;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
+use SensitiveParameter;
 
-class Container implements ContainerInterface
+class Container implements ContainerInterface, ObjectFactoryInterface
 {
     /** @var array<string, bool> */
     private array $shared = [];
@@ -148,6 +149,27 @@ class Container implements ContainerInterface
         string $id,
     ): mixed {
         return $this->resolve($id);
+    }
+
+    /**
+     * Build a new instance of a class, passing the given constructor values by parameter name.
+     *
+     * Preferences and plugins apply as in get(), but a registered or shared instance is neither used nor replaced.
+     *
+     * @template T of object
+     * @param class-string<T> $class
+     * @param array<string, mixed> $arguments
+     * @return T
+     * @throws ArgumentException|BindingException|CircularDependencyException|ReflectionException|PluginException|PreferenceConflictException
+     */
+    public function make(
+        string $class,
+        #[SensitiveParameter] array $arguments = [],
+    ): object {
+        /** @var T $instance */
+        $instance = $this->build($class, $arguments);
+
+        return $instance;
     }
 
     public function has(
@@ -308,7 +330,9 @@ class Container implements ContainerInterface
     }
 
     /**
-     * Call a Closure binding with the container, then wrap and share the result under the requested id.
+     * Call a Closure binding with the container, then wrap the result.
+     *
+     * A closure may return a shared object and never receives values, so a make() cannot use it.
      *
      * @throws ArgumentException|ReflectionException|PluginException|PreferenceConflictException
      */
@@ -316,8 +340,12 @@ class Container implements ContainerInterface
         string $originalId,
         string $id,
         Closure $binding,
+        bool $forMake,
     ): object {
-        if ($this->effectiveArguments($id) !== []) {
+        if (
+            $forMake
+            || $this->effectiveArguments($id) !== []
+        ) {
             throw ArgumentException::closureBound($id);
         }
 
@@ -325,10 +353,6 @@ class Container implements ContainerInterface
 
         if ($this->pluginInterceptor !== null) {
             $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
-        }
-
-        if (isset($this->shared[$originalId])) {
-            $this->instances[$originalId] = $instance;
         }
 
         return $instance;
@@ -344,6 +368,26 @@ class Container implements ContainerInterface
             return $this->instances[$id];
         }
 
+        $instance = $this->build($id);
+
+        if (isset($this->shared[$id])) {
+            $this->instances[$id] = $instance;
+        }
+
+        return $instance;
+    }
+
+    /**
+     * Build a new instance, following Preferences and bindings. Never reads or stores a shared instance.
+     *
+     * @param array<string, mixed>|null $runtimeArguments Values of a make(), also an empty array. Null for a get().
+     * @throws ArgumentException|BindingException|CircularDependencyException|ReflectionException|PluginException|PreferenceConflictException
+     */
+    private function build(
+        string $id,
+        #[SensitiveParameter] ?array $runtimeArguments = null,
+    ): object {
+        $forMake = $runtimeArguments !== null;
         $originalId = $id;
 
         // Check if there's a preference for this class (class → class replacement)
@@ -360,7 +404,7 @@ class Container implements ContainerInterface
 
             // Closure bindings are called with the container
             if ($binding instanceof Closure) {
-                return $this->resolveClosureBinding($originalId, $id, $binding);
+                return $this->resolveClosureBinding($originalId, $id, $binding, $forMake);
             }
 
             $id = $binding;
@@ -375,7 +419,7 @@ class Container implements ContainerInterface
                 $replacementBinding = $this->bindings[$id] ?? null;
 
                 if ($replacementBinding instanceof Closure) {
-                    return $this->resolveClosureBinding($originalId, $id, $replacementBinding);
+                    return $this->resolveClosureBinding($originalId, $id, $replacementBinding, $forMake);
                 }
             }
         }
@@ -421,6 +465,13 @@ class Container implements ContainerInterface
         $reflectionClass = new ReflectionClass($id);
         $constructor = $reflectionClass->getConstructor();
 
+        if (
+            $runtimeArguments !== null
+            && $runtimeArguments !== []
+        ) {
+            $this->argumentResolver->validate($reflectionClass, $runtimeArguments, acceptObjects: true);
+        }
+
         if ($constructor === null) {
             if ($this->effectiveArguments($id) !== []) {
                 $this->validateClassArguments($reflectionClass);
@@ -440,6 +491,20 @@ class Container implements ContainerInterface
                 }
 
                 foreach ($parameters as $parameter) {
+                    if (
+                        $runtimeArguments !== null
+                        && array_key_exists($parameter->getName(), $runtimeArguments)
+                    ) {
+                        $dependencies[] = $this->argumentResolver->resolveValue(
+                            $parameter,
+                            $runtimeArguments[$parameter->getName()],
+                            $id,
+                            $this,
+                            acceptObjects: true,
+                        );
+                        continue;
+                    }
+
                     if (array_key_exists($parameter->getName(), $arguments)) {
                         $dependencies[] = $this->argumentResolver->resolveValue(
                             $parameter,
@@ -490,7 +555,15 @@ class Container implements ContainerInterface
                     $dependencies[] = $this->resolve($typeName);
                 }
 
-                $instance = $reflectionClass->newInstanceArgs($dependencies);
+                if (!$forMake) {
+                    $instance = $reflectionClass->newInstanceArgs($dependencies);
+                } elseif ($reflectionClass->isInstantiable()) {
+                    // No reflection call, whose frame would hold every value in a stack trace
+                    $instance = new $id(...$dependencies);
+                } else {
+                    // Fails with the same exception as get(), without passing the values
+                    $instance = $reflectionClass->newInstanceArgs();
+                }
             } finally {
                 unset($this->resolving[$id]);
             }
@@ -498,10 +571,6 @@ class Container implements ContainerInterface
 
         if ($this->pluginInterceptor !== null) {
             $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
-        }
-
-        if (isset($this->shared[$originalId])) {
-            $this->instances[$originalId] = $instance;
         }
 
         return $instance;
