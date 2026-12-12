@@ -8,6 +8,7 @@ use Marko\Core\Attributes\Plugin;
 use Marko\Core\Exceptions\PluginException;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionParameter;
 
 class PluginRegistry
 {
@@ -47,11 +48,36 @@ class PluginRegistry
         ]);
 
         foreach ($hookedMethods as $hookedMethod) {
-            if (
-                $reflection->hasMethod($hookedMethod)
-                && $reflection->getMethod($hookedMethod)->isFinal()
-            ) {
+            if (!$reflection->hasMethod($hookedMethod)) {
+                continue;
+            }
+
+            $method = $reflection->getMethod($hookedMethod);
+
+            if ($method->isFinal()) {
                 throw PluginException::cannotTargetFinalMethod(
+                    pluginClass: $plugin->pluginClass,
+                    targetClass: $targetClass,
+                    method: $hookedMethod,
+                );
+            }
+
+            $referenceParameter = array_find(
+                $method->getParameters(),
+                fn (ReflectionParameter $parameter) => $parameter->isPassedByReference(),
+            );
+
+            if ($referenceParameter !== null) {
+                throw PluginException::cannotHookByReferenceParameter(
+                    pluginClass: $plugin->pluginClass,
+                    targetClass: $targetClass,
+                    method: $hookedMethod,
+                    parameter: $referenceParameter->getName(),
+                );
+            }
+
+            if ($method->returnsReference()) {
+                throw PluginException::cannotHookReturnByReference(
                     pluginClass: $plugin->pluginClass,
                     targetClass: $targetClass,
                     method: $hookedMethod,
@@ -181,14 +207,7 @@ class PluginRegistry
             return $class;
         }
 
-        $interfaces = class_implements($class) ?: [];
-        $matchingInterfaces = [];
-
-        foreach ($interfaces as $interface) {
-            if ($this->hasPluginsFor($interface)) {
-                $matchingInterfaces[] = $interface;
-            }
-        }
+        $matchingInterfaces = $this->getPluggedInterfaces($class);
 
         if (count($matchingInterfaces) > 1) {
             throw PluginException::ambiguousInterfacePlugins($class, $matchingInterfaces);
@@ -199,6 +218,24 @@ class PluginRegistry
         }
 
         return null;
+    }
+
+    /**
+     * The interfaces of a class that have plugins registered, sorted by name.
+     *
+     * @param class-string $class
+     * @return array<class-string>
+     */
+    public function getPluggedInterfaces(
+        string $class,
+    ): array {
+        $pluggedInterfaces = array_values(array_filter(
+            class_implements($class) ?: [],
+            $this->hasPluginsFor(?),
+        ));
+        sort($pluggedInterfaces);
+
+        return $pluggedInterfaces;
     }
 
     /**

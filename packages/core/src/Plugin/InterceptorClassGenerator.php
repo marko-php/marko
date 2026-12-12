@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Core\Plugin;
 
 use Marko\Core\Exceptions\PluginException;
+use PropertyHookType;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionIntersectionType;
@@ -24,14 +25,26 @@ use UnitEnum;
  * proxy still satisfies type checks against them; their methods call the target directly and
  * bypass plugins, and a method the plugged interface also declares stays intercepted.
  *
+ * A method of the plugged interface with a by-reference parameter or a by-reference return is
+ * passed straight to the target, keeping its `&`. Plugins work on values, so the registry refuses
+ * a hook on such a method.
+ *
+ * The wrapper declares the properties of the plugged interface, with the hooks the interface asks
+ * for, and passes reads and writes on to the target. Plugins do not run for properties.
+ *
+ * PluginInterceptor refuses to build a wrapper when the object implements another interface that
+ * has plugins. A caller that uses the generator directly can still reach that case: the other
+ * interface is then left out, and its plugins do not run.
+ *
  * An other interface is left out when it, or a parent the plugged interface does not cover, is
- * internal to PHP or has plugins of its own; when it declares a property (its own or inherited);
- * when one of its methods is static, returns by
- * reference, uses a reserved name, returns static or has an object default; or when a method
- * signature or constant clashes with one already emitted (plugged interface first, then the
- * other interfaces by name). Leaving one out keeps the behaviour from before other interfaces
- * were kept. A declaration the wrapper cannot reproduce would be a fatal error in eval(), so
- * each interface is checked by reflection before any code is generated.
+ * internal to PHP or has plugins of its own; when it has a property that the plugged interface
+ * and its parents do not declare; when one of its methods is static, returns by reference, uses a
+ * reserved name, returns static or has an object default; or when a method signature or constant
+ * clashes with one already emitted (plugged interface first, then the other interfaces by name).
+ * An interface that only inherits the properties of the plugged interface is kept. Leaving one out
+ * keeps the behaviour from before other interfaces were kept. A declaration the wrapper cannot
+ * reproduce would be a fatal error in eval(), so each interface is checked by reflection before
+ * any code is generated.
  */
 class InterceptorClassGenerator
 {
@@ -44,6 +57,7 @@ class InterceptorClassGenerator
         'getPluginTargetClass',
         'interceptCall',
         'interceptParentCall',
+        'keepInterceptor',
         'runBeforePlugins',
         'runAfterPlugins',
     ];
@@ -123,7 +137,9 @@ class InterceptorClassGenerator
         $methods = [];
 
         foreach ($this->collectInterfaceMethods($reflection) as $method) {
-            $methods[$method->getName()] = $this->generateWrapperMethod($method);
+            $methods[$method->getName()] = $this->hasReference($method)
+                ? $this->generateDelegatedMethod($method)
+                : $this->generateWrapperMethod($method);
         }
 
         foreach ($otherInterfaces as $otherInterface) {
@@ -132,14 +148,17 @@ class InterceptorClassGenerator
             }
         }
 
-        $methodCode = implode("\n\n", $methods);
+        $memberCode = implode("\n\n", [
+            ...array_map($this->generateWrapperProperty(?), $reflection->getProperties()),
+            ...$methods,
+        ]);
 
         return <<<PHP
         class $className implements $implements, \\Marko\\Core\\Plugin\\PluginInterceptedInterface
         {
             use \\Marko\\Core\\Plugin\\PluginInterception;
 
-        $methodCode
+        $memberCode
         }
         PHP;
     }
@@ -483,7 +502,7 @@ class InterceptorClassGenerator
         $signatures = [];
 
         foreach ($this->collectInterfaceMethods($interface) as $method) {
-            $signatures[$method->getName()] = $this->renderParameters($method, delegated: true)
+            $signatures[$method->getName()] = $this->renderParameters($method)
                 . $this->renderReturnType($method);
         }
 
@@ -494,8 +513,10 @@ class InterceptorClassGenerator
      * Decide whether the wrapper can safely implement another interface of the concrete class.
      *
      * Refused when the interface or any parent is internal to PHP, when it or an uncovered parent
-     * has plugins of its own (delegating would skip them), when it declares a property (own or
-     * inherited; the wrapper reproduces methods only), or when any of its methods is unreproducible. Deciding here, by reflection, avoids a fatal error in eval().
+     * has plugins of its own (delegating would skip them), when it or an uncovered parent has a
+     * property that the covered interfaces do not declare (the wrapper declares only the properties
+     * of the plugged interface and its parents), or when any of its methods is unreproducible.
+     * Deciding here, by reflection, avoids a fatal error in eval().
      *
      * @param class-string $interface
      * @param array<class-string> $coveredInterfaces The plugged interface, its parents and the marker interface
@@ -519,15 +540,40 @@ class InterceptorClassGenerator
             return false;
         }
 
-        $reflection = new ReflectionClass($interface);
-
-        if ($reflection->getProperties() !== []) {
+        if (array_any(
+            array_diff($hierarchy, $coveredInterfaces),
+            fn (string $name) => $this->hasPropertyOutside($name, $coveredInterfaces),
+        )) {
             return false;
         }
 
         return !array_any(
-            $this->collectInterfaceMethods($reflection),
+            $this->collectInterfaceMethods(new ReflectionClass($interface)),
             $this->isUnreproducible(?),
+        );
+    }
+
+    /**
+     * Check if an interface has a property that none of the covered interfaces declares.
+     *
+     * The wrapper declares the properties of the plugged interface and its parents, so those are
+     * fine. Any other property would be left abstract.
+     *
+     * @param class-string $interface
+     * @param array<class-string> $coveredInterfaces
+     * @throws ReflectionException
+     */
+    private function hasPropertyOutside(
+        string $interface,
+        array $coveredInterfaces,
+    ): bool {
+        return array_any(
+            new ReflectionClass($interface)->getProperties(),
+            fn (ReflectionProperty $property) => !in_array(
+                $property->getDeclaringClass()->getName(),
+                $coveredInterfaces,
+                true,
+            ),
         );
     }
 
@@ -623,14 +669,56 @@ class InterceptorClassGenerator
         $args = $this->renderArgumentsArray($method);
 
         $isVoid = $this->isVoidReturn($method);
+        $returnsStatic = $this->containsStaticType($method->getReturnType())
+            ? ', true'
+            : '';
+        $callArguments = "'$name', $args$returnsStatic";
         $body = $isVoid
-            ? "\$this->interceptCall('$name', $args);"
-            : "return \$this->interceptCall('$name', $args);";
+            ? "\$this->interceptCall($callArguments);"
+            : "return \$this->interceptCall($callArguments);";
 
         return <<<PHP
                 public function $name($params)$returnType
                 {
                     $body
+                }
+        PHP;
+    }
+
+    /**
+     * Generate a property of the plugged interface, with the hooks the interface asks for.
+     *
+     * Reads and writes go to the target. Plugins do not run for properties.
+     *
+     * @throws PluginException|ReflectionException
+     */
+    private function generateWrapperProperty(
+        ReflectionProperty $property,
+    ): string {
+        $name = $property->getName();
+        $type = $property->hasType()
+            ? $this->renderType($property->getType()) . ' '
+            : '';
+        $hooks = [];
+        $getHook = $property->getHook(PropertyHookType::Get);
+        $setHook = $property->getHook(PropertyHookType::Set);
+
+        if ($getHook !== null) {
+            $reference = $getHook->returnsReference() ? '&' : '';
+            $hooks[] = "{$reference}get { return \$this->pluginTarget->$name; }";
+        }
+
+        if ($setHook !== null) {
+            $parameter = $setHook->getParameters()[0];
+            $hooks[] = 'set(' . $this->renderParameter($parameter) . ') { $this->pluginTarget->' . $name
+                . ' = $' . $parameter->getName() . '; }';
+        }
+
+        $hookCode = implode("\n            ", $hooks);
+
+        return <<<PHP
+                public $type\$$name {
+                    $hookCode
                 }
         PHP;
     }
@@ -644,23 +732,38 @@ class InterceptorClassGenerator
         ReflectionMethod $method,
     ): string {
         $name = $method->getName();
-        $params = $this->renderParameters($method, delegated: true);
+        $params = $this->renderParameters($method);
         $returnType = $this->renderReturnType($method);
+        $reference = $method->returnsReference() ? '&' : '';
         $args = implode(', ', array_map(
             fn (ReflectionParameter $p) => ($p->isVariadic() ? '...' : '') . '$' . $p->getName(),
             $method->getParameters(),
         ));
-        $call = "\$this->pluginTarget->$name($args);";
-        $body = $this->returnsNothing($method)
-            ? $call
-            : "return $call";
+        $call = "\$this->pluginTarget->$name($args)";
+        $body = match (true) {
+            $this->returnsNothing($method) => "$call;",
+            $this->containsStaticType(
+                $method->getReturnType(),
+            ) => "\$result = \$this->keepInterceptor($call);\n        return \$result;",
+            default => "return $call;",
+        };
 
         return <<<PHP
-                public function $name($params)$returnType
+                public function $reference$name($params)$returnType
                 {
                     $body
                 }
         PHP;
+    }
+
+    /**
+     * Check if a method has a by-reference parameter or returns by reference.
+     */
+    private function hasReference(
+        ReflectionMethod $method,
+    ): bool {
+        return $method->returnsReference()
+            || array_any($method->getParameters(), fn (ReflectionParameter $p) => $p->isPassedByReference());
     }
 
     /**
@@ -694,10 +797,9 @@ class InterceptorClassGenerator
      */
     private function renderParameters(
         ReflectionMethod $method,
-        bool $delegated = false,
     ): string {
         return implode(', ', array_map(
-            $this->renderParameter(?, $delegated),
+            $this->renderParameter(?),
             $method->getParameters(),
         ));
     }
@@ -705,14 +807,13 @@ class InterceptorClassGenerator
     /**
      * Render a single parameter declaration.
      *
-     * Only a delegated method keeps by-reference markers, since it passes its arguments straight
-     * to the target; the intercepted wrapper's output is unchanged.
+     * The by-reference marker is always kept, so the declaration matches the interface or the
+     * parent class.
      *
      * @throws PluginException|ReflectionException
      */
     private function renderParameter(
         ReflectionParameter $param,
-        bool $delegated = false,
     ): string {
         $parts = [];
 
@@ -720,7 +821,7 @@ class InterceptorClassGenerator
             $parts[] = $this->renderType($param->getType());
         }
 
-        $referencePrefix = ($delegated && $param->isPassedByReference())
+        $referencePrefix = $param->isPassedByReference()
             ? '&'
             : '';
         $variadicPrefix = $param->isVariadic() ? '...' : '';
@@ -779,7 +880,9 @@ class InterceptorClassGenerator
 
         if ($type instanceof ReflectionUnionType) {
             return implode('|', array_map(
-                $this->renderType(?),
+                fn (ReflectionType $member): string => $member instanceof ReflectionIntersectionType
+                    ? '(' . $this->renderType($member) . ')'
+                    : $this->renderType($member),
                 $type->getTypes(),
             ));
         }
