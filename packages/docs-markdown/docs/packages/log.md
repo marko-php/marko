@@ -31,7 +31,7 @@ return [
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
-    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 0),
+    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 1),
     'escape_newlines' => true,
     'redact_keys' => [
         'password',

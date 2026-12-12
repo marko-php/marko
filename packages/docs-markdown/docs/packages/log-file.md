@@ -36,7 +36,7 @@ The handler reads these [`marko/log` settings](/docs/packages/log/#configuration
 | Key | Env | Default | Description |
 |---|---|---|---|
 | `path` | `LOG_PATH` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root. A path inside `public/` is refused with `InsecureLogPathException` |
-| `max_file_size` | `LOG_MAX_FILE_SIZE` | `10485760` | Size limit for `SizeRotation` (10 MB) |
+| `max_file_size` | `LOG_MAX_FILE_SIZE` | `10485760` | Size at which `SizeRotation` starts a new file (10 MB). The minimum is 1 |
 | `file_mode` | --- | `0600` | Mode applied to newly created log files |
 | `dir_mode` | --- | `0700` | Mode applied to a newly created log directory |
 
@@ -81,13 +81,15 @@ storage/logs/app-2025-01-15.log
 storage/logs/app-2025-01-16.log
 ```
 
-**Size rotation** --- rotates when a file exceeds the configured size limit (default: 10 MB):
+**Size rotation** --- starts a new file when the current one reaches the size set by `LOG_MAX_FILE_SIZE` (default: 10 MB):
 
 ```
 storage/logs/app.log
 storage/logs/app.1.log
 storage/logs/app.2.log
 ```
+
+To use it, bind `RotationStrategyInterface` to `SizeRotation` in your app module (see [Customization](#customization)).
 
 ### Time and Testing
 
@@ -129,7 +131,20 @@ The logger moved into `marko/log`, and this package now provides only the file h
 
 ## Customization
 
-The module binds `RotationStrategyInterface` to `DailyRotation`, resolved by the container, so the handler picks up a replacement. Replace the rotation strategy via Preference:
+The module binds `RotationStrategyInterface` to `DailyRotation`, resolved by the container, so the handler picks up a replacement. To rotate by size, bind the interface to `SizeRotation` in your app module. The limit comes from `LOG_MAX_FILE_SIZE`:
+
+```php title="app/logging/module.php"
+use Marko\Log\File\Rotation\RotationStrategyInterface;
+use Marko\Log\File\Rotation\SizeRotation;
+
+return [
+    'bindings' => [
+        RotationStrategyInterface::class => SizeRotation::class,
+    ],
+];
+```
+
+To fix the size in code instead, replace the rotation strategy via Preference. A subclass that passes its own `maxSize` ignores `LOG_MAX_FILE_SIZE`:
 
 ```php
 use Marko\Core\Attributes\Preference;
@@ -145,6 +160,8 @@ readonly class CustomRotation extends SizeRotation
     }
 }
 ```
+
+A class with `#[Preference(replaces: SizeRotation::class)]` and its own constructor must keep the `$maxSize` parameter. Without it, boot fails with an `ArgumentException`.
 
 ## API Reference
 
