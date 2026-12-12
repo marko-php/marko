@@ -7,6 +7,7 @@ namespace Marko\Authentication\Contracts;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyPasswordConfirmationAttemptsException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use SensitiveParameter;
 
 /**
@@ -28,7 +29,7 @@ interface PasswordConfirmationInterface
      *
      * Attempts are throttled per user (authentication.password_confirmation.throttle).
      *
-     * @throws TooManyPasswordConfirmationAttemptsException|AuthException
+     * @throws TooManyPasswordConfirmationAttemptsException|AuthException|InvalidDurationException
      */
     public function confirm(
         AuthenticatableInterface $user,

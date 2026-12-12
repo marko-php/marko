@@ -26,6 +26,8 @@ use Marko\AuthenticationPasskey\Exceptions\TooManyPasskeyAttemptsException;
 use Marko\AuthenticationPasskey\Guard\PasskeyGuard;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Psr\Clock\ClockInterface;
@@ -94,7 +96,7 @@ readonly class PasskeyAuthentication
      * passkey's owner in. Afterwards the session counts as password-confirmed.
      *
      * @param array<mixed> $credential The PublicKeyCredential JSON from the browser
-     * @throws PasskeyAuthenticationFailedException|TooManyPasskeyAttemptsException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyAuthenticationFailedException|TooManyPasskeyAttemptsException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|InvalidDurationException
      */
     public function authenticate(
         array $credential,
@@ -129,7 +131,7 @@ readonly class PasskeyAuthentication
      * RequirePasswordConfirmationMiddleware.
      *
      * @param array<mixed> $credential The PublicKeyCredential JSON from the browser
-     * @throws PasskeyAuthenticationFailedException|TooManyPasskeyAttemptsException|UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyAuthenticationFailedException|TooManyPasskeyAttemptsException|UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|InvalidDurationException
      */
     public function confirm(
         array $credential,
@@ -147,7 +149,7 @@ readonly class PasskeyAuthentication
      * Count this attempt for the client and stop it when the client is locked out.
      *
      * @return string The throttle key
-     * @throws TooManyPasskeyAttemptsException|PasskeyConfigurationException
+     * @throws TooManyPasskeyAttemptsException|PasskeyConfigurationException|InvalidDurationException
      */
     private function throttle(): string
     {
@@ -155,12 +157,17 @@ readonly class PasskeyAuthentication
         $attempt = $this->rateLimiter->attempt(
             $key,
             $this->config->throttleMaxAttempts(),
-            $this->config->throttleDecaySeconds(),
+            Durations::ofSeconds(
+                $this->config->throttleDecaySeconds(),
+                'authentication-passkey.throttle.decay_seconds',
+            ),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyPasskeyAttemptsException::lockedOut(
-                $attempt->retryAfter() ?? $this->config->throttleDecaySeconds(),
+                $attempt->retryAfter() !== null
+                    ? Durations::toSeconds($attempt->retryAfter())
+                    : $this->config->throttleDecaySeconds(),
             );
         }
 

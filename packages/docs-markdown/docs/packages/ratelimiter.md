@@ -161,6 +161,7 @@ For custom throttling logic, inject `RateLimiterInterface`. Keys can be any stri
 
 ```php
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
+use Time\Duration;
 
 public function __construct(
     private readonly RateLimiterInterface $rateLimiter,
@@ -172,14 +173,18 @@ public function processLogin(
     $result = $this->rateLimiter->attempt(
         "login:$email",
         5,
-        300,
+        Duration::fromMinutes(5),
     );
 
     if (!$result->allowed()) {
-        // Too many attempts, retry after $result->retryAfter() seconds
+        // Too many attempts, retry after $result->retryAfter() (a Duration)
     }
 }
 ```
+
+The window length and `RateLimitResult::retryAfter()` are PHP 8.6 `Time\Duration` values, not numbers of seconds. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. The `ratelimiter.default_decay_seconds` config key and `#[RateLimit(decaySeconds: ...)]` stay integer seconds, and the `Retry-After` header stays whole seconds, rounded up.
+
+Upgrade note: a call such as `$rateLimiter->attempt($key, 5, 300)` now fails with a `TypeError`. Pass `Duration::fromSeconds(300)` or `Duration::fromMinutes(5)`, and read `retryAfter()` as a `Duration` instead of an `int`.
 
 ### Checking Without Incrementing
 
@@ -210,6 +215,7 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\RateLimiter;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 it('counts retry after down and then resets the window', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
@@ -219,12 +225,13 @@ it('counts retry after down and then resets the window', function (): void {
     );
     $rateLimiter = new RateLimiter($cache, $clock);
 
-    $rateLimiter->attempt('login:ada@example.com', 1, 60);
+    $rateLimiter->attempt('login:ada@example.com', 1, Duration::fromSeconds(60));
     $clock->travel('+20 seconds');
-    expect($rateLimiter->attempt('login:ada@example.com', 1, 60)->retryAfter())->toBe(40);
+    expect($rateLimiter->attempt('login:ada@example.com', 1, Duration::fromSeconds(60))->retryAfter())
+        ->toEqual(Duration::fromSeconds(40));
 
     $clock->travel('+41 seconds');
-    expect($rateLimiter->attempt('login:ada@example.com', 1, 60)->allowed())->toBeTrue();
+    expect($rateLimiter->attempt('login:ada@example.com', 1, Duration::fromSeconds(60))->allowed())->toBeTrue();
 });
 ```
 
@@ -238,6 +245,7 @@ Replace `RateLimiter` via [Preferences](/docs/packages/core/) to change the coun
 use Marko\Core\Attributes\Preference;
 use Marko\RateLimiter\RateLimiter;
 use Marko\RateLimiter\RateLimitResult;
+use Time\Duration;
 
 #[Preference(replaces: RateLimiter::class)]
 readonly class SlidingWindowRateLimiter extends RateLimiter
@@ -245,7 +253,7 @@ readonly class SlidingWindowRateLimiter extends RateLimiter
     public function attempt(
         string $key,
         int $maxAttempts,
-        int $decaySeconds,
+        Duration $decay,
     ): RateLimitResult {
         // Custom sliding window logic
     }
@@ -259,10 +267,12 @@ To change who a request is limited as, bind `RateLimitKeyResolverInterface` (see
 ### RateLimiterInterface
 
 ```php
+use Time\Duration;
+
 public function attempt(
     string $key,
     int $maxAttempts,
-    int $decaySeconds,
+    Duration $decay,
 ): RateLimitResult;
 public function tooManyAttempts(
     string $key,
@@ -276,10 +286,14 @@ public function clear(string $key): void;
 ### RateLimitResult
 
 ```php
+use Time\Duration;
+
 public function allowed(): bool;
 public function remaining(): int;
-public function retryAfter(): ?int;
+public function retryAfter(): ?Duration;
 ```
+
+`retryAfter()` is `null` when the attempt was allowed. The constructor takes the same `?Duration`.
 
 ### RateLimit (attribute)
 
@@ -327,11 +341,14 @@ Throws `ClientIpException` if `REMOTE_ADDR` is missing or a `trusted_proxies` en
 
 ```php
 use Marko\RateLimiter\Config\RateLimiterConfig;
+use Time\Duration;
 
 public function defaultMaxAttempts(): int;
-public function defaultDecaySeconds(): int;
+public function defaultDecay(): Duration;
 public function ipv6Prefix(): int;
 ```
+
+`defaultDecay()` converts the integer `ratelimiter.default_decay_seconds` config value to a `Duration`. It replaces `defaultDecaySeconds(): int`.
 
 ### RateLimitMiddleware
 

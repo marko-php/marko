@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\RateLimiter;
 
+use DateTimeImmutable;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
@@ -11,6 +12,8 @@ use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
+use Time\TimeException;
 
 readonly class RateLimiter implements RateLimiterInterface
 {
@@ -23,18 +26,15 @@ readonly class RateLimiter implements RateLimiterInterface
      * A cache failure propagates as a CacheException: the limiter fails closed
      * rather than allowing a request it could not count.
      *
-     * @throws InvalidKeyException|CacheException|InvalidDurationException
+     * @throws InvalidKeyException|CacheException|InvalidDurationException|TimeException
      */
     public function attempt(
         string $key,
         int $maxAttempts,
-        int $decaySeconds,
+        Duration $decay,
     ): RateLimitResult {
         $cacheKey = $this->getCacheKey($key);
-        $count = $this->cache->increment(
-            $cacheKey,
-            Durations::ofSeconds($decaySeconds, 'RateLimiter::attempt() $decaySeconds'),
-        );
+        $count = $this->cache->increment($cacheKey, $decay);
 
         if ($count > $maxAttempts) {
             $item = $this->cache->getItem($cacheKey);
@@ -44,13 +44,16 @@ readonly class RateLimiter implements RateLimiterInterface
                 $item->isHit()
                 && $item->expiresAt() !== null
             ) {
-                $retryAfter = max(0, $item->expiresAt()->getTimestamp() - $this->clock->now()->getTimestamp());
+                $retryAfter = Durations::between(
+                    $this->clock->now(),
+                    DateTimeImmutable::createFromInterface($item->expiresAt()),
+                );
             }
 
             return new RateLimitResult(
                 allowed: false,
                 remaining: 0,
-                retryAfter: $retryAfter ?? $decaySeconds,
+                retryAfter: $retryAfter ?? $decay,
             );
         }
 

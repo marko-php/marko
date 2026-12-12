@@ -525,9 +525,12 @@ public function login(): Response
 
 `expires: null` or `expires: 0` omits the `Expires` attribute entirely, producing a browser-session cookie instead of a persistent one. Cookie values are `rawurlencode()`d automatically, so a value containing `;` cannot inject a second attribute. An invalid cookie name throws `CookieException`, as does `sameSite: 'None'` without `secure: true` --- browsers silently drop such cookies, so Marko fails loudly instead.
 
-To give a cookie a lifetime instead of a timestamp, pass `maxAge` in seconds. Browsers count it from when they receive the cookie, so it is unaffected by clock skew between server and client, and it wins over `Expires` when both are sent:
+To give a cookie a lifetime instead of a timestamp, pass `maxAge` as a PHP 8.6 `Time\Duration`. Browsers count it from when they receive the cookie, so it is unaffected by clock skew between server and client, and it wins over `Expires` when both are sent:
 
 ```php
+use Marko\Routing\Http\Cookie;
+use Time\Duration;
+
 // Remember the user for 30 days
 $response = $response->withCookie(new Cookie(
     name: 'remember',
@@ -536,14 +539,16 @@ $response = $response->withCookie(new Cookie(
     secure: true,
     httpOnly: true,
     sameSite: 'Lax',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: Duration::fromHours(24 * 30),
 ));
 
 // Delete the cookie: Max-Age=0 expires it immediately
-$response = $response->withCookie(new Cookie(name: 'remember', path: '/', maxAge: 0));
+$response = $response->withCookie(new Cookie(name: 'remember', path: '/', maxAge: Duration::fromSeconds(0)));
 ```
 
-`maxAge` emits only `Max-Age=`; no `Expires` is derived from it. Pass `expires` as well if you need to support clients that predate `Max-Age`. A zero or negative `maxAge` is sent as `Max-Age=0`, which deletes the cookie.
+`maxAge` emits only `Max-Age=`, in whole seconds rounded up; no `Expires` is derived from it. Pass `expires` as well if you need to support clients that predate `Max-Age`. A zero or negative `maxAge` is sent as `Max-Age=0`, which deletes the cookie. `expires` is still a Unix timestamp.
+
+Upgrade note: `maxAge: 2592000` now fails with a `TypeError`. Pass `Duration::fromHours(24 * 30)`.
 
 Read cookies sent by the client with `Request::cookie()`, which mirrors `query()` and `post()`:
 
@@ -904,7 +909,7 @@ public function show(int $id): Response
 }
 ```
 
-Named constructors cover the common cases: `badRequest()`, `unauthorized()`, `forbidden()`, `notFound()`, `methodNotAllowed(['GET', 'HEAD'])` (sets `Allow`), `conflict()`, and `tooManyRequests(retryAfter: 60)` (sets `Retry-After`). For anything else use the constructor, which accepts any `400`--`599` status plus headers and extra client-safe data:
+Named constructors cover the common cases: `badRequest()`, `unauthorized()`, `forbidden()`, `notFound()`, `methodNotAllowed(['GET', 'HEAD'])` (sets `Allow`), `conflict()`, and `tooManyRequests(retryAfter: Duration::fromSeconds(60))` (sets `Retry-After` in whole seconds, rounded up; a negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`). For anything else use the constructor, which accepts any `400`--`599` status plus headers and extra client-safe data:
 
 ```php
 throw new HttpException(
@@ -1499,6 +1504,7 @@ public function headerValueFor(string $path): string;
 
 ```php
 use Marko\Routing\Http\Cookie;
+use Time\Duration;
 
 public function __construct(
     string $name,
@@ -1509,7 +1515,7 @@ public function __construct(
     bool $secure = false,
     bool $httpOnly = false,
     ?string $sameSite = null,
-    ?int $maxAge = null,
+    ?Duration $maxAge = null,
 )
 
 public function name(): string;
@@ -1520,13 +1526,13 @@ public function domain(): ?string;
 public function secure(): bool;
 public function httpOnly(): bool;
 public function sameSite(): ?string;
-public function maxAge(): ?int;
+public function maxAge(): ?Duration;
 public function toSetCookieString(): string;
 ```
 
 `value()` returns the raw value, before the URL-encoding applied in the `Set-Cookie` line.
 
-`expires: null` or `expires: 0` omits the `Expires` attribute, producing a browser-session cookie. `maxAge` (seconds) adds `Max-Age=` after `Expires`; `maxAge()` returns it as given, and a zero or negative value is sent as `Max-Age=0`, which deletes the cookie. No `Expires` is derived from `maxAge`. The value passed to `toSetCookieString()` is `rawurlencode()`d. The constructor throws `CookieException` for an invalid cookie name (control characters, whitespace, or separator characters such as `( ) < > @ , ; : \ " / [ ] ? = { }`), and also throws when `sameSite` is `'None'` without `secure: true`.
+`expires: null` or `expires: 0` omits the `Expires` attribute, producing a browser-session cookie. `maxAge` (a `Duration`) adds `Max-Age=` after `Expires`, in whole seconds rounded up; `maxAge()` returns it as given, and a zero or negative value is sent as `Max-Age=0`, which deletes the cookie. No `Expires` is derived from `maxAge`. The value passed to `toSetCookieString()` is `rawurlencode()`d. The constructor throws `CookieException` for an invalid cookie name (control characters, whitespace, or separator characters such as `( ) < > @ , ; : \ " / [ ] ? = { }`), and also throws when `sameSite` is `'None'` without `secure: true`.
 
 ### MiddlewareInterface
 
@@ -1544,6 +1550,7 @@ interface MiddlewareInterface
 
 ```php
 use Marko\Routing\Exceptions\HttpException;
+use Time\Duration;
 
 public function __construct(
     int $statusCode,             // 400-599, otherwise InvalidArgumentException
@@ -1565,10 +1572,12 @@ public static function methodNotAllowed(
 ): self;
 public static function conflict(string $message = ''): self;
 public static function tooManyRequests(
-    ?int $retryAfter = null,
+    ?Duration $retryAfter = null,
     string $message = '',
 ): self;
 ```
+
+`tooManyRequests()` sends `Retry-After` in whole seconds, rounded up. A negative `Duration` throws `InvalidDurationException`.
 
 `HttpException` implements `Marko\Core\Exceptions\HttpExceptionInterface`:
 

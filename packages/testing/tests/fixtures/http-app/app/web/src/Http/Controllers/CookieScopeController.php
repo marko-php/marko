@@ -14,6 +14,7 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Session\Middleware\SessionMiddleware;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Sets a cookie described by the query string and echoes the cookies a request carries,
@@ -79,7 +80,7 @@ class CookieScopeController
                 domain: is_string($domain) ? $domain : null,
                 secure: $request->query('secure') === '1',
                 sameSite: is_string($sameSite) ? $sameSite : null,
-                maxAge: is_string($maxAge) ? (int) $maxAge : null,
+                maxAge: is_string($maxAge) ? self::maxAgeFromSeconds((int) $maxAge) : null,
             ));
     }
 
@@ -107,5 +108,13 @@ class CookieScopeController
         Request $request,
     ): Response {
         return $this->echo($request);
+    }
+
+    private static function maxAgeFromSeconds(
+        int $seconds,
+    ): Duration {
+        $duration = Duration::fromSeconds(abs($seconds));
+
+        return $seconds < 0 ? $duration->negate() : $duration;
     }
 }

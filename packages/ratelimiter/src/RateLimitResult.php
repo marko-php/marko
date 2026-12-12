@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\RateLimiter;
 
+use Time\Duration;
+
 readonly class RateLimitResult
 {
     public function __construct(
         private bool $allowed,
         private int $remaining,
-        private ?int $retryAfter = null,
+        private ?Duration $retryAfter = null,
     ) {}
 
     public function allowed(): bool
@@ -22,7 +24,7 @@ readonly class RateLimitResult
         return $this->remaining;
     }
 
-    public function retryAfter(): ?int
+    public function retryAfter(): ?Duration
     {
         return $this->retryAfter;
     }

@@ -8,7 +8,11 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordConfirmationInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyPasswordConfirmationAttemptsException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Psr\Clock\ClockInterface;
@@ -31,6 +35,9 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
         private AuthConfig $authConfig,
     ) {}
 
+    /**
+     * @throws TooManyPasswordConfirmationAttemptsException|AuthException|ConfigNotFoundException|InvalidDurationException
+     */
     public function confirm(
         AuthenticatableInterface $user,
         #[SensitiveParameter] string $password,
@@ -39,12 +46,17 @@ readonly class PasswordConfirmation implements PasswordConfirmationInterface
         $attempt = $this->rateLimiter->attempt(
             $throttleKey,
             $this->authConfig->passwordConfirmationThrottleMaxAttempts(),
-            $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
+            Durations::ofSeconds(
+                $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
+                'authentication.password_confirmation.throttle.decay_seconds',
+            ),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyPasswordConfirmationAttemptsException::lockedOut(
-                $attempt->retryAfter() ?? $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
+                $attempt->retryAfter() !== null
+                    ? Durations::toSeconds($attempt->retryAfter())
+                    : $this->authConfig->passwordConfirmationThrottleDecaySeconds(),
             );
         }
 

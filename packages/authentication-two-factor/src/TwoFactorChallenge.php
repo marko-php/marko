@@ -20,6 +20,7 @@ use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
@@ -99,13 +100,18 @@ readonly class TwoFactorChallenge
         $attempt = $this->rateLimiter->attempt(
             $throttleKey,
             $this->twoFactorConfig->throttleMaxAttempts(),
-            $this->twoFactorConfig->throttleDecaySeconds(),
+            Durations::ofSeconds(
+                $this->twoFactorConfig->throttleDecaySeconds(),
+                'authentication-two-factor.throttle.decay_seconds',
+            ),
         );
 
         if (!$attempt->allowed()) {
             throw TooManyTwoFactorAttemptsException::lockedOut(
                 $guardName,
-                $attempt->retryAfter() ?? $this->twoFactorConfig->throttleDecaySeconds(),
+                $attempt->retryAfter() !== null
+                    ? Durations::toSeconds($attempt->retryAfter())
+                    : $this->twoFactorConfig->throttleDecaySeconds(),
             );
         }
 

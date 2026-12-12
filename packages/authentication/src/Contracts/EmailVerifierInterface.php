@@ -11,6 +11,7 @@ use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\Authentication\Exceptions\UserPersisterException;
 use Marko\Authentication\MustVerifyEmailInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
@@ -25,7 +26,7 @@ interface EmailVerifierInterface
      * Send a signed, expiring verification link through VerificationNotifierInterface.
      * At most one link per user is sent every authentication.verification.throttle_seconds.
      *
-     * @throws AuthException|ConfigNotFoundException|UrlGenerationException|UrlSigningException
+     * @throws AuthException|ConfigNotFoundException|InvalidDurationException|UrlGenerationException|UrlSigningException
      */
     public function sendVerificationLink(
         MustVerifyEmailInterface $user,

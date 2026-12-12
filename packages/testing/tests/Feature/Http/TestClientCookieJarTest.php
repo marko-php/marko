@@ -359,6 +359,16 @@ describe('TestClient cookie jar expiry', function (): void {
         expect($client->cookieJar())->toBe([]);
     });
 
+    it('expires a jar cookie the Max-Age Duration after the response', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $client = clientWithFakeClock($clock);
+        $client->get('/jar/set', ['name' => 'token', 'value' => 't', 'path' => '/', 'max_age' => '5400']);
+
+        [$token] = $client->cookieJar();
+
+        expect($token->expiresAt)->toBe($clock->now()->getTimestamp() + 5400);
+    });
+
     it('exposes the expiry in cookieJar, null for a session cookie', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $client = clientWithFakeClock($clock);

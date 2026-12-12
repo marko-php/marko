@@ -16,6 +16,7 @@ use Marko\Redis\RedisConnectionFactory;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Predis\Client;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /*
  * Runs RateLimiter on marko/cache-redis against a real Redis server. Point it
@@ -140,30 +141,30 @@ describe('RateLimiter on a real Redis server', function (): void {
     });
 
     it('denies the third attempt with a positive retryAfter against redis', function (): void {
-        $first = $this->limiter->attempt('203.0.113.50', 2, 60);
-        $second = $this->limiter->attempt('203.0.113.50', 2, 60);
-        $third = $this->limiter->attempt('203.0.113.50', 2, 60);
+        $first = $this->limiter->attempt('203.0.113.50', 2, Duration::fromSeconds(60));
+        $second = $this->limiter->attempt('203.0.113.50', 2, Duration::fromSeconds(60));
+        $third = $this->limiter->attempt('203.0.113.50', 2, Duration::fromSeconds(60));
 
         expect($first->allowed())->toBeTrue()
             ->and($second->allowed())->toBeTrue()
             ->and($third->allowed())->toBeFalse()
-            ->and($third->retryAfter())->toBeGreaterThan(0)
-            ->toBeLessThanOrEqual(60);
+            ->and($third->retryAfter() > Duration::fromSeconds(0))->toBeTrue()
+            ->and($third->retryAfter() <= Duration::fromSeconds(60))->toBeTrue();
     })->skip(fn (): bool => rateLimiterRedisUnavailable(), rateLimiterRedisSkipReason());
 
     it('reports tooManyAttempts from a redis counter', function (): void {
-        $this->limiter->attempt('203.0.113.50', 2, 60);
-        $this->limiter->attempt('203.0.113.50', 2, 60);
+        $this->limiter->attempt('203.0.113.50', 2, Duration::fromSeconds(60));
+        $this->limiter->attempt('203.0.113.50', 2, Duration::fromSeconds(60));
 
         expect($this->limiter->tooManyAttempts('203.0.113.50', 2))->toBeTrue()
             ->and($this->limiter->tooManyAttempts('203.0.113.51', 2))->toBeFalse();
     })->skip(fn (): bool => rateLimiterRedisUnavailable(), rateLimiterRedisSkipReason());
 
     it('limits an IPv6 client against redis', function (): void {
-        $this->limiter->attempt('2001:db8::1', 1, 60);
-        $denied = $this->limiter->attempt('2001:db8::1', 1, 60);
+        $this->limiter->attempt('2001:db8::1', 1, Duration::fromSeconds(60));
+        $denied = $this->limiter->attempt('2001:db8::1', 1, Duration::fromSeconds(60));
 
         expect($denied->allowed())->toBeFalse()
-            ->and($denied->retryAfter())->toBeGreaterThan(0);
+            ->and($denied->retryAfter() > Duration::fromSeconds(0))->toBeTrue();
     })->skip(fn (): bool => rateLimiterRedisUnavailable(), rateLimiterRedisSkipReason());
 });

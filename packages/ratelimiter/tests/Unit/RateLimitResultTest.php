@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\RateLimiter\RateLimitResult;
+use Time\Duration;
 
 describe('RateLimitResult', function (): void {
     it('creates allowed result with remaining attempts', function (): void {
@@ -20,12 +21,12 @@ describe('RateLimitResult', function (): void {
         $result = new RateLimitResult(
             allowed: false,
             remaining: 0,
-            retryAfter: 30,
+            retryAfter: Duration::fromSeconds(30),
         );
 
         expect($result->allowed())->toBeFalse()
             ->and($result->remaining())->toBe(0)
-            ->and($result->retryAfter())->toBe(30);
+            ->and($result->retryAfter())->toEqual(Duration::fromSeconds(30));
     });
 
     it('defaults retry after to null', function (): void {

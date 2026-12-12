@@ -6,7 +6,10 @@ namespace Marko\RateLimiter\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Exceptions\ClientIpException;
+use Time\Duration;
 
 readonly class RateLimiterConfig
 {
@@ -23,11 +26,14 @@ readonly class RateLimiterConfig
     }
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidDurationException
      */
-    public function defaultDecaySeconds(): int
+    public function defaultDecay(): Duration
     {
-        return $this->configRepository->getInt('ratelimiter.default_decay_seconds');
+        return Durations::ofSeconds(
+            $this->configRepository->getInt('ratelimiter.default_decay_seconds'),
+            'ratelimiter.default_decay_seconds',
+        );
     }
 
     /**

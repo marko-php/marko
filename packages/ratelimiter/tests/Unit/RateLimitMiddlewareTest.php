@@ -28,6 +28,7 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 #[RateLimit(maxAttempts: 7, decaySeconds: 70)]
 class InheritanceClassLimitedParent
@@ -68,7 +69,7 @@ class InheritanceTightenedChild extends InheritanceTightenedParent
  */
 class RecordingRateLimiter implements RateLimiterInterface
 {
-    /** @var list<array{key: string, maxAttempts: int, decaySeconds: int}> */
+    /** @var list<array{key: string, maxAttempts: int, decay: Duration}> */
     public array $attempts = [];
 
     public function __construct(
@@ -78,9 +79,9 @@ class RecordingRateLimiter implements RateLimiterInterface
     public function attempt(
         string $key,
         int $maxAttempts,
-        int $decaySeconds,
+        Duration $decay,
     ): RateLimitResult {
-        $this->attempts[] = ['key' => $key, 'maxAttempts' => $maxAttempts, 'decaySeconds' => $decaySeconds];
+        $this->attempts[] = ['key' => $key, 'maxAttempts' => $maxAttempts, 'decay' => $decay];
 
         return $this->result;
     }
@@ -198,7 +199,9 @@ describe('RateLimitMiddleware', function (): void {
             return new Response('OK');
         };
         $middleware = createRateLimitMiddleware(
-            new RecordingRateLimiter(new RateLimitResult(allowed: false, remaining: 0, retryAfter: 45)),
+            new RecordingRateLimiter(
+                new RateLimitResult(allowed: false, remaining: 0, retryAfter: Duration::fromSeconds(45)),
+            ),
             createMiddlewareConfig(maxAttempts: 100),
         );
 
@@ -213,6 +216,27 @@ describe('RateLimitMiddleware', function (): void {
                 'X-RateLimit-Limit' => '100',
                 'X-RateLimit-Remaining' => '0',
             ]);
+    });
+
+    it('writes Retry-After in whole seconds, rounded up', function (): void {
+        $middleware = createRateLimitMiddleware(
+            new RecordingRateLimiter(
+                new RateLimitResult(allowed: false, remaining: 0, retryAfter: Duration::fromMilliseconds(1500)),
+            ),
+        );
+
+        $response = $middleware->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), okHandler());
+
+        expect($response->headers()['Retry-After'])->toBe('2');
+    });
+
+    it('converts the attribute\'s decaySeconds to a Duration before calling the limiter', function (): void {
+        $rateLimiter = new RecordingRateLimiter();
+
+        createRateLimitMiddleware($rateLimiter)
+            ->handle(createRoutedRequest(RateLimitedController::class, 'login'), okHandler());
+
+        expect($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(30));
     });
 
     it('throws ClientIpException when REMOTE_ADDR is absent', function (): void {
@@ -244,7 +268,7 @@ describe('RateLimitMiddleware', function (): void {
         $middleware->handle(createRoutedRequest(PlainController::class, 'index'), okHandler());
 
         expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(7)
-            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(90);
+            ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(90));
     });
 
     it('applies config defaults when the request has no route', function (): void {
@@ -256,10 +280,10 @@ describe('RateLimitMiddleware', function (): void {
 
         $middleware->handle(new Request(server: ['REMOTE_ADDR' => '203.0.113.50']), okHandler());
 
-        expect($rateLimiter->attempts[0])->toBe([
+        expect($rateLimiter->attempts[0])->toEqual([
             'key' => 'global|203.0.113.50',
             'maxAttempts' => 7,
-            'decaySeconds' => 90,
+            'decay' => Duration::fromSeconds(90),
         ]);
     });
 
@@ -270,7 +294,7 @@ describe('RateLimitMiddleware', function (): void {
             ->handle(createRoutedRequest(RateLimitedController::class, 'index'), okHandler());
 
         expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(10)
-            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(120);
+            ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(120));
     });
 
     it('lets the method attribute override the class attribute', function (): void {
@@ -280,7 +304,7 @@ describe('RateLimitMiddleware', function (): void {
             ->handle(createRoutedRequest(RateLimitedController::class, 'login'), okHandler());
 
         expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(2)
-            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(30);
+            ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(30));
     });
 
     it('falls back to config for limits the attribute leaves unset', function (): void {
@@ -290,7 +314,7 @@ describe('RateLimitMiddleware', function (): void {
             ->handle(createRoutedRequest(RateLimitedController::class, 'register'), okHandler());
 
         expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(2)
-            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(75);
+            ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(75));
     });
 
     it('keys the bucket by controller action and client ip', function (): void {
@@ -417,7 +441,7 @@ describe('RateLimitMiddleware', function (): void {
             ->handle(createRoutedRequest(InheritanceClassLimitedChild::class, 'index'), okHandler());
 
         expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(7)
-            ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(70);
+            ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(70));
     });
 
     it(
@@ -429,7 +453,7 @@ describe('RateLimitMiddleware', function (): void {
                 ->handle(createRoutedRequest(InheritanceMethodLimitedChild::class, 'login'), okHandler());
 
             expect($rateLimiter->attempts[0]['maxAttempts'])->toBe(3)
-                ->and($rateLimiter->attempts[0]['decaySeconds'])->toBe(30);
+                ->and($rateLimiter->attempts[0]['decay'])->toEqual(Duration::fromSeconds(30));
         },
     );
 
