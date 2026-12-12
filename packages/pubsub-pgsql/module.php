@@ -16,17 +16,21 @@ return [
         SubscriberInterface::class => PgSqlSubscriber::class,
         PgSqlPubSubConnection::class => static function (ContainerInterface $container): PgSqlPubSubConnection {
             $config = $container->get(ConfigRepositoryInterface::class);
-            $sslMode = $config->get(key: 'pubsub-pgsql.sslmode');
+            $optional = static function (string $key) use ($config): ?string {
+                $value = $config->get(key: $key);
+
+                return ($value === null || $value === '')
+                    ? null
+                    : (string) $value;
+            };
 
             return new PgSqlPubSubConnection(
                 host: $config->getString(key: 'pubsub-pgsql.host'),
                 port: $config->getInt(key: 'pubsub-pgsql.port'),
-                user: $config->getString(key: 'pubsub-pgsql.user'),
-                password: $config->getString(key: 'pubsub-pgsql.password'),
-                database: $config->getString(key: 'pubsub-pgsql.database'),
-                sslMode: ($sslMode === null || $sslMode === '')
-                    ? null
-                    : (string) $sslMode,
+                user: $optional('pubsub-pgsql.user'),
+                password: $optional('pubsub-pgsql.password'),
+                database: $optional('pubsub-pgsql.database'),
+                sslMode: $optional('pubsub-pgsql.sslmode'),
             );
         },
     ],
