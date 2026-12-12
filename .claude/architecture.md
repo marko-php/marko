@@ -176,7 +176,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 |---------|------|-------------|
 | `marko/cache` | Interface | `CacheInterface`, cache items |
 | `marko/cache-file` | Driver | File-based caching |
-| `marko/cache-array` | Driver | In-memory caching (request lifetime) |
+| `marko/cache-array` | Driver | In-memory caching; one cache per application, for as long as the PHP process runs |
 
 ### Mail
 
@@ -410,21 +410,22 @@ Module configuration is split between two files with clear responsibilities:
 - `bindings` - Interface → implementation mappings
 - `arguments` - Constructor argument substitution by class and parameter name; unlisted parameters still autowire (see Dependency Injection section)
 - `singletons` - Shared instances (see Dependency Injection section)
-- `boot` - Closure that runs after all bindings are registered (receives the Container)
+- `boot` - Closure that runs after all bindings are registered (its parameters are injected)
+- `shutdown` - Closure that runs in `Application::shutdown()`, in reverse load order, to undo what `boot` set up (its parameters are injected)
 - `globalMiddleware` - Global HTTP middleware classes
 - `discovery` - Discovery cache contributors (`DiscoveryCacheContributorInterface`) that store this package's own discovery results in the discovery cache
 
-This split keeps standard PHP metadata in the standard location (composer.json) while Marko-specific config lives in module.php. A minimal module only needs a composer.json with a `name` field.
+This split keeps standard PHP metadata in the standard location (composer.json) while Marko-specific config lives in module.php. A minimal module only needs a composer.json with a `name` field and `extra.marko.module: true`. An unknown key in module.php throws a `ModuleException`.
 
 ### Module Discovery
 
-The framework automatically discovers modules by scanning for `composer.json` files:
+The framework automatically discovers modules by scanning for `composer.json` files that set `extra.marko.module: true`:
 
-1. `vendor/*/` - Two levels deep (e.g., `vendor/marko/core/composer.json`)
+1. `vendor/*/*/` - Two levels deep (e.g., `vendor/marko/core/composer.json`)
 2. `modules/**/` - Recursive (any depth)
 3. `app/*/` - One level deep (e.g., `app/blog/composer.json`)
 
-No manual registration required. Just drop a module in the right place and it's discovered.
+No manual registration required. Just drop a module in the right place and it's discovered. An `app/` folder that has a `module.php` or a `src/` directory but not the flag fails the boot, unless it sets `extra.marko.module: false`.
 
 ### Module States
 
@@ -433,7 +434,7 @@ No manual registration required. Just drop a module in the right place and it's 
 
 ### Dependency Resolution
 
-Modules declare their dependencies in the manifest. The framework:
+Modules declare their dependencies in the `require` of their composer.json. The framework:
 
 1. Builds a dependency graph from all module manifests
 2. Detects circular dependencies (error if found)
@@ -442,7 +443,7 @@ Modules declare their dependencies in the manifest. The framework:
 
 ### Conflict Handling
 
-If two modules conflict (e.g., both bind the same interface without one being a preference), the framework throws a loud error with details about the conflict and how to resolve it.
+If two modules conflict (e.g., two `vendor/` modules bind the same interface), the framework throws a loud error with details about the conflict and how to resolve it. Between sources there is no conflict: `app/` overrides `modules/`, which overrides `vendor/`.
 
 ---
 
@@ -464,7 +465,7 @@ package-name/
     Unit/                 # Unit tests (mirrors src/ structure)
     Feature/              # Integration tests
   composer.json           # Package metadata (required) - name, version, require
-  module.php              # Marko config (optional) - enabled, sequence, bindings
+  module.php              # Marko config (optional) - enabled, sequence, bindings, ...
 ```
 
 ### Interface/Implementation Split
@@ -474,14 +475,14 @@ Marko packages follow a consistent pattern: base packages define interfaces, dri
 ### The Pattern
 
 ```
-marko/database            # Interfaces only
-marko/database-mysql      # MySQL implementation, requires marko/database
-marko/database-postgresql # PostgreSQL implementation, requires marko/database
+marko/database        # Interfaces and the code all drivers share
+marko/database-mysql  # MySQL implementation, requires marko/database
+marko/database-pgsql  # PostgreSQL implementation, requires marko/database
 ```
 
 ### How It Works
 
-1. **Base package** (`marko/database`) defines interfaces like `DatabaseInterface`, `QueryBuilderInterface`
+1. **Base package** (`marko/database`) defines interfaces like `ConnectionInterface`, `QueryBuilderInterface`
 2. **Driver packages** (`marko/database-mysql`) require the base package and bind implementations to those interfaces
 3. Installing a driver automatically pulls in the base package via Composer
 4. Installing only the base package results in a loud error at runtime explaining that a driver is needed
@@ -490,19 +491,15 @@ marko/database-postgresql # PostgreSQL implementation, requires marko/database
 
 | Base Package     | Driver Packages                                     |
 |------------------|-----------------------------------------------------|
-| `marko/database` | `marko/database-mysql`, `marko/database-postgresql` |
+| `marko/database` | `marko/database-mysql`, `marko/database-pgsql`, `marko/database-sqlite` |
 | `marko/cache`    | `marko/cache-array`, `marko/cache-file`, `marko/cache-redis` |
-| `marko/view`     | `marko/view-latte`, `marko/view-liquid`             |
-| `marko/errors`   | `marko/errors-basic`, `marko/errors-advanced`       |
-| `marko/queue`    | `marko/queue-rabbitmq`, `marko/queue-sqs`           |
+| `marko/view`     | `marko/view-latte`, `marko/view-twig`               |
+| `marko/errors`   | `marko/errors-simple`, `marko/errors-advanced`      |
+| `marko/queue`    | `marko/queue-sync`, `marko/queue-database`, `marko/queue-redis`, `marko/queue-rabbitmq` |
 
 ### Metapackages
 
-Metapackages bundle common combinations for convenience:
-
-- **`marko/framework`**: Core + routing + database + cache + view + errors + cli (interfaces only, you pick drivers)
-- **`marko/cms`**: Framework + pages + blocks + media
-- **`marko/commerce`**: Framework + catalog + cart + checkout + payments
+`marko/framework` bundles the common packages for convenience: core, routing, cli, errors, errors-simple, config, hashing and validation. Database, cache, session and the other packages that need a driver are only suggested; you pick them.
 
 Using a metapackage is optional. You can always require packages individually for full control.
 
@@ -551,7 +548,7 @@ Engine siblings declare their relationship in `composer.json`:
 }
 ```
 
-The `extra.marko.templates_for` key is the canonical signal. `ModuleTemplateResolver` reads it during boot to build the resolution map.
+The `extra.marko.templates_for` key is the canonical signal. `ModuleTemplateResolver` reads it when it looks up a template.
 
 Engine siblings do **not** need Composer `conflict` declarations against each other. Installing both `marko/admin-panel-latte` and `marko/admin-panel-twig` is harmless — the resolver routes to the right templates based on the configured view extension, and Marko's DI-level detection handles any actual interface conflicts at the driver layer.
 
@@ -733,9 +730,9 @@ interface ResettableInterface
 }
 ```
 
-`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process discovers what to reset via `Container::resolvedInstances(ResettableInterface::class)`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. `resolvedInstances()` is declared on `ContainerInterface` and implemented by `Container`.
+`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process calls `Marko\Core\RequestStateResetter::reset()` before each request. It finds what to reset through `ContainerInterface::resolvedInstances()`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. A resettable service behind a plugin wrapper is reset too. Only shared instances are found, so a service with per-request state must be a singleton or be reset by one, as `AuthManager` does for its guards.
 
-Current implementors: `Session`, `AuthManager`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ActiveRequest` (`marko/routing`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), `Inertia` (`marko/inertia`), and `Translator` (`marko/translation`).
+Current implementors: `UploadedPathRegistry` (`marko/core`), `Session` (`marko/session`), `CsrfTokenManager` (`marko/security`), `Debugbar` (`marko/debugbar`), `AuthManager`, `CurrentRequest`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ActiveRequest` (`marko/routing`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), `Inertia` (`marko/inertia`), and `Translator` (`marko/translation`).
 
 ### Preferences
 
@@ -757,26 +754,27 @@ Shared instances are keyed by the requested name, so an interface and its class 
 
 ### Conflict Handling
 
-If multiple modules bind the same interface without one explicitly overriding the other, the framework throws a loud error. No silent "last one wins" behavior.
+If two modules of the same source (both in `vendor/`, for example) bind the same interface, the framework throws a `BindingConflictException`. No silent "last one wins" behavior. Resolve it by binding the interface in a higher-priority module, or by removing one of the bindings. A Preference does not resolve it: Preferences replace classes, not bindings.
 
 ### Environment-Specific Bindings
 
-For cases where different environments need different implementations (e.g., a mock payment gateway in development vs a real one in production), use the `boot` callback in `module.php` to conditionally register bindings based on `$_ENV['APP_ENV']`.
+For cases where different environments need different implementations (e.g., a mock payment gateway in development vs a real one in production), use the `boot` callback in `module.php` to conditionally register bindings. Ask the injected `Marko\Core\Environment\AppEnvironment` which environment it is, not `$_ENV`: it reads `MARKO_ENV`, then `APP_ENV`, accepts the short names (`dev`, `local`) and answers `production` when neither is set.
 
 Boot callbacks support auto-injection: any dependency registered in the container can be type-hinted as a parameter, and the container resolves it automatically. Use `ContainerInterface` when you need dynamic binding, or type-hint other dependencies directly:
 
 ```php
 // module.php
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Environment\AppEnvironment;
 
 return [
     'bindings' => [
         // Default binding used in all environments
         PaymentGatewayInterface::class => StripePaymentGateway::class,
     ],
-    'boot' => function (ContainerInterface $container) {
+    'boot' => function (ContainerInterface $container, AppEnvironment $appEnvironment): void {
         // Override for development only
-        if (($_ENV['APP_ENV'] ?? 'production') === 'development') {
+        if ($appEnvironment->isDevelopment()) {
             $container->bind(
                 PaymentGatewayInterface::class,
                 MockPaymentGateway::class,
@@ -803,17 +801,17 @@ Boot callbacks run after all module bindings are registered, so `$container->bin
 - The behavior difference can't be achieved through configuration values alone
 
 **When NOT to use this pattern — use config instead:**
-- Different API endpoints per environment → use config with `$_ENV`
+- Different API endpoints per environment → use a config file that reads `Marko\Config\Env`
 - Enabling/disabling features → use config flags
 - Different credentials → use environment variables in config files
 
 ```php
 // WRONG - don't use boot callbacks for config-level differences
-'boot' => function (ContainerInterface $container) {
-    if ($_ENV['APP_ENV'] === 'development') {
+'boot' => function (ContainerInterface $container, AppEnvironment $appEnvironment): void {
+    if ($appEnvironment->isDevelopment()) {
         $container->bind(MailerInterface::class, SandboxMailer::class);
     }
-};
+},
 
 // RIGHT - same mailer class, different config per environment
 // config/mail.php
@@ -853,6 +851,7 @@ Sort order determines execution sequence when multiple plugins target the same m
 - Lower numbers run first (includes negative numbers)
 - Default is 0
 - Only matters when multiple plugins hook the same method with the same timing (before or after)
+- Two plugins that hook the same method of the same target with the same timing need different sort orders; equal ones throw a `PluginException` at boot
 
 ### Plugin Discovery
 
@@ -1088,7 +1087,7 @@ $config->getString('store.currency', scope: 'tenant-eu');  // 'EUR' (from scopes
 $config->getFloat('store.tax_rate', scope: 'tenant-uk');   // 0.08 (falls back to default)
 
 // Without scope - no cascade, accesses directly
-$config->get('store.currency');                            // null (not at top level)
+$config->get('store.currency');                            // throws ConfigNotFoundException (not at top level)
 $config->get('store.default.currency');                    // 'USD' (explicit path)
 ```
 
@@ -1183,7 +1182,7 @@ Once installed, the `marko` command is available in any Marko project.
 The global `marko` command is intentionally minimal. It:
 
 1. Finds the project root (looks for `vendor/marko/core`)
-2. Boots the application via bootstrap.php
+2. Loads the project's `vendor/autoload.php` and boots `Marko\Core\Application`
 3. Hands off to the booted application to run the requested command
 
 The global CLI has no functionality of its own. It never needs updating. All commands come from modules.
@@ -1206,6 +1205,7 @@ Commands are namespaced by convention:
 `marko/core` provides basic commands:
 - `module:list` - Show all modules and their status
 - `list` - Show all available commands
+- `discovery:cache`, `discovery:clear` - Compile and remove the discovery cache
 
 Other modules provide their own:
 - `marko/routing`: `route:list`
@@ -1228,7 +1228,7 @@ Every error provides:
 Error handling is provided by a module that binds `ErrorHandlerInterface`. This follows the standard interface/implementation split:
 
 - `marko/errors` - Defines interfaces
-- `marko/errors-basic` - Simple logging, production-appropriate
+- `marko/errors-simple` - Minimal error pages, production-appropriate
 - `marko/errors-advanced` - Pretty stack traces, suggestions, development-friendly
 
 ### Common Error Types
@@ -1236,7 +1236,7 @@ Error handling is provided by a module that binds `ErrorHandlerInterface`. This 
 | Error                         | Cause                                | Resolution                                    |
 |-------------------------------|--------------------------------------|-----------------------------------------------|
 | `BindingException`            | No implementation for interface      | Install appropriate driver package            |
-| `BindingConflictException`    | Multiple bindings for same interface | Resolve in app module or use Composer replace |
+| `BindingConflictException`    | Multiple bindings for same interface | Bind it in a higher-priority module or remove one binding |
 | `ModuleException`             | Module manifest issues               | Check syntax and dependencies                 |
 | `CircularDependencyException` | Modules depend on each other         | Refactor module boundaries                    |
 | `RouteConflictException`      | Duplicate route definitions          | Use Preference or change paths                |
@@ -1249,21 +1249,21 @@ Error handling is provided by a module that binds `ErrorHandlerInterface`. This 
 
 ### Entry Point
 
-Every Marko application starts with `vendor/marko/core/bootstrap.php`. This is the one hardcoded entry point.
+Every Marko application starts with `Marko\Core\Application::boot($basePath)`. `vendor/marko/core/bootstrap.php` is a legacy entry point that does the same from three explicit paths.
 
 ### marko/core Special Status
 
-`marko/core` is both a module (has `composer.json`) and the bootstrap (has `bootstrap.php`). It's the only package with this dual role because it's the foundation that loads everything else.
+`marko/core` is both a module (has `composer.json`) and the bootstrap (has `Application`). It's the only package with this dual role because it's the foundation that loads everything else.
 
 ### Boot Sequence
 
 1. **Autoload**: Composer autoloader is loaded
-2. **Bootstrap**: `bootstrap.php` is executed
+2. **Bootstrap**: `Application::boot()` is called
 3. **Scan**: Module loader scans `vendor/`, `modules/`, and `app/` for `composer.json` files
 4. **Parse**: All module manifests are read
 5. **Validate**: Dependencies are checked, conflicts detected
 6. **Sort**: Topological sort determines load order
-7. **Boot**: Modules are loaded in order, bindings registered
+7. **Boot**: Bindings, Preferences, plugins, observers, commands and routes are registered, then the modules' `boot` callbacks run in load order
 8. **Ready**: Container is ready, application can handle requests
 
 Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, route, global middleware and entity discovery into `storage/cache/discovery.php`. A boot from that cache scans nothing: it requires each cached module's `module.php` (closures stay live) and hydrates everything else. Packages add their own sections through `DiscoveryCacheContributorInterface` (declared under `discovery` in `module.php`). A fingerprint of `vendor/composer/installed.json` and the `modules/`/`app/` module directories makes a stale cache fail loudly; it is never rebuilt silently.
@@ -1273,8 +1273,8 @@ Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, 
 ```
 public/index.php
   → vendor/autoload.php
-  → vendor/marko/core/bootstrap.php
-  → Handle HTTP request
+  → Application::boot()
+  → Application::handleRequest()
 ```
 
 ### CLI Entry Point
@@ -1283,7 +1283,7 @@ public/index.php
 marko command:name
   → Find project root
   → vendor/autoload.php
-  → vendor/marko/core/bootstrap.php
+  → Application::initialize()
   → Run command
 ```
 
@@ -1293,7 +1293,7 @@ marko command:name
 
 ### Repository Structure
 
-Marko is developed as a monorepo hosted at `github.com/devtomic/marko`. All packages live in a single repository for easier maintenance, coordinated changes, and simplified contribution.
+Marko is developed as a monorepo hosted at `github.com/marko-php/marko`. All packages live in a single repository for easier maintenance, coordinated changes, and simplified contribution.
 
 ```
 marko/
@@ -1302,7 +1302,7 @@ marko/
     routing/
     database/
     database-mysql/
-    database-postgresql/
+    database-pgsql/
     cache/
     cache-file/
     cache-redis/
@@ -1322,9 +1322,9 @@ Each package under `packages/` has its own `composer.json` and can be installed 
 
 For Composer/Packagist compatibility, each package is automatically split to its own read-only repository:
 
-- `github.com/devtomic/marko-core` (read-only mirror)
-- `github.com/devtomic/marko-routing` (read-only mirror)
-- `github.com/devtomic/marko-database` (read-only mirror)
+- `github.com/marko-php/marko-core` (read-only mirror)
+- `github.com/marko-php/marko-routing` (read-only mirror)
+- `github.com/marko-php/marko-database` (read-only mirror)
 - etc.
 
 These split repos are automatically synced via GitHub Actions. Contributors never commit to them directly - all development happens in the main monorepo.
@@ -1354,7 +1354,7 @@ Users see `1.2.4` and know everything is compatible. Packages without changes si
 
 ### Semantic Versioning
 
-Marko follows semantic versioning (SemVer):
+Marko follows semantic versioning (SemVer) from 1.0.0 on. Until then, a minor release may contain breaking changes (see `.claude/release-process.md`):
 
 - **Patch** (1.2.3 → 1.2.4): Bug fixes, no breaking changes
 - **Minor** (1.2.4 → 1.3.0): New features, backward compatible
@@ -1366,31 +1366,31 @@ Releases are managed through the monorepo with automated tooling:
 
 1. **Development**: All work happens in the monorepo via pull requests
 2. **Release**: Maintainer runs release command with desired version
-3. **Automation**: Tooling updates interdependencies, tags release, pushes
+3. **Automation**: Tooling runs the full test suite, writes the changelog, tags the release, pushes
 4. **Split**: GitHub Action splits each package to its read-only repo with the same tag
 5. **Packagist**: Packagist picks up new tags from split repos automatically
 
 ### Interdependencies
 
-Packages that depend on each other use caret version constraints:
+Packages that depend on each other use `self.version`:
 
 ```json
 {
     "require": {
-        "marko/core": "^1.2"
+        "marko/core": "self.version"
     }
 }
 ```
 
-When a release is made, all interdependencies are automatically updated to require the new version. This ensures packages stay in sync.
+It resolves to the tag's own version, so every package of a release requires exactly that release. This ensures packages stay in sync.
 
 ### Official Resources
 
 | Resource            | Location                     |
 |---------------------|------------------------------|
 | Website             | marko.build                  |
-| GitHub Organization | github.com/devtomic          |
-| Monorepo            | github.com/devtomic/marko    |
+| GitHub Organization | github.com/marko-php         |
+| Monorepo            | github.com/marko-php/marko    |
 | Packagist           | packagist.org/packages/marko |
 
 ---

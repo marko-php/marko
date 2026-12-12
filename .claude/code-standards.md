@@ -406,7 +406,7 @@ class BindingConflictException extends MarkoException
         return new self(
             message: "Multiple modules bind the same interface '$interface': $moduleList",
             context: "While loading module bindings for '$interface'",
-            suggestion: 'Use a Preference in a higher-priority module to resolve the conflict',
+            suggestion: 'Resolve the conflict by binding the interface in a higher-priority module (app/ overrides modules/ overrides vendor/), or remove the duplicate binding',
         );
     }
 }
@@ -563,16 +563,14 @@ Templates are pure presentation. Keep them clean, minimal, and consistent.
 
 ## Package README Standards
 
-Every package must have a README.md with these sections:
+A package README is short and links to the package's docs page, which holds the full documentation. Every package must have a README.md with these sections (see `docs/DOCS-STANDARDS.md`):
 
-| Section               | Purpose                                        |
-|-----------------------|------------------------------------------------|
-| **Title + One-Liner** | What it does + practical benefit               |
-| **Overview**          | 2-4 sentences expanding on the benefit         |
-| **Installation**      | Composer command                               |
-| **Usage**             | How module developers use it (THE KEY SECTION) |
-| **Customization**     | Extending via Preferences (if applicable)      |
-| **API Reference**     | Public signatures only                         |
+| Section               | Purpose                                                    |
+|-----------------------|------------------------------------------------------------|
+| **Title + One-Liner** | What it does + practical benefit                           |
+| **Installation**      | Composer command                                           |
+| **Quick Example**     | One short snippet showing the core idea                    |
+| **Documentation**     | Link to `https://marko.build/docs/packages/{name}/`        |
 
 ### Interface vs Implementation Packages
 
@@ -583,7 +581,7 @@ Every package must have a README.md with these sections:
 ### Guidelines
 
 - State the benefit upfront in the one-liner
-- Lead Usage with the common case ("just works")
+- Show the common case ("just works") in the Quick Example
 - Keep prose minimal — let code speak
-- Follow full code standards in Usage/Customization examples
-- Single-line signatures acceptable in API Reference only
+- Follow full code standards in examples
+- Usage, customization and API reference belong on the docs page

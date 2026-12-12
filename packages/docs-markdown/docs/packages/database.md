@@ -1915,6 +1915,38 @@ A data migration is a PHP file that returns an anonymous class. It lives in a `D
 - Every other file in `src/Data/` is a data migration. One that returns something else fails `db:migrate` with `Migration '...' is invalid`.
 - The same file name in `Data/` and `src/Data/` of one module throws a `MigrationException` that names both paths. Rename or remove one of the files.
 
+The class extends `DataMigration`, whose `insert()`, `update()` and `delete()` helpers quote the table and column names:
+
+```php title="app/blog/Data/001_post_statuses.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Migration\DataMigration;
+
+return new class () extends DataMigration
+{
+    public function up(
+        ConnectionInterface $connection,
+    ): void {
+        $this->insert($connection, 'post_statuses', [
+            ['code' => 'draft', 'label' => 'Draft'],
+            ['code' => 'published', 'label' => 'Published'],
+        ]);
+    }
+
+    public function down(
+        ConnectionInterface $connection,
+    ): void {
+        $this->delete($connection, 'post_statuses', ['code' => 'draft']);
+        $this->delete($connection, 'post_statuses', ['code' => 'published']);
+    }
+};
+```
+
+`marko db:migrate` runs it once and records it in the `migrations` table. Pending files in `database/migrations/` run first, then the data migrations of all modules in order of file name. In development, migrations for entity changes are generated after that, so create the table with `db:migrate` before you add the data migration that fills it.
+
 ### Migration Transactions
 
 On PostgreSQL, each schema migration and each data migration runs in its own transaction, together with the write that records it in (or removes it from) the `migrations` table. If any statement fails, the whole migration is rolled back: nothing from it is applied and it is not recorded. Earlier migrations of the same batch that already succeeded stay applied. This holds for `db:migrate`, `db:rollback`, `db:reset` and `db:rebuild`, which run migrations through the same code.

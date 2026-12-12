@@ -402,7 +402,7 @@ class Application
     }
 
     /**
-     * @throws PreferenceConflictException
+     * @throws ModuleException|PreferenceConflictException
      */
     private function discoverPreferences(): void
     {
@@ -439,7 +439,7 @@ class Application
     }
 
     /**
-     * @throws ContainerExceptionInterface|EventException
+     * @throws ContainerExceptionInterface|EventException|ModuleException
      */
     private function discoverObservers(): void
     {
@@ -454,7 +454,7 @@ class Application
     }
 
     /**
-     * @throws CommandException
+     * @throws CommandException|ModuleException
      */
     private function discoverCommands(): void
     {

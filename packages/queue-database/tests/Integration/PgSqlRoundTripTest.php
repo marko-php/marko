@@ -39,9 +39,9 @@ use Time\Duration;
  * These tests run against a real PostgreSQL server. They are skipped (with the reason)
  * unless DB_HOST is set and reachable. Run locally with, for example:
  *
- *   docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=marko_test postgres:17
- *   DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=marko_test DB_USERNAME=postgres DB_PASSWORD=secret \
- *     composer test -- packages/queue-database/tests/Integration
+ *   docker compose -f tests/Integration/compose.yml up -d --wait
+ *   DB_HOST=127.0.0.1 DB_USERNAME=marko DB_PASSWORD=marko \
+ *     ./vendor/bin/pest -c phpunit.xml packages/queue-database/tests/Integration/PgSqlRoundTripTest.php
  */
 
 /**

@@ -7,6 +7,7 @@ namespace Marko\Admin\Discovery;
 use Marko\Admin\Exceptions\AdminException;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use ReflectionException;
 
@@ -35,7 +36,7 @@ class DiscoveredAdminSections
     /**
      * @return array<int, AdminSectionDefinition>
      *
-     * @throws AdminException|DiscoveryCacheException|ReflectionException
+     * @throws AdminException|DiscoveryCacheException|ModuleException|ReflectionException
      */
     public function all(): array
     {

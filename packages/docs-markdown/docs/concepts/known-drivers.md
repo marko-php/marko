@@ -5,7 +5,7 @@ description: How Marko interface packages declare their official drivers via kno
 
 Most Marko interface packages (`marko/cache`, `marko/database`, `marko/queue`, etc.) define an abstraction without an implementation. The implementation lives in a separate sibling driver package (`marko/cache-redis`, `marko/database-pgsql`, `marko/queue-rabbitmq`). For a given interface package, multiple driver siblings may exist, but only one can be bound at a time.
 
-Each interface package ships a `known-drivers.php` file at its package root that lists every official driver for that interface. This file is the curated source of truth: it tells `NoDriverException` what to suggest when no driver is bound, and it feeds skeleton's `composer.json` `suggest` block so `composer create-project marko/skeleton` surfaces driver options at install time.
+Each interface package ships a `known-drivers.php` file at its package root that lists every official driver for that interface. This file is the curated source of truth: it tells `NoDriverException` what to suggest when no driver is installed, and it feeds skeleton's `composer.json` `suggest` block so `composer create-project marko/skeleton` surfaces driver options at install time.
 
 ## File Format
 
@@ -19,7 +19,7 @@ declare(strict_types=1);
 return [
     'marko/cache-file' => 'File-based cache driver (recommended; no infrastructure, single-server apps)',
     'marko/cache-redis' => 'Redis cache driver (distributed deployments and high-throughput)',
-    'marko/cache-array' => 'In-memory cache driver (request-lifetime only; testing and dev)',
+    'marko/cache-array' => 'In-memory cache driver (lives as long as the PHP process; testing and dev)',
 ];
 ```
 
@@ -65,7 +65,7 @@ For non-recommended drivers, describe the driver's nature in one short phrase. A
 When the parenthetical genuinely combines two independent facts, use a semicolon:
 
 ```
-'In-memory cache driver (request-lifetime only; testing and dev)'
+'In-memory cache driver (lives as long as the PHP process; testing and dev)'
 'ImageMagick media driver (higher fidelity; requires ext-imagick)'
 ```
 
@@ -104,7 +104,7 @@ Marko could have mechanically derived "which packages are drivers" from on-disk 
 
 ## NoDriverException Integration
 
-Every interface package's `NoDriverException` reads its driver list from `known-drivers.php` at exception-construction time. When no driver is bound, the suggestion text lists every known driver with its description, the `composer require` command, and a docs URL derived from the package basename:
+When an interface that a driver provides has no binding, the package's `NoDriverException` reads `known-drivers.php` at exception-construction time. The suggestion text lists every known driver with its description, the `composer require` command, and a docs URL derived from the package basename:
 
 ```
 Install one of these drivers:
@@ -114,10 +114,12 @@ Install one of these drivers:
 - marko/cache-redis: Redis cache driver (distributed deployments and high-throughput)
   Install: composer require marko/cache-redis
   Docs: https://marko.build/docs/packages/cache-redis/
-- marko/cache-array: In-memory cache driver (request-lifetime only; testing and dev)
+- marko/cache-array: In-memory cache driver (lives as long as the PHP process; testing and dev)
   Install: composer require marko/cache-array
   Docs: https://marko.build/docs/packages/cache-array/
 ```
+
+Not every `NoDriverException` lists drivers. Some interfaces of a package are not provided by a driver, so installing one would not help. `marko/authentication` names the interface that has no binding and says how to bind it, for example `UserProviderInterface`, which the application implements. `marko/queue` lists drivers only for `QueueInterface` and `FailedJobRepositoryInterface`. For any other queue interface it says that nothing is bound.
 
 The description string is taken verbatim from `known-drivers.php`. This is why description-string consistency matters — every divergence shows up in user-facing error output.
 
