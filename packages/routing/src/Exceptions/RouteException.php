@@ -7,6 +7,7 @@ namespace Marko\Routing\Exceptions;
 use Error;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Routing\RouteDefinition;
+use Throwable;
 
 class RouteException extends MarkoException
 {
@@ -114,6 +115,65 @@ class RouteException extends MarkoException
             message: "Route prefix '$prefix' must start with '/'",
             context: "#[RoutePrefix] on $controller",
             suggestion: "Write the prefix as an absolute path, e.g. #[RoutePrefix('/" . ltrim($prefix, '/') . "')]",
+        );
+    }
+
+    public static function prefixWithoutValue(
+        string $controller,
+    ): self {
+        return new self(
+            message: '#[RoutePrefix] has neither a prefix nor a config key',
+            context: "#[RoutePrefix] on $controller",
+            suggestion: "Give it a prefix, #[RoutePrefix('/api')], a config key, #[RoutePrefix(config: 'admin.route_prefix')], or both, or remove the attribute",
+        );
+    }
+
+    public static function configuredPrefixWithoutContainer(
+        string $controller,
+        string $key,
+    ): self {
+        return new self(
+            message: "Cannot read config key '$key' for #[RoutePrefix]: route discovery was built without a container",
+            context: "#[RoutePrefix(config: '$key')] on $controller",
+            suggestion: 'Pass the container as the last argument when building RouteDiscovery or RouteCollector by hand, or use a literal prefix',
+        );
+    }
+
+    public static function configuredPrefixNotAbsolute(
+        string $controller,
+        string $key,
+        string $value,
+    ): self {
+        return new self(
+            message: "Route prefix '$value' from config key '$key' must start with '/'",
+            context: "#[RoutePrefix(config: '$key')] on $controller",
+            suggestion: "Set '$key' to an absolute path such as '/" . ltrim($value, '/') . "', or '/' for no prefix",
+        );
+    }
+
+    public static function configuredPrefixHasParameter(
+        string $controller,
+        string $key,
+        string $value,
+    ): self {
+        return new self(
+            message: "Route prefix '$value' from config key '$key' must not contain a route parameter ('{' or '}')",
+            context: "#[RoutePrefix(config: '$key')] on $controller",
+            suggestion: "Set '$key' to a static path such as '/admin'. A parameter in a config value would not match any controller argument; put it in the literal prefix or the route path instead",
+        );
+    }
+
+    public static function configuredPrefixInvalidPath(
+        string $controller,
+        string $key,
+        string $value,
+        ?Throwable $previous = null,
+    ): self {
+        return new self(
+            message: "Route prefix '$value' from config key '$key' is not a valid URL path",
+            context: "#[RoutePrefix(config: '$key')] on $controller",
+            suggestion: "Set '$key' to a path with a single leading slash, and write characters a URL cannot hold percent-encoded, for example /caf%C3%A9 instead of /café",
+            previous: $previous,
         );
     }
 
