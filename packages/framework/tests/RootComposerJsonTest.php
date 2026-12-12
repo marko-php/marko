@@ -154,7 +154,7 @@ it(
 );
 
 it('mirrors the raised third-party floors in the root composer.json', function () use ($rootComposer): void {
-    expect($rootComposer['require-dev']['guzzlehttp/guzzle'])->toBe('^7.15.2')
+    expect($rootComposer['require-dev']['guzzlehttp/guzzle'])->toBe('^7.17.4')
         ->and($rootComposer['require-dev']['aws/aws-sdk-php'])->toBe('^3.371.4')
         ->and($rootComposer['require-dev']['amphp/http-server'])->toBe('^3.4.4');
 });

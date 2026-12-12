@@ -552,7 +552,7 @@
         "amphp/redis": "^2.0",
         "aws/aws-sdk-php": "^3.371.4",
         "friendsofphp/php-cs-fixer": "^3.92",
-        "guzzlehttp/guzzle": "^7.15.2",
+        "guzzlehttp/guzzle": "^7.17.4",
         "marko/debugbar": "self.version",
         "nyholm/psr7": "^1.8",
         "pestphp/pest": "^5.3",

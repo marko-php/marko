@@ -33,10 +33,10 @@ describe('module.php', function (): void {
         expect($composer['extra']['marko']['module'])->toBeTrue();
     });
 
-    it('requires guzzlehttp/guzzle ^7.15.2', function (): void {
+    it('requires guzzlehttp/guzzle ^7.17.4', function (): void {
         $composerPath = dirname(__DIR__, 2) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
-        expect($composer['require']['guzzlehttp/guzzle'])->toBe('^7.15.2');
+        expect($composer['require']['guzzlehttp/guzzle'])->toBe('^7.17.4');
     });
 });
