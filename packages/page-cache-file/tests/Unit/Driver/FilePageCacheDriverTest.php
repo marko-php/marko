@@ -475,3 +475,158 @@ it('treats a payload with a non-integer expires_at as a miss', function (): void
 
     expect($this->driver->lookup($request, []))->toBeNull();
 });
+
+it('raises no PHP error when a cached page file cannot be read during lookup', function (): void {
+    $request = createTestRequest('GET', '/locked');
+    $hash = CacheKey::fromRequest($request, [])->hash();
+    writePageCachePayload($this->tmpDir, $hash, [
+        'status_code' => 200,
+        'body' => 'locked',
+        'headers' => [],
+        'expires_at' => null,
+        'created_at' => $this->clock->now()->getTimestamp(),
+    ]);
+    $pageFile = $this->tmpDir . '/pages/' . $hash . '.cache';
+    $errors = [];
+    chmod($pageFile, 0000);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->lookup($request, []);
+    } finally {
+        restore_error_handler();
+        chmod($pageFile, 0644);
+    }
+
+    expect($result)->toBeNull()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');
+
+it('raises no PHP error when an expired entry cannot be removed during lookup', function (): void {
+    $request = createTestRequest('GET', '/expired');
+    $hash = CacheKey::fromRequest($request, [])->hash();
+    writeExpiredPageCacheEntry($this->tmpDir, $hash, $this->clock->now()->getTimestamp());
+    $pagesDir = $this->tmpDir . '/pages';
+    $errors = [];
+    chmod($pagesDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->lookup($request, []);
+    } finally {
+        restore_error_handler();
+        chmod($pagesDir, 0755);
+    }
+
+    expect($result)->toBeNull()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');
+
+it(
+    'still returns the response and leaves no temp file behind when a page cannot be renamed into place',
+    function (): void {
+        $request = createTestRequest('GET', '/blocked');
+        $hash = CacheKey::fromRequest($request, [])->hash();
+        $pagePath = $this->tmpDir . '/pages/' . $hash . '.cache';
+        mkdir($pagePath, 0755, true);
+        $response = new Response(body: 'blocked');
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            $returned = $this->driver->store($request, $response, new CachePolicy(ttl: 3600, tags: []));
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($returned)->toBe($response)
+            ->and(glob($this->tmpDir . '/pages/*.tmp.*'))->toBeEmpty()
+            ->and($errors)->not->toBeEmpty();
+    },
+);
+
+it('raises no PHP error when purgeUrl cannot remove a page file', function (): void {
+    $request = createTestRequest('GET', '/products');
+    $this->driver->store($request, new Response(body: 'products page'), new CachePolicy(ttl: 3600, tags: []));
+    $pagesDir = $this->tmpDir . '/pages';
+    $errors = [];
+    chmod($pagesDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->purgeUrl('http://example.com/products');
+    } finally {
+        restore_error_handler();
+        chmod($pagesDir, 0755);
+    }
+
+    expect($result)->toBeFalse()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');
+
+it('raises no PHP error when clear cannot remove a page file', function (): void {
+    $request = createTestRequest('GET', '/products');
+    $this->driver->store($request, new Response(body: 'products page'), new CachePolicy(ttl: 3600, tags: []));
+    $pagesDir = $this->tmpDir . '/pages';
+    $errors = [];
+    chmod($pagesDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->clear();
+    } finally {
+        restore_error_handler();
+        chmod($pagesDir, 0755);
+    }
+
+    expect($result)->toBeTrue()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');
+
+it('raises no PHP error when clear cannot remove a marker directory', function (): void {
+    $request = createTestRequest('GET', '/product/1');
+    $this->driver->store($request, new Response(body: 'product'), new CachePolicy(ttl: 3600, tags: ['product-1']));
+    $tagDir = $this->tmpDir . '/tags/' . hash('xxh128', 'product-1');
+    $errors = [];
+    chmod($tagDir, 0555);
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $result = $this->driver->clear();
+    } finally {
+        restore_error_handler();
+        chmod($tagDir, 0755);
+    }
+
+    expect($result)->toBeTrue()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can write to any directory');

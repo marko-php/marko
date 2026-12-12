@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Marko\Core\Support;
 
 /**
- * Runs a PHP call that reports failure through a warning (mkdir, rename,
+ * Runs a PHP call that reports failure through a warning (chmod, flock,
  * stream_socket_client, unserialize, ...) and captures the warning's message
  * instead of emitting it, so the caller can fold the reason into a loud
- * exception.
+ * exception. Calls that take a stream context use StreamContext instead;
+ * file_put_contents is the one call that uses both, because a partial write
+ * returns false with a plain E_WARNING that no context stops, so run it here
+ * with a throwing context passed inside.
  *
  * Use this instead of the `@` operator: `@` hides the only part of a failure
  * that says why, and error_get_last() can return a stale, unrelated error.
@@ -19,8 +22,8 @@ namespace Marko\Core\Support;
  * notices and deprecations alike), so wrap only the single call whose failure
  * you are reporting, never a larger block.
  *
- *     if (!ErrorCapture::run($reason, fn (): bool => rename($from, $to))) {
- *         throw SomeException::renameFailed($to, $reason);
+ *     if (!ErrorCapture::run($reason, fn (): bool => chmod($path, 0600))) {
+ *         throw SomeException::chmodFailed($path, $reason);
  *     }
  */
 class ErrorCapture

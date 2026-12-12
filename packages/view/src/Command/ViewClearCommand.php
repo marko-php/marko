@@ -9,7 +9,7 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
-use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\View\CacheDirectoryGuard;
 use Marko\View\Exceptions\InsecureCacheDirectoryException;
 use Marko\View\Exceptions\ViewException;
@@ -17,6 +17,7 @@ use Marko\View\ViewConfig;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use StreamException;
 
 /**
  * Removes every compiled template from the configured view cache directory.
@@ -57,12 +58,12 @@ readonly class ViewClearCommand implements CommandInterface
                 $entry->isDir()
                 && !$entry->isLink()
             ) {
-                $this->remove($path, fn (): bool => rmdir($path));
+                $this->remove($path, fn (): bool => rmdir($path, StreamContext::throwing()));
 
                 continue;
             }
 
-            $this->remove($path, fn (): bool => unlink($path));
+            $this->remove($path, fn (): bool => unlink($path, StreamContext::throwing()));
             $removed++;
         }
 
@@ -79,11 +80,24 @@ readonly class ViewClearCommand implements CommandInterface
         string $path,
         callable $operation,
     ): void {
-        if (!ErrorCapture::run($reason, $operation)) {
+        try {
+            $operation();
+        } catch (StreamException $e) {
+            // Another process may have removed the entry first; a dangling symlink is still an entry
+            clearstatcache(true, $path);
+
+            if (
+                !file_exists($path)
+                && !is_link($path)
+            ) {
+                return;
+            }
+
             throw new ViewException(
                 message: "Could not remove '$path' from the view cache.",
-                context: $reason ?? '',
+                context: StreamContext::reason($e),
                 suggestion: 'Check that the user running this command owns the view cache directory and everything in it.',
+                previous: $e,
             );
         }
     }

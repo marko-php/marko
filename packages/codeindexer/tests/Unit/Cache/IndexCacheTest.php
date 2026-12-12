@@ -1296,7 +1296,7 @@ it(
             $this->fail('Expected IndexCacheException');
         } catch (IndexCacheException $e) {
             expect($e->getMessage())->toBe("Cannot write to index cache: $rootPath/.marko/index.cache")
-                ->and($e->getContext())->toContain('file_put_contents(')
+                ->and($e->getContext())->toContain('Failed to open stream')
                 ->and($e->getContext())->toContain('Is a directory');
         }
     },
@@ -1333,6 +1333,83 @@ it(
             expect($thrown)->toBeInstanceOf(IndexCacheException::class)
                 ->and($thrown->getMessage())->toBe("Cannot remove index cache: $markoDir/index.cache")
                 ->and($thrown->getContext())->toContain('Permission denied');
+        } finally {
+            chmod($markoDir, 0755);
+        }
+    },
+);
+
+it(
+    'it keeps the StreamException as previous when the index cache cannot be written',
+    function () use (&$tmpDirs): void {
+        $rootPath = makeTempDir();
+        $tmpDirs[] = $rootPath;
+
+        // A directory where the cache file should be makes file_put_contents() fail
+        mkdir($rootPath . '/.marko/index.cache', 0755, true);
+
+        $cache = makeEmptyStubs($rootPath);
+
+        try {
+            $cache->build();
+            $this->fail('Expected IndexCacheException');
+        } catch (IndexCacheException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(StreamException::class);
+        }
+    },
+);
+
+it(
+    'it keeps the StreamException as previous when the index cache directory cannot be created',
+    function () use (&$tmpDirs): void {
+        $rootPath = makeTempDir();
+        $tmpDirs[] = $rootPath;
+
+        // A regular file where the .marko directory should be makes mkdir() fail
+        file_put_contents($rootPath . '/.marko', 'not a directory');
+
+        $cache = makeEmptyStubs($rootPath);
+
+        try {
+            $cache->build();
+            $this->fail('Expected IndexCacheException');
+        } catch (IndexCacheException $e) {
+            expect($e->getMessage())->toBe("Cannot write to index cache: $rootPath/.marko")
+                ->and($e->getPrevious())->toBeInstanceOf(StreamException::class);
+        }
+    },
+);
+
+it(
+    'it keeps the StreamException as previous when the index cache cannot be removed',
+    function () use (&$tmpDirs): void {
+        $rootPath = makeTempDir();
+        $tmpDirs[] = $rootPath;
+
+        $cache = makeEmptyStubs($rootPath);
+        $cache->build();
+
+        $markoDir = $rootPath . '/.marko';
+        chmod($markoDir, 0555);
+
+        try {
+            if (
+                function_exists('posix_geteuid')
+                && posix_geteuid() === 0
+                || is_writable($markoDir)
+            ) {
+                $this->markTestSkipped('Directory permissions are not enforced for this user (e.g. root).');
+            }
+
+            $thrown = null;
+            try {
+                $cache->invalidate();
+            } catch (IndexCacheException $e) {
+                $thrown = $e;
+            }
+
+            expect($thrown)->toBeInstanceOf(IndexCacheException::class)
+                ->and($thrown->getPrevious())->toBeInstanceOf(StreamException::class);
         } finally {
             chmod($markoDir, 0755);
         }

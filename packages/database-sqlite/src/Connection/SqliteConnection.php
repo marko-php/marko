@@ -7,7 +7,7 @@ namespace Marko\Database\Sqlite\Connection;
 use Closure;
 use JsonException;
 use Marko\Core\Contracts\ResettableInterface;
-use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\PendingAfterCommitInterface;
@@ -25,6 +25,7 @@ use PDO;
 use Pdo\Sqlite;
 use PDOException;
 use PDOStatement;
+use StreamException;
 use Throwable;
 
 /**
@@ -567,13 +568,13 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
             return;
         }
 
-        $created = ErrorCapture::run($reason, fn (): bool => mkdir($directory, 0775, true));
-
-        if (
-            !$created
-            && !is_dir($directory)
-        ) {
-            throw ConnectionException::directoryCreationFailed($directory, $reason);
+        // A concurrent creator winning the race is fine: mkdir() throws but the directory then exists
+        try {
+            mkdir($directory, 0775, true, StreamContext::throwing());
+        } catch (StreamException $e) {
+            if (!is_dir($directory)) {
+                throw ConnectionException::directoryCreationFailed($directory, StreamContext::reason($e), $e);
+            }
         }
     }
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Discovery\DiscoveryFingerprint;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 
 function fingerprintProject(): string
@@ -142,4 +143,35 @@ describe('DiscoveryFingerprint', function (): void {
 
         expect(new DiscoveryFingerprint()->compute($paths))->toBeString()->not->toBe('');
     });
+
+    it(
+        'throws ModuleException without raising a PHP error when the fingerprint cannot list a modules directory',
+        function (): void {
+            $unlistable = $this->base . '/modules/acme';
+            chmod($unlistable, 0000);
+            $errors = [];
+            set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+                $errors[] = $errstr;
+
+                return true;
+            });
+
+            try {
+                (new DiscoveryFingerprint())->compute($this->paths);
+                $caught = null;
+            } catch (ModuleException $e) {
+                $caught = $e;
+            } finally {
+                restore_error_handler();
+                chmod($unlistable, 0755);
+            }
+
+            expect($caught)->toBeInstanceOf(ModuleException::class)
+                ->and($caught->getMessage())->toContain($unlistable)
+                ->and($caught->getContext())->toContain('Permission denied')
+                ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+                ->and($errors)->toBeEmpty();
+        },
+    )->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can list any directory');
 });

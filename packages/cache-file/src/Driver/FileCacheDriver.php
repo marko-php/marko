@@ -14,6 +14,7 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Support\StreamContext;
 use Psr\Clock\ClockInterface;
 
 readonly class FileCacheDriver implements CacheInterface
@@ -123,7 +124,7 @@ readonly class FileCacheDriver implements CacheInterface
         $success = true;
 
         foreach (array_merge($cacheFiles, $tmpFiles) as $file) {
-            if (!unlink($file)) {
+            if (!unlink($file, StreamContext::silent())) {
                 $success = false;
             }
         }

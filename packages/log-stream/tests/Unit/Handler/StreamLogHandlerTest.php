@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\StreamContext;
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\Formatter\JsonFormatter;
@@ -117,4 +118,56 @@ it('throws LogWriteException when the stream has been closed', function (): void
 it('throws LogWriteException when constructed without an open stream', function (): void {
     expect(fn () => new StreamLogHandler('php://stderr', 'php://stderr', new LineFormatter()))
         ->toThrow(LogWriteException::class);
+});
+
+it('raises no PHP error when a write to the stream fails', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'marko-log-stream-');
+    $stream = fopen($path, 'rb');
+    $handler = new StreamLogHandler($stream, $path, new LineFormatter());
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+    $context = null;
+
+    try {
+        $handler->handle(streamRecord());
+    } catch (LogWriteException $exception) {
+        $context = $exception->getContext();
+    } finally {
+        restore_error_handler();
+        fclose($stream);
+        unlink($path);
+    }
+
+    expect($context)->toContain('Bad file descriptor')
+        ->and($raised)->toBeEmpty();
+});
+
+it('names the reason when a write fails on a stream opened with a throwing context', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'marko-log-stream-');
+    $stream = fopen($path, 'rb', false, StreamContext::throwing());
+    $handler = new StreamLogHandler($stream, $path, new LineFormatter());
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+    $context = null;
+
+    try {
+        $handler->handle(streamRecord());
+    } catch (LogWriteException $exception) {
+        $context = $exception->getContext();
+    } finally {
+        restore_error_handler();
+        fclose($stream);
+        unlink($path);
+    }
+
+    expect($context)->toContain('Bad file descriptor')
+        ->and($raised)->toBeEmpty();
 });

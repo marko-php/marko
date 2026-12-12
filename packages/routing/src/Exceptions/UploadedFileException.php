@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Routing\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
+use Throwable;
 
 class UploadedFileException extends MarkoException
 {
@@ -55,22 +56,27 @@ class UploadedFileException extends MarkoException
         string $clientFilename,
         string $targetPath,
         string $reason,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Could not move the uploaded file '$clientFilename' to '$targetPath'.",
             context: $reason,
             suggestion: 'Make sure the target directory exists and is writable by the PHP process.',
+            previous: $previous,
         );
     }
 
     public static function unreadable(
         string $clientFilename,
         string $tempPath,
+        ?string $reason = null,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Could not read the uploaded file '$clientFilename'.",
-            context: "The temporary file '$tempPath' could not be opened.",
+            context: "The temporary file '$tempPath' could not be opened." . ($reason === null ? '' : " $reason"),
             suggestion: 'Make sure the upload succeeded (isValid()) and the temporary file still exists.',
+            previous: $previous,
         );
     }
 

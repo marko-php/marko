@@ -6,9 +6,11 @@ namespace Marko\Log\Stream\Handler;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Support\StreamContext;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\Stream\Exceptions\InvalidStreamTargetException;
+use StreamException;
 
 /**
  * Opens the stream named in 'log.stream.target' and builds the handler around it.
@@ -41,10 +43,17 @@ readonly class StreamLogHandlerFactory
             throw InvalidStreamTargetException::stdoutUnderRoadRunner();
         }
 
-        $stream = fopen($target, 'w');
+        try {
+            $stream = fopen($target, 'w', false, StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw LogWriteException::forStream($target, StreamContext::reason($e), $e);
+        }
 
         if ($stream === false) {
-            throw LogWriteException::forStream($target, 'the stream could not be opened');
+            throw LogWriteException::forStream(
+                $target,
+                StreamContext::lastReason() ?? 'the stream could not be opened',
+            );
         }
 
         return new StreamLogHandler($stream, $target, $this->formatter);

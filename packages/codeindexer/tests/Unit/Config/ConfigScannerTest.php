@@ -140,3 +140,32 @@ it('flattens nested arrays to dot-notation keys', function () use ($fixtures): v
         ->and($keys)->toContain('mail.from.address')
         ->and($keys)->toContain('mail.from.name');
 });
+
+it('skips an unreadable config file without raising a PHP error', function (): void {
+    $root = sys_get_temp_dir() . '/codeindexer-config-' . uniqid();
+    mkdir($root . '/config', 0755, true);
+    $file = $root . '/config/secret.php';
+    file_put_contents($file, "<?php\nreturn ['a' => 1];\n");
+    chmod($file, 0000);
+
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $entries = (new ConfigScanner())->scanDirectory($root . '/config', 'test/module');
+    } finally {
+        restore_error_handler();
+        chmod($file, 0644);
+        unlink($file);
+        rmdir($root . '/config');
+        rmdir($root);
+    }
+
+    expect($entries)->toBeEmpty()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

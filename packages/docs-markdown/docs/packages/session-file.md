@@ -69,7 +69,7 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 
 | Method | Description |
 |---|---|
-| `open(string $path, string $name): bool` | Prepare the storage directory (created with mode `0700` if absent) |
+| `open(string $path, string $name): bool` | Prepare the storage directory (created with mode `0700` if absent); throws `SessionWriteException` when the directory cannot be created |
 | `close(): bool` | Close the session (no-op for file driver) |
 | `read(string $id): string\|false` | Read session data using a shared lock (`LOCK_SH`) |
 | `write(string $id, string $data): bool` | Write session data using an exclusive lock (`LOCK_EX`); sets file mode `0600`; throws `SessionWriteException` on partial or failed write |
@@ -83,7 +83,7 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 
 | Exception | Description |
 |---|---|
-| `SessionWriteException` | Thrown when the session file cannot be truncated or the write is incomplete (e.g. disk full, permissions error) |
+| `SessionWriteException` | Thrown when the session directory cannot be created, the session file cannot be truncated, or the write is incomplete (e.g. disk full, permissions error) |
 | `InsecureSessionPathException` | Thrown on construction when the resolved `session.path` is inside the project's `public/` directory |
 
 ### Storage Details
@@ -93,6 +93,7 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 - Each session file is created/written with mode `0600` (owner read/write only).
 - Reads acquire a shared lock (`LOCK_SH`) so multiple requests can read concurrently.
 - Writes acquire an exclusive lock (`LOCK_EX`) with truncate-then-write to prevent corruption. If the truncation or write fails (e.g. disk full or permission error), a `SessionWriteException` is thrown immediately --- no silent partial writes.
+- `read()`, `destroy()` and `gc()` report a failure by their return value and raise no PHP warning. A session file that another request removed first counts as a missing session.
 - A session's age is its file's modification time. `write()` and `updateTimestamp()` stamp it with the current time from the injected PSR-20 clock, and `validateId()` and garbage collection compare against the same clock.
 - Garbage collection compares file modification times against the max lifetime and removes expired files.
 - `validateId()` clears PHP's stat cache for the file first, so a long-running worker (RoadRunner) never sees a stale modification time.

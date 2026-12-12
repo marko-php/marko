@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Filesystem\Local\Filesystem;
 
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
@@ -15,6 +17,7 @@ use Marko\Filesystem\Path\PathNormalizer;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
+use StreamException;
 use Throwable;
 
 readonly class LocalFilesystem implements FilesystemInterface
@@ -98,14 +101,20 @@ readonly class LocalFilesystem implements FilesystemInterface
             throw PermissionException::cannotRead($path);
         }
 
-        $contents = file_get_contents($fullPath);
+        try {
+            $contents = file_get_contents($fullPath, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw $this->readFailed($path, StreamContext::reason($e), $e);
+        }
 
-        if ($contents === false) {
-            throw new FilesystemException(
-                message: "Failed to read file: '$path'",
-                context: 'file_get_contents returned false',
-                suggestion: 'Check file permissions and ensure the file is readable',
-            );
+        // Reading a directory returns '' without throwing; the reason is still recorded.
+        $reason = StreamContext::lastReason();
+
+        if (
+            $contents === false
+            || $reason !== null
+        ) {
+            throw $this->readFailed($path, $reason);
         }
 
         return $contents;
@@ -127,14 +136,14 @@ readonly class LocalFilesystem implements FilesystemInterface
             throw PermissionException::cannotRead($path);
         }
 
-        $stream = fopen($fullPath, 'rb');
+        try {
+            $stream = fopen($fullPath, 'rb', context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw $this->openStreamFailed($path, StreamContext::reason($e), $e);
+        }
 
         if ($stream === false) {
-            throw new FilesystemException(
-                message: "Failed to open file stream: '$path'",
-                context: 'fopen returned false',
-                suggestion: 'Check file permissions and ensure the file is readable',
-            );
+            throw $this->openStreamFailed($path, StreamContext::lastReason());
         }
 
         return $stream;
@@ -154,18 +163,28 @@ readonly class LocalFilesystem implements FilesystemInterface
         try {
             $this->ensureDirectoryExists(dirname($fullPath));
 
-            if (file_put_contents($tempPath, $contents, LOCK_EX) === false) {
-                throw PermissionException::cannotWrite($path);
+            try {
+                // A short write (full disk) raises a plain warning no stream context stops.
+                $written = ErrorCapture::run(
+                    $warning,
+                    fn (): int|false => file_put_contents($tempPath, $contents, LOCK_EX, StreamContext::throwing()),
+                );
+            } catch (StreamException $e) {
+                throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
             }
 
-            if (!rename($tempPath, $fullPath)) {
-                @unlink($tempPath);
+            if ($written === false) {
+                throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
+            }
 
-                throw new FilesystemException(
-                    message: "Failed to move file to final location: '$path'",
-                    context: "From: $tempPath, To: $fullPath",
-                    suggestion: 'Check write permissions for the target directory',
-                );
+            try {
+                $moved = rename($tempPath, $fullPath, StreamContext::throwing());
+            } catch (StreamException $e) {
+                throw $this->moveFailed($path, $tempPath, $fullPath, StreamContext::reason($e), $e);
+            }
+
+            if (!$moved) {
+                throw $this->moveFailed($path, $tempPath, $fullPath, StreamContext::lastReason());
             }
 
             $visibility = $options['visibility'] ?? ($this->isPublic ? 'public' : 'private');
@@ -173,7 +192,7 @@ readonly class LocalFilesystem implements FilesystemInterface
 
             return true;
         } catch (Throwable $e) {
-            @unlink($tempPath);
+            unlink($tempPath, StreamContext::silent());
 
             throw $e instanceof FilesystemException ? $e : FilesystemException::fromThrowable($e);
         }
@@ -211,10 +230,23 @@ readonly class LocalFilesystem implements FilesystemInterface
 
         $this->ensureDirectoryExists(dirname($fullPath));
 
-        $result = file_put_contents($fullPath, $contents, FILE_APPEND | LOCK_EX);
+        try {
+            // A short write (full disk) raises a plain warning no stream context stops.
+            $result = ErrorCapture::run(
+                $warning,
+                fn (): int|false => file_put_contents(
+                    $fullPath,
+                    $contents,
+                    FILE_APPEND | LOCK_EX,
+                    StreamContext::throwing(),
+                ),
+            );
+        } catch (StreamException $e) {
+            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+        }
 
         if ($result === false) {
-            throw PermissionException::cannotWrite($path);
+            throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
         }
 
         return true;
@@ -236,7 +268,9 @@ readonly class LocalFilesystem implements FilesystemInterface
             throw PermissionException::cannotDelete($path);
         }
 
-        return unlink($fullPath);
+        $this->removeFile($fullPath, $path);
+
+        return true;
     }
 
     /**
@@ -253,9 +287,39 @@ readonly class LocalFilesystem implements FilesystemInterface
             throw FileNotFoundException::forPath($source);
         }
 
+        // copy() raises a plain warning for a directory source or destination that no context stops.
+        if (is_dir($sourcePath)) {
+            throw PermissionException::cannotRead($source, 'the source is a directory');
+        }
+
+        if (is_dir($destinationPath)) {
+            throw PermissionException::cannotWrite($destination, 'the destination is a directory');
+        }
+
         $this->ensureDirectoryExists(dirname($destinationPath));
 
-        return copy($sourcePath, $destinationPath);
+        try {
+            $copied = copy($sourcePath, $destinationPath, StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $sourcePath);
+
+            if (!file_exists($sourcePath)) {
+                throw FileNotFoundException::forPath($source);
+            }
+
+            if (!is_readable($sourcePath)) {
+                throw PermissionException::cannotRead($source, StreamContext::reason($e), $e);
+            }
+
+            throw PermissionException::cannotWrite($destination, StreamContext::reason($e), $e);
+        }
+
+        // A copy that stops halfway (full disk) returns false without throwing.
+        if (!$copied) {
+            throw PermissionException::cannotWrite($destination, StreamContext::lastReason());
+        }
+
+        return true;
     }
 
     /**
@@ -274,7 +338,23 @@ readonly class LocalFilesystem implements FilesystemInterface
 
         $this->ensureDirectoryExists(dirname($destinationPath));
 
-        return rename($sourcePath, $destinationPath);
+        try {
+            $moved = rename($sourcePath, $destinationPath, StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $sourcePath);
+
+            if (!file_exists($sourcePath)) {
+                throw FileNotFoundException::forPath($source);
+            }
+
+            throw PermissionException::cannotWrite($destination, StreamContext::reason($e), $e);
+        }
+
+        if (!$moved) {
+            throw PermissionException::cannotWrite($destination, StreamContext::lastReason());
+        }
+
+        return true;
     }
 
     /**
@@ -347,14 +427,15 @@ readonly class LocalFilesystem implements FilesystemInterface
         }
 
         $entries = [];
-        $items = scandir($fullPath);
+
+        try {
+            $items = scandir($fullPath, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw $this->listFailed($path, StreamContext::reason($e), $e);
+        }
 
         if ($items === false) {
-            throw new FilesystemException(
-                message: "Failed to list directory: '$path'",
-                context: 'scandir returned false',
-                suggestion: 'Check directory permissions',
-            );
+            throw $this->listFailed($path, StreamContext::lastReason());
         }
 
         foreach ($items as $item) {
@@ -380,7 +461,7 @@ readonly class LocalFilesystem implements FilesystemInterface
     }
 
     /**
-     * @throws PathException
+     * @throws PathException|PermissionException
      */
     public function makeDirectory(
         string $path,
@@ -391,11 +472,13 @@ readonly class LocalFilesystem implements FilesystemInterface
             return true;
         }
 
-        return mkdir($fullPath, 0755, true);
+        $this->createDirectory($fullPath, $path);
+
+        return true;
     }
 
     /**
-     * @throws PathException
+     * @throws PathException|PermissionException
      */
     public function deleteDirectory(
         string $path,
@@ -405,14 +488,18 @@ readonly class LocalFilesystem implements FilesystemInterface
         $fullPath = $this->fullPath($path);
 
         if (is_link($fullPath)) {
-            return unlink($fullPath);
+            $this->removeFile($fullPath, $path);
+
+            return true;
         }
 
         if (!is_dir($fullPath)) {
             return true;
         }
 
-        return $this->deleteDirectoryRecursively($fullPath);
+        $this->deleteDirectoryRecursively($fullPath);
+
+        return true;
     }
 
     /**
@@ -506,6 +593,67 @@ readonly class LocalFilesystem implements FilesystemInterface
         }
     }
 
+    private function readFailed(
+        string $path,
+        ?string $reason,
+        ?Throwable $previous = null,
+    ): FilesystemException {
+        return new FilesystemException(
+            message: "Failed to read file: '$path'",
+            context: $this->withReason('file_get_contents returned false', $reason),
+            suggestion: 'Check file permissions and ensure the file is readable',
+            previous: $previous,
+        );
+    }
+
+    private function openStreamFailed(
+        string $path,
+        ?string $reason,
+        ?Throwable $previous = null,
+    ): FilesystemException {
+        return new FilesystemException(
+            message: "Failed to open file stream: '$path'",
+            context: $this->withReason('fopen returned false', $reason),
+            suggestion: 'Check file permissions and ensure the file is readable',
+            previous: $previous,
+        );
+    }
+
+    private function listFailed(
+        string $path,
+        ?string $reason,
+        ?Throwable $previous = null,
+    ): FilesystemException {
+        return new FilesystemException(
+            message: "Failed to list directory: '$path'",
+            context: $this->withReason('scandir returned false', $reason),
+            suggestion: 'Check directory permissions',
+            previous: $previous,
+        );
+    }
+
+    private function withReason(
+        string $context,
+        ?string $reason,
+    ): string {
+        return $reason === null ? $context : "$context: $reason";
+    }
+
+    private function moveFailed(
+        string $path,
+        string $tempPath,
+        string $fullPath,
+        ?string $reason,
+        ?Throwable $previous = null,
+    ): FilesystemException {
+        return new FilesystemException(
+            message: "Failed to move file to final location: '$path'",
+            context: $this->withReason("From: $tempPath, To: $fullPath", $reason),
+            suggestion: 'Check write permissions for the target directory',
+            previous: $previous,
+        );
+    }
+
     /**
      * @throws PermissionException
      */
@@ -516,12 +664,72 @@ readonly class LocalFilesystem implements FilesystemInterface
             return;
         }
 
-        if (
-            !mkdir($directory, 0755, true)
-            && !is_dir($directory)
-        ) {
-            throw PermissionException::cannotWrite($directory);
+        $this->createDirectory($directory, $directory);
+    }
+
+    /**
+     * Another process may create the directory first; that reaches the goal, so it is not a failure.
+     *
+     * @throws PermissionException
+     */
+    private function createDirectory(
+        string $fullPath,
+        string $path,
+    ): void {
+        try {
+            $created = mkdir($fullPath, 0755, true, StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $fullPath);
+
+            if (is_dir($fullPath)) {
+                return;
+            }
+
+            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
         }
+
+        if (
+            !$created
+            && !is_dir($fullPath)
+        ) {
+            throw PermissionException::cannotWrite($path, StreamContext::lastReason());
+        }
+    }
+
+    /**
+     * Another process may remove the path first; that reaches the goal, so it is not a failure.
+     *
+     * @throws PermissionException
+     */
+    private function removeFile(
+        string $fullPath,
+        string $path,
+    ): void {
+        try {
+            $removed = unlink($fullPath, StreamContext::throwing());
+        } catch (StreamException $e) {
+            if ($this->isGone($fullPath)) {
+                return;
+            }
+
+            throw PermissionException::cannotDelete($path, StreamContext::reason($e), $e);
+        }
+
+        if (
+            !$removed
+            && !$this->isGone($fullPath)
+        ) {
+            throw PermissionException::cannotDelete($path, StreamContext::lastReason());
+        }
+    }
+
+    private function isGone(
+        string $fullPath,
+    ): bool {
+        clearstatcache(true, $fullPath);
+
+        return !file_exists($fullPath)
+            && !is_link($fullPath);
     }
 
     private function detectMimeType(
@@ -556,13 +764,30 @@ readonly class LocalFilesystem implements FilesystemInterface
         return $worldReadable ? 'public' : 'private';
     }
 
+    /**
+     * Entries another process removed first (including whole subdirectories) are skipped.
+     *
+     * @throws PermissionException
+     */
     private function deleteDirectoryRecursively(
         string $directory,
-    ): bool {
-        $items = scandir($directory);
+    ): void {
+        try {
+            $items = scandir($directory, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            if ($this->isGone($directory)) {
+                return;
+            }
+
+            throw PermissionException::cannotDelete($directory, StreamContext::reason($e), $e);
+        }
 
         if ($items === false) {
-            return false;
+            if ($this->isGone($directory)) {
+                return;
+            }
+
+            throw PermissionException::cannotDelete($directory, StreamContext::lastReason());
         }
 
         foreach ($items as $item) {
@@ -575,15 +800,40 @@ readonly class LocalFilesystem implements FilesystemInterface
 
             $path = $directory . '/' . $item;
 
-            if (is_link($path)) {
-                unlink($path);
-            } elseif (is_dir($path)) {
+            if (
+                !is_link($path)
+                && is_dir($path)
+            ) {
                 $this->deleteDirectoryRecursively($path);
             } else {
-                unlink($path);
+                $this->removeFile($path, $path);
             }
         }
 
-        return rmdir($directory);
+        $this->removeEmptyDirectory($directory);
+    }
+
+    /**
+     * @throws PermissionException
+     */
+    private function removeEmptyDirectory(
+        string $directory,
+    ): void {
+        try {
+            $removed = rmdir($directory, StreamContext::throwing());
+        } catch (StreamException $e) {
+            if ($this->isGone($directory)) {
+                return;
+            }
+
+            throw PermissionException::cannotDelete($directory, StreamContext::reason($e), $e);
+        }
+
+        if (
+            !$removed
+            && !$this->isGone($directory)
+        ) {
+            throw PermissionException::cannotDelete($directory, StreamContext::lastReason());
+        }
     }
 }

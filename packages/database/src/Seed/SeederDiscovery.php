@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Seed;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use ReflectionClass;
 
 /**
@@ -20,6 +21,7 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
      * Discover seeders in vendor/vendor-name/package-name/Seed directories.
      *
      * @return array<SeederDefinition>
+     * @throws ModuleException
      */
     public function discoverInVendor(
         string $vendorPath,
@@ -41,6 +43,7 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
      * Discover seeders in modules/vendor-name/module-name/Seed directories.
      *
      * @return array<SeederDefinition>
+     * @throws ModuleException
      */
     public function discoverInModules(
         string $modulesPath,
@@ -62,6 +65,7 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
      * Discover seeders in app/module-name/Seed directories.
      *
      * @return array<SeederDefinition>
+     * @throws ModuleException
      */
     public function discoverInApp(
         string $appPath,
@@ -83,6 +87,7 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
      * Discover seeders in a specific path.
      *
      * @return array<SeederDefinition>
+     * @throws ModuleException
      */
     public function discoverInPath(
         string $path,

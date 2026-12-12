@@ -22,8 +22,10 @@ use Marko\CodeIndexer\ValueObject\TranslationEntry;
 use Marko\CodeIndexer\Views\TemplateScanner;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use StreamException;
 
 class IndexCache implements IndexCacheInterface
 {
@@ -113,21 +115,35 @@ class IndexCache implements IndexCacheInterface
     {
         $cacheDir = $this->rootPath . '/.marko';
 
-        if (
-            !is_dir($cacheDir)
-            && !ErrorCapture::run($reason, fn (): bool => mkdir($cacheDir, 0755, true))
-            && !is_dir($cacheDir)
-
-        ) {
-            throw IndexCacheException::cacheDirUnwritable($cacheDir, $reason);
+        if (!is_dir($cacheDir)) {
+            try {
+                mkdir($cacheDir, 0755, true, StreamContext::throwing());
+            } catch (StreamException $e) {
+                // Another process may have created the directory first.
+                if (!is_dir($cacheDir)) {
+                    throw IndexCacheException::cacheDirUnwritable($cacheDir, StreamContext::reason($e), $e);
+                }
+            }
         }
 
         $cachePath = $this->rootPath . '/' . self::CACHE_FILE;
 
         $payload = serialize($this->data);
 
-        if (ErrorCapture::run($reason, fn (): int|false => file_put_contents($cachePath, $payload)) === false) {
-            throw IndexCacheException::cacheDirUnwritable($cachePath, $reason);
+        // ErrorCapture stays: a short write (full disk) also raises a plain E_WARNING
+        // that no stream context stops, and a development error handler would turn
+        // it into an ErrorException before the false check below.
+        try {
+            $written = ErrorCapture::run(
+                $warning,
+                fn (): int|false => file_put_contents($cachePath, $payload, context: StreamContext::throwing()),
+            );
+        } catch (StreamException $e) {
+            throw IndexCacheException::cacheDirUnwritable($cachePath, StreamContext::reason($e), $e);
+        }
+
+        if ($written === false) {
+            throw IndexCacheException::cacheDirUnwritable($cachePath, StreamContext::lastReason() ?? $warning);
         }
     }
 
@@ -144,9 +160,9 @@ class IndexCache implements IndexCacheInterface
         }
 
         // A corrupt or unreadable cache is not an error: load() returns false and the
-        // caller rebuilds. Capture the warnings so they are not emitted; the reason
+        // caller rebuilds. Silent mode keeps the failure from being reported; the reason
         // is intentionally discarded.
-        $raw = ErrorCapture::run($reason, fn (): string|false => file_get_contents($cachePath));
+        $raw = file_get_contents($cachePath, context: StreamContext::silent());
 
         if ($raw === false) {
             return false;
@@ -346,7 +362,7 @@ class IndexCache implements IndexCacheInterface
     private function loadPayloadFromDisk(
         string $cachePath,
     ): ?array {
-        $raw = ErrorCapture::run($reason, fn (): string|false => file_get_contents($cachePath));
+        $raw = file_get_contents($cachePath, context: StreamContext::silent());
 
         if ($raw === false) {
             return null;
@@ -535,8 +551,18 @@ class IndexCache implements IndexCacheInterface
         $cachePath = $this->rootPath . '/' . self::CACHE_FILE;
 
         if (is_file($cachePath)) {
-            if (!ErrorCapture::run($reason, fn (): bool => unlink($cachePath))) {
-                throw IndexCacheException::cacheNotRemovable($cachePath, $reason);
+            try {
+                unlink($cachePath, StreamContext::throwing());
+            } catch (StreamException $e) {
+                // Another process may have removed the cache first.
+                clearstatcache(true, $cachePath);
+
+                if (
+                    file_exists($cachePath)
+                    || is_link($cachePath)
+                ) {
+                    throw IndexCacheException::cacheNotRemovable($cachePath, StreamContext::reason($e), $e);
+                }
             }
         }
 

@@ -7,6 +7,7 @@ namespace Marko\Core\Command;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\CommandException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 
@@ -24,7 +25,7 @@ readonly class CommandDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<CommandDefinition>
-     * @throws CommandException When a command class is invalid
+     * @throws CommandException|ModuleException When a command class is invalid, or a source file cannot be read
      */
     public function discover(
         array $modules,
@@ -46,7 +47,7 @@ readonly class CommandDiscovery
 
     /**
      * @return array<CommandDefinition>
-     * @throws CommandException
+     * @throws CommandException|ModuleException
      */
     private function discoverInDirectory(
         string $directory,

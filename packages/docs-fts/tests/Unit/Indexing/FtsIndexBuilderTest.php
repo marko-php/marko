@@ -213,3 +213,55 @@ it(
         expect($reflection->implementsInterface(CommandInterface::class))->toBeTrue();
     },
 );
+
+it('raises no PHP error when the old index file cannot be removed', function (): void {
+    $dir = sys_get_temp_dir() . '/docs-fts-' . bin2hex(random_bytes(8));
+    mkdir($dir);
+    $dbPath = $dir . '/index.sqlite';
+    file_put_contents($dbPath, 'old index');
+    chmod($dir, 0555);
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        try {
+            (new FtsIndexBuilder(makeFakeRepository(['intro/index' => '# Intro'])))->build($dbPath);
+        } catch (Throwable) {
+            // The build fails afterwards in PDO; only the PHP errors matter here.
+        }
+    } finally {
+        restore_error_handler();
+        chmod($dir, 0755);
+        unlink($dbPath);
+        rmdir($dir);
+    }
+
+    expect($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can remove files from any directory');
+
+it(
+    'throws DocsException with the StreamException as previous when the index directory cannot be created',
+    function (): void {
+        $blocker = sys_get_temp_dir() . '/docs-fts-' . bin2hex(random_bytes(8));
+        file_put_contents($blocker, 'a regular file');
+        $caught = null;
+
+        try {
+            (new FtsIndexBuilder(makeFakeRepository(['intro/index' => '# Intro'])))
+                ->build($blocker . '/sub/index.sqlite');
+        } catch (DocsException $e) {
+            $caught = $e;
+        } finally {
+            unlink($blocker);
+        }
+
+        expect($caught)->toBeInstanceOf(DocsException::class)
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($caught->getMessage())->toContain($blocker . '/sub');
+    },
+);

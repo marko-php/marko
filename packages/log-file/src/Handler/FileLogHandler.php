@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Log\File\Handler;
 
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\File\Rotation\RotationStrategyInterface;
 use Marko\Log\LogRecord;
+use StreamException;
 
 /**
  * Appends each record to a per-channel file in the log directory, named by the rotation strategy.
@@ -37,10 +40,23 @@ readonly class FileLogHandler implements LogHandlerInterface
 
         $this->ensureFileExists($filePath);
 
-        $result = file_put_contents($filePath, $line, FILE_APPEND | LOCK_EX);
+        // A short write (full disk) raises a plain warning no stream context stops, so capture it too.
+        try {
+            $result = ErrorCapture::run(
+                $warning,
+                fn (): int|false => file_put_contents(
+                    $filePath,
+                    $line,
+                    FILE_APPEND | LOCK_EX,
+                    StreamContext::throwing(),
+                ),
+            );
+        } catch (StreamException $e) {
+            throw LogWriteException::forPath($filePath, StreamContext::reason($e), $e);
+        }
 
         if ($result === false) {
-            throw LogWriteException::forPath($filePath);
+            throw LogWriteException::forPath($filePath, StreamContext::lastReason() ?? $warning ?? '');
         }
     }
 
@@ -79,11 +95,13 @@ readonly class FileLogHandler implements LogHandlerInterface
             return;
         }
 
-        if (
-            !mkdir($this->path, $this->dirMode, true)
-            && !is_dir($this->path)
-        ) {
-            throw LogWriteException::directoryNotWritable($this->path);
+        try {
+            mkdir($this->path, $this->dirMode, true, StreamContext::throwing());
+        } catch (StreamException $e) {
+            // Another process may have created the directory first.
+            if (!is_dir($this->path)) {
+                throw LogWriteException::directoryNotWritable($this->path, StreamContext::reason($e), $e);
+            }
         }
 
         // mkdir() is filtered by the umask; chmod applies the configured mode exactly.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Routing\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
+use Throwable;
 
 class FileResponseException extends MarkoException
 {
@@ -40,11 +41,14 @@ class FileResponseException extends MarkoException
 
     public static function cannotOpen(
         string $path,
+        ?string $reason = null,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Failed to open '$path' for reading",
-            context: 'While streaming a file response',
+            context: 'While streaming a file response' . ($reason === null ? '' : ": $reason"),
             suggestion: 'Check that the file still exists and is readable by the user PHP runs as',
+            previous: $previous,
         );
     }
 

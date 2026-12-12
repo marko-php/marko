@@ -7,6 +7,7 @@ namespace Marko\Core\Event;
 use Marko\Core\Attributes\Observer;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\EventException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 
@@ -24,7 +25,7 @@ readonly class ObserverDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<ObserverDefinition>
-     * @throws EventException When an observer class is missing the handle method
+     * @throws EventException|ModuleException When an observer class is missing the handle method, or a source file cannot be read
      */
     public function discover(
         array $modules,
@@ -46,7 +47,7 @@ readonly class ObserverDiscovery
 
     /**
      * @return array<ObserverDefinition>
-     * @throws EventException
+     * @throws EventException|ModuleException
      */
     private function discoverInDirectory(
         string $directory,

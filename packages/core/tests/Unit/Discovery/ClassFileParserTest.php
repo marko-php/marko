@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Discovery\DiscoverySkips;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Exceptions\ModuleException;
 
 it('extracts class name from file with namespace', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
@@ -711,3 +712,83 @@ PHP;
             ->and($parser->skippedFiles())->toBe([]);
     });
 });
+
+describe('readSource', function (): void {
+    it('returns the contents of a readable source file', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        mkdir($tempDir, 0755, true);
+        file_put_contents($tempDir . '/Readable.php', '<?php echo 1;');
+
+        try {
+            expect((new ClassFileParser())->readSource($tempDir . '/Readable.php'))->toBe('<?php echo 1;');
+        } finally {
+            unlink($tempDir . '/Readable.php');
+            rmdir($tempDir);
+        }
+    });
+
+    it(
+        'throws ModuleException naming the path with the StreamException as previous when a source file cannot be read',
+        function (): void {
+            $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+            mkdir($tempDir, 0755, true);
+            $file = $tempDir . '/Locked.php';
+            file_put_contents($file, '<?php echo 1;');
+            chmod($file, 0000);
+
+            try {
+                (new ClassFileParser())->readSource($file);
+                $this->fail('Expected ModuleException');
+            } catch (ModuleException $e) {
+                expect($e->getMessage())->toContain($file)
+                    ->and($e->getContext())->toContain('Permission denied')
+                    ->and($e->getPrevious())->toBeInstanceOf(StreamException::class);
+            } finally {
+                chmod($file, 0644);
+                unlink($file);
+                rmdir($tempDir);
+            }
+        },
+    )->skip(fn () => function_exists('posix_geteuid')
+        && posix_geteuid() === 0, 'root can read any file');
+
+    it('returns an empty source for a dangling symlink', function (): void {
+        $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        mkdir($tempDir, 0755, true);
+        $link = $tempDir . '/.#Lock.php';
+        symlink($tempDir . '/does-not-exist', $link);
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            expect((new ClassFileParser())->readSource($link))->toBe('')
+                ->and($errors)->toBeEmpty();
+        } finally {
+            restore_error_handler();
+            unlink($link);
+            rmdir($tempDir);
+        }
+    })->skip(PHP_OS_FAMILY === 'Windows', 'symlinks need privileges on Windows');
+});
+
+it('throws ModuleException when extracting class names from an unreadable file', function (): void {
+    $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+    mkdir($tempDir, 0755, true);
+    $file = $tempDir . '/Locked.php';
+    file_put_contents($file, '<?php namespace App; class Locked {}');
+    chmod($file, 0000);
+
+    try {
+        expect(fn (): array => (new ClassFileParser())->extractClassNames($file))
+            ->toThrow(ModuleException::class, $file);
+    } finally {
+        chmod($file, 0644);
+        unlink($file);
+        rmdir($tempDir);
+    }
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

@@ -132,4 +132,57 @@ describe('FileRestartSignal', function (): void {
         expect(fn () => createFileRestartSignal($this->root)->request())
             ->toThrow(QueueException::class, 'Could not write the queue restart signal');
     });
+
+    it('keeps the StreamException as previous when the restart signal cannot be written', function (): void {
+        if (
+            function_exists('posix_geteuid')
+            && posix_geteuid() === 0
+        ) {
+            $this->markTestSkipped('root can write into read-only directories');
+        }
+
+        $directory = $this->root . '/storage/queue';
+        mkdir($directory, 0755, true);
+        chmod($directory, 0555);
+
+        try {
+            createFileRestartSignal($this->root)->request();
+            $caught = null;
+        } catch (QueueException $e) {
+            $caught = $e;
+        } finally {
+            chmod($directory, 0755);
+        }
+
+        expect($caught)->toBeInstanceOf(QueueException::class)
+            ->and($caught->getMessage())->toContain('Could not write the queue restart signal')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class);
+    });
+
+    it('keeps the StreamException as previous when the restart signal cannot be read', function (): void {
+        if (
+            function_exists('posix_geteuid')
+            && posix_geteuid() === 0
+        ) {
+            $this->markTestSkipped('root can read files with mode 0000');
+        }
+
+        $file = $this->root . '/storage/queue/restart';
+        mkdir(dirname($file), 0755, true);
+        file_put_contents($file, 'token');
+        chmod($file, 0000);
+
+        try {
+            createFileRestartSignal($this->root)->current();
+            $caught = null;
+        } catch (QueueException $e) {
+            $caught = $e;
+        } finally {
+            chmod($file, 0644);
+        }
+
+        expect($caught)->toBeInstanceOf(QueueException::class)
+            ->and($caught->getMessage())->toContain('Could not read the queue restart signal')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class);
+    });
 });

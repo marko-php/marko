@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Core\Discovery;
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Support\StreamContext;
+use StreamException;
 
 /**
  * Cheap fingerprint of what module discovery would find, so a stale
@@ -19,6 +22,9 @@ use Marko\Core\Path\ProjectPaths;
  */
 class DiscoveryFingerprint
 {
+    /**
+     * @throws ModuleException If a modules directory exists but cannot be listed
+     */
     public function compute(
         ProjectPaths $projectPaths,
     ): string {
@@ -47,6 +53,7 @@ class DiscoveryFingerprint
 
     /**
      * @return array<int, string>
+     * @throws ModuleException If a directory exists but cannot be listed
      */
     private function modulesDirectories(
         string $directory,
@@ -59,9 +66,26 @@ class DiscoveryFingerprint
             return [$directory];
         }
 
+        try {
+            $items = scandir($directory, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            clearstatcache(true, $directory);
+
+            // A deploy can remove the directory after it was listed.
+            if (!is_dir($directory)) {
+                return [];
+            }
+
+            throw ModuleException::unreadablePath($directory, StreamContext::reason($e), $e);
+        }
+
+        if ($items === false) {
+            throw ModuleException::unreadablePath($directory, StreamContext::lastReason() ?? 'it could not be read');
+        }
+
         $found = [];
 
-        foreach (scandir($directory) ?: [] as $item) {
+        foreach ($items as $item) {
             if (
                 $item === '.'
                 || $item === '..'

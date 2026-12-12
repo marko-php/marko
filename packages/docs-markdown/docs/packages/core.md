@@ -485,6 +485,8 @@ Check this list when a Preference or Plugin seems to have no effect: a typo in a
 marko discovery:clear
 ```
 
+If the cache file exists but cannot be removed, the command throws a `DiscoveryCacheException` (`notWritable()`) with the operating system's reason, instead of reporting success. A file that is already gone is not an error.
+
 Deletes the compiled cache file. Idempotent --- safe to run when no cache exists.
 
 #### How boot uses the cache
@@ -669,6 +671,69 @@ if (!ErrorCapture::run($reason, fn (): bool => rename($tmp, $path))) {
 ```
 
 `run()` returns the call's result and sets `$reason` to the message, or to `null` when nothing was raised. When the call raises several messages, they're joined with `; `. It always restores the previous error handler, even if the call throws. It captures every error level, so wrap only the one call that can fail.
+
+### Stream Contexts for File Calls
+
+`ErrorCapture` can't help every call, and for calls that take a stream context there is a better tool. Pass a context from `Marko\Core\Support\StreamContext` and PHP reports the failure as an exception, or stays quiet, with no warning. `file_get_contents()`, `file_put_contents()`, `fopen()`, `unlink()`, `mkdir()`, `rmdir()`, `rename()`, `copy()` and `scandir()` all take one. Calls with no context parameter (`chmod()`, `flock()`, `ftruncate()`, `move_uploaded_file()`) still use `ErrorCapture`.
+
+`StreamContext` has four static methods:
+
+| Method | What it does |
+|--------|--------------|
+| `throwing()` | Returns a new context that makes a failed call throw a `StreamException` |
+| `silent()` | Returns a new context that makes a failed call return `false` and raise nothing |
+| `reason(StreamException $e)` | Returns the messages of the exception as one string, joined with `; ` |
+| `lastReason()` | Returns the messages of the last stream errors, or `null` when there are none |
+
+Use `throwing()` when a failure is an error. Catch the `StreamException`, and keep it as the `previous` of your exception:
+
+```php
+use Marko\Core\Support\StreamContext;
+use StreamException;
+
+try {
+    $contents = file_get_contents($path, context: StreamContext::throwing());
+} catch (StreamException $e) {
+    throw ExportException::unreadable($path, StreamContext::reason($e), $e);
+}
+```
+
+Use `silent()` when a failure is expected, such as removing a temporary file that may already be gone:
+
+```php
+use Marko\Core\Support\StreamContext;
+
+unlink($tempPath, StreamContext::silent());
+```
+
+Always create a fresh context for each call. Some failures that happen after the file is open, such as a full disk, return `false` without throwing, so keep the `=== false` check after the call and use `StreamContext::lastReason()` for the message. Read `lastReason()` before the next `throwing()` or `silent()` call, because both clear the stored errors.
+
+`file_put_contents()` needs both tools. When it writes only part of the data, PHP also raises a plain warning that no stream context stops. Run it through `ErrorCapture` with the context inside:
+
+```php
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
+use StreamException;
+
+try {
+    $written = ErrorCapture::run(
+        $warning,
+        fn (): int|false => file_put_contents($path, $contents, context: StreamContext::throwing()),
+    );
+} catch (StreamException $e) {
+    throw ExportException::notWritable($path, StreamContext::reason($e), $e);
+}
+
+if ($written === false) {
+    throw ExportException::notWritable($path, StreamContext::lastReason() ?? $warning);
+}
+```
+
+### Unreadable Source Files
+
+Discovery reads every module source file, `composer.json` and the modules directory. If one of these exists but can't be read, discovery throws a `ModuleException` that names the path and the reason, with the `StreamException` as `previous`. Skipping it would hide a plugin, observer or preference that is never registered.
+
+A file that is gone is not an error. A dangling symlink, such as an editor lock file in `src/`, or a file removed by a deploy after the directory was listed, is still skipped.
 
 ### Resolving Paths Against the Project Root
 

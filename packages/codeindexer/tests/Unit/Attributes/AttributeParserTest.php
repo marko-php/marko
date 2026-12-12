@@ -268,3 +268,42 @@ it('parses method-level Before attributes with sortOrder and target method', fun
         ->and($entry->type)->toBe('before')
         ->and($entry->sortOrder)->toBe(10);
 });
+
+it('records a diagnostic and continues when a source file cannot be read', function (): void {
+    $tmpDir = sys_get_temp_dir() . '/marko-unreadable-test-' . uniqid();
+    mkdir($tmpDir . '/src', 0777, true);
+
+    file_put_contents($tmpDir . '/src/GoodObserver.php', <<<'PHP'
+        <?php
+        declare(strict_types=1);
+        namespace Diag\Module;
+        use Marko\Core\Attributes\Observer;
+        #[Observer(event: 'Diag\Module\Events\SomeEvent', priority: 5)]
+        class GoodObserver {}
+        PHP);
+
+    $locked = $tmpDir . '/src/Locked.php';
+    file_put_contents($locked, "<?php\nnamespace Diag\\Module;\nclass Locked {}\n");
+    chmod($locked, 0000);
+
+    $parser = new AttributeParser();
+    $module = new ModuleInfo(name: 'diag/module', path: $tmpDir, namespace: 'Diag\Module');
+
+    try {
+        $observers = $parser->observers($module);
+    } finally {
+        chmod($locked, 0644);
+        unlink($locked);
+        unlink($tmpDir . '/src/GoodObserver.php');
+        rmdir($tmpDir . '/src');
+        rmdir($tmpDir);
+    }
+
+    $diagnostics = $parser->diagnostics();
+
+    expect($observers)->toHaveCount(1)
+        ->and($diagnostics)->toHaveCount(1)
+        ->and($diagnostics[0]['file'])->toEndWith('Locked.php')
+        ->and($diagnostics[0]['error'])->toContain('Permission denied');
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

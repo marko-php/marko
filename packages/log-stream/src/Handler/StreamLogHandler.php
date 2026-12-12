@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Log\Stream\Handler;
 
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\LogWriteException;
@@ -47,9 +49,13 @@ readonly class StreamLogHandler implements LogHandlerInterface
 
         $line = $this->formatter->format($record);
 
+        // Drop errors left by earlier calls so a stale one is never reported as the reason.
+        StreamContext::lastReason();
+
         // One fwrite per record; the loop only continues after a partial write to a pipe.
         while ($line !== '') {
-            $written = @fwrite($this->stream, $line);
+            // fwrite has no context parameter, so the caller's stream mode is left alone.
+            $written = ErrorCapture::run($reason, fn (): int|false => fwrite($this->stream, $line));
 
             if (
                 $written === false
@@ -57,7 +63,7 @@ readonly class StreamLogHandler implements LogHandlerInterface
             ) {
                 throw LogWriteException::forStream(
                     $this->name,
-                    error_get_last()['message'] ?? 'the write was refused',
+                    $reason ?? StreamContext::lastReason() ?? 'the write was refused',
                 );
             }
 

@@ -6,7 +6,10 @@ namespace Marko\Routing\Http;
 
 use finfo;
 use Marko\Core\Contracts\UploadedFileInterface;
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
 use Marko\Routing\Exceptions\UploadedFileException;
+use StreamException;
 
 /**
  * A file uploaded with the request.
@@ -129,19 +132,47 @@ class UploadedFile implements UploadedFileInterface
             );
         }
 
-        $moved = $this->isWebSapi()
-            ? @move_uploaded_file($this->tempPath, $targetPath)
-            : @rename($this->tempPath, $targetPath);
+        $this->move($targetPath);
+
+        $this->moved = true;
+    }
+
+    /**
+     * @throws UploadedFileException
+     */
+    private function move(
+        string $targetPath,
+    ): void {
+        $fallbackReason = 'The filesystem refused the move.';
+
+        if ($this->isWebSapi()) {
+            // move_uploaded_file() takes no stream context.
+            $moved = ErrorCapture::run($reason, fn (): bool => move_uploaded_file($this->tempPath, $targetPath));
+
+            if (!$moved) {
+                throw UploadedFileException::moveFailed(
+                    $this->clientFilename,
+                    $targetPath,
+                    $reason ?? $fallbackReason,
+                );
+            }
+
+            return;
+        }
+
+        try {
+            $moved = rename($this->tempPath, $targetPath, StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw UploadedFileException::moveFailed($this->clientFilename, $targetPath, StreamContext::reason($e), $e);
+        }
 
         if (!$moved) {
             throw UploadedFileException::moveFailed(
                 $this->clientFilename,
                 $targetPath,
-                error_get_last()['message'] ?? 'The filesystem refused the move.',
+                StreamContext::lastReason() ?? $fallbackReason,
             );
         }
-
-        $this->moved = true;
     }
 
     /**
@@ -154,10 +185,23 @@ class UploadedFile implements UploadedFileInterface
     {
         $this->assertUsable();
 
-        $stream = @fopen($this->tempPath, 'rb');
+        try {
+            $stream = fopen($this->tempPath, 'rb', context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw UploadedFileException::unreadable(
+                $this->clientFilename,
+                $this->tempPath,
+                StreamContext::reason($e),
+                $e,
+            );
+        }
 
         if ($stream === false) {
-            throw UploadedFileException::unreadable($this->clientFilename, $this->tempPath);
+            throw UploadedFileException::unreadable(
+                $this->clientFilename,
+                $this->tempPath,
+                StreamContext::lastReason(),
+            );
         }
 
         return $stream;
@@ -170,10 +214,23 @@ class UploadedFile implements UploadedFileInterface
     {
         $this->assertUsable();
 
-        $contents = @file_get_contents($this->tempPath);
+        try {
+            $contents = file_get_contents($this->tempPath, context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw UploadedFileException::unreadable(
+                $this->clientFilename,
+                $this->tempPath,
+                StreamContext::reason($e),
+                $e,
+            );
+        }
 
         if ($contents === false) {
-            throw UploadedFileException::unreadable($this->clientFilename, $this->tempPath);
+            throw UploadedFileException::unreadable(
+                $this->clientFilename,
+                $this->tempPath,
+                StreamContext::lastReason(),
+            );
         }
 
         return $contents;

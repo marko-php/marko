@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleManifest;
 
@@ -97,3 +98,38 @@ describe('ManifestParser', function (): void {
             ->and($manifest->require)->not->toHaveKey('lib-curl');
     });
 });
+
+it(
+    'names the stream reason and keeps the StreamException as previous when the manifest file cannot be read',
+    function (): void {
+        $dir = sys_get_temp_dir() . '/marko-manifest-unreadable-' . bin2hex(random_bytes(8));
+        mkdir($dir, 0755, true);
+        $composerPath = $dir . '/composer.json';
+        file_put_contents($composerPath, '{"name": "vendor/test-module"}');
+        chmod($composerPath, 0000);
+        $errors = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+            $errors[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            (new ManifestParser())->parse($dir);
+            $caught = null;
+        } catch (ModuleException $e) {
+            $caught = $e;
+        } finally {
+            restore_error_handler();
+            chmod($composerPath, 0644);
+            unlink($composerPath);
+            rmdir($dir);
+        }
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain('Permission denied')
+            ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
+            ->and($errors)->toBeEmpty();
+    },
+)->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

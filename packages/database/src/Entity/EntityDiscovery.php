@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Entity;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Attributes\Table;
 use ReflectionClass;
 
@@ -21,6 +22,7 @@ class EntityDiscovery
      * Discover entities in vendor/vendor-name/package-name/src/Entity directories.
      *
      * @return array<class-string<Entity>>
+     * @throws ModuleException
      */
     public function discoverInVendor(
         string $vendorPath,
@@ -42,6 +44,7 @@ class EntityDiscovery
      * Discover entities in modules/vendor-name/module-name/src/Entity directories.
      *
      * @return array<class-string<Entity>>
+     * @throws ModuleException
      */
     public function discoverInModules(
         string $modulesPath,
@@ -63,6 +66,7 @@ class EntityDiscovery
      * Discover entities in app/module-name/Entity directories.
      *
      * @return array<class-string<Entity>>
+     * @throws ModuleException
      */
     public function discoverInApp(
         string $appPath,
@@ -88,6 +92,7 @@ class EntityDiscovery
      * Discover entities in a specific path.
      *
      * @return array<class-string<Entity>>
+     * @throws ModuleException
      */
     public function discoverInPath(
         string $path,
@@ -133,6 +138,7 @@ class EntityDiscovery
      * Discover all entities across vendor, modules, and app paths.
      *
      * @return array<class-string<Entity>>
+     * @throws ModuleException
      */
     public function discoverAll(
         string $vendorPath,

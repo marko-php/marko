@@ -8,6 +8,8 @@ use Closure;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\Core\Module\ModuleDiscovery;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Support\StreamContext;
+use StreamException;
 
 class ModuleWalker
 {
@@ -116,7 +118,7 @@ class ModuleWalker
 
         $results = [];
 
-        foreach (scandir($dir) ?: [] as $item) {
+        foreach ($this->listDirectory($dir) as $item) {
             if (
                 $item === '.'
                 || $item === '..'
@@ -134,6 +136,20 @@ class ModuleWalker
         return $results;
     }
 
+    /** @return list<string> */
+    private function listDirectory(
+        string $dir,
+    ): array {
+        try {
+            $items = scandir($dir, context: StreamContext::throwing());
+        } catch (StreamException) {
+            // The index is best effort: a directory that cannot be listed is skipped.
+            return [];
+        }
+
+        return $items === false ? [] : $items;
+    }
+
     /**
      * Returns null, without loading module.php, unless composer.json names a
      * package that declares the Marko module flag. Core boots nothing else, so
@@ -146,7 +162,7 @@ class ModuleWalker
             return null;
         }
 
-        $contents = file_get_contents($composerFile);
+        $contents = file_get_contents($composerFile, context: StreamContext::silent());
         if ($contents === false) {
             return null;
         }

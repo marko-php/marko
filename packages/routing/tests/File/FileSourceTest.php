@@ -46,6 +46,33 @@ describe('LocalFileSource', function (): void {
             ->toThrow(FileResponseException::class, 'is not a regular file');
     });
 
+    it(
+        'keeps the StreamException as previous and raises no PHP error when a local file source cannot be opened',
+        function (): void {
+            $vanishing = tempnam(sys_get_temp_dir(), 'local_source_gone_');
+            $source = new LocalFileSource($vanishing);
+            unlink($vanishing);
+            $raised = [];
+            set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+                $raised[] = $message;
+
+                return true;
+            });
+
+            try {
+                $source->stream();
+                $this->fail('Expected FileResponseException');
+            } catch (FileResponseException $e) {
+                expect($e->getPrevious())->toBeInstanceOf(StreamException::class)
+                    ->and($e->getContext())->toContain('No such file');
+            } finally {
+                restore_error_handler();
+            }
+
+            expect($raised)->toBeEmpty();
+        },
+    );
+
     it('throws loudly for an unreadable file', function (): void {
         if (
             function_exists('posix_getuid')

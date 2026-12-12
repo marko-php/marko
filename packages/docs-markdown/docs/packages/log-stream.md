@@ -119,7 +119,7 @@ To assert on what a service logged, use [`FakeLogger`](/docs/packages/testing/) 
 | Exception | When |
 |---|---|
 | `InvalidStreamTargetException` (extends `InvalidLogConfigException`) | `log.stream.target` is not `php://stderr` or `php://stdout`, or it is `php://stdout` while `RR_MODE` is set |
-| `LogWriteException` | A write fails (for example a closed pipe). The message names the stream |
+| `LogWriteException` | A write fails (for example a closed pipe). The message names the stream, and the context holds the reason PHP gave. The handler never changes the stream it is given |
 
 ## API Reference
 

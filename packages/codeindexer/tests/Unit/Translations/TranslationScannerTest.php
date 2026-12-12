@@ -76,3 +76,35 @@ it('groups entries by locale for fallback-aware completion', function () use ($f
     expect($enEntries)->not->toBeEmpty()
         ->and($esEntries)->not->toBeEmpty();
 });
+
+it('skips an unreadable translation file without raising a PHP error', function (): void {
+    $root = sys_get_temp_dir() . '/codeindexer-translations-' . uniqid();
+    $localeDir = $root . '/resources/translations/en';
+    mkdir($localeDir, 0755, true);
+    $file = $localeDir . '/messages.php';
+    file_put_contents($file, "<?php\nreturn ['hello' => 'Hello'];\n");
+    chmod($file, 0000);
+
+    $errors = [];
+    set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
+        $errors[] = $errstr;
+
+        return true;
+    });
+
+    try {
+        $entries = (new TranslationScanner())->scan(new ModuleInfo('test/module', $root, 'Test\\Module'));
+    } finally {
+        restore_error_handler();
+        chmod($file, 0644);
+        unlink($file);
+        rmdir($localeDir);
+        rmdir($root . '/resources/translations');
+        rmdir($root . '/resources');
+        rmdir($root);
+    }
+
+    expect($entries)->toBeEmpty()
+        ->and($errors)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can read any file');

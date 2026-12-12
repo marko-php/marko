@@ -8,6 +8,7 @@ use Marko\Authorization\Attributes\GateHook;
 use Marko\Authorization\Contracts\GateHookInterface;
 use Marko\Authorization\Exceptions\GateHookException;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 
@@ -27,7 +28,7 @@ readonly class GateHookDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<int, GateHookDefinition>
-     * @throws GateHookException
+     * @throws GateHookException|ModuleException
      */
     public function discoverAll(
         array $modules,
@@ -56,7 +57,7 @@ readonly class GateHookDiscovery
      * reflection, so a mention in a comment or a longer attribute name is skipped.
      *
      * @return array<int, GateHookDefinition>
-     * @throws GateHookException
+     * @throws GateHookException|ModuleException
      */
     public function discoverInModule(
         ModuleManifest $module,
@@ -71,11 +72,10 @@ readonly class GateHookDiscovery
 
         foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
             $filePath = $file->getPathname();
-            $content = file_get_contents($filePath);
+            $content = $this->classFileParser->readSource($filePath);
 
             if (
-                $content === false
-                || !str_contains($content, '#[')
+                !str_contains($content, '#[')
                 || stripos($content, 'GateHook') === false
             ) {
                 continue;

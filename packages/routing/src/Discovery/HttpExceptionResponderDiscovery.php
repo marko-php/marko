@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Routing\Discovery;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\HttpExceptionResponder;
 use Marko\Routing\Exceptions\HttpExceptionResponderException;
@@ -28,7 +29,7 @@ readonly class HttpExceptionResponderDiscovery
      *
      * @param array<ModuleManifest> $modules
      * @return array<int, HttpExceptionResponderDefinition>
-     * @throws HttpExceptionResponderException
+     * @throws HttpExceptionResponderException|ModuleException
      */
     public function discoverAll(
         array $modules,
@@ -58,7 +59,7 @@ readonly class HttpExceptionResponderDiscovery
      * longer attribute name is skipped.
      *
      * @return array<int, HttpExceptionResponderDefinition>
-     * @throws HttpExceptionResponderException
+     * @throws HttpExceptionResponderException|ModuleException
      */
     public function discoverInModule(
         ModuleManifest $module,
@@ -73,11 +74,10 @@ readonly class HttpExceptionResponderDiscovery
 
         foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
             $filePath = $file->getPathname();
-            $content = file_get_contents($filePath);
+            $content = $this->classFileParser->readSource($filePath);
 
             if (
-                $content === false
-                || !str_contains($content, '#[')
+                !str_contains($content, '#[')
                 || !str_contains($content, 'HttpExceptionResponder')
             ) {
                 continue;
