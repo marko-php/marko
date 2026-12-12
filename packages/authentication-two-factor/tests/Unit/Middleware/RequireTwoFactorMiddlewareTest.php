@@ -105,6 +105,7 @@ it('fails loudly for a user entity without two-factor support', function (): voi
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: $container,
     );
     $authManager->guard()->login($user);
 

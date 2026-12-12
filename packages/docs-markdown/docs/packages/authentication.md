@@ -106,6 +106,8 @@ See [Remember Me](#remember-me) for what each `remember` option controls, [Login
 
 `PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.driver` and `.bcrypt` are then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
 
+The container builds `BcryptPasswordHasher`, so a `#[Preference]` on it applies when marko/hashing is not installed. If your replacement has its own constructor, it must keep the `$cost` parameter. Without it, boot fails with an `ArgumentException`.
+
 After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::rehashPasswordIfNeeded()`, which rehashes and saves the password when `needsRehash()` says the stored hash is out of date. Raising the bcrypt cost, or switching `HASH_DRIVER` from `bcrypt` to `argon2id`, therefore upgrades each account on its next login. Under any driver, existing bcrypt hashes keep verifying, with the same 72-byte and NUL-byte rejection as `BcryptPasswordHasher`.
 
 ## Usage
@@ -2075,9 +2077,26 @@ public function logoutOtherDevices(AuthenticatableInterface $user): void;
 
 If you construct a `SessionGuard` by hand, pass `userPersisterResolver` (and the guard's `providerName`) for `logoutOtherDevices()` to save a new session version; without it, the call throws an `AuthException` for a user implementing `HasSessionVersionInterface`.
 
+The container builds `SessionGuard` for every session guard, so a `#[Preference]` on it takes effect:
+
+```php title="app/web/src/Auth/AuditedSessionGuard.php"
+use Marko\Authentication\Guard\SessionGuard;
+use Marko\Core\Attributes\Preference;
+
+#[Preference(replaces: SessionGuard::class)]
+class AuditedSessionGuard extends SessionGuard
+{
+    // Override the methods you want to change
+}
+```
+
+If your replacement has its own constructor, it must keep every parameter of the `SessionGuard` constructor. Without them, the first use of the guard fails.
+
 ### LoginThrottleInterface
 
-Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.enabled` is `false`). Replace the binding with a Preference to change the policy.
+Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.enabled` is `false`). To change the policy, replace `LoginThrottle` with a `#[Preference]`. When your class extends it, it must be a `readonly` class, because `LoginThrottle` is `readonly`.
+
+If your replacement has its own constructor, it must keep the parameters the framework sets: `$cache`, `$maxAttempts`, `$decay`, `$lockout`, `$maxLockout` and `$rateLimitKeyResolver`. Without them, boot fails with an `ArgumentException`.
 
 ```php
 public function ensureNotLockedOut(
