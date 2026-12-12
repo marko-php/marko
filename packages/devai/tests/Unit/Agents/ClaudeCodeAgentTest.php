@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\DevAi\Agents\ClaudeCodeAgent;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Exceptions\DevAiInstallException;
+use Marko\DevAi\Exceptions\UnreadableConfigException;
 use Marko\DevAi\Installation\EnsureResult;
 use Marko\DevAi\Installation\IntelephenseEnsurerInterface;
 use Marko\DevAi\Process\CommandRunnerInterface;
@@ -243,6 +244,34 @@ describe('settings', function (): void {
             ->and($data['someUserKey'])->toBe(42)
             ->and($data['extraKnownMarketplaces'])->toHaveKey('marko');
     });
+
+    it('runs no claude command when settings.json cannot be read', function (): void {
+        $unreadable = "{\n  // my settings\n  \"theme\": \"dark\"\n}\n";
+        mkdir($this->root . '/.claude/plugins/marko', 0755, true);
+        file_put_contents($this->root . '/.claude/plugins/marko/.lsp.json', '{"old":"stuff"}');
+        file_put_contents($this->root . '/.claude/settings.json', $unreadable);
+        $runner = devaiRunner(onPath: true);
+
+        expect(fn () => (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root))
+            ->toThrow(UnreadableConfigException::class)
+            ->and($runner->calls)->toBeEmpty()
+            ->and(file_get_contents($this->root . '/.claude/settings.json'))->toBe($unreadable)
+            ->and(is_file($this->root . '/.claude/plugins/marko/.lsp.json'))->toBeTrue();
+    });
+
+    it('treats an empty settings.json as a new file', function (string $content): void {
+        mkdir($this->root . '/.claude', 0755, true);
+        file_put_contents($this->root . '/.claude/settings.json', $content);
+
+        $this->agent->install(devaiContext(), $this->root);
+
+        $data = json_decode((string) file_get_contents($this->root . '/.claude/settings.json'), true);
+        expect($data['enabledPlugins']['marko-skills@marko'])->toBeTrue();
+    })->with([
+        'empty' => [''],
+        'only whitespace' => [" \n\t "],
+        'an empty object' => ['{}'],
+    ]);
 
     it('throws a loud exception when marko is already registered and force is false', function (): void {
         mkdir($this->root . '/.claude', 0755, true);

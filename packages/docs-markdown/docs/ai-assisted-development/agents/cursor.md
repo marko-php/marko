@@ -40,7 +40,9 @@ The `.cursor/rules/marko.mdc` file is written with `alwaysApply: true` frontmatt
 
 ### MCP registration
 
-The `.cursor/mcp.json` file registers `marko mcp:serve` as an MCP server using the `mcpServers` key. Cursor's AI can invoke tools like `find_event_observers` and `validate_module` during chat and Composer sessions.
+The `.cursor/mcp.json` file registers `marko mcp:serve` as an MCP server using the `mcpServers` key. Cursor's AI can invoke tools like `find_event_observers` and `validate_module` during chat and Composer sessions. The entry has `"type": "stdio"`, the absolute path to `vendor/bin/marko` as the command, and `["mcp:serve"]` as the args.
+
+If `.cursor/mcp.json` has comments or trailing commas, or is not a JSON object, devai leaves it as it is. The command prints the error and exits with code 1. The guidelines and skills are still written, and the other agents are still installed. Fix the file and run `marko devai:update`, or add the entry by hand. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
 
 ### AGENTS.md
 

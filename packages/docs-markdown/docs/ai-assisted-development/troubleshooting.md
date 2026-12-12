@@ -36,6 +36,57 @@ A name in `--agents` is not a supported agent identifier. The command exits with
 
 `devai:update` fails the same way when the agents list in `.marko/devai.json` is empty or names an unknown agent. Run `marko devai:install --agents=<name,name> --force` to fix the marker.
 
+### A config file cannot be read
+
+`devai:install` and `devai:update` print an error like this and exit with code 1:
+
+```
+Cannot read .cursor/mcp.json: it is not valid JSON (Syntax error)
+Cannot read .vscode/mcp.json: the file must hold a JSON object, but it holds a list
+```
+
+The error names one of these files:
+
+- `.cursor/mcp.json` (Cursor)
+- `.vscode/mcp.json` (Copilot)
+- `.claude/settings.json` (Claude Code)
+
+devai reads the file as plain JSON. It cannot read a file with comments, trailing commas, or a top-level value that is not a JSON object. It does not guess and it does not replace the file. The file stays as it is, so nothing in it is lost.
+
+The other agents are still installed. The failed agent is only partly installed:
+
+| Agent | Still written | Not done until the file is fixed |
+|---|---|---|
+| Cursor | Guidelines, skills | The `marko-mcp` entry in `.cursor/mcp.json` |
+| Copilot | Guidelines, skills | The `marko-mcp` entry in `.vscode/mcp.json` |
+| Claude Code | Guidelines | Marketplace and plugin settings, plugin install, skills |
+
+To fix it, remove the comments and trailing commas, or make the file a JSON object. Then run:
+
+```bash
+marko devai:update
+```
+
+The marker `.marko/devai.json` still lists the failed agent, so `devai:update` tries it again.
+
+For Cursor and Copilot you can add the entry by hand instead. Use `mcpServers` in `.cursor/mcp.json` and `servers` in `.vscode/mcp.json`. The command is the absolute path to `vendor/bin/marko` in your project:
+
+```json
+{
+  "mcpServers": {
+    "marko-mcp": {
+      "type": "stdio",
+      "command": "/absolute/path/to/project/vendor/bin/marko",
+      "args": ["mcp:serve"]
+    }
+  }
+}
+```
+
+With the entry in place, the MCP server works and you can keep your comments. But `devai:update` still cannot read the file, so it keeps reporting it and exits with code 1. For a clean run, make the file valid JSON.
+
+Claude Code has no entry to add by hand. Fix `.claude/settings.json` and run `marko devai:update`.
+
 ### Permission denied writing agent files
 
 If the installer cannot write `CLAUDE.md` or other files, check directory permissions:

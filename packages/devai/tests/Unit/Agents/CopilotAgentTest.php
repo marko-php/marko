@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\DevAi\Agents\CopilotAgent;
 use Marko\DevAi\Contract\AgentInterface;
+use Marko\DevAi\Exceptions\UnreadableConfigException;
 use Marko\DevAi\ValueObject\McpRegistration;
 use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
@@ -170,4 +171,19 @@ it('copies skills to .github/skills for Copilot', function (): void {
     (new CopilotAgent($this->tempRoot))->install(devaiContext(skills: [$bundle]), $this->tempRoot);
 
     expect(file_get_contents($this->tempRoot . '/.github/skills/web-skill/SKILL.md'))->toBe('# Web');
+});
+
+it('still writes guidelines and skills when mcp.json cannot be read', function (): void {
+    $unreadable = "{\n  // my servers\n}\n";
+    mkdir($this->tempRoot . '/.vscode', 0755, true);
+    file_put_contents($this->tempRoot . '/.vscode/mcp.json', $unreadable);
+    $bundle = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+    $agent = new CopilotAgent($this->tempRoot);
+
+    expect(fn () => $agent->install(devaiContext(skills: [$bundle]), $this->tempRoot))
+        ->toThrow(UnreadableConfigException::class)
+        ->and(file_get_contents($this->tempRoot . '/.vscode/mcp.json'))->toBe($unreadable)
+        ->and(file_get_contents($this->tempRoot . '/.github/skills/web-skill/SKILL.md'))->toBe('# Web')
+        ->and(file_get_contents($this->tempRoot . '/AGENTS.md'))->toContain('# Marko Guidelines')
+        ->and(is_file($this->tempRoot . '/.github/copilot-instructions.md'))->toBeTrue();
 });
