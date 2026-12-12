@@ -1182,23 +1182,23 @@ $posts->last();
 
 // Transform
 $posts->filter(fn (Post $p): bool => $p->published);
-$posts->map(fn (Post $p): string => $p->title);
+$posts->map(fn (Post $p): string => $p->title);   // list<string>
 $posts->each(fn (Post $p): void => ...);
-$posts->pluck('title');          // array of property values
+$posts->pluck('title');          // list<mixed>, the property values
 
 // Sort and group
 $posts->sortBy('createdAt', SortDirection::Descending);
-$posts->groupBy('status');       // array<string, EntityCollection>
-$posts->chunk(10);               // array<int, EntityCollection>
+$posts->groupBy('status');       // array<array-key, EntityCollection>
+$posts->chunk(10);               // list<EntityCollection>
 
 // Search
 $posts->contains(fn (Post $p): bool => $p->id === 5);
 
 // Convert
-$posts->toArray();
+$posts->toArray();               // list<Post>
 ```
 
-`sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`.
+`sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`. PHP turns a numeric string key into an integer, so grouping by an integer property gives integer keys.
 
 ## Query Specifications
 

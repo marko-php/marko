@@ -154,6 +154,16 @@ describe('Construction & Basic Access', function (): void {
         expect($collection->toArray())->toBe($entities);
     });
 
+    it('returns a list from toArray when built from an array that is not a list', function (): void {
+        $alice = makeEntity(1, 'Alice');
+        $bob = makeEntity(2, 'Bob');
+        $collection = new EntityCollection([7 => $alice, 3 => $bob]);
+
+        expect(array_is_list($collection->toArray()))->toBeTrue()
+            ->and($collection->toArray())->toBe([$alice, $bob])
+            ->and(array_keys(iterator_to_array($collection)))->toBe([0, 1]);
+    });
+
     it('is iterable via foreach', function (): void {
         $entities = [makeEntity(1, 'Alice'), makeEntity(2, 'Bob')];
         $collection = new EntityCollection($entities);
@@ -219,8 +229,27 @@ describe('Filtering & Transformation', function (): void {
             ->and($filtered)->not->toBe($collection);
     });
 
+    it('returns a list from filter when entities are removed', function (): void {
+        $bob = makeEntity(2, 'Bob');
+        $charlie = makeEntity(3, 'Charlie');
+        $collection = new EntityCollection([makeEntity(1, 'Alice'), $bob, $charlie]);
+
+        $filtered = $collection->filter(fn (Entity $e): bool => $e->name !== 'Alice'); // @phpstan-ignore-line
+
+        expect(array_is_list($filtered->toArray()))->toBeTrue()
+            ->and($filtered->toArray())->toBe([$bob, $charlie]);
+    });
+
     it('maps entities to an array of transformed values', function (): void {
         $collection = new EntityCollection([makeEntity(1, 'Alice'), makeEntity(2, 'Bob')]);
+
+        $names = $collection->map(fn (Entity $e): string => $e->name); // @phpstan-ignore-line
+
+        expect($names)->toBe(['Alice', 'Bob']);
+    });
+
+    it('returns a list from map when built from an array that is not a list', function (): void {
+        $collection = new EntityCollection([7 => makeEntity(1, 'Alice'), 3 => makeEntity(2, 'Bob')]);
 
         $names = $collection->map(fn (Entity $e): string => $e->name); // @phpstan-ignore-line
 
@@ -257,6 +286,12 @@ describe('Filtering & Transformation', function (): void {
 describe('Property Extraction', function (): void {
     it('plucks a single property from all entities into an array', function (): void {
         $collection = new EntityCollection([makeEntity(1, 'Alice'), makeEntity(2, 'Bob')]);
+
+        expect($collection->pluck('name'))->toBe(['Alice', 'Bob']);
+    });
+
+    it('returns a list from pluck when built from an array that is not a list', function (): void {
+        $collection = new EntityCollection([7 => makeEntity(1, 'Alice'), 3 => makeEntity(2, 'Bob')]);
 
         expect($collection->pluck('name'))->toBe(['Alice', 'Bob']);
     });
@@ -368,6 +403,31 @@ describe('Grouping & Chunking', function (): void {
             ->and(array_keys($grouped))->toBe(['admin', 'user'])
             ->and($grouped['admin']->toArray())->toBe([$alice, $charlie])
             ->and($grouped['user']->toArray())->toBe([$bob]);
+    });
+
+    it('returns a list of collections from chunk', function (): void {
+        $collection = new EntityCollection([
+            7 => makeEntity(1, 'Alice'),
+            3 => makeEntity(2, 'Bob'),
+            5 => makeEntity(3, 'Charlie'),
+        ]);
+
+        $chunks = $collection->chunk(2);
+
+        expect(array_is_list($chunks))->toBeTrue()
+            ->and($chunks)->toHaveCount(2)
+            ->and(array_is_list($chunks[0]->toArray()))->toBeTrue()
+            ->and(array_is_list($chunks[1]->toArray()))->toBeTrue();
+    });
+
+    it('returns integer keys when grouping by an integer property', function (): void {
+        $collection = new EntityCollection([
+            makeEntity(5, 'Alice'),
+            makeEntity(9, 'Bob'),
+            makeEntity(5, 'Charlie'),
+        ]);
+
+        expect(array_keys($collection->groupBy('id')))->toBe([5, 9]);
     });
 
     it('groups entities by the backing value of an enum property', function (): void {

@@ -22,11 +22,18 @@ use Traversable;
 class EntityCollection implements Countable, IteratorAggregate
 {
     /**
+     * @var list<T>
+     */
+    private readonly array $entities;
+
+    /**
      * @param array<int, T> $entities
      */
     public function __construct(
-        private readonly array $entities = [],
-    ) {}
+        array $entities = [],
+    ) {
+        $this->entities = array_values($entities);
+    }
 
     public function count(): int
     {
@@ -39,7 +46,7 @@ class EntityCollection implements Countable, IteratorAggregate
     }
 
     /**
-     * @return array<int, T>
+     * @return list<T>
      */
     public function toArray(): array
     {
@@ -77,13 +84,13 @@ class EntityCollection implements Countable, IteratorAggregate
     public function filter(
         callable $callback,
     ): self {
-        return new self(array_values(array_filter($this->entities, $callback)));
+        return new self(array_filter($this->entities, $callback));
     }
 
     /**
      * @template U
      * @param callable(T): U $callback
-     * @return array<int, U>
+     * @return list<U>
      */
     public function map(
         callable $callback,
@@ -115,7 +122,7 @@ class EntityCollection implements Countable, IteratorAggregate
     }
 
     /**
-     * @return array<int, mixed>
+     * @return list<mixed>
      */
     public function pluck(
         string $property,
@@ -141,7 +148,7 @@ class EntityCollection implements Countable, IteratorAggregate
     }
 
     /**
-     * @return array<string, self<T>>
+     * @return array<array-key, self<T>>
      * @throws EntityException
      */
     public function groupBy(
@@ -161,7 +168,7 @@ class EntityCollection implements Countable, IteratorAggregate
     }
 
     /**
-     * @return array<int, self<T>>
+     * @return list<self<T>>
      */
     public function chunk(
         int $size,
