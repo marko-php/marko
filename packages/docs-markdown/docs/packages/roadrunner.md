@@ -118,9 +118,9 @@ Some state lives for the whole worker on purpose. Keep these in mind when extend
 
 ## The Session Cookie Caveat
 
-`Marko\Session\Middleware\SessionMiddleware` only attaches a `Set-Cookie` header to the `Response` when the outgoing session id **differs** from the id the request came in with (or clears the cookie when the session becomes empty). On a repeat request with an unchanged session id, no `Set-Cookie` header is added at all.
+`Marko\Session\Middleware\SessionMiddleware` only attaches a `Set-Cookie` header to the `Response` when the outgoing session id **differs** from the id the request came in with, when the cookie is due for renewal (more than half of the session lifetime has passed since it was last sent), or to clear the cookie when the session becomes empty. On other repeat requests with an unchanged session id, no `Set-Cookie` header is added.
 
-This means the `Response` object is **not** a complete picture of session state on a repeat request — the absence of a `Set-Cookie` header does not mean the session is empty or unused, only that its id did not change during this request. Anything inspecting session state from the response alone (a test assertion, a debugging tool, custom middleware) must account for this instead of treating a missing cookie as "no session."
+This means the `Response` object is **not** a complete picture of session state on a repeat request — the absence of a `Set-Cookie` header does not mean the session is empty or unused, only that its id did not change and its cookie was not due for renewal during this request. Anything inspecting session state from the response alone (a test assertion, a debugging tool, custom middleware) must account for this instead of treating a missing cookie as "no session."
 
 ## File Uploads
 

@@ -153,7 +153,7 @@ readonly class LazyStartController
  * GC is configured to run on every session start, so any start shows up as
  * a gc() call on the spy.
  *
- * @return array{router: Router, handler: LazyStartSpyHandler, session: Session}
+ * @return array{router: Router, handler: LazyStartSpyHandler, session: Session, clock: FakeClock}
  */
 function lazyStartHarness(): array
 {
@@ -173,11 +173,12 @@ function lazyStartHarness(): array
         'session.gc_divisor' => 100,
     ]));
     $session = new Session($handler, $config);
+    $clock = new FakeClock();
 
     $container = new Container();
     $container->instance(SessionConfig::class, $config);
     $container->instance(SessionInterface::class, $session);
-    $container->instance(ClockInterface::class, new FakeClock());
+    $container->instance(ClockInterface::class, $clock);
 
     $routes = new RouteCollection();
 
@@ -189,6 +190,7 @@ function lazyStartHarness(): array
         'router' => new Router(new RouteMatcher($routes), $container, [SessionMiddleware::class]),
         'handler' => $handler,
         'session' => $session,
+        'clock' => $clock,
     ];
 }
 
@@ -271,9 +273,12 @@ describe('lazy session start', function (): void {
     });
 
     it('still reads a resumed session before the controller runs', function (): void {
-        ['router' => $router, 'handler' => $handler] = lazyStartHarness();
+        ['router' => $router, 'handler' => $handler, 'clock' => $clock] = lazyStartHarness();
         $knownId = str_repeat('c', 40);
-        $handler->stored[$knownId] = serialize(['cart' => ['sku-1']]);
+        $handler->stored[$knownId] = serialize([
+            'cart' => ['sku-1'],
+            SessionMiddleware::COOKIE_SENT_AT_KEY => $clock->now()->getTimestamp(),
+        ]);
 
         $response = $router->handle(lazyGet('/', $knownId));
 

@@ -383,5 +383,9 @@ it('migrates a legacy php-format session file to php_serialize when a session st
 
     expect($loaded)->toBe(['user_id' => 42, 'cart' => ['a|b', 'c']])
         ->and(file_get_contents($this->sessionPath . '/sess_' . $id))
-        ->toBe(serialize(['user_id' => 42, 'cart' => ['a|b', 'c']]));
+        ->toBe(serialize([
+            'user_id' => 42,
+            'cart' => ['a|b', 'c'],
+            SessionMiddleware::COOKIE_SENT_AT_KEY => $harness['clock']->now()->getTimestamp(),
+        ]));
 });
