@@ -19,6 +19,7 @@ Create a class that implements `AdminSectionInterface` and mark it with `#[Admin
 
 ```php
 use Marko\Admin\Attributes\AdminSection;
+use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
 use Marko\Admin\MenuItem;
@@ -31,6 +32,10 @@ use Marko\Admin\MenuItem;
 )]
 class CatalogSection implements AdminSectionInterface
 {
+    public function __construct(
+        private readonly AdminConfigInterface $adminConfig,
+    ) {}
+
     public function getId(): string
     {
         return 'catalog';
@@ -60,7 +65,7 @@ class CatalogSection implements AdminSectionInterface
             new MenuItem(
                 id: 'products',
                 label: 'Products',
-                url: '/admin/catalog/products',
+                url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
                 icon: 'package',
                 sortOrder: 10,
                 permission: 'catalog.products.view',
@@ -68,7 +73,7 @@ class CatalogSection implements AdminSectionInterface
             new MenuItem(
                 id: 'categories',
                 label: 'Categories',
-                url: '/admin/catalog/categories',
+                url: $this->adminConfig->getRoutePrefix() . '/catalog/categories',
                 icon: 'folder',
                 sortOrder: 20,
                 permission: 'catalog.categories.view',
@@ -222,7 +227,50 @@ readonly class AdminRouter
 }
 ```
 
-The route prefix is validated on access --- it must start with `/` or an `InvalidAdminConfigException` is thrown.
+`route_prefix` moves the whole admin area: the login, logout, dashboard and API routes, the redirects between them, and the login form's action. Change the value and all of them follow.
+
+The framework does not rewrite your own URLs. Your admin code follows the prefix in three ways:
+
+- **Controllers.** Put `#[RoutePrefix(config: 'admin.route_prefix')]` on the class and write short paths on the routes:
+
+```php
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
+
+#[RoutePrefix(config: 'admin.route_prefix')]
+class ProductController
+{
+    #[Get('/catalog/products')]
+    public function index(): Response
+    {
+        // ...
+    }
+}
+```
+
+- **Menu URLs.** Build them from `AdminConfigInterface`. A section is built through the container, so it can inject it:
+
+```php
+use Marko\Admin\Config\AdminConfigInterface;
+
+public function __construct(
+    private readonly AdminConfigInterface $adminConfig,
+) {}
+
+// in getMenuItems():
+url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
+```
+
+- **Links and redirects.** Build them the same way, or from a named route.
+
+The route prefix is checked when `AdminConfig` reads it, and again when the application boots (the `Marko\Admin\Observer\CheckRoutePrefixOnBoot` observer), so an invalid value fails the boot instead of a later request:
+
+- A prefix without a leading `/` throws `InvalidAdminConfigException`. With `marko/admin-panel` or `marko/admin-api` installed, the router rejects it first, with a `RouteException`.
+- Trailing slashes are dropped: `/admin/` reads as `/admin`.
+- A prefix of only slashes, such as `/`, throws `InvalidAdminConfigException`.
+
+The routes and the config are both cached. After changing `route_prefix`, run `marko discovery:cache` again.
 
 ## API Reference
 
@@ -383,4 +431,4 @@ Section and widget registry and discovery errors are thrown as `AdminException`,
 | `AdminException::widgetClassNotFound()` | `get()` is asked for a widget whose class no longer exists, because the discovery cache is stale |
 | `AdminException::widgetNotFound()` | `DashboardWidgetRegistry::get()` is called with an unknown id |
 
-`InvalidAdminConfigException` is thrown by `AdminConfig` when the route prefix does not start with `/`.
+`InvalidAdminConfigException` is thrown by `AdminConfig` when the route prefix does not start with `/`, or when it is only slashes. `getRoutePrefix()` drops trailing slashes.

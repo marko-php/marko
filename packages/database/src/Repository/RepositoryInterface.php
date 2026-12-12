@@ -7,6 +7,7 @@ namespace Marko\Database\Repository;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Exceptions\BatchInsertException;
+use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
 use Marko\Database\Exceptions\RepositoryException;
 
@@ -66,7 +67,7 @@ interface RepositoryInterface
      * Save an entity (insert or update).
      *
      * @param Entity $entity The entity to save
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function save(Entity $entity): void;
 
@@ -121,7 +122,7 @@ interface RepositoryInterface
      *   `transaction()` (N round trips instead of one).
      *
      * @param array<Entity> $entities Entities to insert — must all be the same class
-     * @throws BatchInsertException|RepositoryException
+     * @throws BatchInsertException|EntityException|RepositoryException
      */
     public function insertBatch(array $entities): void;
 }

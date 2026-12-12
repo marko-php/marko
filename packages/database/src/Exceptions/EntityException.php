@@ -862,4 +862,32 @@ class EntityException extends MarkoException
             suggestion: 'Encrypted values are non-deterministic and cannot be matched in SQL. Query by another column and compare after hydration',
         );
     }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function propertyNotSet(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Property '$property' of entity '$entityClass' is not set and its column has no default",
+            context: "Reading the values of '$entityClass' to insert them",
+            suggestion: 'Set the property before saving, give it an initial value, or give the column a default with #[Column(default: ...)]',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function encryptedPropertyNotSet(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Encrypted property '$property' of entity '$entityClass' is not set, and the default of its column cannot be used for it",
+            context: "Reading the values of '$entityClass' to insert them",
+            suggestion: 'Set the property before saving. The database would store the column default as plain text, and the next load could not decrypt it',
+        );
+    }
 }

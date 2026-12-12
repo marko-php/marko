@@ -26,12 +26,14 @@ use Marko\Database\Events\EntityUpdating;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
+use Marko\Database\Exceptions\MissingPrimaryKeyException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
 use Psr\Clock\ClockInterface;
 use ReflectionClass;
+use ReflectionProperty;
 use Throwable;
 
 /**
@@ -69,7 +71,7 @@ abstract class Repository implements RepositoryInterface
      * @param RelationshipLoader|null $relationshipLoader Optional loader for eager-loading relationships
      * @param ClockInterface $clock Clock for #[Timestamps]; the container injects the bound clock
      *
-     * @throws RepositoryException
+     * @throws EntityException|MissingPrimaryKeyException|RepositoryException
      */
     public function __construct(
         protected readonly ConnectionInterface $connection,
@@ -85,6 +87,15 @@ abstract class Repository implements RepositoryInterface
 
         if ($this->metadata->isExtender()) {
             throw RepositoryException::extenderCannotHaveRepository(static::ENTITY_CLASS);
+        }
+
+        $primaryKeys = array_keys(array_filter(
+            $this->metadata->properties,
+            fn (PropertyMetadata $property): bool => $property->isPrimaryKey,
+        ));
+
+        if (count($primaryKeys) > 1) {
+            throw RepositoryException::multiplePrimaryKeys(static::ENTITY_CLASS, $primaryKeys);
         }
     }
 
@@ -289,12 +300,13 @@ abstract class Repository implements RepositoryInterface
     /**
      * Save an entity (insert or update).
      *
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function save(
         Entity $entity,
     ): void {
         $this->validateEntityType($entity);
+        $this->assertPersistedEntityHasPrimaryKey($entity);
 
         if ($this->hydrator->isNew($entity, $this->metadata)) {
             $this->eventDispatcher?->dispatch(new EntityCreating($entity, static::ENTITY_CLASS));
@@ -305,6 +317,31 @@ abstract class Repository implements RepositoryInterface
             $this->update($entity);
             $this->eventDispatcher?->dispatch(new EntityUpdated($entity, static::ENTITY_CLASS));
         }
+    }
+
+    /**
+     * An entity that has a snapshot came from a row, or was saved before: without its key it
+     * cannot say which row it is, and saving it would insert a copy.
+     *
+     * @throws RepositoryException
+     */
+    private function assertPersistedEntityHasPrimaryKey(
+        Entity $entity,
+    ): void {
+        if (!$this->hydrator->hasOriginalValues($entity)) {
+            return;
+        }
+
+        $property = new ReflectionProperty($entity, $this->metadata->primaryKey);
+
+        if (
+            $property->isInitialized($entity)
+            && $property->getValue($entity) !== null
+        ) {
+            return;
+        }
+
+        throw RepositoryException::persistedWithoutPrimaryKey(static::ENTITY_CLASS, $this->metadata->primaryKey);
     }
 
     /**
@@ -324,7 +361,7 @@ abstract class Repository implements RepositoryInterface
      * runs on the same table). See RepositoryInterface::insertBatch().
      *
      * @param array<Entity> $entities
-     * @throws BatchInsertException|RepositoryException|Throwable
+     * @throws BatchInsertException|EntityException|RepositoryException|Throwable
      */
     public function insertBatch(
         array $entities,
@@ -472,7 +509,7 @@ abstract class Repository implements RepositoryInterface
      * @param array<int, string> $uniqueBy Properties identifying an existing row
      * @param array<int, string>|null $update Properties to update on conflict
      * @return int Affected-row count as reported by the driver
-     * @throws BatchInsertException|RepositoryException
+     * @throws BatchInsertException|EntityException|RepositoryException
      */
     public function upsert(
         array $entities,
@@ -1086,6 +1123,9 @@ abstract class Repository implements RepositoryInterface
      *
      * Only dirty (changed) fields are updated to minimize database operations.
      * Dirty fields from attached companions are merged into the same UPDATE statement.
+     * A companion attached after loading has no snapshot: all its initialised properties are written.
+     *
+     * @throws EntityException
      */
     protected function update(
         Entity $entity,
@@ -1108,30 +1148,26 @@ abstract class Repository implements RepositoryInterface
             $data[$columnName] = $this->hydrator->toDatabaseValue($value, $this->metadata->properties[$propertyName]);
         }
 
-        // Collect dirty companion data. Companions with no originalValues
-        // (never hydrated, rolling deploy) are skipped entirely.
+        // Collect the companion data. A companion with a snapshot, even an empty one, writes its
+        // dirty properties. One without a snapshot was attached after loading, or to a new
+        // entity: it writes every initialised property.
         $participatingCompanions = [];
 
         foreach ($entity->companions() as $companion) {
             $companionMetadata = $this->metadataFactory->parse($companion::class);
-            $companionOriginalValues = $this->hydrator->getOriginalValues($companion);
-
-            // Never hydrated and no original values — skip (rolling deploy)
-            if ($companionOriginalValues === []) {
-                continue;
-            }
-
-            $companionDirtyProperties = $this->hydrator->getDirtyProperties($companion, $companionMetadata);
-
-            if ($companionDirtyProperties === []) {
-                $participatingCompanions[] = [$companion, $companionMetadata];
-                continue;
-            }
-
-            $companionPropertyToColumn = $companionMetadata->getPropertyToColumnMap();
             $companionReflection = new ReflectionClass($companion);
+            $companionPropertyToColumn = $companionMetadata->getPropertyToColumnMap();
 
-            foreach ($companionDirtyProperties as $propertyName) {
+            $companionProperties = $this->hydrator->hasOriginalValues($companion)
+                ? $this->hydrator->getDirtyProperties($companion, $companionMetadata)
+                : array_keys(array_filter(
+                    $companionMetadata->properties,
+                    fn (PropertyMetadata $meta): bool => $companionReflection
+                        ->getProperty($meta->name)
+                        ->isInitialized($companion),
+                ));
+
+            foreach ($companionProperties as $propertyName) {
                 $property = $companionReflection->getProperty($propertyName);
                 $value = $property->getValue($companion);
                 $columnName = $companionPropertyToColumn[$propertyName];
