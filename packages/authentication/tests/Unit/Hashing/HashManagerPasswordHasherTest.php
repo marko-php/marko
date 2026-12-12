@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Exceptions\InvalidPasswordException;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
+use Marko\Core\Container\Container;
 use Marko\Hashing\Config\HashConfig;
 use Marko\Hashing\Factory\HasherFactory;
+use Marko\Hashing\Hash\Argon2Hasher;
+use Marko\Hashing\Hash\BcryptHasher;
 use Marko\Hashing\HashManager;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -22,7 +25,11 @@ function hashManagerPasswordHasher(
         'hashing.hashers.argon2id.threads' => 1,
     ]));
 
-    return new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($config)));
+    $container = new Container();
+    $container->instance(BcryptHasher::class, new BcryptHasher(cost: $bcryptCost));
+    $container->instance(Argon2Hasher::class, new Argon2Hasher(memory: 1024, time: 1, threads: 1));
+
+    return new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($container)));
 }
 
 it('implements PasswordHasherInterface', function (): void {

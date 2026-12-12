@@ -7,12 +7,15 @@ namespace Marko\PubSub\Redis\Driver;
 use Amp\CancelledException;
 use Amp\Pipeline\DisposedException;
 use Amp\Pipeline\Pipeline;
+use Amp\Redis\Connection\RedisConnectionException;
 use Amp\Redis\RedisSubscription as AmphpRedisSubscription;
 use Amp\TimeoutCancellation;
 use Generator;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
+use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
+use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\PubSub\Subscription;
 use Time\Duration;
 
@@ -28,6 +31,7 @@ readonly class RedisSubscription implements Subscription
         private string $prefix,
         private array $channels = [],
         private array $patterns = [],
+        private ?RedisPubSubConnection $connection = null,
     ) {}
 
     /**
@@ -38,7 +42,7 @@ readonly class RedisSubscription implements Subscription
      *
      * With $idleAfter, yields null each time that long passes without a message.
      *
-     * @throws InvalidDurationException
+     * @throws InvalidDurationException|PubSubException
      */
     public function getIterator(
         ?Duration $idleAfter = null,
@@ -84,6 +88,8 @@ readonly class RedisSubscription implements Subscription
 
     /**
      * @return Generator<int, Message>
+     *
+     * @throws PubSubException
      */
     private function messages(
         int $index,
@@ -108,6 +114,9 @@ readonly class RedisSubscription implements Subscription
             }
         } catch (DisposedException) {
             return;
+        } catch (RedisConnectionException $exception) {
+            throw $this->connection?->connectionFailed($exception)
+                ?? PubSubException::connectionFailed('redis', $exception->getMessage(), $exception);
         }
     }
 

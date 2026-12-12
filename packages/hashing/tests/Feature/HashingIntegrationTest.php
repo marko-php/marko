@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\Container;
 use Marko\Hashing\Config\HashConfig;
 use Marko\Hashing\Contracts\HasherInterface;
 use Marko\Hashing\Factory\HasherFactory;
@@ -29,7 +31,14 @@ function createIntegrationManager(
 
     $configRepo = new FakeConfigRepository($mergedConfig);
     $hashConfig = new HashConfig($configRepo);
-    $factory = new HasherFactory($hashConfig);
+    $container = new Container();
+    $container->instance(ConfigRepositoryInterface::class, $configRepo);
+
+    foreach ((require dirname(__DIR__, 2) . '/module.php')['arguments'] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
+    $factory = new HasherFactory($container);
 
     return new HashManager($hashConfig, $factory);
 }

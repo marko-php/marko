@@ -244,6 +244,7 @@ Passing `eventFactory` or `replay` with a `dataProvider` throws `SseException::r
 
 Limits of a subscription stream:
 
+- With a Redis subscription, a `PubSubException` for an unreachable server can arrive after the stream has started, because the subscription connects when the stream first reads it.
 - Delivery is at most once. A client that is not connected gets nothing, so use `replay` to recover what it missed.
 - A message published while the subscription is being opened can be missed.
 - An event published while the replay runs can arrive both replayed and live. Clients should skip ids they already have.

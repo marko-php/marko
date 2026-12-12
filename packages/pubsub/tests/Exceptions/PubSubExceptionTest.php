@@ -24,6 +24,13 @@ describe('PubSubException', function (): void {
             ->and($exception->getSuggestion())->not->toBeEmpty();
     });
 
+    it('keeps the original error as the previous exception', function (): void {
+        $cause = new RuntimeException('connection refused');
+
+        expect(PubSubException::connectionFailed('redis', 'connection refused', $cause)->getPrevious())->toBe($cause)
+            ->and(PubSubException::connectionFailed('redis', 'connection refused')->getPrevious())->toBeNull();
+    });
+
     it('creates subscriptionFailed exception with message, context, and suggestion', function (): void {
         $exception = PubSubException::subscriptionFailed('orders.created', 'channel not found');
 

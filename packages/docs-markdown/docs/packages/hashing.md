@@ -129,6 +129,25 @@ class MyHashManager extends HashManager
 }
 ```
 
+You can also replace a single hasher. The container builds `BcryptHasher` and `Argon2Hasher`, so a Preference on either one takes effect in `HashManager` and `HasherInterface`:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Hashing\Hash\BcryptHasher;
+
+#[Preference(replaces: BcryptHasher::class)]
+readonly class MyBcryptHasher extends BcryptHasher
+{
+    public function __construct(
+        ?int $cost = null,
+    ) {
+        parent::__construct($cost);
+    }
+}
+```
+
+The replacement gets the values from your hashing config. The container passes them by constructor parameter name: `cost` for bcrypt, and `memory`, `time` and `threads` for Argon2id. A parameter with a different name is not filled, so keep those names. Both built-in hashers are `readonly`, so a replacement must be a `readonly class` too.
+
 ## API Reference
 
 ### HashManager

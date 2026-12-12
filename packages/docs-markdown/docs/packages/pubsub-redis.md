@@ -66,6 +66,13 @@ How the shared subscriber connection behaves:
 Delivery uses backpressure: the connection waits until a message has been read before it reads the next one. A subscription you stop iterating therefore stalls delivery for **every** subscription in the process. Iterate each subscription in its own fiber (as `marko/broadcasting-amphp` does), and `cancel()` a subscription as soon as you no longer read it. A subscription to several channels reads all of them at once, so a quiet first channel never holds up the others.
 :::
 
+## Connection Failures
+
+When Redis cannot be reached, the driver throws `PubSubException::connectionFailed()`. The context names the host and port, and the original error is the previous exception.
+
+- `publish()` throws it after about 6 seconds (three attempts).
+- `subscribe()` and `psubscribe()` connect later, so there the exception comes out of the loop over the subscription. It is also thrown when a lost connection cannot be restored.
+
 ## Usage
 
 ### Publishing
@@ -226,7 +233,7 @@ If your replacement has its own constructor, keep the configured parameter names
 
 | Method | Description |
 |---|---|
-| `__construct(AmphpRedisSubscription[] $amphpSubscriptions, string $prefix, string[] $channels, string[] $patterns)` | Wrap one or more amphp subscriptions with prefix stripping and message conversion. Pass channel names for channel subscriptions, pattern names for pattern subscriptions. |
+| `__construct(AmphpRedisSubscription[] $amphpSubscriptions, string $prefix, string[] $channels, string[] $patterns, ?RedisPubSubConnection $connection = null)` | Wrap one or more amphp subscriptions with prefix stripping and message conversion. Pass channel names for channel subscriptions, pattern names for pattern subscriptions. |
 | `getIterator(?Duration $idleAfter = null): Generator` | Yield `Message` instances from all subscriptions, reading every channel at once --- includes `pattern` and resolved `channel` for pattern subscriptions. With `$idleAfter`, also yields `null` each time that long passes without a message. Iterate a subscription once: iterating again can lose a message that was read ahead |
 | `cancel(): void` | Unsubscribe from this subscription's channels/patterns and stop iteration. Other subscriptions on the shared connection are not affected |
 
@@ -248,5 +255,6 @@ Internal abstraction over the `amphp/redis` subscriber, which multiplexes channe
 | `connector(): RedisConnector` | Get the Redis connector instance --- lazily created on first call |
 | `redisConfig(): RedisConfig` (protected) | Build the amphp `RedisConfig` (host, port, password, database) used by the client and connector |
 | `socketRedisConnector(): ?RedisConnector` (protected) | The connector that opens the socket: `null` for `tcp`, or one that completes a verified TLS handshake (through `TlsSocketConnector`) for `tls` |
+| `connectionFailed(RedisConnectionException $exception): PubSubException` | Build the `PubSubException::connectionFailed()` for a failed connect, naming the host and port, with the original error as the previous exception |
 | `disconnect(): void` | Release both client and connector instances. A subscriber that already connected keeps its own connection open |
 | `isConnected(): bool` | Check whether a client instance is currently active |

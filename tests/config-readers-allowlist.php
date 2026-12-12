@@ -24,8 +24,8 @@ return [
         'Marko\Authentication\Config\AuthConfig::providers' => 'Whole-section accessor for app code; the framework reads providersOrNull().',
         'Marko\Authentication\Config\AuthConfig::passwordConfig' => 'Whole-section accessor for app code; the framework reads bcryptCost().',
         'Marko\Authentication\Config\AuthConfig::rememberConfig' => 'Whole-section accessor for app code; the framework reads the remember* accessors.',
-        'Marko\Hashing\Config\HashConfig::hasHasher' => 'Public accessor for app code; HasherFactory reads the per-hasher accessors.',
-        'Marko\Hashing\Config\HashConfig::getHasherConfig' => 'Public accessor for app code; HasherFactory reads the per-hasher accessors.',
+        'Marko\Hashing\Config\HashConfig::hasHasher' => 'Public accessor for app code; module.php reads the per-hasher accessors.',
+        'Marko\Hashing\Config\HashConfig::getHasherConfig' => 'Public accessor for app code; module.php reads the per-hasher accessors.',
         'Marko\Mail\Config\MailConfig::ensureConfigExists' => 'Public guard for mail drivers in other packages and apps to call before reading mail config.',
     ],
 ];

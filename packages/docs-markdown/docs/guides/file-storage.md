@@ -140,7 +140,7 @@ $info->size;          // 524288
 $info->lastModified;  // 1710288000
 $info->mimeType;      // 'application/pdf'
 $info->isDirectory;   // false
-$info->visibility;    // 'public' or 'private'
+$info->visibility;    // 'public', 'private' or null (not known)
 
 // Convenience methods
 $info->isFile();      // true
@@ -150,6 +150,8 @@ $info->basename();    // 'q1.pdf'
 $info->extension();   // 'pdf'
 $info->directory();   // 'reports'
 ```
+
+When the visibility is `null`, both `isPublic()` and `isPrivate()` are `false`.
 
 ## Working with Directories
 
