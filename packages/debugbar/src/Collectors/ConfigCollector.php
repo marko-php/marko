@@ -39,7 +39,7 @@ class ConfigCollector implements CollectorInterface
         string $prefix = '',
     ): array {
         foreach ($values as $key => $value) {
-            $path = $prefix === '' ? (string) $key : $prefix.'.'.(string) $key;
+            $path = $prefix === '' ? (string) $key : $prefix.'.'.$key;
 
             if ($this->matches($path, $patterns)) {
                 $values[$key] = '[masked]';

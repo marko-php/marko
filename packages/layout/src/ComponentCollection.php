@@ -202,7 +202,7 @@ class ComponentCollection
                     // Move current before target
                     array_splice($classNames, (int) $currentIndex, 1);
                     $targetIndex = (int) array_search($def->before, $classNames, true);
-                    array_splice($classNames, (int) $targetIndex, 0, [$def->className]);
+                    array_splice($classNames, $targetIndex, 0, [$def->className]);
                 }
             }
 
@@ -218,7 +218,7 @@ class ComponentCollection
                     // Move current after target
                     array_splice($classNames, (int) $currentIndex, 1);
                     $targetIndex = (int) array_search($def->after, $classNames, true);
-                    array_splice($classNames, (int) $targetIndex + 1, 0, [$def->className]);
+                    array_splice($classNames, $targetIndex + 1, 0, [$def->className]);
                 }
             }
         }

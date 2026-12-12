@@ -12,8 +12,6 @@ it('stores component class name', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->className)->toBe('App\Components\HeaderComponent');
@@ -27,8 +25,6 @@ it('stores template from attribute', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->template)->toBe('header.phtml');
@@ -42,8 +38,6 @@ it('stores slot from attribute', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->slot)->toBe('header.nav');
@@ -57,8 +51,6 @@ it('stores resolved handle strings', function (): void {
         handles: ['default', 'catalog_product_view'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->handles)->toBe(['default', 'catalog_product_view']);
@@ -72,8 +64,6 @@ it('stores slots array for nested composition', function (): void {
         handles: ['default'],
         slots: ['tab.details', 'tab.reviews'],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->slots)->toBe(['tab.details', 'tab.reviews']);
@@ -87,8 +77,6 @@ it('stores sortOrder defaulting to 0', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($definition->sortOrder)->toBe(0);
@@ -128,8 +116,6 @@ it('can determine if it has a data method via reflection', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     $withoutData = new ComponentDefinition(
@@ -139,8 +125,6 @@ it('can determine if it has a data method via reflection', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($withData->hasDataMethod())->toBeTrue()
@@ -155,8 +139,6 @@ it('can determine if it defines sub-slots', function (): void {
         handles: ['default'],
         slots: ['tab.details', 'tab.reviews'],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     $withoutSlots = new ComponentDefinition(
@@ -166,8 +148,6 @@ it('can determine if it defines sub-slots', function (): void {
         handles: ['default'],
         slots: [],
         sortOrder: 0,
-        before: null,
-        after: null,
     );
 
     expect($withSlots->hasSubSlots())->toBeTrue()

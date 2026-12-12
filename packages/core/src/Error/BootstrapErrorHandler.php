@@ -120,7 +120,7 @@ class BootstrapErrorHandler
     public function handle(
         Throwable $throwable,
     ): void {
-        error_log('Uncaught exception during application boot: ' . (string) $throwable);
+        error_log('Uncaught exception during application boot: ' . $throwable);
 
         $development = $this->appEnvironment->isDevelopment();
         $json = $this->acceptsJson();

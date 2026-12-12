@@ -13,7 +13,6 @@ use Marko\Database\Schema\IndexType;
 use Marko\Database\Schema\Table;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
 
-/** @var list<string> $rebuildFiles */
 $GLOBALS['rebuildFiles'] = [];
 
 afterEach(function (): void {

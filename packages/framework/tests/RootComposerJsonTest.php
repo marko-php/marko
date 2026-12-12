@@ -102,7 +102,7 @@ it('removes all manual PSR-4 autoload entries for marko packages', function () u
 
 it(
     'keeps autoload-dev entries for test namespaces (Composer does not merge autoload-dev from dependencies)',
-    function () use ($rootComposer, $allPackages): void {
+    function () use ($rootComposer): void {
         // autoload-dev must remain in root: Composer only applies a package's autoload-dev
         // when it is the root package, so test namespaces for all monorepo packages must
         // be declared here to be discoverable when running the test suite.

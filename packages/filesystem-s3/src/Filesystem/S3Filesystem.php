@@ -605,8 +605,6 @@ readonly class S3Filesystem implements FilesystemInterface
             } while ($continuationToken !== null);
 
             return true;
-        } catch (FilesystemException $e) {
-            throw $e;
         } catch (S3Exception $e) {
             throw new FilesystemException(
                 message: "Failed to delete directory: '$path'",

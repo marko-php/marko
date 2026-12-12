@@ -1829,7 +1829,7 @@ it(
     'it no longer hardcodes \'id\' in Repository::isColumnUnique exclude clause — uses the real PK column',
     function (): void {
         $sqlLog = [];
-        $connection = createSpyConnection($sqlLog, [[]], [[]]);
+        $connection = createSpyConnection($sqlLog, [[]]);
         $repository = new OrderRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
 
         $repository->exposeIsColumnUnique('status', 'shipped', 42);

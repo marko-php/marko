@@ -95,7 +95,7 @@ it('registers autoloaders only once across multiple test cases', function (): vo
         mkdir($uniqueRoot . '/vendor', 0777, true);
     }
 
-    $makeTC = static function () use ($uniqueRoot): TestCase {
+    $makeTC = static function (): TestCase {
         return new class ('test') extends TestCase
         {
             public static string $root = '';

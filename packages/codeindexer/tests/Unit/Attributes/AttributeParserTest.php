@@ -25,7 +25,7 @@ it('parses class-level Observer attributes with event class reference', function
         ->and($entry->sortOrder)->toBe(10);
 });
 
-it('records syntax-error files as diagnostics without aborting the scan', function () use ($fixtureBase): void {
+it('records syntax-error files as diagnostics without aborting the scan', function (): void {
     // Create a module that includes a broken file alongside valid ones
     $tmpDir = sys_get_temp_dir() . '/marko-diag-test-' . uniqid();
     mkdir($tmpDir . '/src', 0777, true);
@@ -68,7 +68,7 @@ it('records syntax-error files as diagnostics without aborting the scan', functi
 
 it(
     'does not require target classes to be autoloadable (pure AST traversal, no class loading)',
-    function () use ($fixtureBase): void {
+    function (): void {
         // Create a temporary module pointing to a file that references non-autoloadable classes
         $tmpDir = sys_get_temp_dir() . '/marko-ast-test-' . uniqid();
         mkdir($tmpDir . '/src', 0777, true);
@@ -100,7 +100,7 @@ it(
 
 it(
     'resolves short attribute names via file use statements to fully qualified class names',
-    function () use ($fixtureBase, $fixtureModule): void {
+    function () use ($fixtureModule): void {
         // The fixture files use short names like `Observer`, `Plugin`, etc. via `use` statements.
         // The NameResolver must expand them to FQNs for matching to work.
         $parser = new AttributeParser();

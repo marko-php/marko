@@ -71,7 +71,6 @@ it('creates ColumnMetadata with all properties', function (): void {
     $column = new ColumnMetadata(
         name: 'user_id',
         type: 'INT',
-        length: null,
         nullable: true,
         default: 0,
         unique: false,
@@ -117,7 +116,6 @@ it('creates PropertyMetadata with all properties', function (): void {
         nullable: true,
         isPrimaryKey: false,
         isAutoIncrement: false,
-        enumClass: null,
         default: 0,
     );
 
