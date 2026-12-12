@@ -76,6 +76,8 @@ function mysqlQueue(
     string $utcInstant,
     string $clockTimezone,
 ): DatabaseQueue {
+    $clock = new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone)));
+
     return new DatabaseQueue(
         connection: $connection,
         jobEnvelope: new JobEnvelope(
@@ -86,12 +88,12 @@ function mysqlQueue(
             new JobEnvelope(
                 new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'mysql-test-key'])),
             ),
-            new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone))),
+            $clock,
         ),
         queryBuilderFactory: new MySqlQueryBuilderFactory($connection, new Container()),
-        clock: new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone))),
+        clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(),
+        retryPolicy: TestRetryPolicy::create(clock: $clock),
     );
 }
 
@@ -175,7 +177,7 @@ describe('database queue release on MySQL', function (): void {
                 ->and($retried->secret())->toBe('secret');
         },
     );
-});
+})->group('integration-services');
 
 describe('database queue timestamps on MySQL with a non-UTC PHP default timezone', function (): void {
     beforeEach(function (): void {
