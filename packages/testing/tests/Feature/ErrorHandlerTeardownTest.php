@@ -29,11 +29,13 @@ describe('error handler teardown after a marko/testing boot', function (): void 
         $client = TestClient::boot(errorsAppPath());
         $handler = $client->application()->container->get(ErrorHandlerInterface::class);
         $booted = globalHandlerStacks();
+        $exceptionHandler = array_last($booted['exceptionHandlers']);
 
         expect(count($booted['errorHandlers']))->toBe(count($before['errorHandlers']) + 1)
             ->and(count($booted['exceptionHandlers']))->toBe(count($before['exceptionHandlers']) + 1)
             ->and(array_last($booted['errorHandlers']))->toBe([$handler, 'handleError'])
-            ->and(array_last($booted['exceptionHandlers']))->toBe([$handler, 'handleException']);
+            ->and($exceptionHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($exceptionHandler)->getClosureThis())->toBe($handler);
     });
 
     it('leaves the error and exception handler stacks as it found them after TestClient::boot()', function (): void {

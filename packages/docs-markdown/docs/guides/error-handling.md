@@ -75,6 +75,8 @@ composer require marko/errors-advanced
 
 Installing the package is enough. `marko/errors-simple` sees that it is installed and uses the advanced handler.
 
+On the command line, a script that ends with an uncaught exception exits with status 255, so cron jobs, deploy scripts and CI see a failed script. The `marko` command returns 1 for a failed command.
+
 ## What Makes Errors "Loud"
 
 A loud error is one that:
