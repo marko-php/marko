@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
@@ -25,6 +26,23 @@ function bracketBuilder(
     };
 
     return new BracketDialectQueryBuilder($connection, $factory);
+}
+
+function aggregateGuardBuilder(
+    RecordingQueryConnection $connection,
+    string $part,
+): BracketDialectQueryBuilder {
+    $builder = bracketBuilder($connection)->table('posts');
+
+    return match ($part) {
+        'distinct' => $builder->distinct(),
+        'groupBy' => $builder->groupBy('tenant_id'),
+        'having' => $builder->having('COUNT(*) > ?', [1]),
+        'limit' => $builder->limit(10),
+        'offset' => $builder->offset(0),
+        'union' => $builder->union(bracketBuilder($connection)->table('posts')),
+        'unionAll' => $builder->unionAll(bracketBuilder($connection)->table('posts')),
+    };
 }
 
 describe('SqlQueryBuilder', function (): void {
@@ -230,4 +248,103 @@ describe('SqlQueryBuilder', function (): void {
 
         expect($connection->lastQuerySql)->toBe('SELECT * FROM [posts] WHERE [status] = ? OR [owner_id] = ?');
     });
+
+    it('filters an aggregate on a column of a joined table', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('users')
+            ->join('posts', 'posts.user_id', '=', 'users.id')
+            ->where('posts.title', '=', 'one')
+            ->count();
+
+        expect($connection->lastQuerySql)->toBe(
+            'SELECT COUNT(*) as aggregate FROM [users] INNER JOIN [posts] ON [posts.user_id] = [users.id] WHERE [posts.title] = ?',
+        )->and($connection->lastQueryBindings)->toBe(['one']);
+    });
+
+    it('can count on a builder after first has been called', function (): void {
+        $connection = new RecordingQueryConnection();
+        $builder = bracketBuilder($connection)->table('posts');
+
+        $builder->first();
+        $builder->count();
+
+        expect($connection->lastQuerySql)->toBe('SELECT COUNT(*) as aggregate FROM [posts]');
+    });
+
+    it('ignores orderBy and select in an aggregate', function (): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)
+            ->table('users')
+            ->select('name')
+            ->selectRaw('? AS extra', [1])
+            ->orderBy('name')
+            ->where('status', '=', 'active')
+            ->count();
+
+        expect($connection->lastQuerySql)->toBe('SELECT COUNT(*) as aggregate FROM [users] WHERE [status] = ?')
+            ->and($connection->lastQueryBindings)->toBe(['active']);
+    });
+
+    it('accepts a qualified column in sum, avg, min and max', function (string $method, string $function): void {
+        $connection = new RecordingQueryConnection();
+
+        bracketBuilder($connection)->table('posts')->$method('posts.user_id');
+
+        expect($connection->lastQuerySql)->toBe("SELECT $function([posts.user_id]) as aggregate FROM [posts]");
+    })->with([
+        'sum' => ['sum', 'SUM'],
+        'avg' => ['avg', 'AVG'],
+        'min' => ['min', 'MIN'],
+        'max' => ['max', 'MAX'],
+    ]);
+
+    it('still returns int or float from min and max on a numeric column', function (): void {
+        $decimal = bracketBuilder(new RecordingQueryConnection(rows: [['aggregate' => '10.50']]))->table('posts');
+        $integer = bracketBuilder(new RecordingQueryConnection(rows: [['aggregate' => '7']]))->table('posts');
+
+        expect($decimal->max('price'))
+            ->toBe(10.5)
+            ->and($integer->min('id'))->toBe(7);
+    });
+
+    it('keeps the limit set before first for later calls', function (): void {
+        $connection = new RecordingQueryConnection();
+        $builder = bracketBuilder($connection)->table('posts')->limit(5);
+
+        $builder->first();
+        $firstSql = $connection->lastQuerySql;
+        $builder->get();
+
+        expect($firstSql)->toBe('SELECT * FROM [posts] LIMIT 1')
+            ->and($connection->lastQuerySql)->toBe('SELECT * FROM [posts] LIMIT 5');
+    });
+
+    it(
+        'throws when an aggregate is combined with distinct, groupBy, having, limit, offset or a union',
+        function (string $aggregate, string $part, string $clause): void {
+            $connection = new RecordingQueryConnection();
+            $builder = aggregateGuardBuilder($connection, $part);
+
+            expect(fn () => $builder->$aggregate('id'))
+                ->toThrow(InvalidAggregateException::class, "$aggregate() cannot be combined with $clause")
+                ->and($connection->lastQuerySql)->toBe('');
+        },
+    )->with([
+        'count',
+        'min',
+        'max',
+        'sum',
+        'avg',
+    ])->with([
+        'distinct' => ['distinct', 'distinct()'],
+        'groupBy' => ['groupBy', 'groupBy()'],
+        'having' => ['having', 'having()'],
+        'limit' => ['limit', 'limit()'],
+        'offset' => ['offset', 'offset()'],
+        'union' => ['union', 'union()'],
+        'unionAll' => ['unionAll', 'unionAll()'],
+    ]);
 });

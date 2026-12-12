@@ -28,4 +28,11 @@ interface PluginInterceptedInterface
      * Get the underlying target instance that this interceptor wraps.
      */
     public function getPluginTarget(): object;
+
+    /**
+     * Get the class or interface the plugins of this interceptor are registered under.
+     *
+     * @return class-string
+     */
+    public function getPluginTargetClass(): string;
 }
