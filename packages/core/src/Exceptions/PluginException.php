@@ -153,16 +153,6 @@ class PluginException extends MarkoException
         );
     }
 
-    public static function cannotInterceptReadonly(
-        string $targetClass,
-    ): self {
-        return new self(
-            message: "Cannot create interceptor for '$targetClass': readonly classes cannot be extended",
-            context: "While creating plugin interceptor for '$targetClass'",
-            suggestion: "Target the interface instead of the readonly class. Use #[Plugin(target: InterfaceName::class)] where InterfaceName is an interface that '$targetClass' implements",
-        );
-    }
-
     public static function cannotInterceptFinal(
         string $targetClass,
     ): self {

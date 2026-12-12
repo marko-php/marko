@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\Container;
-use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginInterceptedInterface;
@@ -129,6 +128,58 @@ readonly class PCSDI_ReadonlyConcreteService
     public function work(): string
     {
         return 'readonly work';
+    }
+}
+
+class PCSDI_HookedPropertyService
+{
+    public function __construct(public string $label {
+        get => $this->label . '!';
+    }, )
+    {
+    }
+
+    public function work(): string
+    {
+        return 'hooked work';
+    }
+}
+
+class PCSDI_VirtualPropertyService
+{
+    public string $full {
+        get => $this->first . ' ' . $this->last;
+    }
+
+    public function __construct(
+        private readonly string $first,
+        private readonly string $last,
+    ) {}
+
+    public function work(): string
+    {
+        return $this->full;
+    }
+}
+
+class PCSDI_RedeclaredBase
+{
+    protected readonly string $name;
+
+    public function __construct() {}
+}
+
+/** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
+class PCSDI_RedeclaredChild extends PCSDI_RedeclaredBase
+{
+    /** @noinspection PhpMissingParentConstructorInspection */
+    public function __construct(
+        protected readonly string $name,
+    ) {}
+
+    public function work(): string
+    {
+        return $this->name;
     }
 }
 
@@ -433,7 +484,7 @@ it(
 );
 
 it(
-    'still throws the existing loud PluginException for readonly concrete targets',
+    'intercepts a readonly concrete target',
     function (): void {
         $container = new Container();
         $registry = new PluginRegistry();
@@ -448,12 +499,65 @@ it(
 
         $interceptor = makePcsDiInterceptor($container, $registry);
 
-        expect(
-            fn () => $interceptor->createProxy(
-                PCSDI_ReadonlyConcreteService::class,
-                PCSDI_ReadonlyConcreteService::class,
-                $target,
-            ),
-        )->toThrow(PluginException::class);
+        $proxy = $interceptor->createProxy(
+            PCSDI_ReadonlyConcreteService::class,
+            PCSDI_ReadonlyConcreteService::class,
+            $target,
+        );
+
+        expect($proxy)->toBeInstanceOf(PCSDI_ReadonlyConcreteService::class)
+            ->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($proxy->getPluginTarget())->toBe($target);
     },
 );
+
+it('copies a property with hooks by its raw value', function (): void {
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PCSDI_WorkBeforePlugin::class,
+        targetClass: PCSDI_HookedPropertyService::class,
+        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+    ));
+
+    $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(
+        PCSDI_HookedPropertyService::class,
+        PCSDI_HookedPropertyService::class,
+        new PCSDI_HookedPropertyService('raw'),
+    );
+
+    expect($proxy->label)->toBe('raw!');
+});
+
+it('skips virtual properties when copying the target\'s state', function (): void {
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PCSDI_WorkBeforePlugin::class,
+        targetClass: PCSDI_VirtualPropertyService::class,
+        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+    ));
+
+    $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(
+        PCSDI_VirtualPropertyService::class,
+        PCSDI_VirtualPropertyService::class,
+        new PCSDI_VirtualPropertyService('Ada', 'Lovelace'),
+    );
+
+    expect($proxy->work())->toBe('Ada Lovelace');
+});
+
+it('copies a readonly property that a child class declares again', function (): void {
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: PCSDI_WorkBeforePlugin::class,
+        targetClass: PCSDI_RedeclaredChild::class,
+        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+    ));
+
+    $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(
+        PCSDI_RedeclaredChild::class,
+        PCSDI_RedeclaredChild::class,
+        new PCSDI_RedeclaredChild('declared twice'),
+    );
+
+    expect($proxy->work())->toBe('declared twice');
+});

@@ -334,10 +334,12 @@ An interface is left out, and the wrapper then does not implement it, when any o
 - it declares a property, a static method, a method that returns by reference, a method that returns `static`, a method whose name the interceptor reserves for itself, or a parameter whose default is an object
 - its methods or constants clash with those of another interface the wrapper implements
 
+An interface that is left out can still be injected. Asking for it, or for the concrete class by name, gets a subclass of the real object's class instead of the wrapper. See [What gets generated](#what-gets-generated).
+
 ### Constraints
 
-- **Readonly classes cannot be targeted directly.** If a concrete class is `readonly`, target its interface instead. Marko will throw a helpful error explaining this.
-- **Final classes and final methods cannot be targeted directly.** `final` forbids extending the class or overriding the method, which is how a concrete-class interceptor works. Marko refuses the plugin when it registers it, at boot, and names the plugin, class and method. Target an interface the class implements instead: the interface interceptor wraps the instance rather than extending it, so a final class is fine there.
+- **Final classes and final methods cannot be targeted directly.** `final` forbids extending the class or overriding the method, which is how a concrete-class interceptor works. Marko refuses the plugin when it registers it, at boot, and names the plugin, class and method. Target an interface the class implements instead: the interface interceptor wraps the instance rather than extending it, so a final class is fine there, as long as it is injected by that interface. See the next constraint.
+- **Some classes cannot be injected by name while their interface has a plugin.** Injecting the class by name needs a subclass, so a class that cannot be extended still resolves, but as a wrapper, and the wrapper is not an instance of the class. This holds for a final class, a class with a final hooked method, an anonymous class, and a class that extends a PHP built-in class. It also holds for a class whose own hooked method has an object default, returns by reference, takes a parameter by reference or returns `never`, and for a class that uses a method or property name the interceptor reserves. Inject such a class by its interface.
 - **One interface at a time.** If a class implements multiple interfaces and plugins are registered on more than one, Marko throws an error rather than silently picking a winner. Target the concrete class directly in this case.
 - **Plugged interfaces are not carried across.** The wrapper is built for the interface the service was resolved through. An interface that has plugins of its own is not carried onto another interface's wrapper, so the wrapper does not implement it.
 - **Intercepted methods cannot use object defaults.** The interceptor re-declares each intercepted method with the same default values, so a caller who omits an argument gets exactly the default you wrote. Scalars, arrays, enum cases and constants are all supported. A `new Foo()` default cannot be reproduced, so Marko throws a `PluginException` when it generates the interceptor. Use a nullable parameter instead: `?Foo $foo = null`, then `$foo ??= new Foo()` in the method body.
@@ -374,11 +376,17 @@ The strategy depends on the target:
 | Target | Strategy |
 |---|---|
 | Interface (e.g., `HasherInterface`) | Generated class `implements` the interface and the other interfaces of the concrete class behind it, so `instanceof` checks on the plugged service keep working |
-| Non-readonly, non-final concrete class | Generated class `extends` the concrete class --- works even when the constructor has mandatory promoted dependencies resolved via DI |
-| Readonly concrete class | Error — target the interface instead |
+| Non-final concrete class, readonly or not | Generated class `extends` the concrete class --- works even when the constructor has mandatory promoted dependencies resolved via DI |
 | Final class, or a hook on a final method | Error at registration — target the interface instead |
 
-In all cases, the generated class implements `PluginInterceptedInterface`, which provides `getPluginTarget()` for code that needs access to the underlying real instance. You rarely need it, because `instanceof` works on the returned object. For a concrete-class target, the returned object is the instance the interceptor was created from, not the live one: the interceptor itself holds the state. Do not read state from it.
+An interface plugin gives one of two objects, depending on what is requested:
+
+- **A wrapper**, when the requested type is the plugged interface, or another interface the wrapper implements. The wrapper holds the real object and is not an instance of its class.
+- **A subclass of the real object's class**, when the requested type is the class itself, or an interface the wrapper leaves out. The subclass is an instance of the class, so it can be injected where the class is type-hinted.
+
+A subclass also intercepts the calls the object makes to its own hooked methods, as a plugin on the class does. A wrapper does not, because the real object calls itself. A plugin runs once per service in both cases. Where a class cannot be extended, it gets a wrapper (see Constraints).
+
+In all cases, the generated class implements `PluginInterceptedInterface`, which provides `getPluginTarget()` for code that needs access to the underlying real instance, and `getPluginTargetClass()`, which returns the class or interface the plugins are registered under. You rarely need either, because `instanceof` works on the returned object. For a subclass, whether the plugin targets the class or its interface, the returned object is not the instance the interceptor was created from: the interceptor itself holds the state, and `getPluginTarget()` returns the original it was copied from. Do not read state from the original.
 
 ### Zero overhead for non-plugged classes
 
