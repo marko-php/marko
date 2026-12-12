@@ -415,7 +415,6 @@ it('throws when BelongsToMany is missing pivot class', function (): void {
         relatedClass: ValidationUser::class,
         foreignKey: 'user_id',
         relatedKey: 'role_id',
-        pivotClass: null,
     );
 
     $loader = makeValidationLoader();
@@ -514,7 +513,6 @@ it('throws when RelationshipLoader has no query builder factory', function (): v
                 relatedClass: ValidationUser::class,
                 foreignKey: 'user_id',
                 relatedKey: 'role_id',
-                pivotClass: null,
             ),
         ],
     );
@@ -525,7 +523,6 @@ it('throws when RelationshipLoader has no query builder factory', function (): v
         relatedClass: ValidationUser::class,
         foreignKey: 'user_id',
         relatedKey: 'role_id',
-        pivotClass: null,
     );
 
     $user = new ValidationUser();

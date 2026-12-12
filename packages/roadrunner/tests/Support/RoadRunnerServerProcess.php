@@ -33,7 +33,7 @@ class RoadRunnerServerProcess
     private const int READY_PROBE_INTERVAL_MICROSECONDS = 100_000;
 
     /** @var resource|null */
-    private $process = null;
+    private $process;
 
     private readonly string $host;
 

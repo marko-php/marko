@@ -818,7 +818,6 @@ function makeSpecRepository(
         metadataFactory: new EntityMetadataFactory(),
         hydrator: new EntityHydrator(),
         queryBuilderFactory: $qbFactory,
-        eventDispatcher: null,
         relationshipLoader: $loader,
     );
 }

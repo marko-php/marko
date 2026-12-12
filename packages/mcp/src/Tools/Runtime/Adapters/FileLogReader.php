@@ -79,7 +79,7 @@ readonly class FileLogReader implements LogReaderInterface
                 $length = min(self::CHUNK_BYTES, $position, self::MAX_BYTES - $bytesRead);
                 $position -= $length;
                 fseek($handle, $position);
-                $buffer = (string) fread($handle, $length) . $buffer;
+                $buffer = fread($handle, $length) . $buffer;
                 $bytesRead += $length;
             }
         } finally {

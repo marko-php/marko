@@ -50,7 +50,6 @@ it('returns hasMorePages false when nextCursor is null', function () {
     $paginator = new CursorPaginator(
         items: ['a', 'b'],
         perPage: 10,
-        nextCursor: null,
     );
 
     expect($paginator->hasMorePages())->toBeFalse();
@@ -78,9 +77,7 @@ it('handles first page with null current cursor and null previous cursor', funct
     $paginator = new CursorPaginator(
         items: ['a', 'b', 'c'],
         perPage: 10,
-        cursor: null,
         nextCursor: new Cursor(['id' => 3]),
-        previousCursor: null,
     );
 
     expect($paginator->cursor())->toBeNull()
@@ -93,7 +90,6 @@ it('handles last page with null next cursor', function () {
         items: ['a', 'b'],
         perPage: 10,
         cursor: new Cursor(['id' => 90]),
-        nextCursor: null,
         previousCursor: new Cursor(['id' => 80]),
     );
 
@@ -121,7 +117,6 @@ it('works correctly with empty items array', function () {
         items: [],
         perPage: 10,
         cursor: new Cursor(['id' => 100]),
-        nextCursor: null,
         previousCursor: new Cursor(['id' => 90]),
     );
 
