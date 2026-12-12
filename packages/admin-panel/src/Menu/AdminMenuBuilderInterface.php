@@ -6,6 +6,7 @@ namespace Marko\AdminPanel\Menu;
 
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
+use Marko\Admin\Exceptions\AdminException;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 
 interface AdminMenuBuilderInterface
@@ -20,6 +21,7 @@ interface AdminMenuBuilderInterface
      *   - 'activeItemId' => string|null (ID of the active menu item, or null)
      *
      * @return array<int, array{section: AdminSectionInterface, items: array<MenuItemInterface>, active: bool, activeItemId: string|null}>
+     * @throws AdminException
      */
     public function build(
         AdminUserInterface $user,
@@ -32,6 +34,7 @@ interface AdminMenuBuilderInterface
      * Returns sections that have at least one menu item the user can access.
      *
      * @return array<AdminSectionInterface>
+     * @throws AdminException
      */
     public function buildDashboardSections(
         AdminUserInterface $user,

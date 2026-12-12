@@ -1229,7 +1229,9 @@ function startLoopbackTestServer(
     set_error_handler(static fn (): bool => true);
 
     try {
-        for ($attempt = 0; $attempt < 100; $attempt++) {
+        $deadline = microtime(true) + 15;
+
+        while (microtime(true) < $deadline) {
             $connection = fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
 
             if ($connection !== false) {

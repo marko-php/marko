@@ -718,7 +718,7 @@ it('stops a detached process group with stop', function (): void {
         $manager->stop('tree');
 
         expect(devserverProcessGroupAlive($pid))->toBeFalse()
-            ->and(devserverProcessGone($childPid))->toBeTrue()
+            ->and(devserverWaitUntil(fn (): bool => devserverProcessGone($childPid)))->toBeTrue()
             ->and($manager->getPid('tree'))->toBeNull();
     } finally {
         devserverStopDetached($pid);
@@ -760,7 +760,7 @@ it('escalates to SIGKILL for a detached process group that ignores SIGTERM', fun
         $manager->stop('stubborn');
 
         expect(devserverProcessGroupAlive($pid))->toBeFalse()
-            ->and(devserverProcessGone($shellPid))->toBeTrue();
+            ->and(devserverWaitUntil(fn (): bool => devserverProcessGone($shellPid)))->toBeTrue();
     } finally {
         devserverStopDetached($pid);
         @unlink($marker);
@@ -779,7 +779,7 @@ it('leaves no process from a detached command that fails during the probe window
     @unlink($marker);
 
     expect($childPid)->toBeGreaterThan(0)
-        ->and(devserverProcessGone($childPid))->toBeTrue()
+        ->and(devserverWaitUntil(fn (): bool => devserverProcessGone($childPid)))->toBeTrue()
         ->and($manager->getPid('leaky'))->toBeNull();
 });
 

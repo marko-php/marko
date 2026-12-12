@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2) . '/Support/app-project.php';
 
-const INTEGRATION_COMPOSE_COMMAND = 'docker compose -f tests/Integration/compose.yml up -d';
+const INTEGRATION_COMPOSE_COMMAND = 'docker compose -f tests/Integration/compose.yml up -d --wait';
 
 /**
  * Monorepo packages installed into the fixture's vendor/marko/ directory.
@@ -84,7 +84,8 @@ function integrationServicesProblem(
         if ($host === '') {
             return "$hostVar is not set, so the integration-services group cannot reach $name. "
                 . 'Start the services with `' . INTEGRATION_COMPOSE_COMMAND . '` and export '
-                . 'DB_HOST=127.0.0.1 REDIS_HOST=127.0.0.1 (see .claude/testing.md).';
+                . 'DB_HOST=127.0.0.1 DB_USERNAME=marko DB_PASSWORD=marko REDIS_HOST=127.0.0.1 '
+                . '(the command for the whole group is in .claude/testing.md).';
         }
 
         $port = (int) ($env[$portVar] ?? $defaultPort);

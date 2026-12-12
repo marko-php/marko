@@ -55,7 +55,7 @@ describe('CommandRunner', function (): void {
     });
 
     it('runs an executable whose path contains spaces as a single command', function (): void {
-        $root = sys_get_temp_dir() . '/devai runner ' . uniqid();
+        $root = sys_get_temp_dir() . '/devai runner ' . bin2hex(random_bytes(6));
         $dir = $root . '/My Apps/vendor/bin';
         mkdir($dir, 0755, true);
         $bin = $dir . '/marko';

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 
 readonly class AttributeFeature
 {
@@ -42,6 +43,7 @@ readonly class AttributeFeature
      * Returns LSP completion items.
      *
      * @return list<array{label: string, kind: int}>
+     * @throws IndexCacheException
      */
     public function complete(
         string $lineText,
@@ -96,7 +98,10 @@ readonly class AttributeFeature
         return $diagnostics;
     }
 
-    /** @return list<array{label: string, kind: int}> */
+    /**
+     * @return list<array{label: string, kind: int}>
+     * @throws IndexCacheException
+     */
     private function completeEventClasses(
         string $partial,
     ): array {
@@ -109,7 +114,10 @@ readonly class AttributeFeature
         ));
     }
 
-    /** @return list<array{label: string, kind: int}> */
+    /**
+     * @return list<array{label: string, kind: int}>
+     * @throws IndexCacheException
+     */
     private function completeAllClasses(
         string $partial,
     ): array {
@@ -122,7 +130,10 @@ readonly class AttributeFeature
         ));
     }
 
-    /** @return list<array{label: string, kind: int}> */
+    /**
+     * @return list<array{label: string, kind: int}>
+     * @throws IndexCacheException
+     */
     private function completeRoutePaths(
         string $partial,
     ): array {
@@ -135,7 +146,10 @@ readonly class AttributeFeature
         ));
     }
 
-    /** @return list<array{label: string, kind: int}> */
+    /**
+     * @return list<array{label: string, kind: int}>
+     * @throws IndexCacheException
+     */
     private function completeMiddlewareClasses(
         string $partial,
     ): array {

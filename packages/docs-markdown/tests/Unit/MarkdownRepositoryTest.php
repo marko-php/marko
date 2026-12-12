@@ -31,7 +31,7 @@ it('throws DocsMarkdownException for an id containing path-traversal segments', 
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root so traversal resolves to a real path
-    $outsidePath = sys_get_temp_dir() . '/marko-traversal-test-' . uniqid() . '.md';
+    $outsidePath = sys_get_temp_dir() . '/marko-traversal-test-' . bin2hex(random_bytes(6)) . '.md';
     file_put_contents($outsidePath, '# Secret content');
 
     $relativeId = str_repeat('../', 20) . ltrim($outsidePath, '/');
@@ -50,7 +50,7 @@ it('does not read a .md file outside the docs directory via a traversal id', fun
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root to confirm traversal is blocked
-    $outsidePath = sys_get_temp_dir() . '/marko-traversal-secret-' . uniqid() . '.md';
+    $outsidePath = sys_get_temp_dir() . '/marko-traversal-secret-' . bin2hex(random_bytes(6)) . '.md';
     file_put_contents($outsidePath, '# Secret content');
 
     $relativeId = str_repeat('../', 20) . ltrim($outsidePath, '/');
@@ -83,7 +83,7 @@ it('populates message, context, and suggestion on the traversal exception', func
     $repo = new MarkdownRepository($docsPath);
 
     // Create a real .md file outside the docs root so traversal resolves to a real path
-    $outsidePath = sys_get_temp_dir() . '/marko-traversal-fields-' . uniqid() . '.md';
+    $outsidePath = sys_get_temp_dir() . '/marko-traversal-fields-' . bin2hex(random_bytes(6)) . '.md';
     file_put_contents($outsidePath, '# Secret content');
 
     $relativeId = str_repeat('../', 20) . ltrim($outsidePath, '/');

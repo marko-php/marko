@@ -12,8 +12,11 @@ use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Event\ObserverDiscovery;
+use Marko\Core\Exceptions\CommandException;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\EventException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\GlobalMiddlewareResolver;
 use Marko\Core\Module\ModuleManifest;
@@ -22,6 +25,7 @@ use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Psr\Container\ContainerExceptionInterface;
+use ReflectionException;
 
 /**
  * Runs every discovery pass over a resolved module list and returns the
@@ -47,7 +51,7 @@ readonly class DiscoveryCompiler
      * @param array<ModuleManifest> $modules Enabled modules in load order
      * @return array{version: int, modules: array<ModuleManifest>, preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>}
      *
-     * @throws DiscoveryCacheException|ModuleException|PreferenceConflictException|ContainerExceptionInterface
+     * @throws CommandException|DiscoveryCacheException|EventException|ModuleException|PluginException|PreferenceConflictException|ContainerExceptionInterface|ReflectionException
      */
     public function compile(
         array $modules,
@@ -94,6 +98,8 @@ readonly class DiscoveryCompiler
     /**
      * @param array<ModuleManifest> $modules
      * @return PluginDefinition[]
+     *
+     * @throws ModuleException|PluginException|ReflectionException
      */
     private function runPluginDiscovery(
         array $modules,
@@ -111,6 +117,8 @@ readonly class DiscoveryCompiler
     /**
      * @param array<ModuleManifest> $modules
      * @return ObserverDefinition[]
+     *
+     * @throws EventException|ModuleException
      */
     private function runObserverDiscovery(
         array $modules,
@@ -123,6 +131,8 @@ readonly class DiscoveryCompiler
     /**
      * @param array<ModuleManifest> $modules
      * @return CommandDefinition[]
+     *
+     * @throws CommandException|ModuleException
      */
     private function runCommandDiscovery(
         array $modules,

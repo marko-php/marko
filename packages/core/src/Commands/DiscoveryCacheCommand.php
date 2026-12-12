@@ -11,11 +11,15 @@ use Marko\Core\Command\Output;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Discovery\DiscoverySkips;
+use Marko\Core\Exceptions\CommandException;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\EventException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Psr\Container\ContainerExceptionInterface;
+use ReflectionException;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'discovery:cache', description: 'Compile the discovery cache')]
@@ -28,7 +32,7 @@ readonly class DiscoveryCacheCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws ModuleException|PreferenceConflictException|ContainerExceptionInterface
+     * @throws CommandException|EventException|ModuleException|PluginException|PreferenceConflictException|ContainerExceptionInterface|ReflectionException
      */
     public function execute(
         Input $input,
