@@ -117,9 +117,9 @@ Allowlisted values are still client-controlled, so `page-cache.max_variants_per_
 
 ### Cache Keys Include Scheme and Host
 
-Entries are keyed by method, scheme, host, path and the normalized allowlisted query parameters, so `http://` and `https://` pages and pages for different hosts are cached separately. The scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables; forwarded headers such as `X-Forwarded-Proto` are ignored. The host comes from the `Host` header (falling back to `SERVER_NAME`), lowercased, with the scheme's default port dropped.
+Entries are keyed by method, scheme, host, path and the normalized allowlisted query parameters, so `http://` and `https://` pages and pages for different hosts are cached separately. The scheme and host are the visitor's: `Request::scheme()` and `Request::host()`. Behind a proxy listed in `routing.trusted_proxies` they are the ones the proxy forwards, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). Otherwise the scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and the host from the `Host` header (falling back to `SERVER_NAME`), and forwarded headers such as `X-Forwarded-Proto` are ignored. The host is lowercased, with the scheme's default port dropped. Clear the page cache once after you set `routing.trusted_proxies`, because entries are then stored under the visitor's scheme and host.
 
-The `Host` header is sent by the client. List your real host names in `page-cache.trusted_hosts` (fnmatch patterns such as `example.com` or `*.example.com`, matched without the port) and requests for any other host bypass the cache entirely. With an empty list every host is cached under its own key.
+The host is sent by the client. List your real host names in `page-cache.trusted_hosts` (fnmatch patterns such as `example.com` or `*.example.com`, matched without the port) and requests for any other host bypass the cache entirely. With an empty list every host is cached under its own key. Behind a trusted proxy the list is compared with the visitor's host, not with the host the proxy sends.
 
 ### What Bypasses the Cache
 
@@ -361,7 +361,6 @@ public static function fromRequest(
     Request $request,
     array $queryParams,
 ): self;
-public static function schemeFromRequest(Request $request): string;
 public static function hostnameFromRequest(Request $request): string;
 public static function normalizeHost(
     string $host,

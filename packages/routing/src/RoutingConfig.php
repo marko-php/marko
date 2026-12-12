@@ -75,4 +75,39 @@ readonly class RoutingConfig
 
         return new FileOffload(header: $header, prefixMap: $prefixMap);
     }
+
+    /**
+     * The proxies whose forwarded headers are believed: addresses, ranges and `*`.
+     *
+     * Empty when the key is missing. This is a deliberate exception to "no fallbacks": the router
+     * also runs in an app that does not load the routing module, so its config file is not there
+     * and the app has no proxies.
+     *
+     * @return array<mixed>
+     * @throws ConfigNotFoundException
+     */
+    public function trustedProxies(): array
+    {
+        if (!$this->config->has('routing.trusted_proxies')) {
+            return [];
+        }
+
+        return $this->config->getArray('routing.trusted_proxies');
+    }
+
+    /**
+     * The header family that counts behind a proxy: `x-forwarded` or `forwarded`.
+     *
+     * `x-forwarded` when the key is missing, for the reason given at {@see trustedProxies()}.
+     *
+     * @throws ConfigNotFoundException
+     */
+    public function trustedProxyHeaders(): string
+    {
+        if (!$this->config->has('routing.trusted_proxy_headers')) {
+            return 'x-forwarded';
+        }
+
+        return $this->config->getString('routing.trusted_proxy_headers');
+    }
 }

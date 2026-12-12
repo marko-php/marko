@@ -32,4 +32,15 @@ return [
         // Empty sends the local path unchanged (X-Sendfile); required for X-Accel-Redirect.
         'prefix_map' => [],
     ],
+
+    // Proxies in front of the app whose forwarded headers are believed: addresses and ranges,
+    // e.g. ['10.0.0.1', '172.16.0.0/12', 'fd00::/8'] (ROUTING_TRUSTED_PROXIES, comma-separated).
+    // Empty by default: the request is then exactly what the web server saw. '*' trusts whoever
+    // connects, and is safe only when the app cannot be reached except through the proxy. The
+    // proxy must set or remove every header of the chosen family below: a header it passes
+    // through comes from the visitor.
+    'trusted_proxies' => Env::list('ROUTING_TRUSTED_PROXIES', []),
+
+    // The header family that counts: 'x-forwarded' (X-Forwarded-For, -Proto and -Host) or 'forwarded'.
+    'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'),
 ];

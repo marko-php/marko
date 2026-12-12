@@ -578,6 +578,27 @@ The client behaves like a browser, so what you set stays set for later requests 
 - **Cookie jar**: cookies a response sets are stored and sent back with later requests (as request cookies and a `Cookie` header). Session-backed flows such as a form login followed by a protected page, or a CSRF token round trip, just work. `withCookie()` and `withCookies(array)` add cookies, and `withoutCookies()` empties the jar. The jar scopes cookies the way a browser does; see [Cookie scope](#cookie-scope).
 - `withFile($field, $path, ?$clientFilename = null, ?$clientMediaType = null)`: uploads a copy of the file with the **next** request as a `Marko\Routing\Http\UploadedFile` (multipart). The original file is never moved. A missing file throws `TestClientException`. `$field` uses form notation, so one request can carry several files; see [File uploads](#file-uploads).
 
+### Behind a proxy
+
+To test code that reads the visitor's address, scheme or host, set `ROUTING_TRUSTED_PROXIES` before the application boots, then play the proxy with `withServerVariables()` and `withHeader()`. The setting is read from the environment when the application boots, so set it before `TestClient::boot()`:
+
+```php title="tests/Feature/ProxyTest.php"
+use Marko\Testing\Http\TestClient;
+
+putenv('ROUTING_TRUSTED_PROXIES=10.0.0.1');
+
+$client = TestClient::boot(dirname(__DIR__, 2));
+
+$client
+    ->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])  // the proxy that connects
+    ->withHeader('X-Forwarded-For', '203.0.113.9')         // the visitor
+    ->withHeader('X-Forwarded-Proto', 'https')
+    ->get('/whoami')
+    ->assertOk();
+```
+
+The controller then sees `203.0.113.9` from `Request::ip()` and `https` from `Request::scheme()`, and `server('REMOTE_ADDR')` is still `10.0.0.1`. Without `ROUTING_TRUSTED_PROXIES`, or from a `REMOTE_ADDR` that is not listed, the headers are ignored. For the standard `Forwarded` header, also set `ROUTING_TRUSTED_PROXY_HEADERS=forwarded`. See [Behind a Proxy](/docs/packages/routing/#behind-a-proxy).
+
 ### File uploads
 
 Name the field the way an HTML form would. The controller gets the same nested shape PHP builds from `$_FILES`:

@@ -4,6 +4,27 @@ declare(strict_types=1);
 
 use Marko\PageCache\CacheKey;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\TrustedProxies;
+use Marko\Routing\RoutingConfig;
+use Marko\Testing\Fake\FakeConfigRepository;
+
+/**
+ * A request resolved the way the router does it, behind the trusted proxy 10.0.0.1.
+ *
+ * @param array<string, string> $server
+ */
+function cacheKeyResolvedRequest(
+    array $server,
+): Request {
+    $config = new FakeConfigRepository([
+        'routing.trusted_proxies' => ['10.0.0.1'],
+        'routing.trusted_proxy_headers' => 'x-forwarded',
+    ]);
+    $request = new Request(server: $server);
+    $origin = new TrustedProxies(new RoutingConfig($config))->resolve($server);
+
+    return $origin === null ? $request : $request->withForwardedOrigin($origin);
+}
 
 it('builds a cache key from method, path, and allowlisted query parameters', function (): void {
     $request = new Request(
@@ -57,7 +78,7 @@ it('derives the scheme from server variables and ignores forwarded headers', fun
 ): void {
     $request = new Request(server: ['REQUEST_METHOD' => 'GET', ...$server]);
 
-    expect(CacheKey::schemeFromRequest($request))->toBe($scheme);
+    expect(CacheKey::fromRequest($request, [])->scheme)->toBe($scheme);
 })->with([
     'no https' => [[], 'http'],
     'https on' => [['HTTPS' => 'on'], 'https'],
@@ -66,6 +87,40 @@ it('derives the scheme from server variables and ignores forwarded headers', fun
     'request scheme' => [['REQUEST_SCHEME' => 'https'], 'https'],
     'forwarded proto' => [['HTTP_X_FORWARDED_PROTO' => 'https'], 'http'],
 ]);
+
+it('keys a page by the visitor\'s scheme and host behind a trusted proxy', function (): void {
+    $request = cacheKeyResolvedRequest([
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/products',
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_HOST' => 'app.internal:8080',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_HOST' => 'Shop.Example.com',
+    ]);
+
+    $key = CacheKey::fromRequest($request, []);
+
+    expect($key->scheme)->toBe('https')
+        ->and($key->host)->toBe('shop.example.com')
+        ->and(CacheKey::hostnameFromRequest($request))->toBe('shop.example.com');
+});
+
+it('gives the same key with and without forwarded headers from an untrusted address', function (): void {
+    $server = [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/products',
+        'REMOTE_ADDR' => '203.0.113.9',
+        'HTTP_HOST' => 'shop.example.com',
+    ];
+    $forged = cacheKeyResolvedRequest([
+        ...$server,
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_HOST' => 'other.example.com',
+    ]);
+
+    expect(CacheKey::fromRequest($forged, [])->hash())
+        ->toBe(CacheKey::fromRequest(cacheKeyResolvedRequest($server), [])->hash());
+});
 
 it('drops only the default port for the scheme when normalizing the host', function (): void {
     expect(CacheKey::normalizeHost('Example.com:80', 'http'))->toBe('example.com')

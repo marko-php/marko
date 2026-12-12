@@ -5,13 +5,33 @@ declare(strict_types=1);
 use Marko\Routing\Attributes\RunsOnUnmatched;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Routing\RoutingConfig;
 use Marko\Security\Config\SecurityConfig;
 use Marko\Security\Middleware\SecurityHeadersMiddleware;
 use Marko\Security\Tests\Helpers;
 use Marko\Security\Tests\StreamingLikeResponse;
 use Marko\Security\Tests\TaggedResponse;
 use Marko\Testing\Fake\FakeConfigRepository;
+
+/**
+ * A request resolved the way the router does it, behind the trusted proxy 10.0.0.1.
+ *
+ * @param array<string, string> $server
+ */
+function securityHeadersResolvedRequest(
+    array $server,
+): Request {
+    $config = new FakeConfigRepository([
+        'routing.trusted_proxies' => ['10.0.0.1'],
+        'routing.trusted_proxy_headers' => 'x-forwarded',
+    ]);
+    $request = new Request(server: $server);
+    $origin = new TrustedProxies(new RoutingConfig($config))->resolve($server);
+
+    return $origin === null ? $request : $request->withForwardedOrigin($origin);
+}
 
 describe('SecurityHeadersMiddleware', function (): void {
     it('implements MiddlewareInterface', function (): void {
@@ -255,24 +275,58 @@ describe('SecurityHeadersMiddleware', function (): void {
         expect($middleware->handle($request, $next)->headers())->toHaveKey('Strict-Transport-Security');
     });
 
-    it('sends Strict-Transport-Security behind a TLS-terminating proxy', function (): void {
+    it('omits Strict-Transport-Security when an untrusted address claims https', function (): void {
         $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: [
+        $request = securityHeadersResolvedRequest([
             'REQUEST_METHOD' => 'GET',
-            'HTTP_X_FORWARDED_PROTO' => 'https, http',
+            'REMOTE_ADDR' => '203.0.113.9',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+        ]);
+        $next = fn (Request $r): Response => new Response('OK', 200);
+
+        expect($middleware->handle($request, $next)->headers())->not->toHaveKey('Strict-Transport-Security');
+    });
+
+    it('sends Strict-Transport-Security when a trusted proxy forwards https', function (): void {
+        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $middleware = new SecurityHeadersMiddleware($config);
+
+        $request = securityHeadersResolvedRequest([
+            'REQUEST_METHOD' => 'GET',
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
         ]);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         expect($middleware->handle($request, $next)->headers())->toHaveKey('Strict-Transport-Security');
     });
 
-    it('omits Strict-Transport-Security when the proxy forwarded plain http', function (): void {
+    it('omits Strict-Transport-Security when a trusted proxy forwards http', function (): void {
         $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_X_FORWARDED_PROTO' => 'http']);
+        $request = securityHeadersResolvedRequest([
+            'REQUEST_METHOD' => 'GET',
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTPS' => 'on',
+            'HTTP_X_FORWARDED_PROTO' => 'http',
+        ]);
+        $next = fn (Request $r): Response => new Response('OK', 200);
+
+        expect($middleware->handle($request, $next)->headers())->not->toHaveKey('Strict-Transport-Security');
+    });
+
+    it('omits Strict-Transport-Security when the visitor sends https and the proxy adds http', function (): void {
+        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $middleware = new SecurityHeadersMiddleware($config);
+
+        $request = securityHeadersResolvedRequest([
+            'REQUEST_METHOD' => 'GET',
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_PROTO' => 'https, http',
+        ]);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         expect($middleware->handle($request, $next)->headers())->not->toHaveKey('Strict-Transport-Security');

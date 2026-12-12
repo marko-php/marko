@@ -157,7 +157,7 @@ Headers are configured in `config/security.php` under the `headers` key (see [Co
 
 - An empty value omits that header.
 - A header the response already carries is left alone (names compared case-insensitively). A controller or inner middleware that sets its own `Content-Security-Policy` or `X-Frame-Options` keeps it, so one route can send a stricter or looser policy than the default.
-- `Strict-Transport-Security` is sent only on HTTPS responses: when the server reports `HTTPS` (anything but `off`), `REQUEST_SCHEME` is `https`, or the first `X-Forwarded-Proto` value is `https` (a TLS-terminating proxy). Browsers ignore HSTS on plain HTTP, so a forged `X-Forwarded-Proto` gains nothing.
+- `Strict-Transport-Security` is sent only on HTTPS responses: when the request is secure (`Request::isSecure()`): the server reports `HTTPS` (anything but `off`), `REQUEST_SCHEME` is `https`, or a trusted proxy reports `https`. Behind a proxy that terminates TLS, list the proxy in `routing.trusted_proxies`, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy), or have the web server set `HTTPS=on`. An `X-Forwarded-Proto` header from an address that is not trusted is ignored. With a trusted proxy, the last value of the header counts, and `http` from the proxy wins over `HTTPS=on`.
 - `X-XSS-Protection` defaults to `0`, which turns off the legacy browser XSS auditor. The old `1; mode=block` value is deprecated and opened XS-Leak attacks in the browsers that still honoured it. Set the value to `''` to omit the header.
 
 ```php

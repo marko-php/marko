@@ -10,9 +10,11 @@ use Marko\Routing\Http\OutputStreamer;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Http\StreamedResponse;
+use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\MatchedRoute;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteMatcherInterface;
+use Marko\Routing\RoutingConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 // Fixture controllers for attribute testing
@@ -142,6 +144,42 @@ it('rejects requests for a host outside the configured trusted hosts', function 
         ->and($checker->isRequestCacheable($subdomain))->toBeTrue()
         ->and($checker->isRequestCacheable($untrusted))->toBeFalse()
         ->and($checker->isRequestCacheable($missing))->toBeFalse();
+});
+
+it('checks the visitor\'s host against the trusted hosts behind a trusted proxy', function (): void {
+    $checker = makeChecker(makeNullMatcher(), trustedHosts: ['shop.example.com']);
+    $config = new FakeConfigRepository([
+        'routing.trusted_proxies' => ['10.0.0.1'],
+        'routing.trusted_proxy_headers' => 'x-forwarded',
+    ]);
+    $proxies = new TrustedProxies(new RoutingConfig($config));
+
+    $resolve = function (array $server) use ($proxies): Request {
+        $request = new Request(server: ['REQUEST_METHOD' => 'GET', ...$server]);
+        $origin = $proxies->resolve($server);
+
+        return $origin === null ? $request : $request->withForwardedOrigin($origin);
+    };
+
+    $visitorHostTrusted = $resolve([
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_HOST' => 'app.internal',
+        'HTTP_X_FORWARDED_HOST' => 'shop.example.com',
+    ]);
+    $visitorHostUntrusted = $resolve([
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_HOST' => 'shop.example.com',
+        'HTTP_X_FORWARDED_HOST' => 'evil.test',
+    ]);
+    $forgedFromUntrusted = $resolve([
+        'REMOTE_ADDR' => '203.0.113.9',
+        'HTTP_HOST' => 'evil.test',
+        'HTTP_X_FORWARDED_HOST' => 'shop.example.com',
+    ]);
+
+    expect($checker->isRequestCacheable($visitorHostTrusted))->toBeTrue()
+        ->and($checker->isRequestCacheable($visitorHostUntrusted))->toBeFalse()
+        ->and($checker->isRequestCacheable($forgedFromUntrusted))->toBeFalse();
 });
 
 it('accepts GET requests as cacheable', function (): void {
