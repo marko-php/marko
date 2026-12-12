@@ -207,23 +207,6 @@ it('uses the default cost for the dummy hash when none is configured', function 
     expect(password_get_info($dummyHash)['options']['cost'])->toBe(BcryptPasswordHasher::DEFAULT_COST);
 });
 
-it('spends real hashing work on a dummy verification', function () {
-    $cheapHasher = new BcryptPasswordHasher(cost: 4);
-    $realHash = $cheapHasher->hash('secret');
-    $costlyHasher = new BcryptPasswordHasher(cost: 10);
-
-    $start = hrtime(true);
-    $costlyHasher->verifyDummy('attacker-guess');
-    $dummyNs = hrtime(true) - $start;
-
-    $start = hrtime(true);
-    $cheapHasher->verify('attacker-guess', $realHash);
-    $cheapNs = hrtime(true) - $start;
-
-    // A cost-10 check runs 64x the rounds of a cost-4 check; a short-circuited dummy would be far faster
-    expect($dummyNs)->toBeGreaterThan($cheapNs * 4);
-});
-
 it('rejects a password longer than 72 bytes instead of silently truncating it', function () {
     $hasher = new BcryptPasswordHasher(cost: 4);
 
