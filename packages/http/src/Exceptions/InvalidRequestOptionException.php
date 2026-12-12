@@ -100,6 +100,16 @@ class InvalidRequestOptionException extends MarkoException
         );
     }
 
+    public static function unpinnableHost(
+        string $host,
+    ): self {
+        return new self(
+            message: "HTTP request option 'resolve_to' cannot pin the host '$host'.",
+            context: 'cURL would resolve this host itself instead of using the pinned address.',
+            suggestion: 'Use a plain DNS name (punycode for international names) or an IP literal.',
+        );
+    }
+
     public static function unpinnableUrl(): self
     {
         return new self(

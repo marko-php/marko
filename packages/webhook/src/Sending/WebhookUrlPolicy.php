@@ -97,7 +97,10 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
 
         $host = rtrim(strtolower(trim($parts['host'], '[]')), '.');
 
-        if (preg_match('/^[a-z0-9.\-_:]+$/', $host) !== 1) {
+        if (
+            preg_match('/^[a-z0-9.\-_:]+$/D', $host) !== 1
+            || preg_match('/(^|\.)-/', $host) === 1
+        ) {
             throw UnsafeWebhookUrlException::malformed($url);
         }
 

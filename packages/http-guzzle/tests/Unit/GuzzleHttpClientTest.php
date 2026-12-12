@@ -563,6 +563,42 @@ describe('GuzzleHttpClient resolve_to', function (): void {
         'http default port' => ['http://hooks.example.com/in', '93.184.215.14', 'hooks.example.com:80:93.184.215.14'],
         'explicit port' => ['https://hooks.example.com:8443/in', '93.184.215.14', 'hooks.example.com:8443:93.184.215.14'],
         'ipv6 address' => ['https://hooks.example.com/in', '2606:2800:21f::1', 'hooks.example.com:443:[2606:2800:21f::1]'],
+        'inner hyphen' => ['https://my-hooks.example.com/in', '93.184.215.14', 'my-hooks.example.com:443:93.184.215.14'],
+        'underscore' => ['https://_hooks.example.com/in', '93.184.215.14', '_hooks.example.com:443:93.184.215.14'],
+    ]);
+
+    it('pins a host exactly as written, including upper case and a trailing dot', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://Hooks.Example.COM./in', ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]);
+
+        expect($history[0]['options']['curl'][CURLOPT_RESOLVE])->toBe(['Hooks.Example.COM.:443:93.184.215.14']);
+    });
+
+    it('refuses to pin a URL whose host cURL would resolve itself', function (
+        string $host,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get("https://$host/in", ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]),
+        )
+            ->toThrow(InvalidRequestOptionException::class, 'cannot pin the host')
+            ->and($history)->toBeEmpty();
+    })->with([
+        'leading hyphen' => '-hooks.example.com',
+        'inner label leading hyphen' => 'hooks.-example.com',
+        'decimal integer' => '2130706433',
+        'ipv4 shorthand' => '127.1',
+        'hex shorthand' => '0x7f.1',
+        'percent encoded dot' => 'hooks%2eexample.com',
+        'empty label' => 'hooks..example.com',
+        'plus' => '+hooks.example.com',
+        'wildcard' => '*.example.com',
     ]);
 
     it('sets no curl options when resolve_to is absent', function (): void {
