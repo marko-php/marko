@@ -17,14 +17,13 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Webhook\Config\WebhookConfig;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use RuntimeException;
@@ -88,14 +87,7 @@ describe('DispatchWebhookJob', function (): void {
             }
         };
 
-        $attemptRepository = new class () implements WebhookAttemptRepositoryInterface
-        {
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                return $attempt;
-            }
-        };
+        $attemptRepository = new RecordingWebhookAttemptRepository();
 
         $config = new FakeConfigRepository([
             'webhook.timeout' => 30,

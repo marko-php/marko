@@ -7,6 +7,7 @@ use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Contracts\HostResolverInterface;
+use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
 use Marko\Webhook\Contracts\WebhookReceiverInterface;
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
@@ -14,6 +15,7 @@ use Marko\Webhook\Contracts\WebhookUrlPolicyInterface;
 use Marko\Webhook\Middleware\WebhookEndpointMiddleware;
 use Marko\Webhook\Receiving\CacheReplayGuard;
 use Marko\Webhook\Receiving\WebhookReceiver;
+use Marko\Webhook\Repository\WebhookAttemptRepository;
 use Marko\Webhook\Sending\DnsHostResolver;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Sending\WebhookUrlPolicy;
@@ -24,6 +26,7 @@ return [
         WebhookUrlPolicyInterface::class => WebhookUrlPolicy::class,
         HostResolverInterface::class => DnsHostResolver::class,
         WebhookReceiverInterface::class => WebhookReceiver::class,
+        WebhookAttemptRepositoryInterface::class => WebhookAttemptRepository::class,
         WebhookReplayGuardInterface::class => function (ContainerInterface $container): WebhookReplayGuardInterface {
             if (!interface_exists(CacheInterface::class)) {
                 throw new ConfigException(
@@ -33,7 +36,7 @@ return [
                 );
             }
 
-            return new CacheReplayGuard($container->get(CacheInterface::class));
+            return $container->get(CacheReplayGuard::class);
         },
     ],
     'arguments' => [

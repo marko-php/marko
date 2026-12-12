@@ -7,6 +7,9 @@ namespace Marko\Webhook\Tests\Entity;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Entity\SchemaBuilder;
+use Marko\Database\Schema\Column as SchemaColumn;
 use Marko\Webhook\Entity\WebhookAttempt;
 use ReflectionClass;
 use ReflectionProperty;
@@ -64,5 +67,16 @@ describe('WebhookAttempt', function (): void {
             ->and($attempt->webhookUrl)->toBe('https://example.com/webhook')
             ->and($attempt->event)->toBe('order.created')
             ->and($attempt->attemptNumber)->toBe(1);
+    });
+
+    it('declares webhook_url as a TEXT column without a default', function (): void {
+        $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse(WebhookAttempt::class));
+        /** @var SchemaColumn $column */
+        $column = array_find($table->columns, fn (SchemaColumn $column) => $column->name === 'webhook_url');
+
+        expect($column)->toBeInstanceOf(SchemaColumn::class)
+            ->and(strtolower($column->type))->toBe('text')
+            ->and($column->nullable)->toBeFalse()
+            ->and($column->default)->toBeNull();
     });
 });
