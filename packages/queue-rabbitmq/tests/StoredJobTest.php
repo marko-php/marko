@@ -130,11 +130,11 @@ test('it releases a job stored before the upgrade after the delay it asks for', 
     storedRabbitmqJobWorker($broker, $queue)->work(once: true);
 
     expect(StoredJob::$handled)->toBe([StoredJob::RELEASES])
-        ->and($broker->published)->toBe([['queue' => 'default_delay', 'expiration' => '20000']])
+        ->and($broker->published)->toBe([['queue' => 'default_delay_20000', 'expiration' => null]])
         ->and($broker->ackedTags)->toBe([1])
         ->and($queue->pop())->toBeNull();
 
-    $broker->expire('default_delay');
+    $broker->expire('default_delay_20000');
     /** @var StoredJob $job */
     $job = $queue->pop();
 
@@ -150,11 +150,11 @@ test('it retries a job stored before the upgrade after its own backoff when it t
     storedRabbitmqJobWorker($broker, $queue)->work(once: true);
 
     expect(StoredJob::$handled)->toBe([StoredJob::THROWS])
-        ->and($broker->published)->toBe([['queue' => 'default_delay', 'expiration' => '30000']])
+        ->and($broker->published)->toBe([['queue' => 'default_delay_30000', 'expiration' => null]])
         ->and($broker->ackedTags)->toBe([1])
         ->and($queue->pop())->toBeNull();
 
-    $broker->expire('default_delay');
+    $broker->expire('default_delay_30000');
     $job = $queue->pop();
 
     expect($job)->toBeInstanceOf(StoredJob::class)
