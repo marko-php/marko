@@ -11,7 +11,7 @@ Server-rendered admin panel UI --- provides login, dashboard, and permission-fil
 composer require marko/admin-panel
 ```
 
-Requires [`marko/admin`](/docs/packages/admin/), [`marko/admin-auth`](/docs/packages/admin-auth/), [`marko/security`](/docs/packages/security/), [`marko/ratelimiter`](/docs/packages/ratelimiter/), a database driver (for admin users), a session driver, an encryption driver with `ENCRYPTION_KEY` set (for CSRF tokens), a cache driver (for login throttling), a view driver, and a template sibling package. Install [`marko/admin-panel-latte`](/docs/packages/admin-panel-latte/) with [`marko/view-latte`](/docs/packages/view-latte/), or [`marko/admin-panel-twig`](/docs/packages/admin-panel-twig/) with [`marko/view-twig`](/docs/packages/view-twig/).
+Requires [`marko/admin`](/docs/packages/admin/), [`marko/admin-auth`](/docs/packages/admin-auth/), [`marko/security`](/docs/packages/security/), [`marko/ratelimiter`](/docs/packages/ratelimiter/), a database driver (for admin users), a session driver, a cache driver (for login throttling), a view driver, and a template sibling package. [`marko/cache-file`](/docs/packages/cache-file/) and [`marko/cache-redis`](/docs/packages/cache-redis/) sign cached values, so they need `ENCRYPTION_KEY` set. They need no encryption driver. Install [`marko/admin-panel-latte`](/docs/packages/admin-panel-latte/) with [`marko/view-latte`](/docs/packages/view-latte/), or [`marko/admin-panel-twig`](/docs/packages/admin-panel-twig/) with [`marko/view-twig`](/docs/packages/view-twig/).
 
 ## Usage
 

@@ -8,8 +8,7 @@
         "marko/core": "self.version",
         "marko/config": "self.version",
         "marko/routing": "self.version",
-        "marko/session": "self.version",
-        "marko/encryption": "self.version"
+        "marko/session": "self.version"
     },
     "require-dev": {
         "marko/authentication": "self.version",

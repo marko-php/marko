@@ -8,7 +8,7 @@ CSRF protection and security headers middleware -- secure your routes with drop-
 composer require marko/security
 ```
 
-You also need a session driver (such as `marko/session-file`) and an encryption driver (such as `marko/encryption-openssl`, with `ENCRYPTION_KEY` set) for the CSRF token.
+You also need a session driver, such as `marko/session-file`, for the CSRF token.
 
 ## Quick Example
 
