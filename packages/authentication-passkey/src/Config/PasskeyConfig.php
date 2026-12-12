@@ -6,6 +6,8 @@ namespace Marko\AuthenticationPasskey\Config;
 
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\Config\ConfigRepositoryInterface;
+use Uri\Rfc3986\Uri;
+use Uri\Rfc3986\UriType;
 
 /**
  * Typed, validated access to config/authentication-passkey.php. Every value
@@ -192,13 +194,20 @@ readonly class PasskeyConfig
         mixed $origin,
         string $relyingPartyId,
     ): string {
-        $parts = is_string($origin) ? parse_url(strtolower(trim($origin))) : false;
+        $normalised = is_string($origin) ? strtolower(trim($origin)) : '';
+        $uri = is_string($origin) ? Uri::parse($normalised) : null;
 
         if (
-            !is_array($parts)
-            || !isset($parts['scheme'], $parts['host'])
-            || array_any(['user', 'pass', 'query', 'fragment'], fn (string $part): bool => isset($parts[$part]))
-            || ($parts['path'] ?? '') !== ''
+            $uri === null
+            || $uri->getUriType() !== UriType::Uri
+            || in_array($uri->getRawHost(), [null, ''], true)
+            || $uri->getRawUserInfo() !== null
+            || $uri->getRawQuery() !== null
+            || $uri->getRawFragment() !== null
+            || $uri->getRawPath() !== ''
+            || ($uri->getPort() ?? 0) > 65535
+            // Padded ports (":000443") are read as 443 by RFC 3986; browsers never send them.
+            || preg_match('/:\d{6,}$/', $normalised) === 1
         ) {
             throw PasskeyConfigurationException::invalidSetting(
                 'allowed_origins',
@@ -208,14 +217,15 @@ readonly class PasskeyConfig
             );
         }
 
-        $host = $parts['host'];
+        $scheme = $uri->getRawScheme();
+        $host = $uri->getRawHost();
         $isLocalhost = $host === 'localhost'
             || str_ends_with($host, '.localhost');
 
         if (
-            $parts['scheme'] !== 'https'
+            $scheme !== 'https'
             && !(
-                $parts['scheme'] === 'http'
+                $scheme === 'http'
                 && $isLocalhost
             )
         ) {
@@ -240,11 +250,11 @@ readonly class PasskeyConfig
         }
 
         // Browsers leave the scheme's default port out of an origin, so drop it here too.
-        $defaultPort = $parts['scheme'] === 'https' ? 443 : 80;
-        $port = (isset($parts['port']) && $parts['port'] !== $defaultPort)
-            ? ':' . $parts['port']
+        $defaultPort = $scheme === 'https' ? 443 : 80;
+        $port = ($uri->getPort() !== null && $uri->getPort() !== $defaultPort)
+            ? ':' . $uri->getPort()
             : '';
 
-        return $parts['scheme'] . '://' . $host . $port;
+        return $scheme . '://' . $host . $port;
     }
 }

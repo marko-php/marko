@@ -135,6 +135,7 @@ The pin covers only the URL's host and port, so:
 
 - `resolve_to` requires `'allow_redirects' => false` --- a redirect to another host would be resolved normally. Check and pin a redirect target yourself before following it.
 - `resolve_to` cannot be combined with `proxy`, because a proxy resolves the destination itself.
+- The URL's host must be a plain DNS name or an IP literal. Anything else, such as a label starting with a hyphen, a numeric last label, percent-encoding, an empty label or other characters, throws `InvalidRequestOptionException`, and so does a control character anywhere in the URL. Write international names as punycode.
 
 A driver that cannot pin the connection throws `InvalidRequestOptionException` instead of ignoring the option, so the request is never silently sent unpinned.
 

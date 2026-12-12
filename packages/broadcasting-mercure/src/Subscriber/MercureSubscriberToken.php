@@ -21,6 +21,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use ReflectionException;
+use Uri\WhatWg\Url;
 
 /**
  * Issues Mercure subscriber credentials. Private topics are only included after the
@@ -90,15 +91,13 @@ readonly class MercureSubscriberToken
         array $channels,
         ?AuthenticatableInterface $user,
     ): Response {
-        $path = parse_url($this->mercureConfig->publicUrl, PHP_URL_PATH);
+        $path = $this->cookiePath();
 
         return $response->withCookie(new Cookie(
             name: self::COOKIE_NAME,
             value: $this->for($channels, $user),
             expires: $this->clock->now()->getTimestamp() + $this->mercureConfig->subscriberJwtTtl,
-            path: (is_string($path) && $path !== '')
-                ? $path
-                : '/',
+            path: $path,
             domain: $this->mercureConfig->cookieDomain !== '' ? $this->mercureConfig->cookieDomain : null,
             secure: $this->mercureConfig->cookieSecure,
             httpOnly: true,
@@ -122,6 +121,27 @@ readonly class MercureSubscriberToken
         ));
 
         return $query === '' ? $this->mercureConfig->publicUrl : $this->mercureConfig->publicUrl . '?' . $query;
+    }
+
+    /**
+     * The path a browser requests for the hub URL. A path-only URL is read against a dummy
+     * origin; a URL that fails to parse or is not http(s) is refused, never widened to `/`.
+     *
+     * @throws MercureException
+     */
+    private function cookiePath(): string
+    {
+        $publicUrl = $this->mercureConfig->publicUrl;
+        $url = Url::parse($publicUrl) ?? Url::parse($publicUrl, new Url('https://localhost/'));
+
+        if (
+            $url === null
+            || !in_array($url->getScheme(), ['http', 'https'], true)
+        ) {
+            throw MercureException::invalidPublicUrl($publicUrl);
+        }
+
+        return $url->getPath();
     }
 
     /**

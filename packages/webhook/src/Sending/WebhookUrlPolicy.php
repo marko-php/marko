@@ -6,9 +6,14 @@ namespace Marko\Webhook\Sending;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Support\UriReader;
 use Marko\Webhook\Contracts\HostResolverInterface;
 use Marko\Webhook\Contracts\WebhookUrlPolicyInterface;
 use Marko\Webhook\Exceptions\UnsafeWebhookUrlException;
+use Uri\Rfc3986\UriHostType;
+use Uri\WhatWg\Url;
+use Uri\WhatWg\UrlHostType;
+use Uri\WhatWg\UrlValidationError;
 
 /**
  * The default outgoing webhook URL policy. A URL passes only when it uses https (or http
@@ -51,6 +56,9 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
         '2002::/16' => ['offset' => 2, 'name' => '6to4'],
     ];
 
+    /** Labels of letters, digits, underscores and inner hyphens; none empty or starting with a hyphen; one optional trailing dot. */
+    private const string HOST_NAME_PATTERN = '/\A(?!-)[a-z0-9_-]+(?:\.(?!-)[a-z0-9_-]+)*\.?\z/';
+
     private bool $allowHttp;
 
     /**
@@ -71,19 +79,17 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
     public function validate(
         string $url,
     ): string {
-        // Backslashes and whitespace are where URL parsers disagree, so parse_url() could see a
-        // different host than the HTTP client. Such URLs are rejected rather than interpreted.
-        $parts = preg_match('/[\\\\\s]/', $url) === 1 ? false : parse_url($url);
+        $uri = strpbrk($url, ' \\') === false ? UriReader::read($url) : null;
+        $scheme = $uri?->getScheme();
+        $rawHost = $uri?->getRawHost();
 
         if (
-            $parts === false
-            || !isset($parts['scheme'], $parts['host'])
-            || $parts['host'] === ''
+            $scheme === null
+            || $rawHost === null
+            || $rawHost === ''
         ) {
             throw UnsafeWebhookUrlException::malformed($url);
         }
-
-        $scheme = strtolower($parts['scheme']);
 
         if (
             $scheme !== 'https'
@@ -95,15 +101,7 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
             throw UnsafeWebhookUrlException::disallowedScheme($url, $scheme, $this->allowHttp);
         }
 
-        $host = rtrim(strtolower(trim($parts['host'], '[]')), '.');
-
-        if (preg_match('/^[a-z0-9.\-_:]+$/', $host) !== 1) {
-            throw UnsafeWebhookUrlException::malformed($url);
-        }
-
-        if ($this->isAmbiguousNumericHost($host)) {
-            throw UnsafeWebhookUrlException::ambiguousNumericHost($url, $host);
-        }
+        $host = $this->checkedHost($url, $uri->getHostType(), strtolower($rawHost));
 
         $addresses = $this->resolver->resolve($host);
 
@@ -129,19 +127,72 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
     }
 
     /**
-     * Hosts like "2130706433", "0x7f.1" or "127.1" are not dotted-quad IPs, yet the system
-     * resolver and HTTP clients read them as IPv4 addresses. No real TLD is numeric.
+     * The host to resolve. The RFC 3986 reader is strict; WHATWG is asked as well because
+     * HTTP clients read hosts such as "2130706433", "0x7f.1" or "127.1" as IPv4 addresses.
+     *
+     * @throws UnsafeWebhookUrlException
      */
-    private function isAmbiguousNumericHost(
+    private function checkedHost(
+        string $url,
+        UriHostType $type,
         string $host,
-    ): bool {
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return false;
+    ): string {
+        if ($type === UriHostType::RegisteredName) {
+            return $this->checkedName($url, $host);
         }
 
-        $labels = explode('.', $host);
+        $whatWg = Url::parse($url);
 
-        return preg_match('/^(0x[0-9a-f]*|[0-9]+)$/', end($labels)) === 1;
+        if (
+            $whatWg === null
+            || $whatWg->getHostType()->name !== $type->name
+        ) {
+            throw UnsafeWebhookUrlException::malformed($url);
+        }
+
+        return trim($host, '[]');
+    }
+
+    /**
+     * @throws UnsafeWebhookUrlException
+     */
+    private function checkedName(
+        string $url,
+        string $host,
+    ): string {
+        if (preg_match(self::HOST_NAME_PATTERN, $host) !== 1) {
+            throw UnsafeWebhookUrlException::malformed($url);
+        }
+
+        $whatWg = Url::parse($url, null, $errors);
+
+        if (
+            $whatWg?->getHostType() === UrlHostType::IpV4
+            || $this->hasIpv4Error($errors)
+        ) {
+            throw UnsafeWebhookUrlException::ambiguousNumericHost($url, rtrim($host, '.'));
+        }
+
+        if (
+            $whatWg?->getHostType() !== UrlHostType::Domain
+            || $whatWg->getAsciiHost() !== $host
+        ) {
+            throw UnsafeWebhookUrlException::malformed($url);
+        }
+
+        return rtrim($host, '.');
+    }
+
+    /**
+     * @param list<UrlValidationError>|null $errors
+     */
+    private function hasIpv4Error(
+        ?array $errors,
+    ): bool {
+        return array_any(
+            $errors ?? [],
+            static fn (UrlValidationError $error): bool => str_starts_with($error->type->name, 'Ipv4'),
+        );
     }
 
     /**

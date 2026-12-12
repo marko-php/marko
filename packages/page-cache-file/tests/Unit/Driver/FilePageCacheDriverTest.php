@@ -233,6 +233,49 @@ it(
     },
 );
 
+it('purges an entry stored with a raw-bracket query', function (): void {
+    $request = createTestRequest('GET', '/products', ['filter' => ['color' => 'red']]);
+    $policy = new CachePolicy(ttl: 3600, tags: [], queryParams: ['filter']);
+    $this->driver->store($request, new Response(body: 'products'), $policy);
+
+    expect($this->driver->lookup($request, ['filter']))->not->toBeNull()
+        ->and($this->driver->purgeUrl('http://example.com/products?filter[color]=red'))->toBeTrue()
+        ->and($this->driver->lookup($request, ['filter']))->toBeNull();
+});
+
+it('purges the named host and port for a URL written as host:port/path', function (): void {
+    $request = createTestRequest('GET', '/home', host: 'localhost:8000');
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $this->driver->store($request, new Response(body: 'home'), $policy);
+
+    expect($this->driver->lookup($request, []))->not->toBeNull()
+        ->and($this->driver->purgeUrl('localhost:8000/home'))->toBeTrue()
+        ->and($this->driver->lookup($request, []))->toBeNull();
+});
+
+it('purges the named host for a scheme-relative URL', function (): void {
+    $request = createTestRequest('GET', '/home');
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $this->driver->store($request, new Response(body: 'home'), $policy);
+
+    expect($this->driver->purgeUrl('//example.com/home'))->toBeTrue()
+        ->and($this->driver->lookup($request, []))->toBeNull();
+});
+
+it('purges the entry a browser request created when the URL is given unencoded', function (): void {
+    $request = createTestRequest('GET', '/a%20b');
+    $policy = new CachePolicy(ttl: 3600, tags: []);
+    $this->driver->store($request, new Response(body: 'spaced'), $policy);
+
+    expect($this->driver->lookup($request, []))->not->toBeNull()
+        ->and($this->driver->purgeUrl('http://example.com/a b'))->toBeTrue()
+        ->and($this->driver->lookup($request, []))->toBeNull();
+});
+
+it('returns false for an absolute URL whose host cannot be parsed', function (): void {
+    expect($this->driver->purgeUrl('http://exa mple.com/x'))->toBeFalse();
+});
+
 it('deletes all page cache files when clear is called', function (): void {
     $request1 = createTestRequest('GET', '/page1');
     $request2 = createTestRequest('GET', '/page2');

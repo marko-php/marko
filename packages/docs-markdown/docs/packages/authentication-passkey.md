@@ -48,7 +48,7 @@ PASSKEY_ALLOWED_ORIGINS=https://example.com,https://app.example.com
 | `timeout_seconds` | How long the browser waits for the user and a challenge stays valid. |
 | `throttle` | A client (keyed by IP, or by marko/ratelimiter's `RateLimitKeyResolverInterface`) may make `max_attempts` sign-in or confirmation attempts within `decay_seconds`; a successful one resets the count. |
 
-Nothing has a fallback in code: a missing relying party id or name, an empty origin list, an origin that is not `https` outside localhost, or an origin on another domain throws a `PasskeyConfigurationException` that names the key and how to fix it. For local development use `PASSKEY_RP_ID=localhost` and `PASSKEY_ALLOWED_ORIGINS=http://localhost:8000`.
+Nothing has a fallback in code: a missing relying party id or name, an empty origin list, an origin that is not `https` outside localhost, an origin whose host holds characters not valid in a host (a backslash, space, `|` or non-ASCII letter), or an origin on another domain throws a `PasskeyConfigurationException` that names the key and how to fix it. For local development use `PASSKEY_RP_ID=localhost` and `PASSKEY_ALLOWED_ORIGINS=http://localhost:8000`.
 
 ## Usage
 
