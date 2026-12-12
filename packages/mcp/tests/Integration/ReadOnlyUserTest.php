@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionFactoryInterface;
@@ -89,12 +90,12 @@ function readOnlyUserSetup(
         $config = PgSqlIntegrationDatabase::config();
         $skipReason = PgSqlIntegrationDatabase::SKIP_REASON;
         $admin = $config === null ? null : new PgSqlConnection($config);
-        $driverFactory = new PgSqlConnectionFactory();
+        $driverFactory = new PgSqlConnectionFactory(new Container());
     } else {
         $config = MySqlIntegrationDatabase::config();
         $skipReason = MySqlIntegrationDatabase::SKIP_REASON;
         $admin = $config === null ? null : new MySqlConnection($config);
-        $driverFactory = new MySqlConnectionFactory();
+        $driverFactory = new MySqlConnectionFactory(new Container());
     }
 
     if (

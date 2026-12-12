@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
@@ -27,7 +28,7 @@ function mysqlAggregateQuery(
     MySqlConnection $connection,
     string $table,
 ): QueryBuilderInterface {
-    return (new MySqlQueryBuilderFactory($connection))->create()->table($table);
+    return (new MySqlQueryBuilderFactory($connection, new Container()))->create()->table($table);
 }
 
 pest()->group('integration-services');

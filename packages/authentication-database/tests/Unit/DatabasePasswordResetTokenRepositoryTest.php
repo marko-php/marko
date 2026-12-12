@@ -10,6 +10,7 @@ use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
 use Marko\Authentication\Database\Tests\Fixtures\SqlitePasswordResetTokenConnection;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Container\Container;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -21,7 +22,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 beforeEach(function (): void {
     $this->connection = new SqlitePasswordResetTokenConnection();
-    $this->queryBuilderFactory = new PgSqlQueryBuilderFactory($this->connection);
+    $this->queryBuilderFactory = new PgSqlQueryBuilderFactory($this->connection, new Container());
     $this->repository = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory);
 });
 
@@ -174,8 +175,14 @@ it('reads the token on the primary connection when the connection supports prima
         new SqlitePasswordResetTokenConnection(),
         new SqlitePasswordResetTokenConnection(),
     );
-    $repository = PasswordResetTokenTable::repository($connection, new PgSqlQueryBuilderFactory($connection));
-    PasswordResetTokenTable::repository($connection->replica, new PgSqlQueryBuilderFactory($connection->replica))
+    $repository = PasswordResetTokenTable::repository(
+        $connection,
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+    );
+    PasswordResetTokenTable::repository(
+        $connection->replica,
+        new PgSqlQueryBuilderFactory($connection->replica, new Container()),
+    )
         ->store(7, 'stale-hash', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
 
     expect($repository->find(7))->toBeNull();

@@ -6,6 +6,7 @@ namespace Marko\Authentication\Database\Tests\Integration\Sqlite;
 
 use DateTimeImmutable;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
+use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Sqlite\Introspection\SqliteIntrospector;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
@@ -38,7 +39,7 @@ function sqliteTokenFixture(
         $test->database->connection,
         new SqliteGenerator(DatabaseTimezoneConfig::fromName('UTC')),
     );
-    $test->queryBuilderFactory = new SqliteQueryBuilderFactory($test->database->connection);
+    $test->queryBuilderFactory = new SqliteQueryBuilderFactory($test->database->connection, new Container());
     $test->repository = PasswordResetTokenTable::repository($test->database->connection, $test->queryBuilderFactory);
 }
 

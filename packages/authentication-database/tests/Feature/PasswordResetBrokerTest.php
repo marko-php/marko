@@ -74,7 +74,7 @@ beforeEach(function (): void {
         userPersisterResolver: new UserPersisterResolver($authConfig, $container),
         passwordResetTokenRepository: PasswordResetTokenTable::repository(
             $this->connection,
-            new PgSqlQueryBuilderFactory($this->connection),
+            new PgSqlQueryBuilderFactory($this->connection, new Container()),
         ),
         resetLinkNotifier: $this->notifier,
         passwordHasher: new BcryptPasswordHasher(cost: 4),
@@ -96,7 +96,10 @@ function brokerBehindStaleReplica(
         new SqlitePasswordResetTokenConnection(),
         new SqlitePasswordResetTokenConnection(),
     );
-    PasswordResetTokenTable::repository($connection->replica, new PgSqlQueryBuilderFactory($connection->replica))
+    PasswordResetTokenTable::repository(
+        $connection->replica,
+        new PgSqlQueryBuilderFactory($connection->replica, new Container()),
+    )
         ->store(7, hash('sha256', $token), $clock->now());
     $container = new Container();
     $container->instance(UserProviderInterface::class, new FakeUserProvider([7 => new ResettableUser(id: 7)]));
@@ -121,7 +124,7 @@ function brokerBehindStaleReplica(
         userPersisterResolver: new UserPersisterResolver($authConfig, $container),
         passwordResetTokenRepository: PasswordResetTokenTable::repository(
             $connection,
-            new PgSqlQueryBuilderFactory($connection),
+            new PgSqlQueryBuilderFactory($connection, new Container()),
         ),
         resetLinkNotifier: new class () implements ResetLinkNotifierInterface
         {

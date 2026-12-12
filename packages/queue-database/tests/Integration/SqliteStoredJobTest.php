@@ -58,7 +58,7 @@ function storedSqliteJobQueue(
             storedSqliteJobEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new SqliteQueryBuilderFactory($connection),
+        queryBuilderFactory: new SqliteQueryBuilderFactory($connection, new Container()),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create(3, $clock),

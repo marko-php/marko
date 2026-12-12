@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Sqlite\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Attributes\BelongsToMany;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\HasMany;
@@ -122,7 +123,7 @@ function withOrGroupPosts(
                 $connection,
                 $metadataFactory,
                 new EntityHydrator($metadataFactory),
-                new SqliteQueryBuilderFactory($connection),
+                new SqliteQueryBuilderFactory($connection, new Container()),
             ));
         },
     );
