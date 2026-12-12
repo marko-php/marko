@@ -193,12 +193,17 @@ class EntityMetadataFactory
                 $primaryKey = $propertyName;
             }
 
+            if (is_array($columnAttr->default)) {
+                throw EntityException::arrayColumnDefault($entityClass, $propertyName);
+            }
+
+            // An array initial value is PHP's starting value for new entities, never a SQL default
             $columns[] = new ColumnMetadata(
                 name: $columnName,
                 type: $dbType,
                 length: $columnAttr->length,
                 nullable: $nullable,
-                default: $columnAttr->default ?? $default,
+                default: $columnAttr->default ?? (is_array($default) ? null : $default),
                 unique: $columnAttr->unique,
                 primaryKey: $columnAttr->primaryKey,
                 autoIncrement: $columnAttr->autoIncrement,

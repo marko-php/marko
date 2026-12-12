@@ -14,6 +14,7 @@ use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\ForeignKeyMetadata;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\MissingPrimaryKeyException;
+use Marko\Database\Schema\Expression;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\BasicExtenderEntity;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\ChainedExtenderEntity;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\ExtenderParentEntity;
@@ -904,4 +905,76 @@ describe('foreign keys', function (): void {
 
         expect($linked->foreignKeys)->toBe([$foreignKey]);
     });
+});
+
+it('gives a JSON column with an array initial value no database default', function (): void {
+    $entity = new #[Table('documents')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public int $id;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'json')]
+        public array $metadata = [];
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column]
+        public array $tags = ['a'];
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'json')]
+        public ?array $options = [];
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'json', default: new Expression('JSON_ARRAY()'))]
+        public array $labels = [];
+    };
+
+    $metadata = $this->factory->parse($entity::class);
+
+    expect($metadata->columns[1]->default)->toBeNull()
+        ->and($metadata->columns[2]->default)->toBeNull()
+        ->and($metadata->columns[3]->default)->toBeNull()
+        ->and($metadata->columns[4]->default)->toEqual(new Expression('JSON_ARRAY()'))
+        ->and($metadata->properties['metadata']->default)->toBe([])
+        ->and($metadata->properties['tags']->default)->toBe(['a'])
+        ->and($metadata->properties['options']->default)->toBe([]);
+});
+
+it('throws for an array passed as the column default', function (): void {
+    $emptyDefault = new #[Table('documents')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public int $id;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'json', default: [])]
+        public array $metadata = [];
+    };
+    $filledDefault = new #[Table('documents')] class () extends Entity
+    {
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(primaryKey: true, autoIncrement: true)]
+        public int $id;
+
+        /** @noinspection PhpUnused - Entity property for structural definition */
+        #[Column(type: 'json', default: ['a'])]
+        public array $metadata = [];
+    };
+
+    foreach ([$emptyDefault, $filledDefault] as $entity) {
+        $thrown = null;
+
+        try {
+            $this->factory->parse($entity::class);
+        } catch (EntityException $exception) {
+            $thrown = $exception;
+        }
+
+        expect($thrown)->toBeInstanceOf(EntityException::class)
+            ->and($thrown->getMessage())->toContain('metadata')
+            ->and($thrown->getSuggestion())->toContain('new Expression(');
+    }
 });

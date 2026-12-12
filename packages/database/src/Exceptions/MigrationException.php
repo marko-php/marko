@@ -306,6 +306,21 @@ class MigrationException extends MarkoException
         ));
     }
 
+    public static function unsupportedDefaultType(
+        string $table,
+        string $column,
+        mixed $default,
+    ): self {
+        $type = get_debug_type($default);
+
+        return new self(
+            message: "Column '$table.$column' has a default of type $type, which cannot be written as SQL",
+            context: "While generating the default for column '$table.$column'",
+            suggestion: 'Use a string, number or boolean, or an Expression for a database expression, in '
+                . "#[Column(default: ...)]. The attribute wins over the property's initial value.",
+        );
+    }
+
     public static function unsupportedDefaultExpression(
         string $table,
         string $column,

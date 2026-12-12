@@ -44,6 +44,8 @@ const UNSUPPORTED_FEATURE_ALLOWLIST = [
     'Marko\Database\Exceptions\LockException::unsupportedOperation',
     // Usage validation: extension chaining is a framework-wide limit.
     'Marko\Database\Exceptions\EntityException::chainedExtensionNotSupported',
+    // Input validation: a column default of a type that cannot be written as SQL on any driver.
+    'Marko\Database\Exceptions\MigrationException::unsupportedDefaultType',
     // Input validation: the offload header value is malformed.
     'Marko\Routing\Exceptions\FileResponseException::invalidOffloadHeader',
 ];
