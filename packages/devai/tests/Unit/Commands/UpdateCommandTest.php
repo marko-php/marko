@@ -53,13 +53,13 @@ class UpdateCommandTestNullWalker extends ModuleWalker
     }
 }
 
-class UpdateCommandTestNullRunner implements CommandRunnerInterface
+readonly class UpdateCommandTestNullRunner implements CommandRunnerInterface
 {
     /**
      * @param list<string> $onPath binaries that report as installed
      */
     public function __construct(
-        private readonly array $onPath = [],
+        private array $onPath = [],
     ) {}
 
     public function run(
@@ -355,4 +355,89 @@ it('errors with helpful suggestion when no prior install config exists', functio
     $result = $command->execute($input, $output);
 
     expect($result)->toBe(1);
+});
+
+function makeRealUpdateTestOrchestrator(
+    string $root,
+    ?string $modulePath = null,
+): InstallationOrchestrator {
+    $walker = devaiWalker(
+        $modulePath === null
+            ? []
+            : [new ModuleInfo(name: 'acme/web', path: $modulePath, namespace: '')],
+    );
+    $runner = devaiRunner();
+    $devaiRoot = $root . '/no-devai-root';
+
+    return new InstallationOrchestrator(
+        registry: new AgentRegistry($runner),
+        agentsRenderer: new AgentsMdRenderer(),
+        guidelinesAggregator: new GuidelinesAggregator($walker, $devaiRoot),
+        skillsDistributor: new SkillsDistributor($walker, $devaiRoot),
+        runner: $runner,
+    );
+}
+
+function runRealUpdateTestCommand(
+    string $root,
+    ?string $modulePath = null,
+): void {
+    $command = new UpdateCommand(
+        makeRealUpdateTestOrchestrator($root, $modulePath),
+        new GuidelinesAggregator(devaiWalker(), $root . '/no-devai-root'),
+        new GlobalLspInstallConsent(new FakeConfirmationPrompter(interactive: false), devaiRunner()),
+    );
+    ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput();
+    $command->execute($input, $output);
+}
+
+function writeUpdateTestSkill(
+    string $modulePath,
+    string $name,
+): void {
+    mkdir($modulePath . '/resources/ai/skills/' . $name, 0755, true);
+    file_put_contents(
+        $modulePath . '/resources/ai/skills/' . $name . '/SKILL.md',
+        "---\nname: $name\ndescription: Test\n---\n\n# $name\n",
+    );
+}
+
+it('removes a skill that a package added after the first install and later dropped', function (): void {
+    $modulePath = $this->tempRoot . '/packages/web';
+    makeRealUpdateTestOrchestrator($this->tempRoot)->install(
+        new InstallationContext(selectedAgents: ['codex']),
+        $this->tempRoot,
+    );
+
+    writeUpdateTestSkill($modulePath, 'web-skill');
+    runRealUpdateTestCommand($this->tempRoot, $modulePath);
+    expect(is_file($this->tempRoot . '/.agents/skills/web-skill/SKILL.md'))->toBeTrue();
+
+    unlink($modulePath . '/resources/ai/skills/web-skill/SKILL.md');
+    rmdir($modulePath . '/resources/ai/skills/web-skill');
+    runRealUpdateTestCommand($this->tempRoot, $modulePath);
+
+    expect(file_exists($this->tempRoot . '/.agents/skills/web-skill'))->toBeFalse();
+});
+
+it('keeps the agents, guidelines and original install date in the marker on update', function (): void {
+    mkdir($this->tempRoot . '/.marko', 0755, true);
+    file_put_contents(
+        $this->tempRoot . '/.marko/devai.json',
+        json_encode([
+            'agents' => ['codex'],
+            'shippedSkills' => [],
+            'installedAt' => '2026-01-01T00:00:00+00:00',
+            'guidelines' => ['marko/old'],
+        ]),
+    );
+
+    runRealUpdateTestCommand($this->tempRoot);
+
+    $marker = json_decode((string) file_get_contents($this->tempRoot . '/.marko/devai.json'), true);
+    expect($marker['agents'])->toBe(['codex'])
+        ->and($marker['installedAt'])->toBe('2026-01-01T00:00:00+00:00')
+        ->and($marker['guidelines'])->toBeEmpty()
+        ->and($marker)->toHaveKey('updatedAt')
+        ->and($marker)->toHaveKey('shippedSkills');
 });

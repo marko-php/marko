@@ -77,6 +77,14 @@ class UpdateCommand implements CommandInterface
 
         $result = $this->orchestrator->install($context, $projectRoot);
 
+        $written = json_decode((string) file_get_contents($marker), true);
+        if (
+            is_array($written)
+            && array_key_exists('shippedSkills', $written)
+        ) {
+            $config['shippedSkills'] = $written['shippedSkills'];
+        }
+
         $config['guidelines'] = $currentGuidelines;
         $config['updatedAt'] = date(DateTimeInterface::ATOM);
         file_put_contents($marker, json_encode($config, JSON_PRETTY_PRINT));

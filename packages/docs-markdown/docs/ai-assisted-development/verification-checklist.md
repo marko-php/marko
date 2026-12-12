@@ -36,10 +36,12 @@ Choose one agent and verify its guidelines file:
 **Cursor:**
 - [ ] `.cursor/rules/marko.mdc` exists and contains `alwaysApply: true`
 - [ ] `.cursor/mcp.json` exists and uses the `mcpServers` key
+- [ ] `.agents/skills/` contains skill files
 
 **Copilot:**
 - [ ] `.github/copilot-instructions.md` exists
 - [ ] `.vscode/mcp.json` exists and uses the `servers` key
+- [ ] `.github/skills/` contains skill files
 
 **Gemini CLI:**
 - [ ] `GEMINI.md` exists in the project root
@@ -94,11 +96,13 @@ Perform one real agentic task to confirm the full integration:
 
 ## 8. Skills (if applicable)
 
-devai copies skill files to `.agents/skills/` (Codex), `.gemini/skills/` (Gemini CLI)
-and `junie/skills/` (Junie). Claude Code gets them from the `marko-skills@marko` plugin,
-and Cursor and Copilot get none:
+devai copies skill files to `.claude/skills/` (Claude Code), `.agents/skills/` (Codex and
+Cursor), `.github/skills/` (Copilot), `.gemini/skills/` (Gemini CLI) and `junie/skills/`
+(Junie). Claude Code gets Marko's own skills from the `marko-skills@marko` plugin, so
+`.claude/skills/` only holds skills from your modules:
 
 - [ ] At least one `SKILL.md` file exists in the chosen agent's skills directory, or `claude plugin list` shows `marko-skills@marko`
+- [ ] A skill you shipped in a module's `resources/ai/skills/` appears in each selected agent's skills directory
 - [ ] Asking the agent to perform a skill-specific task triggers the correct skill workflow
 
 ## All checks pass?

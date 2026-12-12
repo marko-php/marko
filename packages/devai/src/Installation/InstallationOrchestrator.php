@@ -17,16 +17,26 @@ use Marko\DevAi\Writing\GuidelinesWriter;
 
 class InstallationOrchestrator
 {
+    /**
+     * The folders old versions of devai wrote skills to, per agent. An old
+     * marker holds one flat list of names for all agents.
+     */
+    private const array OLD_SKILL_FOLDERS = [
+        'codex' => '.agents/skills',
+        'gemini-cli' => '.gemini/skills',
+        'junie' => 'junie/skills',
+    ];
+
     /** @var list<string> */
     public array $log = [];
 
     public function __construct(
-        private AgentRegistry $registry,
-        private AgentsMdRenderer $agentsRenderer,
-        private GuidelinesAggregator $guidelinesAggregator,
-        private SkillsDistributor $skillsDistributor,
-        private CommandRunnerInterface $runner,
-        private DocsDriverResolver $docsDriverResolver = new DocsDriverResolver(),
+        private readonly AgentRegistry $registry,
+        private readonly AgentsMdRenderer $agentsRenderer,
+        private readonly GuidelinesAggregator $guidelinesAggregator,
+        private readonly SkillsDistributor $skillsDistributor,
+        private readonly CommandRunnerInterface $runner,
+        private readonly DocsDriverResolver $docsDriverResolver = new DocsDriverResolver(),
     ) {}
 
     /**
@@ -65,14 +75,16 @@ class InstallationOrchestrator
         foreach ($this->skillsDistributor->warnings() as $warning) {
             $this->log[] = '[skills] WARNING: ' . $warning;
         }
-        $previouslyShipped = $this->readPreviouslyShipped($marker);
-        $currentlyShipped = $this->extractSkillNames($skills);
+        $previous = $this->readPreviouslyShipped($marker, $this->extractSkillNames($skills));
 
         $agents = $this->registry->all($projectRoot);
         $markoBin = $this->resolveMarkoBin($projectRoot);
         $mcp = new McpRegistration(serverName: 'marko-mcp', command: $markoBin, args: ['mcp:serve']);
 
-        $installCtx = $ctx->withInstallData($agentsMd, $skills, $previouslyShipped, $mcp);
+        $installCtx = $ctx->withInstallData($agentsMd, $skills, $previous['handed'], $mcp);
+
+        // Drop what a failed earlier run left behind.
+        SkillsDistributor::takeShipped();
 
         foreach ($ctx->selectedAgents as $agentName) {
             if (!isset($agents[$agentName])) {
@@ -99,13 +111,18 @@ class InstallationOrchestrator
             $this->log[] = '[skills] WARNING: ' . $notice;
         }
 
+        $shippedSkills = $previous['recorded'];
+        foreach (SkillsDistributor::takeShipped() as $folder => $names) {
+            $shippedSkills[$this->relativeToProject($folder, $projectRoot)] = $names;
+        }
+
         $markerDir = $projectRoot . '/.marko';
         if (!is_dir($markerDir)) {
             mkdir($markerDir, 0755, true);
         }
         file_put_contents($marker, json_encode([
             'agents' => $ctx->selectedAgents,
-            'shippedSkills' => $currentlyShipped,
+            'shippedSkills' => $shippedSkills,
             'installedAt' => date(DateTimeInterface::ATOM),
         ], JSON_PRETTY_PRINT));
 
@@ -193,32 +210,89 @@ class InstallationOrchestrator
     }
 
     /**
-     * Read the previously-shipped skill names from the install marker.
-     * Returns empty list on first install or if the marker is malformed.
+     * Read the skill names devai recorded per skills folder from the install marker.
+     * Returns empty maps on first install or if the marker is malformed.
      *
-     * @return list<string>
+     * `recorded` is what the marker says per folder and is kept for folders that
+     * are not synced in this run; `handed` is what the agents receive.
+     *
+     * @param list<string> $collected skill names collected in this run
+     * @return array{recorded: array<string, list<string>>, handed: array<string, list<string>>} project-relative folder => names
      */
     private function readPreviouslyShipped(
         string $markerPath,
+        array $collected,
     ): array {
+        $none = ['recorded' => [], 'handed' => []];
         if (!is_file($markerPath)) {
-            return [];
+            return $none;
         }
         $decoded = json_decode((string) file_get_contents($markerPath), true);
-        if (
-            !is_array($decoded)
-            || !isset($decoded['shippedSkills'])
-            || !is_array($decoded['shippedSkills'])
-        ) {
-            return [];
+        if (!is_array($decoded)) {
+            return $none;
         }
 
-        // The marker may be committed to (and so planted in) a repository, and
-        // these names are later joined onto paths that get recursively deleted.
-        // Only single, safe path segments survive; anything else is dropped
-        // loudly rather than trusted.
-        $names = [];
-        foreach ($decoded['shippedSkills'] as $name) {
+        $shipped = $decoded['shippedSkills'] ?? [];
+        if (!is_array($shipped)) {
+            $shipped = [];
+        }
+        if (!array_is_list($shipped)) {
+            $previous = $none;
+            foreach ($shipped as $folder => $folderNames) {
+                if (
+                    !is_string($folder)
+                    || !is_array($folderNames)
+                    || !array_is_list($folderNames)
+                ) {
+                    continue;
+                }
+                $names = $this->readSkillNames($folderNames, $collected);
+                $previous['recorded'][(string) $folder] = $names['recorded'];
+                $previous['handed'][(string) $folder] = $names['handed'];
+            }
+
+            return $previous;
+        }
+
+        // An old marker: one flat list for all agents. It is read once and
+        // handed only to the folders that old versions wrote for the agents in
+        // the marker. A stale devai copy in those folders is refreshed, so the
+        // names collected in this run count as shipped there too.
+        $names = $this->readSkillNames($shipped, $collected);
+        $previous = $none;
+        $markerAgents = $decoded['agents'] ?? [];
+        foreach (is_array($markerAgents) ? $markerAgents : [] as $agent) {
+            if (
+                is_string($agent)
+                && isset(self::OLD_SKILL_FOLDERS[$agent])
+            ) {
+                $folder = self::OLD_SKILL_FOLDERS[$agent];
+                $previous['recorded'][$folder] = $names['recorded'];
+                $previous['handed'][$folder] = array_values(array_unique([...$names['recorded'], ...$collected]));
+            }
+        }
+
+        return $previous;
+    }
+
+    /**
+     * The marker may be committed to (and so planted in) a repository, and the
+     * names are later joined onto paths that get recursively deleted. Only
+     * single, safe path segments are recorded; anything else is dropped loudly
+     * rather than trusted. A refused name that this run collects is still handed
+     * to the agent, because a collected name is written, never deleted.
+     *
+     * @param array<mixed> $names
+     * @param list<string> $collected
+     * @return array{recorded: list<string>, handed: list<string>}
+     */
+    private function readSkillNames(
+        array $names,
+        array $collected,
+    ): array {
+        $recorded = [];
+        $handed = [];
+        foreach ($names as $name) {
             if (!is_string($name)) {
                 continue;
             }
@@ -229,12 +303,16 @@ class InstallationOrchestrator
                         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
                     )
                     . ' in .marko/devai.json — it will not be cleaned up. The marker may have been tampered with.';
+                if (in_array($name, $collected, true)) {
+                    $handed[] = $name;
+                }
                 continue;
             }
-            $names[] = $name;
+            $recorded[] = $name;
+            $handed[] = $name;
         }
 
-        return $names;
+        return ['recorded' => $recorded, 'handed' => $handed];
     }
 
     /**
@@ -252,11 +330,23 @@ class InstallationOrchestrator
         $names = [];
         foreach ($bundles as $bundle) {
             foreach (array_keys($bundle->skills) as $relativePath) {
-                $names[explode('/', $relativePath, 2)[0]] = true;
+                $names[explode('/', (string) $relativePath, 2)[0]] = true;
             }
         }
 
-        return array_keys($names);
+        // A name such as "2024" becomes an int array key.
+        return array_map(strval(...), array_keys($names));
+    }
+
+    private function relativeToProject(
+        string $folder,
+        string $projectRoot,
+    ): string {
+        $prefix = $projectRoot . '/';
+
+        return str_starts_with($folder, $prefix)
+            ? substr($folder, strlen($prefix))
+            : $folder;
     }
 
     /**

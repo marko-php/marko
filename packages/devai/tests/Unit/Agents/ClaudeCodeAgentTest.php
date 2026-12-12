@@ -8,6 +8,7 @@ use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Installation\EnsureResult;
 use Marko\DevAi\Installation\IntelephenseEnsurerInterface;
 use Marko\DevAi\Process\CommandRunnerInterface;
+use Marko\DevAi\ValueObject\SkillBundle;
 
 // ---------------------------------------------------------------------------
 // Basic identity
@@ -524,11 +525,11 @@ function claudePluginRunner(
          * @param array<string, bool> $listed
          */
         public function __construct(
-            private string $projectRoot,
-            private array $listed,
-            private bool $claudeOnPath,
-            private int $listExitCode,
-            private int $marketplaceAddExitCode,
+            private readonly string $projectRoot,
+            private readonly array $listed,
+            private readonly bool $claudeOnPath,
+            private readonly int $listExitCode,
+            private readonly int $marketplaceAddExitCode,
         ) {}
 
         public function run(
@@ -758,13 +759,13 @@ describe('plugin installation', function (): void {
         $agent->install(devaiContext(), $this->root);
 
         $notices = $agent->takeNotices();
-        expect($runner->pluginCalls('install'))->toBe([])
-            ->and($runner->pluginCalls('list'))->toBe([])
+        expect($runner->pluginCalls('install'))->toBeEmpty()
+            ->and($runner->pluginCalls('list'))->toBeEmpty()
             ->and($notices)->toHaveCount(1)
             ->and($notices[0])->toContain('claude CLI not found on PATH')
             ->and($notices[0])->toContain('claude plugin marketplace add marko-php/marko@')
             ->and($notices[0])->toContain('claude plugin install marko-mcp@marko --scope project')
-            ->and($agent->takeNotices())->toBe([]);
+            ->and($agent->takeNotices())->toBeEmpty();
     });
 
     it('leaves the monorepo local marketplace to the folder-trust prompt', function (): void {
@@ -774,8 +775,65 @@ describe('plugin installation', function (): void {
 
         $agent->install(devaiContext(), $this->root);
 
-        expect($runner->pluginCalls('install'))->toBe([])
-            ->and($runner->pluginCalls('list'))->toBe([])
-            ->and($agent->takeNotices())->toBe([]);
+        expect($runner->pluginCalls('install'))->toBeEmpty()
+            ->and($runner->pluginCalls('list'))->toBeEmpty()
+            ->and($agent->takeNotices())->toBeEmpty();
+    });
+});
+
+// ---------------------------------------------------------------------------
+// install() — skills
+// ---------------------------------------------------------------------------
+
+describe('skills', function (): void {
+    beforeEach(function (): void {
+        $this->root = devaiTempDir();
+    });
+
+    afterEach(function (): void {
+        devaiRemoveDir($this->root);
+    });
+
+    it('copies a module\'s skill to .claude/skills for Claude Code', function (): void {
+        $bundle = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+
+        (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(skills: [$bundle]), $this->root);
+
+        expect(file_get_contents($this->root . '/.claude/skills/web-skill/SKILL.md'))->toBe('# Web');
+    });
+
+    it('does not copy the marko-skills plugin\'s own skills for Claude Code', function (): void {
+        $plugin = new SkillBundle('marko/claude-plugins:create-module', ['create-module/SKILL.md' => '# Plugin']);
+        $web = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+
+        (new ClaudeCodeAgent(devaiRunner()))->install(devaiContext(skills: [$plugin, $web]), $this->root);
+
+        expect(is_dir($this->root . '/.claude/skills/create-module'))->toBeFalse()
+            ->and(is_file($this->root . '/.claude/skills/web-skill/SKILL.md'))->toBeTrue();
+    });
+
+    it('keeps a user\'s own .claude/skills/create-module folder', function (): void {
+        mkdir($this->root . '/.claude/skills/create-module', 0755, true);
+        file_put_contents($this->root . '/.claude/skills/create-module/SKILL.md', '# Mine');
+        $plugin = new SkillBundle('marko/claude-plugins:create-module', ['create-module/SKILL.md' => '# Plugin']);
+
+        (new ClaudeCodeAgent(devaiRunner()))->install(
+            devaiContext(skills: [$plugin], previouslyShipped: ['.claude/skills' => ['create-module']]),
+            $this->root,
+        );
+
+        expect(file_get_contents($this->root . '/.claude/skills/create-module/SKILL.md'))->toBe('# Mine');
+    });
+
+    it('removes a Claude Code skill that its package no longer ships', function (): void {
+        mkdir($this->root . '/.claude/skills/old-skill', 0755, true);
+        file_put_contents($this->root . '/.claude/skills/old-skill/SKILL.md', '# Old');
+
+        (new ClaudeCodeAgent(devaiRunner()))->install(
+            devaiContext(previouslyShipped: ['.claude/skills' => ['old-skill']]),
+            $this->root,
+        );
+
+        expect(is_dir($this->root . '/.claude/skills/old-skill'))->toBeFalse();
     });
 });

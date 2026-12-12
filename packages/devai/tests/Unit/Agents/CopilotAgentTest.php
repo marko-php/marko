@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\DevAi\Agents\CopilotAgent;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\ValueObject\McpRegistration;
+use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
 
 beforeEach(function (): void {
@@ -119,4 +120,54 @@ it('merges into existing .vscode/mcp.json without removing other entries', funct
     $config = json_decode((string) file_get_contents($vscodeDir . '/mcp.json'), true);
     expect($config['servers'])->toHaveKey('other-mcp')
         ->and($config['servers'])->toHaveKey('marko-mcp');
+});
+
+it('leaves out env when there are no variables', function (): void {
+    (new CopilotAgent($this->tempRoot))->install(devaiContext(), $this->tempRoot);
+
+    $raw = (string) file_get_contents($this->tempRoot . '/.vscode/mcp.json');
+
+    expect($raw)->not->toContain('"env"');
+});
+
+it('still writes env as an object when variables are given', function (): void {
+    $reg = new McpRegistration('marko-mcp', 'php', ['artisan', 'mcp:serve'], ['APP_ENV' => 'test']);
+    (new CopilotAgent($this->tempRoot))->install(devaiContext(mcp: $reg), $this->tempRoot);
+
+    $raw = (string) file_get_contents($this->tempRoot . '/.vscode/mcp.json');
+    $decoded = json_decode($raw);
+
+    expect($raw)->toContain('"env"')
+        ->and($decoded->servers->{'marko-mcp'}->env)->toBeObject()
+        ->and($decoded->servers->{'marko-mcp'}->env->APP_ENV)->toBe('test');
+});
+
+it('keeps an empty env object of another server', function (): void {
+    $path = $this->tempRoot . '/.vscode/mcp.json';
+    mkdir($this->tempRoot . '/.vscode', 0755, true);
+    file_put_contents($path, '{"servers":{"other":{"type":"stdio","command":"other","args":[],"env":{}}}}');
+
+    (new CopilotAgent($this->tempRoot))->install(devaiContext(), $this->tempRoot);
+
+    $servers = json_decode((string) file_get_contents($path))->servers;
+
+    expect($servers->other->env)->toBeObject()
+        ->and($servers->{'marko-mcp'}->command)->toBe('/project/vendor/bin/marko');
+
+    foreach (['[]', '"nope"'] as $value) {
+        file_put_contents($path, '{"servers":' . $value . '}');
+
+        (new CopilotAgent($this->tempRoot))->install(devaiContext(), $this->tempRoot);
+
+        expect(json_decode((string) file_get_contents($path))->servers->{'marko-mcp'}->command)
+            ->toBe('/project/vendor/bin/marko');
+    }
+});
+
+it('copies skills to .github/skills for Copilot', function (): void {
+    $bundle = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+
+    (new CopilotAgent($this->tempRoot))->install(devaiContext(skills: [$bundle]), $this->tempRoot);
+
+    expect(file_get_contents($this->tempRoot . '/.github/skills/web-skill/SKILL.md'))->toBe('# Web');
 });
