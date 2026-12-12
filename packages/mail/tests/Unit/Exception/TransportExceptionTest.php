@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Mail\Exception\MailException;
 use Marko\Mail\Exception\TransportException;
+use Time\Duration;
 
 test('TransportException has connectionFailed factory method', function () {
     $exception = TransportException::connectionFailed('smtp.example.com', 587);
@@ -90,8 +91,8 @@ test('TransportException tooManyReplyLines names the host and the limit', functi
         ->getSuggestion()->toBeString();
 });
 
-test('TransportException readTimedOut names the host and the timeout', function () {
-    $exception = TransportException::readTimedOut('smtp.example.com', 5);
+it('names the timeout in seconds when a read times out', function () {
+    $exception = TransportException::readTimedOut('smtp.example.com', Duration::fromSeconds(5));
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)

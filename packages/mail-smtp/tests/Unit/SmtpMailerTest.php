@@ -13,6 +13,7 @@ use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use ReflectionProperty;
+use Time\Duration;
 
 it('throws a loud TransportException when the server rejects a RCPT TO recipient', function (): void {
     $socket = new SmtpMockSocket([
@@ -993,7 +994,7 @@ class SmtpMockSocket implements SocketInterface
         string $host,
         int $port,
         ?string $encryption = null,
-        int $timeout = 30,
+        ?Duration $timeout = null,
     ): void {
         $this->connected = true;
     }

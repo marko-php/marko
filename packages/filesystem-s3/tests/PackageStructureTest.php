@@ -42,6 +42,7 @@ it('requires aws/aws-sdk-php ^3.371.4', function () {
     $composer = json_decode(file_get_contents($composerPath), true);
 
     expect($composer['require'])->toHaveKey('marko/filesystem')
+        ->and($composer['require'])->toHaveKey('marko/core')
         ->and($composer['require'])->toHaveKey('aws/aws-sdk-php')
         ->and($composer['require']['aws/aws-sdk-php'])->toBe('^3.371.4');
 });

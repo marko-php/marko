@@ -28,6 +28,14 @@ test('module binds ssr transport and registers inertia singletons', function () 
         ->and($module['singletons'])->toContain(SsrClient::class);
 });
 
+test('it resolves the SSR transport from the container with its default timeouts', function () {
+    $module = require dirname(__DIR__) . '/module.php';
+    $container = new Container();
+    $container->bind(SsrTransportInterface::class, $module['bindings'][SsrTransportInterface::class]);
+
+    expect($container->get(SsrTransportInterface::class))->toEqual(new CurlSsrTransport());
+});
+
 test('it declares only the formState argument for Inertia', function () {
     $module = require dirname(__DIR__) . '/module.php';
 

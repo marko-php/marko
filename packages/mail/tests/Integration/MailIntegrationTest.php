@@ -13,6 +13,7 @@ use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpMailerFactory;
 use Marko\Mail\Smtp\SocketInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /**
  * Create a stub socket for integration testing.
@@ -27,7 +28,7 @@ function createIntegrationSocket(): SocketInterface
             string $host,
             int $port,
             ?string $encryption = null,
-            int $timeout = 30,
+            ?Duration $timeout = null,
         ): void {
             $this->connected = true;
         }
@@ -107,7 +108,7 @@ test('SmtpConfig extracts SMTP settings from MailConfig', function (): void {
         ->and($smtpConfig->encryption())->toBe('ssl')
         ->and($smtpConfig->username())->toBe('smtp-user')
         ->and($smtpConfig->password())->toBe('smtp-pass')
-        ->and($smtpConfig->timeout())->toBe(45)
+        ->and($smtpConfig->timeout())->toEqual(Duration::fromSeconds(45))
         ->and($smtpConfig->authMode())->toBe('plain');
 });
 

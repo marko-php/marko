@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Mail\Exception\TransportException;
+use Time\Duration;
+
 interface SocketInterface
 {
+    /**
+     * A null $timeout means 30 seconds.
+     *
+     * @throws InvalidDurationException|TransportException
+     */
     public function connect(
         string $host,
         int $port,
         ?string $encryption = null,
-        int $timeout = 30,
+        ?Duration $timeout = null,
     ): void;
 
     public function read(): string;

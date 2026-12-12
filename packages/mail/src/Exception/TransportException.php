@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Exception;
 
+use Marko\Core\Time\Durations;
+use Time\Duration;
+
 class TransportException extends MailException
 {
     public static function connectionFailed(
@@ -31,11 +34,13 @@ class TransportException extends MailException
 
     public static function readTimedOut(
         string $host,
-        int $timeout,
+        Duration $timeout,
     ): self {
+        $described = Durations::describe($timeout);
+
         return new self(
             message: 'Timed out waiting for the mail server to reply.',
-            context: "No complete reply from $host within $timeout seconds",
+            context: "No complete reply from $host within $described",
             suggestion: 'Check that the server is reachable, or raise mail.smtp.timeout if it is slow to answer.',
         );
     }

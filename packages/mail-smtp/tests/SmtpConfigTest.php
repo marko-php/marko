@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Exception\MailException;
 use Marko\Mail\Smtp\SmtpConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 it('extracts host from mail config', function (): void {
     $configRepo = new FakeConfigRepository([
@@ -60,7 +62,7 @@ it('extracts username and password', function (): void {
         ->and($smtpConfig->password())->toBe('secret123');
 });
 
-it('extracts timeout setting', function (): void {
+it('returns the configured smtp timeout seconds as a Duration', function (): void {
     $configRepo = new FakeConfigRepository([
         'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => 'tls', 'timeout' => 60, 'auth_mode' => 'login'],
     ]);
@@ -68,7 +70,20 @@ it('extracts timeout setting', function (): void {
     $mailConfig = new MailConfig($configRepo);
     $smtpConfig = new SmtpConfig($mailConfig);
 
-    expect($smtpConfig->timeout())->toBe(60);
+    expect($smtpConfig->timeout())
+        ->toBeInstanceOf(Duration::class)
+        ->and($smtpConfig->timeout()->seconds)->toBe(60);
+});
+
+it('throws InvalidDurationException naming the config key when the smtp timeout is negative', function (): void {
+    $configRepo = new FakeConfigRepository([
+        'mail.smtp' => ['host' => 'localhost', 'port' => 587, 'encryption' => 'tls', 'timeout' => -5, 'auth_mode' => 'login'],
+    ]);
+
+    $smtpConfig = new SmtpConfig(new MailConfig($configRepo));
+
+    expect(fn () => $smtpConfig->timeout())
+        ->toThrow(InvalidDurationException::class, 'mail.smtp.timeout');
 });
 
 it('extracts auth_mode setting', function (): void {

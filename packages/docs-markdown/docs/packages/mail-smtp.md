@@ -48,7 +48,7 @@ return [
 | `username` | `null` | SMTP authentication username |
 | `password` | `null` | SMTP authentication password |
 | `auth_mode` | `login` | Authentication mode --- `login` or `plain` (any case). An unknown mode throws a `MailException` |
-| `timeout` | `30` | Timeout in seconds for connecting and for each read. A stalled server, an over-long reply line or an endless multi-line reply throws a `TransportException` and closes the socket |
+| `timeout` | `30` | Timeout in whole seconds for connecting and for each read; a negative value throws `Marko\Core\Exceptions\InvalidDurationException`. A stalled server, an over-long reply line or an endless multi-line reply throws a `TransportException` and closes the socket |
 
 ### Choosing `tls` or `ssl`
 
@@ -151,7 +151,7 @@ Low-level SMTP protocol transport --- manages the socket connection, TLS negotia
 
 | Method | Description |
 |---|---|
-| `connect(string $host, int $port, ?string $encryption = null, int $timeout = 30): void` | Open a socket connection to the SMTP server; `$timeout` (seconds) applies to the connection and to every read |
+| `connect(string $host, int $port, ?string $encryption = null, ?Duration $timeout = null): void` | Open a socket connection to the SMTP server; `$timeout` (a `Time\Duration`, `null` means 30 seconds) applies to the connection and to every read |
 | `ehlo(string $hostname): array` | Send the EHLO greeting and return server capabilities |
 | `startTls(): void` | Upgrade the connection to TLS encryption |
 | `authenticate(string $username, string $password, string $mode = 'LOGIN'): void` | Authenticate with the server using LOGIN or PLAIN |
@@ -184,7 +184,7 @@ Reads SMTP settings from the `smtp` key in `config/mail.php` via `MailConfig`. T
 | `host(): string` | Yes | SMTP server hostname --- throws if missing |
 | `port(): int` | Yes | SMTP server port --- throws if missing |
 | `encryption(): string` | Yes | Encryption method (`'tls'`, `'ssl'`, or `'none'`) --- throws if missing or any other value |
-| `timeout(): int` | Yes | Connection and read timeout in seconds --- throws if missing |
+| `timeout(): Duration` | Yes | Connection and read timeout as a `Time\Duration`, built from the `timeout` config value in seconds --- throws if missing |
 | `authMode(): string` | Yes | Authentication mode (`'login'` or `'plain'`) --- throws if missing |
 | `username(): ?string` | No | Authentication username; `null` for no-auth SMTP |
 | `password(): ?string` | No | Authentication password; `null` for no-auth SMTP |
