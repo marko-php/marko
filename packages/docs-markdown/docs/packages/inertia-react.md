@@ -31,13 +31,13 @@ This package contributes defaults to the parent `config/inertia.php` namespace:
 use Marko\Config\Env;
 
 return [
-    'assetEntry' => Env::string('INERTIA_REACT_CLIENT_ENTRY', 'app/react-web/resources/js/app.jsx'),
+    'asset_entry' => Env::string('INERTIA_REACT_CLIENT_ENTRY', 'app/react-web/resources/js/app.jsx'),
 ];
 ```
 
 | Key | Purpose |
 | --- | --- |
-| `assetEntry` | Vite entry used by browser-rendered Inertia responses. |
+| `asset_entry` | Vite entry used by browser-rendered Inertia responses. |
 
 ## Usage
 

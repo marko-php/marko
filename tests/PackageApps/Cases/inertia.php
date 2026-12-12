@@ -18,7 +18,7 @@ return new PackageCase(
 
             return [
                 'version' => 'v1',
-                'assetEntry' => 'resources/js/app.js',
+                'asset_entry' => 'resources/js/app.js',
                 'ssr' => ['enabled' => false, 'url' => 'http://localhost:13714'],
             ];
             PHP,

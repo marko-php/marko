@@ -99,7 +99,12 @@ class Inertia implements ResettableInterface
         array $props = [],
         ?string $assetEntry = null,
     ): Response {
-        $assetEntry ??= $this->nullableScalarConfig('inertia.assetEntry');
+        // Remove this check in 0.18 (#963)
+        if ($this->config->has('inertia.assetEntry')) {
+            throw InertiaConfigurationException::renamedKey('inertia.assetEntry', 'inertia.asset_entry');
+        }
+
+        $assetEntry ??= $this->nullableScalarConfig('inertia.asset_entry');
         $props = $this->resolveProps($props, $request, $component);
 
         $page = [

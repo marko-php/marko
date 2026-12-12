@@ -8,7 +8,7 @@ use Marko\Inertia\React\ReactInertiaFrontend;
 test('inertia-react config overlays the parent inertia config', function () {
     $config = require dirname(__DIR__).'/config/inertia.php';
 
-    expect($config['assetEntry'])->toBe('app/react-web/resources/js/app.jsx');
+    expect($config['asset_entry'])->toBe('app/react-web/resources/js/app.jsx');
     expect($config)->not->toHaveKey('ssrEntry');
 });
 

@@ -17,7 +17,7 @@ $falseErrorsFolders = [];
 
 /**
  * A project whose config has session.lifetime, session.cookie (an array with keys)
- * and vite.devServerStylesheets (an empty array).
+ * and vite.dev_server_stylesheets (an empty array).
  */
 function falseErrorsProject(): string
 {
@@ -33,7 +33,7 @@ function falseErrorsProject(): string
     );
     file_put_contents(
         $root . '/config/vite.php',
-        "<?php\n\nreturn [\n    'devServerStylesheets' => [],\n];\n",
+        "<?php\n\nreturn [\n    'dev_server_stylesheets' => [],\n];\n",
     );
 
     file_put_contents(
@@ -178,7 +178,7 @@ it('accepts a config section read with getArray, and an empty array value', func
     $diagnostics = falseErrorsDiagnostics(<<<'PHP'
         <?php
         $config->getArray('session.cookie');
-        $config->getArray('vite.devServerStylesheets');
+        $config->getArray('vite.dev_server_stylesheets');
         PHP);
 
     expect(falseErrorsSummary($diagnostics['published']))->toBeEmpty()
@@ -226,7 +226,7 @@ it('publishes no diagnostics for the reproduction document', function (): void {
         <?php
         $config->get('session.lifetime');
         $config->getArray('session.cookie');
-        $config->getArray('vite.devServerStylesheets');
+        $config->getArray('vite.dev_server_stylesheets');
         $config->has('feature.optional');
         $container->get('some.service');
         $session->get('cart');

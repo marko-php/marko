@@ -21,6 +21,25 @@ class ViteConfigurationException extends MarkoException
         );
     }
 
+    /**
+     * @param array<string, string> $renamed old key => new key
+     */
+    public static function renamedKeys(
+        array $renamed,
+    ): self {
+        $changes = implode(', ', array_map(
+            static fn (string $old, string $new): string => sprintf('"%s" is now "%s"', $old, $new),
+            array_keys($renamed),
+            $renamed,
+        ));
+
+        return new self(
+            message: sprintf('config/vite.php uses renamed configuration keys: %s.', $changes),
+            context: 'The old key names are no longer read, so their values would be ignored.',
+            suggestion: 'Rename the keys in config/vite.php. A module can ship this file too, so check module config as well.',
+        );
+    }
+
     public static function empty(
         string $key,
         string $suggestion,

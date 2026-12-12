@@ -28,13 +28,124 @@ function makeProjectPathsWithManifest(
     return new ProjectPaths($basePath);
 }
 
+it('reads the manifest from build_directory and manifest_filename', function (): void {
+    $basePath = sys_get_temp_dir().'/marko-vite-test-'.bin2hex(random_bytes(6));
+
+    mkdir("$basePath/public/assets-out/meta", 0777, true);
+    file_put_contents(
+        "$basePath/public/assets-out/meta/entries.json",
+        json_encode(['app.js' => ['file' => 'app.123.js']], JSON_THROW_ON_ERROR),
+    );
+
+    $config = new ConfigRepository([
+        'vite' => [
+            'entry' => 'app.js',
+            'build_directory' => 'assets-out',
+            'manifest_filename' => 'meta/entries.json',
+            'use_dev_server' => false,
+        ],
+    ]);
+
+    expect((new Vite($config, new ProjectPaths($basePath)))->headTags())
+        ->toBe('<script type="module" src="/assets-out/app.123.js"></script>');
+});
+
+it('builds dev server tags from dev_server_url and dev_server_stylesheets', function (): void {
+    $config = new ConfigRepository([
+        'vite' => [
+            'dev_server_url' => 'http://localhost:5199/',
+            'dev_server_stylesheets' => ['/resources/css/site.css'],
+            'use_dev_server' => true,
+        ],
+    ]);
+
+    expect((new Vite($config, $this->paths))->headTags('app.js'))
+        ->toContain('<link rel="stylesheet" href="http://localhost:5199/resources/css/site.css">')
+        ->toContain('<script type="module" src="http://localhost:5199/app.js"></script>');
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function validViteConfig(): array
+{
+    return [
+        'entry' => 'app.js',
+        'build_directory' => 'build',
+        'manifest_filename' => '.vite/manifest.json',
+        'dev_server_url' => 'http://localhost:5173',
+        'dev_server_stylesheets' => [],
+        'use_dev_server' => true,
+    ];
+}
+
+dataset('renamed vite keys', [
+    'buildDirectory' => ['buildDirectory', 'build_directory'],
+    'manifestFilename' => ['manifestFilename', 'manifest_filename'],
+    'devServerUrl' => ['devServerUrl', 'dev_server_url'],
+    'devServerStylesheets' => ['devServerStylesheets', 'dev_server_stylesheets'],
+    'useDevServer' => ['useDevServer', 'use_dev_server'],
+]);
+
+it('rejects each old key and names the new key and the config file', function (
+    string $old,
+    string $new,
+): void {
+    $vite = new Vite(new ConfigRepository(['vite' => [...validViteConfig(), $old => 'x']]), $this->paths);
+
+    foreach ([fn (): string => $vite->headTags('app.js'), $vite->useDevServer(...)] as $call) {
+        expect($call)->toThrow(
+            ViteConfigurationException::class,
+            "config/vite.php uses renamed configuration keys: \"vite.$old\" is now \"vite.$new\".",
+        );
+    }
+})->with('renamed vite keys');
+
+it('names every old key it finds in one error', function (): void {
+    $config = new ConfigRepository(['vite' => [
+        ...validViteConfig(),
+        'useDevServer' => false,
+        'devServerUrl' => 'http://localhost:5173',
+    ]]);
+
+    expect((new Vite($config, $this->paths))->useDevServer(...))->toThrow(
+        ViteConfigurationException::class,
+        'config/vite.php uses renamed configuration keys: "vite.devServerUrl" is now "vite.dev_server_url", '
+            . '"vite.useDevServer" is now "vite.use_dev_server".',
+    );
+});
+
+it('rejects an old key whose value is null', function (): void {
+    $config = new ConfigRepository(['vite' => [...validViteConfig(), 'buildDirectory' => null]]);
+
+    expect((new Vite($config, $this->paths))->useDevServer(...))->toThrow(
+        ViteConfigurationException::class,
+        '"vite.buildDirectory" is now "vite.build_directory"',
+    );
+});
+
+it('reports an old key before an empty entry', function (): void {
+    $config = new ConfigRepository(['vite' => [...validViteConfig(), 'entry' => '', 'useDevServer' => true]]);
+
+    expect((new Vite($config, $this->paths))->headTags(...))->toThrow(
+        ViteConfigurationException::class,
+        '"vite.useDevServer" is now "vite.use_dev_server"',
+    );
+});
+
+it('ignores a key it does not know', function (): void {
+    $config = new ConfigRepository(['vite' => [...validViteConfig(), 'somethingElse' => true]]);
+
+    expect((new Vite($config, $this->paths))->useDevServer())->toBeTrue();
+});
+
 test('vite throws when the production manifest is missing', function () {
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/nonexistent.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/nonexistent.json',
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -47,7 +158,7 @@ test('vite throws when the production manifest is missing', function () {
 test('vite detects dev server from config', function () {
     $config = new ConfigRepository([
         'vite' => [
-            'useDevServer' => true,
+            'use_dev_server' => true,
         ],
     ]);
 
@@ -60,9 +171,9 @@ test('vite uses the configured default entry when no entry is provided', functio
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/nonexistent.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/nonexistent.json',
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -76,7 +187,7 @@ test('vite throws when no default entry is configured', function () {
     $config = new ConfigRepository([
         'vite' => [
             'entry' => '',
-            'useDevServer' => false,
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -94,17 +205,17 @@ test('vite throws when dev server config is missing', function () {
     $vite = new Vite($config, $this->paths);
 
     expect(fn () => $vite->useDevServer())
-        ->toThrow(ViteConfigurationException::class, 'vite.useDevServer');
+        ->toThrow(ViteConfigurationException::class, 'vite.use_dev_server');
 });
 
 test('vite dev server tags include vite client and entry', function () {
     $config = new ConfigRepository([
         'vite' => [
-            'devServerUrl' => 'http://localhost:5173',
-            'devServerStylesheets' => [
+            'dev_server_url' => 'http://localhost:5173',
+            'dev_server_stylesheets' => [
                 'app/web/resources/css/app.css',
             ],
-            'useDevServer' => true,
+            'use_dev_server' => true,
         ],
     ]);
 
@@ -121,24 +232,24 @@ test('vite dev server tags include vite client and entry', function () {
 test('vite throws when the dev server url is missing in dev mode', function () {
     $config = new ConfigRepository([
         'vite' => [
-            'devServerUrl' => '',
-            'useDevServer' => true,
-            'devServerStylesheets' => [],
+            'dev_server_url' => '',
+            'use_dev_server' => true,
+            'dev_server_stylesheets' => [],
         ],
     ]);
 
     $vite = new Vite($config, $this->paths);
 
     expect(fn () => $vite->headTags('app/web/resources/js/app.js'))
-        ->toThrow(ViteConfigurationException::class, 'vite.devServerUrl');
+        ->toThrow(ViteConfigurationException::class, 'vite.dev_server_url');
 });
 
 test('vite dev server tags use the configured dev server url', function () {
     $config = new ConfigRepository([
         'vite' => [
-            'devServerUrl' => 'http://localhost:5174',
-            'devServerStylesheets' => [],
-            'useDevServer' => true,
+            'dev_server_url' => 'http://localhost:5174',
+            'dev_server_stylesheets' => [],
+            'use_dev_server' => true,
         ],
     ]);
 
@@ -155,9 +266,9 @@ test('vite dev server tags use the configured dev server url', function () {
 test('vite dev server tags skip react refresh preamble for svelte entries', function () {
     $config = new ConfigRepository([
         'vite' => [
-            'devServerUrl' => 'http://localhost:5173',
-            'devServerStylesheets' => [],
-            'useDevServer' => true,
+            'dev_server_url' => 'http://localhost:5173',
+            'dev_server_stylesheets' => [],
+            'use_dev_server' => true,
         ],
     ]);
 
@@ -173,9 +284,9 @@ test('vite returns css and js tags from a production manifest', function () {
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/manifest.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/manifest.json',
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -196,9 +307,9 @@ test('vite includes imported chunk css and modulepreload tags from a production 
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/manifest.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/manifest.json',
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -234,9 +345,9 @@ test('vite throws when the production manifest is invalid json', function () {
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/manifest.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/manifest.json',
+            'use_dev_server' => false,
         ],
     ]);
 
@@ -250,9 +361,9 @@ test('vite throws when the configured entry is not in the manifest', function ()
     $config = new ConfigRepository([
         'vite' => [
             'entry' => 'app/web/resources/js/app.js',
-            'buildDirectory' => 'build',
-            'manifestFilename' => '.vite/manifest.json',
-            'useDevServer' => false,
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/manifest.json',
+            'use_dev_server' => false,
         ],
     ]);
 
