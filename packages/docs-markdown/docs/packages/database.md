@@ -754,6 +754,27 @@ The base `Repository` provides three ways to query, each suited to a different u
 | `matching(QuerySpecification ...)`  | Reusable, composable query fragments shared across repositories             |
 | `query()`                           | One-off custom queries --- joins, raw conditions, ordering, limits, offsets |
 
+`findBy()`, `findOneBy()` and `existsBy()` throw a `RepositoryException` in two cases:
+
+- A criterion is `null`. In SQL, `= NULL` matches no row, so the lookup would silently find nothing.
+- The criteria array is empty. With no condition, the query would match every row.
+
+To find rows where a column is `null`, use `whereNull()`:
+
+```php
+$entries = $this->query()->whereNull('note')->getEntities();
+```
+
+To get every row, use `findAll()`. To count them, use `count()`.
+
+When you look up by a value that may be missing, such as a password reset token, skip the lookup when the value is missing:
+
+```php
+$user = $token === null
+    ? null
+    : $this->findOneBy(['resetToken' => $token]);
+```
+
 `query()` returns a `RepositoryQueryBuilder` pre-configured with the repository's table name. It implements the full `QueryBuilderInterface` and adds entity hydration.
 
 ```php
