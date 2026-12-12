@@ -66,6 +66,14 @@ Each entry includes:
 - `active` --- whether this section contains the current page
 - `activeItemId` --- the ID of the active menu item, or null
 
+The dashboard (`GET /admin`) passes the sidebar's items to its template itself. A page of your own that extends `admin-panel::layout/base` must pass `menuItems` itself, as one flat list of the items from every section:
+
+```php
+'menuItems' => array_merge(...array_column($menu, 'items')),
+```
+
+See [Step 9 of the admin panel tutorial](/docs/tutorials/build-an-admin-panel/#step-9-build-the-admin-dashboard) for a full example.
+
 ### Dashboard Sections
 
 Get sections the user can access for the dashboard overview:
