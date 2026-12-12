@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\CodeIndexer\Attributes\AttributeParser;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
+use Marko\CodeIndexer\ValueObject\PluginEntry;
 
 $fixtureBase = dirname(__DIR__, 2) . '/Fixtures/AttributeFixtures';
 
@@ -307,3 +308,77 @@ it('records a diagnostic and continues when a source file cannot be read', funct
         ->and($diagnostics[0]['error'])->toContain('Permission denied');
 })->skip(fn () => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can read any file');
+
+/**
+ * Parse a plugin class whose only method carries the given attribute lines.
+ *
+ * @return list<PluginEntry>
+ */
+function attributeParserTestPlugins(
+    string $attributes,
+): array {
+    $tmpDir = sys_get_temp_dir() . '/marko-plugin-sort-order-test-' . bin2hex(random_bytes(8));
+    mkdir($tmpDir . '/src', 0777, true);
+    $file = $tmpDir . '/src/SortOrderPlugin.php';
+
+    file_put_contents($file, <<<PHP
+        <?php
+        declare(strict_types=1);
+        namespace Sort\\Module;
+        use Marko\\Core\\Attributes\\After;
+        use Marko\\Core\\Attributes\\Before;
+        use Marko\\Core\\Attributes\\Plugin;
+        #[Plugin(target: 'Sort\\Module\\Target')]
+        class SortOrderPlugin
+        {
+            public const int SORT_ORDER = 100;
+
+            $attributes
+            public function hook(): void {}
+        }
+        PHP);
+
+    try {
+        return new AttributeParser()->plugins(
+            new ModuleInfo(name: 'sort/module', path: $tmpDir, namespace: 'Sort\Module'),
+        );
+    } finally {
+        unlink($file);
+        rmdir($tmpDir . '/src');
+        rmdir($tmpDir);
+    }
+}
+
+it('reads a negative sort order of a plugin', function (): void {
+    $plugins = attributeParserTestPlugins("#[Before(sortOrder: -10)]\n    #[After(sortOrder: -5)]");
+
+    expect($plugins)->toHaveCount(2)
+        ->and($plugins[0]->type)->toBe('before')
+        ->and($plugins[0]->sortOrder)->toBe(-10)
+        ->and($plugins[0]->sortOrderKnown)->toBeTrue()
+        ->and($plugins[1]->type)->toBe('after')
+        ->and($plugins[1]->sortOrder)->toBe(-5)
+        ->and($plugins[1]->sortOrderKnown)->toBeTrue();
+});
+
+it('marks a plugin sort order it cannot read as unknown', function (): void {
+    $plugins = attributeParserTestPlugins("#[Before(sortOrder: self::SORT_ORDER)]\n    #[After(sortOrder: 50 + 50)]");
+
+    expect($plugins)->toHaveCount(2)
+        ->and($plugins[0]->type)->toBe('before')
+        ->and($plugins[0]->sortOrder)->toBe(0)
+        ->and($plugins[0]->sortOrderKnown)->toBeFalse()
+        ->and($plugins[1]->type)->toBe('after')
+        ->and($plugins[1]->sortOrder)->toBe(0)
+        ->and($plugins[1]->sortOrderKnown)->toBeFalse();
+});
+
+it('knows the sort order of a plugin that does not set one', function (): void {
+    $plugins = attributeParserTestPlugins("#[Before]\n    #[After]");
+
+    expect($plugins)->toHaveCount(2)
+        ->and($plugins[0]->sortOrder)->toBe(0)
+        ->and($plugins[0]->sortOrderKnown)->toBeTrue()
+        ->and($plugins[1]->sortOrder)->toBe(0)
+        ->and($plugins[1]->sortOrderKnown)->toBeTrue();
+});
