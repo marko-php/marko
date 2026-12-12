@@ -8,6 +8,7 @@ use Marko\Roadrunner\GuardRails\UnsafePackageChecker;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
 use Marko\Roadrunner\Http\Psr7ResponseBridge;
 use Marko\Roadrunner\Worker\BasePathResolver;
+use Marko\Roadrunner\Worker\ErrorDetailPolicy;
 use Marko\Roadrunner\Worker\SplComposerAutoloaderLocator;
 use Marko\Roadrunner\Worker\WorkerLogger;
 use Marko\Roadrunner\Worker\WorkerRequestHandler;
@@ -69,7 +70,7 @@ try {
     exit(1);
 }
 
-$development = strtolower((string) (getenv('APP_ENV') ?: '')) === 'development';
+$development = ErrorDetailPolicy::forApplication($app)->showsDetails();
 
 $logger = $app->container->has(PsrLoggerInterface::class)
     ? $app->container->get(PsrLoggerInterface::class)

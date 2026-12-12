@@ -165,7 +165,7 @@ A dev-only tool that reads `$_SERVER` directly (stale under a worker — those v
 
 ### `Marko\Roadrunner\Worker\WorkerRequestHandler`
 
-Drives the RoadRunner accept loop: resets resolved `ResettableInterface` instances, bridges the incoming PSR-7 request, routes it through the already-booted application, bridges the response back, converts any thrown exception into a 500 without leaking details outside `development`, and keeps serving.
+Drives the RoadRunner accept loop: resets resolved `ResettableInterface` instances, bridges the incoming PSR-7 request, routes it through the already-booted application, bridges the response back, converts any thrown exception into a 500 and keeps serving. The 500 response shows the exception and its trace only in a development environment (`development`, `dev` or `local`, with `MARKO_ENV` read before `APP_ENV`). See [Application Environment](/docs/packages/core/#application-environment).
 
 ### `Marko\Roadrunner\Worker\BasePathResolver`
 
