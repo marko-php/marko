@@ -47,7 +47,7 @@ function makeFakeRepository(
  */
 function tempDbPath(): string
 {
-    return sys_get_temp_dir() . '/docs-fts-test-' . uniqid() . '.sqlite';
+    return sys_get_temp_dir() . '/docs-fts-test-' . bin2hex(random_bytes(6)) . '.sqlite';
 }
 
 it('reads all pages from MarkdownRepository', function (): void {

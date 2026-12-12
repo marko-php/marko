@@ -82,7 +82,7 @@ it('groups entries by locale for fallback-aware completion', function () use ($f
 });
 
 it('skips an unreadable translation file without raising a PHP error', function (): void {
-    $root = sys_get_temp_dir() . '/codeindexer-translations-' . uniqid();
+    $root = sys_get_temp_dir() . '/codeindexer-translations-' . bin2hex(random_bytes(6));
     $localeDir = $root . '/lang/en';
     mkdir($localeDir, 0755, true);
     $file = $localeDir . '/messages.php';

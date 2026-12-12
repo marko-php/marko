@@ -27,7 +27,7 @@ function removeDirRecursive(
 }
 
 beforeEach(function (): void {
-    $this->tempRoot = sys_get_temp_dir() . '/devai-skills-test-' . uniqid();
+    $this->tempRoot = sys_get_temp_dir() . '/devai-skills-test-' . bin2hex(random_bytes(6));
     mkdir($this->tempRoot, 0755, true);
 });
 

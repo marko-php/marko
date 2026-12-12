@@ -140,7 +140,7 @@ function readUpdateTestStream(
 }
 
 beforeEach(function (): void {
-    $this->tempRoot = sys_get_temp_dir() . '/devai-update-test-' . uniqid();
+    $this->tempRoot = sys_get_temp_dir() . '/devai-update-test-' . bin2hex(random_bytes(6));
     mkdir($this->tempRoot, 0755, true);
     $this->originalCwd = getcwd();
     chdir($this->tempRoot);
@@ -214,7 +214,7 @@ it('detects and reports newly contributed guidelines from new packages', functio
     $orchestrator = makeUpdateTestOrchestrator();
 
     // Build aggregator that returns marko/core + marko/authentication (the "new" one)
-    $tempBase = sys_get_temp_dir() . '/devai-aggregator-' . uniqid();
+    $tempBase = sys_get_temp_dir() . '/devai-aggregator-' . bin2hex(random_bytes(6));
     mkdir($tempBase . '/resources/ai/guidelines', 0755, true);
     file_put_contents($tempBase . '/resources/ai/guidelines/core.md', 'core guidelines');
     $authPkgDir = $tempBase . '/packages/marko-authentication';
