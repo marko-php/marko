@@ -679,7 +679,153 @@ describe('GuzzleHttpClient resolve_to', function (): void {
         'http default port' => ['http://hooks.example.com/in', '93.184.215.14', 'hooks.example.com:80:93.184.215.14'],
         'explicit port' => ['https://hooks.example.com:8443/in', '93.184.215.14', 'hooks.example.com:8443:93.184.215.14'],
         'ipv6 address' => ['https://hooks.example.com/in', '2606:2800:21f::1', 'hooks.example.com:443:[2606:2800:21f::1]'],
+        'inner hyphen' => ['https://my-hooks.example.com/in', '93.184.215.14', 'my-hooks.example.com:443:93.184.215.14'],
+        'underscore' => ['https://_hooks.example.com/in', '93.184.215.14', '_hooks.example.com:443:93.184.215.14'],
     ]);
+
+    it('pins a host exactly as written, including upper case and a trailing dot', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://Hooks.Example.COM./in', ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]);
+
+        expect($history[0]['options']['curl'][CURLOPT_RESOLVE])->toBe(['Hooks.Example.COM.:443:93.184.215.14']);
+    });
+
+    it('refuses to pin a URL whose host cURL would resolve itself', function (
+        string $host,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get("https://$host/in", ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]),
+        )
+            ->toThrow(InvalidRequestOptionException::class, 'cannot pin the host')
+            ->and($history)->toBeEmpty();
+    })->with([
+        'leading hyphen' => '-hooks.example.com',
+        'inner label leading hyphen' => 'hooks.-example.com',
+        'decimal integer' => '2130706433',
+        'ipv4 shorthand' => '127.1',
+        'hex shorthand' => '0x7f.1',
+        'percent encoded dot' => 'hooks%2eexample.com',
+        'empty label' => 'hooks..example.com',
+        'plus' => '+hooks.example.com',
+        'wildcard' => '*.example.com',
+    ]);
+
+    it('refuses to pin other hosts cURL would read differently', function (
+        string $url,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get($url, ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]),
+        )->toThrow(InvalidRequestOptionException::class)
+            ->and($history)->toBeEmpty();
+    })->with([
+        'octal ipv4' => 'http://0177.0.0.1/a',
+        'wildcard host' => 'https://*/a',
+        'ipv4 with trailing dot' => 'https://93.184.215.14./a',
+        'two trailing dots' => 'https://hooks.example.com../a',
+        'apostrophe' => "https://exa'mple.com/a",
+        'ipvfuture' => 'https://[v1.x]/a',
+        'non-ascii' => 'https://exämple.com/a',
+    ]);
+
+    it('accepts an IPv4-literal URL that names the pinned address', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get('https://93.184.215.14/a', ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]);
+
+        expect($history[0]['options']['curl'])->not->toHaveKey(CURLOPT_RESOLVE)
+            ->and($history[0]['options']['curl'][CURLOPT_FRESH_CONNECT])->toBeTrue();
+    });
+
+    it('writes the resolve entry with the host exactly as the URL spells it', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get(
+            'https://Hooks.Example.COM.:8443/in',
+            ['resolve_to' => '93.184.215.14', 'allow_redirects' => false],
+        );
+
+        expect($history[0]['options']['curl'][CURLOPT_RESOLVE])->toBe(['Hooks.Example.COM.:8443:93.184.215.14']);
+    });
+
+    it('refuses to pin a URL with an empty host or a port Guzzle cannot use', function (
+        string $url,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get($url, ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]),
+        )->toThrow(InvalidRequestOptionException::class, 'needs an absolute http or https URL')
+            ->and($history)->toBeEmpty();
+    })->with([
+        'empty host' => 'https:///a',
+        'port above 65535' => 'https://example.com:99999/a',
+        'huge port' => 'https://example.com:99999999999999999999/a',
+        'six digit port' => 'https://example.com:000443/a',
+    ]);
+
+    it('pins a URL whose path or query holds characters Guzzle encodes', function (
+        string $url,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->get($url, ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]);
+
+        expect($history[0]['options']['curl'][CURLOPT_RESOLVE])->toBe(['hooks.example.com:443:93.184.215.14']);
+    })->with([
+        'bracket in query' => 'https://hooks.example.com/in?filter[a]=1',
+        'space in path' => 'https://hooks.example.com/a b',
+        'non-ascii in path' => 'https://hooks.example.com/é',
+    ]);
+
+    it('refuses to pin a URL whose host part is not valid RFC 3986 or that holds a control character', function (
+        string $url,
+    ): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get($url, ['resolve_to' => '93.184.215.14', 'allow_redirects' => false]),
+        )->toThrow(InvalidRequestOptionException::class, 'needs an absolute http or https URL')
+            ->and($history)->toBeEmpty();
+    })->with([
+        'backslash before at sign' => 'https://example.com\@evil.test/a',
+        'tab in path' => "https://example.com/a\tb",
+        'two at signs' => 'https://a@b@c.com/',
+    ]);
+
+    it('refuses to pin an IPv4 address written in brackets', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        expect(
+            fn () => $client->get('https://[93.184.215.14]/a', [
+                'resolve_to' => '93.184.215.14',
+                'allow_redirects' => false,
+            ]),
+        )->toThrow(InvalidRequestOptionException::class)
+            ->and($history)->toBeEmpty();
+    });
 
     it('sets no curl options when resolve_to is absent', function (): void {
         $mock = new MockHandler([new Response(200)]);

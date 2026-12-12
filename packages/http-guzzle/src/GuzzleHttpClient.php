@@ -14,6 +14,7 @@ use GuzzleHttp\Exception\ResponseTimeoutException as GuzzleResponseTimeoutExcept
 use GuzzleHttp\Exception\TransferException as GuzzleTransferException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
+use Marko\Core\Support\UriReader;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\Exceptions\HttpException;
@@ -22,6 +23,9 @@ use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
 use RuntimeException;
+use Uri\Rfc3986\UriHostType;
+use Uri\WhatWg\Url as WhatWgUrl;
+use Uri\WhatWg\UrlHostType;
 
 class GuzzleHttpClient implements HttpClientInterface
 {
@@ -30,6 +34,8 @@ class GuzzleHttpClient implements HttpClientInterface
      * request options. Not portable across HttpClientInterface drivers.
      */
     public const string GUZZLE_OPTIONS = 'guzzle';
+
+    private const string PINNABLE_NAME_PATTERN = '/\A(?!-)[a-z0-9_-]+(?:\.(?!-)[a-z0-9_-]+)*\.?\z/i';
 
     /**
      * Matches absolute URLs in an exception message, capturing the scheme,
@@ -383,9 +389,9 @@ class GuzzleHttpClient implements HttpClientInterface
             }
         }
 
-        $parts = parse_url($url);
-        $scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        $uri = UriReader::read($url);
+        $scheme = strtolower($uri?->getScheme() ?? '');
+        $host = $uri?->getRawHost() ?? '';
 
         if (
             !in_array($scheme, ['http', 'https'], true)
@@ -394,11 +400,18 @@ class GuzzleHttpClient implements HttpClientInterface
             throw InvalidRequestOptionException::unpinnableUrl();
         }
 
-        $pinned = [CURLOPT_FRESH_CONNECT => true];
-        $literal = trim($host, '[]');
+        $hostType = $uri->getHostType();
 
-        if (filter_var($literal, FILTER_VALIDATE_IP) !== false) {
+        if (!$this->curlReadsHostTheSameWay($url, $host, $hostType)) {
+            throw InvalidRequestOptionException::unpinnableHost($host);
+        }
+
+        $pinned = [CURLOPT_FRESH_CONNECT => true];
+
+        if ($hostType !== UriHostType::RegisteredName) {
             // cURL never resolves an IP literal, so the URL itself must already name the pinned address.
+            $literal = trim($host, '[]');
+
             if (inet_pton($literal) !== inet_pton($address)) {
                 throw InvalidRequestOptionException::conflictingOptions(
                     $option,
@@ -410,11 +423,34 @@ class GuzzleHttpClient implements HttpClientInterface
             return array_replace($curl, $pinned);
         }
 
-        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+        $port = $uri->getPort() ?? ($scheme === 'https' ? 443 : 80);
         $target = str_contains($address, ':') ? "[$address]" : $address;
         $pinned[CURLOPT_RESOLVE] = ["$host:$port:$target"];
 
         return array_replace($curl, $pinned);
+    }
+
+    /**
+     * Whether cURL, which reads the URL its own way, ends up with the host the RFC 3986 parser read:
+     * a plain DNS name that the WHATWG parser reads as the same domain, or an IP address both agree on.
+     * Anything else (a numeric IPv4 notation, a percent-encoded name, a character that CURLOPT_RESOLVE
+     * treats specially) would make cURL ignore the pin.
+     */
+    private function curlReadsHostTheSameWay(
+        string $url,
+        string $host,
+        ?UriHostType $hostType,
+    ): bool {
+        $whatwg = WhatWgUrl::parse($url);
+
+        return match ($hostType) {
+            UriHostType::RegisteredName => preg_match(self::PINNABLE_NAME_PATTERN, $host) === 1
+                && $whatwg?->getHostType() === UrlHostType::Domain
+                && $whatwg->getAsciiHost() === strtolower($host),
+            UriHostType::IpV4 => $whatwg?->getHostType() === UrlHostType::IpV4,
+            UriHostType::IpV6 => $whatwg?->getHostType() === UrlHostType::IpV6,
+            default => false,
+        };
     }
 
     /**

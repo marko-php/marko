@@ -178,6 +178,139 @@ describe('WebhookUrlPolicy', function (): void {
         'https://exa mple.com/',
     ]);
 
+    it('rejects a webhook host with a label that starts with a hyphen', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'leading hyphen' => 'https://-hooks.example.com/',
+        'inner label leading hyphen' => 'https://hooks.-example.com/',
+    ]);
+
+    it('rejects backslashes and whitespace wherever they appear in the URL', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'https://evil.test\.example.com/',
+        "https://exa\tmple.com/",
+        "https://example.com/\nhook",
+        ' https://example.com/hook',
+        'https://example.com/hook ',
+        'https://example.com/a b',
+        'https://example.com/hook?a=\\',
+    ]);
+
+    it('rejects a host written with characters outside letters, digits, dots, hyphens and underscores', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'https://evil.test;.example.com/',
+        "https://exa'mple.com/",
+        'https://example.com%2e/',
+        'https://%31%32%37.0.0.1/',
+        'https://exämple.com/',
+    ]);
+
+    it('rejects a host whose last label is numeric', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a dotted-quad IPv4 address');
+    })->with([
+        'https://example.123/',
+        'https://1.2.3.4.5/',
+        'https://example.0x1f/',
+        'https://example.0x/',
+    ]);
+
+    it('rejects a numeric host hidden behind repeated trailing dots', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class);
+    })->with([
+        'https://2130706433../',
+        'https://127.0.0.1../',
+    ]);
+
+    it('rejects a host made only of dots and a port above 65535', function (
+        string $url,
+    ): void {
+        expect(fn () => FakeHostResolver::policy()->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'https://.../',
+        'https://example.com:65536/',
+        'https://example.com:99999999999999999999/',
+    ]);
+
+    it('allows characters that browsers leave unencoded after the host', function (
+        string $url,
+    ): void {
+        expect(FakeHostResolver::policy()->validate($url))->toBe('93.184.215.14');
+    })->with([
+        'https://example.com/hook?filter[a]=1',
+        'https://example.com/hook?name=a%20b',
+        'https://example.com/é',
+        'https://example.com/hook?t={id}|x',
+    ]);
+
+    it('allows a host with an underscore', function (): void {
+        $policy = FakeHostResolver::policy(['my_hooks.example.com' => ['93.184.215.14']]);
+
+        expect($policy->validate('https://my_hooks.example.com/'))->toBe('93.184.215.14');
+    });
+
+    it('rejects a port with more than five digits', function (): void {
+        expect(fn () => FakeHostResolver::policy()->validate('https://example.com:000443/'))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    });
+
+    it('rejects a bracketed IPv4 address', function (): void {
+        expect(fn () => FakeHostResolver::policy()->validate('https://[127.0.0.1]/'))
+            ->toThrow(UnsafeWebhookUrlException::class);
+    });
+
+    it('rejects a URL with a control character the old whitespace guard let through', function (): void {
+        expect(fn () => FakeHostResolver::policy()->validate("https://example.com/\x00hook"))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    });
+
+    it('rejects an IPv4 literal written with a trailing dot', function (): void {
+        expect(fn () => FakeHostResolver::policy()->validate('https://93.184.215.14./'))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a dotted-quad IPv4 address');
+    });
+
+    it('rejects a host with an empty label', function (
+        string $url,
+    ): void {
+        $policy = FakeHostResolver::policy(['a..example.com' => ['93.184.215.14']]);
+
+        expect(fn () => $policy->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'https://example.com../',
+        'https://a..example.com/',
+    ]);
+
+    it('rejects a host part that is not valid RFC 3986', function (
+        string $url,
+    ): void {
+        $policy = FakeHostResolver::policy(['example.com' => ['93.184.215.14']]);
+
+        expect(fn () => $policy->validate($url))
+            ->toThrow(UnsafeWebhookUrlException::class, 'is not a valid absolute URL');
+    })->with([
+        'https://a@b@example.com/',
+        'https://[v1.x]/',
+        'https://[example.com]/',
+    ]);
+
     it('rejects a host that does not resolve', function (): void {
         expect(fn () => FakeHostResolver::policy()->validate('https://nowhere.invalid/'))
             ->toThrow(UnsafeWebhookUrlException::class, '"nowhere.invalid", which does not resolve');

@@ -364,6 +364,146 @@ describe('HmacUrlSigner', function (): void {
         urlSigner(['routing.url' => ''])->sign('/a');
     })->throws(UrlSigningException::class, 'no base URL is configured');
 
+    it('produces the same signature as before for absolute, relative, encoded, IPv6 and credentialed URLs', function (
+        string $url,
+        string $expected,
+    ): void {
+        expect(urlSigner()->sign($url))->toBe($expected);
+    })->with([
+        'absolute' => [
+            'https://tenant.example.org/share/abc?b=2&a=1',
+            'https://tenant.example.org/share/abc?b=2&a=1&signature=c4113b020887a9ea988c55800e3dc60af2695dc1a5b2c628a2684883b69c5c24',
+        ],
+        'relative' => [
+            '/newsletter/7/unsubscribe?list=weekly',
+            '/newsletter/7/unsubscribe?list=weekly&signature=8836fcb3b8a6099977f93f510eed240f8bbdf2e51a69f258a0cd1aaabbe63e93',
+        ],
+        'encoded' => [
+            'HTTPS://Tenant.Example.ORG:443/a%20b/%7Euser?tags%5B0%5D=x&tags%5B1%5D=y',
+            'HTTPS://Tenant.Example.ORG:443/a%20b/%7Euser?tags%5B0%5D=x&tags%5B1%5D=y&signature=6cb243661979b4a0213da507d949f22b577ffe3c65f314a20b4389433513832f',
+        ],
+        'ipv6' => [
+            'http://[::1]:8000/x?a=1',
+            'http://[::1]:8000/x?a=1&signature=d2693e03155e87cf44cf4b4a3a77bafc575f78c4b2591fe367390a7aae716780',
+        ],
+        'credentials' => [
+            'https://user:pw@example.com:8443/x',
+            'https://user:pw@example.com:8443/x?signature=f00d0fbfc518295469427ca60048f02f61b074c1d219467c70b9670fc0ad93c9',
+        ],
+    ]);
+
+    it('produces the same expiring signature as before', function (): void {
+        $signed = urlSigner()->sign('https://example.com/a?b=1', new DateTimeImmutable('2026-11-01 00:00:00 UTC'));
+
+        expect($signed)->toBe(
+            'https://example.com/a?b=1&expires=1793491200&signature=33bc73dac5253887c2982bc36d24fea557892e2312692feb4bb919fa950ad81f',
+        );
+    });
+
+    it('produces the same signature as before for a generated route with array parameters', function (): void {
+        $signed = urlSigner()->signedRoute(
+            'newsletter.unsubscribe',
+            ['id' => 7, 'list' => 'weekly', 'tags' => ['a b', 'c/d']],
+        );
+
+        expect($signed)->toBe(
+            'https://example.com/newsletter/7/unsubscribe?list=weekly&tags%5B0%5D=a%20b&tags%5B1%5D=c%2Fd&signature=3faa7ba75ab644c967a946b8a776fc4353d68e1bd76797517430a4eb696cdac9',
+        );
+    });
+
+    it('verifies links that were signed before the change', function (string $signed): void {
+        expect(urlSigner()->hasValidSignature(signedRequest($signed)))->toBeTrue();
+    })->with([
+        'tenant host' => ['https://tenant.example.org/share/abc?b=2&a=1&signature=c4113b020887a9ea988c55800e3dc60af2695dc1a5b2c628a2684883b69c5c24'],
+        'ipv6 host' => ['http://[::1]:8000/x?a=1&signature=d2693e03155e87cf44cf4b4a3a77bafc575f78c4b2591fe367390a7aae716780'],
+        'credentials' => ['https://user:pw@example.com:8443/x?signature=f00d0fbfc518295469427ca60048f02f61b074c1d219467c70b9670fc0ad93c9'],
+        'generated route' => ['https://example.com/newsletter/7/unsubscribe?list=weekly&tags%5B0%5D=a%20b&tags%5B1%5D=c%2Fd&signature=3faa7ba75ab644c967a946b8a776fc4353d68e1bd76797517430a4eb696cdac9'],
+        'relative on base' => ['https://example.com/newsletter/7/unsubscribe?list=weekly&signature=8836fcb3b8a6099977f93f510eed240f8bbdf2e51a69f258a0cd1aaabbe63e93'],
+    ]);
+
+    it(
+        'signs raw and percent-encoded spellings of a URL to the same signature and returns the URL as given',
+        function (
+            string $raw,
+            string $encoded,
+        ): void {
+            $signer = urlSigner();
+            $signatureOf = static fn (string $signed): string => substr($signed, strrpos($signed, 'signature=') + 10);
+            $signedRaw = $signer->sign($raw);
+
+            expect($signedRaw)->toStartWith($raw)
+                ->and($signatureOf($signedRaw))->toBe($signatureOf($signer->sign($encoded)));
+        },
+    )->with([
+        'brackets' => ['/search?filter[a]=1', '/search?filter%5Ba%5D=1'],
+        'space' => ['/search?q=hello world', '/search?q=hello%20world'],
+        'non-ascii path' => ['/files/é.pdf', '/files/%C3%A9.pdf'],
+        'backslash' => ['/x?type=App\User', '/x?type=App%5CUser'],
+        'bare percent' => ['/sale?off=100%', '/sale?off=100%25'],
+    ]);
+
+    it('throws when signing a URL that names a host without a scheme', function (string $url): void {
+        urlSigner()->sign($url);
+    })->with([
+        'network path' => ['//example.com/x'],
+        'host and port' => ['localhost:8000/x'],
+    ])->throws(UrlSigningException::class, 'is not a valid URL');
+
+    it(
+        'throws when signing an absolute URL with an empty host, no path or a port above 65535',
+        function (string $url): void {
+            urlSigner()->sign($url);
+        },
+    )->with([
+        'empty host' => ['https:///x'],
+        'no path' => ['https://example.com'],
+        'port too big' => ['https://example.com:99999/x'],
+        'port far too big' => ['https://example.com:99999999999999999999/x'],
+    ])->throws(UrlSigningException::class, 'is not a valid URL');
+
+    it('throws when signing a URL whose port has more than five digits', function (): void {
+        urlSigner()->sign('https://example.com:000443/x');
+    })->throws(UrlSigningException::class, 'is not a valid URL');
+
+    it(
+        'throws when signing a URL whose host part is not valid or that holds a control character',
+        function (string $url): void {
+            urlSigner()->sign($url);
+        },
+    )->with([
+        'backslash before at sign' => ['https://example.com\\@evil.test/x'],
+        'non-ascii host' => ['https://exämple.com/x'],
+        'tab in path' => ["/a\tb"],
+    ])->throws(UrlSigningException::class, 'is not a valid URL');
+
+    it('throws when signing a URL that has a scheme but no host', function (string $url): void {
+        urlSigner()->sign($url);
+    })->with([
+        'mailto' => ['mailto:a@b.c'],
+        'single slash' => ['https:/x'],
+    ])->throws(UrlSigningException::class, 'is not a valid URL');
+
+    it('signs a path that parse_url() took for a port', function (string $path): void {
+        $signer = urlSigner();
+
+        expect($signer->hasValidSignature(signedRequest('https://example.com' . $signer->sign($path))))->toBeTrue();
+    })->with([
+        'time' => ['/time/10:30'],
+        'port-like segment' => ['/a:80/b'],
+    ]);
+
+    it('signs every UTF-8 byte of a raw path or query', function (string $raw, string $encoded): void {
+        $signer = urlSigner();
+        $signatureOf = static fn (string $signed): string => substr($signed, strrpos($signed, 'signature=') + 10);
+        $signedEncoded = $signer->sign($encoded);
+
+        expect($signatureOf($signer->sign($raw)))->toBe($signatureOf($signedEncoded))
+            ->and($signer->hasValidSignature(signedRequest('https://example.com' . $signedEncoded)))->toBeTrue();
+    })->with([
+        'sharp s path' => ['/ß', '/%C3%9F'],
+        'cjk query' => ['/x?q=日本', '/x?q=%E6%97%A5%E6%9C%AC'],
+    ]);
+
     it('throws an InvalidSignatureException that renders as a 403', function (): void {
         try {
             urlSigner()->assertValidSignature(signedRequest('https://example.com/a?signature=nope'));

@@ -94,4 +94,16 @@ class TestClientException extends MarkoException
                 . 'For JSON use postJson(), putJson(), patchJson() or deleteJson().',
         );
     }
+
+    public static function invalidUrl(
+        string $method,
+        string $uri,
+    ): self {
+        return new self(
+            message: "The test client cannot request $method $uri.",
+            context: 'The URL is neither a path nor an absolute http or https URL.',
+            suggestion: 'Pass a path starting with /, or an absolute URL with its scheme, '
+                . 'such as http://localhost:8000/posts.',
+        );
+    }
 }

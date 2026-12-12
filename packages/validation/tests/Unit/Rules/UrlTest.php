@@ -93,3 +93,29 @@ it('parses a bare url rule string as http and https only', function () {
     expect($rules[0]->passes('website', 'https://example.com', []))->toBeTrue()
         ->and($rules[0]->passes('website', 'javascript://%0aalert(1)', []))->toBeFalse();
 });
+
+it('passes a URL with raw square brackets in the query', function () {
+    expect((new Url())->passes('website', 'https://example.com/?filter[color]=red', []))->toBeTrue();
+});
+
+it('rejects hosts that break host name rules and URLs a browser would have to repair', function (string $value) {
+    expect((new Url())->passes('website', $value, []))->toBeFalse();
+})->with([
+    'underscore in host' => 'http://a_b.com',
+    'empty label' => 'http://example..com',
+    'leading space' => ' https://example.com',
+    'no slashes' => 'https:example.com',
+    'backslash before at' => 'https://example.com\@evil.test/',
+    'port out of range' => 'https://example.com:99999/',
+]);
+
+it('rejects a host whose last label is numeric', function (string $value) {
+    expect((new Url())->passes('website', $value, []))->toBeFalse();
+})->with([
+    'numeric last label' => 'https://example.123/',
+    'out of range IPv4' => 'http://256.1.1.1',
+]);
+
+it('rejects a file URL that names localhost even when file is allowed', function () {
+    expect((new Url('file'))->passes('path', 'file://localhost/etc/passwd', []))->toBeFalse();
+});

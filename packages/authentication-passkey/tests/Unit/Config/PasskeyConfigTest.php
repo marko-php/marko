@@ -69,3 +69,48 @@ it('ships a config file whose required values come from the environment', functi
         ->and($config['timeout_seconds'])->toBe(300)
         ->and($config['throttle'])->toBe(['max_attempts' => 5, 'decay_seconds' => 60]);
 });
+
+it('rejects an origin with credentials', function (string $origin): void {
+    expect(fn () => passkeyConfig(['authentication-passkey.allowed_origins' => [$origin]])->allowedOrigins())
+        ->toThrow(PasskeyConfigurationException::class, 'scheme://host[:port]');
+})->with([
+    'user' => 'https://user@example.com',
+    'user and password' => 'https://user:pw@example.com',
+    'empty user' => 'https://@example.com',
+]);
+
+it('rejects an origin whose port is above 65535', function (string $origin): void {
+    expect(fn () => passkeyConfig(['authentication-passkey.allowed_origins' => [$origin]])->allowedOrigins())
+        ->toThrow(PasskeyConfigurationException::class, 'scheme://host[:port]');
+})->with([
+    'just above' => 'https://example.com:99999',
+    'far above' => 'https://example.com:99999999999999999999',
+]);
+
+it('rejects an origin with an empty query, an empty fragment or no host', function (string $origin): void {
+    expect(fn () => passkeyConfig(['authentication-passkey.allowed_origins' => [$origin]])->allowedOrigins())
+        ->toThrow(PasskeyConfigurationException::class, 'scheme://host[:port]');
+})->with([
+    'empty query' => 'https://example.com?',
+    'empty fragment' => 'https://example.com#',
+    'no slashes' => 'https:example.com',
+    'no scheme' => 'example.com:443',
+]);
+
+it('rejects an origin whose port has more than five digits', function (string $origin): void {
+    expect(fn () => passkeyConfig(['authentication-passkey.allowed_origins' => [$origin]])->allowedOrigins())
+        ->toThrow(PasskeyConfigurationException::class, 'scheme://host[:port]');
+})->with([
+    'padded 443' => 'https://example.com:000443',
+    'padded 8443' => 'https://example.com:008443',
+]);
+
+it('rejects an origin whose host is not valid in a URL', function (string $origin): void {
+    expect(fn () => passkeyConfig(['authentication-passkey.allowed_origins' => [$origin]])->allowedOrigins())
+        ->toThrow(PasskeyConfigurationException::class, 'scheme://host[:port]');
+})->with([
+    'backslash' => 'https://evil.com\.example.com',
+    'space' => 'https://evil.com .example.com',
+    'pipe' => 'https://evil.com|.example.com',
+    'non-ascii letter' => 'https://ä.example.com',
+]);
