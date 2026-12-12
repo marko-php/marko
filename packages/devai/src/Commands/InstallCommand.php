@@ -10,6 +10,7 @@ use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\DevAi\Exceptions\DevAiInstallException;
+use Marko\DevAi\Installation\AgentFailureReport;
 use Marko\DevAi\Installation\AgentRegistry;
 use Marko\DevAi\Installation\DocsDriverResolver;
 use Marko\DevAi\Installation\GlobalLspInstallConsent;
@@ -109,7 +110,10 @@ readonly class InstallCommand implements CommandInterface
 
         $this->maybePrintClaudeMultiInstanceTip($context->selectedAgents, $output);
 
-        return 0;
+        $failures = $result['failures'] ?? [];
+        AgentFailureReport::write($failures, $output);
+
+        return $failures === [] ? 0 : 1;
     }
 
     /**

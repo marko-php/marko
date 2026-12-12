@@ -49,15 +49,20 @@ class BcryptPasswordHasher implements PasswordHasherInterface
     }
 
     /**
-     * Returns false for a password bcrypt cannot hash in full (over 72 bytes or containing a NUL byte),
-     * since no hash() result can belong to it. The dummy hash is still checked so rejecting such a
-     * password costs the same time as checking a real one.
+     * Against a bcrypt hash (any $2 prefix), returns false for a password bcrypt cannot hash in full
+     * (over 72 bytes or containing a NUL byte), since no hash() result can belong to it. The dummy
+     * hash is still checked so rejecting such a password costs the same time as checking a real one.
+     * Any other hash, such as one made before switching back from Argon2, is verified by
+     * password_verify() as it is, because bcrypt's limits do not apply to it.
      */
     public function verify(
         #[SensitiveParameter] string $password,
         string $hash,
     ): bool {
-        if (!$this->isHashable($password)) {
+        if (
+            str_starts_with($hash, '$2')
+            && !$this->isHashable($password)
+        ) {
             $this->verifyDummy($password);
 
             return false;

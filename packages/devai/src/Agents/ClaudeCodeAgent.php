@@ -7,6 +7,7 @@ namespace Marko\DevAi\Agents;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Contract\ReportsInstallNoticesInterface;
 use Marko\DevAi\Exceptions\DevAiInstallException;
+use Marko\DevAi\Exceptions\UnreadableConfigException;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\IntelephenseEnsurerInterface;
 use Marko\DevAi\Process\CommandRunnerInterface;
@@ -14,6 +15,7 @@ use Marko\DevAi\Skills\SkillsDistributor;
 use Marko\DevAi\ValueObject\GuidelinesContent;
 use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
+use Marko\DevAi\Writing\JsonConfigFile;
 
 class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
 {
@@ -31,6 +33,8 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
     public const array PLUGINS = ['marko-skills@marko', 'marko-lsp@marko', 'marko-mcp@marko'];
 
     private const string SKILLS_FOLDER = '.claude/skills';
+
+    private const string SETTINGS_FILE = '.claude/settings.json';
 
     /** @var list<string> */
     private array $notices = [];
@@ -57,7 +61,7 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
     }
 
     /**
-     * @throws DevAiInstallException
+     * @throws DevAiInstallException|UnreadableConfigException
      */
     public function install(
         InstallationContext $ctx,
@@ -120,16 +124,16 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
      * and enabled-plugin list. Cleans up any legacy LSP/MCP artifacts.
      *
      * @return array<string, mixed> the settings that were written
-     * @throws DevAiInstallException when the marketplace is already registered and --force is not passed
+     * @throws DevAiInstallException|UnreadableConfigException
      */
     private function writeSettings(
         string $projectRoot,
         bool $force,
     ): array {
+        $existing = $this->readExistingSettings($projectRoot);
+
         $this->cleanupLegacyLspFile($projectRoot);
         $this->cleanupLegacyMcpServer();
-
-        $existing = $this->readExistingSettings($this->settingsPath($projectRoot));
 
         $this->assertNotAlreadyRegistered($existing, $projectRoot, $force);
 
@@ -160,7 +164,7 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
     private function settingsPath(
         string $projectRoot,
     ): string {
-        return $projectRoot . '/.claude/settings.json';
+        return $projectRoot . '/' . self::SETTINGS_FILE;
     }
 
     /**
@@ -362,16 +366,19 @@ CLAUDE;
 
     /**
      * @return array<string, mixed>
+     * @throws UnreadableConfigException when settings.json exists but is not a JSON object
      */
     private function readExistingSettings(
-        string $settingsPath,
+        string $projectRoot,
     ): array {
-        if (!is_file($settingsPath)) {
-            return [];
-        }
-        $decoded = json_decode((string) file_get_contents($settingsPath), true);
-
-        return is_array($decoded) ? $decoded : [];
+        return json_decode(
+            JsonConfigFile::read(
+                $projectRoot,
+                self::SETTINGS_FILE,
+                UnreadableConfigException::settingsSuggestion(),
+            ),
+            true,
+        );
     }
 
     /**

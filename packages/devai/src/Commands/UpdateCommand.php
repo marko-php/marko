@@ -11,6 +11,7 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
+use Marko\DevAi\Installation\AgentFailureReport;
 use Marko\DevAi\Installation\GlobalLspInstallConsent;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\InstallationOrchestrator;
@@ -71,7 +72,6 @@ class UpdateCommand implements CommandInterface
         $context = new InstallationContext(
             selectedAgents: $config['agents'],
             force: true,
-            updateGitignore: false,
             skipLspDeps: $skipLspDeps,
         );
 
@@ -102,6 +102,9 @@ class UpdateCommand implements CommandInterface
             }
         }
 
-        return 0;
+        $failures = $result['failures'] ?? [];
+        AgentFailureReport::write($failures, $output);
+
+        return $failures === [] ? 0 : 1;
     }
 }
