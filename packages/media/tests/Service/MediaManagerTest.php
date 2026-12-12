@@ -7,6 +7,7 @@ namespace Marko\Media\Tests\Service;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Exceptions\FileNotFoundException as FilesystemFileNotFoundException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
@@ -14,11 +15,13 @@ use Marko\Media\Config\MediaConfig;
 use Marko\Media\Contracts\MediaRepositoryInterface;
 use Marko\Media\Contracts\UploadedFileCheckerInterface;
 use Marko\Media\Entity\Media;
+use Marko\Media\Exceptions\FileNotFoundException;
 use Marko\Media\Exceptions\UploadException;
 use Marko\Media\Service\MediaManager;
 use Marko\Media\Value\UploadedFile;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Throwable;
 
 function makeJpegContent(): string
 {
@@ -723,4 +726,50 @@ it('rejects a tmpPath the uploaded file checker does not trust before storing an
         ->and($repository->saved)->toBeEmpty();
 
     @unlink($tmpPath);
+});
+
+it('throws the media FileNotFoundException when the stored file is gone', function (): void {
+    $filesystemException = FilesystemFileNotFoundException::forPath('2024/01/gone.jpg');
+    $disk = $this->createStub(FilesystemInterface::class);
+    $disk->method('read')->willThrowException($filesystemException);
+
+    $manager = new MediaManager(
+        filesystemManager: makeFilesystemManager(['public' => $disk]),
+        config: makeMediaConfig(),
+        repository: makeRepository(),
+        clock: new FakeClock(),
+        uploadedFileChecker: makeUploadedFileChecker(),
+    );
+
+    $media = new Media();
+    $media->disk = 'public';
+    $media->path = '2024/01/gone.jpg';
+
+    try {
+        $manager->retrieve($media);
+        $thrown = null;
+    } catch (Throwable $thrown) {
+    }
+
+    expect($thrown)->toBeInstanceOf(FileNotFoundException::class)
+        ->and($thrown->getMessage())->toContain('2024/01/gone.jpg')->toContain('public')
+        ->and($thrown->getPrevious())->toBe($filesystemException);
+});
+
+it('accepts an upper-case extension and stores a lower-case one', function (): void {
+    $filesystem = makeFilesystem();
+    $manager = new MediaManager(
+        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
+        config: makeMediaConfig(),
+        repository: makeRepository(),
+        clock: new FakeClock(),
+        uploadedFileChecker: makeUploadedFileChecker(),
+    );
+
+    $media = $manager->upload(makeUploadedFile(name: 'PHOTO.JPG', extension: 'JPG'));
+
+    expect($media->path)->toEndWith('.jpg')
+        ->and($media->filename)->toEndWith('.jpg')
+        ->and($filesystem->exists($media->path))->toBeTrue()
+        ->and($media->originalFilename)->toBe('PHOTO.JPG');
 });
