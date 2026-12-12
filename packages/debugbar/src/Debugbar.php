@@ -131,7 +131,7 @@ class Debugbar implements ResettableInterface
             });
         }
 
-        ob_start(fn (string $buffer): string => $this->inject($buffer));
+        ob_start($this->inject(?));
     }
 
     public function isCapturing(): bool

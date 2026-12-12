@@ -92,7 +92,7 @@ abstract readonly class AbstractRequiredIfRule implements ImplicitRuleInterface,
         if (is_bool($actual)) {
             $accepted = $actual ? ['true', '1'] : ['false', '0'];
 
-            return array_any($this->values, static fn (string $value): bool => in_array($value, $accepted, true));
+            return array_any($this->values, in_array(?, $accepted, true));
         }
 
         if (

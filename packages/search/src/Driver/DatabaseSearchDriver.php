@@ -73,7 +73,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
         $table = $this->quote($this->tableName, 'table');
         $searchableFields = array_keys($this->searchable->getSearchableFields());
         $columns = implode(', ', array_map(
-            fn (string $field): string => $this->quote($field, 'column'),
+            $this->quote(?, 'column'),
             $this->selectableFields($searchableFields),
         ));
 

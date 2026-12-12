@@ -26,6 +26,7 @@ The following are handled automatically by the pre-commit toolchain (Rector, php
 
 - Minimum: PHP 8.6.0
 - Use PHP 8.5 features (still valid on 8.6): pipe operator (`|>`), `clone()` with properties, `array_first()`/`array_last()`, closures in constant expressions
+- Use PHP 8.6 partial function application (`$this->quote(?)`) for pass-through callbacks, within the limits below
 
 ### Prefer `array_find()` / `array_any()` / `array_all()` Over Foreach Loops
 
@@ -52,6 +53,27 @@ foreach ($this->roles as $role) {
 }
 return false;
 ```
+
+### Prefer Partial Application for Pass-Through Callbacks
+
+A callback that only forwards its one argument to another call is written as a partial (PHP 8.6).
+
+```php
+// CORRECT
+$quoted = array_map($this->quote(?), $keys);
+
+// WRONG
+$quoted = array_map(fn (string $key): string => $this->quote($key), $keys);
+```
+
+Write `?`, never `...` in its place. `...` also forwards extra arguments, such as the key `array_all()` passes, so `is_string(...)` throws there. Existing `f(...)` uses stay fine where no extra argument is passed.
+
+Keep the arrow function in these cases:
+
+- The result is negated, compared or combined.
+- The other arguments or the receiver are not plain values (calls, array reads, nullable or lazily set properties). A partial evaluates and type-checks them once, when it is created, even if the callback never runs.
+- The closure's parameter type differs from the target's, unless a native type or run-time check proves the input. PHPDoc does not count: an internal caller such as `array_map` coerces scalars, so a `TypeError` would become silent coercion.
+- The target is `new`, `?->`, `self::` or `parent::` (on 8.6.0 they resolve against the called class), a variable callable (`$callback(?)` checks arity at creation), a call with named arguments (php-cs-fixer breaks the spacing) or a by-reference parameter.
 
 ## Naming Conventions
 

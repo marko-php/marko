@@ -41,19 +41,19 @@ class LspServer
 
     private function registerHandlers(): void
     {
-        $this->protocol->registerMethod('initialize', fn (array $params) => $this->initialize($params));
+        $this->protocol->registerMethod('initialize', $this->initialize(?));
         $this->protocol->registerMethod('initialized', fn (array $params) => null);
         $this->protocol->registerMethod('shutdown', fn (array $params) => $this->shutdown());
-        $this->protocol->registerMethod('textDocument/didOpen', fn (array $params) => $this->didOpen($params));
-        $this->protocol->registerMethod('textDocument/didChange', fn (array $params) => $this->didChange($params));
-        $this->protocol->registerMethod('textDocument/didClose', fn (array $params) => $this->didClose($params));
-        $this->protocol->registerMethod('textDocument/completion', fn (array $params) => $this->completion($params));
-        $this->protocol->registerMethod('textDocument/definition', fn (array $params) => $this->definition($params));
-        $this->protocol->registerMethod('textDocument/hover', fn (array $params) => $this->hover($params));
-        $this->protocol->registerMethod('textDocument/diagnostic', fn (array $params) => $this->diagnostic($params));
+        $this->protocol->registerMethod('textDocument/didOpen', $this->didOpen(?));
+        $this->protocol->registerMethod('textDocument/didChange', $this->didChange(?));
+        $this->protocol->registerMethod('textDocument/didClose', $this->didClose(?));
+        $this->protocol->registerMethod('textDocument/completion', $this->completion(?));
+        $this->protocol->registerMethod('textDocument/definition', $this->definition(?));
+        $this->protocol->registerMethod('textDocument/hover', $this->hover(?));
+        $this->protocol->registerMethod('textDocument/diagnostic', $this->diagnostic(?));
         $this->protocol->registerMethod(
             'textDocument/codeLens',
-            fn (array $params) => $this->codeLensRequest($params),
+            $this->codeLensRequest(?),
         );
     }
 

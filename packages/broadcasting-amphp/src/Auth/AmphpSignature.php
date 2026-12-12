@@ -93,7 +93,7 @@ readonly class AmphpSignature
             || !is_int($claims['e'] ?? null)
             || !is_array($claims['c'] ?? null)
             || !array_is_list($claims['c'])
-            || !array_all($claims['c'], fn (mixed $channel): bool => is_string($channel))
+            || !array_all($claims['c'], is_string(?))
 
         ) {
             return null;

@@ -367,7 +367,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         array $identifiers,
     ): array {
         return array_map(
-            fn (string $identifier): string => $this->quote($identifier),
+            $this->quote(?),
             $identifiers,
         );
     }

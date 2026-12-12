@@ -165,14 +165,14 @@ class ArgumentResolver
         if ($type instanceof ReflectionUnionType) {
             return array_any(
                 $type->getTypes(),
-                fn (ReflectionType $member): bool => $this->matchesType($member, $value, $parameter),
+                $this->matchesType(?, $value, $parameter),
             );
         }
 
         if ($type instanceof ReflectionIntersectionType) {
             return array_all(
                 $type->getTypes(),
-                fn (ReflectionType $member): bool => $this->matchesType($member, $value, $parameter),
+                $this->matchesType(?, $value, $parameter),
             );
         }
 

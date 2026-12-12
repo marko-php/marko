@@ -202,7 +202,7 @@ class DiffCalculator
                 || in_array($column->name, $addedColumnNames, true)
                 || array_any(
                     $entityTable->indexes,
-                    fn (Index $index): bool => $this->isFullUniqueIndexOn($index, $column->name),
+                    $this->isFullUniqueIndexOn(?, $column->name),
                 )
             ) {
                 continue;
@@ -261,7 +261,7 @@ class DiffCalculator
 
             if (!array_any(
                 $databaseIndexes,
-                fn (Index $databaseIndex): bool => $this->isFullUniqueIndexOn($databaseIndex, $columnName),
+                $this->isFullUniqueIndexOn(?, $columnName),
             )) {
                 $indexesToAdd[] = $index;
             }
@@ -316,7 +316,7 @@ class DiffCalculator
 
             if (array_any(
                 $uniqueEntityColumns,
-                fn (string $columnName): bool => $this->isFullUniqueIndexOn($index, $columnName),
+                $this->isFullUniqueIndexOn($index, ?),
             )) {
                 continue;
             }
@@ -460,7 +460,7 @@ class DiffCalculator
     ): bool {
         return array_any(
             [...$unmanagedIndexes, ...$this->ignoredIndexes],
-            static fn (string $pattern): bool => fnmatch($pattern, $indexName),
+            fnmatch(?, $indexName),
         );
     }
 
@@ -484,7 +484,7 @@ class DiffCalculator
         foreach ($entityForeignKeys as $entityFk) {
             if (!array_any(
                 $databaseForeignKeys,
-                fn (ForeignKey $dbFk): bool => $this->foreignKeysMatch($entityFk, $dbFk),
+                $this->foreignKeysMatch($entityFk, ?),
             )) {
                 $foreignKeysToAdd[] = $entityFk;
             }
@@ -511,7 +511,7 @@ class DiffCalculator
         foreach ($databaseForeignKeys as $dbFk) {
             if (!array_any(
                 $entityForeignKeys,
-                fn (ForeignKey $entityFk): bool => $this->foreignKeysMatch($entityFk, $dbFk),
+                $this->foreignKeysMatch(?, $dbFk),
             )) {
                 $foreignKeysToDrop[] = $dbFk;
             }

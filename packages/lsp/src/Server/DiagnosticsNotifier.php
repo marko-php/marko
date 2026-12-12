@@ -24,7 +24,7 @@ class DiagnosticsNotifier
         array $diagnostics,
     ): void {
         $stamped = array_map(
-            fn (array $diag) => array_merge($diag, ['source' => self::SOURCE]),
+            array_merge(?, ['source' => self::SOURCE]),
             $diagnostics,
         );
 

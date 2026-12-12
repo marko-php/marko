@@ -183,9 +183,9 @@ abstract class Repository implements RepositoryInterface
         $rows = $this->connection->query($sql);
 
         $entities = array_map(
-            fn (array $row): Entity => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 static::ENTITY_CLASS,
-                $row,
+                ?,
                 $this->metadata,
             ),
             $rows,
@@ -226,9 +226,9 @@ abstract class Repository implements RepositoryInterface
         $rows = $this->connection->query($sql, $bindings);
 
         $entities = array_map(
-            fn (array $row): Entity => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 static::ENTITY_CLASS,
-                $row,
+                ?,
                 $this->metadata,
             ),
             $rows,

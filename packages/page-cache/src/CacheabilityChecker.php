@@ -260,7 +260,7 @@ readonly class CacheabilityChecker
             $cookieNames,
             fn (string $name): bool => array_any(
                 $patterns,
-                fn (string $pattern): bool => fnmatch($pattern, $name),
+                fnmatch(?, $name),
             ),
         );
     }
@@ -282,7 +282,7 @@ readonly class CacheabilityChecker
         return $host !== ''
             && array_any(
                 $trustedHosts,
-                fn (string $pattern): bool => fnmatch($pattern, $host),
+                fnmatch(?, $host),
             );
     }
 

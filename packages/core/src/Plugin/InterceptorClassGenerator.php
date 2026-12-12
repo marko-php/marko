@@ -188,7 +188,7 @@ class InterceptorClassGenerator
         $className = $this->buildClassName($targetClass) . '_' . $methodsHash;
 
         $methodCode = implode("\n\n", array_map(
-            fn (ReflectionMethod $m) => $this->generateSubclassMethod($m),
+            $this->generateSubclassMethod(?),
             array_filter(
                 $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
                 fn (ReflectionMethod $m) => in_array($m->getName(), $pluggedMethods, true)
@@ -269,7 +269,7 @@ class InterceptorClassGenerator
         ];
         $others = array_values(array_filter(
             array_diff(class_implements($concreteClass), $excluded),
-            fn (string $interface) => $this->canKeepInterface($interface, $excluded, $pluginRegistry),
+            $this->canKeepInterface(?, $excluded, $pluginRegistry),
         ));
         sort($others);
 
@@ -386,7 +386,7 @@ class InterceptorClassGenerator
 
         if (array_any(
             array_diff($hierarchy, $coveredInterfaces),
-            fn (string $name) => $pluginRegistry->hasPluginsFor($name),
+            $pluginRegistry->hasPluginsFor(?),
         )) {
             return false;
         }
@@ -399,7 +399,7 @@ class InterceptorClassGenerator
 
         return !array_any(
             $this->collectInterfaceMethods($reflection),
-            fn (ReflectionMethod $method) => $this->isUnreproducible($method),
+            $this->isUnreproducible(?),
         );
     }
 
@@ -419,7 +419,7 @@ class InterceptorClassGenerator
             || $method->returnsReference()
             || in_array($method->getName(), self::RESERVED_METHOD_NAMES, true)
             || $this->containsStaticType($method->getReturnType())
-            || array_any($method->getParameters(), fn (ReflectionParameter $p) => $this->hasObjectDefault($p));
+            || array_any($method->getParameters(), $this->hasObjectDefault(?));
     }
 
     /**
@@ -436,7 +436,7 @@ class InterceptorClassGenerator
             $type instanceof ReflectionUnionType
             || $type instanceof ReflectionIntersectionType
         ) {
-            return array_any($type->getTypes(), fn (ReflectionType $t) => $this->containsStaticType($t));
+            return array_any($type->getTypes(), $this->containsStaticType(?));
         }
 
         return false;
@@ -460,7 +460,7 @@ class InterceptorClassGenerator
         mixed $value,
     ): bool {
         if (is_array($value)) {
-            return array_any($value, fn (mixed $item) => $this->containsObject($item));
+            return array_any($value, $this->containsObject(?));
         }
 
         return is_object($value)
@@ -569,7 +569,7 @@ class InterceptorClassGenerator
         bool $delegated = false,
     ): string {
         return implode(', ', array_map(
-            fn (ReflectionParameter $p) => $this->renderParameter($p, $delegated),
+            $this->renderParameter(?, $delegated),
             $method->getParameters(),
         ));
     }
@@ -651,14 +651,14 @@ class InterceptorClassGenerator
 
         if ($type instanceof ReflectionUnionType) {
             return implode('|', array_map(
-                fn ($t) => $this->renderType($t),
+                $this->renderType(?),
                 $type->getTypes(),
             ));
         }
 
         if ($type instanceof ReflectionIntersectionType) {
             return implode('&', array_map(
-                fn ($t) => $this->renderType($t),
+                $this->renderType(?),
                 $type->getTypes(),
             ));
         }

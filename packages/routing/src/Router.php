@@ -145,7 +145,7 @@ readonly class Router
     {
         return array_values(array_filter(
             $this->globalMiddleware,
-            fn (string $middleware): bool => $this->hasClassAttribute($middleware, RunsOnUnmatched::class),
+            $this->hasClassAttribute(?, RunsOnUnmatched::class),
         ));
     }
 

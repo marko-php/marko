@@ -57,7 +57,7 @@ readonly class CacheableRouteValidator
 
             $authMiddleware = array_find(
                 $activeMiddleware,
-                fn (string $middleware): bool => $this->matchesAuthPattern($middleware, $patterns),
+                $this->matchesAuthPattern(?, $patterns),
             );
 
             if ($authMiddleware !== null) {
@@ -95,7 +95,7 @@ readonly class CacheableRouteValidator
 
         return array_any(
             $patterns,
-            fn (string $pattern): bool => fnmatch($pattern, $shortName, FNM_CASEFOLD),
+            fnmatch(?, $shortName, FNM_CASEFOLD),
         );
     }
 }

@@ -38,7 +38,7 @@ readonly class SectionController
         $user = $this->adminGuard->guard()->user();
         $sections = array_values(array_filter(
             $this->sectionRegistry->all(),
-            fn (AdminSectionInterface $section): bool => $this->userCanAccessSection($user, $section),
+            $this->userCanAccessSection($user, ?),
         ));
 
         $data = array_map(
@@ -130,7 +130,7 @@ readonly class SectionController
 
         return array_any(
             $menuItems,
-            fn (MenuItemInterface $menuItem): bool => $this->userCanAccessMenuItem($user, $menuItem),
+            $this->userCanAccessMenuItem($user, ?),
         );
     }
 
@@ -149,7 +149,7 @@ readonly class SectionController
 
         return array_any(
             $user->getPermissionKeys(),
-            fn (string $permissionKey): bool => $this->permissionRegistry->matches($permissionKey, $permission),
+            $this->permissionRegistry->matches(?, $permission),
         );
     }
 }

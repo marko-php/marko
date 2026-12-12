@@ -132,10 +132,10 @@ class RouteDiscovery
 
         return [
             'middleware' => array_values(array_unique(array_merge(
-                ...array_map(fn (ReflectionClass $class): array => $this->getClassMiddleware($class), $hierarchy),
+                ...array_map($this->getClassMiddleware(?), $hierarchy),
             ))),
             'withoutMiddleware' => array_merge(
-                ...array_map(fn (ReflectionClass $class): array => $this->getWithoutMiddleware($class), $hierarchy),
+                ...array_map($this->getWithoutMiddleware(?), $hierarchy),
             ),
         ];
     }

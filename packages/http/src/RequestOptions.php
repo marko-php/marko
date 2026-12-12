@@ -131,7 +131,7 @@ class RequestOptions
 
         $bodies = array_values(array_filter(
             self::BODY_OPTIONS,
-            fn (string $key): bool => array_key_exists($key, $options),
+            array_key_exists(?, $options),
         ));
 
         if (count($bodies) > 1) {

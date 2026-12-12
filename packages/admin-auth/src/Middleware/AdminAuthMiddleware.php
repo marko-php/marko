@@ -117,8 +117,8 @@ readonly class AdminAuthMiddleware implements MiddlewareInterface
         // Check wildcard patterns: iterate user's permission keys as patterns
         return array_any(
             $user->getPermissionKeys(),
-            fn (string $permissionKey): bool => $this->permissionRegistry->matches(
-                $permissionKey,
+            $this->permissionRegistry->matches(
+                ?,
                 $requiredPermission,
             ),
         );

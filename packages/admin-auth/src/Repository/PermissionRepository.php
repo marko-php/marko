@@ -155,7 +155,7 @@ class PermissionRepository extends Repository implements PermissionRepositoryInt
 
             $wildcardKeys = array_values(array_filter(
                 array_map(fn (Permission $permission): string => $permission->key, array_values($permissions)),
-                fn (string $key): bool => $this->isWildcard($key),
+                $this->isWildcard(?),
             ));
             sort($wildcardKeys, SORT_STRING);
 

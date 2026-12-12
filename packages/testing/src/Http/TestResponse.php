@@ -696,7 +696,7 @@ class TestResponse
 
             if (
                 is_string($key)
-                && !array_any($messages, static fn (string $message): bool => str_contains($message, $value))
+                && !array_any($messages, str_contains(?, $value))
             ) {
                 $this->fail(
                     "Expected a flashed validation error for [$field] containing [$value] but its errors were "
@@ -970,7 +970,7 @@ class TestResponse
             return $data;
         }
 
-        $data = array_map(fn (mixed $value): mixed => $this->normalize($value), $data);
+        $data = array_map($this->normalize(?), $data);
 
         if (!array_is_list($data)) {
             ksort($data);

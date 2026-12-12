@@ -55,7 +55,7 @@ class DatabaseFailedJobRepository implements FailedJobRepositoryInterface
         $sql = "SELECT id, queue, payload, exception, failed_at FROM {$this->table()} ORDER BY failed_at DESC";
         $rows = $this->connection->query($sql);
 
-        return array_map(fn (array $row): FailedJob => $this->hydrateFailedJob($row), $rows);
+        return array_map($this->hydrateFailedJob(?), $rows);
     }
 
     /**

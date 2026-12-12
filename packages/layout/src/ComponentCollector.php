@@ -39,7 +39,7 @@ readonly class ComponentCollector implements ComponentCollectorInterface
 
             $matches = array_any(
                 $definition->handles,
-                fn (string $componentHandle): bool => $this->handleResolver->matches($componentHandle, $handle),
+                $this->handleResolver->matches(?, $handle),
             );
 
             if ($matches) {

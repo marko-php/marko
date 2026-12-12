@@ -160,7 +160,7 @@ class RouteCollection
     public function inMatchOrder(): array
     {
         return array_merge(...array_map(
-            fn (string $method): array => $this->byMethod($method),
+            $this->byMethod(?),
             $this->sortMethods($this->methods()),
         ));
     }

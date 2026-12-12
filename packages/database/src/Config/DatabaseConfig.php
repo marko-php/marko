@@ -265,7 +265,7 @@ readonly class DatabaseConfig
         $ignoreIndexes = $config['migrations']['ignore_indexes'] ?? [];
 
         $isListOfStrings = is_array($ignoreIndexes)
-            && array_all($ignoreIndexes, static fn (mixed $name): bool => is_string($name));
+            && array_all($ignoreIndexes, is_string(?));
 
         if (!$isListOfStrings) {
             throw ConfigurationException::invalidIgnoreIndexes();

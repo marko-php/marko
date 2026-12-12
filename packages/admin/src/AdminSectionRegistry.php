@@ -78,7 +78,7 @@ class AdminSectionRegistry implements AdminSectionRegistryInterface
     public function all(): array
     {
         $sections = array_map(
-            fn (string $id): AdminSectionInterface => $this->get($id),
+            $this->get(?),
             array_keys($this->sections),
         );
 

@@ -187,7 +187,7 @@ class Migrator
         }
 
         $names = array_map(
-            fn (string $file): string => pathinfo($file, PATHINFO_FILENAME),
+            pathinfo(?, PATHINFO_FILENAME),
             $files,
         );
 

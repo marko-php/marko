@@ -94,7 +94,7 @@ readonly class ContextRedactor
         return isset($this->keys[$normalized])
             || array_any(
                 $this->credentialWords,
-                fn (string $word): bool => str_contains($normalized, $word),
+                str_contains($normalized, ?),
             );
     }
 

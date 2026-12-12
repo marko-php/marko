@@ -282,14 +282,14 @@ class PluginDiscovery
         if ($type instanceof ReflectionUnionType) {
             return array_any(
                 $type->getTypes(),
-                fn (ReflectionType $member): bool => $this->typeCanHoldTarget($member, $pluginClass, $targetClass),
+                $this->typeCanHoldTarget(?, $pluginClass, $targetClass),
             );
         }
 
         if ($type instanceof ReflectionIntersectionType) {
             return array_all(
                 $type->getTypes(),
-                fn (ReflectionType $member): bool => $this->typeCanHoldTarget($member, $pluginClass, $targetClass),
+                $this->typeCanHoldTarget(?, $pluginClass, $targetClass),
             );
         }
 

@@ -427,7 +427,7 @@ readonly class RelationshipLoader
         array $entities,
         string $propertyName,
     ): array {
-        return array_map(fn (Entity $entity) => $this->getPropertyValue($entity, $propertyName), $entities);
+        return array_map($this->getPropertyValue(?, $propertyName), $entities);
     }
 
     /**

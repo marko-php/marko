@@ -49,7 +49,7 @@ readonly class RequestStateResetter
         foreach ($instances as $instance) {
             $chain = $this->proxyChain($instance);
 
-            if (array_any($chain, fn (object $link): bool => in_array($link, $except, true))) {
+            if (array_any($chain, in_array(?, $except, true))) {
                 continue;
             }
 

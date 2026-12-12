@@ -146,7 +146,7 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
         if (
             !isset($record[$field])
             || !is_array($record[$field])
-            || !array_all($record[$field], fn (mixed $value): bool => is_string($value))
+            || !array_all($record[$field], is_string(?))
         ) {
             throw DiscoveryCacheException::malformedSection(
                 self::KEY,

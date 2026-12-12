@@ -113,7 +113,7 @@ readonly class PasskeyConfig
         $relyingPartyId = $this->relyingPartyId();
 
         return array_map(
-            fn (mixed $origin): string => $this->normaliseOrigin($origin, $relyingPartyId),
+            $this->normaliseOrigin(?, $relyingPartyId),
             $origins,
         );
     }

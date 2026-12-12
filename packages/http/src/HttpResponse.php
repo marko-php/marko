@@ -43,7 +43,7 @@ readonly class HttpResponse
             $this->headers === []
             && $this->headerValues !== []
         ) {
-            return array_map(static fn (array $values): string => implode(', ', $values), $this->headerValues);
+            return array_map(implode(', ', ?), $this->headerValues);
         }
 
         return $this->headers;
