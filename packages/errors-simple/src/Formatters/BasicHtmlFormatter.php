@@ -48,10 +48,8 @@ HTML;
     ): string {
         $exceptionClass = $this->escape($report->throwable::class);
         $message = $this->formatInlineCode($this->escape($report->message));
-        $file = $this->escape($report->file);
-        $line = $report->line;
         $stackTraceHtml = $this->formatStackTrace($report->trace);
-        $codeSnippetHtml = $this->formatCodeSnippet($report->file, $line);
+        $codeSnippetHtml = $this->formatCodeSnippet($report->file, $report->line);
         $contextHtml = $this->formatContext($report->context);
         $suggestionHtml = $this->formatSuggestion($report->suggestion);
         $previousHtml = $this->formatPrevious($report->previous);
@@ -249,10 +247,6 @@ HTML;
     ): string {
         $snippet = $this->extractor->extract($file, $errorLine);
 
-        if (empty($snippet['lines'])) {
-            return '';
-        }
-
         $escapedFile = $this->escape($file);
         $lines = '';
         foreach ($snippet['lines'] as $lineNumber => $code) {
@@ -262,10 +256,12 @@ HTML;
             $lines .= "<div$lineClass><span class=\"line-number\">$lineNumber</span>$escapedCode</div>";
         }
 
+        $codeBlock = empty($snippet['lines']) ? '' : "<div class=\"code-block\">$lines</div>";
+
         return <<<HTML
 <div class="callout callout-neutral">
     <div class="callout-label">Where it happens</div>
-    <div class="code-wrapper"><div class="code-header">$escapedFile:$errorLine</div><div class="code-block">$lines</div></div>
+    <div class="code-wrapper"><div class="code-header">$escapedFile:$errorLine</div>$codeBlock</div>
 </div>
 HTML;
     }
