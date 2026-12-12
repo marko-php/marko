@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Log\Config\LogConfig;
@@ -342,6 +343,22 @@ it('throws when max_file_size is not configured', function (): void {
 
     expect(fn () => $config->maxFileSize())
         ->toThrow(ConfigNotFoundException::class);
+});
+
+it('rejects a LOG_MAX_FILE_SIZE of 0', function (): void {
+    $saved = $_ENV['LOG_MAX_FILE_SIZE'] ?? null;
+    $_ENV['LOG_MAX_FILE_SIZE'] = '0';
+
+    try {
+        expect(fn () => require dirname(__DIR__, 3) . '/config/log.php')
+            ->toThrow(ConfigException::class, 'Environment variable "LOG_MAX_FILE_SIZE" must be at least 1');
+    } finally {
+        if ($saved === null) {
+            unset($_ENV['LOG_MAX_FILE_SIZE']);
+        } else {
+            $_ENV['LOG_MAX_FILE_SIZE'] = $saved;
+        }
+    }
 });
 
 it('config file contains all required keys with defaults', function (): void {

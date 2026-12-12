@@ -18,6 +18,7 @@ class PreferenceRouteResolver
     public function __construct(
         private PreferenceRegistry $preferenceRegistry,
         private RouteDiscovery $routeDiscovery,
+        private RouteAttributeReader $attributeReader = new RouteAttributeReader(),
     ) {}
 
     /**
@@ -125,7 +126,7 @@ class PreferenceRouteResolver
             return false;
         }
 
-        return !empty($method->getAttributes(DisableRoute::class));
+        return $this->attributeReader->matching($method, DisableRoute::class) !== [];
     }
 
     /**
@@ -146,7 +147,7 @@ class PreferenceRouteResolver
             return false;
         }
 
-        return !empty($method->getAttributes(InheritRoute::class));
+        return $this->attributeReader->matching($method, InheritRoute::class) !== [];
     }
 
     /**

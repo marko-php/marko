@@ -45,6 +45,8 @@ Both files are written inside a `<!-- BEGIN/END marko:devai -->` marker block: e
 
   Each entry is a `plugin@marketplace` key set to `true`. Listing a plugin here enables it, but does not install it on its own. `devai:install` only ever adds or replaces the `*@marko` entries, so any other plugins you have enabled are preserved.
 
+If `.claude/settings.json` has comments or trailing commas, or is not a JSON object, devai leaves it as it is. The command prints the error and exits with code 1. The other agents are still installed, but for Claude Code the plugins and skills are not written or installed until the file is fixed. There is nothing to add by hand: fix the file and run `marko devai:update`. See [A config file cannot be read](/docs/ai-assisted-development/troubleshooting/#a-config-file-cannot-be-read).
+
 ### Plugin installation
 
 After writing the settings, `devai:install` adds the marketplace, installs the three plugins itself and checks that they landed. `<version>` is the ref pinned in `extraKnownMarketplaces.marko` (your installed Marko version, such as `0.12.0`):

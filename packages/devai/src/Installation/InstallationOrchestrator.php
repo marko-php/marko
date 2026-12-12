@@ -7,6 +7,7 @@ namespace Marko\DevAi\Installation;
 use DateTimeInterface;
 use Marko\DevAi\Contract\ReportsInstallNoticesInterface;
 use Marko\DevAi\Exceptions\DevAiInstallException;
+use Marko\DevAi\Exceptions\UnreadableConfigException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Process\CommandRunnerInterface;
 use Marko\DevAi\Rendering\AgentsMdRenderer;
@@ -39,7 +40,7 @@ class InstallationOrchestrator
     ) {}
 
     /**
-     * @return array{status: string, message?: string, log?: list<string>}
+     * @return array{status: string, message?: string, log?: list<string>, failures?: array<string, UnreadableConfigException>} failures: agent name => the config file it could not read, empty when every agent was configured
      * @throws DevAiInstallException when there is no agent or a name is unknown, or an agent rejects the install (e.g. already-registered settings without --force)
      */
     public function install(
@@ -87,11 +88,18 @@ class InstallationOrchestrator
         // Drop what a failed earlier run left behind.
         SkillsDistributor::takeShipped();
 
+        $failures = [];
         foreach ($ctx->selectedAgents as $agentName) {
             $progress('Configuring agent: ' . $agentName . '…');
             $agent = $agents[$agentName];
-            $agent->install($installCtx, $projectRoot);
-            $this->log[] = "[$agentName] configured";
+
+            try {
+                $agent->install($installCtx, $projectRoot);
+                $this->log[] = "[$agentName] configured";
+            } catch (UnreadableConfigException $exception) {
+                $failures[$agentName] = $exception;
+                $this->log[] = "[$agentName] FAILED: " . $exception->getMessage();
+            }
 
             if ($agent instanceof ReportsInstallNoticesInterface) {
                 foreach ($agent->takeNotices() as $notice) {
@@ -130,7 +138,7 @@ class InstallationOrchestrator
         $this->warmFrameworkCaches($projectRoot, $markoBin, $progress);
         $this->buildDocsIndex($projectRoot, $markoBin, $progress);
 
-        return ['status' => 'installed', 'log' => $this->log];
+        return ['status' => 'installed', 'log' => $this->log, 'failures' => $failures];
     }
 
     /**

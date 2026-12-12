@@ -35,7 +35,7 @@ return [
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
-    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 0),
+    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 1),
     'escape_newlines' => true,
     'redact_keys' => [
         'password',
@@ -228,7 +228,20 @@ Config is compiled into the [discovery cache](/docs/packages/core/#deploying-to-
 
 ### Swapping Rotation Strategies
 
-Replace the default daily rotation with size-based rotation via [Preference](/docs/packages/core/):
+Replace the default daily rotation with size-based rotation by binding the interface in your app module. The limit comes from `LOG_MAX_FILE_SIZE`:
+
+```php title="app/logging/module.php"
+use Marko\Log\File\Rotation\RotationStrategyInterface;
+use Marko\Log\File\Rotation\SizeRotation;
+
+return [
+    'bindings' => [
+        RotationStrategyInterface::class => SizeRotation::class,
+    ],
+];
+```
+
+To fix the size in code instead, use a [Preference](/docs/packages/core/). A subclass that passes its own `maxSize` ignores `LOG_MAX_FILE_SIZE`:
 
 ```php
 use Marko\Core\Attributes\Preference;

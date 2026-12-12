@@ -43,6 +43,7 @@ function logFileContainer(
         'log.level' => 'debug',
         'log.file_mode' => 0600,
         'log.dir_mode' => 0700,
+        'log.max_file_size' => 10 * 1024 * 1024,
     ]));
     $container->instance(LogFormatterInterface::class, new LineFormatter());
     $container->instance(ClockInterface::class, new FakeClock('2026-01-21 09:30:15'));

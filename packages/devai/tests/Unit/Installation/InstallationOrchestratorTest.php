@@ -9,7 +9,6 @@ use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\Exceptions\DevAiInstallException;
 use Marko\DevAi\Guidelines\GuidelinesAggregator;
 use Marko\DevAi\Installation\AgentRegistry;
-use Marko\DevAi\Installation\DocsDriverResolver;
 use Marko\DevAi\Installation\InstallationContext;
 use Marko\DevAi\Installation\InstallationOrchestrator;
 use Marko\DevAi\Process\CommandRunnerInterface;
@@ -119,7 +118,6 @@ function makeInstallOrchestrator(
         guidelinesAggregator: new GuidelinesAggregator($walker, $devaiRoot),
         skillsDistributor: new SkillsDistributor($walker, $devaiRoot),
         runner: $runner ?? makeRecordingRunner(),
-        docsDriverResolver: new DocsDriverResolver(),
     );
 }
 
@@ -1231,3 +1229,41 @@ it('still skips when the marker is not valid JSON or has no agents key', functio
     'not valid JSON' => ['{not json'],
     'no agents key' => ['{"installedAt": "2026-01-01T00:00:00+00:00"}'],
 ]);
+
+it('still stops at a failure that is not an unreadable config file', function (): void {
+    $failing = new readonly class () implements AgentInterface
+    {
+        public function name(): string
+        {
+            return 'failing-agent';
+        }
+
+        public function displayName(): string
+        {
+            return 'Failing Agent';
+        }
+
+        public function isInstalled(): bool
+        {
+            return true;
+        }
+
+        public function install(
+            InstallationContext $ctx,
+            string $projectRoot,
+        ): void {
+            throw DevAiInstallException::alreadyRegistered($projectRoot);
+        }
+    };
+    $next = makeInstallSpyAgent(installed: true);
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['failing-agent' => $failing, 'test-agent' => $next]),
+    );
+
+    expect(fn () => $orchestrator->install(
+        new InstallationContext(selectedAgents: ['failing-agent', 'test-agent']),
+        $this->tempRoot,
+    ))->toThrow(DevAiInstallException::class, 'already registered')
+        ->and($next->installCount)->toBe(0)
+        ->and(file_exists($this->tempRoot . '/.marko/devai.json'))->toBeFalse();
+});
