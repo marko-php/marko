@@ -14,6 +14,7 @@ use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Exceptions\InvalidRouteParameterException;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RouteException;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -40,6 +41,7 @@ readonly class Router
         private ContainerInterface $container,
         private array $globalMiddleware = [],
         ExceptionRenderer $exceptionRenderer = new ExceptionRenderer(),
+        private ?ActiveRequest $activeRequest = null,
     ) {
         $this->pipeline = new MiddlewarePipeline($container, $exceptionRenderer);
     }
@@ -58,6 +60,8 @@ readonly class Router
     public function handle(
         Request $request,
     ): Response {
+        $this->activeRequest?->begin($request);
+
         $response = $this->dispatch($request);
 
         return $request->method() === 'HEAD' ? $response->withoutBody() : $response;

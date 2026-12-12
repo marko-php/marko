@@ -23,6 +23,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Exceptions\NoDriverException;
 use Override;
@@ -56,6 +57,7 @@ class AuthManager implements ResettableInterface
         private readonly ?UserPersisterResolver $userPersisterResolver = null,
         private readonly ?LoginChallengeResolver $loginChallengeResolver = null,
         private readonly ?PrimaryReadScopeInterface $primaryReadScope = null,
+        private readonly ?ActiveRequest $activeRequest = null,
     ) {}
 
     /**
@@ -214,6 +216,7 @@ class AuthManager implements ResettableInterface
             'providerName' => $this->config->guardProviderName($name, $guardConfig),
             'challenges' => $challenges,
             'primaryReadScope' => $this->primaryReadScope,
+            'activeRequest' => $this->activeRequest,
         ]);
     }
 

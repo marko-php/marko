@@ -13,6 +13,7 @@ use Marko\Authorization\Exceptions\AuthorizationConfigurationException;
 use Marko\Authorization\Middleware\AuthorizationMiddleware;
 use Marko\Core\Application;
 use Marko\Routing\Http\Request;
+use Marko\Session\Contracts\SessionInterface;
 use Marko\Testing\Fake\FakeGuard;
 use RuntimeException;
 
@@ -377,6 +378,8 @@ describe('#[Can] boot validation', function (): void {
 
         $app = canBootApplication($project['base']);
         $app->initialize();
+        // This app has no SessionMiddleware, so arm the session the guard reads
+        $app->container->get(SessionInterface::class)->arm();
 
         expect($app->router->handle(canBootRequest('/admin'))->statusCode())->toBe(401);
     });

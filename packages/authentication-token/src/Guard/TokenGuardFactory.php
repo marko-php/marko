@@ -11,6 +11,7 @@ use Marko\AuthenticationToken\Http\CurrentRequest;
 use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Config\DatabaseTimezoneConfig;
+use Marko\Routing\Http\ActiveRequest;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -26,6 +27,7 @@ readonly class TokenGuardFactory
         private DatabaseTimezoneConfig $databaseTimezoneConfig,
         private EventDispatcherInterface $eventDispatcher,
         private ObjectFactoryInterface $objectFactory,
+        private ActiveRequest $activeRequest,
     ) {}
 
     public function create(
@@ -40,6 +42,7 @@ readonly class TokenGuardFactory
             'provider' => $provider,
             'name' => $name,
             'eventDispatcher' => $this->eventDispatcher,
+            'activeRequest' => $this->activeRequest,
         ]);
     }
 }
