@@ -1,6 +1,6 @@
 # marko/cache-array
 
-In-memory cache driver — stores data for the duration of a single request with zero I/O overhead.
+In-memory cache driver — stores data for the life of the PHP process with zero I/O overhead.
 
 ## Installation
 

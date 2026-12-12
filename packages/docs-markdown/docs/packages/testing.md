@@ -671,6 +671,8 @@ $this->http->actingAs($apiUser, 'api')->getJson('/api/me')->assertOk();
 
 Before each request, the client calls `reset()` on every resolved `ResettableInterface` service, including one a plugin proxy wraps (`Marko\Core\RequestStateResetter`, the same code the RoadRunner worker runs), so the session, the session guard and similar request-scoped state never leak from one request to the next.
 
+Values in `marko/cache-array` are not cleared between `TestClient` requests, so rate limits and login lockouts carry over from one request to the next. To start clean, build a new application, or call `clear()` on `CacheInterface`.
+
 An exception thrown by a controller or middleware propagates out of `$client->get()`, so the test shows the real stack trace. HTTP exceptions (`HttpExceptionInterface`, e.g. `HttpException::notFound()`) are rendered into a response by the router, exactly as in production, so `assertNotFound()` and friends work on them.
 
 The client opens no database connections of its own.

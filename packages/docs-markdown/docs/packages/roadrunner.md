@@ -113,7 +113,8 @@ Some state lives for the whole worker on purpose. Keep these in mind when extend
 
 - **Admin sections** (`marko/admin`) are built once and live as long as the worker. A section must not keep request or user data in its properties.
 - **Custom casts** — `CastResolver` caches one instance per `CastInterface` class for the worker's lifetime, so a custom cast must be stateless (the built-in casts are).
-- **Login throttle counts** (`marko/authentication`) live in the cache, keyed by login identifier and client, so they persist across requests by design.
+- **Login throttle counts** (`marko/authentication`) live in the cache, keyed by login identifier and client, so they persist across requests by design. With the array cache driver ([`marko/cache-array`](/docs/packages/cache-array/)) each worker counts on its own.
+- **Values in `marko/cache-array`** are not cleared between requests. An expired entry is removed only when it is read again, so memory grows with the number of keys. Use another cache driver in a long-running worker.
 - **Database server detection** — `MySqlServer` caches whether it is talking to MySQL or MariaDB (and the version) for the worker's lifetime. Restart workers after moving the database to a different server type.
 
 ## The Session Cookie Caveat
