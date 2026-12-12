@@ -852,7 +852,7 @@ $permissionRegistry->matches('*', 'anything');            // true
 
 ## Step 12: Create Dashboard Widgets
 
-Implement the `DashboardWidgetInterface` to add custom widgets to your admin dashboard:
+Add a class that implements `DashboardWidgetInterface` and carries `#[DashboardWidget]`, and it appears on your admin dashboard by itself. The attribute gives the widget its id, its label and the permission a user needs to see it. Use `posts.view`, which you registered in Step 6:
 
 ```php title="app/admin/src/Widget/RecentPostsWidget.php"
 <?php
@@ -861,29 +861,21 @@ declare(strict_types=1);
 
 namespace App\Admin\Widget;
 
+use Marko\Admin\Attributes\DashboardWidget;
 use Marko\Admin\Contracts\DashboardWidgetInterface;
 use Marko\View\ViewInterface;
 
+#[DashboardWidget(
+    id: 'recent-posts',
+    label: 'Recent Posts',
+    permission: 'posts.view',
+    sortOrder: 10,
+)]
 readonly class RecentPostsWidget implements DashboardWidgetInterface
 {
     public function __construct(
         private ViewInterface $view,
     ) {}
-
-    public function getId(): string
-    {
-        return 'recent-posts';
-    }
-
-    public function getLabel(): string
-    {
-        return 'Recent Posts';
-    }
-
-    public function getSortOrder(): int
-    {
-        return 10;
-    }
 
     public function render(): string
     {
@@ -900,7 +892,6 @@ With a corresponding Latte template:
 
 ```latte title="app/admin/resources/views/widget/recent-posts.latte"
 <div class="widget">
-    <h3>Recent Posts</h3>
     <ul n:if="$posts">
         {foreach $posts as $post}
             <li>
@@ -912,7 +903,7 @@ With a corresponding Latte template:
 </div>
 ```
 
-The built-in dashboard does not find or render widgets by itself. Inject `RecentPostsWidget` into a controller of your own, pass the result of `render()` to its template, and output it there with `{$widget|noescape}`.
+The dashboard prints the label from the attribute above the widget, so the template doesn't repeat it. Only users with `posts.view` see the widget. If you use the discovery cache, run `marko discovery:cache` again after adding the widget. See [Creating Dashboard Widgets](/docs/packages/admin/#creating-dashboard-widgets) for the full rules.
 
 ## What You've Learned
 
@@ -924,7 +915,7 @@ The built-in dashboard does not find or render widgets by itself. Inject `Recent
 - Using the [`AdminMenuBuilder`](/docs/packages/admin-panel/) to render permission-filtered navigation
 - Building admin API endpoints with [`ApiResponse`](/docs/packages/admin-api/)
 - Managing roles and permissions with the [repository interfaces](/docs/packages/admin-auth/)
-- Creating dashboard widgets with [`DashboardWidgetInterface`](/docs/packages/admin/)
+- Creating dashboard widgets with [`#[DashboardWidget]`](/docs/packages/admin/#creating-dashboard-widgets)
 
 ## Next Steps
 

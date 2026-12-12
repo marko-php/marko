@@ -7,7 +7,9 @@ namespace Marko\AdminPanel\Menu;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
+use Marko\Admin\Exceptions\AdminException;
 use Marko\AdminAuth\Entity\AdminUserInterface;
+use Marko\AdminPanel\AdminItemVisibility;
 
 class AdminMenuBuilder implements AdminMenuBuilderInterface
 {
@@ -17,6 +19,7 @@ class AdminMenuBuilder implements AdminMenuBuilderInterface
 
     /**
      * @return array<int, array{section: AdminSectionInterface, items: array<MenuItemInterface>, active: bool, activeItemId: string|null}>
+     * @throws AdminException
      */
     public function build(
         AdminUserInterface $user,
@@ -59,6 +62,7 @@ class AdminMenuBuilder implements AdminMenuBuilderInterface
 
     /**
      * @return array<AdminSectionInterface>
+     * @throws AdminException
      */
     public function buildDashboardSections(
         AdminUserInterface $user,
@@ -87,15 +91,7 @@ class AdminMenuBuilder implements AdminMenuBuilderInterface
     ): array {
         return array_values(array_filter(
             $items,
-            static function (MenuItemInterface $item) use ($user): bool {
-                $permission = $item->getPermission();
-
-                if ($permission === '') {
-                    return true;
-                }
-
-                return $user->hasPermission($permission);
-            },
+            static fn (MenuItemInterface $item): bool => AdminItemVisibility::allows($user, $item->getPermission()),
         ));
     }
 
