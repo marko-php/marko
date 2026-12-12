@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\ErrorsSimple\Tests\Unit;
 
+use Closure;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\SimpleErrorHandler;
 use Marko\Testing\Fake\FakeClock;
+use ReflectionFunction;
 use ReflectionMethod;
 
 /**
@@ -114,7 +116,8 @@ describe('SimpleErrorHandler Registration', function (): void {
         $currentHandler = set_exception_handler(fn () => null);
         restore_exception_handler();
 
-        expect($currentHandler)->toBe([$handler, 'handleException']);
+        expect($currentHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($currentHandler)->getClosureThis())->toBe($handler);
 
         $handler->unregister();
     });
@@ -351,7 +354,8 @@ describe('SimpleErrorHandler Registration', function (): void {
         // Verify the handler is actually registered
         $currentHandler = set_exception_handler(fn () => null);
         restore_exception_handler();
-        expect($currentHandler)->toBe([$handler, 'handleException']);
+        expect($currentHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($currentHandler)->getClosureThis())->toBe($handler);
 
         $handler->unregister();
     });

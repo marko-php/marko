@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\ErrorsAdvanced\Tests\Feature;
 
+use Closure;
 use Marko\Core\Application;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use ReflectionFunction;
 use ReflectionProperty;
 
 /**
@@ -256,7 +258,8 @@ describe('errors-advanced boot', function (): void {
         $this->app->shutdown();
 
         expect($errorHandler)->toBe([$handler, 'handleError'])
-            ->and($exceptionHandler)->toBe([$handler, 'handleException'])
+            ->and($exceptionHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($exceptionHandler)->getClosureThis())->toBe($handler)
             ->and($errorHandlerBelow)->toBe($errorHandlerBefore)
             ->and($exceptionHandlerBelow)->toBe($exceptionHandlerBefore)
             ->and(get_error_handler())->toBe($errorHandlerBefore)

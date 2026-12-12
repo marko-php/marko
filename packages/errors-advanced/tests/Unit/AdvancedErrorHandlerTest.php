@@ -223,7 +223,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
         $handler->unregister();
 
-        expect($currentExceptionHandler)->toBe([$handler, 'handleException'])
+        expect($currentExceptionHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($currentExceptionHandler)->getClosureThis())->toBe($handler)
             ->and($currentErrorHandler)->toBe([$handler, 'handleError']);
     });
 

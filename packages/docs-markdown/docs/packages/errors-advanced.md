@@ -46,7 +46,7 @@ The error page will display:
 
 - **Development** --- Full error details with source code and stack traces
 - **Production** --- Generic "An error occurred" page with no file paths, source code, trace, or request data
-- **CLI** --- Plain text output via the text formatter
+- **CLI** --- Plain text output via the text formatter. A script that ends with an uncaught exception exits with status 255.
 
 Detection uses core's [`AppEnvironment`](/docs/packages/core/#application-environment), exactly like [marko/errors-simple](/docs/packages/errors-simple/#setting-environment-mode): `MARKO_ENV` (falling back to `APP_ENV`) set to `development`, `dev` or `local` shows full details; any other value --- `production`, `staging`, or no value at all --- renders the generic page. `marko/errors-simple` binds `ErrorHandlerInterface` to `AdvancedErrorHandler` when this package is installed. The container autowires its errors-simple `Environment` with the shared `AppEnvironment`, and the handler builds its `PrettyHtmlFormatter` from the same `AppEnvironment`, so both error handlers always agree.
 
