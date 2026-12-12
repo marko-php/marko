@@ -6,9 +6,11 @@ namespace Marko\Database\Sqlite\Tests\Query;
 
 use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Sqlite\Connection\SqliteConnection;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilder;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
+use SortDirection;
 
 function sqliteJsonConnection(): SqliteConnection
 {
@@ -30,6 +32,18 @@ function sqliteJsonConnection(): SqliteConnection
 
     foreach ($rows as $row) {
         $connection->execute('INSERT INTO users (id, name, tags, data) VALUES (?, ?, ?, ?)', $row);
+    }
+
+    return $connection;
+}
+
+function sqliteNestedConnection(): SqliteConnection
+{
+    $connection = new SqliteConnection(DatabaseConfig::fromArray(['driver' => 'sqlite', 'database' => ':memory:']));
+    $connection->execute('CREATE TABLE posts (id INTEGER PRIMARY KEY, data TEXT)');
+
+    foreach ([[1, 'z'], [2, 'a'], [3, 'm']] as [$id, $key]) {
+        $connection->execute('INSERT INTO posts (id, data) VALUES (?, ?)', [$id, '{"n":{"k":"' . $key . '"}}']);
     }
 
     return $connection;
@@ -66,6 +80,44 @@ describe('SqliteQueryBuilder JSON', function (): void {
             ->toBe(['n' => 'Alice'])
             ->and(sqliteIds(new SqliteQueryBuilder($connection)->table('users')->where('data->>active', '=', true)))
             ->toBe([1]);
+    });
+
+    it('sorts rows by a nested JSON value', function (): void {
+        $connection = sqliteNestedConnection();
+        $ids = static fn (SortDirection $direction): array => array_map(
+            static fn (array $row): int => $row['id'],
+            new SqliteQueryBuilder($connection)->table('posts')->select('id')
+                ->orderBy('data->>n->>k', $direction)->get(),
+        );
+
+        expect($ids(SortDirection::Ascending))->toBe([2, 3, 1])
+            ->and($ids(SortDirection::Descending))->toBe([1, 3, 2]);
+    });
+
+    it('filters on a nested JSON value with a mixed path', function (): void {
+        $rows = new SqliteQueryBuilder(sqliteNestedConnection())->table('posts')->select('id')
+            ->where('data->n->>k', '=', 'a')->get();
+
+        expect($rows)->toBe([['id' => 2]]);
+    });
+
+    it('compiles a JSON path in orderBy with the driver\'s JSON operators', function (): void {
+        $recording = new SqliteRecordingConnection();
+
+        new SqliteQueryBuilder($recording)->table('posts')
+            ->orderBy('data->user->>name', SortDirection::Descending)->get();
+        $mixed = $recording->lastQuerySql;
+
+        new SqliteQueryBuilder($recording)->table('posts')->orderBy('data->age')->get();
+
+        expect($mixed)->toContain('ORDER BY "data"->\'user\'->>\'name\' DESC')
+            ->and($recording->lastQuerySql)->toContain('ORDER BY "data"->\'age\' ASC');
+    });
+
+    it('rejects an invalid JSON path in orderBy', function (): void {
+        $builder = new SqliteQueryBuilder(sqliteNestedConnection())->table('posts');
+
+        expect(fn () => $builder->orderBy('data->user name'))->toThrow(InvalidJsonPathException::class);
     });
 
     it(

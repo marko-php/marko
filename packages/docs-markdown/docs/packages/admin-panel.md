@@ -17,14 +17,16 @@ Requires [`marko/admin`](/docs/packages/admin/), [`marko/admin-auth`](/docs/pack
 
 ### Built-in Routes
 
-The panel registers these routes automatically:
+The panel registers these routes automatically, under the `admin.route_prefix` from [marko/admin](/docs/packages/admin/#admin-configuration) (`/admin` by default):
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/admin/login` | Login form |
-| POST | `/admin/login` | Authenticate (requires valid CSRF token) |
-| POST | `/admin/logout` | Logout (requires valid CSRF token) |
-| GET | `/admin` | Dashboard (requires auth; shows the widgets and lists the sections the admin user can access) |
+| GET | `{prefix}/login` | Login form |
+| POST | `{prefix}/login` | Authenticate (requires valid CSRF token) |
+| POST | `{prefix}/logout` | Logout (requires valid CSRF token) |
+| GET | `{prefix}` | Dashboard (requires auth; shows the widgets and lists the sections the admin user can access) |
+
+The redirects between these routes and the login form's action use the same prefix. The login templates have no default for `loginUrl`: code that renders `admin-panel::auth/login` itself must pass it.
 
 The logout `POST` route is protected by the global `CsrfMiddleware` that [`marko/security`](/docs/packages/security/) registers. The login `POST` route lists `RouteCsrfMiddleware` ahead of its rate limiter instead, so a forged cross-site login is rejected before it uses up an attempt. The login form receives a CSRF token via the `csrfToken` template variable; the template must include it as a hidden field named `_token`. Requests without a valid token are rejected before authentication logic runs.
 
@@ -66,7 +68,7 @@ Each entry includes:
 - `active` --- whether this section contains the current page
 - `activeItemId` --- the ID of the active menu item, or null
 
-The dashboard (`GET /admin`) passes the sidebar's items to its template itself. A page of your own that extends `admin-panel::layout/base` must pass `menuItems` itself, as one flat list of the items from every section:
+The dashboard (`GET {prefix}`) passes the sidebar's items to its template itself. A page of your own that extends `admin-panel::layout/base` must pass `menuItems` itself, as one flat list of the items from every section:
 
 ```php
 'menuItems' => array_merge(...array_column($menu, 'items')),
@@ -198,13 +200,15 @@ interface AdminMenuBuilderInterface
 ```php
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
+use Marko\Routing\Attributes\RoutePrefix;
 
-#[Get(path: '/admin/login')]                    // showLoginForm
-#[Post(path: '/admin/login')]                   // authenticate: CSRF required (RouteCsrfMiddleware)
+#[RoutePrefix(config: 'admin.route_prefix')]    // the class's routes sit under the configured prefix
+#[Get(path: '/login')]                          // showLoginForm
+#[Post(path: '/login')]                         // authenticate: CSRF required (RouteCsrfMiddleware)
 #[Middleware([RouteCsrfMiddleware::class, RateLimitMiddleware::class])] // token checked first, then 10 login POSTs per minute per client IP
 #[WithoutMiddleware(CsrfMiddleware::class)]      // the global check is replaced, not doubled
 #[RateLimit(maxAttempts: 10, decaySeconds: 60, name: 'admin-login')]
-#[Post(path: '/admin/logout')]                  // logout: CSRF required (global CsrfMiddleware)
+#[Post(path: '/logout')]                        // logout: CSRF required (global CsrfMiddleware)
 ```
 
 ### DashboardController Routes
@@ -212,9 +216,11 @@ use Marko\Routing\Attributes\Post;
 ```php
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 
-#[Get(path: '/admin')]                     // index
+#[RoutePrefix(config: 'admin.route_prefix')]
+#[Get(path: '/')]                          // index
 #[Middleware(AdminAuthMiddleware::class)]   // requires auth
 ```
 

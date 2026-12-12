@@ -14,11 +14,13 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
 use Throwable;
 
+#[RoutePrefix(config: 'admin.route_prefix')]
 class DashboardController
 {
     public function __construct(
@@ -37,7 +39,7 @@ class DashboardController
      *
      * @throws AuthException|ConfigNotFoundException|Throwable
      */
-    #[Get(path: '/admin')]
+    #[Get(path: '/')]
     #[Middleware(AdminAuthMiddleware::class)]
     public function index(
         Request $request,

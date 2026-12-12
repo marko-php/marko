@@ -298,14 +298,17 @@ JSON is the pragmatic alternative to EAV tables and to running a separate docume
 
 ### JSON query operators
 
-Query inside JSON columns using arrow-path syntax in `where()` and `select()`, or the dedicated JSON methods:
+Query inside JSON columns using arrow-path syntax in `where()`, `select()` and `orderBy()`, or the dedicated JSON methods:
 
 ```php
 // Arrow path in where() — driver translates to JSON_EXTRACT (MySQL) or -> / ->> (PostgreSQL, SQLite)
-$this->query()->where('data->>user->>name', '=', 'Alice')->getEntities();
+$this->query()->where('data->user->>name', '=', 'Alice')->getEntities();
 
 // Select a nested value
 $this->query()->select('id', 'data->>name as display_name')->get();
+
+// Sort by a nested value
+$this->query()->orderBy('data->>name')->getEntities();
 
 // whereJsonContains — value is present in a JSON array
 $this->query()->whereJsonContains('tags', 'php')->getEntities();
@@ -317,7 +320,9 @@ $this->query()->whereJsonMissing('profile->avatar')->getEntities();
 
 **Path syntax:**
 - `data->user->name` --- extract a nested value as JSON, so a string keeps its quotes (`"Alice"`)
-- `data->>name` --- extract as text (unquoted string). Use this form to compare with a plain string. For a nested path, write `->>` between every segment (`data->>user->>name`); mixing `->` and `->>` in one path throws `InvalidJsonPathException`
+- `data->>name` --- extract as text (unquoted string). Use this form to compare with a plain string
+- A path can mix both operators. The last operator decides whether the result is JSON or text, and an earlier `->>` means the same as `->`. So `data->user->>name` returns the nested name as text
+- An invalid path throws `InvalidJsonPathException`. `groupBy()`, `whereIn()`, `whereNull()`, `whereColumn()` and the aggregates take no JSON path
 
 **JSON indexing** is done via raw DDL in your migration or schema setup --- the query builder does not generate index DDL for you:
 

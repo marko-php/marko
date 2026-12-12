@@ -38,6 +38,32 @@ it('throws InvalidAdminConfigException when route prefix does not start with sla
         ->toThrow(InvalidAdminConfigException::class, "must start with '/'");
 });
 
+it('trims a trailing slash from the configured prefix', function (): void {
+    $config = new AdminConfig(new FakeConfigRepository([
+        'admin.route_prefix' => '/backoffice/',
+    ]));
+
+    expect($config->getRoutePrefix())->toBe('/backoffice');
+});
+
+it('rejects a prefix of a single slash', function (): void {
+    $config = new AdminConfig(new FakeConfigRepository([
+        'admin.route_prefix' => '/',
+    ]));
+
+    expect(fn () => $config->getRoutePrefix())
+        ->toThrow(InvalidAdminConfigException::class, "got: '/'");
+});
+
+it('rejects a prefix of only slashes', function (): void {
+    $config = new AdminConfig(new FakeConfigRepository([
+        'admin.route_prefix' => '//',
+    ]));
+
+    expect(fn () => $config->getRoutePrefix())
+        ->toThrow(InvalidAdminConfigException::class, "got: '//'");
+});
+
 it('provides default admin name of Admin', function (): void {
     $config = new AdminConfig(new FakeConfigRepository([
         'admin.name' => 'Admin',

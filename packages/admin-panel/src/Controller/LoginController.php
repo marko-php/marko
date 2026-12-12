@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace Marko\AdminPanel\Controller;
 
 use Marko\Admin\Config\AdminConfigInterface;
+use Marko\Admin\Exceptions\InvalidAdminConfigException;
 use Marko\AdminAuth\AdminGuardResolver;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
@@ -34,6 +39,7 @@ use Marko\View\ViewInterface;
  * RateLimitMiddleware caps login POSTs per client IP across all emails, so
  * one address cannot spray guesses over many accounts.
  */
+#[RoutePrefix(config: 'admin.route_prefix')]
 readonly class LoginController
 {
     public function __construct(
@@ -43,7 +49,10 @@ readonly class LoginController
         private CsrfTokenManagerInterface $csrfTokenManager,
     ) {}
 
-    #[Get(path: '/admin/login')]
+    /**
+     * @throws AuthException|ConfigNotFoundException|InvalidAdminConfigException
+     */
+    #[Get(path: '/login')]
     public function showLoginForm(
         Request $request,
     ): Response {
@@ -57,7 +66,10 @@ readonly class LoginController
         ]);
     }
 
-    #[Post(path: '/admin/login')]
+    /**
+     * @throws AuthException|ConfigNotFoundException|InvalidAdminConfigException|RequestBodyTooLargeException
+     */
+    #[Post(path: '/login')]
     #[Middleware([RouteCsrfMiddleware::class, RateLimitMiddleware::class])]
     #[WithoutMiddleware(CsrfMiddleware::class)]
     #[RateLimit(maxAttempts: 10, decaySeconds: 60, name: 'admin-login')]
@@ -90,7 +102,10 @@ readonly class LoginController
         ]);
     }
 
-    #[Post(path: '/admin/logout')]
+    /**
+     * @throws AuthException|ConfigNotFoundException|InvalidAdminConfigException
+     */
+    #[Post(path: '/logout')]
     public function logout(
         Request $request,
     ): Response {
