@@ -8,7 +8,7 @@ Routes reads to replicas, writes to primary --- drop-in decorator for the Marko 
 composer require marko/database-readwrite marko/database-pgsql
 ```
 
-Use `marko/database-mysql` instead for MySQL or MariaDB. Outside `marko/framework`, also require `marko/config`.
+Use `marko/database-mysql` instead for MySQL or MariaDB.
 
 ## Quick Example
 

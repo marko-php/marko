@@ -61,7 +61,12 @@ return [
         ],
     ],
     'boot' => function (ContainerInterface $container): void {
-        if ($container->get(ConfigRepositoryInterface::class)->get('database.driver') !== 'readwrite') {
+        $config = $container->get(ConfigRepositoryInterface::class);
+
+        if (
+            !$config->has('database.driver')
+            || $config->get('database.driver') !== 'readwrite'
+        ) {
             return;
         }
 
