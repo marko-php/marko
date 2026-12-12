@@ -11,6 +11,8 @@ use Marko\Notification\Contracts\NotificationSenderInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
+use Marko\Notification\Tests\Fixtures\StoredNotifiable;
+use Marko\Notification\Tests\Fixtures\StoredNotification;
 use Marko\Testing\Fake\FakeNotificationSender;
 
 it('delivers through the concrete NotificationSender even when the interface is bound to a fake', function (): void {
@@ -78,9 +80,33 @@ it('delivers through the concrete NotificationSender even when the interface is 
     };
 
     $job = new SendNotificationJob($notifiable, $notification);
-    $job->setContainer($container);
-    $job->handle();
+    $container->call($job->handle(...));
 
     expect($delivered->getArrayCopy())->toBe([$notifiable]);
     $fake->assertNothingSent();
+});
+
+it('sends through the NotificationSender it is given', function (): void {
+    $delivered = new ArrayObject();
+    $manager = new NotificationManager();
+    $manager->register('mail', new readonly class ($delivered) implements ChannelInterface
+    {
+        public function __construct(
+            private ArrayObject $delivered,
+        ) {}
+
+        public function send(
+            NotifiableInterface $notifiable,
+            NotificationInterface $notification,
+        ): void {
+            $this->delivered->append($notifiable);
+        }
+    });
+
+    $job = new SendNotificationJob(new StoredNotifiable(7), new StoredNotification('Hello'));
+
+    $job->handle(new NotificationSender($manager));
+
+    expect($delivered)->toHaveCount(1)
+        ->and($delivered[0]->id)->toBe(7);
 });

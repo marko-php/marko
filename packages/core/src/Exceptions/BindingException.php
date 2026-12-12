@@ -53,11 +53,31 @@ class BindingException extends MarkoException implements ContainerExceptionInter
 
     public static function unresolvableCallableParameter(
         string $parameter,
+        string $callable,
     ): self {
         return new self(
-            message: "Cannot resolve parameter '\$$parameter' in callable",
+            message: "Cannot resolve parameter '\$$parameter' in callable '$callable'",
             context: 'Parameter has no type declaration or is a built-in type that cannot be autowired',
-            suggestion: 'Add a class or interface type hint to the parameter',
+            suggestion: 'Add a class or interface type hint to the parameter, or pass a value for it by name',
+        );
+    }
+
+    /**
+     * @param array<int, string> $parameters Names of the callable's parameters
+     */
+    public static function unknownCallableArgument(
+        string $argument,
+        string $callable,
+        array $parameters,
+    ): self {
+        $parameterList = $parameters === []
+            ? 'none'
+            : implode(', ', $parameters);
+
+        return new self(
+            message: "Argument '$argument' is not a parameter of callable '$callable'",
+            context: 'While passing arguments by name to a container call',
+            suggestion: "Use one of the parameter names: $parameterList",
         );
     }
 }

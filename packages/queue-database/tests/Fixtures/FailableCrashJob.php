@@ -4,42 +4,25 @@ declare(strict_types=1);
 
 namespace Marko\Queue\Database\Tests\Fixtures;
 
-use Marko\Core\Container\ContainerInterface;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
-use Marko\Queue\JobEnvelope;
 use Throwable;
 
 /**
- * Container-aware job whose failed() reports to the FailedHookRecorder resolved from its container.
+ * Job whose failed() reports to the FailedHookRecorder the container passes in.
  */
-class FailableCrashJob extends Job implements ContainerAwareJobInterface, FailableJobInterface
+class FailableCrashJob extends Job implements FailableJobInterface
 {
-    private ?ContainerInterface $container = null;
-
     public function __construct(
         public string $message = 'crashy',
     ) {}
-
-    public function setContainer(
-        ContainerInterface $container,
-    ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(JobEnvelope $jobEnvelope): void {}
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
 
     public function handle(): void {}
 
     public function failed(
         Throwable $exception,
+        FailedHookRecorder $recorder,
     ): void {
-        $this->container->get(FailedHookRecorder::class)->record($this->message, $exception);
+        $recorder->record($this->message, $exception);
     }
 }

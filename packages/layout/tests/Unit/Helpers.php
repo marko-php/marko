@@ -39,8 +39,9 @@ final class Helpers
 
             public function call(
                 Closure $callable,
+                array $arguments = [],
             ): mixed {
-                return $callable();
+                return $callable(...$arguments);
             }
 
             public function resolvedInstances(

@@ -3,25 +3,17 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\Container;
-use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
-use Marko\Encryption\Config\EncryptionConfig;
-use Marko\Queue\ContainerAwareJobInterface;
+use Marko\Core\Exceptions\BindingException;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
+use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
-use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobRunner;
 use Marko\Queue\JobRunnerInterface;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Time\Duration;
-
-function createJobRunnerTestEnvelope(): JobEnvelope
-{
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'job-runner-key'])));
-}
 
 class JobRunnerPlainJob extends Job
 {
@@ -52,60 +44,104 @@ class JobRunnerPlainJob extends Job
     }
 }
 
-class JobRunnerContainerAwareJob extends Job implements ContainerAwareJobInterface
+class JobRunnerRecorder
 {
-    public ?ContainerInterface $container = null;
+    /** @var list<string> */
+    public array $handled = [];
+}
 
-    public ?JobEnvelope $jobEnvelope = null;
+interface JobRunnerUnboundService {}
 
-    public bool $hadBothWhenHandled = false;
-
-    public int $releaseCount = 0;
-
+class JobRunnerServiceJob extends Job
+{
     public function __construct(
-        public readonly bool $fails = false,
+        public readonly string $data,
     ) {}
 
-    public function setContainer(
-        ContainerInterface $container,
+    public function handle(
+        JobRunnerRecorder $recorder,
     ): void {
-        $this->container = $container;
+        $recorder->handled[] = $this->data;
     }
+}
 
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
+class JobRunnerBuiltinParameterJob extends Job
+{
+    public function handle(
+        string $name,
+    ): void {}
+}
+
+class JobRunnerUnboundServiceJob extends Job
+{
+    public function handle(
+        JobRunnerUnboundService $service,
+    ): void {}
+}
+
+class JobRunnerFailedServiceJob extends Job implements FailableJobInterface
+{
+    public function handle(): void {}
+
+    public function failed(
+        Throwable $exception,
+        JobRunnerRecorder $recorder,
     ): void {
-        $this->jobEnvelope = $jobEnvelope;
+        $recorder->handled[] = $exception->getMessage();
     }
+}
 
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-        $this->jobEnvelope = null;
-        $this->releaseCount++;
+class JobRunnerFailedShortNameJob extends Job implements FailableJobInterface
+{
+    public function handle(): void {}
+
+    public function failed(
+        Throwable $e,
+        JobRunnerRecorder $recorder,
+    ): void {
+        $recorder->handled[] = 'e:' . $e->getMessage();
     }
+}
 
-    public function handle(): void
-    {
-        $this->hadBothWhenHandled = $this->container !== null
-            && $this->jobEnvelope !== null;
+class JobRunnerFailedUntypedJob extends Job implements FailableJobInterface
+{
+    public function handle(): void {}
 
-        if ($this->fails) {
-            throw new RuntimeException('container-aware job failed');
-        }
+    public function failed(
+        $reason,
+        JobRunnerRecorder $recorder,
+    ): void {
+        $recorder->handled[] = 'reason:' . $reason->getMessage();
     }
 }
 
 describe('JobRunner', function (): void {
     it('implements JobRunnerInterface', function (): void {
-        expect(new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher()))
+        expect(new JobRunner(new Container(), new FakeEventDispatcher()))
             ->toBeInstanceOf(JobRunnerInterface::class);
+    });
+
+    it('has no withContainer() method', function (): void {
+        expect(method_exists(JobRunnerInterface::class, 'withContainer'))->toBeFalse()
+            ->and(method_exists(JobRunner::class, 'withContainer'))->toBeFalse();
+    });
+
+    it('needs only a container and an event dispatcher', function (): void {
+        $job = new JobRunnerPlainJob();
+
+        new JobRunner(new Container(), new FakeEventDispatcher())->run($job, 'default');
+
+        expect($job->handled)->toBe(1)
+            ->and(array_map(
+                fn (ReflectionParameter $parameter): string => $parameter->getName(),
+                new ReflectionMethod(JobRunner::class, '__construct')->getParameters(),
+            ))->toBe(['container', 'eventDispatcher']);
     });
 
     it('increments attempts before handling the job', function (): void {
         $job = new JobRunnerPlainJob();
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher())->run($job, 'default');
+        new JobRunner(new Container(), new FakeEventDispatcher())->run($job, 'default');
 
         expect($job->handled)->toBe(1)
             ->and($job->attemptsWhenHandled)->toBe(1)
@@ -115,7 +151,7 @@ describe('JobRunner', function (): void {
 
     it('counts an exception and rethrows it when handle() throws', function (): void {
         $job = new JobRunnerPlainJob(fails: true);
-        $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher());
+        $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 
         expect(fn () => $runner->run($job, 'default'))->toThrow(RuntimeException::class, 'plain job failed')
             ->and($job->exceptions)->toBe(1)
@@ -125,7 +161,7 @@ describe('JobRunner', function (): void {
     it('does not count a release requested from inside handle() as an exception', function (): void {
         $job = new JobRunnerPlainJob(releaseWith: 30);
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher())->run($job, 'default');
+        new JobRunner(new Container(), new FakeEventDispatcher())->run($job, 'default');
 
         expect($job->releaseDelay)->toBe(30)
             ->and($job->exceptions)->toBe(0);
@@ -135,63 +171,10 @@ describe('JobRunner', function (): void {
         $job = new JobRunnerPlainJob();
         $job->release(Duration::fromSeconds(30));
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher())->run($job, 'default');
+        new JobRunner(new Container(), new FakeEventDispatcher())->run($job, 'default');
 
         expect($job->releaseDelayWhenHandled)->toBeNull()
             ->and($job->releaseDelay)->toBeNull();
-    });
-
-    it(
-        'gives a container-aware job the container and envelope, then releases them when handle() returns',
-        function (): void {
-            $container = new Container();
-            $job = new JobRunnerContainerAwareJob();
-
-            new JobRunner($container, createJobRunnerTestEnvelope(), new FakeEventDispatcher())->run($job, 'default');
-
-            expect($job->hadBothWhenHandled)->toBeTrue()
-                ->and($job->releaseCount)->toBe(1)
-                ->and($job->container)->toBeNull()
-                ->and($job->jobEnvelope)->toBeNull();
-        },
-    );
-
-    it('releases the container when a container-aware job throws, and counts the exception', function (): void {
-        $job = new JobRunnerContainerAwareJob(fails: true);
-        $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher());
-
-        expect(fn () => $runner->run($job, 'default'))->toThrow(RuntimeException::class, 'container-aware job failed')
-            ->and($job->releaseCount)->toBe(1)
-            ->and($job->container)->toBeNull()
-            ->and($job->exceptions)->toBe(1);
-    });
-
-    it('runs a callback with the container set up and returns its result', function (): void {
-        $container = new Container();
-        $job = new JobRunnerContainerAwareJob();
-        $runner = new JobRunner($container, createJobRunnerTestEnvelope(), new FakeEventDispatcher());
-
-        $result = $runner->withContainer($job, fn (): ?ContainerInterface => $job->container);
-
-        expect($result)->toBe($container)
-            ->and($job->releaseCount)->toBe(1)
-            ->and($job->container)->toBeNull();
-    });
-
-    it('releases the container when the callback throws', function (): void {
-        $job = new JobRunnerContainerAwareJob();
-        $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher());
-
-        expect(fn () => $runner->withContainer($job, fn () => throw new LogicException('callback failed')))
-            ->toThrow(LogicException::class, 'callback failed')
-            ->and($job->releaseCount)->toBe(1);
-    });
-
-    it('runs the callback as-is for a job that is not container-aware', function (): void {
-        $job = new JobRunnerPlainJob();
-        $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), new FakeEventDispatcher());
-
-        expect($runner->withContainer($job, fn (): string => 'ran'))->toBe('ran');
     });
 
     it('dispatches JobProcessingEvent before handle() and JobProcessedEvent after it returns', function (): void {
@@ -209,7 +192,7 @@ describe('JobRunner', function (): void {
         $job = new JobRunnerPlainJob();
         $job->setId('job-7');
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), $events)->run($job, 'default');
+        new JobRunner(new Container(), $events)->run($job, 'default');
 
         expect($events->log)->toBe([
             JobProcessingEvent::class . ':job-7:attempt 1',
@@ -233,7 +216,7 @@ describe('JobRunner', function (): void {
             }
         };
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), $events)->run($job, 'default');
+        new JobRunner(new Container(), $events)->run($job, 'default');
 
         expect($job->processingEventsSeen)->toBe(1)
             ->and($events->dispatched(JobProcessingEvent::class)[0]->job)->toBe($job)
@@ -243,7 +226,7 @@ describe('JobRunner', function (): void {
     it('passes the queue it is given to JobProcessingEvent and JobProcessedEvent', function (): void {
         $events = new FakeEventDispatcher();
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), $events)->run(new JobRunnerPlainJob(), 'engine');
+        new JobRunner(new Container(), $events)->run(new JobRunnerPlainJob(), 'engine');
 
         expect($events->dispatched(JobProcessingEvent::class)[0]->queue)->toBe('engine')
             ->and($events->dispatched(JobProcessedEvent::class)[0]->queue)->toBe('engine');
@@ -251,7 +234,7 @@ describe('JobRunner', function (): void {
 
     it('does not dispatch JobProcessedEvent when handle() throws', function (): void {
         $events = new FakeEventDispatcher();
-        $runner = new JobRunner(new Container(), createJobRunnerTestEnvelope(), $events);
+        $runner = new JobRunner(new Container(), $events);
 
         expect(fn () => $runner->run(new JobRunnerPlainJob(fails: true), 'default'))->toThrow(RuntimeException::class);
 
@@ -259,27 +242,79 @@ describe('JobRunner', function (): void {
             ->and($events->dispatched(JobProcessedEvent::class))->toBe([]);
     });
 
-    it('dispatches both events while a container-aware job still holds its container', function (): void {
-        $job = new JobRunnerContainerAwareJob();
-        $events = new class ($job) implements EventDispatcherInterface
-        {
-            /** @var list<bool> */
-            public array $hadContainer = [];
+    it('gives handle() the services it type-hints', function (): void {
+        $recorder = new JobRunnerRecorder();
+        $container = new Container();
+        $container->instance(JobRunnerRecorder::class, $recorder);
 
-            public function __construct(
-                private readonly JobRunnerContainerAwareJob $job,
-            ) {}
+        new JobRunner($container, new FakeEventDispatcher())
+            ->run(new JobRunnerServiceJob('order-17'), 'default');
 
-            public function dispatch(
-                Event $event,
-            ): void {
-                $this->hadContainer[] = $this->job->container !== null;
+        expect($recorder->handled)->toBe(['order-17']);
+    });
+
+    it('holds no service and no container in the serialized job after a run', function (): void {
+        $container = new Container();
+        $container->instance(JobRunnerRecorder::class, new JobRunnerRecorder());
+        $job = new JobRunnerServiceJob('order-17');
+        $propertiesBefore = array_keys(get_object_vars($job));
+
+        new JobRunner($container, new FakeEventDispatcher())->run($job, 'default');
+
+        expect(array_keys(get_object_vars($job)))->toBe($propertiesBefore)
+            ->and($job->serialize())
+            ->not->toContain(JobRunnerRecorder::class)
+            ->not->toContain(Container::class);
+    });
+
+    it(
+        'throws an exception naming the job and the parameter for a builtin handle() parameter without a default',
+        function (): void {
+            $runner = new JobRunner(new Container(), new FakeEventDispatcher());
+            $exception = null;
+
+            try {
+                $runner->run(new JobRunnerBuiltinParameterJob(), 'default');
+            } catch (BindingException $e) {
+                $exception = $e;
             }
-        };
 
-        new JobRunner(new Container(), createJobRunnerTestEnvelope(), $events)->run($job, 'default');
+            expect($exception)->toBeInstanceOf(BindingException::class)
+                ->and($exception->getMessage())
+                ->toContain(JobRunnerBuiltinParameterJob::class)
+                ->toContain('$name');
+        },
+    );
 
-        expect($events->hadContainer)->toBe([true, true])
-            ->and($job->container)->toBeNull();
+    it('counts an exception when a service of handle() cannot be resolved', function (): void {
+        $job = new JobRunnerUnboundServiceJob();
+        $runner = new JobRunner(new Container(), new FakeEventDispatcher());
+
+        expect(fn () => $runner->run($job, 'default'))->toThrow(BindingException::class)
+            ->and($job->exceptions)->toBe(1)
+            ->and($job->attempts)->toBe(1);
+    });
+
+    it('gives failed() the Throwable and the services it type-hints', function (): void {
+        $recorder = new JobRunnerRecorder();
+        $container = new Container();
+        $container->instance(JobRunnerRecorder::class, $recorder);
+
+        new JobRunner($container, new FakeEventDispatcher())
+            ->callFailed(new JobRunnerFailedServiceJob(), new RuntimeException('smtp down'));
+
+        expect($recorder->handled)->toBe(['smtp down']);
+    });
+
+    it('passes the Throwable to failed() whatever its parameter is called', function (): void {
+        $recorder = new JobRunnerRecorder();
+        $container = new Container();
+        $container->instance(JobRunnerRecorder::class, $recorder);
+        $runner = new JobRunner($container, new FakeEventDispatcher());
+
+        $runner->callFailed(new JobRunnerFailedShortNameJob(), new RuntimeException('first'));
+        $runner->callFailed(new JobRunnerFailedUntypedJob(), new RuntimeException('second'));
+
+        expect($recorder->handled)->toBe(['e:first', 'reason:second']);
     });
 });

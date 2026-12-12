@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Integration\Fixture\Job;
 
-use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
-use Marko\Queue\ContainerAwareJobInterface;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
-use Marko\Queue\JobEnvelope;
 use RuntimeException;
 use Throwable;
 
@@ -20,7 +17,7 @@ use Throwable;
  * returning. Its failed() hook writes a marker row, so a test can see that the
  * hook ran on a clean, committed connection.
  */
-class TransactionLeakingJob extends Job implements ContainerAwareJobInterface, FailableJobInterface
+class TransactionLeakingJob extends Job implements FailableJobInterface
 {
     public const string MODE_THROW = 'throw';
 
@@ -34,34 +31,15 @@ class TransactionLeakingJob extends Job implements ContainerAwareJobInterface, F
 
     public protected(set) ?int $maxAttempts = 1;
 
-    private ?ContainerInterface $container = null;
-
     public function __construct(
         public string $mode,
     ) {}
 
-    public function setContainer(
-        ContainerInterface $container,
+    public function handle(
+        TransactionInterface $transaction,
+        ConnectionInterface $connection,
     ): void {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(
-        JobEnvelope $jobEnvelope,
-    ): void {
-        // Not needed: this job carries only a mode
-    }
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
-    public function handle(): void
-    {
-        $container = $this->requireContainer();
-        $container->get(TransactionInterface::class)->beginTransaction();
-        $connection = $container->get(ConnectionInterface::class);
+        $transaction->beginTransaction();
         $connection->execute('INSERT INTO authors (name) VALUES (:name)', ['name' => self::LEAKED_ROW]);
 
         if ($this->mode === self::MODE_THROW) {
@@ -77,17 +55,11 @@ class TransactionLeakingJob extends Job implements ContainerAwareJobInterface, F
 
     public function failed(
         Throwable $exception,
+        ConnectionInterface $connection,
     ): void {
-        $this->requireContainer()->get(ConnectionInterface::class)->execute(
+        $connection->execute(
             'INSERT INTO authors (name) VALUES (:name)',
             ['name' => self::FAILED_MARKER],
-        );
-    }
-
-    private function requireContainer(): ContainerInterface
-    {
-        return $this->container ?? throw new RuntimeException(
-            'TransactionLeakingJob was run without a container.',
         );
     }
 }

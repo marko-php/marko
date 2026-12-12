@@ -32,6 +32,17 @@ class SimpleClass {}
 
 class DependencyClass {}
 
+class CallableParentJob
+{
+    public function handle(
+        string $name,
+    ): string {
+        return $name;
+    }
+}
+
+class CallableChildJob extends CallableParentJob {}
+
 readonly class ClassWithDependency
 {
     public function __construct(
@@ -427,6 +438,103 @@ it('resolves typed parameters from the container when calling a closure', functi
     $result = $container->call(fn (SimpleClass $simple) => $simple);
 
     expect($result)->toBeInstanceOf(SimpleClass::class);
+});
+
+it('passes an argument to the parameter with that name', function (): void {
+    $container = new Container();
+
+    $result = $container->call(fn (string $name) => $name, ['name' => 'Ada']);
+
+    expect($result)->toBe('Ada');
+});
+
+it('resolves the parameters that were not passed', function (): void {
+    $container = new Container();
+
+    $result = $container->call(
+        fn (string $name, SimpleClass $simple) => [$name, $simple],
+        ['name' => 'Ada'],
+    );
+
+    expect($result[0])->toBe('Ada')
+        ->and($result[1])->toBeInstanceOf(SimpleClass::class);
+});
+
+it('uses a passed argument instead of the instance the container holds', function (): void {
+    $container = new Container();
+    $container->instance(SimpleClass::class, new SimpleClass());
+    $passed = new SimpleClass();
+
+    $result = $container->call(fn (SimpleClass $simple) => $simple, ['simple' => $passed]);
+
+    expect($result)->toBe($passed);
+});
+
+it('passes an explicit null to a class-typed parameter the container could resolve', function (): void {
+    $container = new Container();
+
+    $result = $container->call(fn (?SimpleClass $simple) => $simple, ['simple' => null]);
+
+    expect($result)->toBeNull();
+});
+
+it('passes a closure argument as it is', function (): void {
+    $container = new Container();
+    $factory = fn (): int => 7;
+
+    $result = $container->call(fn (Closure $factory) => $factory, ['factory' => $factory]);
+
+    expect($result)->toBe($factory);
+});
+
+it(
+    'throws for an argument that is not a parameter of the callable and lists the parameters without showing the value',
+    function (): void {
+        $container = new Container();
+        $ran = false;
+
+        try {
+            $container->call(
+                function (string $name, int $count = 1) use (&$ran): void {
+                    $ran = true;
+                },
+                ['nme' => 'secret-value'],
+            );
+            $exception = null;
+        } catch (BindingException $exception) {
+        }
+
+        expect($exception)->toBeInstanceOf(BindingException::class)
+            ->and($ran)->toBeFalse()
+            ->and($exception->getMessage())
+            ->toContain("'nme'")
+            ->toContain('{closure')
+            ->and($exception->getSuggestion())
+            ->toContain('name')
+            ->toContain('count')
+            ->and($exception->getMessage() . $exception->getContext() . $exception->getSuggestion())
+            ->not->toContain('secret-value');
+    },
+);
+
+it('names the class and method when a method parameter cannot be resolved', function (): void {
+    $container = new Container();
+
+    expect(fn () => $container->call(new CallableParentJob()->handle(...)))
+        ->toThrow(
+            BindingException::class,
+            "Cannot resolve parameter '\$name' in callable '" . CallableParentJob::class . '::handle()\'',
+        );
+});
+
+it('names the class of the object when the method is inherited', function (): void {
+    $container = new Container();
+
+    expect(fn () => $container->call(new CallableChildJob()->handle(...)))
+        ->toThrow(
+            BindingException::class,
+            "in callable '" . CallableChildJob::class . '::handle()\'',
+        );
 });
 
 it('uses default null for nullable Closure parameters', function (): void {

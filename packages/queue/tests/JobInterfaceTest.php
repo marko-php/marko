@@ -2,19 +2,22 @@
 
 declare(strict_types=1);
 
+use Marko\Queue\FailableJobInterface;
 use Marko\Queue\JobInterface;
 
 describe('JobInterface', function (): void {
-    it('defines handle method', function (): void {
+    it('declares no handle() method', function (): void {
         $reflection = new ReflectionClass(JobInterface::class);
 
         expect($reflection->isInterface())->toBeTrue()
-            ->and($reflection->hasMethod('handle'))->toBeTrue();
+            ->and($reflection->hasMethod('handle'))->toBeFalse();
+    });
 
-        $method = $reflection->getMethod('handle');
+    it('declares no failed() method on FailableJobInterface', function (): void {
+        $reflection = new ReflectionClass(FailableJobInterface::class);
 
-        expect($method->isPublic())->toBeTrue()
-            ->and($method->getReturnType()?->getName())->toBe('void');
+        expect($reflection->isInterface())->toBeTrue()
+            ->and($reflection->hasMethod('failed'))->toBeFalse();
     });
 
     it('defines id property and setId method', function (): void {

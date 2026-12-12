@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Queue\Sync\Tests;
 
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\AsyncObserverDispatcherInterface;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcher;
@@ -65,8 +66,9 @@ function dispatchThroughSyncQueue(
     $jobEnvelope = new JobEnvelope(
         new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'sync-async-key'])),
     );
+    $container->instance(ContainerInterface::class, $container);
     $container->instance(JobEnvelope::class, $jobEnvelope);
-    $runner = new JobRunner($container, $jobEnvelope, new FakeEventDispatcher());
+    $runner = new JobRunner($container, new FakeEventDispatcher());
     $container->instance(QueueInterface::class, new SyncQueue(
         $runner,
         new FailedJobHandler(
