@@ -298,6 +298,8 @@ The container cannot auto-resolve:
 - **Scalar parameters** (`string`, `int`, etc.) without defaults. Give them a value with [`arguments`](#argument-substitution)
 - **Union types** or `mixed` without a binding. A closure in `arguments` can supply them
 
+One case looks like a class-typed parameter but is not resolved: a parameter whose class has only a non-public constructor, such as PHP 8.6's `Time\Duration`, which you build with `Duration::fromSeconds()`. The container cannot instantiate it, so when the parameter has a default and nothing is bound or preferred for that class, it takes the default. An unbound interface or abstract class still fails loudly.
+
 In all cases, Marko throws a loud, helpful error explaining exactly what's missing and how to fix it.
 
 ## Overriding another module's bindings

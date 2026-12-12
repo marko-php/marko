@@ -9,6 +9,7 @@ use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Sse\Exceptions\SseException;
@@ -16,6 +17,7 @@ use Marko\Sse\SseConnectionLimiter;
 use Marko\Sse\Tests\Support\RecordingCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /**
  * @param array<string, mixed> $module The array returned by marko/sse's module.php
@@ -50,7 +52,7 @@ describe('SseConnectionLimiter', function (): void {
 
         expect($limiter->isLimited())->toBeTrue()
             ->and([$first, $second])->toEqualCanonicalizing([0, 1])
-            ->and($cache->increments[0]['ttl'])->toBe(360)
+            ->and($cache->increments[0]['ttl'])->toEqual(Duration::fromSeconds(360))
             ->and($cache->increments[0]['key'])->toStartWith('sse.connection_slot.');
     });
 
@@ -159,4 +161,11 @@ describe('SseConnectionLimiter', function (): void {
             ->and($limiter->isLimited())->toBeTrue()
             ->and($limiter->retryAfter())->toBe(5);
     });
+});
+
+it('throws InvalidDurationException naming the source for a negative ttl in acquire', function (): void {
+    $limiter = new SseConnectionLimiter(cache: new RecordingCache(), maxConnections: 2, retryAfter: 5);
+
+    expect(fn (): ?int => $limiter->acquire(ttl: -1))
+        ->toThrow(InvalidDurationException::class, 'SseConnectionLimiter::acquire() $ttl');
 });

@@ -18,6 +18,7 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 [, $autoload, $cachePath, $signingKey, $startAt, $value] = $argv;
 
@@ -43,4 +44,4 @@ while (microtime(true) < (float) $startAt) {
     usleep(100);
 }
 
-echo $driver->add('once', $value, 60) ? '1' : '0';
+echo $driver->add('once', $value, Duration::fromSeconds(60)) ? '1' : '0';

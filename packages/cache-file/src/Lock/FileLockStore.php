@@ -9,6 +9,8 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Lock\LockScope;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * Lock store on the local filesystem: excludes processes on the same host.
@@ -32,17 +34,17 @@ readonly class FileLockStore implements LockStoreInterface
     ) {}
 
     /**
-     * @throws FileCacheException|TamperedCacheValueException
+     * @throws FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool {
         return $this->storage->mutateLocked(
             $this->key($name),
             fn (?array $data): array => $data === null
-                ? [$this->storage->newEntry($owner, $seconds), true]
+                ? [$this->storage->newEntry($owner, $expiresAfter), true]
                 : [null, false],
         );
     }

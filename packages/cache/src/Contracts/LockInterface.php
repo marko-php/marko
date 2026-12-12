@@ -6,6 +6,8 @@ namespace Marko\Cache\Contracts;
 
 use Marko\Cache\Exceptions\LockException;
 use Marko\Cache\Exceptions\LockTimeoutException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * One named lock with one owner token.
@@ -20,12 +22,12 @@ interface LockInterface
     public function acquire(): bool;
 
     /**
-     * Retry acquire() until it succeeds or $waitSeconds pass.
+     * Retry acquire() until it succeeds or $wait has passed.
      *
-     * @throws LockTimeoutException|LockException
+     * @throws LockTimeoutException|LockException|InvalidDurationException
      */
     public function block(
-        int $waitSeconds,
+        Duration $wait,
     ): void;
 
     /**

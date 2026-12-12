@@ -282,6 +282,32 @@ class Container implements ContainerInterface
     }
 
     /**
+     * Whether the container holds nothing for the type and the type is a concrete class that
+     * autowiring could never construct because its constructor is not public.
+     *
+     * Abstract classes are excluded on purpose: an unbound abstract type must keep failing loudly.
+     *
+     * @throws PreferenceConflictException|ReflectionException
+     */
+    private function hasOnlyNonPublicConstructor(
+        string $typeName,
+    ): bool {
+        if (
+            isset($this->instances[$typeName])
+            || isset($this->bindings[$typeName])
+            || $this->preferenceRegistry?->getPreference($typeName) !== null
+            || !class_exists($typeName)
+        ) {
+            return false;
+        }
+
+        $class = new ReflectionClass($typeName);
+
+        return !$class->isAbstract()
+            && $class->getConstructor()?->isPublic() === false;
+    }
+
+    /**
      * @throws ArgumentException|BindingException|CircularDependencyException|ReflectionException|PluginException|PreferenceConflictException
      */
     private function resolve(
@@ -423,6 +449,15 @@ class Container implements ContainerInterface
                             continue;
                         }
                         throw BindingException::unresolvableParameter($parameter->getName(), $id);
+                    }
+
+                    // A class built through named constructors can never be autowired - use the default
+                    if (
+                        $parameter->isDefaultValueAvailable()
+                        && $this->hasOnlyNonPublicConstructor($typeName)
+                    ) {
+                        $dependencies[] = $parameter->getDefaultValue();
+                        continue;
                     }
 
                     $dependencies[] = $this->resolve($typeName);

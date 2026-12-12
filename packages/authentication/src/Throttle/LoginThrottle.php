@@ -12,9 +12,11 @@ use Marko\Authentication\Http\CurrentRequest;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
+use Time\Duration;
 
 /**
  * Cache-backed login throttle keyed on the normalised login identifier
@@ -97,7 +99,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
     /**
      * @param array<string, mixed> $credentials
      *
-     * @throws AuthException|CacheException|InvalidKeyException
+     * @throws AuthException|CacheException|InvalidKeyException|InvalidDurationException
      */
     public function recordFailure(
         string $guard,
@@ -107,7 +109,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $cache = $this->cache();
         $failuresKey = $this->key($guard, $credentials, 'failures', $user);
 
-        if ($cache->increment($failuresKey, $this->decaySeconds) < $this->maxAttempts) {
+        if ($cache->increment($failuresKey, Duration::fromSeconds($this->decaySeconds)) < $this->maxAttempts) {
             return;
         }
 
@@ -115,14 +117,14 @@ readonly class LoginThrottle implements LoginThrottleInterface
 
         $lockouts = $cache->increment(
             $this->key($guard, $credentials, 'lockouts', $user),
-            $this->maxLockoutSeconds * 2,
+            Duration::fromSeconds($this->maxLockoutSeconds * 2),
         );
         $duration = $this->lockoutDuration($lockouts);
 
         $cache->set(
             $this->key($guard, $credentials, 'lockout', $user),
             $this->clock->now()->getTimestamp() + $duration,
-            $duration,
+            Duration::fromSeconds($duration),
         );
     }
 

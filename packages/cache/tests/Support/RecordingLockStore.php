@@ -6,6 +6,7 @@ namespace Marko\Cache\Tests\Support;
 
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Lock\LockScope;
+use Time\Duration;
 
 /**
  * A minimal in-memory LockStoreInterface for the marko/cache unit tests, which
@@ -18,7 +19,7 @@ class RecordingLockStore implements LockStoreInterface
     /** @var array<string, string> Lock name => owner */
     public array $owners = [];
 
-    /** @var list<array{0: string, 1: list<int|string>}> */
+    /** @var list<array{0: string, 1: list<Duration|string>}> */
     public array $calls = [];
 
     public function __construct(
@@ -28,9 +29,9 @@ class RecordingLockStore implements LockStoreInterface
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool {
-        $this->calls[] = ['acquire', [$name, $owner, $seconds]];
+        $this->calls[] = ['acquire', [$name, $owner, $expiresAfter]];
 
         if (isset($this->owners[$name])) {
             return false;

@@ -6,6 +6,9 @@ namespace Marko\Scheduler\Mutex;
 
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Marko\Cache\Contracts\LockInterface;
+use Marko\Cache\Exceptions\LockException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Scheduler\Exceptions\SchedulerException;
 
 /**
@@ -40,7 +43,7 @@ class LockTaskMutex implements TaskMutexInterface
     }
 
     /**
-     * @throws SchedulerException
+     * @throws SchedulerException|LockException|InvalidDurationException
      */
     public function acquire(
         string $name,
@@ -50,7 +53,10 @@ class LockTaskMutex implements TaskMutexInterface
             return false;
         }
 
-        $lock = $this->lockFactory->create($name, $expiresAfterSeconds);
+        $lock = $this->lockFactory->create(
+            $name,
+            Durations::ofSeconds($expiresAfterSeconds, 'LockTaskMutex::acquire() $expiresAfterSeconds'),
+        );
 
         if (!$lock->acquire()) {
             return false;

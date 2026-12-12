@@ -23,8 +23,10 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use Time\Duration;
 
 /**
  * Enables, confirms, verifies and disables two-factor authentication.
@@ -93,7 +95,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
      * devices on the guard (AuthManager::logoutOtherDevices()), since none of
      * them passed a two-factor challenge.
      *
-     * @throws AuthException|CacheException|ConfigNotFoundException|DateMalformedStringException|InvalidKeyException|RandomException|TwoFactorException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|DateMalformedStringException|InvalidDurationException|InvalidKeyException|RandomException|TwoFactorException|UserPersisterException
      */
     public function confirm(
         TwoFactorAuthenticatableInterface $user,
@@ -174,7 +176,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
     }
 
     /**
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|TwoFactorException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|TwoFactorException|UserPersisterException
      */
     public function verify(
         TwoFactorAuthenticatableInterface $user,
@@ -201,7 +203,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
     /**
      * Atomically claim a redeemed TOTP step for the user: only the first caller wins.
      *
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException
      */
     private function claimTotpStep(
         TwoFactorAuthenticatableInterface $user,
@@ -211,14 +213,14 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         return $this->cache->add(
             $this->claimKey($user, $guard, 'totp', (string) $step),
             true,
-            self::TOTP_CLAIM_TTL_SECONDS,
+            Duration::fromSeconds(self::TOTP_CLAIM_TTL_SECONDS),
         );
     }
 
     /**
      * Atomically claim a spent recovery code hash for the user: only the first caller wins.
      *
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException
      */
     private function claimRecoveryCode(
         TwoFactorAuthenticatableInterface $user,
@@ -228,7 +230,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         return $this->cache->add(
             $this->claimKey($user, $guard, 'recovery', $hash),
             true,
-            self::RECOVERY_CLAIM_TTL_SECONDS,
+            Duration::fromSeconds(self::RECOVERY_CLAIM_TTL_SECONDS),
         );
     }
 
@@ -266,7 +268,7 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
      * Spend a matching recovery code. Every stored hash is compared, so the
      * time taken does not reveal which code matched.
      *
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|UserPersisterException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|UserPersisterException
      */
     private function useRecoveryCode(
         TwoFactorAuthenticatableInterface $user,

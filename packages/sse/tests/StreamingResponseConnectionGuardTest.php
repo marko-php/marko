@@ -8,6 +8,7 @@ use Marko\Sse\SseEvent;
 use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
 use Marko\Sse\Tests\Support\RecordingCache;
+use Time\Duration;
 
 /**
  * StreamingResponse whose OutputStreamer leaves the output buffers alone and reports the given
@@ -87,7 +88,9 @@ describe('StreamingResponse connection guard', function (): void {
         $output = captureSend(guardedStreamingResponse(singleEventStream(), $limiter));
 
         expect($output)->toContain('data: payload')
-            ->and($cache->increments[0]['ttl'])->toBe(StreamingResponse::SLOT_TTL_GRACE_SECONDS)
+            ->and($cache->increments[0]['ttl'])->toEqual(
+                Duration::fromSeconds(StreamingResponse::SLOT_TTL_GRACE_SECONDS),
+            )
             ->and($cache->deletes)->toBe(['sse.connection_slot.0'])
             ->and($cache->values)->toBeEmpty();
     });

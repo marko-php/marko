@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Marko\Cache\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Time\Durations;
+use Time\Duration;
 
 readonly class CacheConfig
 {
@@ -28,8 +32,11 @@ readonly class CacheConfig
         return $this->paths->resolve($this->config->getString('cache.path'));
     }
 
-    public function defaultTtl(): int
+    /**
+     * @throws ConfigNotFoundException|InvalidDurationException
+     */
+    public function defaultTtl(): Duration
     {
-        return $this->config->getInt('cache.default_ttl');
+        return Durations::ofSeconds($this->config->getInt('cache.default_ttl'), 'cache.default_ttl');
     }
 }

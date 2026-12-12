@@ -14,6 +14,7 @@ Note: You typically install a driver package (like `marko/cache-file`) which req
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class ProductService
 {
@@ -25,7 +26,7 @@ class ProductService
     {
         return $this->cache->remember(
             "product.$id",
-            3600,
+            Duration::fromHours(1),
             fn (): Product => $this->repository->find($id),
         );
     }

@@ -12,6 +12,7 @@ use Marko\Cache\Lock\LockScope;
 use Marko\Cache\Tests\Support\ClockAdvancingSleeper;
 use Marko\Cache\Tests\Support\RecordingLockStore;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 beforeEach(function (): void {
     $this->store = new RecordingLockStore();
@@ -26,8 +27,8 @@ describe('LockFactory', function (): void {
     });
 
     it('creates a lock with the given name and a fresh random hex owner token', function (): void {
-        $first = $this->factory->create('video:42', 30);
-        $second = $this->factory->create('video:42', 30);
+        $first = $this->factory->create('video:42', Duration::fromSeconds(30));
+        $second = $this->factory->create('video:42', Duration::fromSeconds(30));
 
         expect($first)->toBeInstanceOf(LockInterface::class)
             ->and($first->name())->toBe('video:42')
@@ -35,28 +36,41 @@ describe('LockFactory', function (): void {
             ->and($second->owner())->not->toBe($first->owner());
     });
 
-    it('passes the lock expiry to the store on acquire', function (): void {
-        $lock = $this->factory->create('video:42', 30);
+    it('creates a lock that expires after the given Duration', function (): void {
+        $lock = $this->factory->create('video:42', Duration::fromSeconds(30));
 
         expect($lock->acquire())->toBeTrue()
-            ->and($this->store->calls)->toBe([['acquire', ['video:42', $lock->owner(), 30]]]);
+            ->and($this->store->currentOwner('video:42'))->toBe($lock->owner());
     });
 
     it(
-        'throws when the expiry is below one second so a crashed holder can never deadlock',
-        function (int $seconds): void {
-            expect(fn (): LockInterface => $this->factory->create('video:42', $seconds))
-                ->toThrow(LockException::class, "Lock 'video:42' needs an expiry of at least 1 second, got $seconds");
+        'rejects an expiry shorter than one second with LockException',
+        function (Duration $expiresAfter, string $given): void {
+            expect(fn (): LockInterface => $this->factory->create('video:42', $expiresAfter))
+                ->toThrow(LockException::class, "Lock 'video:42' needs an expiry of at least 1 second, got $given");
         },
-    )->with([0, -5]);
+    )->with([
+        'zero' => [fn (): Duration => Duration::fromSeconds(0), '0 seconds'],
+        'sub-second' => [fn (): Duration => Duration::fromMilliseconds(999), '0.999 seconds'],
+        'negative' => [fn (): Duration => Duration::fromSeconds(5)->negate(), '-5 seconds'],
+    ]);
+
+    it('passes the expiry Duration to the store when acquiring', function (): void {
+        $lock = $this->factory->create('video:42', Duration::fromMilliseconds(30_500));
+
+        expect($lock->acquire())->toBeTrue()
+            ->and($this->store->calls)->toEqual(
+                [['acquire', ['video:42', $lock->owner(), Duration::fromMilliseconds(30_500)]]],
+            );
+    });
 
     it('throws on an empty lock name', function (): void {
-        expect(fn (): LockInterface => $this->factory->create('', 30))
+        expect(fn (): LockInterface => $this->factory->create('', Duration::fromSeconds(30)))
             ->toThrow(LockException::class, 'Lock name cannot be empty');
     });
 
     it('restores a lock by name and owner that releases the original holder', function (): void {
-        $lock = $this->factory->create('video:42', 30);
+        $lock = $this->factory->create('video:42', Duration::fromSeconds(30));
         $lock->acquire();
 
         $restored = $this->factory->restore('video:42', $lock->owner());
@@ -89,15 +103,15 @@ describe('LockFactory', function (): void {
 
 describe('Lock', function (): void {
     it('refuses a release by an owner that does not hold the lock', function (): void {
-        $holder = $this->factory->create('video:42', 30);
+        $holder = $this->factory->create('video:42', Duration::fromSeconds(30));
         $holder->acquire();
 
-        expect($this->factory->create('video:42', 30)->release())->toBeFalse()
+        expect($this->factory->create('video:42', Duration::fromSeconds(30))->release())->toBeFalse()
             ->and($this->store->currentOwner('video:42'))->toBe($holder->owner());
     });
 
     it('force releases whoever holds the lock', function (): void {
-        $this->factory->create('video:42', 30)->acquire();
+        $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
 
         $this->factory->restore('video:42', 'someone-else')->forceRelease();
 
@@ -105,16 +119,16 @@ describe('Lock', function (): void {
     });
 
     it('returns from block() at once when the lock is free', function (): void {
-        $lock = $this->factory->create('video:42', 30);
+        $lock = $this->factory->create('video:42', Duration::fromSeconds(30));
 
-        $lock->block(5);
+        $lock->block(Duration::fromSeconds(5));
 
         expect($this->store->currentOwner('video:42'))->toBe($lock->owner())
             ->and($this->sleeper->sleeps)->toBe([]);
     });
 
     it('polls in block() until the holder releases the lock', function (): void {
-        $holder = $this->factory->create('video:42', 30);
+        $holder = $this->factory->create('video:42', Duration::fromSeconds(30));
         $holder->acquire();
         $sleeper = new ClockAdvancingSleeper(
             $this->clock,
@@ -124,33 +138,69 @@ describe('Lock', function (): void {
                 }
             },
         );
-        $waiter = new LockFactory($this->store, $this->clock, $sleeper)->create('video:42', 30);
+        $waiter = new LockFactory($this->store, $this->clock, $sleeper)->create('video:42', Duration::fromSeconds(30));
 
-        $waiter->block(5);
+        $waiter->block(Duration::fromSeconds(5));
 
         expect($this->store->currentOwner('video:42'))->toBe($waiter->owner())
             ->and($sleeper->sleeps)->toBe([Lock::RETRY_INTERVAL_MILLISECONDS, Lock::RETRY_INTERVAL_MILLISECONDS]);
     });
 
     it('throws LockTimeoutException from block() when the wait runs out', function (): void {
-        $this->factory->create('video:42', 30)->acquire();
-        $waiter = $this->factory->create('video:42', 30);
+        $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
+        $waiter = $this->factory->create('video:42', Duration::fromSeconds(30));
 
-        expect(fn () => $waiter->block(1))
+        expect(fn () => $waiter->block(Duration::fromSeconds(1)))
             ->toThrow(LockTimeoutException::class, "Timed out after 1 second waiting for lock 'video:42'")
             ->and(array_sum($this->sleeper->sleeps))->toBe(1000);
     });
 
-    it('tries once and throws from block(0) when the lock is held', function (): void {
-        $this->factory->create('video:42', 30)->acquire();
+    it('keeps retrying until the wait Duration has passed and then throws LockTimeoutException', function (): void {
+        $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
+        $waiter = $this->factory->create('video:42', Duration::fromSeconds(30));
 
-        expect(fn () => $this->factory->create('video:42', 30)->block(0))
+        expect(fn () => $waiter->block(Duration::fromSeconds(2)))
+            ->toThrow(LockTimeoutException::class)
+            ->and(array_sum($this->sleeper->sleeps))->toBe(2000)
+            ->and(count($this->sleeper->sleeps))->toBe(8);
+    });
+
+    it('honours a sub-second wait Duration', function (): void {
+        $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
+        $waiter = $this->factory->create('video:42', Duration::fromSeconds(30));
+
+        expect(fn () => $waiter->block(Duration::fromMilliseconds(400)))
+            ->toThrow(LockTimeoutException::class)
+            ->and($this->sleeper->sleeps)->toBe([Lock::RETRY_INTERVAL_MILLISECONDS, 150]);
+    });
+
+    it(
+        'names the wait in seconds in the timeout message',
+        function (Duration $wait, string $named): void {
+            $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
+            $waiter = $this->factory->create('video:42', Duration::fromSeconds(30));
+
+            expect(fn () => $waiter->block($wait))
+                ->toThrow(LockTimeoutException::class, "Timed out after $named waiting for lock 'video:42'");
+        },
+    )->with([
+        'one second' => [fn (): Duration => Duration::fromSeconds(1), '1 second'],
+        'whole seconds' => [fn (): Duration => Duration::fromSeconds(5), '5 seconds'],
+        'fractional' => [fn (): Duration => Duration::fromMilliseconds(1500), '1.5 seconds'],
+    ]);
+
+    it('tries once and throws from block(Duration::fromSeconds(0)) when the lock is held', function (): void {
+        $this->factory->create('video:42', Duration::fromSeconds(30))->acquire();
+
+        expect(fn () => $this->factory->create('video:42', Duration::fromSeconds(30))->block(Duration::fromSeconds(0)))
             ->toThrow(LockTimeoutException::class)
             ->and($this->sleeper->sleeps)->toBe([]);
     });
 
-    it('throws on a negative block() wait', function (): void {
-        expect(fn () => $this->factory->create('video:42', 30)->block(-1))
-            ->toThrow(LockException::class, "Lock 'video:42' cannot wait a negative number of seconds (-1)");
+    it('rejects a negative wait Duration with LockException', function (): void {
+        $lock = $this->factory->create('video:42', Duration::fromSeconds(30));
+
+        expect(fn () => $lock->block(Duration::fromSeconds(1)->negate()))
+            ->toThrow(LockException::class, "Lock 'video:42' cannot wait a negative time (-1 second)");
     });
 });

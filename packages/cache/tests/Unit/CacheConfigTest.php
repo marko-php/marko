@@ -6,8 +6,10 @@ use Marko\Cache\Config\CacheConfig;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\Container;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 it('reads driver from config without fallback', function (): void {
     $config = new CacheConfig(new FakeConfigRepository([
@@ -63,13 +65,29 @@ it('keeps an absolute path as configured', function (): void {
     expect($config->path())->toBe('/var/cache');
 });
 
-it('reads default_ttl from config without fallback', function (): void {
+it('returns cache.default_ttl seconds as a Duration', function (): void {
     $config = new CacheConfig(new FakeConfigRepository([
         'cache.default_ttl' => 7200,
     ]), new ProjectPaths('/srv/app'));
 
-    expect($config->defaultTtl())->toBe(7200);
+    expect($config->defaultTtl())->toEqual(Duration::fromSeconds(7200));
 });
+
+it('returns a zero Duration for a default ttl of 0', function (): void {
+    $config = new CacheConfig(new FakeConfigRepository([
+        'cache.default_ttl' => 0,
+    ]), new ProjectPaths('/srv/app'));
+
+    expect($config->defaultTtl())->toEqual(Duration::fromSeconds(0));
+});
+
+it('throws InvalidDurationException naming cache.default_ttl when the configured ttl is negative', function (): void {
+    $config = new CacheConfig(new FakeConfigRepository([
+        'cache.default_ttl' => -1,
+    ]), new ProjectPaths('/srv/app'));
+
+    $config->defaultTtl();
+})->throws(InvalidDurationException::class, 'cache.default_ttl');
 
 it('throws ConfigNotFoundException when driver is missing', function (): void {
     $config = new CacheConfig(new FakeConfigRepository([]), new ProjectPaths('/srv/app'));

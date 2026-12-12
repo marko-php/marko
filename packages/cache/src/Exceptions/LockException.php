@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Cache\Exceptions;
 
+use Marko\Core\Time\Durations;
+use Time\Duration;
+
 class LockException extends CacheException
 {
     public static function emptyName(): self
@@ -27,10 +30,12 @@ class LockException extends CacheException
 
     public static function invalidExpiry(
         string $name,
-        int $seconds,
+        Duration $expiresAfter,
     ): self {
+        $given = Durations::describe($expiresAfter);
+
         return new self(
-            message: "Lock '$name' needs an expiry of at least 1 second, got $seconds",
+            message: "Lock '$name' needs an expiry of at least 1 second, got $given",
             context: 'While creating an atomic lock',
             suggestion: 'Every lock expires, so a holder that crashes can never deadlock the app. Pass the longest time the guarded work can take',
         );
@@ -38,12 +43,14 @@ class LockException extends CacheException
 
     public static function negativeWait(
         string $name,
-        int $waitSeconds,
+        Duration $wait,
     ): self {
+        $given = Durations::describe($wait);
+
         return new self(
-            message: "Lock '$name' cannot wait a negative number of seconds ($waitSeconds)",
+            message: "Lock '$name' cannot wait a negative time ($given)",
             context: 'While calling block() on an atomic lock',
-            suggestion: 'Pass 0 to try once, or the number of seconds to keep retrying',
+            suggestion: 'Pass a zero Duration to try once, or the time to keep retrying',
         );
     }
 

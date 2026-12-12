@@ -19,8 +19,10 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * Handles the two-factor step of a login held by TwoFactorLoginChallenge.
@@ -69,7 +71,7 @@ readonly class TwoFactorChallenge
      *
      * @param bool|null $remember Issue a remember-me cookie when the login completes;
      *                            null keeps the flag the login was attempted with
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidKeyException|TooManyTwoFactorAttemptsException|TwoFactorException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|TooManyTwoFactorAttemptsException|TwoFactorException
      */
     public function verify(
         string $code,
@@ -126,7 +128,7 @@ readonly class TwoFactorChallenge
     }
 
     /**
-     * @throws CacheException|ConfigNotFoundException|InvalidKeyException|TwoFactorException
+     * @throws CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|TwoFactorException
      */
     private function recordFailure(
         ChallengeableGuardInterface $challengeableGuard,
@@ -135,7 +137,7 @@ readonly class TwoFactorChallenge
     ): void {
         $failures = $this->cache->increment(
             $this->lockoutKey($guardName, $user, 'failures'),
-            2 * $this->twoFactorConfig->maxLockoutSeconds(),
+            Duration::fromSeconds(2 * $this->twoFactorConfig->maxLockoutSeconds()),
         );
 
         if ($failures < $this->twoFactorConfig->lockoutMaxFailedAttempts()) {
@@ -146,13 +148,13 @@ readonly class TwoFactorChallenge
 
         $lockouts = $this->cache->increment(
             $this->lockoutKey($guardName, $user, 'lockouts'),
-            2 * $this->twoFactorConfig->maxLockoutSeconds(),
+            Duration::fromSeconds(2 * $this->twoFactorConfig->maxLockoutSeconds()),
         );
         $duration = $this->lockoutDuration($lockouts);
         $this->cache->set(
             $this->lockoutKey($guardName, $user, 'lockout'),
             $this->clock->now()->getTimestamp() + $duration,
-            $duration,
+            Duration::fromSeconds($duration),
         );
         $challengeableGuard->cancelChallenge();
         $this->eventDispatcher->dispatch(new TwoFactorLockedOutEvent($user, $guardName, $duration));

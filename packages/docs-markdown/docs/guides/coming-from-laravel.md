@@ -64,6 +64,7 @@ declare(strict_types=1);
 namespace App\Blog\Service;
 
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 readonly class PostService
 {
@@ -73,7 +74,7 @@ readonly class PostService
 
     public function popular(): array
     {
-        return $this->cache->remember('posts.popular', 3600, fn () => $this->fetchPopular());
+        return $this->cache->remember('posts.popular', Duration::fromHours(1), fn () => $this->fetchPopular());
     }
 }
 ```

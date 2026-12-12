@@ -13,10 +13,12 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Driver\FileCacheDriver;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function getCacheTestPath(): string
 {
@@ -202,7 +204,7 @@ it('expires items after ttl', function (): void {
 });
 
 it('does not expire items with zero ttl', function (): void {
-    $this->driver->set('key', 'value', 0);
+    $this->driver->set('key', 'value', Duration::fromSeconds(0));
 
     expect($this->driver->get('key'))->toBe('value');
 });
@@ -241,7 +243,7 @@ it('returns cache item for miss', function (): void {
 });
 
 it('returns cache item with expiration', function (): void {
-    $this->driver->set('key', 'value', 3600);
+    $this->driver->set('key', 'value', Duration::fromSeconds(3600));
 
     $item = $this->driver->getItem('key');
 
@@ -344,25 +346,25 @@ it('removes expired item on getItem', function (): void {
 });
 
 it('returns 1 when incrementing a key that does not yet exist (file driver)', function (): void {
-    expect($this->driver->increment('counter', 60))->toBe(1);
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1);
 });
 
 it('returns the incremented value on a subsequent increment (file driver)', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
-    expect($this->driver->increment('counter', 60))->toBe(2);
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(2);
 });
 
 it('returns an int from get() after increment() (file driver)', function (): void {
-    $this->driver->increment('counter', 60);
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     expect($this->driver->get('counter'))->toBe(2)
         ->and($this->driver->getItem('counter')->get())->toBe(2);
 });
 
 it('applies the ttl on the first increment so the counter expires (file driver)', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     $item = $this->driver->getItem('counter');
 
@@ -371,11 +373,11 @@ it('applies the ttl on the first increment so the counter expires (file driver)'
 });
 
 it('does not reset the ttl on a subsequent increment (file driver)', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     $firstExpiry = $this->driver->getItem('counter')->expiresAt();
 
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     $secondExpiry = $this->driver->getItem('counter')->expiresAt();
 
@@ -453,7 +455,7 @@ it('throws a CacheException instead of failing open when increment cannot open t
     mkdir($targetPath, 0755, true);
 
     try {
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
         $this->fail('Expected FileCacheException');
     } catch (FileCacheException $e) {
         expect($e)->toBeInstanceOf(CacheException::class)
@@ -565,7 +567,7 @@ function readCacheFileEntry(
 }
 
 it('keeps an entry until its ttl has elapsed on the clock', function (): void {
-    $this->driver->set('key', 'value', 60);
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
 
     $this->clock->travel('+60 seconds');
 
@@ -574,7 +576,7 @@ it('keeps an entry until its ttl has elapsed on the clock', function (): void {
 });
 
 it('expires an entry one second after its ttl on the clock', function (): void {
-    $this->driver->set('key', 'value', 60);
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
 
     $this->clock->travel('+61 seconds');
 
@@ -584,7 +586,7 @@ it('expires an entry one second after its ttl on the clock', function (): void {
 });
 
 it('records expires_at and created_at from the clock', function (): void {
-    $this->driver->set('key', 'value', 60);
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
 
     $entry = readCacheFileEntry($this->cachePath, 'key');
     $now = $this->clock->now()->getTimestamp();
@@ -593,8 +595,109 @@ it('records expires_at and created_at from the clock', function (): void {
         ->and($entry['expires_at'])->toBe($now + 60);
 });
 
+it('writes an entry that expires the given Duration from now', function (): void {
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
+
+    expect(readCacheFileEntry($this->cachePath, 'key')['expires_at'])
+        ->toBe($this->clock->now()->getTimestamp() + 60);
+});
+
+it('writes an entry without expiry for a zero Duration', function (): void {
+    $this->driver->set('key', 'value', Duration::fromSeconds(0));
+
+    expect(readCacheFileEntry($this->cachePath, 'key')['expires_at'])->toBeNull();
+});
+
+it('rounds a sub-second ttl up to one second', function (): void {
+    $this->driver->set('key', 'value', Duration::fromMilliseconds(1));
+
+    expect(readCacheFileEntry($this->cachePath, 'key')['expires_at'])
+        ->toBe($this->clock->now()->getTimestamp() + 1);
+});
+
+it('throws InvalidDurationException for a negative ttl', function (string $operation): void {
+    $negative = Duration::fromSeconds(1)->negate();
+    $call = fn () => match ($operation) {
+        'set' => $this->driver->set('key', 'new', $negative),
+        'increment' => $this->driver->increment('key', $negative),
+        'add' => $this->driver->add('key', 'new', $negative),
+    };
+
+    expect($call)->toThrow(InvalidDurationException::class)
+        ->and(glob($this->cachePath . '/*'))->toBeEmpty();
+
+    $this->driver->set('key', 1, Duration::fromSeconds(60));
+    $before = file_get_contents(cacheEntryPath($this->cachePath, 'key'));
+
+    expect($call)->toThrow(InvalidDurationException::class)
+        ->and(file_get_contents(cacheEntryPath($this->cachePath, 'key')))->toBe($before);
+})->with(['set', 'increment', 'add']);
+
+it('applies the default ttl Duration when the ttl is null', function (): void {
+    $cachePath = getCacheTestPath();
+    $driver = new FileCacheDriver(
+        createTestCacheConfig($cachePath, 30),
+        $this->clock,
+        createTestCacheSigner(),
+        new CacheOperations(),
+    );
+
+    $driver->set('set-key', 'value');
+    $driver->add('add-key', 'value');
+
+    expect(readCacheFileEntry($cachePath, 'set-key')['expires_at'])->toBe($this->clock->now()->getTimestamp() + 30)
+        ->and(readCacheFileEntry($cachePath, 'add-key')['expires_at'])->toBe($this->clock->now()->getTimestamp() + 30);
+
+    cleanupCacheTestPath($cachePath);
+});
+
+/*
+ * Regression check: this file was produced by the code before ttls became
+ * Durations (FileCacheDriver::set('legacy-key', 'legacy value', 60) at
+ * 2026-01-01 12:00:00 UTC, signing key 'legacy-cache-signing-key'). It cannot
+ * be built with serialize() or newEntry(), which would test the new code
+ * against itself.
+ */
+const LEGACY_CACHE_ENTRY_BYTES = '2d2b3a075c00e12f1d35db55b412ad921f3525ae1348c63b8a08e251f387c900.'
+    . 'a:3:{s:5:"value";s:12:"legacy value";s:10:"expires_at";i:1767268860;s:10:"created_at";i:1767268800;}';
+
+it('reads a cache file written before ttls became Durations', function (): void {
+    $driver = new FileCacheDriver(
+        $this->config,
+        $this->clock,
+        createTestCacheSigner('legacy-cache-signing-key'),
+        new CacheOperations(),
+    );
+    mkdir($this->cachePath, 0755, true);
+    file_put_contents(cacheEntryPath($this->cachePath, 'legacy-key'), LEGACY_CACHE_ENTRY_BYTES);
+
+    $item = $driver->getItem('legacy-key');
+
+    expect($driver->get('legacy-key'))->toBe('legacy value')
+        ->and($item->isHit())->toBeTrue()
+        ->and($item->expiresAt()->getTimestamp())->toBe(1767268860);
+
+    $this->clock->travel('+61 seconds');
+
+    expect($driver->get('legacy-key', 'gone'))->toBe('gone')
+        ->and($driver->getItem('legacy-key')->isHit())->toBeFalse();
+});
+
+it('writes the same bytes as before ttls became Durations', function (): void {
+    $driver = new FileCacheDriver(
+        $this->config,
+        $this->clock,
+        createTestCacheSigner('legacy-cache-signing-key'),
+        new CacheOperations(),
+    );
+
+    $driver->set('legacy-key', 'legacy value', Duration::fromSeconds(60));
+
+    expect(file_get_contents(cacheEntryPath($this->cachePath, 'legacy-key')))->toBe(LEGACY_CACHE_ENTRY_BYTES);
+});
+
 it('reports the item expiry relative to the clock', function (): void {
-    $this->driver->set('key', 'value', 90);
+    $this->driver->set('key', 'value', Duration::fromSeconds(90));
 
     $expiresAt = $this->driver->getItem('key')->expiresAt();
 
@@ -603,23 +706,23 @@ it('reports the item expiry relative to the clock', function (): void {
 });
 
 it('restarts an expired counter relative to the clock on increment', function (): void {
-    $this->driver->increment('counter', 60);
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     $this->clock->travel('+61 seconds');
 
-    expect($this->driver->increment('counter', 60))->toBe(1)
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1)
         ->and(readCacheFileEntry($this->cachePath, 'counter')['expires_at'])
         ->toBe($this->clock->now()->getTimestamp() + 60);
 });
 
 it('keeps counting within the window without moving the expiry', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
     $expiresAt = readCacheFileEntry($this->cachePath, 'counter')['expires_at'];
 
     $this->clock->travel('+60 seconds');
 
-    expect($this->driver->increment('counter', 60))->toBe(2)
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(2)
         ->and(readCacheFileEntry($this->cachePath, 'counter')['expires_at'])->toBe($expiresAt);
 });
 
@@ -715,13 +818,13 @@ it('treats a cache file signed with a different key as a miss', function (): voi
 });
 
 it('resets the counter when incrementing a tampered cache file', function (): void {
-    $this->driver->increment('counter', 60);
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->increment('counter', Duration::fromSeconds(60));
     $filePath = cacheEntryPath($this->cachePath, 'counter');
 
     tamperWithCacheEntry($filePath, 1000);
 
-    expect($this->driver->increment('counter', 60))->toBe(1)
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1)
         ->and($this->signer->unwrap(file_get_contents($filePath), 'counter'))->not->toBeNull()
         ->and($this->driver->get('counter'))->toBe(1);
 });
@@ -733,7 +836,7 @@ it('resets the counter when incrementing an unsigned legacy cache file', functio
         serialize(['value' => 41, 'expires_at' => null, 'created_at' => 0]),
     );
 
-    expect($this->driver->increment('counter', 60))->toBe(1);
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1);
 });
 
 it('throws TamperedCacheValueException on write when no signing key is configured', function (): void {
@@ -741,7 +844,7 @@ it('throws TamperedCacheValueException on write when no signing key is configure
 
     expect(fn () => $driver->set('key', 'value'))
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty')
-        ->and(fn () => $driver->increment('counter', 60))
+        ->and(fn () => $driver->increment('counter', Duration::fromSeconds(60)))
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty');
 });
 
@@ -755,22 +858,22 @@ it('throws TamperedCacheValueException on read when no signing key is configured
 });
 
 it('stores a value with add when the key is absent (file driver)', function (): void {
-    expect($this->driver->add('key', 'value', 60))->toBeTrue()
+    expect($this->driver->add('key', 'value', Duration::fromSeconds(60)))->toBeTrue()
         ->and($this->driver->get('key'))->toBe('value');
 });
 
 it('returns false from add and keeps the value when the key exists and is unexpired (file driver)', function (): void {
-    $this->driver->set('key', 'original', 60);
+    $this->driver->set('key', 'original', Duration::fromSeconds(60));
 
-    expect($this->driver->add('key', 'new', 60))->toBeFalse()
+    expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeFalse()
         ->and($this->driver->get('key'))->toBe('original');
 });
 
 it('returns true from add once the existing key has expired (file driver)', function (): void {
-    $this->driver->set('key', 'original', 60);
+    $this->driver->set('key', 'original', Duration::fromSeconds(60));
     $this->clock->travel('+61 seconds');
 
-    expect($this->driver->add('key', 'new', 60))->toBeTrue()
+    expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeTrue()
         ->and($this->driver->get('key'))->toBe('new');
 });
 
@@ -778,7 +881,7 @@ it('returns true from add over a tampered entry without unserializing it (file d
     mkdir($this->cachePath, 0755, true);
     file_put_contents($this->cachePath . '/' . hash('xxh128', 'key') . '.cache', serialize('planted'));
 
-    expect($this->driver->add('key', 'value', 60))->toBeTrue()
+    expect($this->driver->add('key', 'value', Duration::fromSeconds(60)))->toBeTrue()
         ->and($this->driver->get('key'))->toBe('value');
 });
 
@@ -790,7 +893,7 @@ it('applies the default ttl when add is given a null ttl (file driver)', functio
 });
 
 it('stores the value with no expiry when add is given a ttl of 0 (file driver)', function (): void {
-    $this->driver->add('key', 'value', 0);
+    $this->driver->add('key', 'value', Duration::fromSeconds(0));
     $this->clock->travel('+10 years');
 
     expect($this->driver->getItem('key')->expiresAt())->toBeNull()
@@ -847,7 +950,7 @@ it('delegates remember, pull and forever to CacheOperations (file driver)', func
         public function remember(
             CacheInterface $cache,
             string $key,
-            ?int $ttl,
+            ?Duration $ttl,
             callable $callback,
         ): mixed {
             $this->calls[] = ['remember', $cache, $key, $ttl];
@@ -877,12 +980,13 @@ it('delegates remember, pull and forever to CacheOperations (file driver)', func
     };
     $driver = new FileCacheDriver($this->config, $this->clock, $this->signer, $operations);
 
-    $driver->remember('a', 60, fn (): string => 'computed');
+    $ttl = Duration::fromSeconds(60);
+    $driver->remember('a', $ttl, fn (): string => 'computed');
     $driver->pull('a', 'default');
     $driver->forever('b', 'value');
 
     expect($operations->calls)->toBe([
-        ['remember', $driver, 'a', 60],
+        ['remember', $driver, 'a', $ttl],
         ['pull', $driver, 'a', 'default'],
         ['forever', $driver, 'b', 'value'],
     ]);

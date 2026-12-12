@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Marko\Sse;
 
 use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Sse\Exceptions\SseException;
 use Random\RandomException;
 
@@ -70,7 +73,7 @@ readonly class SseConnectionLimiter
      * Take a free slot, held for at most $ttl seconds.
      *
      * @return int|null The slot number, or null when every slot is taken (or the guard is disabled)
-     * @throws InvalidKeyException|RandomException
+     * @throws InvalidKeyException|CacheException|RandomException|InvalidDurationException
      */
     public function acquire(
         int $ttl,
@@ -79,13 +82,15 @@ readonly class SseConnectionLimiter
             return null;
         }
 
+        $slotTtl = Durations::ofSeconds($ttl, 'SseConnectionLimiter::acquire() $ttl');
+
         // Start at a random slot so concurrent requests don't all contend for slot 0.
         $offset = random_int(0, $this->maxConnections - 1);
 
         for ($i = 0; $i < $this->maxConnections; $i++) {
             $slot = ($offset + $i) % $this->maxConnections;
 
-            if ($this->cache->increment($this->slotKey($slot), $ttl) === 1) {
+            if ($this->cache->increment($this->slotKey($slot), $slotTtl) === 1) {
                 return $slot;
             }
         }

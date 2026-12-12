@@ -27,6 +27,7 @@ Inject `CacheInterface` wherever you need caching:
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class ProductService
 {
@@ -39,7 +40,7 @@ class ProductService
     ): Product {
         return $this->cache->remember(
             "product.$id",
-            3600,
+            Duration::fromHours(1),
             fn (): Product => $this->repository->find($id),
         );
     }
@@ -48,7 +49,20 @@ class ProductService
 
 ### TTLs
 
-Every method that stores a value takes a TTL in seconds. `null` means the configured `default_ttl`, and `0` means the value never expires. `forever($key, $value)` is shorthand for `set($key, $value, 0)`.
+Every method that stores a value takes its TTL as a PHP 8.6 `Time\Duration`, not a number of seconds. `null` means the configured `default_ttl`, and a zero `Duration` (`Duration::fromSeconds(0)`) means the value never expires. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. `forever($key, $value)` is shorthand for `set($key, $value, Duration::fromSeconds(0))`.
+
+```php
+use Time\Duration;
+
+$this->cache->set('product.42', $product, Duration::fromMinutes(10));
+$this->cache->set('product.43', $product, Duration::fromHours(1));
+```
+
+The drivers store whole seconds, so a fraction rounds up: a TTL of 1.2 seconds lives 2 seconds. Entries written before the upgrade still load, because the stored format did not change.
+
+The `cache.default_ttl` config key stays an integer number of seconds. `CacheConfig::defaultTtl()` converts it to a `Duration`.
+
+Upgrade note: a call such as `$cache->set($key, $value, 3600)` now fails with a `TypeError`. Pass `Duration::fromSeconds(3600)` or `Duration::fromHours(1)`. A `Duration` cannot be used in a constant expression, so it cannot be an attribute argument, a parameter default or a property default.
 
 ### Remember, Add, Pull and Forever
 
@@ -56,8 +70,9 @@ Every method that stores a value takes a TTL in seconds. `null` means the config
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
-$report = $this->cache->remember('report.daily', 300, fn (): array => $this->buildReport());
+$report = $this->cache->remember('report.daily', Duration::fromMinutes(5), fn (): array => $this->buildReport());
 ```
 
 `remember()` is not a lock. Two requests that miss at the same moment both run the callback, and the last write wins. If the callback is expensive enough that this matters, guard it with a lock ([#532](https://github.com/marko-php/marko/issues/532) tracks single-flight locks).
@@ -66,8 +81,9 @@ $report = $this->cache->remember('report.daily', 300, fn (): array => $this->bui
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
-if ($this->cache->add("welcome-mail.$userId", true, ttl: 86400)) {
+if ($this->cache->add("welcome-mail.$userId", true, ttl: Duration::fromHours(24))) {
     $this->mailer->send($welcomeMail);
 }
 ```
@@ -115,11 +131,12 @@ Store and retrieve multiple values at once:
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 $this->cache->setMultiple([
     'user.1' => $user1,
     'user.2' => $user2,
-], ttl: 600);
+], ttl: Duration::fromMinutes(10));
 
 $users = $this->cache->getMultiple(['user.1', 'user.2']);
 ```
@@ -169,6 +186,7 @@ use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 it('expires a cached value after its ttl', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
@@ -177,7 +195,7 @@ it('expires a cached value after its ttl', function (): void {
         $clock,
         new CacheOperations(),
     );
-    $cache->set('product.42', 'cached', ttl: 60);
+    $cache->set('product.42', 'cached', ttl: Duration::fromSeconds(60));
 
     $clock->travel('+60 seconds');
     expect($cache->get('product.42'))->toBe('cached');
@@ -195,6 +213,7 @@ An atomic lock is a mutex that worker processes share: only one owner holds a na
 
 ```php
 use Marko\Cache\Contracts\LockFactoryInterface;
+use Time\Duration;
 
 class AdvancePipeline
 {
@@ -205,7 +224,7 @@ class AdvancePipeline
     public function handle(
         int $videoId,
     ): void {
-        $lock = $this->locks->create("video-pipeline:$videoId", 120);
+        $lock = $this->locks->create("video-pipeline:$videoId", Duration::fromMinutes(2));
 
         if (!$lock->acquire()) {
             return; // another worker is advancing this video
@@ -220,18 +239,19 @@ class AdvancePipeline
 }
 ```
 
-- **Every lock expires.** The second argument to `create()` is the lock's lifetime in seconds. It must be at least 1, so a holder that crashes can never deadlock the app. Pick the longest time the guarded work can take.
+- **Every lock expires.** The second argument to `create()` is the lock's lifetime as a `Duration`. It must be at least one second, so a holder that crashes can never deadlock the app. Pick the longest time the guarded work can take.
 - **Owner tokens.** `create()` gives each lock a random owner token (`owner()`). `release()` frees the lock only for that owner. It returns `false` when another owner holds the lock or it has expired, so a slow holder can't free a lock someone else claimed after it expired. `forceRelease()` frees it whoever holds it.
-- **Waiting.** `block($waitSeconds)` retries every 250 ms until the lock is acquired. When the wait runs out it throws `Marko\Cache\Exceptions\LockTimeoutException`. This is a different exception from `Marko\Database\Exceptions\LockTimeoutException`, which is about database row locks.
+- **Waiting.** `block(Duration $wait)` retries every 250 ms until the lock is acquired. When the wait runs out it throws `Marko\Cache\Exceptions\LockTimeoutException`. This is a different exception from `Marko\Database\Exceptions\LockTimeoutException`, which is about database row locks.
 - **Releasing from another process.** Store `name()` and `owner()`, for example in a job payload. Then `restore($name, $owner)` rebuilds the lock anywhere so you can `release()` it, such as from a job's failure path. A restored lock carries no expiry, so `acquire()` and `block()` on it throw `LockException`.
 
 ```php
 use Marko\Cache\Exceptions\LockTimeoutException;
+use Time\Duration;
 
-$lock = $this->locks->create('reports:nightly', 600);
+$lock = $this->locks->create('reports:nightly', Duration::fromMinutes(10));
 
 try {
-    $lock->block(5);
+    $lock->block(Duration::fromSeconds(5));
 } catch (LockTimeoutException) {
     // still held after 5 seconds
 }
@@ -249,6 +269,8 @@ Each cache driver binds a `LockStoreInterface`, and its `scope()` reports how fa
 | `marko/cache-redis` | `RedisLockStore` | `Distributed` | processes on every host that shares the Redis server |
 | `marko/cache-file` | `FileLockStore` | `Host` | processes on the same host only |
 | `marko/cache-array` | `ArrayLockStore` | `Process` | callers in the same PHP process only (tests) |
+
+Stores keep the expiry at different precision: `RedisLockStore` keeps milliseconds, `ArrayLockStore` fractions of a second, and `FileLockStore` whole seconds (a fraction rounds up). Locks written before the upgrade still load.
 
 **Only `marko/cache-redis` gives cross-host exclusion.** With the file store, workers on two servers each get the lock. Code that needs cross-host exclusion checks `$locks->scope() === LockScope::Distributed` and throws otherwise, so it never quietly runs on every host.
 
@@ -268,6 +290,7 @@ Locks live alongside the cache entries, so `marko cache:clear` also frees every 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
+use Time\Duration;
 
 public function get(
     string $key,
@@ -276,7 +299,7 @@ public function get(
 public function set(
     string $key,
     mixed $value,
-    ?int $ttl = null,
+    ?Duration $ttl = null,
 ): bool;
 public function has(string $key): bool;
 public function delete(string $key): bool;
@@ -288,21 +311,21 @@ public function getMultiple(
 ): iterable;
 public function setMultiple(
     array $values,
-    ?int $ttl = null,
+    ?Duration $ttl = null,
 ): bool;
 public function deleteMultiple(array $keys): bool;
 public function increment(
     string $key,
-    int $ttl,
+    Duration $ttl,
 ): int;
 public function add(
     string $key,
     mixed $value,
-    ?int $ttl = null,
+    ?Duration $ttl = null,
 ): bool;
 public function remember(
     string $key,
-    ?int $ttl,
+    ?Duration $ttl,
     callable $callback,
 ): mixed;
 public function pull(
@@ -315,11 +338,11 @@ public function forever(
 ): bool;
 ```
 
-All methods that accept keys throw `InvalidKeyException` for empty or invalid keys. For every `$ttl` that stores a value (`set()`, `setMultiple()`, `add()`, `remember()`), `null` means the default TTL and `0` means no expiry.
+All methods that accept keys throw `InvalidKeyException` for empty or invalid keys. For every `$ttl` that stores a value (`set()`, `setMultiple()`, `add()`, `remember()`), `null` means the default TTL and a zero `Duration` means no expiry. A negative `Duration` throws `InvalidDurationException`.
 
 `increment()` atomically increments the integer stored at `$key` and returns the new value. If the key does not exist it is created with value `1` and the TTL is applied at that moment. On subsequent increments the TTL is **not** reset --- resetting on every call would turn a fixed rate-limit window into a never-closing window. The counter is a plain integer: on every driver, `get()`, `getItem()` and `getMultiple()` return an incremented key as an `int`.
 
-`add()` is an atomic set-if-absent: it returns `false` when an unexpired value already exists. `remember()` computes and stores a value on a miss and returns a cached `null` without calling the callback; it isn't single-flight. `pull()` is get-then-delete and isn't atomic. `forever()` is `set($key, $value, 0)`. See [Remember, Add, Pull and Forever](#remember-add-pull-and-forever).
+`add()` is an atomic set-if-absent: it returns `false` when an unexpired value already exists. `remember()` computes and stores a value on a miss and returns a cached `null` without calling the callback; it isn't single-flight. `pull()` is get-then-delete and isn't atomic. `forever()` is `set($key, $value, Duration::fromSeconds(0))`. See [Remember, Add, Pull and Forever](#remember-add-pull-and-forever).
 
 ### CacheOperations
 
@@ -328,11 +351,12 @@ All methods that accept keys throw `InvalidKeyException` for empty or invalid ke
 ```php
 use Marko\Cache\CacheOperations;
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 public function remember(
     CacheInterface $cache,
     string $key,
-    ?int $ttl,
+    ?Duration $ttl,
     callable $callback,
 ): mixed;
 public function pull(
@@ -365,11 +389,14 @@ public function expiresAt(): ?DateTimeInterface;
 
 ```php
 use Marko\Cache\Config\CacheConfig;
+use Time\Duration;
 
 public function driver(): string;
 public function path(): string;
-public function defaultTtl(): int;
+public function defaultTtl(): Duration;
 ```
+
+`defaultTtl()` reads `cache.default_ttl`, which is an integer number of seconds, and throws `InvalidDurationException` when it is negative.
 
 ### LockFactoryInterface
 
@@ -377,11 +404,12 @@ public function defaultTtl(): int;
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Marko\Cache\Contracts\LockInterface;
 use Marko\Cache\Lock\LockScope;
+use Time\Duration;
 
 public function create(
     string $name,
-    int $seconds,
-): LockInterface;  // fresh random owner; $seconds >= 1
+    Duration $expiresAfter,
+): LockInterface;  // fresh random owner; $expiresAfter >= 1 second
 public function restore(
     string $name,
     string $owner,
@@ -395,9 +423,10 @@ public function scope(): LockScope;                                  // the boun
 
 ```php
 use Marko\Cache\Contracts\LockInterface;
+use Time\Duration;
 
 public function acquire(): bool;              // one non-blocking attempt
-public function block(int $waitSeconds): void; // retry until acquired; throws LockTimeoutException
+public function block(Duration $wait): void;  // retry until acquired; throws LockTimeoutException
 public function release(): bool;              // false unless this owner holds it
 public function forceRelease(): void;
 public function owner(): string;
@@ -408,16 +437,17 @@ public function name(): string;
 
 ### LockStoreInterface
 
-The only part a driver implements. Owner tokens, expiry validation, `block()` and `restore()` live once in `Lock` and `LockFactory`.
+The only part a driver implements. Owner tokens, expiry validation, `block()` and `restore()` live once in `Lock` and `LockFactory`. A custom store receives the `Duration` as given, already checked to be at least one second, and decides how finely to keep it. Round a fraction up to whole seconds if the backend only stores whole seconds, as the file store does.
 
 ```php
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Lock\LockScope;
+use Time\Duration;
 
 public function acquire(
     string $name,
     string $owner,
-    int $seconds,
+    Duration $expiresAfter,
 ): bool; // atomic set-if-absent with expiry
 public function release(
     string $name,
@@ -436,6 +466,7 @@ public function scope(): LockScope;                                       // Pro
 | `InvalidKeyException` | Thrown when a cache key is empty or contains reserved characters |
 | `ItemNotFoundException` | Thrown when a requested cache item does not exist |
 | `LockException` | Thrown for an empty lock name or owner, an expiry below 1 second, a negative `block()` wait, or `acquire()` on a restored lock |
+| `Marko\Core\Exceptions\InvalidDurationException` | Thrown when a cache TTL or `cache.default_ttl` is negative |
 | `LockTimeoutException` | Thrown by `LockInterface::block()` when the lock stays held for the whole wait (not the database row-lock exception of the same short name) |
 | `NoDriverException` | Thrown when a cache interface, or the `LockStoreInterface` behind `LockFactoryInterface`, has no driver bound |
 | `TamperedCacheValueException` | Thrown when `encryption.key` is empty, so cache values can't be signed or verified. The Redis driver also throws it when a stored value's HMAC does not verify |

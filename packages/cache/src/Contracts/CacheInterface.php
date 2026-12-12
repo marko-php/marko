@@ -6,6 +6,8 @@ namespace Marko\Cache\Contracts;
 
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 interface CacheInterface
 {
@@ -22,14 +24,14 @@ interface CacheInterface
     /**
      * Store a value in the cache.
      *
-     * @param int|null $ttl Time to live in seconds, null for the default TTL, 0 for no expiry
+     * @param Duration|null $ttl Time to live, null for the default TTL, a zero Duration for no expiry
      *
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool;
 
     /**
@@ -82,13 +84,13 @@ interface CacheInterface
      * Store multiple values in the cache.
      *
      * @param array<string, mixed> $values
-     * @param int|null             $ttl    Time to live in seconds, null for the default TTL, 0 for no expiry
+     * @param Duration|null        $ttl    Time to live, null for the default TTL, a zero Duration for no expiry
      *
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool;
 
     /**
@@ -113,15 +115,19 @@ interface CacheInterface
      * The counter is a plain integer: for every driver, get(), getItem() and
      * getMultiple() on an incremented key return an `int`.
      *
+     * A negative Duration is rejected with InvalidDurationException.
+     *
      * A driver that cannot read or persist the counter throws a CacheException;
      * it never fails open by returning 1, which would let a rate limiter allow
      * every request.
      *
-     * @throws InvalidKeyException|CacheException
+     * @param Duration $ttl Time to live, a zero Duration for no expiry
+     *
+     * @throws InvalidKeyException|CacheException|InvalidDurationException
      */
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int;
 
     /**
@@ -131,16 +137,16 @@ interface CacheInterface
      * any number of concurrent callers exactly one gets `true`. Use it to make
      * an action run once, instead of has() followed by set(), which races.
      *
-     * @param int|null $ttl Time to live in seconds, null for the default TTL, 0 for no expiry
+     * @param Duration|null $ttl Time to live, null for the default TTL, a zero Duration for no expiry
      *
-     * @throws InvalidKeyException|CacheException
+     * @throws InvalidKeyException|CacheException|InvalidDurationException
      *
      * @return bool true when the value was stored, false when an unexpired value already exists
      */
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool;
 
     /**
@@ -152,13 +158,13 @@ interface CacheInterface
      * This is not a lock: two callers that miss at the same moment both run
      * $callback, and the last write wins.
      *
-     * @param int|null $ttl Time to live in seconds, null for the default TTL, 0 for no expiry
+     * @param Duration|null $ttl Time to live, null for the default TTL, a zero Duration for no expiry
      *
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed;
 
@@ -176,7 +182,7 @@ interface CacheInterface
     ): mixed;
 
     /**
-     * Store a value with no expiry; the same as set($key, $value, 0).
+     * Store a value with no expiry; the same as set($key, $value, Duration::fromSeconds(0)).
      *
      * @throws InvalidKeyException
      */

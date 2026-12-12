@@ -16,6 +16,7 @@ use Marko\Clock\SystemClock;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Redis\RedisConnectionInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 /*
  * Runs RedisLockStore against a real Redis server (see IntegrationRedis for the
@@ -115,7 +116,7 @@ describe('RedisLockStore against a real Redis server', function (): void {
     });
 
     it('stores the lock under the cache prefix plus lock: with a millisecond expiry', function (): void {
-        redisLockIntegrationStore($this->prefix)->acquire('video:42', 'owner-a', 30);
+        redisLockIntegrationStore($this->prefix)->acquire('video:42', 'owner-a', Duration::fromSeconds(30));
         $client = redisLockIntegrationConnection()->client();
 
         expect($client->get($this->prefix . 'lock:video:42'))->toBe('owner-a')
@@ -129,7 +130,10 @@ describe('RedisLockStore against a real Redis server', function (): void {
         $first = redisLockIntegrationStore($this->prefix);
         $second = redisLockIntegrationStore($this->prefix);
 
-        $results = [$first->acquire('race', 'client-a', 60), $second->acquire('race', 'client-b', 60)];
+        $results = [
+            $first->acquire('race', 'client-a', Duration::fromSeconds(60)),
+            $second->acquire('race', 'client-b', Duration::fromSeconds(60)),
+        ];
 
         expect($results)->toBe([true, false])
             ->and($second->currentOwner('race'))->toBe('client-a');

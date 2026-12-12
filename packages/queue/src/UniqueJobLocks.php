@@ -9,6 +9,7 @@ use Marko\Cache\Exceptions\LockException;
 use Marko\Cache\Exceptions\NoDriverException as CacheNoDriverException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Queue\Exceptions\QueueException;
+use Time\Duration;
 
 /**
  * Takes and releases the lock of a UniqueJobInterface job. The push plugin and the lifecycle
@@ -50,7 +51,7 @@ class UniqueJobLocks
             throw QueueException::invalidUniqueFor($job::class, $seconds);
         }
 
-        $lock = $this->lockFactory($job)->create($this->lockName($job), $seconds);
+        $lock = $this->lockFactory($job)->create($this->lockName($job), Duration::fromSeconds($seconds));
 
         if (!$lock->acquire()) {
             return false;

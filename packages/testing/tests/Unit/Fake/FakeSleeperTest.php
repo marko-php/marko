@@ -10,6 +10,7 @@ use Marko\Database\Exceptions\DeadlockException;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeSleeper;
+use Time\Duration;
 
 it('implements the core sleeper interface', function (): void {
     expect(new FakeSleeper())->toBeInstanceOf(SleeperInterface::class);
@@ -18,14 +19,14 @@ it('implements the core sleeper interface', function (): void {
 it('serves as the sleeper for both cache locks and transaction backoff', function (): void {
     $sleeper = new FakeSleeper();
     $clock = new FakeClock();
-    $lock = new LockFactory(new ArrayLockStore($clock), $clock, $sleeper)->create('report', 10);
+    $lock = new LockFactory(new ArrayLockStore($clock), $clock, $sleeper)->create('report', Duration::fromSeconds(10));
     $conflict = DeadlockException::fromDriverError(
         new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
         'UPDATE items SET name = ?',
         [],
     );
 
-    $lock->block(1);
+    $lock->block(Duration::fromSeconds(1));
     new TransactionBackoff($sleeper)->wait(1, 25, $conflict);
 
     expect($lock->owner())->not->toBe('')

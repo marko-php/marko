@@ -705,6 +705,41 @@ ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
 
 `publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
 
+### Working with Durations
+
+`Marko\Core\Time\Durations` is a static helper around PHP 8.6's `Time\Duration`. It builds a `Duration` from a configured integer, converts one back to the unit a backend needs, and does date arithmetic with it. Every method that rejects a negative value throws `Marko\Core\Exceptions\InvalidDurationException`, a `MarkoException` with a context and suggestion.
+
+```php
+use DateTimeImmutable;
+use Marko\Core\Time\Durations;
+use Time\Duration;
+
+// Build from a config value; $source names the key in the error message
+$ttl = Durations::ofSeconds($config->getInt('cache.default_ttl'), 'cache.default_ttl');
+
+Durations::toSeconds(Duration::fromMilliseconds(1200));      // 2 (a fraction rounds up)
+Durations::toMilliseconds(Duration::fromSeconds(3));         // 3000
+Durations::toFloatSeconds(Duration::fromMilliseconds(1500)); // 1.5
+
+$expiresAt = Durations::after(new DateTimeImmutable('2026-01-01 12:00:00 UTC'), Duration::fromHours(1));
+$elapsed = Durations::between($startedAt, $finishedAt);
+echo Durations::describe(Duration::fromMilliseconds(1500));  // "1.5 seconds"
+```
+
+| Method | Description |
+|--------|-------------|
+| `ofSeconds(int $seconds, string $source): Duration` | Build from whole seconds. Throws `InvalidDurationException` for a negative or unrepresentable value |
+| `ofMinutes(int $minutes, string $source): Duration` | Build from whole minutes, with the same errors |
+| `toSeconds(Duration $duration): int` | Whole seconds, rounded up. Throws for a negative duration |
+| `toMilliseconds(Duration $duration): int` | Whole milliseconds, rounded up. Throws for a negative duration |
+| `toFloatSeconds(Duration $duration): float` | Seconds with the fraction. Throws for a negative duration |
+| `after(DateTimeImmutable $instant, Duration $duration): DateTimeImmutable` | The instant a duration later. Throws for a negative duration |
+| `before(DateTimeImmutable $instant, Duration $duration): DateTimeImmutable` | The instant a duration earlier. Throws for a negative duration |
+| `between(DateTimeImmutable $from, DateTimeImmutable $to): Duration` | The time from `$from` to `$to`, never negative: a `$to` before `$from` gives a zero duration |
+| `describe(Duration $duration): string` | Plain text such as `1 second` or `2.5 seconds`, for error messages |
+
+A `Duration` cannot be a constant expression, so it cannot be an attribute argument, a parameter default or a property default. Take it as a constructor argument or build it in a method body.
+
 ## API Reference
 
 ### Attributes

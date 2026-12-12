@@ -22,6 +22,7 @@ use Marko\Queue\WorkerInterface;
 use Marko\Redis\RedisConnection;
 use Marko\Redis\RedisConnectionFactoryInterface;
 use Predis\Client;
+use Time\Duration;
 
 /*
  * Cross-package behaviour that works on develop today, exercised through
@@ -85,7 +86,7 @@ it('stores and reads a value through the redis cache driver', function (): void 
     $cache = $this->app->container->get(CacheInterface::class);
 
     try {
-        $cache->set($key, ['answer' => 42], 60);
+        $cache->set($key, ['answer' => 42], Duration::fromSeconds(60));
 
         expect($this->app->container->get(CacheInterface::class)->get($key))->toBe(['answer' => 42]);
     } finally {
@@ -163,7 +164,7 @@ it('connects cache-redis to the host, port and database of its named redis conne
     ], fn (mixed $value): bool => $value !== null));
 
     try {
-        $cache->set($key, 'stored', 60);
+        $cache->set($key, 'stored', Duration::fromSeconds(60));
 
         expect($connection)->toBeInstanceOf(RedisConnection::class)
             ->and($connection->host)->toBe($env['REDIS_HOST'])

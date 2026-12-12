@@ -8,8 +8,11 @@ use Marko\Cache\Contracts\LockInterface;
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Exceptions\LockException;
 use Marko\Cache\Exceptions\LockTimeoutException;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Sleep\SleeperInterface;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * The lock behaviour every store shares: owner token, expiry validation and
@@ -23,7 +26,7 @@ class Lock implements LockInterface
     public const int RETRY_INTERVAL_MILLISECONDS = 250;
 
     /**
-     * @param int|null $seconds The expiry acquire() claims with; null for a lock rebuilt by restore()
+     * @param Duration|null $expiresAfter The expiry acquire() claims with; null for a lock rebuilt by restore()
      *
      * @throws LockException when the name or owner is empty, or the expiry is below 1 second
      */
@@ -33,7 +36,7 @@ class Lock implements LockInterface
         private readonly SleeperInterface $sleeper,
         private readonly string $name,
         private readonly string $owner,
-        private readonly ?int $seconds,
+        private readonly ?Duration $expiresAfter,
     ) {
         if ($name === '') {
             throw LockException::emptyName();
@@ -44,10 +47,10 @@ class Lock implements LockInterface
         }
 
         if (
-            $seconds !== null
-            && $seconds < 1
+            $expiresAfter !== null
+            && $expiresAfter < Duration::fromSeconds(1)
         ) {
-            throw LockException::invalidExpiry($name, $seconds);
+            throw LockException::invalidExpiry($name, $expiresAfter);
         }
     }
 
@@ -56,30 +59,30 @@ class Lock implements LockInterface
      */
     public function acquire(): bool
     {
-        if ($this->seconds === null) {
+        if ($this->expiresAfter === null) {
             throw LockException::restoredLockCannotAcquire($this->name);
         }
 
-        return $this->store->acquire($this->name, $this->owner, $this->seconds);
+        return $this->store->acquire($this->name, $this->owner, $this->expiresAfter);
     }
 
     /**
-     * @throws LockTimeoutException|LockException
+     * @throws LockTimeoutException|LockException|InvalidDurationException
      */
     public function block(
-        int $waitSeconds,
+        Duration $wait,
     ): void {
-        if ($waitSeconds < 0) {
-            throw LockException::negativeWait($this->name, $waitSeconds);
+        if ($wait->negative) {
+            throw LockException::negativeWait($this->name, $wait);
         }
 
-        $deadline = $this->now() + $waitSeconds;
+        $deadline = $this->nowMicroseconds() + Durations::toMilliseconds($wait) * 1_000;
 
         while (!$this->acquire()) {
-            $remainingMilliseconds = (int) ceil(($deadline - $this->now()) * 1_000);
+            $remainingMilliseconds = intdiv($deadline - $this->nowMicroseconds() + 999, 1_000);
 
             if ($remainingMilliseconds <= 0) {
-                throw LockTimeoutException::forLock($this->name, $waitSeconds);
+                throw LockTimeoutException::forLock($this->name, $wait);
             }
 
             $this->sleeper->sleep(min(self::RETRY_INTERVAL_MILLISECONDS, $remainingMilliseconds));
@@ -107,10 +110,10 @@ class Lock implements LockInterface
     }
 
     /**
-     * The clock's time in seconds, with microseconds.
+     * The clock's time as whole microseconds, so the deadline arithmetic carries no float error.
      */
-    private function now(): float
+    private function nowMicroseconds(): int
     {
-        return (float) $this->clock->now()->format('U.u');
+        return (int) $this->clock->now()->format('Uu');
     }
 }

@@ -7,8 +7,10 @@ namespace Marko\Scheduler\Mutex;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Marko\Cache\Exceptions\LockException;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Marko\Scheduler\ScheduledTask;
+use Time\Duration;
 
 /**
  * Server claim on a marko/cache atomic lock named {mutexName}:{due minute in UTC as YmdHi}.
@@ -26,7 +28,7 @@ class LockTaskServerClaim implements TaskServerClaimInterface
     ) {}
 
     /**
-     * @throws SchedulerException
+     * @throws SchedulerException|LockException
      */
     public function claim(
         ScheduledTask $task,
@@ -37,7 +39,7 @@ class LockTaskServerClaim implements TaskServerClaimInterface
             ->format('YmdHi');
 
         return $this->lockResolver->factory($this->requester($task))
-            ->create($task->mutexName() . ':' . $minute, self::CLAIM_EXPIRES_AFTER_SECONDS)
+            ->create($task->mutexName() . ':' . $minute, Duration::fromSeconds(self::CLAIM_EXPIRES_AFTER_SECONDS))
             ->acquire();
     }
 

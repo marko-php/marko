@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Cache\CacheOperations;
 use Marko\Cache\Tests\Support\RecordingCache;
+use Time\Duration;
 
 describe('CacheOperations', function (): void {
     beforeEach(function (): void {
@@ -11,29 +12,49 @@ describe('CacheOperations', function (): void {
         $this->cache = new RecordingCache($this->operations);
     });
 
+    it('passes the Duration ttl through remember to set when the key is missing', function (): void {
+        $ttl = Duration::fromSeconds(90);
+
+        $this->operations->remember($this->cache, 'key', $ttl, fn (): string => 'computed');
+
+        expect($this->cache->sets)->toEqual([['key' => 'key', 'value' => 'computed', 'ttl' => $ttl]]);
+    });
+
     it('calls the remember callback on a miss and stores its result with the given ttl', function (): void {
         $calls = 0;
 
-        $value = $this->operations->remember($this->cache, 'key', 60, function () use (&$calls): string {
-            $calls++;
+        $value = $this->operations->remember(
+            $this->cache,
+            'key',
+            Duration::fromSeconds(60),
+            function () use (&$calls): string {
+                $calls++;
 
-            return 'computed';
-        });
+                return 'computed';
+            },
+        );
 
         expect($value)->toBe('computed')
             ->and($calls)->toBe(1)
-            ->and($this->cache->sets)->toBe([['key' => 'key', 'value' => 'computed', 'ttl' => 60]]);
+            ->and($this->cache->sets)->toEqual(
+                [['key' => 'key', 'value' => 'computed', 'ttl' => Duration::fromSeconds(60)]],
+            );
     });
 
     it('returns the cached value from remember without calling the callback on a hit', function (): void {
         $this->cache->values['key'] = 'cached';
         $calls = 0;
 
-        $value = $this->operations->remember($this->cache, 'key', 60, function () use (&$calls): string {
-            $calls++;
+        $value = $this->operations->remember(
+            $this->cache,
+            'key',
+            Duration::fromSeconds(60),
+            function () use (&$calls): string {
+                $calls++;
 
-            return 'computed';
-        });
+                return 'computed';
+            },
+        );
 
         expect($value)->toBe('cached')
             ->and($calls)->toBe(0)
@@ -44,11 +65,16 @@ describe('CacheOperations', function (): void {
         $this->cache->values['key'] = null;
         $calls = 0;
 
-        $value = $this->operations->remember($this->cache, 'key', 60, function () use (&$calls): string {
-            $calls++;
+        $value = $this->operations->remember(
+            $this->cache,
+            'key',
+            Duration::fromSeconds(60),
+            function () use (&$calls): string {
+                $calls++;
 
-            return 'computed';
-        });
+                return 'computed';
+            },
+        );
 
         expect($value)->toBeNull()
             ->and($calls)->toBe(0)
@@ -69,8 +95,8 @@ describe('CacheOperations', function (): void {
             return null;
         };
 
-        $this->operations->remember($this->cache, 'key', 60, $callback);
-        $this->operations->remember($this->cache, 'key', 60, $callback);
+        $this->operations->remember($this->cache, 'key', Duration::fromSeconds(60), $callback);
+        $this->operations->remember($this->cache, 'key', Duration::fromSeconds(60), $callback);
 
         expect($calls)->toBe(1);
     });
@@ -87,8 +113,10 @@ describe('CacheOperations', function (): void {
         expect($this->operations->pull($this->cache, 'missing', 'default'))->toBe('default');
     });
 
-    it('stores the value with no expiry for forever', function (): void {
+    it('stores forever with a zero Duration', function (): void {
         expect($this->operations->forever($this->cache, 'key', 'value'))->toBeTrue()
-            ->and($this->cache->sets)->toBe([['key' => 'key', 'value' => 'value', 'ttl' => 0]]);
+            ->and($this->cache->sets)->toEqual(
+                [['key' => 'key', 'value' => 'value', 'ttl' => Duration::fromSeconds(0)]],
+            );
     });
 });

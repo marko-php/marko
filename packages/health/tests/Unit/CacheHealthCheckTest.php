@@ -6,6 +6,7 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
 use Marko\Health\Checks\CacheHealthCheck;
 use Marko\Health\Value\HealthStatus;
+use Time\Duration;
 
 it('checks cache read/write via CacheHealthCheck', function (): void {
     $store = [];
@@ -23,7 +24,7 @@ it('checks cache read/write via CacheHealthCheck', function (): void {
         public function set(
             string $key,
             mixed $value,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             $this->store[$key] = $value;
 
@@ -66,7 +67,7 @@ it('checks cache read/write via CacheHealthCheck', function (): void {
 
         public function setMultiple(
             array $values,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             return true;
         }
@@ -79,7 +80,7 @@ it('checks cache read/write via CacheHealthCheck', function (): void {
 
         public function increment(
             string $key,
-            int $ttl,
+            Duration $ttl,
         ): int {
             return 1;
         }
@@ -87,14 +88,14 @@ it('checks cache read/write via CacheHealthCheck', function (): void {
         public function add(
             string $key,
             mixed $value,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             throw new RuntimeException('Not implemented');
         }
 
         public function remember(
             string $key,
-            ?int $ttl,
+            ?Duration $ttl,
             callable $callback,
         ): mixed {
             throw new RuntimeException('Not implemented');
@@ -138,7 +139,7 @@ it('returns unhealthy status when cache write fails', function (): void {
         public function set(
             string $key,
             mixed $value,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             throw new RuntimeException('Cache unavailable');
         }
@@ -175,7 +176,7 @@ it('returns unhealthy status when cache write fails', function (): void {
 
         public function setMultiple(
             array $values,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             return false;
         }
@@ -188,7 +189,7 @@ it('returns unhealthy status when cache write fails', function (): void {
 
         public function increment(
             string $key,
-            int $ttl,
+            Duration $ttl,
         ): int {
             return 1;
         }
@@ -196,14 +197,14 @@ it('returns unhealthy status when cache write fails', function (): void {
         public function add(
             string $key,
             mixed $value,
-            ?int $ttl = null,
+            ?Duration $ttl = null,
         ): bool {
             throw new RuntimeException('Not implemented');
         }
 
         public function remember(
             string $key,
-            ?int $ttl,
+            ?Duration $ttl,
             callable $callback,
         ): mixed {
             throw new RuntimeException('Not implemented');

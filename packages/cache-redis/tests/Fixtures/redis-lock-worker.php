@@ -14,6 +14,7 @@ use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Lock\RedisLockStore;
 use Marko\Cache\Redis\Tests\Fixtures\IntegrationRedis;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 [, $autoload, $prefix, $name, $owner, $startAt] = $argv;
 
@@ -34,4 +35,4 @@ while (microtime(true) < (float) $startAt) {
     usleep(100);
 }
 
-echo $store->acquire($name, $owner, 60) ? '1' : '0';
+echo $store->acquire($name, $owner, Duration::fromSeconds(60)) ? '1' : '0';

@@ -21,6 +21,7 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 [, $autoload, $cachePath, $signingKey, $action, $name, $owner] = $argv;
 $startAt = (float) ($argv[7] ?? 0);
@@ -49,6 +50,6 @@ while (microtime(true) < $startAt) {
 
 $succeeded = $action === 'release'
     ? new LockFactory($store, $clock, new UsleepSleeper())->restore($name, $owner)->release()
-    : $store->acquire($name, $owner, 60);
+    : $store->acquire($name, $owner, Duration::fromSeconds(60));
 
 echo $succeeded ? '1' : '0';

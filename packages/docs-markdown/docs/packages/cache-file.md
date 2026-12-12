@@ -43,6 +43,7 @@ Once configured, inject `CacheInterface` as usual --- the file driver is used au
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class SettingsService
 {
@@ -59,7 +60,7 @@ class SettingsService
         }
 
         $settings = $this->loadFromDatabase();
-        $this->cache->set($key, $settings, ttl: 7200);
+        $this->cache->set($key, $settings, ttl: Duration::fromHours(2));
 
         return $settings;
     }
@@ -79,7 +80,7 @@ For multi-server deployments or high-throughput caching, use `marko/cache-redis`
 
 The package also binds `LockStoreInterface` to `Marko\Cache\File\Lock\FileLockStore`, so [atomic locks](/docs/packages/cache/#atomic-locks) work through `LockFactoryInterface` with no extra setup. Its scope is `LockScope::Host`: it excludes processes **on the same host only**. Workers on two servers each get the same lock, so use `marko/cache-redis` when workers run on more than one host.
 
-A lock is a signed record (owner and expiry) in the cache directory, claimed and freed under the same brief `flock()` that `increment()` and `add()` use. The `flock()` is never held for the lock's lifetime, so a lock outlives the request that took it and `restore()` plus `release()` work from any process on the host. Lock records expire on whole seconds, like cache entries, and `marko cache:clear` removes them along with the cache.
+A lock is a signed record (owner and expiry) in the cache directory, claimed and freed under the same brief `flock()` that `increment()` and `add()` use. The `flock()` is never held for the lock's lifetime, so a lock outlives the request that took it and `restore()` plus `release()` work from any process on the host. Lock records expire on whole seconds, like cache entries (a fractional expiry rounds up), and `marko cache:clear` removes them along with the cache.
 
 ## API Reference
 
@@ -90,17 +91,17 @@ Implements all methods from `CacheInterface`. See `marko/cache` for the full con
 | Method | Description |
 |---|---|
 | `get(string $key, mixed $default = null): mixed` | Retrieve a value, returning `$default` on miss or expiration |
-| `set(string $key, mixed $value, ?int $ttl = null): bool` | Store a value with optional TTL (falls back to `default_ttl`) |
+| `set(string $key, mixed $value, ?Duration $ttl = null): bool` | Store a value with optional TTL (falls back to `default_ttl`) |
 | `has(string $key): bool` | Check if a non-expired entry exists |
 | `delete(string $key): bool` | Remove a single entry |
 | `clear(): bool` | Remove all cached entries |
 | `getItem(string $key): CacheItemInterface` | Get a `CacheItem` with hit/miss status and expiration metadata |
 | `getMultiple(array $keys, mixed $default = null): iterable` | Retrieve multiple values at once |
-| `setMultiple(array $values, ?int $ttl = null): bool` | Store multiple key-value pairs at once |
+| `setMultiple(array $values, ?Duration $ttl = null): bool` | Store multiple key-value pairs at once |
 | `deleteMultiple(array $keys): bool` | Remove multiple entries at once |
-| `increment(string $key, int $ttl): int` | Atomically increment an integer counter; TTL applied only on first increment |
-| `add(string $key, mixed $value, ?int $ttl = null): bool` | Atomically store a value only if the key is absent or expired; `false` when an unexpired value exists |
-| `remember(string $key, ?int $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
+| `increment(string $key, Duration $ttl): int` | Atomically increment an integer counter; TTL applied only on first increment |
+| `add(string $key, mixed $value, ?Duration $ttl = null): bool` | Atomically store a value only if the key is absent or expired; `false` when an unexpired value exists |
+| `remember(string $key, ?Duration $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
 | `pull(string $key, mixed $default = null): mixed` | Get a value and delete it (delegates to `CacheOperations`) |
 | `forever(string $key, mixed $value): bool` | Store a value with no expiry (delegates to `CacheOperations`) |
 
@@ -114,7 +115,7 @@ Implements all methods from `CacheInterface`. See `marko/cache` for the full con
 - Writes use a temp file with `LOCK_EX` followed by an atomic `rename()` to prevent corruption.
 - `increment()`, `add()` and `FileLockStore` share one read-modify-write path (`Marko\Cache\File\Storage\FileEntryStorage::mutateLocked()`): they hold an exclusive `flock()` on the entry's file from the read to the write, so concurrent processes run one after another and exactly one `add()` for a key succeeds. If the file was deleted or replaced while a process waited for the lock, it reopens the new file and locks again, so a write never lands in an unlinked file.
 - The cache directory is created on the first write. Later writes check `is_dir()` and never call `mkdir()` again.
-- A `null` TTL falls back to `default_ttl` from config. A TTL of `0` or less means the entry never expires.
+- A `null` TTL falls back to `default_ttl` from config (an integer number of seconds). A zero `Duration` means the entry never expires. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. Entries store whole seconds, so a fraction rounds up: `1.2` seconds lives 2 seconds. Entries and locks written before the upgrade still load.
 - Expired entries are deleted lazily --- on the next `get()`, `has()`, or `getItem()` call for that key.
 - Expiry and `created_at` timestamps come from the PSR-20 `ClockInterface` ([`marko/clock`](/docs/packages/clock/)), not `time()`. Construct the driver with a [`FakeClock`](/docs/packages/testing/#fakeclock) to test expiry without sleeping (see [Expiry and the Clock](/docs/packages/cache/#expiry-and-the-clock)).
 

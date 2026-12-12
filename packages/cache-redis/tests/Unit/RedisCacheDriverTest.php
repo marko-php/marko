@@ -11,6 +11,7 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Driver\RedisCacheDriver;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Redis\RedisConnectionFactoryInterface;
@@ -19,6 +20,7 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Predis\Client;
 use Predis\ClientInterface;
+use Time\Duration;
 
 readonly class MockPipelineRecorder
 {
@@ -65,6 +67,9 @@ class MockRedisClient extends Client
     public int $expireCount = 0;
 
     public ?string $lastEvalScript = null;
+
+    /** @var list<list<mixed>> */
+    public array $evalArguments = [];
 
     public int $scanCount = 0;
 
@@ -257,6 +262,7 @@ class MockRedisClient extends Client
     ): mixed {
         $this->evalCount++;
         $this->lastEvalScript = $script;
+        $this->evalArguments[] = $arguments;
 
         $key = $arguments[0];
         $ttl = (int) $arguments[1];
@@ -545,14 +551,112 @@ describe('RedisCacheDriver', function (): void {
             ->and($mockClient->lastScanPattern)->toBe('app\[1\]\*:*');
     });
 
+    it('sends the ttl to Redis in whole seconds', function (): void {
+        $this->driver->set('key', 'hello', Duration::fromSeconds(60));
+        $this->driver->setMultiple(['a' => 'v1'], Duration::fromSeconds(120));
+        $this->driver->add('k2', ['x' => 1], Duration::fromSeconds(45));
+
+        expect($this->mockClient->ttls['marko:cache:key'])->toBe(60)
+            ->and($this->mockClient->storage['marko:cache:key'])->toBe(
+                '0a33e3e9045dc4ef26e6684770af5a9f6f6908ff1665171bb7435dcc05a26cb0.s:5:"hello";',
+            )
+            ->and($this->mockClient->ttls['marko:cache:a'])->toBe(120)
+            ->and($this->mockClient->storage['marko:cache:a'])->toBe(
+                '740507a4bacc745332146ba3b99a6309489111ed9ddd1eeebcb2a6baf7dcd6ae.s:2:"v1";',
+            )
+            ->and($this->mockClient->setArgs)->toBe([['EX', 45, 'NX']])
+            ->and($this->mockClient->storage['marko:cache:k2'])->toBe(
+                '0edf44d96cb236b7dff30c0c9281665a0154a86524c77898096ef7267a4ba344.a:1:{s:1:"x";i:1;}',
+            );
+    });
+
+    it('rounds a sub-second ttl up to one second', function (): void {
+        $this->driver->set('a', 'v', Duration::fromMilliseconds(500));
+        $this->driver->setMultiple(['b' => 'v'], Duration::fromMilliseconds(1));
+        $this->driver->add('c', 'v', Duration::fromNanoseconds(1));
+        $this->driver->set('d', 'v', Duration::fromMilliseconds(1500));
+
+        expect($this->mockClient->ttls['marko:cache:a'])->toBe(1)
+            ->and($this->mockClient->ttls['marko:cache:b'])->toBe(1)
+            ->and($this->mockClient->setArgs)->toBe([['EX', 1, 'NX']])
+            ->and($this->mockClient->ttls['marko:cache:d'])->toBe(2);
+    });
+
+    it('stores without expiry for a zero Duration', function (): void {
+        $this->driver->set('a', 'v', Duration::fromSeconds(0));
+        $this->driver->setMultiple(['b' => 'v'], Duration::fromSeconds(0));
+        $this->driver->add('c', 'v', Duration::fromSeconds(0));
+
+        expect($this->mockClient->storage)->toHaveKeys(['marko:cache:a', 'marko:cache:b', 'marko:cache:c'])
+            ->and($this->mockClient->ttls)->toBeEmpty()
+            ->and($this->mockClient->setArgs)->toBe([[], ['NX']]);
+    });
+
+    it('throws InvalidDurationException for a negative ttl', function (): void {
+        $negative = Duration::fromSeconds(1)->negate();
+        $calls = [
+            fn () => $this->driver->set('a', 'v', $negative),
+            fn () => $this->driver->setMultiple(['b' => 'v'], $negative),
+            fn () => $this->driver->add('c', 'v', $negative),
+            fn () => $this->driver->increment('d', $negative),
+        ];
+
+        foreach ($calls as $call) {
+            expect($call)->toThrow(InvalidDurationException::class);
+        }
+
+        expect($this->mockClient->storage)->toBeEmpty()
+            ->and($this->mockClient->ttls)->toBeEmpty()
+            ->and($this->mockClient->setArgs)->toBeEmpty()
+            ->and($this->mockClient->evalCount)->toBe(0)
+            ->and($this->mockClient->pipelineCount)->toBe(0);
+    });
+
+    it('applies the default ttl Duration when the ttl is null', function (): void {
+        $driver = createDriver($this->mockClient, defaultTtl: 90);
+
+        $driver->set('a', 'v');
+        $driver->setMultiple(['b' => 'v']);
+        $driver->add('c', 'v');
+
+        expect($this->mockClient->ttls)->toBe([
+            'marko:cache:a' => 90,
+            'marko:cache:b' => 90,
+            'marko:cache:c' => 90,
+        ])->and($this->mockClient->setArgs)->toBe([['EX', 90, 'NX']]);
+    });
+
+    it('passes the increment ttl to the script in whole seconds', function (): void {
+        $this->driver->increment('counter', Duration::fromSeconds(90));
+        $this->driver->increment('sub', Duration::fromMilliseconds(250));
+
+        expect($this->mockClient->evalArguments)->toBe([
+            ['marko:cache:counter', 90],
+            ['marko:cache:sub', 1],
+        ]);
+    });
+
+    it('reads a value stored before ttls became Durations', function (): void {
+        // Literal bytes as the driver wrote them before ttls became Durations.
+        $this->mockClient->storage['marko:cache:key'] =
+            '0a33e3e9045dc4ef26e6684770af5a9f6f6908ff1665171bb7435dcc05a26cb0.s:5:"hello";';
+        $this->mockClient->storage['marko:cache:k2'] =
+            '0edf44d96cb236b7dff30c0c9281665a0154a86524c77898096ef7267a4ba344.a:1:{s:1:"x";i:1;}';
+        $this->mockClient->storage['marko:cache:ctr'] = '7';
+
+        expect($this->driver->get('key'))->toBe('hello')
+            ->and($this->driver->getItem('k2')->get())->toBe(['x' => 1])
+            ->and($this->driver->get('ctr'))->toBe(7);
+    });
+
     it('sets value with TTL', function (): void {
-        $this->driver->set('key', 'val', 60);
+        $this->driver->set('key', 'val', Duration::fromSeconds(60));
 
         expect($this->mockClient->ttls['marko:cache:key'])->toBe(60);
     });
 
     it('sets persistent value with zero TTL', function (): void {
-        $this->driver->set('key', 'val', 0);
+        $this->driver->set('key', 'val', Duration::fromSeconds(0));
 
         expect(isset($this->mockClient->storage['marko:cache:key']))->toBeTrue()
             ->and(isset($this->mockClient->ttls['marko:cache:key']))->toBeFalse();
@@ -604,7 +708,7 @@ describe('RedisCacheDriver', function (): void {
     });
 
     it('returns cache item with expiration', function (): void {
-        $this->driver->set('key', 'value', 3600);
+        $this->driver->set('key', 'value', Duration::fromSeconds(3600));
 
         $item = $this->driver->getItem('key');
 
@@ -614,7 +718,7 @@ describe('RedisCacheDriver', function (): void {
     it('reports the item expiry as the clock time plus the remaining redis ttl', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $driver = createDriver($this->mockClient, clock: $clock);
-        $driver->set('key', 'value', 3600);
+        $driver->set('key', 'value', Duration::fromSeconds(3600));
         $this->mockClient->ttls['marko:cache:key'] = 1200;
 
         $expiresAt = $driver->getItem('key')->expiresAt();
@@ -623,8 +727,29 @@ describe('RedisCacheDriver', function (): void {
             ->and($expiresAt->getTimestamp())->toBe($clock->now()->getTimestamp() + 1200);
     });
 
+    it('keeps the clock sub-second part when reporting the item expiry', function (): void {
+        $clock = new FakeClock('2026-01-01 12:00:00.250000 UTC');
+        $driver = createDriver($this->mockClient, clock: $clock);
+        $driver->set('key', 'value', Duration::fromSeconds(3600));
+        $this->mockClient->ttls['marko:cache:key'] = 1200;
+
+        $expiresAt = $driver->getItem('key')->expiresAt();
+
+        expect($expiresAt?->format('Y-m-d H:i:s.u'))->toBe('2026-01-01 12:20:00.250000');
+    });
+
+    it('reports no expiry when redis answers -1 or -2 for the remaining ttl', function (): void {
+        $this->driver->set('key', 'value', Duration::fromSeconds(3600));
+
+        foreach ([-1, -2] as $remaining) {
+            $this->mockClient->ttls['marko:cache:key'] = $remaining;
+
+            expect($this->driver->getItem('key')->expiresAt())->toBeNull();
+        }
+    });
+
     it('returns cache item without expiration for persistent key', function (): void {
-        $this->driver->set('key', 'value', 0);
+        $this->driver->set('key', 'value', Duration::fromSeconds(0));
 
         $item = $this->driver->getItem('key');
 
@@ -682,29 +807,29 @@ describe('RedisCacheDriver', function (): void {
     });
 
     it('returns 1 when incrementing a key that does not yet exist (redis driver)', function (): void {
-        expect($this->driver->increment('counter', 60))->toBe(1);
+        expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1);
     });
 
     it('returns the incremented value on a subsequent increment (redis driver)', function (): void {
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
-        expect($this->driver->increment('counter', 60))->toBe(2);
+        expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(2);
     });
 
     it('sets an expiry on the key when incrementing (redis driver)', function (): void {
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
         expect($this->mockClient->ttls['marko:cache:counter'])->toBe(60);
     });
 
     it('does not reset the ttl on a subsequent increment (redis driver)', function (): void {
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
         // Simulate TTL not being reset by verifying expire() is only called when value is 1
         // Set ttl to a different value to detect if it was changed
         $this->mockClient->ttls['marko:cache:counter'] = 999;
 
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
         expect($this->mockClient->ttls['marko:cache:counter'])->toBe(999);
     });
@@ -805,7 +930,7 @@ describe('RedisCacheDriver', function (): void {
         $mockClient = createMockClient();
         $driver = createDriver($mockClient);
 
-        $driver->increment('counter', 60);
+        $driver->increment('counter', Duration::fromSeconds(60));
 
         expect($mockClient->storage['marko:cache:counter'])->toBe('1');
     });
@@ -881,7 +1006,7 @@ describe('RedisCacheDriver', function (): void {
         $mockClient = createMockClient();
         $driver = createDriver($mockClient);
 
-        $driver->setMultiple(['key1' => 'v1', 'key2' => 'v2'], 120);
+        $driver->setMultiple(['key1' => 'v1', 'key2' => 'v2'], Duration::fromSeconds(120));
 
         expect($driver->get('key1'))->toBe('v1')
             ->and($driver->get('key2'))->toBe('v2')
@@ -902,7 +1027,7 @@ describe('RedisCacheDriver', function (): void {
         $mockClient = createMockClient();
         $driver = createDriver($mockClient);
 
-        $driver->setMultiple(['key1' => 'v1'], 0);
+        $driver->setMultiple(['key1' => 'v1'], Duration::fromSeconds(0));
 
         expect(isset($mockClient->storage['marko:cache:key1']))->toBeTrue()
             ->and(isset($mockClient->ttls['marko:cache:key1']))->toBeFalse();
@@ -985,14 +1110,14 @@ describe('RedisCacheDriver', function (): void {
 
     describe('increment() counters', function (): void {
         it('returns an int from get() for a key written by increment()', function (): void {
-            $this->driver->increment('counter', 60);
-            $this->driver->increment('counter', 60);
+            $this->driver->increment('counter', Duration::fromSeconds(60));
+            $this->driver->increment('counter', Duration::fromSeconds(60));
 
             expect($this->driver->get('counter'))->toBe(2);
         });
 
         it('returns an int cache item from getItem() for a key written by increment()', function (): void {
-            $this->driver->increment('counter', 60);
+            $this->driver->increment('counter', Duration::fromSeconds(60));
 
             $item = $this->driver->getItem('counter');
 
@@ -1002,9 +1127,9 @@ describe('RedisCacheDriver', function (): void {
         });
 
         it('returns ints from getMultiple() for keys written by increment()', function (): void {
-            $this->driver->increment('a', 60);
-            $this->driver->increment('b', 60);
-            $this->driver->increment('b', 60);
+            $this->driver->increment('a', Duration::fromSeconds(60));
+            $this->driver->increment('b', Duration::fromSeconds(60));
+            $this->driver->increment('b', Duration::fromSeconds(60));
             $this->driver->set('c', 'text');
 
             expect($this->driver->getMultiple(['a', 'b', 'c']))
@@ -1036,7 +1161,7 @@ describe('RedisCacheDriver', function (): void {
         });
 
         it('increments and sets the ttl in a single atomic script call', function (): void {
-            $this->driver->increment('counter', 60);
+            $this->driver->increment('counter', Duration::fromSeconds(60));
 
             expect($this->mockClient->evalCount)->toBe(1)
                 ->and($this->mockClient->incrCount)->toBe(0)
@@ -1051,29 +1176,29 @@ describe('RedisCacheDriver', function (): void {
             // non-atomic INCR and EXPIRE) must not limit its client forever.
             $this->mockClient->storage['marko:cache:counter'] = '5';
 
-            $this->driver->increment('counter', 60);
+            $this->driver->increment('counter', Duration::fromSeconds(60));
 
             expect($this->mockClient->ttls['marko:cache:counter'])->toBe(60)
                 ->and($this->mockClient->lastEvalScript)->toContain("'TTL'");
         });
 
         it('leaves the counter persistent when incremented with a zero ttl', function (): void {
-            $this->driver->increment('counter', 0);
+            $this->driver->increment('counter', Duration::fromSeconds(0));
 
             expect($this->mockClient->ttls)->not->toHaveKey('marko:cache:counter');
         });
     });
 
     it('stores a value with add when the key is absent (redis driver)', function (): void {
-        expect($this->driver->add('key', 'value', 60))->toBeTrue()
+        expect($this->driver->add('key', 'value', Duration::fromSeconds(60)))->toBeTrue()
             ->and($this->driver->get('key'))->toBe('value')
             ->and($this->mockClient->setArgs)->toBe([['EX', 60, 'NX']]);
     });
 
     it('returns false from add and keeps the value when the key exists (redis driver)', function (): void {
-        $this->driver->set('key', 'original', 60);
+        $this->driver->set('key', 'original', Duration::fromSeconds(60));
 
-        expect($this->driver->add('key', 'new', 60))->toBeFalse()
+        expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeFalse()
             ->and($this->driver->get('key'))->toBe('original');
     });
 
@@ -1084,7 +1209,7 @@ describe('RedisCacheDriver', function (): void {
     });
 
     it('stores the value with no expiry when add is given a ttl of 0 (redis driver)', function (): void {
-        $this->driver->add('key', 'value', 0);
+        $this->driver->add('key', 'value', Duration::fromSeconds(0));
 
         expect($this->mockClient->setArgs)->toBe([['NX']])
             ->and($this->mockClient->ttls)->not->toHaveKey('marko:cache:key')
@@ -1092,7 +1217,7 @@ describe('RedisCacheDriver', function (): void {
     });
 
     it('writes a signed envelope bound to the prefixed key from add (redis driver)', function (): void {
-        $this->driver->add('key', ['a' => 1], 60);
+        $this->driver->add('key', ['a' => 1], Duration::fromSeconds(60));
 
         expect(createSigner()->verifyAndUnwrap($this->mockClient->storage['marko:cache:key'], 'marko:cache:key'))
             ->toBe(serialize(['a' => 1]));
@@ -1111,7 +1236,7 @@ describe('RedisCacheDriver', function (): void {
             public function remember(
                 CacheInterface $cache,
                 string $key,
-                ?int $ttl,
+                ?Duration $ttl,
                 callable $callback,
             ): mixed {
                 $this->calls[] = ['remember', $cache, $key, $ttl];
@@ -1141,12 +1266,12 @@ describe('RedisCacheDriver', function (): void {
         };
         $driver = createDriver($this->mockClient, operations: $operations);
 
-        $driver->remember('a', 60, fn (): string => 'computed');
+        $driver->remember('a', Duration::fromSeconds(60), fn (): string => 'computed');
         $driver->pull('a', 'default');
         $driver->forever('b', 'value');
 
         expect($operations->calls)->toBe([
-            ['remember', $driver, 'a', 60],
+            ['remember', $driver, 'a', Duration::fromSeconds(60)],
             ['pull', $driver, 'a', 'default'],
             ['forever', $driver, 'b', 'value'],
         ]);

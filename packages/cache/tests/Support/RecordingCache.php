@@ -8,6 +8,7 @@ use Marko\Cache\CacheItem;
 use Marko\Cache\CacheOperations;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
+use Time\Duration;
 
 /**
  * In-memory CacheInterface double that records every set() and delete() call,
@@ -21,7 +22,7 @@ class RecordingCache implements CacheInterface
     public array $values = [];
 
     /**
-     * @var list<array{key: string, value: mixed, ttl: ?int}>
+     * @var list<array{key: string, value: mixed, ttl: ?Duration}>
      */
     public array $sets = [];
 
@@ -44,7 +45,7 @@ class RecordingCache implements CacheInterface
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->sets[] = ['key' => $key, 'value' => $value, 'ttl' => $ttl];
         $this->values[$key] = $value;
@@ -97,7 +98,7 @@ class RecordingCache implements CacheInterface
 
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         foreach ($values as $key => $value) {
             $this->set($key, $value, $ttl);
@@ -118,7 +119,7 @@ class RecordingCache implements CacheInterface
 
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int {
         $this->values[$key] = (int) ($this->values[$key] ?? 0) + 1;
 
@@ -128,7 +129,7 @@ class RecordingCache implements CacheInterface
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         if (array_key_exists($key, $this->values)) {
             return false;
@@ -139,7 +140,7 @@ class RecordingCache implements CacheInterface
 
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed {
         return $this->operations->remember($this, $key, $ttl, $callback);

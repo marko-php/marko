@@ -7,6 +7,8 @@ namespace Marko\RateLimiter;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Psr\Clock\ClockInterface;
 
@@ -21,7 +23,7 @@ readonly class RateLimiter implements RateLimiterInterface
      * A cache failure propagates as a CacheException: the limiter fails closed
      * rather than allowing a request it could not count.
      *
-     * @throws InvalidKeyException|CacheException
+     * @throws InvalidKeyException|CacheException|InvalidDurationException
      */
     public function attempt(
         string $key,
@@ -29,7 +31,10 @@ readonly class RateLimiter implements RateLimiterInterface
         int $decaySeconds,
     ): RateLimitResult {
         $cacheKey = $this->getCacheKey($key);
-        $count = $this->cache->increment($cacheKey, $decaySeconds);
+        $count = $this->cache->increment(
+            $cacheKey,
+            Durations::ofSeconds($decaySeconds, 'RateLimiter::attempt() $decaySeconds'),
+        );
 
         if ($count > $maxAttempts) {
             $item = $this->cache->getItem($cacheKey);

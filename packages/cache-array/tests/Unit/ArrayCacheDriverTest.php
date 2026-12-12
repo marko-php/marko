@@ -8,9 +8,11 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function createArrayCacheTestConfig(
     int $defaultTtl = 3600,
@@ -129,7 +131,7 @@ it('returns true when clearing empty cache', function (): void {
 });
 
 it('does not expire items with zero ttl', function (): void {
-    $this->driver->set('key', 'value', 0);
+    $this->driver->set('key', 'value', Duration::fromSeconds(0));
 
     expect($this->driver->get('key'))->toBe('value');
 });
@@ -153,7 +155,7 @@ it('returns cache item for miss', function (): void {
 });
 
 it('returns cache item with expiration', function (): void {
-    $this->driver->set('key', 'value', 3600);
+    $this->driver->set('key', 'value', Duration::fromSeconds(3600));
 
     $item = $this->driver->getItem('key');
 
@@ -246,25 +248,25 @@ it('is isolated per instance', function (): void {
 });
 
 it('returns 1 when incrementing a key that does not yet exist (array driver)', function (): void {
-    expect($this->driver->increment('counter', 60))->toBe(1);
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1);
 });
 
 it('returns the incremented value on a subsequent increment (array driver)', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
-    expect($this->driver->increment('counter', 60))->toBe(2);
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(2);
 });
 
 it('returns an int from get() after increment() (array driver)', function (): void {
-    $this->driver->increment('counter', 60);
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     expect($this->driver->get('counter'))->toBe(2)
         ->and($this->driver->getItem('counter')->get())->toBe(2);
 });
 
 it('keeps an entry until its ttl has elapsed on the clock', function (): void {
-    $this->driver->set('key', 'value', 60);
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
 
     $this->clock->travel('+60 seconds');
 
@@ -273,7 +275,7 @@ it('keeps an entry until its ttl has elapsed on the clock', function (): void {
 });
 
 it('expires an entry one second after its ttl on the clock', function (): void {
-    $this->driver->set('key', 'value', 60);
+    $this->driver->set('key', 'value', Duration::fromSeconds(60));
 
     $this->clock->travel('+61 seconds');
 
@@ -294,7 +296,7 @@ it('expires an entry stored with the default ttl relative to the clock', functio
 });
 
 it('never expires an entry with zero ttl however far the clock moves', function (): void {
-    $this->driver->set('key', 'value', 0);
+    $this->driver->set('key', 'value', Duration::fromSeconds(0));
 
     $this->clock->travel('+10 years');
 
@@ -302,7 +304,7 @@ it('never expires an entry with zero ttl however far the clock moves', function 
 });
 
 it('reports the item expiry relative to the clock', function (): void {
-    $this->driver->set('key', 'value', 90);
+    $this->driver->set('key', 'value', Duration::fromSeconds(90));
 
     $expiresAt = $this->driver->getItem('key')->expiresAt();
 
@@ -311,43 +313,43 @@ it('reports the item expiry relative to the clock', function (): void {
 });
 
 it('restarts an expired counter relative to the clock on increment', function (): void {
-    $this->driver->increment('counter', 60);
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->increment('counter', Duration::fromSeconds(60));
 
     $this->clock->travel('+61 seconds');
 
-    expect($this->driver->increment('counter', 60))->toBe(1)
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1)
         ->and($this->driver->getItem('counter')->expiresAt()->getTimestamp())
         ->toBe($this->clock->now()->getTimestamp() + 60);
 });
 
 it('keeps counting within the window without moving the expiry', function (): void {
-    $this->driver->increment('counter', 60);
+    $this->driver->increment('counter', Duration::fromSeconds(60));
     $expiresAt = $this->driver->getItem('counter')->expiresAt()->getTimestamp();
 
     $this->clock->travel('+59 seconds');
 
-    expect($this->driver->increment('counter', 60))->toBe(2)
+    expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(2)
         ->and($this->driver->getItem('counter')->expiresAt()->getTimestamp())->toBe($expiresAt);
 });
 
 it('stores a value with add when the key is absent', function (): void {
-    expect($this->driver->add('key', 'value', 60))->toBeTrue()
+    expect($this->driver->add('key', 'value', Duration::fromSeconds(60)))->toBeTrue()
         ->and($this->driver->get('key'))->toBe('value');
 });
 
 it('returns false from add and keeps the value when the key exists and is unexpired', function (): void {
-    $this->driver->set('key', 'original', 60);
+    $this->driver->set('key', 'original', Duration::fromSeconds(60));
 
-    expect($this->driver->add('key', 'new', 60))->toBeFalse()
+    expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeFalse()
         ->and($this->driver->get('key'))->toBe('original');
 });
 
 it('returns true from add once the existing key has expired', function (): void {
-    $this->driver->set('key', 'original', 60);
+    $this->driver->set('key', 'original', Duration::fromSeconds(60));
     $this->clock->travel('+61 seconds');
 
-    expect($this->driver->add('key', 'new', 60))->toBeTrue()
+    expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeTrue()
         ->and($this->driver->get('key'))->toBe('new');
 });
 
@@ -359,7 +361,7 @@ it('applies the default ttl when add is given a null ttl', function (): void {
 });
 
 it('stores the value with no expiry when add is given a ttl of 0', function (): void {
-    $this->driver->add('key', 'value', 0);
+    $this->driver->add('key', 'value', Duration::fromSeconds(0));
     $this->clock->travel('+10 years');
 
     expect($this->driver->getItem('key')->expiresAt())->toBeNull()
@@ -379,7 +381,7 @@ it('delegates remember, pull and forever to CacheOperations', function (): void 
         public function remember(
             CacheInterface $cache,
             string $key,
-            ?int $ttl,
+            ?Duration $ttl,
             callable $callback,
         ): mixed {
             $this->calls[] = ['remember', $cache, $key, $ttl];
@@ -409,13 +411,89 @@ it('delegates remember, pull and forever to CacheOperations', function (): void 
     };
     $driver = new ArrayCacheDriver($this->config, $this->clock, $operations);
 
-    $driver->remember('a', 60, fn (): string => 'computed');
+    $ttl = Duration::fromSeconds(60);
+
+    $driver->remember('a', $ttl, fn (): string => 'computed');
     $driver->pull('a', 'default');
     $driver->forever('b', 'value');
 
     expect($operations->calls)->toBe([
-        ['remember', $driver, 'a', 60],
+        ['remember', $driver, 'a', $ttl],
         ['pull', $driver, 'a', 'default'],
         ['forever', $driver, 'b', 'value'],
     ]);
+});
+
+it('expires a value after the given Duration', function (): void {
+    $this->driver->set('key', 'value', Duration::fromSeconds(90));
+
+    $this->clock->travel('+90 seconds');
+    $heldAtEnd = $this->driver->get('key');
+    $this->clock->travel('+1 second');
+
+    expect($heldAtEnd)->toBe('value')
+        ->and($this->driver->get('key'))->toBeNull();
+});
+
+it('keeps a value with a zero Duration until it is deleted', function (): void {
+    $this->driver->set('key', 'value', Duration::fromSeconds(0));
+
+    $this->clock->travel('+10 years');
+    $survived = $this->driver->get('key');
+    $this->driver->delete('key');
+
+    expect($survived)->toBe('value')
+        ->and($this->driver->has('key'))->toBeFalse();
+});
+
+it('applies the default ttl Duration when the ttl is null', function (): void {
+    $driver = new ArrayCacheDriver(createArrayCacheTestConfig(defaultTtl: 30), $this->clock, new CacheOperations());
+    $driver->set('key', 'value');
+
+    $this->clock->travel('+30 seconds');
+    $heldAtEnd = $driver->get('key');
+    $this->clock->travel('+1 second');
+
+    expect($heldAtEnd)->toBe('value')
+        ->and($driver->get('key'))->toBeNull();
+});
+
+it('rounds a sub-second ttl up to one second', function (): void {
+    $this->driver->set('key', 'value', Duration::fromMilliseconds(400));
+
+    $this->clock->travel('+1 second');
+    $heldAtEnd = $this->driver->get('key');
+    $this->clock->travel('+1 second');
+
+    expect($heldAtEnd)->toBe('value')
+        ->and($this->driver->get('key'))->toBeNull();
+});
+
+it('throws InvalidDurationException for a negative ttl', function (): void {
+    expect(fn (): bool => $this->driver->set('key', 'value', Duration::fromSeconds(5)->negate()))
+        ->toThrow(InvalidDurationException::class);
+});
+
+it('starts an increment counter that expires after the given Duration', function (): void {
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+
+    $this->clock->travel('+60 seconds');
+    $heldAtEnd = $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->clock->travel('+61 seconds');
+
+    expect($heldAtEnd)->toBe(2)
+        ->and($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1);
+});
+
+it('rejects a negative ttl for increment and add when the key already exists', function (): void {
+    $negative = Duration::fromSeconds(5)->negate();
+    $this->driver->increment('counter', Duration::fromSeconds(60));
+    $this->driver->set('key', 'original', Duration::fromSeconds(60));
+
+    expect(fn (): int => $this->driver->increment('counter', $negative))
+        ->toThrow(InvalidDurationException::class)
+        ->and(fn (): bool => $this->driver->add('key', 'new', $negative))
+        ->toThrow(InvalidDurationException::class)
+        ->and($this->driver->get('counter'))->toBe(1)
+        ->and($this->driver->get('key'))->toBe('original');
 });

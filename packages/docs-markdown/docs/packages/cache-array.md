@@ -70,15 +70,18 @@ The package also binds `LockStoreInterface` to `Marko\Cache\Memory\Lock\ArrayLoc
 ```php
 use Marko\Cache\Memory\Lock\ArrayLockStore;
 use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
 
 $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 $store = new ArrayLockStore($clock);
 
-$store->acquire('video-pipeline:42', 'owner-a', 30);
+$store->acquire('video-pipeline:42', 'owner-a', Duration::fromSeconds(30));
 $clock->travel('+30 seconds');
 
 $store->currentOwner('video-pipeline:42'); // null: the lock expired
 ```
+
+`ArrayLockStore` keeps fractions of a second, so a lock taken with `Duration::fromMilliseconds(1500)` expires after 1.5 seconds.
 
 ### Time and Expiry
 
@@ -91,6 +94,7 @@ use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 $cache = new ArrayCacheDriver(
@@ -99,7 +103,7 @@ $cache = new ArrayCacheDriver(
     new CacheOperations(),
 );
 
-$cache->set('report', $report, ttl: 300);
+$cache->set('report', $report, ttl: Duration::fromMinutes(5));
 $clock->travel('+301 seconds');
 
 $cache->has('report'); // false
@@ -112,20 +116,20 @@ Implements all methods from `CacheInterface`. See [marko/cache](/docs/packages/c
 | Method | Description |
 |---|---|
 | `get(string $key, mixed $default = null): mixed` | Retrieve a value, or `$default` if missing/expired |
-| `set(string $key, mixed $value, ?int $ttl = null): bool` | Store a value with optional TTL (defaults to `default_ttl` from config) |
+| `set(string $key, mixed $value, ?Duration $ttl = null): bool` | Store a value with optional TTL (defaults to `default_ttl` from config) |
 | `has(string $key): bool` | Check if a non-expired entry exists |
 | `delete(string $key): bool` | Remove an entry |
 | `clear(): bool` | Remove all entries |
 | `getItem(string $key): CacheItemInterface` | Retrieve a `CacheItem` with hit/miss metadata |
 | `getMultiple(array $keys, mixed $default = null): iterable` | Retrieve multiple values at once |
-| `setMultiple(array $values, ?int $ttl = null): bool` | Store multiple values at once |
+| `setMultiple(array $values, ?Duration $ttl = null): bool` | Store multiple values at once |
 | `deleteMultiple(array $keys): bool` | Remove multiple entries at once |
-| `increment(string $key, int $ttl): int` | Atomically increment an integer counter; TTL applied only on first increment |
-| `add(string $key, mixed $value, ?int $ttl = null): bool` | Store a value only if the key is absent or expired; `false` when an unexpired value exists |
-| `remember(string $key, ?int $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
+| `increment(string $key, Duration $ttl): int` | Atomically increment an integer counter; TTL applied only on first increment |
+| `add(string $key, mixed $value, ?Duration $ttl = null): bool` | Store a value only if the key is absent or expired; `false` when an unexpired value exists |
+| `remember(string $key, ?Duration $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
 | `pull(string $key, mixed $default = null): mixed` | Get a value and delete it (delegates to `CacheOperations`) |
 | `forever(string $key, mixed $value): bool` | Store a value with no expiry (delegates to `CacheOperations`) |
 
 `add()` checks and writes the in-process store with nothing in between, so it is atomic within the process. The store itself is per-process, so use `marko/cache-file` or `marko/cache-redis` when `add()` must be atomic across requests.
 
-TTL behavior: a positive TTL sets an expiration timestamp relative to the injected clock. A `null` TTL falls back to the configured `default_ttl`. A TTL of `0` or less means the entry never expires. Expired entries are lazily purged on the next read.
+TTL behavior: a positive `Duration` sets an expiration timestamp relative to the injected clock. A `null` TTL falls back to the configured `default_ttl` (an integer number of seconds in config). A zero `Duration` means the entry never expires. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. The driver stores whole seconds, so a fraction rounds up: `1.2` seconds lives 2 seconds. Expired entries are lazily purged on the next read.

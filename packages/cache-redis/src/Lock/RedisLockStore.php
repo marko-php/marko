@@ -7,9 +7,12 @@ namespace Marko\Cache\Redis\Lock;
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Lock\LockScope;
 use Marko\Cache\Redis\Config\RedisCacheConfig;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnectionFactoryInterface;
 use Marko\Redis\RedisConnectionInterface;
+use Time\Duration;
 
 /**
  * Lock store on a Redis server: excludes processes on every host that shares
@@ -43,12 +46,21 @@ readonly class RedisLockStore implements LockStoreInterface
         $this->prefix = $redisCacheConfig->prefix() . 'lock:';
     }
 
+    /**
+     * @throws InvalidDurationException
+     */
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool {
-        return $this->connection->client()->set($this->key($name), $owner, 'PX', $seconds * 1_000, 'NX') !== null;
+        return $this->connection->client()->set(
+            $this->key($name),
+            $owner,
+            'PX',
+            Durations::toMilliseconds($expiresAfter),
+            'NX',
+        ) !== null;
     }
 
     public function release(
