@@ -124,11 +124,14 @@ readonly class Request
     /**
      * Read a single uploaded file by field name; nested fields use dot-notation (`user.avatar`).
      *
-     * @throws UploadedFileException when the field holds several files (use files() instead)
+     * @throws UploadedFileException|RequestBodyTooLargeException when the field holds several files (use files() instead),
+     *     or the declared body is over the limit (post_max_size)
      */
     public function file(
         string $key,
     ): ?UploadedFile {
+        $this->body->ensureWithinLimit();
+
         $file = self::dataGet($this->files, $key);
 
         if (is_array($file)) {
@@ -143,10 +146,13 @@ readonly class Request
      * With a key, the files for that field as a list — a single file is wrapped in one.
      *
      * @return array<mixed>
+     * @throws RequestBodyTooLargeException
      */
     public function files(
         ?string $key = null,
     ): array {
+        $this->body->ensureWithinLimit();
+
         if ($key === null) {
             return $this->files;
         }
@@ -163,6 +169,8 @@ readonly class Request
     /**
      * Whether at least one file was uploaded for the field. Check isValid() on the file
      * before using it: an upload that failed (e.g. too large) is still present.
+     *
+     * @throws RequestBodyTooLargeException
      */
     public function hasFile(
         string $key,
@@ -421,6 +429,8 @@ readonly class Request
      */
     private function formFields(): array
     {
+        $this->body->ensureWithinLimit();
+
         if (
             $this->post === []
             && in_array($this->method(), ['PUT', 'PATCH', 'DELETE'], true)

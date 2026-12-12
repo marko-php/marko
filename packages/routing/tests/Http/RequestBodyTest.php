@@ -18,6 +18,17 @@ function countingBody(
     });
 }
 
+function oversizedMultipartRequest(
+    string $method = 'POST',
+    array $query = [],
+): Request {
+    return new Request(
+        query: $query,
+        server: ['REQUEST_METHOD' => $method, 'CONTENT_TYPE' => 'multipart/form-data; boundary=x'],
+        body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+    );
+}
+
 describe('RequestBody', function (): void {
     it('does not read the body until its contents are accessed', function (): void {
         $reads = 0;
@@ -203,15 +214,61 @@ describe('Request with a lazy body', function (): void {
             ->and($request->isJson())->toBeTrue();
     });
 
-    it('answers an oversized multipart request from post() and files() without reading the body', function (): void {
+    it('throws a 413 from files() for an oversized multipart request', function (): void {
+        $request = oversizedMultipartRequest();
+
+        expect(fn () => $request->files())->toThrow(RequestBodyTooLargeException::class)
+            ->and(fn () => $request->files('upload'))->toThrow(RequestBodyTooLargeException::class);
+    });
+
+    it('throws a 413 from file() for an oversized multipart request', function (): void {
+        $request = oversizedMultipartRequest();
+
+        expect(fn () => $request->file('upload'))->toThrow(RequestBodyTooLargeException::class);
+    });
+
+    it('throws a 413 from hasFile() for an oversized multipart request', function (): void {
+        $request = oversizedMultipartRequest();
+
+        expect(fn () => $request->hasFile('upload'))->toThrow(RequestBodyTooLargeException::class);
+    });
+
+    it('throws a 413 from post() for an oversized multipart request', function (): void {
+        $request = oversizedMultipartRequest();
+
+        expect(fn () => $request->post())->toThrow(RequestBodyTooLargeException::class)
+            ->and(fn () => $request->post('name'))->toThrow(RequestBodyTooLargeException::class);
+    });
+
+    it('throws a 413 from input() for an oversized multipart request', function (): void {
+        $request = oversizedMultipartRequest(query: ['page' => '2']);
+
+        expect(fn () => $request->input())->toThrow(RequestBodyTooLargeException::class)
+            ->and(fn () => $request->input('page'))->toThrow(RequestBodyTooLargeException::class)
+            ->and($request->query('page'))->toBe('2');
+    });
+
+    it('throws a 413 from post() and files() for an oversized request of any method', function (string $method): void {
+        $request = oversizedMultipartRequest($method);
+
+        expect(fn () => $request->post())->toThrow(RequestBodyTooLargeException::class)
+            ->and(fn () => $request->files())->toThrow(RequestBodyTooLargeException::class);
+    })->with(['GET', 'PUT', 'PATCH', 'DELETE']);
+
+    it('answers query(), header() and json() for an oversized multipart request without throwing', function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'multipart/form-data; boundary=x'],
+            query: ['page' => '2'],
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
+                'HTTP_X_TRACE' => 'abc',
+            ],
             body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
         );
 
-        expect($request->post())->toBeEmpty()
-            ->and($request->input())->toBeEmpty()
-            ->and($request->hasFile('upload'))->toBeFalse();
+        expect($request->query('page'))->toBe('2')
+            ->and($request->header('X-Trace'))->toBe('abc')
+            ->and($request->json())->toBeEmpty();
     });
 });
 
@@ -242,7 +299,7 @@ describe('RequestBody::fromGlobals limit', function (): void {
 });
 
 describe('Request::fromGlobals body', function (): void {
-    it('does not read php://input for a POST larger than post_max_size', function (): void {
+    it('throws a 413 from post() for a POST larger than post_max_size built from globals', function (): void {
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=x';
         $_SERVER['CONTENT_LENGTH'] = (string) PHP_INT_MAX;
@@ -254,7 +311,7 @@ describe('Request::fromGlobals body', function (): void {
         try {
             $request = Request::fromGlobals();
 
-            expect($request->post())->toBeEmpty()
+            expect(fn () => $request->post())->toThrow(RequestBodyTooLargeException::class)
                 ->and(fn () => $request->body())->toThrow(RequestBodyTooLargeException::class);
         } finally {
             unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);

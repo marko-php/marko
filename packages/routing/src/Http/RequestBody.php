@@ -69,8 +69,8 @@ class RequestBody
 
     /**
      * The body of the current PHP request, for any method. A body larger than `post_max_size`
-     * (for a POST, PHP has already discarded `$_POST` and `$_FILES`) is never read: accessing it
-     * throws {@see RequestBodyTooLargeException}.
+     * (for a POST, PHP has already discarded `$_POST` and `$_FILES`) is never read: accessing it,
+     * or reading the form fields or files, throws {@see RequestBodyTooLargeException}.
      *
      * @param array<string, mixed> $server
      */
@@ -107,6 +107,18 @@ class RequestBody
     }
 
     /**
+     * Compares lengths only; never reads the body.
+     *
+     * @throws RequestBodyTooLargeException when the declared length exceeds the limit
+     */
+    public function ensureWithinLimit(): void
+    {
+        if ($this->exceedsLimit()) {
+            throw RequestBodyTooLargeException::fromLengths($this->declaredLength, $this->maxLength);
+        }
+    }
+
+    /**
      * @throws RequestBodyTooLargeException when the declared or the actual length exceeds the limit
      */
     public function contents(): string
@@ -115,9 +127,7 @@ class RequestBody
             return $this->contents;
         }
 
-        if ($this->exceedsLimit()) {
-            throw RequestBodyTooLargeException::fromLengths($this->declaredLength, $this->maxLength);
-        }
+        $this->ensureWithinLimit();
 
         $contents = ($this->reader)();
 
