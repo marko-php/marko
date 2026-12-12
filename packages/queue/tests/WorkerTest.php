@@ -1338,7 +1338,7 @@ describe('Worker backoff (RetryPolicy::backoffFor)', function (): void {
     it('releases a job with a high attempt count and keeps the worker going', function (): void {
         $result = runFailingJobOnce(new BackoffFailingJob(), priorAttempts: 5000, configMaxAttempts: 10000);
 
-        expect($result['queue']->releasedWithDelays)->toBe([2 ** 24 * 10])
+        expect($result['queue']->releasedWithDelays)->toBe([86400])
             ->and($result['failed']->count())->toBe(0);
     });
 });

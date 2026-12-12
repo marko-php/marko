@@ -27,11 +27,13 @@ use Time\Duration;
 class RetryPolicy
 {
     /**
-     * The built-in backoff curve stops growing after this many attempts: 2^24 * 10 seconds is about 5.3 years.
-     * Beyond that a Duration could overflow, RabbitMQ refuses a message expiration above 10 years (2^25 * 10
-     * seconds would make release() throw and end the worker), and MySQL TIMESTAMP columns end in 2038.
+     * The built-in backoff curve stops at one day, so a job that keeps failing is retried about once a day
+     * instead of waiting months or years. 2^14 * 10 seconds is the first step above a day.
+     * Clamping the exponent keeps the shift free of overflow for any attempt count.
      */
-    private const int MAX_BACKOFF_EXPONENT = 24;
+    private const int MAX_BACKOFF_EXPONENT = 14;
+
+    private const int MAX_BACKOFF_SECONDS = 86_400;
 
     private const int BASE_BACKOFF_SECONDS = 10;
 
@@ -159,7 +161,8 @@ class RetryPolicy
      * How long to wait before retrying a job whose latest attempt failed.
      *
      * Uses the job's $backoff, then the `queue.backoff` config, then the exponential
-     * curve 2^attempts * 10. A list backoff is indexed by attempt and its last value repeats.
+     * curve 2^attempts * 10 seconds, capped at one day. A list backoff is indexed by attempt and its last
+     * value repeats.
      *
      * @throws QueueException When the job's $backoff or the queue.backoff config is invalid or beyond what a Duration holds
      */
@@ -175,7 +178,7 @@ class RetryPolicy
 
         if ($backoff === null) {
             $growth = 1 << clamp($job->attempts, 0, self::MAX_BACKOFF_EXPONENT);
-            $seconds = $growth * self::BASE_BACKOFF_SECONDS;
+            $seconds = min($growth * self::BASE_BACKOFF_SECONDS, self::MAX_BACKOFF_SECONDS);
         } elseif (is_int($backoff)) {
             $seconds = $backoff;
         } else {
