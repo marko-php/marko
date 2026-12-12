@@ -9,6 +9,7 @@ use DateInvalidTimeZoneException;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Marko\Scheduler\Exceptions\InvalidCronExpressionException;
 use Marko\Scheduler\Exceptions\SchedulerException;
 use Time\Duration;
 
@@ -274,9 +275,14 @@ class ScheduledTask
         return true;
     }
 
+    /**
+     * @throws InvalidCronExpressionException
+     */
     public function cron(
         string $expression,
     ): self {
+        CronExpression::validate($expression);
+
         $this->expression = $expression;
 
         return $this;
@@ -423,6 +429,9 @@ class ScheduledTask
         return $this->action;
     }
 
+    /**
+     * @throws InvalidCronExpressionException
+     */
     public function isDue(
         DateTimeInterface $now,
     ): bool {
