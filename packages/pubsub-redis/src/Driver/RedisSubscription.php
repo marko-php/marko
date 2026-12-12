@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Marko\PubSub\Redis\Driver;
 
+use Amp\CancelledException;
+use Amp\Pipeline\DisposedException;
 use Amp\Pipeline\Pipeline;
 use Amp\Redis\RedisSubscription as AmphpRedisSubscription;
+use Amp\TimeoutCancellation;
 use Generator;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
+use Time\Duration;
 
 readonly class RedisSubscription implements Subscription
 {
@@ -29,25 +35,43 @@ readonly class RedisSubscription implements Subscription
      * RedisSubscriber share one connection, and that connection waits for each
      * message to be read before reading the next, so draining the channels one
      * after another would stall every subscription in the process.
+     *
+     * With $idleAfter, yields null each time that long passes without a message.
+     *
+     * @throws InvalidDurationException
      */
-    public function getIterator(): Generator
-    {
-        if (count($this->amphpSubscriptions) === 1) {
-            $index = array_key_first($this->amphpSubscriptions);
-
-            yield from $this->messages($index, $this->amphpSubscriptions[$index]);
-
-            return;
-        }
-
+    public function getIterator(
+        ?Duration $idleAfter = null,
+    ): Generator {
+        $seconds = $idleAfter === null ? null : Durations::toFloatSeconds($idleAfter);
         $sources = [];
 
         foreach ($this->amphpSubscriptions as $index => $amphpSubscription) {
             $sources[] = Pipeline::fromIterable(fn (): Generator => $this->messages($index, $amphpSubscription));
         }
 
-        foreach (Pipeline::merge($sources) as $message) {
-            yield $message;
+        $iterator = Pipeline::merge($sources)->getIterator();
+
+        try {
+            while (true) {
+                try {
+                    $hasMessage = $iterator->continue(
+                        $seconds === null ? null : new TimeoutCancellation($seconds),
+                    );
+                } catch (CancelledException) {
+                    yield null;
+
+                    continue;
+                }
+
+                if (!$hasMessage) {
+                    return;
+                }
+
+                yield $iterator->getValue();
+            }
+        } finally {
+            $iterator->dispose();
         }
     }
 
@@ -68,17 +92,22 @@ readonly class RedisSubscription implements Subscription
         $pattern = $this->patterns[$index] ?? null;
         $channel = $this->channels[$index] ?? null;
 
-        if ($pattern !== null) {
-            foreach ($amphpSubscription as [$payload, $matchedChannel]) {
-                $strippedChannel = $this->stripPrefix($matchedChannel);
-                yield new Message(channel: $strippedChannel, payload: $payload, pattern: $pattern);
+        // cancel() disposes the amphp subscription, which throws into a reader that is waiting
+        try {
+            if ($pattern !== null) {
+                foreach ($amphpSubscription as [$payload, $matchedChannel]) {
+                    $strippedChannel = $this->stripPrefix($matchedChannel);
+                    yield new Message(channel: $strippedChannel, payload: $payload, pattern: $pattern);
+                }
+
+                return;
             }
 
+            foreach ($amphpSubscription as $payload) {
+                yield new Message(channel: (string) $channel, payload: $payload);
+            }
+        } catch (DisposedException) {
             return;
-        }
-
-        foreach ($amphpSubscription as $payload) {
-            yield new Message(channel: (string) $channel, payload: $payload);
         }
     }
 

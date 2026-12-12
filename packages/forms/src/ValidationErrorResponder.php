@@ -8,6 +8,7 @@ use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Forms\Config\FormsConfig;
 use Marko\Forms\Exceptions\FormsException;
 use Marko\Routing\Attributes\HttpExceptionResponder;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -39,7 +40,7 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
     ) {}
 
     /**
-     * @throws FormsException|InvalidFlashDataException
+     * @throws FormsException|InvalidFlashDataException|RequestBodyTooLargeException
      */
     public function respond(
         HttpExceptionInterface $exception,
@@ -68,7 +69,10 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
         Request $request,
     ): string {
         $referer = Url::parse($request->header('Referer') ?? '');
-        $requestAuthority = $this->requestAuthority($request->server('HTTP_HOST'));
+        // host() falls back to SERVER_NAME, which this check never did: no Host header means no match.
+        $requestAuthority = $this->requestAuthority(
+            $request->header('Host') === null ? null : $request->host(),
+        );
 
         if (
             $referer === null
@@ -87,13 +91,13 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
     }
 
     /**
-     * The authority of the Host header, or null when it is missing or holds
-     * more than a host and an optional port.
+     * The authority of the request's host (the visitor's, behind a trusted proxy),
+     * or null when it is missing or holds more than a host and an optional port.
      */
     private function requestAuthority(
-        ?string $hostHeader,
+        ?string $host,
     ): ?string {
-        $parsed = $hostHeader === null ? null : Url::parse("http://$hostHeader");
+        $parsed = $host === null ? null : Url::parse("http://$host");
 
         if (
             $parsed === null

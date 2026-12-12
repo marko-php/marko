@@ -62,8 +62,9 @@ describe('SseStream clock', function (): void {
                 private readonly FakeClock $clock,
             ) {}
 
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 while (true) {
                     $this->ticks++;
                     $this->clock->travel('+1 minute');

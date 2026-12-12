@@ -13,7 +13,7 @@ composer require marko/routing
 
 ## Configuration
 
-`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it:
+`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it. `trusted_proxies` and `trusted_proxy_headers` tell the app which proxies in front of it to believe, see [Behind a Proxy](#behind-a-proxy):
 
 ```php title="config/routing.php"
 use Marko\Config\Env;
@@ -29,12 +29,15 @@ return [
         'header' => Env::string('ROUTING_FILE_OFFLOAD_HEADER', ''), // 'X-Sendfile', 'X-Accel-Redirect' or '' (off)
         'prefix_map' => [], // local path prefix => server path prefix
     ],
+    'trusted_proxies' => Env::list('ROUTING_TRUSTED_PROXIES', []),                       // addresses, ranges or '*'; empty trusts no proxy
+    'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'), // 'x-forwarded' or 'forwarded'
 ];
 ```
 
 ```bash title=".env"
 APP_URL=https://example.com
 URL_SIGNING_KEY=  # generate with: php -r "echo bin2hex(random_bytes(32));"
+ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
 ```
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
@@ -319,7 +322,7 @@ A missing, tampered or expired signature throws `InvalidSignatureException`, an 
 - Query parameters listed in `signing.ignored_parameters` are left out of the signature, so a link still validates when an email client or tracker appends them (`['utm_source', 'utm_medium', 'fbclid']`). `#[Middleware]` takes class names only, so this list is global.
 - A request with a valid signature is still rejected with the same `This link is invalid.` 403 when its body (JSON or form) contains a key that is also a signed query parameter, including a dotted JSON key such as `user.id` against a signed `user[id]`. Otherwise `input()` and `#[FromInput]`, which prefer the body, would let the holder of the link substitute a signed value. Parameters in `signing.ignored_parameters` don't count.
 - Expiry is checked against `Psr\Clock\ClockInterface` from [marko/clock](/docs/packages/clock/), so tests can freeze time with `FakeClock`.
-- The request's scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and its host from the `Host` header; `X-Forwarded-*` headers are ignored. Behind a proxy that terminates TLS, have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`), or `https://` links fail to validate.
+- The request's scheme is `Request::scheme()` and its host is `Request::host()`. Without a trusted proxy they come from the server's `HTTPS` / `REQUEST_SCHEME` variables and the `Host` header; forwarded headers are ignored. Behind a proxy that terminates TLS, list the proxy in `routing.trusted_proxies` (see [Behind a Proxy](#behind-a-proxy)), or have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`). Otherwise `https://` links fail to validate.
 
 > **Upgrading:** a form that repeats a signed query parameter in its body now gets a 403. Remove the field from the form, or leave the parameter out of the signed URL.
 
@@ -335,6 +338,83 @@ To rotate the key without breaking links already sent, move the old key to `URL_
 URL_SIGNING_KEY=new-key...
 URL_SIGNING_PREVIOUS_KEYS=old-key...
 ```
+
+### Behind a Proxy
+
+Behind a reverse proxy or load balancer, the web server sees the proxy as the visitor. Tell Marko which proxies to believe, and `Request::ip()`, `scheme()`, `isSecure()` and `host()` give what the visitor used. Every package that needs the visitor's address, scheme or host asks the request: rate limiting, signed URLs, HSTS, the page cache, forms and the debugbar.
+
+```bash title=".env"
+ROUTING_TRUSTED_PROXIES=10.0.0.1,172.16.0.0/12,fd00::/8
+```
+
+- `routing.trusted_proxies` (`ROUTING_TRUSTED_PROXIES`, comma-separated) lists addresses and ranges, IPv4 or IPv6. It is empty by default: the request is then exactly what the web server saw, and forwarded headers are ignored. A range with a prefix length of `0` (`0.0.0.0/0`, `::/0`) throws, use `*` instead.
+- `routing.trusted_proxy_headers` (`ROUTING_TRUSTED_PROXY_HEADERS`) picks the header family: `x-forwarded` (the default) reads `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; `forwarded` reads the standard `Forwarded` header. One family counts at a time, the other is ignored.
+- Headers are read only when the address that connected (`REMOTE_ADDR`) is a listed proxy. From any other address they are ignored.
+
+```php
+use Marko\Routing\Http\Request;
+
+$request->ip();                   // 203.0.113.9, the visitor
+$request->server('REMOTE_ADDR');  // 10.0.0.1, the proxy that connected
+$request->scheme();               // 'https'
+$request->isSecure();             // true
+$request->host();                 // 'example.com'
+```
+
+`server()`, `header()` and `headers()` always return the raw request. `server('REMOTE_ADDR')` is the proxy that connected.
+
+#### How the values are read
+
+- **Address:** the chain in `X-Forwarded-For` is read from the right. Listed proxies are skipped, and the first other address is the visitor's. A visitor can put anything at the start of the chain, so the left-most address is never used. The walk stops at an entry that is not an address.
+- **Scheme and host:** when `X-Forwarded-Proto` or `X-Forwarded-Host` holds a list, the last value counts, the one your proxy wrote. Only `http` and `https` are accepted as a scheme. A host is a name, an IPv4 address or a bracketed IPv6 address, with an optional port.
+- **`Forwarded`:** the elements are read from the right. The first element that is not a listed proxy gives the address, scheme and host together.
+- **Unusable values** are ignored, never an error. The request falls back to the raw value, so a visitor cannot make a request throw with a header.
+- **The port** comes from the host. `X-Forwarded-Port` is not read.
+
+#### nginx
+
+The proxy must set or clear every header of the chosen family. A header it passes through unchanged comes from the visitor, and the app cannot tell the difference. This example sets all three `X-Forwarded-*` headers:
+
+```nginx title="nginx.conf"
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+}
+```
+
+`$proxy_add_x_forwarded_for` appends the connecting address to what the visitor sent. That is fine, because only the right-most address counts.
+
+For the standard `Forwarded` header, set `ROUTING_TRUSTED_PROXY_HEADERS=forwarded` and have the proxy write the header itself. An IPv6 address must be in brackets and quotes, so use a `map`:
+
+```nginx title="nginx.conf"
+map $remote_addr $forwarded_for {
+    ~:      "\"[$remote_addr]\"";
+    default $remote_addr;
+}
+
+server {
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header Forwarded "for=$forwarded_for;proto=$scheme";
+    }
+}
+```
+
+Leave `host` out of `Forwarded` and let the proxy pass the visitor's `Host` header as usual, as above. A `host` parameter is safe only with a proxy that quotes the value and escapes quotes inside it. Anything else lets a visitor close the quote and write into the proxy's element.
+
+#### Rules for your setup
+
+- **More than one proxy:** the scheme and host are the last values, so the proxy next to the app must pass on the values of the first one and not append its own.
+- **Underscores in header names:** the web server must drop header names with an underscore, as nginx does by default. Otherwise a visitor's `X_Forwarded_For` replaces the proxy's header.
+- **`*`:** trusts whoever connects directly, and the visitor is then the right-most forwarded address. Use it only when the app cannot be reached except through the proxy. Entries listed next to `*` are the proxies to skip in the chain. `*` never skips a hop.
+- **`real_ip`:** if nginx `real_ip` or a RoadRunner plugin already puts the visitor's address in `REMOTE_ADDR`, the proxy is not seen any more. Leave `routing.trusted_proxies` empty and have the web server set `HTTPS=on` there.
+- **A wrong entry** in `routing.trusted_proxies`, or a value other than `x-forwarded` or `forwarded` in `routing.trusted_proxy_headers`, throws `TrustedProxyException` on the first request that carries a forwarded header. The setting is not read at boot, so an app without proxies never builds it. With the debugbar installed, the entry is checked at boot.
+
+[Rate limiting](/docs/packages/ratelimiter/), the [debugbar](/docs/packages/debugbar/), [HSTS](/docs/packages/security/) and the [page cache](/docs/packages/page-cache/) all use this one setting. [marko/broadcasting-amphp](/docs/packages/broadcasting-amphp/) keeps its own.
 
 ### Route Prefixes
 
@@ -1307,6 +1387,9 @@ class Request
     public function headers(): array;
     public function server(string $key): ?string;
     public function ip(): ?string;
+    public function scheme(): string;
+    public function isSecure(): bool;
+    public function host(): ?string;
     public function withRoute(
         string $controller,
         string $action,
@@ -1317,7 +1400,7 @@ class Request
 }
 ```
 
-`ip()` returns `REMOTE_ADDR` from the server bag (equivalent to `server('REMOTE_ADDR')`). `cookie()` reads from the request's `$_COOKIE` bag and mirrors the signature of `query()` and `post()`. `withRoute()` returns a new immutable `Request` with the matched controller class and action method attached; `controller()` and `action()` retrieve them. The router attaches route context before invoking middleware, which allows middleware (such as `AdminAuthMiddleware`) to inspect which controller method is handling the request. `withRoute()` carries the uploaded files and the body (read or not) through unchanged.
+`ip()` returns the visitor's address: the one a [trusted proxy](#behind-a-proxy) reports, else `REMOTE_ADDR` from the server bag. `server('REMOTE_ADDR')` always returns the address that connected, the proxy's behind one. `scheme()` returns `https` or `http`: behind a trusted proxy the scheme it reports, else `https` when `HTTPS` is set and not `off` or `REQUEST_SCHEME` is `https`, else `http`. `isSecure()` is `scheme() === 'https'`. `host()` returns the host the visitor asked for, with its port as sent: behind a trusted proxy the host it reports, else the `Host` header, else `SERVER_NAME`. `cookie()` reads from the request's `$_COOKIE` bag and mirrors the signature of `query()` and `post()`. `withRoute()` returns a new immutable `Request` with the matched controller class and action method attached; `controller()` and `action()` retrieve them. The router attaches route context before invoking middleware, which allows middleware (such as `AdminAuthMiddleware`) to inspect which controller method is handling the request. `withRoute()` carries the uploaded files and the body (read or not) through unchanged.
 
 | Method | Description |
 | --- | --- |

@@ -17,7 +17,8 @@ use Marko\Security\Config\SecurityConfig;
  * #[WithoutMiddleware(SecurityHeadersMiddleware::class)]. A header the
  * controller (or an inner middleware) already set is left untouched, so a
  * route can send a stricter or different value. Strict-Transport-Security is
- * only sent on HTTPS responses, where browsers honour it.
+ * only sent when the request is secure (`Request::isSecure()`, which follows
+ * what a trusted proxy forwards), where browsers honour it.
  */
 #[RunsOnUnmatched]
 readonly class SecurityHeadersMiddleware implements MiddlewareInterface
@@ -53,7 +54,7 @@ readonly class SecurityHeadersMiddleware implements MiddlewareInterface
             'X-Content-Type-Options' => $this->securityConfig->headerXContentTypeOptions(),
             'X-Frame-Options' => $this->securityConfig->headerXFrameOptions(),
             'X-XSS-Protection' => $this->securityConfig->headerXXssProtection(),
-            'Strict-Transport-Security' => $this->isHttps($request)
+            'Strict-Transport-Security' => $request->isSecure()
                 ? $this->securityConfig->headerStrictTransportSecurity()
                 : '',
             'Referrer-Policy' => $this->securityConfig->headerReferrerPolicy(),
@@ -61,35 +62,5 @@ readonly class SecurityHeadersMiddleware implements MiddlewareInterface
         ];
 
         return array_filter($headerMap, static fn (string $value): bool => $value !== '');
-    }
-
-    /**
-     * Whether the browser reached the application over HTTPS.
-     *
-     * X-Forwarded-Proto is honoured so HSTS reaches browsers behind a
-     * TLS-terminating proxy. Trusting it here is safe: a client that forges it
-     * on a plain-HTTP request only receives an HSTS header that browsers ignore
-     * on insecure responses.
-     */
-    private function isHttps(
-        Request $request,
-    ): bool {
-        $https = $request->server('HTTPS');
-
-        if (
-            $https !== null
-            && $https !== ''
-            && strtolower($https) !== 'off'
-        ) {
-            return true;
-        }
-
-        if (strtolower($request->server('REQUEST_SCHEME') ?? '') === 'https') {
-            return true;
-        }
-
-        $forwardedProto = explode(',', $request->header('X-Forwarded-Proto') ?? '')[0];
-
-        return strtolower(trim($forwardedProto)) === 'https';
     }
 }

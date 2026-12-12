@@ -31,9 +31,11 @@ use Time\Duration;
  * a successful login clears it.
  *
  * The client is the bound RateLimitKeyResolverInterface's identity when
- * marko/ratelimiter is installed (trusted proxies, IPv6 /64 bucketing), and
- * REMOTE_ADDR otherwise. Keying on identifier and client together means an
- * attacker cannot lock a user out from every other network.
+ * marko/ratelimiter is installed (IPv6 /64 bucketing), and the request's
+ * address otherwise: the visitor's address behind a proxy in
+ * routing.trusted_proxies, the peer's address from anyone else. Keying on
+ * identifier and client together means an attacker cannot lock a user out from
+ * every other network.
  *
  * When the credentials resolve to a user, failures and lockouts are counted on
  * a key built from that user's auth identifier instead (still per client), so

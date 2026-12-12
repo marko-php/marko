@@ -5,6 +5,7 @@
     "type": "marko-module",
     "require": {
         "php": "^8.6.0",
+        "amphp/amp": "^3",
         "amphp/pipeline": "^1",
         "amphp/redis": "^2.0",
         "amphp/socket": "^2",
@@ -14,6 +15,7 @@
     },
     "require-dev": {
         "pestphp/pest": "^5.3",
+        "revolt/event-loop": "^1.1",
         "marko/testing": "self.version"
     },
     "autoload": {

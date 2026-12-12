@@ -38,8 +38,13 @@ describe('RateLimiterConfig', function (): void {
 
         expect($config['default_max_attempts'])->toBe(60)
             ->and($config['default_decay_seconds'])->toBe(60)
-            ->and($config['trusted_proxies'])->toBe([])
             ->and($config['ipv6_prefix'])->toBe(64);
+    });
+
+    it('ships no trusted_proxies key', function (): void {
+        $config = require dirname(__DIR__, 2) . '/config/ratelimiter.php';
+
+        expect($config)->not->toHaveKey('trusted_proxies');
     });
 
     it('reads the ipv6 prefix from config', function (): void {

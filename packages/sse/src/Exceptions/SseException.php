@@ -27,6 +27,16 @@ class SseException extends MarkoException
         );
     }
 
+    public static function requiresSubscription(
+        string $argument,
+    ): self {
+        return new self(
+            message: "SseStream cannot use '$argument' together with a dataProvider.",
+            context: "A dataProvider closure and '$argument' were both passed to SseStream, but '$argument' only applies to subscription messages.",
+            suggestion: "Pass a Subscription instead of the dataProvider, or remove '$argument'. A dataProvider already returns finished SseEvent objects.",
+        );
+    }
+
     public static function invalidMaxConnections(
         int $maxConnections,
     ): self {

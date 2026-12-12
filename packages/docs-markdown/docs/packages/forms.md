@@ -151,7 +151,7 @@ it('sends the registration form back with errors', function (): void {
 2. Flashes the errors and `$request->post()` for the next request, leaving out the `_token` CSRF field, uploaded files and every `never_flash` field.
 3. Redirects with `303 See Other` to the `Referer` --- only when its host, read as a browser reads it, has the request's host and port --- and otherwise to `fallback_redirect`. A redirect to the Referer is always a local path: only the Referer's path and query are used.
 
-The scheme is not compared, so a site behind a TLS-terminating proxy (the app sees `http`, the browser sends an `https` Referer) still redirects back. A Referer from another host, another port, or with a non-HTTP scheme goes to the fallback.
+The request's host is `Request::host()`: behind a proxy listed in `routing.trusted_proxies`, the visitor's host, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). The scheme is not compared, so a site behind a TLS-terminating proxy (the app sees `http`, the browser sends an `https` Referer) still redirects back. A Referer from another host, another port, or with a non-HTTP scheme goes to the fallback.
 
 It also passes on a route without a session (one that excludes `SessionMiddleware`), so a stateless route keeps the `422` response, and on every other HTTP exception. The redirect is built at the depth the exception was thrown, so it still flows back out through every middleware: `SessionMiddleware` saves the flashed state, and headers added by outer middleware are kept.
 

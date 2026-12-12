@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Marko\Debugbar\Access;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Debugbar\Exceptions\DebugbarConfigException;
+use Marko\Routing\Exceptions\TrustedProxyException;
+use Marko\Routing\Http\TrustedProxies;
+use Marko\Routing\RoutingConfig;
 
 /**
  * Decides whether the debugbar may run at all, and whether the current client may see it.
@@ -29,6 +33,17 @@ class AccessGate
         'HTTP_VIA',
     ];
 
+    /**
+     * Headers that do not mark a request as proxied by themselves, but that a trusted proxy may
+     * send without an address.
+     *
+     * @var list<string>
+     */
+    private const array SCHEME_AND_HOST_HEADERS = [
+        'HTTP_X_FORWARDED_PROTO',
+        'HTTP_X_FORWARDED_HOST',
+    ];
+
     /** @var list<string> */
     private const array DEFAULT_ALLOWED_HOSTS = ['*.localhost'];
 
@@ -41,10 +56,18 @@ class AccessGate
     /** Packed first 12 bytes of an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`). */
     private const string IPV4_MAPPED_PREFIX = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
+    private readonly TrustedProxies $trustedProxies;
+
+    /**
+     * @throws ConfigNotFoundException|TrustedProxyException
+     */
     public function __construct(
         private readonly ConfigRepositoryInterface $config,
         private readonly AppEnvironment $environment = new AppEnvironment(),
-    ) {}
+        ?TrustedProxies $trustedProxies = null,
+    ) {
+        $this->trustedProxies = $trustedProxies ?? new TrustedProxies(new RoutingConfig($config));
+    }
 
     /**
      * True when `debugbar.enabled` is on and the app is not running in production,
@@ -69,10 +92,11 @@ class AccessGate
     /**
      * True when the client described by $server may see captured debug data.
      *
-     * A missing REMOTE_ADDR denies. Forwarding headers from a peer that is not a configured
-     * trusted proxy deny, because a same-host reverse proxy makes every visitor look like
-     * loopback. Behind a trusted proxy the right-most untrusted forwarded hop is checked
-     * against the allowlist instead of the proxy's own address.
+     * A missing REMOTE_ADDR denies. Forwarding headers from a peer that is not a trusted proxy
+     * (`routing.trusted_proxies`) deny, because a same-host reverse proxy makes every visitor look
+     * like loopback. Behind a trusted proxy the visitor's address is checked against the allowlist
+     * instead of the proxy's own address, and a request without a usable visitor address denies,
+     * also when the proxy sent only a scheme or a host. It never falls back to REMOTE_ADDR.
      *
      * @param array<mixed> $server
      *
@@ -97,17 +121,16 @@ class AccessGate
         $client = $remoteAddress;
 
         if ($this->hasForwardingHeaders($server)) {
-            $trustedProxies = $this->configList('debugbar.route.trusted_proxies', []);
-
-            if (! $this->matches($remoteAddress, $trustedProxies)) {
-                return false;
-            }
-
-            $client = $this->forwardedClient($server, $trustedProxies);
+            $client = $this->trustedProxies->resolve($server)?->ip;
 
             if ($client === null) {
                 return false;
             }
+        } elseif (
+            $this->hasSchemeOrHostHeader($server)
+            && $this->trustedProxies->resolve($server) !== null
+        ) {
+            return false;
         }
 
         if (
@@ -251,6 +274,18 @@ class AccessGate
     /**
      * @param array<mixed> $server
      */
+    private function hasSchemeOrHostHeader(
+        array $server,
+    ): bool {
+        return array_any(
+            self::SCHEME_AND_HOST_HEADERS,
+            fn (string $header): bool => array_key_exists($header, $server),
+        );
+    }
+
+    /**
+     * @param array<mixed> $server
+     */
     private function hasForwardingHeaders(
         array $server,
     ): bool {
@@ -258,85 +293,6 @@ class AccessGate
             self::FORWARDING_HEADERS,
             fn (string $header): bool => array_key_exists($header, $server),
         );
-    }
-
-    /**
-     * Walk every forwarded hop from right to left and return the first one that is not a
-     * trusted proxy. A hop that is not a valid IP address makes the whole chain untrustworthy.
-     *
-     * @param array<mixed> $server
-     * @param list<string> $trustedProxies
-     */
-    private function forwardedClient(
-        array $server,
-        array $trustedProxies,
-    ): ?string {
-        $hops = [];
-
-        $forwarded = $server['HTTP_FORWARDED'] ?? null;
-
-        if (is_string($forwarded)) {
-            foreach (explode(',', $forwarded) as $element) {
-                $hops[] = $this->forwardedFor($element);
-            }
-        }
-
-        $forwardedFor = $server['HTTP_X_FORWARDED_FOR'] ?? null;
-
-        if (is_string($forwardedFor)) {
-            foreach (explode(',', $forwardedFor) as $entry) {
-                $hops[] = trim($entry);
-            }
-        }
-
-        foreach (array_reverse($hops) as $hop) {
-            if (
-                $hop === null
-                || filter_var($hop, FILTER_VALIDATE_IP) === false
-            ) {
-                return null;
-            }
-
-            if (! $this->matches($hop, $trustedProxies)) {
-                return $hop;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Extract the address from the `for=` parameter of one RFC 7239 `Forwarded` element.
-     */
-    private function forwardedFor(
-        string $element,
-    ): ?string {
-        foreach (explode(';', $element) as $pair) {
-            $parts = explode('=', trim($pair), 2);
-
-            if (
-                count($parts) !== 2
-                || strtolower(trim($parts[0])) !== 'for'
-            ) {
-                continue;
-            }
-
-            $value = trim(trim($parts[1]), '"');
-
-            if (str_starts_with($value, '[')) {
-                $end = strpos($value, ']');
-
-                return $end === false ? null : substr($value, 1, $end - 1);
-            }
-
-            if (substr_count($value, ':') === 1) {
-                return explode(':', $value)[0];
-            }
-
-            return $value;
-        }
-
-        return null;
     }
 
     /**
