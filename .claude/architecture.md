@@ -562,6 +562,8 @@ Engine siblings do **not** need Composer `conflict` declarations against each ot
 1. The parent module's own `resources/views/` directory.
 2. Any installed module that declares `templates_for: marko/{parent}`.
 
+The first match wins, in this order: by source (`app/`, then `modules/`, then `vendor/`); within one source, the module itself before the modules that supply its templates with `templates_for`; still equal, the module that loads later. `Marko\Core\Module\ModulePriority` defines the source order, and config uses it too. A full module name (`acme/blog::...`) searches the module with exactly that name first, then the rest in this order.
+
 Controllers reference templates using the parent module's namespace regardless of which engine sibling is installed:
 
 ```php

@@ -196,7 +196,7 @@ Global middleware (sessions, security headers, page cache) still wraps everythin
 
 ## Customization
 
-Override any component via [Preferences](/docs/packages/core/) to swap implementations without modifying vendor code.
+Override any component via [Preferences](/docs/packages/core/) to swap implementations without modifying vendor code. A layout or component template can be overridden like any other, as described in [Template Search Order](/docs/packages/view/#template-search-order).
 
 ## API Reference
 
