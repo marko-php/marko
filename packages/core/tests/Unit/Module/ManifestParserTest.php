@@ -41,6 +41,102 @@ function parseModuleRequire(
     return $manifest;
 }
 
+/**
+ * Parses a module whose module.php holds the given body, and returns the exception it throws.
+ *
+ * @return array{exception: ?ModuleException, path: string}
+ */
+function parseModulePhpBody(
+    string $body,
+): array {
+    $tmpDir = createTempModuleDir([]);
+    file_put_contents($tmpDir . '/module.php', $body);
+
+    try {
+        (new ManifestParser())->parse($tmpDir);
+        $exception = null;
+    } catch (ModuleException $e) {
+        $exception = $e;
+    } finally {
+        unlink($tmpDir . '/module.php');
+        removeTempModuleDir($tmpDir);
+    }
+
+    return ['exception' => $exception, 'path' => $tmpDir . '/module.php'];
+}
+
+describe('ManifestParser unknown module.php keys', function (): void {
+    it(
+        'throws when module.php contains an unknown key and names the key and the module.php path in the message',
+        function (): void {
+            ['exception' => $exception, 'path' => $path] = parseModulePhpBody("<?php return ['widgets' => []];");
+
+            expect($exception)->toBeInstanceOf(ModuleException::class)
+                ->and($exception->getMessage())->toContain("'widgets'")
+                ->and($exception->getMessage())->toContain($path);
+        },
+    );
+
+    it('lists the valid keys in the suggestion for an unknown key', function (): void {
+        ['exception' => $exception] = parseModulePhpBody("<?php return ['widgets' => []];");
+
+        expect($exception->getSuggestion())->toContain(
+            'enabled, sequence, bindings, singletons, boot, globalMiddleware, discovery, shutdown, arguments',
+        );
+    });
+
+    it('suggests the closest valid key in the message for a misspelled key', function (): void {
+        ['exception' => $exception] = parseModulePhpBody("<?php return ['binding' => []];");
+        ['exception' => $unrelated] = parseModulePhpBody("<?php return ['widgets' => []];");
+
+        expect($exception->getMessage())->toContain("did you mean 'bindings'?")
+            ->and($unrelated->getMessage())->not->toContain('did you mean');
+    });
+
+    it(
+        'points to bindings and the Preference attribute when module.php contains a preferences key',
+        function (): void {
+            ['exception' => $exception] = parseModulePhpBody("<?php return ['preferences' => []];");
+
+            expect($exception->getMessage())->toContain("'preferences'")
+                ->and($exception->getMessage())->toContain('bindings')
+                ->and($exception->getMessage())->toContain('#[Preference(replaces: ...)]');
+        },
+    );
+
+    it('throws a ModuleException when module.php contains an entry without a key', function (): void {
+        ['exception' => $exception, 'path' => $path] = parseModulePhpBody('<?php return [stdClass::class];');
+
+        expect($exception)->toBeInstanceOf(ModuleException::class)
+            ->and($exception->getMessage())->toContain($path)
+            ->and($exception->getMessage())->toContain('without a key');
+    });
+
+    it('accepts a module.php that uses every known key', function (): void {
+        $tmpDir = createTempModuleDir([]);
+        file_put_contents($tmpDir . '/module.php', <<<'PHP'
+            <?php return [
+                'enabled' => true,
+                'sequence' => ['after' => ['acme/core']],
+                'bindings' => [],
+                'singletons' => [],
+                'boot' => fn (): null => null,
+                'globalMiddleware' => [],
+                'discovery' => [],
+                'shutdown' => fn (): null => null,
+                'arguments' => [],
+            ];
+            PHP);
+
+        $manifest = (new ManifestParser())->parse($tmpDir);
+        unlink($tmpDir . '/module.php');
+        removeTempModuleDir($tmpDir);
+
+        expect($manifest->enabled)->toBeTrue()
+            ->and($manifest->after)->toBe(['acme/core']);
+    });
+});
+
 describe('ManifestParser', function (): void {
     it('does not drop a phpunit/phpunit requirement', function (): void {
         $manifest = parseModuleRequire(['phpunit/phpunit' => '^11.0']);
