@@ -65,6 +65,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Redirects
+    |--------------------------------------------------------------------------
+    |
+    | 'login' is where AuthMiddleware sends a guest, after remembering the
+    | URL they asked for so the login can return them with
+    | IntendedUrlInterface::pull(). 'home' is where GuestMiddleware sends a
+    | signed-in user. Both are URL paths your app serves. A 'redirectTo'
+    | argument set in an app module overrides them.
+    |
+    */
+    'redirects' => [
+        'login' => '/login',
+        'home' => '/',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Hashing
     |--------------------------------------------------------------------------
     |

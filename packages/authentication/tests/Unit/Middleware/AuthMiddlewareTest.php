@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
+use Marko\Authentication\Http\IntendedUrl;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\Tests\Fixtures\BoundProviderResolver;
 use Marko\Authentication\Tests\Fixtures\StatelessFakeGuard;
@@ -387,4 +388,149 @@ test('it throws an UnauthenticatedException with no challenge for JSON on a stat
             ->and($exception->getHeaders())->toBeEmpty()
             ->and($exception->getContext())->toContain("'web'");
     }
+});
+
+/**
+ * A started FakeSession for the IntendedUrl an AuthMiddleware remembers into.
+ */
+function authMiddlewareIntendedSession(): FakeSession
+{
+    $session = new FakeSession();
+    $session->start();
+
+    return $session;
+}
+
+/**
+ * An AuthMiddleware on the given guard that remembers into the given session.
+ */
+function authMiddlewareRemembering(
+    FakeSession $session,
+    ?FakeAuthenticatable $user = null,
+    string $guard = 'web',
+    ?string $redirectTo = '/login',
+): AuthMiddleware {
+    return new AuthMiddleware(
+        auth: createAuthManagerWithUser($user),
+        guard: $guard,
+        redirectTo: $redirectTo,
+        intendedUrl: new IntendedUrl($session),
+    );
+}
+
+/**
+ * The intended URL stored in the given session, or null.
+ */
+function authMiddlewareRemembered(
+    FakeSession $session,
+): ?string {
+    return $session->get(IntendedUrl::SESSION_KEY);
+}
+
+describe('remembering the intended URL', function (): void {
+    it('redirects an unauthenticated GET to login and remembers its path and query', function (): void {
+        $session = authMiddlewareIntendedSession();
+
+        $response = authMiddlewareRemembering($session)->handle(
+            new Request(server: [
+                'REQUEST_METHOD' => 'GET',
+                'REQUEST_URI' => '/orders?page=2',
+                'HTTP_ACCEPT' => 'text/html',
+            ]),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+
+        expect($response->statusCode())->toBe(302)
+            ->and($response->headers()['Location'])->toBe('/login')
+            ->and(authMiddlewareRemembered($session))->toBe('/orders?page=2');
+    });
+
+    it('remembers nothing for a request that wants JSON', function (): void {
+        $session = authMiddlewareIntendedSession();
+
+        expect(fn () => authMiddlewareRemembering($session)->handle(
+            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'application/json']),
+            fn (Request $r) => new Response(body: 'success'),
+        ))->toThrow(HttpException::class, 'Unauthorized.')
+            ->and(authMiddlewareRemembered($session))->toBeNull();
+    });
+
+    it('remembers nothing for a stateless guard', function (): void {
+        $session = authMiddlewareIntendedSession();
+
+        expect(fn () => authMiddlewareRemembering($session, guard: 'api')->handle(
+            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response(body: 'success'),
+        ))->toThrow(HttpException::class, 'Unauthorized.')
+            ->and(authMiddlewareRemembered($session))->toBeNull();
+    });
+
+    it('remembers nothing when redirectTo is null', function (): void {
+        $session = authMiddlewareIntendedSession();
+
+        expect(fn () => authMiddlewareRemembering($session, redirectTo: null)->handle(
+            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response(body: 'success'),
+        ))->toThrow(HttpException::class, 'Unauthorized.')
+            ->and(authMiddlewareRemembered($session))->toBeNull();
+    });
+
+    it('remembers nothing for a signed-in user', function (): void {
+        $session = authMiddlewareIntendedSession();
+
+        $response = authMiddlewareRemembering($session, new FakeAuthenticatable())->handle(
+            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+
+        expect($response->statusCode())->toBe(200)
+            ->and(authMiddlewareRemembered($session))->toBeNull();
+    });
+
+    it('still redirects when intendedUrl is null', function (): void {
+        $middleware = new AuthMiddleware(
+            auth: createAuthManagerWithUser(),
+            guard: 'web',
+            intendedUrl: null,
+        );
+
+        $response = $middleware->handle(
+            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+
+        expect($response->statusCode())->toBe(302)
+            ->and($response->headers()['Location'])->toBe('/login');
+    });
+
+    it('forgets an earlier intended URL when it redirects a POST', function (): void {
+        $session = authMiddlewareIntendedSession();
+        $session->set(IntendedUrl::SESSION_KEY, '/orders');
+
+        $response = authMiddlewareRemembering($session)->handle(
+            new Request(server: [
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/orders',
+                'HTTP_ACCEPT' => 'text/html',
+            ]),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+
+        expect($response->statusCode())->toBe(302)
+            ->and(authMiddlewareRemembered($session))->toBeNull();
+    });
+
+    it('remembers a URL that stays on this host', function (string $requested): void {
+        $session = authMiddlewareIntendedSession();
+
+        authMiddlewareRemembering($session)->handle(
+            new Request(server: ['REQUEST_URI' => $requested, 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response(body: 'success'),
+        );
+
+        expect(authMiddlewareRemembered($session))->toBe('/evil.example/x');
+    })->with([
+        'two slashes' => ['//evil.example/x'],
+        'slash and backslash' => ['/\\evil.example/x'],
+    ]);
 });

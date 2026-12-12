@@ -10,7 +10,8 @@
         "marko/authentication": "self.version",
         "marko/database": "self.version",
         "marko/config": "self.version",
-        "marko/routing": "self.version"
+        "marko/routing": "self.version",
+        "marko/session": "self.version"
     },
     "require-dev": {
         "pestphp/pest": "^5.3",

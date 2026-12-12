@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authentication\Middleware;
 
 use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
@@ -19,7 +20,10 @@ use Marko\Routing\Middleware\MiddlewareInterface;
  * An unauthenticated request throws a 401 UnauthenticatedException, which the routing
  * pipeline renders through ExceptionRenderer as JSON or HTML according to
  * Request::wantsJson(). The one exception is a browser request on a
- * stateful guard: it is redirected to `redirectTo` when one is set.
+ * stateful guard: it is redirected to `redirectTo` when one is set. Before the
+ * redirect the requested URL is remembered through IntendedUrlInterface, so the
+ * login can send the user back with pull(). Without an `intendedUrl` nothing is
+ * remembered.
  *
  * A stateless guard (StatelessGuardInterface, e.g. the token guard) never
  * redirects, since its API clients cannot follow a login redirect, and its
@@ -32,6 +36,7 @@ readonly class AuthMiddleware implements MiddlewareInterface
         private AuthManager $auth,
         private ?string $guard = null,
         private ?string $redirectTo = '/login',
+        private ?IntendedUrlInterface $intendedUrl = null,
     ) {}
 
     /**
@@ -52,6 +57,8 @@ readonly class AuthMiddleware implements MiddlewareInterface
             && $this->redirectTo !== null
             && !$request->wantsJson()
         ) {
+            $this->intendedUrl?->remember($request);
+
             return Response::redirect($this->redirectTo);
         }
 

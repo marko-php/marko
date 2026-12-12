@@ -732,6 +732,7 @@ declare(strict_types=1);
 namespace App\Chat\Controller;
 
 use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
@@ -743,6 +744,7 @@ readonly class LoginController
     public function __construct(
         private AuthManager $authManager,
         private ViewInterface $view,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     #[Get('/login')]
@@ -760,13 +762,15 @@ readonly class LoginController
         ]);
 
         if ($loggedIn) {
-            return Response::redirect('/chat/general');
+            return Response::redirect($this->intendedUrl->pull('/chat/general'));
         }
 
         return $this->view->render('chat::auth/login', ['error' => 'Invalid username or password.']);
     }
 }
 ```
+
+A guest who opens a room is sent to the login page, and `AuthMiddleware` remembers the room they asked for. After the login, `pull()` returns that room, or `/chat/general` when the user opened the login page directly. See [Logging In](/docs/packages/authentication/#logging-in).
 
 ```latte title="app/chat/resources/views/auth/login.latte"
 <!DOCTYPE html>

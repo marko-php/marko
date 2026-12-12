@@ -6,10 +6,12 @@ namespace Marko\AdminPanel\Tests\Feature\AdminRoutePrefix;
 
 use ErrorException;
 use Marko\AdminAuth\Entity\AdminUser;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminAuth\Repository\AdminUserRepositoryInterface;
 use Marko\AdminPanel\Controller\DashboardController;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
+use Marko\Authentication\Http\IntendedUrl;
 use Marko\Core\Application;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
@@ -442,3 +444,40 @@ it('fails to render the login form without a login URL', function (array $engine
     'latte' => [['view-latte', 'admin-panel-latte'], ErrorException::class],
     'twig' => [['view-twig', 'admin-panel-twig'], RuntimeError::class],
 ]);
+
+it('returns the admin to the path and query they asked for after logging in', function (array $enginePackages): void {
+    $project = prefixProject($enginePackages, '/backoffice');
+    $this->projects[] = $project['base'];
+    $client = TestClient::boot($project['base'])->withHeader('Accept', 'text/html');
+    $password = prefixCreateAdmin($client);
+
+    $guest = $client->get('/backoffice?page=2');
+    $form = prefixFollow($client, $guest);
+    $posted = $client->post('/backoffice/login', [
+        '_token' => prefixFormToken($form->body()),
+        'email' => 'ada@example.com',
+        'password' => $password,
+    ]);
+    $page = prefixFollow($client, $posted);
+    $again = $client->get('/backoffice/login');
+
+    expect($guest->status())->toBe(302)
+        ->and($guest->header('Location'))->toBe('/backoffice/login')
+        ->and($posted->status())->toBe(302)
+        ->and($posted->header('Location'))->toBe('/backoffice?page=2')
+        ->and($page->status())->toBe(200)
+        ->and($again->header('Location'))->toBe('/backoffice');
+})->with(PREFIX_ENGINES);
+
+it('keeps the page an admin asked for out of the frontend intended URL', function (array $enginePackages): void {
+    $project = prefixProject($enginePackages, '/backoffice');
+    $this->projects[] = $project['base'];
+    $client = TestClient::boot($project['base'])->withHeader('Accept', 'text/html');
+
+    $guest = $client->get('/backoffice?page=2');
+
+    expect($guest->status())->toBe(302);
+
+    $guest->assertSessionHas(AdminIntendedUrl::SESSION_KEY, '/backoffice?page=2')
+        ->assertSessionMissing(IntendedUrl::SESSION_KEY);
+})->with(PREFIX_ENGINES);

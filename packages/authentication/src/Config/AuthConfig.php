@@ -367,6 +367,26 @@ readonly class AuthConfig
     }
 
     /**
+     * The URL path AuthMiddleware redirects a guest to.
+     *
+     * @throws ConfigNotFoundException
+     */
+    public function loginRedirect(): string
+    {
+        return $this->config->getString('authentication.redirects.login');
+    }
+
+    /**
+     * The URL path GuestMiddleware redirects a signed-in user to.
+     *
+     * @throws ConfigNotFoundException
+     */
+    public function homeRedirect(): string
+    {
+        return $this->config->getString('authentication.redirects.home');
+    }
+
+    /**
      * The URL path RequirePasswordConfirmationMiddleware redirects browsers to.
      *
      * @throws ConfigNotFoundException

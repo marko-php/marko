@@ -10,6 +10,12 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 
+/**
+ * Lets guests through and redirects a signed-in user to `redirectTo`.
+ *
+ * The module sets `redirectTo` from `authentication.redirects.home`. The default
+ * here only applies to a middleware built by hand.
+ */
 readonly class GuestMiddleware implements MiddlewareInterface
 {
     public function __construct(

@@ -11,9 +11,12 @@ use Marko\Session\Contracts\SessionInterface;
 /**
  * Keeps the intended URL in the session under `auth.intended_url`.
  *
- * Only the request's path and query string are stored, never a scheme or host,
- * and leading slashes and backslashes collapse to one slash, so a request to
- * `//evil.example/` cannot turn the redirect back into an open redirect.
+ * Only the request's path and query string are stored, never a scheme or host.
+ * Control characters are removed first, because browsers drop tabs and line
+ * breaks from a URL and would read `/<tab>/evil.example` as another host. Leading
+ * slashes and backslashes then collapse to one slash, so a request to
+ * `//evil.example/` cannot turn the redirect back into an open redirect. A raw
+ * control character is removed; its encoded form (`%09`) stays as it is.
  */
 readonly class IntendedUrl implements IntendedUrlInterface
 {
@@ -27,21 +30,21 @@ readonly class IntendedUrl implements IntendedUrlInterface
         Request $request,
     ): void {
         if (!in_array($request->method(), ['GET', 'HEAD'], true)) {
-            $this->session->remove(self::SESSION_KEY);
+            $this->session->remove(static::SESSION_KEY);
 
             return;
         }
 
-        $uri = $request->server('REQUEST_URI') ?? '/';
+        $uri = (string) preg_replace('/[\x00-\x1F\x7F]/', '', $request->server('REQUEST_URI') ?? '/');
 
-        $this->session->set(self::SESSION_KEY, '/' . ltrim($uri, '/\\'));
+        $this->session->set(static::SESSION_KEY, '/' . ltrim($uri, '/\\'));
     }
 
     public function pull(
         string $default,
     ): string {
-        $url = $this->session->get(self::SESSION_KEY);
-        $this->session->remove(self::SESSION_KEY);
+        $url = $this->session->get(static::SESSION_KEY);
+        $this->session->remove(static::SESSION_KEY);
 
         return is_string($url) ? $url : $default;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\AdminPanel\Tests\Feature\LoginRerenderCsrf;
 
 use Marko\Admin\Config\AdminConfigInterface;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
 use Marko\Encryption\Contracts\EncryptorInterface;
@@ -116,6 +117,7 @@ it(
             adminGuard: new FixedAdminGuardResolver(new PasswordCheckingGuard(name: 'admin')),
             adminConfig: new StaticAdminConfig(),
             csrfTokenManager: $tokenManager,
+            intendedUrl: new AdminIntendedUrl($session),
         );
 
         $form = $csrf->handle(

@@ -26,7 +26,7 @@ The panel registers these routes automatically, under the `admin.route_prefix` f
 | POST | `{prefix}/logout` | Logout (requires valid CSRF token) |
 | GET | `{prefix}` | Dashboard (requires auth; shows the widgets and lists the sections the admin user can access) |
 
-The redirects between these routes and the login form's action use the same prefix. The login templates have no default for `loginUrl`: code that renders `admin-panel::auth/login` itself must pass it.
+After a login, the admin returns to the page they asked for, remembered by [`AdminAuthMiddleware`](/docs/packages/admin-auth/#protecting-admin-routes), or to the dashboard when none was remembered. A failed login keeps the remembered page. The redirects between these routes and the login form's action use the same prefix. The login templates have no default for `loginUrl`: code that renders `admin-panel::auth/login` itself must pass it.
 
 The logout `POST` route is protected by the global `CsrfMiddleware` that [`marko/security`](/docs/packages/security/) registers. The login `POST` route lists `RouteCsrfMiddleware` ahead of its rate limiter instead, so a forged cross-site login is rejected before it uses up an attempt. The login form receives a CSRF token via the `csrfToken` template variable; the template must include it as a hidden field named `_token`. Requests without a valid token are rejected before authentication logic runs.
 

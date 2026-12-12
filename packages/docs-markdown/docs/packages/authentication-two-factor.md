@@ -190,6 +190,7 @@ With `TwoFactorLoginChallenge` on the guard, `attempt()` returns `false` for a u
 
 ```php title="app/web/src/Controller/LoginController.php"
 use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\AuthenticationTwoFactor\TwoFactorChallenge;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
@@ -200,6 +201,7 @@ class LoginController
     public function __construct(
         private AuthManager $authManager,
         private TwoFactorChallenge $twoFactorChallenge,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     #[Post('/login')]
@@ -210,7 +212,7 @@ class LoginController
             'email' => (string) $request->post('email'),
             'password' => (string) $request->post('password'),
         ], remember: $request->post('remember') === '1')) {
-            return Response::redirect('/dashboard');
+            return Response::redirect($this->intendedUrl->pull('/dashboard'));
         }
 
         if ($this->twoFactorChallenge->isPending()) {
@@ -231,11 +233,13 @@ class LoginController
         $verified = $this->twoFactorChallenge->verify((string) $request->post('code'));
 
         return $verified
-            ? Response::redirect('/dashboard')
+            ? Response::redirect($this->intendedUrl->pull('/dashboard'))
             : Response::redirect('/login/two-factor?error=invalid-code');
     }
 }
 ```
+
+The remembered URL stays in the session while the challenge is pending, so the controller pulls it after `verify()` succeeds, not after `attempt()` returns `false`. See [Logging In](/docs/packages/authentication/#logging-in).
 
 `verify()` accepts either a 6-digit TOTP code or a recovery code. A valid one calls `completeChallenge()` on the guard, which logs the user in, dispatches `LoginEvent` and, when the login was attempted with `remember: true`, issues the remember-me cookie. Pass `remember: true` or `remember: false` to `verify()` to override the flag from `attempt()`. A remember cookie therefore only ever exists after a completed challenge. A recovery code is spent the moment it is used, and atomically: of concurrent requests with the same recovery code, only one succeeds, because the spent code is claimed in the cache with no expiry. If the cache is cleared, the stored hashes still block later reuse; only the concurrent window reopens. `cancel()` abandons the pending login.
 
