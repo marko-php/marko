@@ -173,3 +173,17 @@ it('passes items through as-is in CursorPaginator toArray', function () {
 
     expect($result['items'])->toBe($items);
 });
+
+it('returns URL-safe cursors in the links of CursorPaginator toArray', function () {
+    $paginator = new CursorPaginator(
+        items: ['a', 'b'],
+        perPage: 15,
+        nextCursor: new Cursor(['title' => 'a>~?1']),
+        previousCursor: new Cursor(['title' => 'a?']),
+    );
+
+    $result = $paginator->toArray();
+
+    expect($result['links']['next'])->toMatch('/^[A-Za-z0-9_-]+$/')
+        ->and($result['links']['previous'])->toMatch('/^[A-Za-z0-9_-]+$/');
+});
