@@ -6,6 +6,7 @@ namespace Marko\Security\Middleware;
 
 use Marko\Routing\Attributes\RunsInnermost;
 use Marko\Routing\Exceptions\CookieException;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -49,7 +50,7 @@ class CsrfMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws CsrfTokenMismatchException|CsrfSessionUnavailableException|CookieException
+     * @throws CsrfTokenMismatchException|CsrfSessionUnavailableException|CookieException|RequestBodyTooLargeException
      */
     public function handle(
         Request $request,
@@ -65,7 +66,7 @@ class CsrfMiddleware implements MiddlewareInterface
     }
 
     /**
-     * @throws CsrfTokenMismatchException|CsrfSessionUnavailableException
+     * @throws CsrfTokenMismatchException|CsrfSessionUnavailableException|RequestBodyTooLargeException
      */
     private function verify(
         Request $request,
@@ -85,6 +86,9 @@ class CsrfMiddleware implements MiddlewareInterface
         }
     }
 
+    /**
+     * @throws RequestBodyTooLargeException
+     */
     private function extractToken(
         Request $request,
     ): ?string {
