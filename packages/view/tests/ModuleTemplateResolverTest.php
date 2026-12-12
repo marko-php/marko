@@ -87,72 +87,108 @@ it('ModuleTemplateResolver resolves templates without module prefix', function (
     rmdir($tempDir);
 });
 
-it('ModuleTemplateResolver searches in module priority order', function (): void {
-    // app > modules > vendor (app overrides modules, modules override vendor)
-    $vendorDir = sys_get_temp_dir() . '/marko-test-vendor-' . bin2hex(random_bytes(8));
-    $modulesDir = sys_get_temp_dir() . '/marko-test-modules-' . bin2hex(random_bytes(8));
-    $appDir = sys_get_temp_dir() . '/marko-test-app-' . bin2hex(random_bytes(8));
+/**
+ * A module with one template (base) in a temp directory.
+ */
+function priorityTestModule(
+    string $name,
+    string $source,
+    ?string $templatesFor = null,
+): ModuleManifest {
+    $directory = sys_get_temp_dir() . '/marko-test-priority-' . bin2hex(random_bytes(8));
+    mkdir($directory . '/resources/views', 0755, true);
+    file_put_contents($directory . '/resources/views/base.latte', $name);
 
-    // Create all directories with templates
-    mkdir($vendorDir . '/resources/views/post', 0755, true);
-    mkdir($modulesDir . '/resources/views/post', 0755, true);
-    mkdir($appDir . '/resources/views/post', 0755, true);
-
-    file_put_contents($vendorDir . '/resources/views/post/show.latte', 'vendor');
-    file_put_contents($modulesDir . '/resources/views/post/show.latte', 'modules');
-    file_put_contents($appDir . '/resources/views/post/show.latte', 'app');
-
-    // Modules in order: app first, then modules, then vendor
-    $modules = [
-        new ModuleManifest(
-            name: 'app/blog',
-            version: '1.0.0',
-            path: $appDir,
-            source: 'app',
-        ),
-        new ModuleManifest(
-            name: 'custom/blog',
-            version: '1.0.0',
-            path: $modulesDir,
-            source: 'modules',
-        ),
-        new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
-            path: $vendorDir,
-            source: 'vendor',
-        ),
-    ];
-
-    $resolver = new ModuleTemplateResolver(
-        new ModuleRepository($modules),
-        createTestViewConfig(),
+    return new ModuleManifest(
+        name: $name,
+        version: '1.0.0',
+        path: $directory,
+        source: $source,
+        extra: $templatesFor === null ? [] : ['marko' => ['templates_for' => $templatesFor]],
     );
+}
 
-    // getSearchedPaths should return paths in priority order: app > modules > vendor
-    $paths = $resolver->getSearchedPaths('blog::post/show');
+function priorityTestTemplate(
+    ModuleManifest $module,
+): string {
+    return $module->path . '/resources/views/base.latte';
+}
 
-    expect($paths)->toHaveCount(3)
-        ->and($paths[0])->toBe($appDir . '/resources/views/post/show.latte')
-        ->and($paths[1])->toBe($modulesDir . '/resources/views/post/show.latte')
-        ->and($paths[2])->toBe($vendorDir . '/resources/views/post/show.latte');
+/**
+ * @param list<ModuleManifest> $modules In module load order
+ * @return list<string>
+ */
+function priorityTestSearchedPaths(
+    array $modules,
+    string $template,
+): array {
+    return new ModuleTemplateResolver(new ModuleRepository($modules), createTestViewConfig())
+        ->getSearchedPaths($template);
+}
 
-    // Cleanup
-    unlink($vendorDir . '/resources/views/post/show.latte');
-    unlink($modulesDir . '/resources/views/post/show.latte');
-    unlink($appDir . '/resources/views/post/show.latte');
-    rmdir($vendorDir . '/resources/views/post');
-    rmdir($modulesDir . '/resources/views/post');
-    rmdir($appDir . '/resources/views/post');
-    rmdir($vendorDir . '/resources/views');
-    rmdir($modulesDir . '/resources/views');
-    rmdir($appDir . '/resources/views');
-    rmdir($vendorDir . '/resources');
-    rmdir($modulesDir . '/resources');
-    rmdir($appDir . '/resources');
-    rmdir($vendorDir);
-    rmdir($modulesDir);
-    rmdir($appDir);
+function priorityTestCleanup(
+    string $directory,
+): void {
+    unlink($directory . '/resources/views/base.latte');
+    rmdir($directory . '/resources/views');
+    rmdir($directory . '/resources');
+    rmdir($directory);
+}
+
+describe('template search order', function (): void {
+    beforeEach(function (): void {
+        $this->directories = [];
+    });
+
+    afterEach(function (): void {
+        foreach ($this->directories as $directory) {
+            priorityTestCleanup($directory);
+        }
+    });
+
+    it('searches app before modules before vendor, whatever order the modules are listed in', function (): void {
+        $vendor = priorityTestModule('acme/blog', 'vendor');
+        $modules = priorityTestModule('x/blog', 'modules');
+        $app = priorityTestModule('app/blog', 'app');
+        $this->directories = [$vendor->path, $modules->path, $app->path];
+
+        $expected = array_map(priorityTestTemplate(?), [$app, $modules, $vendor]);
+
+        expect(priorityTestSearchedPaths([$vendor, $modules, $app], 'blog::base'))->toBe($expected)
+            ->and(priorityTestSearchedPaths([$app, $vendor, $modules], 'blog::base'))->toBe($expected)
+            ->and(priorityTestSearchedPaths([$modules, $app, $vendor], 'blog::base'))->toBe($expected);
+    });
+
+    it('searches the parent before its sibling within one source', function (): void {
+        $parent = priorityTestModule('acme/panel', 'vendor');
+        $sibling = priorityTestModule('acme/panel-latte', 'vendor', 'acme/panel');
+        $this->directories = [$parent->path, $sibling->path];
+
+        $expected = array_map(priorityTestTemplate(?), [$parent, $sibling]);
+
+        expect(priorityTestSearchedPaths([$sibling, $parent], 'panel::base'))->toBe($expected)
+            ->and(priorityTestSearchedPaths([$parent, $sibling], 'panel::base'))->toBe($expected);
+    });
+
+    it('searches the later-loaded module first within one source', function (): void {
+        $first = priorityTestModule('acme/blog', 'vendor');
+        $second = priorityTestModule('other/blog', 'vendor');
+        $this->directories = [$first->path, $second->path];
+
+        expect(priorityTestSearchedPaths([$first, $second], 'blog::base'))
+            ->toBe([priorityTestTemplate($second), priorityTestTemplate($first)]);
+    });
+
+    it('searches the module with the exact full name first', function (): void {
+        $parent = priorityTestModule('acme/panel', 'vendor');
+        $theme = priorityTestModule('app/theme', 'app', 'acme/panel');
+        $this->directories = [$parent->path, $theme->path];
+
+        expect(priorityTestSearchedPaths([$parent, $theme], 'acme/panel::base'))
+            ->toBe([priorityTestTemplate($parent), priorityTestTemplate($theme)])
+            ->and(priorityTestSearchedPaths([$parent, $theme], 'panel::base'))
+            ->toBe([priorityTestTemplate($theme), priorityTestTemplate($parent)]);
+    });
 });
 
 it('ModuleTemplateResolver respects app override priority', function (): void {

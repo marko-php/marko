@@ -247,15 +247,12 @@ readonly class LargeFileRotation extends SizeRotation
 
 ### Custom Log Formatters
 
-For JSON output, set `LOG_FORMATTER=json` --- the built-in `JsonFormatter` redacts the same keys as `LineFormatter` and safely encodes objects, exceptions and invalid UTF-8. When upgrading, note that JSON output now shows an object's public properties where it used to show the class name, line-format dates print as ISO-8601 strings, and more keys are redacted by default (`cookie`, and credential words inside longer keys). For any other format, replace a built-in formatter via [Preference](/docs/packages/core/):
+For JSON output, set `LOG_FORMATTER=json` --- the built-in `JsonFormatter` redacts the same keys as `LineFormatter` and safely encodes objects, exceptions and invalid UTF-8. When upgrading, note that JSON output now shows an object's public properties where it used to show the class name, line-format dates print as ISO-8601 strings, and more keys are redacted by default (`cookie`, and credential words inside longer keys). For any other format, implement `LogFormatterInterface`:
 
-```php
-use Marko\Core\Attributes\Preference;
+```php title="app/logging/src/CompactFormatter.php"
 use Marko\Log\Contracts\LogFormatterInterface;
-use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\LogRecord;
 
-#[Preference(replaces: LineFormatter::class)]
 class CompactFormatter implements LogFormatterInterface
 {
     public function format(
@@ -265,6 +262,21 @@ class CompactFormatter implements LogFormatterInterface
     }
 }
 ```
+
+Then bind the interface to it in your app module. The binding replaces the formatter for both built-in handlers, whatever `log.formatter` says:
+
+```php title="app/logging/module.php"
+use App\Logging\CompactFormatter;
+use Marko\Log\Contracts\LogFormatterInterface;
+
+return [
+    'bindings' => [
+        LogFormatterInterface::class => CompactFormatter::class,
+    ],
+];
+```
+
+A Preference for `LineFormatter` or `JsonFormatter` has no effect, because `LogFormatterFactory` creates them directly. See [marko/log](/docs/packages/log/) for details.
 
 ### Custom Log Handlers
 

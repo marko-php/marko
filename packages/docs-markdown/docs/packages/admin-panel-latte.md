@@ -46,6 +46,8 @@ app/admin-panel/
         index.latte      # Overrides the default dashboard
 ```
 
+Both ways are searched by the [template search order](/docs/packages/view/#template-search-order). To extend the original instead of replacing it, name this package: `{layout 'marko/admin-panel-latte::layout/base'}`. `admin-panel::layout/base` would extend the override itself.
+
 ## Related Packages
 
 - [`marko/admin-panel`](/docs/packages/admin-panel/) --- admin panel logic and routes

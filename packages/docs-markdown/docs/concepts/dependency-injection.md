@@ -268,11 +268,19 @@ Instead, use one of these:
 
 When the container resolves a dependency, it follows this priority:
 
-1. **Explicit bindings** — registered in `module.php`
-2. **Preferences** — class-for-class replacements declared with `#[Preference]`
-3. **Auto-resolution** — if a concrete class is requested (not an interface), the container creates it automatically by resolving its constructor parameters
+1. **Shared instance** — a singleton already built for the requested name is returned as is
+2. **Preference on the requested name** — a class-for-class replacement declared with `#[Preference]`, followed to the last replacement
+3. **Binding** — registered in `module.php`. A closure binding ends the search: the container calls it
+4. **Preference on the bound class** — when a binding maps an interface to a class, that class's Preference is applied
+5. **Auto-resolution** — the container creates the class by resolving its constructor parameters
 
 Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them.
+
+Say `CacheInterface` is bound to `FileCache`, and a Preference replaces `FileCache` with `CustomFileCache`. Requesting `CacheInterface` builds `CustomFileCache`. If the replacement has its own closure binding, the container calls that closure. A class binding on the replacement is not followed.
+
+A closure cannot get a Preference applied to an object it builds with `new`. An object it builds with `$container->get(Other::class)` does get it.
+
+Shared instances are keyed by the requested name. An interface and the class it is bound to are separate instances.
 
 ### Auto-Resolution Example
 

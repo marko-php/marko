@@ -562,6 +562,8 @@ Engine siblings do **not** need Composer `conflict` declarations against each ot
 1. The parent module's own `resources/views/` directory.
 2. Any installed module that declares `templates_for: marko/{parent}`.
 
+The first match wins, in this order: by source (`app/`, then `modules/`, then `vendor/`); within one source, the module itself before the modules that supply its templates with `templates_for`; still equal, the module that loads later. `Marko\Core\Module\ModulePriority` defines the source order, and config uses it too. A full module name (`acme/blog::...`) searches the module with exactly that name first, then the rest in this order.
+
 Controllers reference templates using the parent module's namespace regardless of which engine sibling is installed:
 
 ```php
@@ -730,10 +732,13 @@ Use the `#[Preference]` attribute on the replacement class to declare what it re
 
 When resolving a dependency:
 
-1. Check for explicit binding in the requesting context
-2. Check for preference that replaces the class
-3. Check module-level bindings (app overrides modules overrides vendor)
-4. Autowire if no binding exists
+1. Return the shared instance for the requested name, if there is one
+2. Check for a preference on the requested name (chains are followed to the last replacement)
+3. Check for a binding (module bindings: app overrides modules overrides vendor). A closure binding ends the search
+4. If the binding names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
+5. Autowire
+
+Shared instances are keyed by the requested name, so an interface and its class are separate instances.
 
 ### Conflict Handling
 
