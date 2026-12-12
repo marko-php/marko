@@ -3,7 +3,7 @@ title: marko/mail
 description: Mail contracts and message building — compose emails with a fluent API and send them through any mail driver.
 ---
 
-Mail contracts and message building --- compose emails with a fluent API and send them through any mail driver. This package provides the `MailerInterface`, the fluent `Message` builder, `Address` and `Attachment` value objects, and an optional `ViewMailer` decorator for template rendering. It contains no transport implementation; install a driver like `marko/mail-smtp` or `marko/mail-log` for actual delivery. Includes a `mail:test` CLI command for verifying configuration.
+Mail contracts and message building --- compose emails with a fluent API and send them through any mail driver. This package provides the `MailerInterface`, the fluent `Message` builder, and the `Address` and `Attachment` value objects. It contains no transport implementation; install a driver like `marko/mail-smtp` or `marko/mail-log` for actual delivery. Includes a `mail:test` CLI command for verifying configuration.
 
 **This package defines contracts only.** Install a driver for implementation:
 
@@ -68,7 +68,7 @@ $message = Message::create()
 
 ### Template-Based Emails
 
-When `marko/view` is installed, use the `ViewMailer` to render templates:
+Build a message with `view()` and `with()`, and the template is rendered for you when you send it, with any mail driver. This needs `marko/view` and a view engine (`marko/view-twig` or `marko/view-latte`) installed. The rendered template replaces the message's `html()` body and leaves `text()` alone.
 
 ```php
 use Marko\Mail\Message;
@@ -77,9 +77,13 @@ $message = Message::create()
     ->to('user@example.com')
     ->from('noreply@example.com')
     ->subject('Order Confirmation')
-    ->view('emails/order-confirmation')
+    ->view('shop::emails/order-confirmation')
     ->with(['order' => $order]);
 ```
+
+Without `marko/view`, sending throws `ViewNotInstalledException`. Without a view engine, it throws `Marko\View\Exceptions\NoDriverException`.
+
+Templates are rendered on mailers the container builds. A mailer made with `new`, or registered with `$container->instance()`, does not render them.
 
 ### Configuration
 
@@ -249,3 +253,4 @@ public function driverConfig(string $driver): array;
 | `MailException` | Base exception for all mail errors --- includes `getContext()` and `getSuggestion()` methods |
 | `MessageException` | Thrown for invalid email addresses, missing or invalid attachments, or no recipients |
 | `TransportException` | Thrown on delivery failures --- connection errors, TLS failures, authentication failures, unexpected SMTP responses |
+| `ViewNotInstalledException` | Thrown when sending a message built with `view()` while `marko/view` is not installed |
