@@ -303,6 +303,26 @@ it('does not run the dummy verification for a password it can check', function (
         ->and($hasher->dummyPasswords)->toBeEmpty();
 });
 
+it('verifies a password over 72 bytes against an argon2 hash', function () {
+    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $password = str_repeat('a', 100);
+    $hash = password_hash($password, PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1]);
+
+    expect($hasher->verify($password, $hash))->toBeTrue()
+        ->and($hasher->verify($password . 'Y', $hash))->toBeFalse()
+        ->and($hasher->dummyPasswords)->toBeEmpty();
+})->skip(!defined('PASSWORD_ARGON2ID'), 'PHP has no Argon2');
+
+it('still refuses a password over 72 bytes against a bcrypt hash of any prefix', function (string $prefix) {
+    $hasher = new BcryptPasswordHasher(cost: 4);
+    $password = str_repeat('a', 72);
+    $hash = $prefix . substr($hasher->hash($password), 4);
+
+    expect($hasher->verify($password, $hash))->toBeTrue()
+        ->and($hasher->verify($password . 'EXTRA', $hash))->toBeFalse()
+        ->and($hasher->verify("secret\0tail", $hash))->toBeFalse();
+})->with(['$2a$', '$2b$', '$2x$', '$2y$']);
+
 it('builds InvalidPasswordException with context and suggestion', function () {
     $tooLong = InvalidPasswordException::tooLong(72, 80);
     $nulByte = InvalidPasswordException::containsNulByte();

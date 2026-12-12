@@ -940,7 +940,7 @@ Routes are defined via attributes on controller methods. No separate route files
 - `#[Head(path)]` - HEAD request (optional: HEAD falls back to the GET route, body removed)
 - `#[Options(path)]` - OPTIONS request (optional: OPTIONS is answered automatically with 204 and `Allow`)
 
-Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[RoutePrefix(config: 'admin.route_prefix')]` reads the prefix from config (an absolute static path; `/` adds nothing; with a literal prefix too, the config value comes first); the resolved path is stored in the discovery cache, so run `discovery:cache` again after changing it. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot.
+Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[RoutePrefix(config: 'admin.route_prefix')]` reads the prefix from config (an absolute static path; `/` adds nothing; with a literal prefix too, the config value comes first); the resolved path is stored in the discovery cache, so run `discovery:cache` again after changing it. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot. A subclass of `#[Middleware]`, `#[WithoutMiddleware]`, `#[RoutePrefix]`, `#[DisableRoute]` or `#[InheritRoute]` works like the attribute itself (read through `RouteAttributeReader`): matching middleware attributes on one element merge in declaration order without duplicates, two prefix attributes on one class throw, and a class-level attribute whose class cannot be found throws a `RouteException` at boot (except one from an uninstalled Marko package). A subclass needs its own `#[Attribute(...)]` and must be `readonly`, except a subclass of `InheritRoute`.
 
 ### Route Precedence and Unmatched Requests
 
@@ -1147,11 +1147,11 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[Observer]`             | Class        | Reacts to dispatched events               |
 | `#[Preference]`           | Class        | Replaces another class globally           |
 | `#[Get]`, `#[Post]`, etc. | Method       | Defines HTTP route                        |
-| `#[Middleware]`           | Method/Class | Applies middleware                        |
-| `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method |
-| `#[DisableRoute]`         | Method       | Explicitly removes inherited route        |
-| `#[RoutePrefix]`          | Class        | Prefixes route paths and names (literal or from config) |
-| `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware          |
+| `#[Middleware]`           | Method/Class | Applies middleware; subclasses count      |
+| `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method; subclasses count |
+| `#[DisableRoute]`         | Method       | Explicitly removes inherited route; subclasses count |
+| `#[RoutePrefix]`          | Class        | Prefixes route paths and names (literal or from config); subclasses count |
+| `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware; subclasses count |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[Command]`              | Class        | Registers CLI command                     |
 | `#[DashboardWidget]`      | Class        | Adds a widget to the admin dashboard      |
