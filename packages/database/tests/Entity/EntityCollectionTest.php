@@ -5,11 +5,85 @@ declare(strict_types=1);
 namespace Marko\Database\Tests\Entity;
 
 use Countable;
+use DateTimeImmutable;
 use IteratorAggregate;
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
+use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Repository\Repository;
+use Marko\Database\Tests\Entity\Cast\Fixtures\RecordingSqliteConnection;
 use SortDirection;
+use SplFileInfo;
+use stdClass;
 use TypeError;
+
+enum CollectionPostStatus: string
+{
+    case Draft = 'draft';
+    case Live = 'live';
+}
+
+#[Table('collection_posts')]
+class CollectionPost extends Entity
+{
+    /** @noinspection PhpUnused - Entity property for structural definition */
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
+    #[Column]
+    public CollectionPostStatus $status = CollectionPostStatus::Draft;
+
+    /** @noinspection PhpUnused - Entity property for structural definition */
+    #[Column]
+    public ?DateTimeImmutable $publishedAt = null;
+}
+
+class CollectionPostRepository extends Repository
+{
+    protected const string ENTITY_CLASS = CollectionPost::class;
+}
+
+/**
+ * Saves four posts with the statuses draft, live, draft, draft and reads them back from SQLite.
+ *
+ * @return EntityCollection<CollectionPost>
+ */
+function savedCollectionPosts(): EntityCollection
+{
+    $connection = new RecordingSqliteConnection();
+    $connection->createTable(
+        'CREATE TABLE collection_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL, published_at TEXT)',
+    );
+    $repository = new CollectionPostRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
+
+    foreach ([CollectionPostStatus::Draft, CollectionPostStatus::Live, CollectionPostStatus::Draft, CollectionPostStatus::Draft] as $status) {
+        $post = new CollectionPost();
+        $post->status = $status;
+        $repository->save($post);
+    }
+
+    return $repository->findAll();
+}
+
+enum CollectionPriority: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+enum CollectionPlain
+{
+    case One;
+}
+
+class CollectionValue extends Entity
+{
+    public mixed $value = null;
+}
 
 // Fixture entity for tests
 function makeEntity(
@@ -28,6 +102,15 @@ function makeEntity(
     $entity->id = $id;
     $entity->name = $name;
     $entity->role = $role;
+
+    return $entity;
+}
+
+function makeValue(
+    mixed $value,
+): CollectionValue {
+    $entity = new CollectionValue();
+    $entity->value = $value;
 
     return $entity;
 }
@@ -226,6 +309,40 @@ describe('Sorting', function (): void {
         expect(fn () => $collection->sortBy('id', true))->toThrow(TypeError::class);
     });
 
+    it('sorts entities by the backing value of an enum property ascending', function (): void {
+        $sorted = savedCollectionPosts()->sortBy('status');
+
+        expect($sorted->pluck('status'))->toBe([
+            CollectionPostStatus::Draft,
+            CollectionPostStatus::Draft,
+            CollectionPostStatus::Draft,
+            CollectionPostStatus::Live,
+        ])
+            ->and($sorted->pluck('id'))->toBe([1, 3, 4, 2]);
+    });
+
+    it('sorts entities by the backing value of an enum property descending', function (): void {
+        $sorted = savedCollectionPosts()->sortBy('status', SortDirection::Descending);
+
+        expect($sorted->pluck('status'))->toBe([
+            CollectionPostStatus::Live,
+            CollectionPostStatus::Draft,
+            CollectionPostStatus::Draft,
+            CollectionPostStatus::Draft,
+        ])
+            ->and($sorted->pluck('id'))->toBe([2, 1, 3, 4]);
+    });
+
+    it('still sorts entities by a datetime property', function (): void {
+        $ten = makeValue(new DateTimeImmutable('2026-01-01 10:00:00 UTC'));
+        $tenThirty = makeValue(new DateTimeImmutable('2026-01-01 05:30:00 America/New_York'));
+        $nine = makeValue(new DateTimeImmutable('2026-01-01 09:00:00 UTC'));
+        $collection = new EntityCollection([$ten, $tenThirty, $nine]);
+
+        expect($collection->sortBy('value')->toArray())->toBe([$nine, $ten, $tenThirty])
+            ->and($collection->sortBy('value', SortDirection::Descending)->toArray())->toBe([$tenThirty, $ten, $nine]);
+    });
+
     it('returns a new collection when sorting without modifying original', function (): void {
         $alice = makeEntity(2, 'Alice');
         $bob = makeEntity(1, 'Bob');
@@ -251,6 +368,73 @@ describe('Grouping & Chunking', function (): void {
             ->and(array_keys($grouped))->toBe(['admin', 'user'])
             ->and($grouped['admin']->toArray())->toBe([$alice, $charlie])
             ->and($grouped['user']->toArray())->toBe([$bob]);
+    });
+
+    it('groups entities by the backing value of an enum property', function (): void {
+        $posts = savedCollectionPosts();
+
+        $grouped = $posts->groupBy('status');
+
+        $priorities = (new EntityCollection([
+            makeValue(CollectionPriority::High),
+            makeValue(CollectionPriority::Low),
+            makeValue(CollectionPriority::High),
+        ]))->groupBy('value');
+
+        expect(array_keys($grouped))->toBe(['draft', 'live'])
+            ->and($grouped['draft']->pluck('id'))->toBe([1, 3, 4])
+            ->and($grouped['live']->pluck('id'))->toBe([2])
+            ->and($grouped['draft']->pluck('status'))->toBe([
+                CollectionPostStatus::Draft,
+                CollectionPostStatus::Draft,
+                CollectionPostStatus::Draft,
+            ])
+            ->and(array_keys($priorities))->toBe([2, 1]);
+    });
+
+    it('groups entities by a datetime property', function (): void {
+        $first = makeValue(new DateTimeImmutable('2026-01-02 03:04:05'));
+        $second = makeValue(new DateTimeImmutable('2026-01-02 03:04:05'));
+        $other = makeValue(new DateTimeImmutable('2026-02-03 04:05:06'));
+
+        $grouped = (new EntityCollection([$first, $other, $second]))->groupBy('value');
+
+        expect(array_keys($grouped))->toBe(['2026-01-02 03:04:05', '2026-02-03 04:05:06'])
+            ->and($grouped['2026-01-02 03:04:05']->toArray())->toBe([$first, $second])
+            ->and($grouped['2026-02-03 04:05:06']->toArray())->toBe([$other]);
+    });
+
+    it('names the property when a value cannot be used as a group key', function (): void {
+        $objectGroups = fn () => (new EntityCollection([makeValue(new stdClass())]))->groupBy('value');
+        $caseGroups = fn () => (new EntityCollection([makeValue(CollectionPlain::One)]))->groupBy('value');
+
+        expect($objectGroups)->toThrow(
+            EntityException::class,
+            "Property 'value' on entity '" . CollectionValue::class . "' cannot be used as a group key: its value is of type 'stdClass'",
+        )
+            ->and($caseGroups)->toThrow(
+                EntityException::class,
+                "its value is of type '" . CollectionPlain::class . "'",
+            );
+    });
+
+    it('still groups by string, integer, boolean and null values', function (): void {
+        $values = ['a', '7', 7, 1.5, true, false, null, ''];
+
+        $grouped = (new EntityCollection(array_map(makeValue(?), $values)))->groupBy('value');
+
+        expect(array_keys($grouped))->toBe(['a', 7, '1.5', 1, ''])
+            ->and(array_map(count(...), $grouped))->toBe(['a' => 1, 7 => 2, '1.5' => 1, 1 => 1, '' => 3]);
+    });
+
+    it('still groups entities by an object with a string conversion', function (): void {
+        $first = makeValue(new SplFileInfo('/a/b'));
+        $second = makeValue(new SplFileInfo('/a/b'));
+
+        $grouped = (new EntityCollection([$first, $second]))->groupBy('value');
+
+        expect(array_keys($grouped))->toBe(['/a/b'])
+            ->and($grouped['/a/b']->toArray())->toBe([$first, $second]);
     });
 
     it('chunks entities into collection of collections of given size', function (): void {

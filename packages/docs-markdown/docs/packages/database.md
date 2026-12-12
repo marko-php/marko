@@ -1177,6 +1177,8 @@ $posts->contains(fn (Post $p): bool => $p->id === 5);
 $posts->toArray();
 ```
 
+`sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`.
+
 ## Query Specifications
 
 `QuerySpecification` is an interface for encapsulating reusable query logic. Use `matching()` on the repository to apply one or more specifications.
