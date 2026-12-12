@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\MySql\Connection\MySqlConnection;
@@ -87,7 +88,7 @@ function mysqlQueue(
             ),
             new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone))),
         ),
-        queryBuilderFactory: new MySqlQueryBuilderFactory($connection),
+        queryBuilderFactory: new MySqlQueryBuilderFactory($connection, new Container()),
         clock: new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone))),
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create(),

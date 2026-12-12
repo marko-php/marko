@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
@@ -114,7 +115,10 @@ describe('MySqlQueryBuilder whereExists', function (): void {
         $connection = new RecordingTransactionalConnection();
         $received = null;
 
-        (new MySqlQueryBuilder($connection, queryBuilderFactory: new MySqlQueryBuilderFactory($connection)))
+        (new MySqlQueryBuilder(
+            $connection,
+            queryBuilderFactory: new MySqlQueryBuilderFactory($connection, new Container()),
+        ))
             ->table('users')
             ->whereNotExists(function (QueryBuilderInterface $subquery) use (&$received): void {
                 $received = $subquery;

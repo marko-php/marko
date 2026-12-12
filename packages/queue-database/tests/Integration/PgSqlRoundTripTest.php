@@ -122,7 +122,7 @@ function pgsqlQueue(
             pgsqlEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection),
+        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
         retryPolicy: TestRetryPolicy::create($maxAttempts, $clock),

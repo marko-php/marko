@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Connection;
 
+use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
@@ -43,7 +44,7 @@ function makeFactoryTestConfig(): DatabaseConfig
 describe('PgSqlConnectionFactory', function (): void {
     it('creates a PgSqlConnection from a DatabaseConfig', function (): void {
         $config = makeFactoryTestConfig();
-        $factory = new PgSqlConnectionFactory();
+        $factory = new PgSqlConnectionFactory(new Container());
 
         $connection = $factory->make($config);
 
@@ -53,7 +54,7 @@ describe('PgSqlConnectionFactory', function (): void {
 
     it('uses the default utf8 charset', function (): void {
         $config = makeFactoryTestConfig();
-        $factory = new PgSqlConnectionFactory();
+        $factory = new PgSqlConnectionFactory(new Container());
 
         $connection = $factory->make($config);
 
@@ -65,7 +66,7 @@ describe('PgSqlConnectionFactory', function (): void {
 
     it('passes the TransactionBackoff to connections made by PgSqlConnectionFactory', function (): void {
         $backoff = new TransactionBackoff(new FakeSleeper());
-        $factory = new PgSqlConnectionFactory(transactionBackoff: $backoff);
+        $factory = new PgSqlConnectionFactory(new Container(), transactionBackoff: $backoff);
 
         $connection = $factory->make(makeFactoryTestConfig());
 

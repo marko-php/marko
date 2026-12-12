@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Sqlite\Tests\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Exceptions\InvalidJsonPathException;
@@ -188,7 +189,7 @@ describe('SqliteQueryBuilder JSON', function (): void {
         'returns the same rows as the other drivers for unions subqueries and aggregates on shared fixture data',
         function (): void {
             $connection = sqliteJsonConnection();
-            $factory = new SqliteQueryBuilderFactory($connection);
+            $factory = new SqliteQueryBuilderFactory($connection, new Container());
             $builder = static fn (): SqliteQueryBuilder => new SqliteQueryBuilder($connection)->table('users');
 
             $union = $builder()->select('name')->where('id', '=', 1)
@@ -219,7 +220,7 @@ describe('SqliteQueryBuilder JSON', function (): void {
 
     it('makes a SqliteQueryBuilder bound to the connection from the factory', function (): void {
         $connection = sqliteJsonConnection();
-        $builder = new SqliteQueryBuilderFactory($connection)->create();
+        $builder = new SqliteQueryBuilderFactory($connection, new Container())->create();
 
         expect($builder)->toBeInstanceOf(SqliteQueryBuilder::class)
             ->and($builder->table('users')->count())->toBe(3);

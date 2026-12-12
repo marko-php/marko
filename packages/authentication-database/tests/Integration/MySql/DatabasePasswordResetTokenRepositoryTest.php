@@ -6,6 +6,7 @@ namespace Marko\Authentication\Database\Tests\Integration\MySql;
 
 use DateTimeImmutable;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
+use Marko\Core\Container\Container;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Introspection\MySqlIntrospector;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
@@ -34,7 +35,7 @@ beforeEach(function (): void {
     $this->connection = new MySqlConnection($config);
     PasswordResetTokenTable::drop($this->connection);
     PasswordResetTokenTable::create($this->connection, new MySqlGenerator());
-    $this->queryBuilderFactory = new MySqlQueryBuilderFactory($this->connection);
+    $this->queryBuilderFactory = new MySqlQueryBuilderFactory($this->connection, new Container());
     $this->repository = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory);
 });
 
