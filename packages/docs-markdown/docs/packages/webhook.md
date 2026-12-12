@@ -294,15 +294,25 @@ Upgrade note: `WebhookReplayGuardInterface::claim()` takes a `Time\Duration`, so
 
 Every attempt is saved to the `webhook_attempts` table via `WebhookDeliveryService`. Successful attempts store the HTTP status code and response body. Attempts the receiver rejected with a non-2xx status store the status code, the response body and an error message. Attempts that never reached the receiver, or got no answer within `timeout` seconds, store only the error message.
 
-Every recorded response body, successful or rejected, is trimmed and capped at 500 bytes. A longer body is cut at a UTF-8 character boundary and ends with `... [truncated N bytes]`, so a receiver that returns a large page cannot overflow the `response_body` column after the webhook was already delivered. Use `WebhookAttemptRepositoryInterface` to query the records:
+Every recorded response body, successful or rejected, is trimmed and capped at 500 bytes. A longer body is cut at a UTF-8 character boundary and ends with `... [truncated N bytes]`, so a receiver that returns a large page cannot overflow the `response_body` column after the webhook was already delivered. Use `WebhookAttemptRepositoryInterface` to query the records. It needs no binding in your app. It has every method of `Marko\Database\Repository\RepositoryInterface`, such as `find()`, `findAll()`, `findBy()` and `findOneBy()`:
 
 ```php
+use Marko\Database\Entity\EntityCollection;
 use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 
 public function __construct(
     private readonly WebhookAttemptRepositoryInterface $webhookAttemptRepository,
 ) {}
+
+public function attemptsFor(string $event): EntityCollection
+{
+    return $this->webhookAttemptRepository->findBy(['event' => $event]);
+}
 ```
+
+`findBy()` returns an `EntityCollection` of `WebhookAttempt` entities. The default `WebhookAttemptRepository` can be replaced with a [Preference](/docs/concepts/preferences/).
+
+`marko db:migrate` creates the `webhook_attempts` table. In development it generates the migration from the `WebhookAttempt` entity. In other environments it applies the committed migration.
 
 ## API Reference
 
@@ -599,7 +609,7 @@ public function recordFailure(
 | Column           | Type   | Description                        |
 |------------------|--------|------------------------------------|
 | `id`             | int    | Auto-increment primary key         |
-| `webhook_url`    | string | Destination URL                    |
+| `webhook_url`    | string | Destination URL (`TEXT` column)    |
 | `event`          | string | Event name                         |
 | `attempt_number` | int    | Which attempt this record covers   |
 | `status_code`    | int    | HTTP status code (null when the receiver was unreachable) |
@@ -738,10 +748,13 @@ interface WebhookReplayGuardInterface {
 ```
 
 ```php
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
+use Marko\Database\Repository\RepositoryInterface;
 use Marko\Webhook\Entity\WebhookAttempt;
 
-interface WebhookAttemptRepositoryInterface {
-    public function save(WebhookAttempt $attempt): WebhookAttempt;
-}
+/**
+ * @extends RepositoryInterface<WebhookAttempt>
+ */
+interface WebhookAttemptRepositoryInterface extends RepositoryInterface {}
 ```
+
+The interface declares no methods of its own. `Marko\Webhook\Repository\WebhookAttemptRepository` implements it and is bound in `module.php`.

@@ -17,14 +17,13 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Webhook\Config\WebhookConfig;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
@@ -86,21 +85,7 @@ describe('DispatchWebhookJob retry', function (): void {
             }
         };
 
-        $savedAttempts = [];
-        $attemptRepository = new class ($savedAttempts) implements WebhookAttemptRepositoryInterface
-        {
-            public function __construct(
-                private array &$savedAttempts,
-            ) {}
-
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                $this->savedAttempts[] = $attempt;
-
-                return $attempt;
-            }
-        };
+        $attemptRepository = new RecordingWebhookAttemptRepository();
 
         $config = new FakeConfigRepository([
             'webhook.max_retries' => 3,
@@ -192,9 +177,9 @@ describe('DispatchWebhookJob retry', function (): void {
             ->and($fakeQueue->pushed[0]['job'])->toBeInstanceOf(DispatchWebhookJob::class);
 
         // Failure should have been recorded
-        expect($savedAttempts)->toHaveCount(1)
-            ->and($savedAttempts[0]->errorMessage)->toBe('Connection timed out')
-            ->and($savedAttempts[0]->attemptNumber)->toBe(1);
+        expect($attemptRepository->saved)->toHaveCount(1)
+            ->and($attemptRepository->saved[0]->errorMessage)->toBe('Connection timed out')
+            ->and($attemptRepository->saved[0]->attemptNumber)->toBe(1);
     });
 
     it('stops retrying after reaching maximum retry limit from config', function (): void {
@@ -251,21 +236,7 @@ describe('DispatchWebhookJob retry', function (): void {
             }
         };
 
-        $savedAttempts = [];
-        $attemptRepository = new class ($savedAttempts) implements WebhookAttemptRepositoryInterface
-        {
-            public function __construct(
-                private array &$savedAttempts,
-            ) {}
-
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                $this->savedAttempts[] = $attempt;
-
-                return $attempt;
-            }
-        };
+        $attemptRepository = new RecordingWebhookAttemptRepository();
 
         $config = new FakeConfigRepository([
             'webhook.max_retries' => 3,
@@ -355,9 +326,9 @@ describe('DispatchWebhookJob retry', function (): void {
         expect($fakeQueue->pushed)->toBeEmpty();
 
         // Should have recorded the final failure
-        expect($savedAttempts)->toHaveCount(1)
-            ->and($savedAttempts[0]->errorMessage)->toBe('Connection timed out')
-            ->and($savedAttempts[0]->attemptNumber)->toBe(3);
+        expect($attemptRepository->saved)->toHaveCount(1)
+            ->and($attemptRepository->saved[0]->errorMessage)->toBe('Connection timed out')
+            ->and($attemptRepository->saved[0]->attemptNumber)->toBe(3);
     });
 });
 
@@ -383,14 +354,7 @@ function failedWebhookDeliveryQueue(
         }
     };
     $deliveryService = new WebhookDeliveryService(
-        new class () implements WebhookAttemptRepositoryInterface
-        {
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                return $attempt;
-            }
-        },
+        new RecordingWebhookAttemptRepository(),
         new FakeClock(),
         DatabaseTimezoneConfig::fromName('UTC'),
     );

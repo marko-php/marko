@@ -29,12 +29,11 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 use Marko\Testing\Fake\FakeQueue;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Tests\Fixtures\StoredWebhookJobPayloads;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
@@ -131,14 +130,7 @@ final class SerializableWebhookJobTestHelpers
 
     public static function deliveryService(): WebhookDeliveryService
     {
-        $stubRepo = new class () implements WebhookAttemptRepositoryInterface
-        {
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                return $attempt;
-            }
-        };
+        $stubRepo = new RecordingWebhookAttemptRepository();
 
         return new WebhookDeliveryService($stubRepo, new FakeClock(), DatabaseTimezoneConfig::fromName('UTC'));
     }
