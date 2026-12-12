@@ -75,6 +75,8 @@ readonly class PluginInterceptor
 
         // Interface wrapper: $originalId is an interface with plugins.
         if ($originalIsPlugged) {
+            $this->assertNoOtherPluggedInterface($originalId, $target);
+
             $className = $this->generator->generateInterfaceWrapper(
                 $originalId,
                 $this->registry,
@@ -121,6 +123,34 @@ readonly class PluginInterceptor
 
         // Concrete subclass strategy.
         return $this->createSubclass($resolvedId, $resolvedId, $target);
+    }
+
+    /**
+     * Refuse a wrapper for $pluggedInterface when the object behind it implements another
+     * interface that has plugins: the wrapper would leave that interface out, and its plugins
+     * would not run. The object is the real one: an interceptor is followed to its target.
+     *
+     * @param class-string $pluggedInterface
+     * @throws PluginException
+     */
+    private function assertNoOtherPluggedInterface(
+        string $pluggedInterface,
+        object $target,
+    ): void {
+        while ($target instanceof PluginInterceptedInterface) {
+            $target = $target->getPluginTarget();
+        }
+
+        $interfaces = array_values(array_unique([
+            $pluggedInterface,
+            ...$this->registry->getPluggedInterfaces($target::class),
+        ]));
+
+        if (count($interfaces) > 1) {
+            sort($interfaces);
+
+            throw PluginException::ambiguousInterfacePlugins($target::class, $interfaces);
+        }
     }
 
     /**
