@@ -852,7 +852,27 @@ $min    = $this->query()->min('price');
 $max    = $this->query()->max('price');
 ```
 
-`count()` returns `int`. `sum()`, `avg()`, `min()` and `max()` return `int|float|null`: `null` when no row matches. `count()` accepts an optional column name; omitting it produces `COUNT(*)`.
+`count()` returns `int`. `sum()` and `avg()` return `int|float|null`. `min()` and `max()` return `int|float|string|null`. All except `count()` return `null` when no row matches. `count()` accepts an optional column name; omitting it produces `COUNT(*)`.
+
+`min()` and `max()` work on text and date columns too, and return those values as strings. A numeric string is converted to a number, even in a text column: `'01234'` becomes `1234`. To keep the original text, order by the column and read it from `first()`.
+
+An aggregate includes the joins and the `where` conditions of the query. Columns can be qualified (`posts.user_id`). `orderBy()` and `select()` are ignored.
+
+```php
+$total = $this->query()
+    ->join('users', 'users.id', '=', 'posts.user_id')
+    ->where('users.active', '=', 1)
+    ->count('posts.user_id');
+```
+
+An aggregate cannot be combined with `distinct()`, `groupBy()`, `having()`, `limit()`, `offset()`, `union()` or `unionAll()`. It would ignore them and return a wrong number, so it throws `InvalidAggregateException`. Instead, call the aggregate before adding the clause, write the SQL with `raw()`, or aggregate the rows of `get()`. A distinct count with `raw()`:
+
+```php
+$rows  = $this->query()->raw('SELECT COUNT(DISTINCT user_id) AS total FROM posts');
+$total = (int) $rows[0]['total'];
+```
+
+A paginated query counts the total before it sets the limit. `first()` sets a limit of one for its own query and puts the previous limit back afterwards, so the builder can be reused.
 
 #### GROUP BY and HAVING
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Query;
 
+use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
@@ -483,44 +484,71 @@ interface QueryBuilderInterface
      * When $column is null, counts all rows (COUNT(*)).
      * When $column is provided, counts only non-null values in that column (COUNT(column)).
      *
+     * Joins and where conditions are included. orderBy() and select() are ignored. The query must not use
+     * distinct(), groupBy(), having(), limit(), offset(), union() or unionAll(): the aggregate would ignore
+     * them and return a wrong result, so it throws.
+     *
      * @param string|null $column Optional column name; null counts all rows
      * @return int The count
+     * @throws InvalidAggregateException|InvalidColumnException
      */
     public function count(?string $column = null): int;
 
     /**
-     * Get the minimum value of a numeric column.
+     * Get the minimum value of a column.
+     *
+     * Joins and where conditions are included. orderBy() and select() are ignored. The query must not use
+     * distinct(), groupBy(), having(), limit(), offset(), union() or unionAll(): the aggregate would ignore
+     * them and return a wrong result, so it throws.
+     *
+     * A numeric value is returned as an int or float, even from a text column (the string '01234' becomes 1234).
+     * Any other value, such as text or a date, is returned as the string the database sent.
      *
      * @param string $column The column name
-     * @return int|float|null The minimum value, or null if the result set is empty
-     * @throws InvalidColumnException When the column name is invalid
+     * @return int|float|string|null The minimum value, or null if the result set is empty
+     * @throws InvalidAggregateException|InvalidColumnException
      */
-    public function min(string $column): int|float|null;
+    public function min(string $column): int|float|string|null;
 
     /**
-     * Get the maximum value of a numeric column.
+     * Get the maximum value of a column.
+     *
+     * Joins and where conditions are included. orderBy() and select() are ignored. The query must not use
+     * distinct(), groupBy(), having(), limit(), offset(), union() or unionAll(): the aggregate would ignore
+     * them and return a wrong result, so it throws.
+     *
+     * A numeric value is returned as an int or float, even from a text column (the string '01234' becomes 1234).
+     * Any other value, such as text or a date, is returned as the string the database sent.
      *
      * @param string $column The column name
-     * @return int|float|null The maximum value, or null if the result set is empty
-     * @throws InvalidColumnException When the column name is invalid
+     * @return int|float|string|null The maximum value, or null if the result set is empty
+     * @throws InvalidAggregateException|InvalidColumnException
      */
-    public function max(string $column): int|float|null;
+    public function max(string $column): int|float|string|null;
 
     /**
      * Get the sum of a numeric column.
      *
+     * Joins and where conditions are included. orderBy() and select() are ignored. The query must not use
+     * distinct(), groupBy(), having(), limit(), offset(), union() or unionAll(): the aggregate would ignore
+     * them and return a wrong result, so it throws.
+     *
      * @param string $column The column name
      * @return int|float|null The sum, or null if the result set is empty
-     * @throws InvalidColumnException When the column name is invalid
+     * @throws InvalidAggregateException|InvalidColumnException
      */
     public function sum(string $column): int|float|null;
 
     /**
      * Get the average of a numeric column.
      *
+     * Joins and where conditions are included. orderBy() and select() are ignored. The query must not use
+     * distinct(), groupBy(), having(), limit(), offset(), union() or unionAll(): the aggregate would ignore
+     * them and return a wrong result, so it throws.
+     *
      * @param string $column The column name
      * @return int|float|null The average, or null if the result set is empty
-     * @throws InvalidColumnException When the column name is invalid
+     * @throws InvalidAggregateException|InvalidColumnException
      */
     public function avg(string $column): int|float|null;
 
