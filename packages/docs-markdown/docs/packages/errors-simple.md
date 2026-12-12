@@ -16,6 +16,8 @@ Non-fatal PHP errors (warnings, notices, deprecations) are reported via `error_l
 
 The one exception is a warning in a development web request (`MARKO_ENV` of `development`, `dev` or `local`). It is thrown as an `ErrorException`, so the request stops at the line that warned and the error page shows it. Code that runs on after a warning in production (a failed `imagecreatefromstring()` that returns `false`, for example) shows the error page in development instead, so check its input before the call rather than relying on the warning.
 
+On the command line, a script that ends with an uncaught exception exits with status 255, like PHP without a handler. Shutdown functions still run. Calling `handle()` or `handleException()` yourself does not end the process.
+
 ## Installation
 
 ```bash
