@@ -8,6 +8,7 @@ use Marko\CodeIndexer\Attributes\AttributeParser;
 use Marko\CodeIndexer\Config\ConfigScanner;
 use Marko\CodeIndexer\Contract\IndexCacheInterface;
 use Marko\CodeIndexer\Exceptions\IndexCacheException;
+use Marko\CodeIndexer\Module\ModuleOrder;
 use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\Translations\TranslationScanner;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
@@ -43,6 +44,12 @@ class IndexCache implements IndexCacheInterface
         'composer.lock',
     ];
 
+    /**
+     * Shape of the stored payload. Raise it whenever a stored value object gains
+     * or loses data, so an index written by older code is rebuilt, not read.
+     */
+    private const int FORMAT = 1;
+
     /** @var array<string, mixed>|null */
     private ?array $data = null;
 
@@ -55,6 +62,7 @@ class IndexCache implements IndexCacheInterface
         private readonly ConfigScanner $configScanner,
         private readonly TemplateScanner $templateScanner,
         private readonly TranslationScanner $translationScanner,
+        private readonly ModuleOrder $moduleOrder = new ModuleOrder(),
     ) {
         $this->rootPath = $paths->base;
     }
@@ -79,8 +87,12 @@ class IndexCache implements IndexCacheInterface
             array_push($commands, ...$this->attributeParser->commands($module));
             array_push($routes, ...$this->attributeParser->routes($module));
             array_push($configKeys, ...$this->configScanner->scan($module));
-            array_push($templates, ...$this->templateScanner->scan($module));
             array_push($translationKeys, ...$this->translationScanner->scan($module));
+        }
+
+        // Strongest module first, so the first template found is the one the renderer picks.
+        foreach ($this->moduleOrder->strongestFirst($modules) as $module) {
+            array_push($templates, ...$this->templateScanner->scan($module));
         }
 
         // The project-root config/ belongs to no module but defines app-level keys
@@ -92,8 +104,10 @@ class IndexCache implements IndexCacheInterface
 
         $trackedPaths = $this->collectTrackedPaths();
         $composerState = $this->composerStateFingerprint();
+        $format = self::FORMAT;
 
         $this->data = compact(
+            'format',
             'modules',
             'observers',
             'plugins',
@@ -232,13 +246,15 @@ class IndexCache implements IndexCacheInterface
                 continue;
             }
 
-            $composerJson = $module->path . '/composer.json';
+            foreach (['composer.json', 'module.php'] as $file) {
+                $path = $module->path . '/' . $file;
 
-            if (
-                is_file($composerJson)
-                && filemtime($composerJson) > $cacheMtime
-            ) {
-                return true;
+                if (
+                    is_file($path)
+                    && filemtime($path) > $cacheMtime
+                ) {
+                    return true;
+                }
             }
 
             foreach (['src', 'config', 'resources/views', 'resources/translations'] as $sub) {
@@ -258,11 +274,11 @@ class IndexCache implements IndexCacheInterface
 
         if (
             $persisted === null
+            || ($persisted['format'] ?? null) !== self::FORMAT
             || !is_array($persisted['trackedPaths'] ?? null)
             || !array_key_exists('composerState', $persisted)
-
         ) {
-            // Unreadable or legacy payload without these keys — treat as stale
+            // Unreadable payload, one written by other code, or a legacy one without these keys — treat as stale
             return true;
         }
 

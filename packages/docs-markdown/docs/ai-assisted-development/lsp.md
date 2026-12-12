@@ -71,14 +71,16 @@ Covers every config key declared across installed packages and the project-root 
 
 ### TemplateFeature
 
-Indexes every template in `resources/views/` across installed packages.
+Indexes every Latte and Twig template in `resources/views/` across the enabled modules. Templates of disabled modules are left out. Definition and hover point to the file the renderer picks when several modules supply the same name.
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside `->render('`, suggest known template names using `module::path/to/template` syntax |
+| Completion | Inside `->render('` or `->renderToString('`, suggest known template names using `module::path/to/template` syntax |
 | Definition | Jump to the resolved template file |
 | Hover | Markdown popup with the resolved file path |
-| Diagnostic | Flag `->render('...')` template names that resolve to nothing |
+| Diagnostic | Flag `->render('...')` and `->renderToString('...')` template names that resolve to nothing |
+
+Names resolve the way the renderer resolves them: `web::page`, the full `app/web::page`, and `admin-panel::page` for a module that declares `extra.marko.templates_for`.
 
 ### TranslationFeature
 
