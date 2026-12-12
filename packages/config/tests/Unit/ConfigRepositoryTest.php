@@ -83,6 +83,50 @@ it('throws ConfigException on type mismatch', function () {
         ->toThrow(ConfigException::class);
 });
 
+it('names the key and the type when a value is not a string, float or array', function (
+    string $getter,
+    mixed $value,
+    string $message,
+    string $context,
+    string $suggestion,
+) {
+    $config = new ConfigRepository(['setting' => $value]);
+    $caught = null;
+
+    try {
+        $config->$getter('setting');
+    } catch (ConfigException $exception) {
+        $caught = $exception;
+    }
+
+    expect($caught)->toBeInstanceOf(ConfigException::class)
+        ->and($caught->getMessage())->toBe($message)
+        ->and($caught->getContext())->toBe($context)
+        ->and($caught->getSuggestion())->toBe($suggestion);
+})->with([
+    'getString' => [
+        'getString',
+        ['php'],
+        'Configuration key "setting" is not a string',
+        'Expected string, got array',
+        'Ensure your config file returns a string for this key.',
+    ],
+    'getFloat' => [
+        'getFloat',
+        'abc',
+        'Configuration key "setting" is not a float',
+        'Expected float, got string',
+        'Ensure your config file returns a float for this key.',
+    ],
+    'getArray' => [
+        'getArray',
+        'php',
+        'Configuration key "setting" is not an array',
+        'Expected array, got string',
+        'Ensure your config file returns an array for this key.',
+    ],
+]);
+
 it('returns false from getBool for the false tokens off, no, false and 0', function (mixed $value) {
     $config = new ConfigRepository(['flag' => $value]);
 
