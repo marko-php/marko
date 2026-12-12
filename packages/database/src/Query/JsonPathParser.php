@@ -13,10 +13,15 @@ use Marko\Database\Exceptions\InvalidJsonPathException;
  *   - "->"  returns a JSON-typed value (preserves type)
  *   - "->>" returns a text value (MySQL wraps with JSON_UNQUOTE; PostgreSQL uses ->>)
  *
+ * The operators can be mixed in one path ("data->user->>name"). The last operator decides the
+ * result type; an earlier "->>" means the same as "->".
+ *
  * Each segment between operators is validated as a plain SQL identifier via IdentifierValidator.
  */
 class JsonPathParser
 {
+    private const string OPERATOR_PATTERN = '/(?<!->)->>?/u';
+
     /**
      * Determine whether the given string contains a JSON path operator.
      */
@@ -36,22 +41,18 @@ class JsonPathParser
     ): JsonPathExpression {
         self::rejectDangerousPatterns($expression);
 
-        // Detect whether the terminal operator is ->> or ->
-        // We tokenise by splitting on ->> first (longer match wins), then ->
-        // Strategy: replace ->> with a sentinel, split on ->, restore
-        $operator = str_contains($expression, '->>') ? '->>' : '->';
-
-        // Split on either ->> or -> (longest match first)
-        $parts = preg_split('/->>/u', $expression, -1, PREG_SPLIT_NO_EMPTY);
-
-        if (
-            $parts === false
-            || count($parts) === 1
-        ) {
-            // No ->> found; split on ->
-            $parts = preg_split('/(?<![>])->(?![>])/u', $expression, -1, PREG_SPLIT_NO_EMPTY);
-            $operator = '->';
+        if (preg_match_all(self::OPERATOR_PATTERN, $expression, $matches) === false) {
+            throw InvalidJsonPathException::invalidPath($expression);
         }
+
+        $operators = $matches[0];
+        $operator = array_last($operators) ?? '->';
+
+        // A path with one kind of operator drops empty parts (data->user-> reads as data->user).
+        // A path that mixes them keeps them, so an empty segment fails validation.
+        $mixesOperators = in_array('->', $operators, true)
+            && in_array('->>', $operators, true);
+        $parts = preg_split(self::OPERATOR_PATTERN, $expression, -1, $mixesOperators ? 0 : PREG_SPLIT_NO_EMPTY);
 
         if (
             $parts === false

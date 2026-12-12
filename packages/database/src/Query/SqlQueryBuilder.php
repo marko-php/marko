@@ -8,6 +8,7 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\InvalidColumnException;
+use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
 use Marko\Database\Exceptions\UpsertException;
@@ -222,7 +223,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function compileSubquery(
         array &$bindings,
@@ -551,13 +552,15 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidColumnException|InvalidJsonPathException
      */
     public function orderBy(
         string $column,
         SortDirection $direction = SortDirection::Ascending,
     ): static {
-        if (!JsonPathParser::isJsonPath($column)) {
+        if (JsonPathParser::isJsonPath($column)) {
+            JsonPathParser::parse($column);
+        } else {
             IdentifierValidator::assertValidIdentifier($column);
         }
 
@@ -605,7 +608,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function get(): array
     {
@@ -621,7 +624,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function first(): ?array
     {
@@ -1040,7 +1043,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     private function executeUnion(): array
     {
@@ -1122,7 +1125,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|LockException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     private function buildSelectSql(): string
     {
@@ -1406,6 +1409,9 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         return ' WHERE ' . implode(' ', $conditions);
     }
 
+    /**
+     * @throws InvalidJsonPathException
+     */
     private function buildOrderByClause(): string
     {
         if (empty($this->orders)) {
@@ -1415,13 +1421,29 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $clauses = array_map(
             fn (array $order): string => sprintf(
                 '%s %s',
-                $order['raw'] ?? false ? $order['column'] : $this->quoteIdentifier($order['column']),
+                $this->compileOrderColumn($order),
                 SortDirectionConverter::toSql($order['direction']),
             ),
             $this->orders,
         );
 
         return ' ORDER BY ' . implode(', ', $clauses);
+    }
+
+    /**
+     * @param array{column: string, direction: SortDirection, raw: bool} $order
+     * @throws InvalidJsonPathException
+     */
+    private function compileOrderColumn(
+        array $order,
+    ): string {
+        if ($order['raw'] ?? false) {
+            return $order['column'];
+        }
+
+        return JsonPathParser::isJsonPath($order['column'])
+            ? $this->compileJsonPath($order['column'])
+            : $this->quoteIdentifier($order['column']);
     }
 
     protected function buildLimitOffsetClause(): string
