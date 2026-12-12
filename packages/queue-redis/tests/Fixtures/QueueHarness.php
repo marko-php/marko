@@ -52,7 +52,6 @@ class QueueHarness
         $this->container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
             'encryption.key' => self::ENCRYPTION_KEY,
             'queue.driver' => 'redis',
-            'queue.connection' => 'default',
             'queue.queue' => 'default',
             'queue.retry_after' => 90,
             'queue.timeout' => 0,

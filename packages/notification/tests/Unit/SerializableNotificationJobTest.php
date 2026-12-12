@@ -85,7 +85,6 @@ function createNotificationTestQueueConfig(): QueueConfig
 {
     return new QueueConfig(new FakeConfigRepository([
         'queue.driver' => 'sync',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,
