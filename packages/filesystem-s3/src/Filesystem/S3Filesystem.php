@@ -148,6 +148,25 @@ readonly class S3Filesystem implements FilesystemInterface
     public function info(
         string $path,
     ): FileInfo {
+        $head = $this->head($path);
+
+        return new FileInfo(
+            path: $path,
+            size: $head['size'],
+            lastModified: $head['lastModified'],
+            mimeType: $head['mimeType'],
+            isDirectory: str_ends_with($path, '/'),
+            visibility: $this->visibilityOrNull($path),
+        );
+    }
+
+    /**
+     * @return array{size: int, lastModified: int, mimeType: string}
+     * @throws FileNotFoundException|FilesystemException
+     */
+    private function head(
+        string $path,
+    ): array {
         try {
             $result = $this->client->headObject([
                 'Bucket' => $this->config->bucket,
@@ -159,14 +178,11 @@ readonly class S3Filesystem implements FilesystemInterface
                 ? $lastModified->getTimestamp()
                 : 0;
 
-            return new FileInfo(
-                path: $path,
-                size: (int) ($result['ContentLength'] ?? 0),
-                lastModified: $timestamp,
-                mimeType: (string) ($result['ContentType'] ?? 'application/octet-stream'),
-                isDirectory: str_ends_with($path, '/'),
-                visibility: 'private',
-            );
+            return [
+                'size' => (int) ($result['ContentLength'] ?? 0),
+                'lastModified' => $timestamp,
+                'mimeType' => (string) ($result['ContentType'] ?? 'application/octet-stream'),
+            ];
         } catch (S3Exception $e) {
             if ($this->isNotFoundException($e)) {
                 throw FileNotFoundException::forPath($path);
@@ -411,7 +427,7 @@ readonly class S3Filesystem implements FilesystemInterface
     public function size(
         string $path,
     ): int {
-        return $this->info($path)->size;
+        return $this->head($path)['size'];
     }
 
     /**
@@ -420,7 +436,7 @@ readonly class S3Filesystem implements FilesystemInterface
     public function lastModified(
         string $path,
     ): int {
-        return $this->info($path)->lastModified;
+        return $this->head($path)['lastModified'];
     }
 
     /**
@@ -429,7 +445,7 @@ readonly class S3Filesystem implements FilesystemInterface
     public function mimeType(
         string $path,
     ): string {
-        return $this->info($path)->mimeType;
+        return $this->head($path)['mimeType'];
     }
 
     /**
@@ -676,6 +692,30 @@ readonly class S3Filesystem implements FilesystemInterface
                 suggestion: 'Verify your AWS credentials and bucket permissions',
                 previous: $e,
             );
+        }
+    }
+
+    /**
+     * The visibility, or null when the service answers 501 because it has no ACLs.
+     *
+     * @throws FilesystemException
+     */
+    private function visibilityOrNull(
+        string $path,
+    ): ?string {
+        try {
+            return $this->visibility($path);
+        } catch (FilesystemException $e) {
+            $previous = $e->getPrevious();
+
+            if (
+                $previous instanceof S3Exception
+                && $previous->getStatusCode() === 501
+            ) {
+                return null;
+            }
+
+            throw $e;
         }
     }
 
