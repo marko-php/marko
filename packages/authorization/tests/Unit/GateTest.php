@@ -6,12 +6,18 @@ namespace Marko\Authorization\Tests\Unit;
 
 use DateTimeImmutable;
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
+use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
 use Marko\Authorization\Exceptions\AuthorizationException;
 use Marko\Authorization\Gate;
 use Marko\Authorization\PolicyRegistry;
 use Marko\Authorization\Tests\Support\GateHooks;
+use Marko\Core\Container\Container;
+use Marko\Core\Plugin\InterceptorClassGenerator;
+use Marko\Core\Plugin\PluginDefinition;
+use Marko\Core\Plugin\PluginInterceptor;
+use Marko\Core\Plugin\PluginRegistry;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeGuard;
 
@@ -91,6 +97,16 @@ class ScopedFakeGuard extends FakeGuard implements AbilityScopedGuardInterface
         $this->checkedAbilities[] = $ability;
 
         return in_array($ability, $this->grantedAbilities, true);
+    }
+}
+
+class GatePluggedGuardPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function getName(
+        string $result,
+    ): string {
+        return $result . '+plugin';
     }
 }
 
@@ -242,6 +258,32 @@ describe('ability-scoped guards (API tokens)', function (): void {
         expect($gate->allows('posts:delete'))->toBeFalse()
             ->and($gate->denies('posts:delete'))->toBeTrue()
             ->and($guard->checkedAbilities)->toBe(['posts:delete', 'posts:delete']);
+    });
+
+    it('denies an ability the credential does not grant when a plugin targets GuardInterface', function (): void {
+        $guard = new ScopedFakeGuard(['posts:read']);
+        $guard->setUser(new StubUser());
+        $registry = new PluginRegistry();
+        $registry->register(new PluginDefinition(
+            pluginClass: GatePluggedGuardPlugin::class,
+            targetClass: GuardInterface::class,
+            afterMethods: ['getName' => ['pluginMethod' => 'getName', 'sortOrder' => 10]],
+        ));
+        $container = new Container();
+        $pluggedGuard = new PluginInterceptor($container, $registry, new InterceptorClassGenerator())
+            ->createProxy(GuardInterface::class, ScopedFakeGuard::class, $guard);
+        $gate = new Gate(
+            guard: $pluggedGuard,
+            policyRegistry: new PolicyRegistry(),
+            gateHookRegistry: GateHooks::registry(),
+            eventDispatcher: new FakeEventDispatcher(),
+        );
+        $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
+
+        expect($pluggedGuard->getName())->toBe('api+plugin')
+            ->and($pluggedGuard)->toBeInstanceOf(AbilityScopedGuardInterface::class)
+            ->and($gate->allows('posts:delete'))->toBeFalse()
+            ->and($guard->checkedAbilities)->toBe(['posts:delete']);
     });
 
     it('allows an ability the credential grants when the closure allows it', function (): void {
