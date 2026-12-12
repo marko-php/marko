@@ -270,6 +270,12 @@ class AppPermissionRegistry extends PermissionRegistry
 
 `AdminUser::hasPermission()` always uses the built-in rule, so a stricter `matches()` also needs an admin user that overrides `hasPermission()`.
 
+### Widget Permissions
+
+A `#[DashboardWidget]` from [marko/admin](/docs/packages/admin/#creating-dashboard-widgets) may name a permission with its `permission` parameter. The permission must exist: an observer on `ApplicationBooted` checks every widget's permission against `PermissionRegistryInterface` and throws `AdminAuthException::unknownWidgetPermission()` for one that isn't registered. The message names the widget id, its class and the permission. It runs after every module's `boot` callback, so a permission you register by hand in your own `boot` callback counts. An empty `permission` is never checked, because it shows the widget to every admin user.
+
+The check runs on a live boot, which is what `marko discovery:cache` always does, so a widget with a broken permission fails the command and never reaches the cache. A boot served from the discovery cache skips the check.
+
 ### Syncing Permissions to the Database
 
 ```bash
@@ -515,6 +521,7 @@ public function discoverFromClass(string $className): void;
 | `AdminAuthException::invalidPermissionKey()` | A declared key is outside the [permission key format](#keys-slugs-and-emails) (the message names the key and the section class). Nothing is registered |
 | `AdminAuthException::duplicatePermission()` | Two section classes declare the same permission key (the message names both classes) |
 | `AdminAuthException::permissionAlreadyRegistered()` | A key declared by `#[AdminPermission]` was already registered by hand |
+| `AdminAuthException::unknownWidgetPermission()` | A `#[DashboardWidget]` names a permission that is not registered, on a live boot or `marko discovery:cache` (the message names the widget id, its class and the permission) |
 
 ### Commands
 

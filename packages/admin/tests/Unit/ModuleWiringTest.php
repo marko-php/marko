@@ -9,6 +9,7 @@ use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Discovery\AdminSectionCacheContributor;
+use Marko\Admin\Discovery\DashboardWidgetCacheContributor;
 use Marko\Admin\Discovery\DiscoveredAdminSections;
 use Marko\Admin\Exceptions\AdminException;
 use Marko\Core\Container\BindingRegistry;
@@ -236,6 +237,7 @@ PHP);
 
 it('resolves sections through the container so they can inject dependencies', function (): void {
     $container = adminModuleContainer(new CachedDiscovery([
+        DashboardWidgetCacheContributor::KEY => [],
         AdminSectionCacheContributor::KEY => [
             [
                 'className' => WiringInjectedSection::class,
@@ -262,6 +264,7 @@ it('registers sections from a warm discovery cache without scanning', function (
         path: sys_get_temp_dir() . '/marko-admin-wiring-missing',
     );
     $container = adminModuleContainer(new CachedDiscovery([
+        DashboardWidgetCacheContributor::KEY => [],
         AdminSectionCacheContributor::KEY => [
             [
                 'className' => WiringInjectedSection::class,
@@ -291,8 +294,11 @@ it('declares DiscoveredAdminSections as a singleton in module.php', function ():
         ->toBe($container->get(DiscoveredAdminSections::class));
 });
 
-it('declares the admin section contributor in module.php', function (): void {
-    expect(adminModule()['discovery'])->toBe([AdminSectionCacheContributor::class]);
+it('declares both discovery cache contributors in module.php', function (): void {
+    expect(adminModule()['discovery'])->toBe([
+        AdminSectionCacheContributor::class,
+        DashboardWidgetCacheContributor::class,
+    ]);
 });
 
 it('names both classes when a duplicate section id is registered', function (): void {
@@ -342,6 +348,7 @@ function adminWiringCache(
     string $id,
 ): CachedDiscovery {
     return new CachedDiscovery([
+        DashboardWidgetCacheContributor::KEY => [],
         AdminSectionCacheContributor::KEY => [
             [
                 'className' => $className,
@@ -406,6 +413,7 @@ it('tells you to recompile the discovery cache when a cached section class no lo
 
 it('fails boot loudly when a cached section class does not implement AdminSectionInterface', function (): void {
     $container = adminModuleContainer(new CachedDiscovery([
+        DashboardWidgetCacheContributor::KEY => [],
         AdminSectionCacheContributor::KEY => [
             [
                 'className' => WiringSectionLabels::class,

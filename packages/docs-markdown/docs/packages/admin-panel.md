@@ -24,7 +24,7 @@ The panel registers these routes automatically:
 | GET | `/admin/login` | Login form |
 | POST | `/admin/login` | Authenticate (requires valid CSRF token) |
 | POST | `/admin/logout` | Logout (requires valid CSRF token) |
-| GET | `/admin` | Dashboard (requires auth; lists only the sections the admin user can access) |
+| GET | `/admin` | Dashboard (requires auth; shows the widgets and lists the sections the admin user can access) |
 
 The logout `POST` route is protected by the global `CsrfMiddleware` that [`marko/security`](/docs/packages/security/) registers. The login `POST` route lists `RouteCsrfMiddleware` ahead of its rate limiter instead, so a forged cross-site login is rejected before it uses up an attempt. The login form receives a CSRF token via the `csrfToken` template variable; the template must include it as a hidden field named `_token`. Requests without a valid token are rejected before authentication logic runs.
 
@@ -82,6 +82,53 @@ Get sections the user can access for the dashboard overview:
 $sections = $this->adminMenuBuilder->buildDashboardSections($user);
 // Returns AdminSectionInterface[] with at least one accessible menu item
 ```
+
+### Dashboard Widgets
+
+The dashboard shows every `#[DashboardWidget]` class that [marko/admin](/docs/packages/admin/#creating-dashboard-widgets) discovers, with no setup. For each request, `DashboardWidgetRenderer` goes through the widgets in their order and does the following:
+
+- It skips a widget the user may not see, using the same rule as the sidebar menu: an empty `permission` is visible to every admin user, otherwise the user needs the permission (wildcards included). A widget a user may not see is never built, so none of its code runs for that user.
+- It builds the widget through the container and calls `render()`.
+- It wraps the result in a `RenderedDashboardWidget`.
+
+The dashboard template receives the result as `widgets`, a list of `RenderedDashboardWidget` objects (empty when there are none or the user is not an admin user), next to `sections`, `menuItems`, `currentUser` and `pageTitle`:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `id` | `string` | The widget id from `#[DashboardWidget]` |
+| `label` | `string` | The widget label from `#[DashboardWidget]` |
+| `html` | `string` | The widget's HTML, always printable, also when the widget failed |
+
+A template that overrides the dashboard prints them itself. The label is escaped and the HTML is not, because a widget escapes its own output:
+
+```latte title="app/admin-panel/resources/views/dashboard/index.latte"
+{foreach $widgets as $widget}
+    <div class="admin-widget">
+        <h2>{$widget->label}</h2>
+        {$widget->html|noescape}
+    </div>
+{/foreach}
+```
+
+```twig title="app/admin-panel/resources/views/dashboard/index.twig"
+{% for widget in widgets %}
+    <div class="admin-widget">
+        <h2>{{ widget.label }}</h2>
+        {{ widget.html|raw }}
+    </div>
+{% endfor %}
+```
+
+If you override the dashboard template and don't print `widgets`, no widget shows.
+
+#### When a Widget Fails
+
+One failing widget does not take the dashboard down, except in development:
+
+- **Development.** When `AppEnvironment::isDevelopment()` is true, the exception is rethrown so you see the error.
+- **Everywhere else.** Production, `testing` and an unset `APP_ENV` included, the widget's `html` becomes `<p class="widget-error">This widget could not be loaded</p>`, and the other widgets still render.
+
+The failure is logged at the error level, with the widget id in the context. The message names the widget id, the exception class, its message, and the file and line where it was thrown. For a widget that fails to build, that is the original exception, not the `AdminException` that wraps it. It carries no stack trace, because call arguments can hold secrets. The message goes to the application's `LoggerInterface` when [marko/log](/docs/packages/log/) and a log handler are installed. If no logger is available, or the logger itself throws, the message goes to PHP's `error_log()`, so logging never takes the dashboard down.
 
 ### Template Overrides
 
@@ -169,6 +216,14 @@ use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 
 #[Get(path: '/admin')]                     // index
 #[Middleware(AdminAuthMiddleware::class)]   // requires auth
+```
+
+`DashboardController` takes `ViewInterface`, `AdminMenuBuilderInterface`, `AdminGuardResolver`, `AdminPanelConfigInterface` and, last, `DashboardWidgetRenderer`. It is not a `readonly` class, so an app can extend it. A subclass with its own constructor passes all five to `parent::__construct()`.
+
+### DashboardWidgetRenderer
+
+```php
+public function render(AdminUserInterface $user): array; // list<RenderedDashboardWidget>
 ```
 
 ### AdminPanelConfigInterface
