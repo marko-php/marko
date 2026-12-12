@@ -13,7 +13,7 @@ Apps created from [`marko/skeleton`](/docs/packages/skeleton/) already have both
 composer require --dev marko/testing pestphp/pest
 ```
 
-Create `tests/Pest.php`. `Marko\Testing\TestCase` registers the autoloaders of your `app/` and `modules/` modules, so tests can use their classes:
+Apps created from `marko/skeleton` already ship `tests/Pest.php`. For any other app, create it. `Marko\Testing\TestCase` registers the autoloaders of your `app/` and `modules/` modules, so tests can use their classes:
 
 ```php title="tests/Pest.php"
 <?php
