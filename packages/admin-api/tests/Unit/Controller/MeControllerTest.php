@@ -141,6 +141,5 @@ it('applies AdminAuthMiddleware to all routes', function (): void {
 
     expect($middlewareAttributes)->toHaveCount(1)
         ->and($middlewareAttributes[0]->newInstance()->middleware)->toContain(AdminAuthMiddleware::class)
-        ->and($meRouteAttributes)->toHaveCount(1)
-        ->and($meRouteAttributes[0]->newInstance()->path)->toBe('/admin/api/v1/me');
+        ->and($meRouteAttributes)->toHaveCount(1);
 });

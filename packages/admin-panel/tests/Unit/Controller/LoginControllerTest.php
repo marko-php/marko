@@ -8,6 +8,7 @@ use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\RateLimiter\Attributes\RateLimit;
@@ -156,15 +157,19 @@ class CountingRateLimiter implements RateLimiterInterface
 
 it('answers a forged login POST with 419 before it uses up a rate limit attempt', function (): void {
     $routes = new RouteCollection();
+    $container = new Container(new PreferenceRegistry());
+    $container->instance(
+        ConfigRepositoryInterface::class,
+        new FakeConfigRepository(['admin.route_prefix' => '/admin']),
+    );
 
-    foreach (new RouteDiscovery()->discoverFromClass(LoginController::class) as $route) {
+    foreach (new RouteDiscovery($container)->discoverFromClass(LoginController::class) as $route) {
         $routes->add($route);
     }
 
     $session = new FakeSession();
     $session->start();
     $rateLimiter = new CountingRateLimiter();
-    $container = new Container(new PreferenceRegistry());
     $container->instance(CsrfTokenManagerInterface::class, new LoginStubCsrfTokenManager('test-csrf-token'));
     $container->instance(SessionInterface::class, $session);
     $container->instance(SessionConfig::class, new SessionConfig(new FakeConfigRepository([

@@ -12,10 +12,12 @@ use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Response;
 
 #[Middleware(AdminAuthMiddleware::class)]
+#[RoutePrefix('/api/v1', config: 'admin.route_prefix')]
 readonly class MeController
 {
     public function __construct(
@@ -29,7 +31,7 @@ readonly class MeController
      *
      * @throws HttpException|JsonException|UnauthenticatedException
      */
-    #[Get('/admin/api/v1/me')]
+    #[Get('/me')]
     public function me(): Response
     {
         $guard = $this->adminGuard->guard();

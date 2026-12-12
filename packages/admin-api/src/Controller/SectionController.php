@@ -17,10 +17,12 @@ use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Response;
 
 #[Middleware(AdminAuthMiddleware::class)]
+#[RoutePrefix('/api/v1', config: 'admin.route_prefix')]
 readonly class SectionController
 {
     public function __construct(
@@ -32,7 +34,7 @@ readonly class SectionController
     /**
      * @throws JsonException
      */
-    #[Get('/admin/api/v1/sections')]
+    #[Get('/sections')]
     public function index(): Response
     {
         $user = $this->adminGuard->guard()->user();
@@ -57,7 +59,7 @@ readonly class SectionController
     /**
      * @throws HttpException|JsonException
      */
-    #[Get('/admin/api/v1/sections/{id}')]
+    #[Get('/sections/{id}')]
     public function show(
         string $id,
     ): Response {
