@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\PubSub\Redis;
 
+use Amp\Redis\Connection\RedisConnectionException;
 use Amp\Redis\Connection\RedisConnector;
 use Amp\Redis\Connection\SocketRedisConnector;
 
@@ -69,6 +70,19 @@ class RedisPubSubConnection
         }
 
         return $this->connector;
+    }
+
+    /**
+     * The exception for a connect that failed, naming the server it was made to.
+     */
+    public function connectionFailed(
+        RedisConnectionException $exception,
+    ): PubSubException {
+        return PubSubException::connectionFailed(
+            'redis',
+            "$this->host:$this->port: {$exception->getMessage()}",
+            $exception,
+        );
     }
 
     public function disconnect(): void

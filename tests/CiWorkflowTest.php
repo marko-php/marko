@@ -266,6 +266,16 @@ it(
 );
 
 it(
+    'installs the pgsql extension in the jobs that run the unit suite',
+    function () use ($ci, $nightly, $workflowJob): void {
+        expect($workflowJob($ci, 'test'))
+            ->toContain('extensions: sockets, pgsql')
+            ->and($workflowJob($nightly, 'destructive'))
+            ->toContain('extensions: sockets, pgsql');
+    },
+);
+
+it(
     'ignores only the imagick platform requirement, and only in jobs that run no unit tests',
     function () use ($ci, $nightly, $workflowJob): void {
         preg_match_all('/--ignore-platform-req=(\S+)/', $ci . $nightly, $matches);

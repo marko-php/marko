@@ -193,10 +193,12 @@ public function prefix(): string;
 ```php
 use Marko\PubSub\Exceptions\PubSubException;
 
-PubSubException::connectionFailed(string $driver, string $reason): self;
+PubSubException::connectionFailed(string $driver, string $reason, ?Throwable $previous = null): self;
 PubSubException::subscriptionFailed(string $channel, string $reason): self;
 PubSubException::publishFailed(string $channel, string $reason): self;
 PubSubException::patternSubscriptionNotSupported(string $driver): UnsupportedPubSubFeatureException;
 ```
+
+Both drivers throw `connectionFailed()` when the server cannot be reached. The context names the host and port, and the original error is the previous exception.
 
 `patternSubscriptionNotSupported()` returns an `UnsupportedPubSubFeatureException`. It extends `PubSubException` and implements `Marko\Core\Exceptions\UnsupportedFeatureExceptionInterface`, so existing `catch (PubSubException)` blocks keep working.

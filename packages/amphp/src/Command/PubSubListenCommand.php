@@ -12,6 +12,7 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\SubscriberInterface;
 
 /** @noinspection PhpUnused */
@@ -26,7 +27,7 @@ readonly class PubSubListenCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws AmphpException|ConfigNotFoundException
+     * @throws AmphpException|ConfigNotFoundException|PubSubException
      */
     public function execute(
         Input $input,

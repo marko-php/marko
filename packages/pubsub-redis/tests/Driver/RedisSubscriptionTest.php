@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 use function Amp\async;
 
+use Amp\CancelledException;
 use Amp\Pipeline\DisposedException;
 use Amp\Pipeline\Queue;
+use Amp\Redis\Connection\RedisConnectionException;
 use Amp\Redis\RedisSubscription as AmphpRedisSubscription;
 use Amp\TimeoutCancellation;
+use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
 use Marko\PubSub\Redis\Driver\RedisSubscription;
+use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\PubSub\Subscription;
 use Revolt\EventLoop;
 use Time\Duration;
@@ -315,4 +319,58 @@ it('loses no message across many idle ticks', function (): void {
 
     expect($ticks)->toBeGreaterThan(0)
         ->and($payloads)->toBe($expected);
+});
+
+/**
+ * Read a subscription that fails to connect, as the idle loop of a worker does, and return what it threw.
+ * The loop gives up after 10 seconds so that null ticks for ever show up as a failure.
+ */
+function readRedisSubscriptionTestFailure(
+    RedisSubscription $subscription,
+): ?Throwable {
+    return async(static function () use ($subscription): ?Throwable {
+        $deadline = hrtime(true) + 10_000_000_000;
+
+        try {
+            foreach ($subscription->getIterator(Duration::fromMilliseconds(5)) as $unused) {
+                if (hrtime(true) > $deadline) {
+                    return new RuntimeException('The loop kept running and never reported the error');
+                }
+            }
+        } catch (Throwable $throwable) {
+            return $throwable;
+        }
+
+        return null;
+    })->await(new TimeoutCancellation(10.0, 'The read did not finish'));
+}
+
+it('reports a connect timeout as a failed connection, not as an idle tick', function (): void {
+    $queue = new Queue();
+    $queue->error(new RedisConnectionException('timed out', 0, new CancelledException()));
+    $amphpSub = new AmphpRedisSubscription($queue->iterate(), static function (): void {});
+    $subscription = new RedisSubscription(
+        [$amphpSub],
+        'app:',
+        ['orders'],
+        connection: new RedisPubSubConnection(host: 'redis.example.com', port: 6390),
+    );
+
+    $thrown = readRedisSubscriptionTestFailure($subscription);
+
+    expect($thrown)->toBeInstanceOf(PubSubException::class)
+        ->and($thrown->getContext())->toContain('failed: redis.example.com:6390: timed out')
+        ->and($thrown->getPrevious())->toBeInstanceOf(RedisConnectionException::class);
+});
+
+it('reports a failed connection of a subscription built without its connection', function (): void {
+    $queue = new Queue();
+    $queue->error(new RedisConnectionException('refused by the server'));
+    $amphpSub = new AmphpRedisSubscription($queue->iterate(), static function (): void {});
+    $subscription = new RedisSubscription([$amphpSub], 'app:', ['orders']);
+
+    $thrown = readRedisSubscriptionTestFailure($subscription);
+
+    expect($thrown)->toBeInstanceOf(PubSubException::class)
+        ->and($thrown->getContext())->toContain('refused by the server');
 });
