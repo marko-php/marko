@@ -182,7 +182,7 @@ The two modes are mutually exclusive --- `SseStream` requires exactly one source
 |---|---|---|
 | Delivery | Instant --- events arrive the moment they're published | Polled on interval |
 | `pollInterval` | Not used | Controls polling frequency (default: 1s) |
-| `heartbeatInterval` | Not used | Sends keepalive comments (default: 15s) |
+| `heartbeatInterval` | Sends keepalive comments when no message arrives (default: 15s) | Sends keepalive comments (default: 15s) |
 | `timeout` | Closes stream after duration | Closes stream after duration |
 
 ## Swapping Backends
@@ -212,7 +212,7 @@ Update your environment variables to match the new driver, and your controllers 
 
 **Proxy buffering:** `StreamingResponse` sets `X-Accel-Buffering: no` automatically, which disables nginx proxy buffering so events reach the client immediately. If you use a different reverse proxy, ensure response buffering is disabled for SSE endpoints.
 
-**Reconnection:** When the browser reconnects after a disconnect, it sends a `Last-Event-ID` header containing the last event ID it received. Read it with `$request->header('Last-Event-ID')` and use it to resume from where the stream left off, as the `dataProvider` example above does. Events from a `subscription` carry no ID, so the browser has none to send back; replay any missed messages from your data store before subscribing.
+**Reconnection:** When the browser reconnects after a disconnect, it sends a `Last-Event-ID` header containing the last event ID it received. Read it with `$request->header('Last-Event-ID')` and use it to resume from where the stream left off, as the `dataProvider` example above does. Events from a `subscription` carry no ID unless you pass an `eventFactory` that sets one. Pass a `replay` closure too, and it sends the events the client missed before the live messages. See [PubSub integration](/docs/packages/sse/#pubsub-integration).
 
 **Timeouts:** `SseStream` defaults to a 300-second (5-minute) timeout. After the timeout, the stream closes cleanly and the browser reconnects automatically. Adjust the `timeout` parameter based on your infrastructure's connection limits.
 

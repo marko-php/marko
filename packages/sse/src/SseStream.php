@@ -11,6 +11,7 @@ use JsonException;
 use Marko\Clock\SystemClock;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
+use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
 use Marko\Sse\Exceptions\SseException;
 use Psr\Clock\ClockInterface;
@@ -24,6 +25,11 @@ readonly class SseStream implements IteratorAggregate
 
     private const int DEFAULT_POLL_SECONDS = 1;
 
+    // How often a subscription stream checks the heartbeat and the timeout while nothing arrives.
+    // Fixed because the subscription takes it once per iteration, so it cannot follow the time
+    // left, and short so the first tick comes soon when there is a replay to send.
+    private const int IDLE_TICK_MILLISECONDS = 250;
+
     private Duration $timeout;
 
     private int $heartbeatSeconds;
@@ -34,6 +40,8 @@ readonly class SseStream implements IteratorAggregate
 
     /**
      * @param ClockInterface $clock Measures the heartbeat interval and timeout; pass a FakeClock in tests
+     * @param Closure(Message): SseEvent|null $eventFactory Builds the event for a subscription message, for example to set its id
+     * @param Closure(): iterable<SseEvent>|null $replay Returns the events a client missed; called once, after the subscription has started
      * @throws SseException|InvalidDurationException
      */
     public function __construct(
@@ -43,6 +51,8 @@ readonly class SseStream implements IteratorAggregate
         ?Duration $timeout = null,
         ?Duration $pollInterval = null,
         private ClockInterface $clock = new SystemClock(),
+        private ?Closure $eventFactory = null,
+        private ?Closure $replay = null,
     ) {
         $this->heartbeatSeconds = Durations::toSeconds(
             $heartbeatInterval ?? Duration::fromSeconds(self::DEFAULT_HEARTBEAT_SECONDS),
@@ -66,6 +76,20 @@ readonly class SseStream implements IteratorAggregate
         ) {
             throw SseException::noSource();
         }
+
+        if (
+            $this->dataProvider !== null
+            && $this->eventFactory !== null
+        ) {
+            throw SseException::requiresSubscription('eventFactory');
+        }
+
+        if (
+            $this->dataProvider !== null
+            && $this->replay !== null
+        ) {
+            throw SseException::requiresSubscription('replay');
+        }
     }
 
     /**
@@ -83,7 +107,7 @@ readonly class SseStream implements IteratorAggregate
 
     /**
      * @return Generator<int, string>
-     * @throws JsonException
+     * @throws JsonException|SseException
      */
     public function getIterator(): Generator
     {
@@ -98,36 +122,46 @@ readonly class SseStream implements IteratorAggregate
 
     /**
      * @return Generator<int, string>
-     * @throws JsonException
+     * @throws JsonException|SseException
      */
     private function iterateSubscription(): Generator
     {
         $startTime = $this->now();
         $lastActivity = $this->now();
-        $iterator = $this->subscription->getIterator();
+        $iterator = $this->subscription->getIterator(Duration::fromMilliseconds(self::IDLE_TICK_MILLISECONDS));
         $iterator->rewind();
 
+        if ($this->replay !== null) {
+            foreach (($this->replay)() as $replayed) {
+                yield $replayed->format();
+                $lastActivity = $this->now();
+            }
+        }
+
         while ($iterator->valid()) {
+            $message = $iterator->current();
+
+            if ($message !== null) {
+                $event = $this->eventFactory !== null
+                    ? ($this->eventFactory)($message)
+                    : new SseEvent(
+                        data: $message->payload,
+                        event: $message->channel,
+                    );
+                yield $event->format();
+                $lastActivity = $this->now();
+            }
+
             if ($this->now() - $startTime >= $this->timeoutSeconds) {
                 return;
             }
 
-            $message = $iterator->current();
-
-            if ($message !== null) {
-                $event = new SseEvent(
-                    data: $message->payload,
-                    event: $message->channel,
-                );
-                yield $event->format();
+            if (
+                $message === null
+                && $this->now() - $lastActivity >= $this->heartbeatSeconds
+            ) {
+                yield ": keepalive\n\n";
                 $lastActivity = $this->now();
-            } else {
-                if ($this->now() - $lastActivity >= $this->heartbeatSeconds) {
-                    yield ": keepalive\n\n";
-                    $lastActivity = $this->now();
-                }
-
-                sleep($this->pollSeconds);
             }
 
             $iterator->next();

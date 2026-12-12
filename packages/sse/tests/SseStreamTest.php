@@ -39,8 +39,9 @@ describe('SseStream', function (): void {
     it('creates SseStream with subscription parameter', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'test', payload: 'hello');
             }
 
@@ -55,8 +56,9 @@ describe('SseStream', function (): void {
     it('iterates subscription messages as formatted SSE events', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'test', payload: 'hello');
                 yield new Message(channel: 'test', payload: 'world');
             }
@@ -73,8 +75,9 @@ describe('SseStream', function (): void {
     it('converts Message payload to SseEvent data field', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'test', payload: 'my-payload');
             }
 
@@ -90,8 +93,9 @@ describe('SseStream', function (): void {
     it('uses Message channel as SseEvent event field', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'my-channel', payload: 'data');
             }
 
@@ -120,8 +124,9 @@ describe('SseStream', function (): void {
     it('throws SseException when both dataProvider and subscription are provided', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'test', payload: 'hello');
             }
 
@@ -237,8 +242,9 @@ describe('SseStream', function (): void {
     it('yields a formatted event for each message from the subscription', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'news', payload: 'hello');
                 yield new Message(channel: 'news', payload: 'world');
             }
@@ -262,8 +268,9 @@ describe('SseStream', function (): void {
     it('stops iterating the subscription once the timeout is exceeded', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 // Yield null (idle) indefinitely — timeout=0 must bound iteration
                 while (true) {
                     yield null;
@@ -291,8 +298,9 @@ describe('SseStream', function (): void {
     it('emits a keepalive heartbeat when the subscription is idle past the heartbeat interval', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 // Idle ticks then done
                 yield null;
                 yield null;
@@ -316,8 +324,9 @@ describe('SseStream', function (): void {
     it('resets the heartbeat timer after a real message is yielded', function (): void {
         $subscription = new class () implements Subscription
         {
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 // Real message first
                 yield new Message(channel: 'chan', payload: 'ping');
                 // Then end immediately
@@ -351,8 +360,9 @@ describe('SseStream', function (): void {
                 private bool &$cancelled,
             ) {}
 
-            public function getIterator(): Generator
-            {
+            public function getIterator(
+                ?Duration $idleAfter = null,
+            ): Generator {
                 yield new Message(channel: 'chan', payload: 'hi');
             }
 

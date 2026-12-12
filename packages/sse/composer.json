@@ -16,9 +16,16 @@
         "marko/pubsub": "For real-time pub/sub-driven SSE streams"
     },
     "require-dev": {
+        "amphp/amp": "^3",
+        "amphp/pipeline": "^1",
+        "amphp/redis": "^2.0",
         "marko/cache-array": "self.version",
+        "marko/pubsub": "self.version",
+        "marko/pubsub-pgsql": "self.version",
+        "marko/pubsub-redis": "self.version",
         "marko/testing": "self.version",
-        "pestphp/pest": "^5.3"
+        "pestphp/pest": "^5.3",
+        "revolt/event-loop": "^1.1"
     },
     "autoload": {
         "psr-4": {

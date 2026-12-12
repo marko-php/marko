@@ -245,7 +245,7 @@ return [
 | Method | Description |
 |---|---|
 | `__construct(AmphpRedisSubscription[] $amphpSubscriptions, string $prefix, string[] $channels, string[] $patterns)` | Wrap one or more amphp subscriptions with prefix stripping and message conversion. Pass channel names for channel subscriptions, pattern names for pattern subscriptions. |
-| `getIterator(): Generator` | Yield `Message` instances from all subscriptions, reading every channel at once --- includes `pattern` and resolved `channel` for pattern subscriptions |
+| `getIterator(?Duration $idleAfter = null): Generator` | Yield `Message` instances from all subscriptions, reading every channel at once --- includes `pattern` and resolved `channel` for pattern subscriptions. With `$idleAfter`, also yields `null` each time that long passes without a message. Iterate a subscription once: iterating again can lose a message that was read ahead |
 | `cancel(): void` | Unsubscribe from this subscription's channels/patterns and stop iteration. Other subscriptions on the shared connection are not affected |
 
 ### AmphpRedisSubscriberInterface, DefaultAmphpRedisSubscriber and SharedAmphpRedisSubscriber

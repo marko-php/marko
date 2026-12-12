@@ -144,10 +144,18 @@ public function psubscribe(string ...$patterns): Subscription;
 use Generator;
 use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
+use Time\Duration;
 
-public function getIterator(): Generator; // yields Message instances
+/**
+ * @return ($idleAfter is null ? Generator<int, Message> : Generator<int, Message|null>)
+ */
+public function getIterator(?Duration $idleAfter = null): Generator;
 public function cancel(): void;
 ```
+
+Without `$idleAfter`, the generator yields only `Message` instances. With `$idleAfter` (a `Time\Duration`), it also yields `null` each time that long passes without a message. Use it to run a heartbeat or a timeout check while you wait. Plain `foreach ($subscription as $message)` calls `getIterator()` with no argument.
+
+A subscription is meant to be iterated once. If you leave the loop and iterate again, a message that was read ahead can be lost.
 
 ### Message
 
