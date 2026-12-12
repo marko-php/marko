@@ -22,6 +22,69 @@ class ModuleException extends MarkoException
         );
     }
 
+    /**
+     * @param array<int, string> $validKeys
+     */
+    public static function unknownManifestKey(
+        string $modulePhpPath,
+        string $key,
+        array $validKeys,
+    ): self {
+        $closest = self::closestKey($key, $validKeys);
+        $fix = $closest === null
+            ? 'valid keys are: ' . implode(', ', $validKeys)
+            : "did you mean '$closest'? Valid keys are: " . implode(', ', $validKeys);
+
+        if ($key === 'preferences') {
+            $fix = "to bind an interface to a class, use 'bindings'; to replace a class, put "
+                . "#[Preference(replaces: ...)] on the replacement class. $fix";
+        }
+
+        return new self(
+            message: "Unknown key '$key' in $modulePhpPath; $fix",
+            context: "While loading '$modulePhpPath'",
+            suggestion: "Remove the key from module.php; $fix",
+        );
+    }
+
+    /**
+     * @param array<int, string> $validKeys
+     */
+    public static function manifestEntryWithoutKey(
+        string $modulePhpPath,
+        array $validKeys,
+    ): self {
+        $fix = 'every entry needs a key; valid keys are: ' . implode(', ', $validKeys);
+
+        return new self(
+            message: "Found a value without a key in $modulePhpPath; $fix",
+            context: "While loading '$modulePhpPath'",
+            suggestion: "Give the value a key in module.php; $fix",
+        );
+    }
+
+    /**
+     * @param array<int, string> $validKeys
+     */
+    private static function closestKey(
+        string $key,
+        array $validKeys,
+    ): ?string {
+        $closest = null;
+        $closestDistance = 3;
+
+        foreach ($validKeys as $validKey) {
+            $distance = levenshtein($key, $validKey);
+
+            if ($distance < $closestDistance) {
+                $closest = $validKey;
+                $closestDistance = $distance;
+            }
+        }
+
+        return $closest;
+    }
+
     public static function unreadablePath(
         string $path,
         string $reason,
@@ -32,6 +95,31 @@ class ModuleException extends MarkoException
             context: $reason,
             suggestion: "Check that the PHP user can read '$path'",
             previous: $previous,
+        );
+    }
+
+    public static function invalidComposerJson(
+        string $composerPath,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Invalid JSON in $composerPath: $reason. Fix the file so the module can be loaded",
+            context: "While discovering the module that owns '$composerPath'",
+            suggestion: 'Check the JSON syntax of composer.json; a namespace backslash must be doubled, '
+                . 'for example "App\\\\Blog\\\\"',
+        );
+    }
+
+    public static function unregisteredAppFolder(
+        string $folderPath,
+    ): self {
+        return new self(
+            message: "The folder $folderPath is not registered as a module. "
+                . 'Add "extra": {"marko": {"module": true}} to its composer.json',
+            context: "While discovering modules in '$folderPath'",
+            suggestion: 'To register the folder as a module, add this to its composer.json: '
+                . '"extra": {"marko": {"module": true}}. If it is not a module, move the folder out of app/, '
+                . 'or give it a composer.json with "extra": {"marko": {"module": false}}',
         );
     }
 

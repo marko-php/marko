@@ -18,6 +18,18 @@ use StreamException;
  */
 class ManifestParser
 {
+    private const array KNOWN_KEYS = [
+        'enabled',
+        'sequence',
+        'bindings',
+        'singletons',
+        'boot',
+        'globalMiddleware',
+        'discovery',
+        'shutdown',
+        'arguments',
+    ];
+
     /**
      * Parse a module directory containing composer.json and optionally module.php.
      *
@@ -215,7 +227,7 @@ class ManifestParser
      * Parse module.php file (optional, provides Marko-specific config).
      *
      * @return array<string, mixed>
-     * @throws ModuleException If module.php exists but has syntax errors
+     * @throws ModuleException If module.php has a syntax error, returns no array, or has an unknown or missing key
      */
     private function parseModulePhp(
         string $modulePath,
@@ -242,7 +254,28 @@ class ManifestParser
             );
         }
 
+        $this->assertKnownKeys($data, $modulePhpPath);
+
         return $data;
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @throws ModuleException If module.php has a key Marko does not know, or a value without a key
+     */
+    private function assertKnownKeys(
+        array $data,
+        string $modulePhpPath,
+    ): void {
+        foreach (array_keys($data) as $key) {
+            if (is_int($key)) {
+                throw ModuleException::manifestEntryWithoutKey($modulePhpPath, self::KNOWN_KEYS);
+            }
+
+            if (!in_array($key, self::KNOWN_KEYS, true)) {
+                throw ModuleException::unknownManifestKey($modulePhpPath, $key, self::KNOWN_KEYS);
+            }
+        }
     }
 
     /**
