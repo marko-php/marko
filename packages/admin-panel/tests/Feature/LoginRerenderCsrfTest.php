@@ -8,7 +8,6 @@ use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
-use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Security\CsrfTokenManager;
@@ -41,23 +40,6 @@ class TokenFieldView implements ViewInterface
 
         return '<form method="post"><div role="alert">' . $error . '</div>'
             . '<input type="hidden" name="_token" value="' . $token . '"></form>';
-    }
-}
-
-readonly class PlainEncryptor implements EncryptorInterface
-{
-    public function encrypt(
-        string $value,
-        string $aad = '',
-    ): string {
-        return bin2hex($value);
-    }
-
-    public function decrypt(
-        string $encrypted,
-        string $aad = '',
-    ): string {
-        return (string) hex2bin($encrypted);
     }
 }
 
@@ -101,7 +83,7 @@ it(
     function (): void {
         $session = new FakeSession();
         $session->start();
-        $tokenManager = new CsrfTokenManager($session, new PlainEncryptor());
+        $tokenManager = new CsrfTokenManager($session);
         $csrf = new CsrfMiddleware(
             tokenManager: $tokenManager,
             session: $session,

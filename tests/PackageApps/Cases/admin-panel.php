@@ -19,11 +19,9 @@ return new PackageCase(
         'session-file',
         'cache-array',
         'hashing',
-        'encryption-openssl',
     ],
     env: [
         'BCRYPT_COST' => '4',
-        'ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
     ],
     files: [
         'config/database.php' => <<<'PHP'

@@ -21,7 +21,6 @@ const SIDEBAR_BASE_PACKAGES = [
     'database',
     'database-sqlite',
     'encryption',
-    'encryption-openssl',
     'ratelimiter',
     'routing',
     'security',
@@ -58,10 +57,6 @@ function sidebarProject(
     file_put_contents(
         "$base/config/database.php",
         "<?php\n\nreturn ['driver' => 'sqlite', 'database' => ':memory:'];\n",
-    );
-    file_put_contents(
-        "$base/config/encryption.php",
-        "<?php\n\nreturn ['key' => " . var_export(base64_encode(random_bytes(32)), true) . "];\n",
     );
     file_put_contents("$base/app/shop/composer.json", json_encode([
         'name' => 'app/shop',

@@ -43,7 +43,6 @@ const INTEGRATION_MODULES = [
     'database',
     'database-pgsql',
     'encryption',
-    'encryption-openssl',
     'errors',
     'errors-simple',
     'log',

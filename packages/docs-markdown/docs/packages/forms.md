@@ -13,7 +13,7 @@ Installing the package is the opt-in: every route that throws `ValidationExcepti
 composer require marko/forms
 ```
 
-It needs a session driver ([marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/)), a view driver ([marko/view-latte](/docs/packages/view-latte/) or [marko/view-twig](/docs/packages/view-twig/)) and an encryption driver for the CSRF token ([marko/encryption-openssl](/docs/packages/encryption-openssl/)). The template helpers need no engine-specific setup.
+It needs a session driver ([marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/)) and a view driver ([marko/view-latte](/docs/packages/view-latte/) or [marko/view-twig](/docs/packages/view-twig/)). The template helpers need no engine-specific setup.
 
 ## Configuration
 

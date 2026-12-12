@@ -7,8 +7,7 @@ use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
 return new PackageCase(
-    with: ['session-file', 'encryption-openssl'],
-    env: ['ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32))],
+    with: ['session-file'],
     files: [
         ...packageAppModule('PackageApps\\Security\\'),
         'app/package-app/src/ContactController.php' => <<<'PHP'

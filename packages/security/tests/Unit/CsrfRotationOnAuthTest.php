@@ -24,14 +24,13 @@ use Marko\Security\Observer\RotateCsrfTokenOnLogin;
 use Marko\Security\Observer\RotateCsrfTokenOnLogout;
 use Marko\Security\Tests\Helpers;
 use Marko\Testing\Fake\FakeAuthenticatable;
-use Marko\Testing\Fake\FakeEncryptor;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 
 function csrfRotationManager(
     FakeSession $session,
 ): CsrfTokenManager {
-    return new CsrfTokenManager($session, new FakeEncryptor());
+    return new CsrfTokenManager($session);
 }
 
 /**

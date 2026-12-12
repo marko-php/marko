@@ -13,7 +13,7 @@ For cross-origin requests, install [marko/cors](/docs/packages/cors/). `marko/se
 composer require marko/security
 ```
 
-Requires [marko/session](/docs/packages/session/) and [marko/encryption](/docs/packages/encryption/) for CSRF token management. Both are contracts only, so also install a driver for each, such as [marko/session-file](/docs/packages/session-file/) and [marko/encryption-openssl](/docs/packages/encryption-openssl/), and set `ENCRYPTION_KEY`. `CsrfMiddleware` runs on every route, so without them every matched route fails.
+Requires [marko/session](/docs/packages/session/) for CSRF token management. It is a contract only, so also install a session driver, such as [marko/session-file](/docs/packages/session-file/). `CsrfMiddleware` runs on every route, so without a session driver every matched route fails.
 
 ## Configuration
 
@@ -210,7 +210,7 @@ if (!$this->csrfTokenManager->validate($submittedToken)) {
 }
 ```
 
-Tokens are generated using 32 random bytes encrypted via [marko/encryption](/docs/packages/encryption/) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
+A token is 32 random bytes written in hexadecimal (64 characters) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
 
 ## Customization
 
@@ -290,7 +290,6 @@ use Marko\Security\CsrfTokenManager;
 
 public function __construct(
     SessionInterface $session,
-    EncryptorInterface $encryptor,
     string $sessionKey = '_csrf_token', // module.php passes security.csrf.session_key
 );
 ```

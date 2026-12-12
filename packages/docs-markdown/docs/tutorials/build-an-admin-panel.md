@@ -27,10 +27,10 @@ composer require marko/admin marko/admin-panel marko/admin-auth marko/admin-api 
     marko/authentication marko/authorization marko/routing marko/config \
     marko/database marko/session \
     marko/admin-panel-latte marko/view-latte \
-    marko/database-pgsql marko/session-file marko/cache-file marko/encryption-openssl
+    marko/database-pgsql marko/session-file marko/cache-file
 ```
 
-The last two lines are the drivers the admin panel needs: Latte templates, a database for admin users, sessions for logins, a cache for login throttling, and encryption for CSRF tokens. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
+The last two lines are the drivers the admin panel needs: Latte templates, a database for admin users, sessions for logins, and a cache for login throttling. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
 
 The admin stack is split into focused packages:
 
@@ -41,7 +41,7 @@ The admin stack is split into focused packages:
 
 ## Step 2: Configure the Admin Panel
 
-If your project has no `.env` yet, copy it with `cp .env.example .env`. It must contain `APP_ENV=local`: `marko db:migrate` only generates migrations in a development environment. Then generate an encryption key:
+If your project has no `.env` yet, copy it with `cp .env.example .env`. It must contain `APP_ENV=local`: `marko db:migrate` only generates migrations in a development environment. Then generate an encryption key. The file cache signs its files with it:
 
 ```bash
 php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
