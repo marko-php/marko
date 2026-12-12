@@ -155,7 +155,7 @@ $outputPath = $this->imageProcessor->convert(
 
 ### Generate a Thumbnail
 
-Produces a square-bounded thumbnail fitting within `maxDimension` on its longest side. `thumbnail()` is not part of `ImageProcessorInterface`, so inject `ImagickImageProcessor` to call it:
+Generates a thumbnail where the longest side becomes `maxDimension`. The proportions are kept and nothing is padded, so a 200 x 100 image at 80 gives 80 x 40. A smaller image is scaled up. `thumbnail()` is not part of `ImageProcessorInterface`, so inject `ImagickImageProcessor` to call it:
 
 ```php
 use Marko\MediaImagick\Driver\ImagickImageProcessor;

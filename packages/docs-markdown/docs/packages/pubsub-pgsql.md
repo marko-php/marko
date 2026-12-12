@@ -38,6 +38,16 @@ PUBSUB_PREFIX=marko_
 
 `PUBSUB_PGSQL_SSLMODE` (config key `pubsub-pgsql.sslmode`) is passed to libpq as `sslmode`: one of `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. Any other value throws `PubSubException`. Use `verify-full` for any server reached over a network: it encrypts the connection and checks that the server certificate is valid for the host. Left unset, libpq uses `prefer`, which falls back to plain text when the server (or an attacker in between) does not offer TLS. `require` encrypts but does not check who is on the other end. With `verify-ca` or `verify-full`, libpq reads the CA from `~/.postgresql/root.crt`, or from the `PGSSLROOTCERT` environment variable.
 
+## Connection Failures
+
+When PostgreSQL cannot be reached, both `publish()` and `subscribe()` throw `PubSubException::connectionFailed()`. The context names the host and port, and the original error is the previous exception.
+
+Before the real connection, the driver opens and closes one short extra connection. It does this once per connection, not for each publish or subscribe. Newer versions of the Postgres client library (libpq) close their socket when a connect is refused, which breaks the event loop instead of reporting the error. This was seen with libpq 17 and 19, but not with libpq 15. As a result, the first connection briefly blocks the event loop, for up to 2 seconds per address when the server does not answer.
+
+:::note
+On macOS, use `127.0.0.1` as the host, not `localhost`. When a name has two addresses and the server listens on only one, the Postgres client library can hang there.
+:::
+
 ## Usage
 
 ### Publishing

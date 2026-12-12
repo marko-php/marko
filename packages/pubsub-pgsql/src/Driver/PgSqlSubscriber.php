@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\PubSub\PgSql\Driver;
 
+use Amp\Sql\SqlException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PubSubConfig;
@@ -17,6 +19,9 @@ readonly class PgSqlSubscriber implements SubscriberInterface
         private PubSubConfig $config,
     ) {}
 
+    /**
+     * @throws ConfigNotFoundException|PubSubException|SqlException
+     */
     public function subscribe(
         string ...$channels,
     ): Subscription {

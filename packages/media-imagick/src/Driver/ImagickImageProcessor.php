@@ -122,7 +122,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
         $imagick = $this->open($imagePath);
 
         try {
-            $imagick->thumbnailImage($maxDimension, $maxDimension, true, true);
+            $imagick->thumbnailImage($maxDimension, $maxDimension, true);
 
             return $this->write($imagick, $imagick->getImageFormat());
         } catch (ImagickException $e) {
