@@ -4,27 +4,46 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Database\Repository;
 
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Entity\DatabaseNotification;
+use Marko\Notification\Database\Exceptions\InvalidLimitException;
+use Marko\Pagination\Contracts\PaginatorInterface;
+use Marko\Pagination\Exceptions\PaginationException;
 
 interface NotificationRepositoryInterface
 {
     /**
-     * Get all notifications for a notifiable.
+     * Get one page of a notifiable's notifications, newest first.
      *
-     * @return array<DatabaseNotification>
+     * Runs a count as well as the page query, so use latest() for a badge or a dropdown. A page past the last one
+     * has no items. $perPage defaults to pagination.per_page and is clamped to pagination.max_per_page. $type is
+     * a notification class name, compared exactly with the stored type; null matches every type.
+     *
+     * @throws PaginationException|ConfigNotFoundException
      */
-    public function forNotifiable(
+    public function paginate(
         NotifiableInterface $notifiable,
-    ): array;
+        int $page = 1,
+        ?int $perPage = null,
+        ReadState $readState = ReadState::All,
+        ?string $type = null,
+    ): PaginatorInterface;
 
     /**
-     * Get all unread notifications for a notifiable.
+     * Get the newest notifications of a notifiable, at most $limit of them, without a count query.
+     *
+     * The one for a badge or a dropdown. $limit comes from the developer, so the pagination config does not
+     * clamp it. $type is a notification class name, compared exactly with the stored type; null matches every type.
      *
      * @return array<DatabaseNotification>
+     * @throws InvalidLimitException
      */
-    public function unread(
+    public function latest(
         NotifiableInterface $notifiable,
+        int $limit,
+        ReadState $readState = ReadState::All,
+        ?string $type = null,
     ): array;
 
     /**
@@ -86,9 +105,12 @@ interface NotificationRepositoryInterface
     ): void;
 
     /**
-     * Count unread notifications for a notifiable.
+     * Count unread notifications for a notifiable, of one notification type or, with a null $type, of every type.
+     *
+     * $type is a notification class name, compared exactly with the stored type.
      */
     public function unreadCount(
         NotifiableInterface $notifiable,
+        ?string $type = null,
     ): int;
 }

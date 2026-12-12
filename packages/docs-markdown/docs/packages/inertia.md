@@ -39,7 +39,7 @@ return [
 | `version` | Asset version included in every Inertia page object. Set to `null` to disable version mismatch handling. |
 | `assetEntry` | Default Vite entry used by `render()` when no `$assetEntry` argument is passed. Frontend companion packages (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`) overlay this slot via `config/inertia.php` so installing one swaps the entry without code changes. |
 | `ssr.enabled` | When true, the initial browser response attempts to render through the configured Inertia SSR server. |
-| `ssr.url` | URL used by the SSR client when SSR is enabled. |
+| `ssr.url` | Base URL of the SSR server, without a query string. Used by the SSR client when SSR is enabled. |
 
 ## Usage
 
@@ -225,16 +225,26 @@ The middleware adds `Vary: X-Inertia`, converts Inertia redirects from `302` to 
 
 ### Server-Side Rendering
 
-When `inertia.ssr.enabled` is true, the HTML shell posts the page object to `inertia.ssr.url`. A successful SSR response must return JSON with a non-empty `body` string and an optional `head` string:
+When `inertia.ssr.enabled` is true, the HTML shell posts the page object to `/render` on `inertia.ssr.url`. If the URL already ends in `/render`, it is used as it is. A successful SSR response must return JSON with a non-empty `body` string and an optional `head`. Inertia's server sends `head` as a list of strings:
 
 ```json
 {
-    "head": "<title>Dashboard</title>",
+    "head": ["<title>Dashboard</title>", "<meta name=\"description\" content=\"Your dashboard\">"],
     "body": "<div id=\"app\">...</div>"
 }
 ```
 
-If the SSR transport fails or returns an unusable response, Marko falls back to the client-rendered HTML shell. Configuration errors still throw loud Marko exceptions.
+A plain string for `head` is accepted too.
+
+When the rendered head has a `<title>`, the HTML shell leaves out its default `<title>`.
+
+A custom SSR server must serve `/render`. Otherwise, bind your own `SsrTransportInterface`, which receives the full URL with `/render` already added.
+
+If the SSR server is down or times out, Marko falls back to the client-rendered HTML shell.
+
+An answer Marko cannot use is handled by environment. This covers `NOT_FOUND`, invalid JSON, an `error` key, no `body`, and the status 500 that Inertia sends when a render fails. In development, Marko throws `SsrException`. In every other environment, Marko logs the problem and falls back to the client-rendered HTML shell. The message goes to the application's log when `marko/log` is installed, and to PHP's error log otherwise.
+
+Configuration errors still throw loud Marko exceptions.
 
 ## Errors
 
@@ -246,7 +256,9 @@ Following Marko's loud-errors principle, missing or invalid Inertia configuratio
 - `inertia.ssr.enabled` is missing or invalid.
 - `inertia.ssr.url` is missing, invalid, or empty when SSR rendering is attempted.
 
-SSR transport failures return `null` from the transport layer so the page can fall back to client rendering.
+`Marko\Inertia\Exceptions\SsrException` is thrown in development when the SSR server answers with something Marko cannot use. In every other environment the problem is logged and the page falls back to client rendering.
+
+The transport returns `null` only when there was no HTTP answer (server down, timeout, or no curl). Any other answer reaches `SsrClient`.
 
 ## API Reference
 

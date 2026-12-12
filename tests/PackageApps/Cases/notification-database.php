@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Core\Application;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
+use Marko\Notification\Database\Repository\ReadState;
 use Marko\Tests\PackageApps\PackageCase;
 use PackageApps\NotificationDatabase\OrderShippedNotification;
 use PackageApps\NotificationDatabase\Shopper;
@@ -105,25 +106,32 @@ return new PackageCase(
 
         $sender->send($shopper, new OrderShippedNotification('TRACK-9'));
 
-        $unread = $repository->unread($shopper);
+        $unread = $repository->paginate($shopper, readState: ReadState::Unread);
+        $notification = $unread->items()[0];
 
-        expect($unread)->toHaveCount(1)
-            ->and($unread[0]->type)->toBe(OrderShippedNotification::class)
-            ->and($unread[0]->notifiableId)->toBe('5')
-            ->and(json_decode($unread[0]->data, true))->toBe(
+        expect($unread->items())->toHaveCount(1)
+            ->and($unread->total())->toBe(1)
+            ->and($unread->perPage())->toBe(15)
+            ->and($notification->type)->toBe(OrderShippedNotification::class)
+            ->and($notification->notifiableId)->toBe('5')
+            ->and(json_decode($notification->data, true))->toBe(
                 ['title' => 'Order Shipped', 'tracking_number' => 'TRACK-9'],
             )
-            ->and($unread[0]->readAt)->toBeNull()
+            ->and($notification->readAt)->toBeNull()
             ->and($repository->unreadCount($shopper))->toBe(1)
-            ->and($repository->unread($otherShopper))->toBeEmpty();
+            ->and($repository->unreadCount($shopper, OrderShippedNotification::class))->toBe(1)
+            ->and($repository->unreadCount($shopper, 'App\\Notification\\Missing'))->toBe(0)
+            ->and($repository->paginate($shopper, type: 'App\\Notification\\Missing')->items())->toBeEmpty()
+            ->and($repository->latest($shopper, 5, type: OrderShippedNotification::class))->toHaveCount(1)
+            ->and($repository->paginate($otherShopper)->items())->toBeEmpty();
 
-        $marked = $repository->markAsReadFor($shopper, $unread[0]->id);
-        $all = $repository->forNotifiable($shopper);
+        $marked = $repository->markAsReadFor($shopper, $notification->id);
+        $latest = $repository->latest($shopper, 5);
 
         expect($marked)->toBeTrue()
-            ->and($repository->unread($shopper))->toBeEmpty()
+            ->and($repository->paginate($shopper, readState: ReadState::Unread)->items())->toBeEmpty()
             ->and($repository->unreadCount($shopper))->toBe(0)
-            ->and($all)->toHaveCount(1)
-            ->and($all[0]->readAt)->not->toBeNull();
+            ->and($latest)->toHaveCount(1)
+            ->and($latest[0]->readAt)->not->toBeNull();
     },
 );

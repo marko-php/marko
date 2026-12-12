@@ -182,6 +182,8 @@ readonly class CdnS3Filesystem extends S3Filesystem
 }
 ```
 
+The replacement applies to every disk that uses the `s3` driver. A replacement with its own constructor must keep the parameters the factory passes, `$client` and `$config`, or building the disk throws an `ArgumentException`. Other parameters are autowired.
+
 ## API Reference
 
 Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/docs/packages/filesystem/) for the full contract.

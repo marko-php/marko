@@ -149,12 +149,14 @@ public function stream(): StreamingResponse
 
 ## Customization
 
-Override the PostgreSQL connection by extending `PgSqlPubSubConnection`, for example to set an application name:
+Override the PostgreSQL connection by extending `PgSqlPubSubConnection` with a Preference, for example to set an application name:
 
 ```php
-use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Amp\Postgres\PostgresConfig;
+use Marko\Core\Attributes\Preference;
+use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 
+#[Preference(replaces: PgSqlPubSubConnection::class)]
 class NamedPgSqlPubSubConnection extends PgSqlPubSubConnection
 {
     protected function createConfig(): PostgresConfig
@@ -164,30 +166,9 @@ class NamedPgSqlPubSubConnection extends PgSqlPubSubConnection
 }
 ```
 
-Bind it in your app module with the same config keys the package binding reads. Binding the class name alone would skip the config and connect with the constructor defaults:
+The replacement gets the same `pubsub-pgsql` config as `PgSqlPubSubConnection`.
 
-```php title="app/mymodule/module.php"
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
-use Marko\PubSub\PgSql\PgSqlPubSubConnection;
-
-return [
-    'bindings' => [
-        PgSqlPubSubConnection::class => static function (ContainerInterface $container): PgSqlPubSubConnection {
-            $config = $container->get(ConfigRepositoryInterface::class);
-
-            return new NamedPgSqlPubSubConnection(
-                host: $config->getString(key: 'pubsub-pgsql.host'),
-                port: $config->getInt(key: 'pubsub-pgsql.port'),
-                user: $config->get(key: 'pubsub-pgsql.user'),
-                password: $config->get(key: 'pubsub-pgsql.password'),
-                database: $config->get(key: 'pubsub-pgsql.database'),
-                sslMode: $config->get(key: 'pubsub-pgsql.sslmode'),
-            );
-        },
-    ],
-];
-```
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `user`, `password`, `database`, `sslMode`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
 
 ## API Reference
 

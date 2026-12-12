@@ -188,12 +188,14 @@ public function stream(int $userId): StreamingResponse
 
 ## Customization
 
-To change how the connection is built (for example, to connect over a Unix socket), extend `RedisPubSubConnection` and override `redisConfig()`, which both the client and the connector use:
+To change how the connection is built (for example, to connect over a Unix socket), extend `RedisPubSubConnection` with a Preference and override `redisConfig()`, which both the client and the connector use:
 
 ```php
 use Amp\Redis\RedisConfig;
+use Marko\Core\Attributes\Preference;
 use Marko\PubSub\Redis\RedisPubSubConnection;
 
+#[Preference(replaces: RedisPubSubConnection::class)]
 class SocketRedisPubSubConnection extends RedisPubSubConnection
 {
     protected function redisConfig(): RedisConfig
@@ -205,29 +207,9 @@ class SocketRedisPubSubConnection extends RedisPubSubConnection
 }
 ```
 
-Bind it in your app module with the same config keys the package binding reads:
+The replacement gets the same `pubsub-redis` config as `RedisPubSubConnection`, and the prefix from `pubsub.prefix`.
 
-```php title="app/mymodule/module.php"
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
-use Marko\PubSub\Redis\RedisPubSubConnection;
-
-return [
-    'bindings' => [
-        RedisPubSubConnection::class => static function (ContainerInterface $container): RedisPubSubConnection {
-            $config = $container->get(ConfigRepositoryInterface::class);
-
-            return new SocketRedisPubSubConnection(
-                host: $config->getString(key: 'pubsub-redis.host'),
-                port: $config->getInt(key: 'pubsub-redis.port'),
-                password: $config->get(key: 'pubsub-redis.password'),
-                database: $config->getInt(key: 'pubsub-redis.database'),
-                prefix: $config->getString(key: 'pubsub.prefix'),
-            );
-        },
-    ],
-];
-```
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `password`, `database`, `prefix`, `scheme`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
 
 ## API Reference
 

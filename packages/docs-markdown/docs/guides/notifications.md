@@ -162,10 +162,11 @@ When the `database` channel is used, notifications are persisted to a `notificat
 
 ### Querying Notifications
 
-Inject `NotificationRepositoryInterface` to fetch notifications for a user:
+Inject `NotificationRepositoryInterface` to fetch notifications for a user. `paginate()` returns one page of an inbox with its total, and `latest()` returns the newest few for a dropdown. See [marko/notification-database](/docs/packages/notification-database/) for read state and type filters.
 
 ```php
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
+use Marko\Routing\Http\Request;
 
 class NotificationController
 {
@@ -174,9 +175,18 @@ class NotificationController
     ) {}
 
     public function index(
+        Request $request,
         User $user,
     ): array {
-        return $this->notificationRepository->forNotifiable($user);
+        $page = max(1, (int) $request->query('page', 1));
+
+        return $this->notificationRepository->paginate($user, $page)->toArray();
+    }
+
+    public function dropdown(
+        User $user,
+    ): array {
+        return $this->notificationRepository->latest($user, 5);
     }
 
     public function unreadCount(
@@ -193,8 +203,9 @@ Each `DatabaseNotification` stores its payload as JSON. Decode it to access the 
 
 ```php
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
+use Marko\Notification\Database\Repository\ReadState;
 
-$unread = $this->notificationRepository->unread($user);
+$unread = $this->notificationRepository->latest($user, 10, ReadState::Unread);
 
 foreach ($unread as $notification) {
     $data = json_decode($notification->data, true);
