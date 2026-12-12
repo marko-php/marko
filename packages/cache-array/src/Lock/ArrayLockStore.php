@@ -6,7 +6,10 @@ namespace Marko\Cache\Memory\Lock;
 
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Lock\LockScope;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * In-memory lock store: excludes callers in the same PHP process only. Meant
@@ -23,16 +26,21 @@ class ArrayLockStore implements LockStoreInterface
         private readonly ClockInterface $clock,
     ) {}
 
+    /**
+     * @throws InvalidDurationException
+     */
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool {
         if ($this->currentOwner($name) !== null) {
             return false;
         }
 
-        $this->locks[$name] = ['owner' => $owner, 'expires_at' => $this->now() + $seconds];
+        $expiresAt = $this->now() + Durations::toFloatSeconds($expiresAfter);
+
+        $this->locks[$name] = ['owner' => $owner, 'expires_at' => $expiresAt];
 
         return true;
     }

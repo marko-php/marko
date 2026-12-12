@@ -25,6 +25,7 @@ declare(strict_types=1);
 namespace App\Blog\Service;
 
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 readonly class PostService
 {
@@ -38,7 +39,7 @@ readonly class PostService
 
         if ($posts === null) {
             $posts = $this->fetchPopularPostsFromDb();
-            $this->cache->set('posts.popular', $posts, ttl: 3600);
+            $this->cache->set('posts.popular', $posts, ttl: Duration::fromHours(1));
         }
 
         return $posts;
@@ -55,9 +56,10 @@ readonly class PostService
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
-// Store a value (TTL in seconds)
-$this->cache->set('key', $value, ttl: 3600);
+// Store a value (the TTL is a Duration; null uses the configured default, a zero Duration never expires)
+$this->cache->set('key', $value, ttl: Duration::fromHours(1));
 
 // Retrieve a value (with optional default)
 $value = $this->cache->get('key', default: 'fallback');
@@ -69,7 +71,7 @@ $this->cache->has('key'); // bool
 $this->cache->delete('key');
 
 // Store multiple values
-$this->cache->setMultiple(['key1' => $val1, 'key2' => $val2], ttl: 3600);
+$this->cache->setMultiple(['key1' => $val1, 'key2' => $val2], ttl: Duration::fromHours(1));
 
 // Retrieve multiple values
 $values = $this->cache->getMultiple(['key1', 'key2']);

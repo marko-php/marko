@@ -8,6 +8,7 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
 use Override;
 use RuntimeException;
+use Time\Duration;
 
 /**
  * Shared-store CacheInterface double that records increment()/delete() calls.
@@ -21,7 +22,7 @@ class RecordingCache implements CacheInterface
     public array $values = [];
 
     /**
-     * @var list<array{key: string, ttl: int}>
+     * @var list<array{key: string, ttl: Duration}>
      */
     public array $increments = [];
 
@@ -33,7 +34,7 @@ class RecordingCache implements CacheInterface
     #[Override]
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int {
         $this->increments[] = ['key' => $key, 'ttl' => $ttl];
         $this->values[$key] = ($this->values[$key] ?? 0) + 1;
@@ -63,7 +64,7 @@ class RecordingCache implements CacheInterface
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): never {
         throw new RuntimeException('set() is not supported by RecordingCache');
     }
@@ -101,7 +102,7 @@ class RecordingCache implements CacheInterface
     #[Override]
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         throw new RuntimeException('setMultiple() is not supported by RecordingCache');
     }
@@ -121,7 +122,7 @@ class RecordingCache implements CacheInterface
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): never {
         throw new RuntimeException('add() is not supported by RecordingCache');
     }
@@ -129,7 +130,7 @@ class RecordingCache implements CacheInterface
     #[Override]
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): never {
         throw new RuntimeException('remember() is not supported by RecordingCache');

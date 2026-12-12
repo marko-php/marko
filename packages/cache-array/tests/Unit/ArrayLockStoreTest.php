@@ -15,6 +15,7 @@ use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Testing\Fake\FakeClock;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 LockStoreContract::register('ArrayLockStore', fn (): LockStoreHarness => new class () implements LockStoreHarness
 {
@@ -60,7 +61,7 @@ LockStoreContract::register('ArrayLockStore', fn (): LockStoreHarness => new cla
 it('holds the lock until the last moment of its expiry', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $store = new ArrayLockStore($clock);
-    $store->acquire('video:42', 'owner-a', 10);
+    $store->acquire('video:42', 'owner-a', Duration::fromSeconds(10));
 
     $clock->travel('+9 seconds +999 milliseconds');
     $heldAtEnd = $store->currentOwner('video:42');
@@ -88,8 +89,23 @@ it('binds one shared ArrayLockStore so every LockFactory sees the same locks', f
         }
     }
 
-    $container->get(LockFactoryInterface::class)->create('video:42', 60)->acquire();
+    $container->get(LockFactoryInterface::class)->create('video:42', Duration::fromSeconds(60))->acquire();
 
     expect($container->get(LockStoreInterface::class))->toBeInstanceOf(ArrayLockStore::class)
-        ->and($container->get(LockFactoryInterface::class)->create('video:42', 60)->acquire())->toBeFalse();
+        ->and(
+            $container->get(LockFactoryInterface::class)->create('video:42', Duration::fromSeconds(60))->acquire(),
+        )->toBeFalse();
+});
+
+it('frees a lock once its expiry Duration has passed', function (): void {
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $store = new ArrayLockStore($clock);
+    $store->acquire('video:42', 'owner-a', Duration::fromMilliseconds(1500));
+
+    $clock->travel('+1 second +499 milliseconds');
+    $heldAtEnd = $store->currentOwner('video:42');
+    $clock->travel('+1 millisecond');
+
+    expect($heldAtEnd)->toBe('owner-a')
+        ->and($store->currentOwner('video:42'))->toBeNull();
 });

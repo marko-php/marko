@@ -17,6 +17,7 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 [, $autoload, $cachePath, $signingKey, $key, $startAt, $times] = $argv;
 
@@ -43,7 +44,7 @@ while (microtime(true) < (float) $startAt) {
 }
 
 for ($i = 0; $i < (int) $times; $i++) {
-    $driver->increment($key, 3600);
+    $driver->increment($key, Duration::fromSeconds(3600));
 }
 
 echo 'done';

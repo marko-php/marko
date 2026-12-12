@@ -6,6 +6,8 @@ namespace Marko\Cache;
 
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * The cache operations every driver shares, written once on top of the
@@ -22,12 +24,12 @@ class CacheOperations
      * A cached `null` is a hit (getItem()->isHit()), so it is returned without
      * calling $callback. Not a lock: concurrent misses each run $callback.
      *
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function remember(
         CacheInterface $cache,
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed {
         $item = $cache->getItem($key);
@@ -64,7 +66,7 @@ class CacheOperations
     }
 
     /**
-     * Store a value with no expiry (a TTL of 0).
+     * Store a value with no expiry (a zero Duration TTL).
      *
      * @throws InvalidKeyException
      */
@@ -73,6 +75,6 @@ class CacheOperations
         string $key,
         mixed $value,
     ): bool {
-        return $cache->set($key, $value, 0);
+        return $cache->set($key, $value, Duration::fromSeconds(0));
     }
 }

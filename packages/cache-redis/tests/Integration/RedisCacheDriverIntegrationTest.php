@@ -15,6 +15,7 @@ use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Redis\RedisConnectionFactory;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Predis\Client;
+use Time\Duration;
 
 /*
  * Runs RedisCacheDriver against a real Redis server. Point it at one with
@@ -140,8 +141,8 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
     });
 
     it('reads an incremented counter back as an int from redis', function (): void {
-        $this->driver->increment('counter', 60);
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
         $item = $this->driver->getItem('counter');
 
@@ -155,7 +156,7 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
         $client = $this->connection->client();
         $prefixedKey = $this->prefix . 'counter';
 
-        expect($this->driver->increment('counter', 60))->toBe(1)
+        expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(1)
             ->and($client->ttl($prefixedKey))->toBeGreaterThan(0)
             ->toBeLessThanOrEqual(60);
     })->skip(fn (): bool => redisDriverIntegrationUnavailable(), redisDriverIntegrationSkipReason());
@@ -164,9 +165,9 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
         $client = $this->connection->client();
         $prefixedKey = $this->prefix . 'counter';
 
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
         $client->expire($prefixedKey, 500);
-        $this->driver->increment('counter', 60);
+        $this->driver->increment('counter', Duration::fromSeconds(60));
 
         expect($client->ttl($prefixedKey))->toBeGreaterThan(60);
     })->skip(fn (): bool => redisDriverIntegrationUnavailable(), redisDriverIntegrationSkipReason());
@@ -176,7 +177,7 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
         $prefixedKey = $this->prefix . 'counter';
         $client->set($prefixedKey, '7');
 
-        expect($this->driver->increment('counter', 60))->toBe(8)
+        expect($this->driver->increment('counter', Duration::fromSeconds(60)))->toBe(8)
             ->and($client->ttl($prefixedKey))->toBeGreaterThan(0);
     })->skip(fn (): bool => redisDriverIntegrationUnavailable(), redisDriverIntegrationSkipReason());
 
@@ -230,17 +231,17 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
     it('lets exactly one of two redis clients add the same key', function (): void {
         $other = createIntegrationRedisDriver(createIntegrationRedisConnectionFactory(), $this->prefix);
 
-        expect($this->driver->add('once', 'first', 60))->toBeTrue()
-            ->and($other->add('once', 'second', 60))->toBeFalse()
+        expect($this->driver->add('once', 'first', Duration::fromSeconds(60)))->toBeTrue()
+            ->and($other->add('once', 'second', Duration::fromSeconds(60)))->toBeFalse()
             ->and($other->get('once'))->toBe('first');
     })->skip(fn (): bool => redisDriverIntegrationUnavailable(), redisDriverIntegrationSkipReason());
 
     it('returns true from add once the existing key has expired in redis', function (): void {
-        $this->driver->set('key', 'original', 60);
+        $this->driver->set('key', 'original', Duration::fromSeconds(60));
         $this->connection->client()->pexpire($this->prefix . 'key', 1);
         usleep(20_000);
 
-        expect($this->driver->add('key', 'new', 60))->toBeTrue()
+        expect($this->driver->add('key', 'new', Duration::fromSeconds(60)))->toBeTrue()
             ->and($this->driver->get('key'))->toBe('new');
     })->skip(fn (): bool => redisDriverIntegrationUnavailable(), redisDriverIntegrationSkipReason());
 
@@ -248,7 +249,7 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
         $client = $this->connection->client();
 
         $this->driver->add('default-ttl', 'value');
-        $this->driver->add('no-expiry', 'value', 0);
+        $this->driver->add('no-expiry', 'value', Duration::fromSeconds(0));
 
         expect($client->ttl($this->prefix . 'default-ttl'))->toBeGreaterThan(3500)
             ->toBeLessThanOrEqual(3600)

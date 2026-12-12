@@ -8,10 +8,13 @@ use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Core\Support\StreamContext;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
 use StreamException;
+use Time\Duration;
 
 /**
  * Signed entry files in the cache directory: the storage FileCacheDriver and
@@ -285,17 +288,20 @@ readonly class FileEntryStorage
     }
 
     /**
+     * @throws InvalidDurationException
+     *
      * @return array{value: mixed, expires_at: ?int, created_at: int}
      */
     public function newEntry(
         mixed $value,
-        int $ttl,
+        Duration $ttl,
     ): array {
         $now = $this->clock->now()->getTimestamp();
+        $seconds = Durations::toSeconds($ttl);
 
         return [
             'value' => $value,
-            'expires_at' => $ttl > 0 ? $now + $ttl : null,
+            'expires_at' => $seconds > 0 ? $now + $seconds : null,
             'created_at' => $now,
         ];
     }

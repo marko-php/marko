@@ -35,6 +35,7 @@ use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
+use Time\Duration;
 
 /**
  * The pieces an app wires for unique jobs, the way module discovery wires them: the push
@@ -120,7 +121,7 @@ class UniqueJobStack
         UniqueJobInterface $job,
     ): bool {
         $lockFactory = $this->container->get(LockFactoryInterface::class);
-        $lock = $lockFactory->create(new UniqueJobLocks($this->container)->lockName($job), 1);
+        $lock = $lockFactory->create(new UniqueJobLocks($this->container)->lockName($job), Duration::fromSeconds(1));
 
         if (!$lock->acquire()) {
             return false;

@@ -10,7 +10,10 @@ use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * In-memory array cache driver.
@@ -60,21 +63,20 @@ class ArrayCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->validateKey($key);
 
-        $ttl ??= $this->config->defaultTtl();
         $now = $this->clock->now()->getTimestamp();
 
         $this->storage[$key] = [
             'value' => $value,
-            'expires_at' => $ttl > 0 ? $now + $ttl : null,
+            'expires_at' => $this->expiresAt($ttl, $now),
             'created_at' => $now,
         ];
 
@@ -165,11 +167,11 @@ class ArrayCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         foreach ($values as $key => $value) {
             $this->set($key, $value, $ttl);
@@ -192,22 +194,24 @@ class ArrayCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int {
         $this->validateKey($key);
+
+        $now = $this->clock->now()->getTimestamp();
+        $expiresAt = $this->expiresAt($ttl, $now);
 
         if (
             !isset($this->storage[$key])
             || $this->isExpired($this->storage[$key])
         ) {
-            $now = $this->clock->now()->getTimestamp();
             $this->storage[$key] = [
                 'value' => 1,
-                'expires_at' => $ttl > 0 ? $now + $ttl : null,
+                'expires_at' => $expiresAt,
                 'created_at' => $now,
             ];
 
@@ -223,13 +227,16 @@ class ArrayCacheDriver implements CacheInterface
      * Set-if-absent. The store lives in this process and nothing can suspend
      * between the check and the write, so no other caller can interleave.
      *
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
+        // Reject a negative ttl even when the key exists and the ttl goes unused.
+        $this->expiresAt($ttl, $this->clock->now()->getTimestamp());
+
         if ($this->has($key)) {
             return false;
         }
@@ -238,11 +245,11 @@ class ArrayCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed {
         return $this->operations->remember($this, $key, $ttl, $callback);
@@ -266,6 +273,19 @@ class ArrayCacheDriver implements CacheInterface
         mixed $value,
     ): bool {
         return $this->operations->forever($this, $key, $value);
+    }
+
+    /**
+     * @throws InvalidDurationException
+     */
+    private function expiresAt(
+        ?Duration $ttl,
+        int $now,
+    ): ?int {
+        $ttl ??= $this->config->defaultTtl();
+        $seconds = Durations::toSeconds($ttl);
+
+        return $seconds > 0 ? $now + $seconds : null;
     }
 
     /**

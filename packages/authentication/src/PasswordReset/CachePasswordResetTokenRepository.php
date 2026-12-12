@@ -12,6 +12,8 @@ use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * Keeps password reset token hashes in the cache, one entry per user.
@@ -38,7 +40,7 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
     ) {}
 
     /**
-     * @throws InvalidKeyException|AuthException|ConfigNotFoundException
+     * @throws InvalidKeyException|AuthException|ConfigNotFoundException|InvalidDurationException
      */
     public function store(
         int|string $userId,
@@ -48,7 +50,7 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
         $this->cache->set(
             $this->key($userId),
             ['token_hash' => $tokenHash, 'created_at' => $createdAt->getTimestamp()],
-            $this->authConfig->passwordResetExpireSeconds(),
+            Duration::fromSeconds($this->authConfig->passwordResetExpireSeconds()),
         );
     }
 
@@ -80,7 +82,7 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
     }
 
     /**
-     * @throws InvalidKeyException|AuthException|CacheException|ConfigNotFoundException
+     * @throws InvalidKeyException|AuthException|CacheException|ConfigNotFoundException|InvalidDurationException
      */
     public function consume(
         int|string $userId,
@@ -99,7 +101,7 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
             !$this->cache->add(
                 self::CONSUMED_KEY_PREFIX . $tokenHash,
                 true,
-                $this->authConfig->passwordResetExpireSeconds(),
+                Duration::fromSeconds($this->authConfig->passwordResetExpireSeconds()),
             )
         ) {
             return null;

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Cache\Contracts;
 
 use Marko\Cache\Lock\LockScope;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Time\Duration;
 
 /**
  * The backend part of an atomic lock: the only piece a driver implements.
@@ -17,13 +19,15 @@ interface LockStoreInterface
 {
     /**
      * Claim the lock for $owner when nobody holds it (or the holder's lock has
-     * expired), expiring after $seconds. Atomic: of any number of concurrent
+     * expired), expiring after $expiresAfter. Atomic: of any number of concurrent
      * callers exactly one gets true.
+     *
+     * @throws InvalidDurationException when $expiresAfter is negative
      */
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool;
 
     /**

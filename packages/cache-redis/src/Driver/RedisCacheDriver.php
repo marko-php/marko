@@ -13,10 +13,13 @@ use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnectionFactoryInterface;
 use Marko\Redis\RedisConnectionInterface;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 readonly class RedisCacheDriver implements CacheInterface
 {
@@ -84,16 +87,16 @@ readonly class RedisCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|TamperedCacheValueException
+     * @throws InvalidKeyException|TamperedCacheValueException|InvalidDurationException
      */
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->validateKey($key);
 
-        $ttl ??= $this->config->defaultTtl();
+        $ttl = $this->ttlSeconds($ttl);
         $prefixedKey = $this->prefixKey($key);
         $envelope = $this->cacheValueSigner->wrap(serialize($value), $prefixedKey);
 
@@ -155,7 +158,7 @@ readonly class RedisCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|TamperedCacheValueException
+     * @throws InvalidKeyException|TamperedCacheValueException|InvalidDurationException
      */
     public function getItem(
         string $key,
@@ -172,9 +175,8 @@ readonly class RedisCacheDriver implements CacheInterface
 
         // Redis enforces the expiry itself; the clock only anchors the reported time.
         $ttl = $client->ttl($prefixedKey);
-        $now = $this->clock->now();
         $expiresAt = $ttl > 0
-            ? $now->setTimestamp($now->getTimestamp() + $ttl)
+            ? Durations::after($this->clock->now(), Duration::fromSeconds($ttl))
             : null;
 
         return CacheItem::hit($key, $this->decode($data, $prefixedKey), $expiresAt);
@@ -210,17 +212,17 @@ readonly class RedisCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|TamperedCacheValueException
+     * @throws InvalidKeyException|TamperedCacheValueException|InvalidDurationException
      */
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         foreach ($values as $key => $value) {
             $this->validateKey($key);
         }
 
-        $ttl ??= $this->config->defaultTtl();
+        $ttl = $this->ttlSeconds($ttl);
         $client = $this->connection->client();
 
         $client->pipeline(function ($pipe) use ($values, $ttl): void {
@@ -257,11 +259,11 @@ readonly class RedisCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|InvalidDurationException
      */
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int {
         $this->validateKey($key);
 
@@ -269,7 +271,7 @@ readonly class RedisCacheDriver implements CacheInterface
             self::INCREMENT_SCRIPT,
             1,
             $this->prefixKey($key),
-            $ttl,
+            Durations::toSeconds($ttl),
         );
     }
 
@@ -277,16 +279,16 @@ readonly class RedisCacheDriver implements CacheInterface
      * Set-if-absent in one atomic SET ... NX, storing the same signed envelope
      * set() writes. A TTL of 0 stores the key with no expiry.
      *
-     * @throws InvalidKeyException|TamperedCacheValueException
+     * @throws InvalidKeyException|TamperedCacheValueException|InvalidDurationException
      */
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->validateKey($key);
 
-        $ttl ??= $this->config->defaultTtl();
+        $ttl = $this->ttlSeconds($ttl);
         $prefixedKey = $this->prefixKey($key);
         $envelope = $this->cacheValueSigner->wrap(serialize($value), $prefixedKey);
         $client = $this->connection->client();
@@ -300,11 +302,11 @@ readonly class RedisCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|TamperedCacheValueException
+     * @throws InvalidKeyException|TamperedCacheValueException|InvalidDurationException
      */
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed {
         return $this->operations->remember($this, $key, $ttl, $callback);
@@ -368,6 +370,19 @@ readonly class RedisCacheDriver implements CacheInterface
         if (!InvalidKeyException::isValidKey($key)) {
             throw InvalidKeyException::forKey($key);
         }
+    }
+
+    /**
+     * The TTL as whole seconds for SETEX and EX: a null TTL becomes the default
+     * and a sub-second remainder rounds up, so a positive TTL is never sent as
+     * 0 (which would store the key with no expiry). 0 means no expiry.
+     *
+     * @throws InvalidDurationException
+     */
+    private function ttlSeconds(
+        ?Duration $ttl,
+    ): int {
+        return Durations::toSeconds($ttl ?? $this->config->defaultTtl());
     }
 
     private function prefixKey(

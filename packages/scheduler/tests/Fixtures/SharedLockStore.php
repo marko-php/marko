@@ -6,7 +6,9 @@ namespace Marko\Scheduler\Tests\Fixtures;
 
 use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\Lock\LockScope;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 /**
  * An in-memory lock store that reports any scope, so tests can stand in for a store
@@ -26,13 +28,13 @@ class SharedLockStore implements LockStoreInterface
     public function acquire(
         string $name,
         string $owner,
-        int $seconds,
+        Duration $expiresAfter,
     ): bool {
         if ($this->currentOwner($name) !== null) {
             return false;
         }
 
-        $this->locks[$name] = ['owner' => $owner, 'expires_at' => $this->now() + $seconds];
+        $this->locks[$name] = ['owner' => $owner, 'expires_at' => $this->now() + Durations::toSeconds($expiresAfter)];
 
         return true;
     }

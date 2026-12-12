@@ -94,6 +94,7 @@ Once configured, inject `CacheInterface` as usual --- the Redis driver is used a
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class SessionStore
 {
@@ -111,7 +112,7 @@ class SessionStore
         string $token,
         array $data,
     ): void {
-        $this->cache->set("session.$token", $data, ttl: 1800);
+        $this->cache->set("session.$token", $data, ttl: Duration::fromMinutes(30));
     }
 }
 ```
@@ -131,7 +132,7 @@ All keys are automatically prefixed (default: `marko:cache:`) to prevent collisi
 
 The package also binds `LockStoreInterface` to `Marko\Cache\Redis\Lock\RedisLockStore`, so [atomic locks](/docs/packages/cache/#atomic-locks) work through `LockFactoryInterface` with no extra setup. Its scope is `LockScope::Distributed`. **It is the only bundled lock store that excludes processes across hosts**: every worker that shares the Redis server sees the same lock.
 
-- `acquire()` sends one `SET key owner NX PX ms`, so of any number of clients exactly one gets the lock, and Redis expires it on time.
+- `acquire()` sends one `SET key owner NX PX ms`, so of any number of clients exactly one gets the lock, and Redis expires it on time. The expiry keeps its milliseconds.
 - `release()` runs a Lua compare-and-delete (`EVAL`): the key is deleted only when it still holds this owner's token, so a holder whose lock expired can't free the next owner's lock.
 - Lock keys are the cache `prefix` plus `lock:` (for example `marko:cache:lock:video-pipeline:42`), on the connection named by `cache-redis.connection`. They never collide with cache entries. `clear()` removes them along with the cache, because they share the prefix.
 
@@ -144,17 +145,17 @@ Implements all methods from `CacheInterface`. See [`marko/cache`](/docs/packages
 | Method | Description |
 |---|---|
 | `get(string $key, mixed $default = null): mixed` | Retrieve a value, returning `$default` on miss or expiration |
-| `set(string $key, mixed $value, ?int $ttl = null): bool` | Store a value with optional TTL (falls back to `default_ttl`) |
+| `set(string $key, mixed $value, ?Duration $ttl = null): bool` | Store a value with optional TTL (falls back to `default_ttl`) |
 | `has(string $key): bool` | Check if a non-expired entry exists |
 | `delete(string $key): bool` | Remove a single entry |
 | `clear(): bool` | Remove all prefixed entries from Redis |
 | `getItem(string $key): CacheItemInterface` | Get a `CacheItem` with hit/miss status and expiration metadata |
 | `getMultiple(array $keys, mixed $default = null): iterable` | Retrieve multiple values at once |
-| `setMultiple(array $values, ?int $ttl = null): bool` | Store multiple key-value pairs at once |
+| `setMultiple(array $values, ?Duration $ttl = null): bool` | Store multiple key-value pairs at once |
 | `deleteMultiple(array $keys): bool` | Remove multiple entries at once |
-| `increment(string $key, int $ttl): int` | Atomically increment an integer counter and apply its TTL in one step; an existing TTL is never reset |
-| `add(string $key, mixed $value, ?int $ttl = null): bool` | Atomically store a value only if the key is absent (`SET ... NX`); `false` when it exists |
-| `remember(string $key, ?int $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
+| `increment(string $key, Duration $ttl): int` | Atomically increment an integer counter and apply its TTL in one step; an existing TTL is never reset |
+| `add(string $key, mixed $value, ?Duration $ttl = null): bool` | Atomically store a value only if the key is absent (`SET ... NX`); `false` when it exists |
+| `remember(string $key, ?Duration $ttl, callable $callback): mixed` | Return the cached value, or compute and store it on a miss (delegates to [`CacheOperations`](/docs/packages/cache/#cacheoperations)) |
 | `pull(string $key, mixed $default = null): mixed` | Get a value and delete it (delegates to `CacheOperations`) |
 | `forever(string $key, mixed $value): bool` | Store a value with no expiry (delegates to `CacheOperations`) |
 
@@ -171,8 +172,8 @@ Implements all methods from `CacheInterface`. See [`marko/cache`](/docs/packages
 
 - Values are serialized with PHP's `serialize()`, wrapped in an HMAC-SHA256 envelope, and stored as Redis strings. Reads verify the HMAC before deserializing; tampered or corrupted entries throw `TamperedCacheValueException`.
 - The HMAC covers the prefixed Redis key as well as the value, so someone with write access to Redis can't move a validly signed value from one key to another: the moved value throws `TamperedCacheValueException`. Values signed by a release before key binding and [HKDF subkeys](/docs/packages/cache/#cachevaluesigner) throw too, so run `marko cache:clear` when you deploy that upgrade.
-- A `null` TTL falls back to `default_ttl` from config. A TTL greater than `0` uses Redis `SETEX` for native expiration. A TTL of `0` or less means the entry never expires.
-- `add()` sends one `SET key envelope NX EX ttl` (no `EX` for a TTL of `0`), writing the same signed envelope as `set()` under the prefixed key. Redis does the check and the write atomically, so of any number of clients exactly one gets `true`.
+- A `null` TTL falls back to `default_ttl` from config (an integer number of seconds). A positive `Duration` uses Redis `SETEX` for native expiration. A zero `Duration` means the entry never expires. A negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`. Cache entries store whole seconds, so a fraction rounds up: `1.2` seconds lives 2 seconds. Entries written before the upgrade still load.
+- `add()` sends one `SET key envelope NX EX ttl` (no `EX` for a zero `Duration`), writing the same signed envelope as `set()` under the prefixed key. Redis does the check and the write atomically, so of any number of clients exactly one gets `true`.
 - `increment()` runs `INCR` and `EXPIRE` together in one Lua script (`EVAL`), so a crash can never leave a counter without an expiry. The TTL is set when the key is created (count reaches `1`), and is restored if the key somehow has none. Subsequent increments do not reset it, so the window stays fixed.
 - Counters are plain integers, not signed envelopes, because Redis writes them itself. `get()`, `getItem()` and `getMultiple()` return them as `int`, which is what [`marko/ratelimiter`](/docs/packages/ratelimiter/) relies on. Only values that are entirely an optional `-` followed by digits are read this way. They are never passed to `unserialize()`, and every other value must still carry a valid HMAC.
 - `clear()` removes only keys matching the configured prefix --- other Redis data is not affected. It walks the keyspace with `SCAN` in batches rather than `KEYS`, so clearing a large database does not block Redis. Glob characters in the prefix are escaped, so the prefix always matches literally.

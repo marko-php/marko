@@ -7,6 +7,7 @@ use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Memory\Driver\ArrayCacheDriver;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\RateLimiter;
@@ -14,6 +15,7 @@ use Marko\RateLimiter\RateLimitResult;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 function createRateLimitCacheConfig(
     int $defaultTtl = 3600,
@@ -228,7 +230,7 @@ describe('RateLimiter', function (): void {
 
             public function increment(
                 string $key,
-                int $ttl,
+                Duration $ttl,
             ): int {
                 $this->incrementCalled = true;
                 $this->incrementKey = $key;
@@ -293,4 +295,12 @@ describe('RateLimiter', function (): void {
         expect($this->limiter->attempt('clock-key', 1, 60)->allowed())->toBeTrue()
             ->and($this->limiter->tooManyAttempts('clock-key', 2))->toBeFalse();
     });
+});
+
+it('throws InvalidDurationException naming the source for a negative decay in attempt', function (): void {
+    $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+    $limiter = new RateLimiter(createRateLimitTestCache($clock), $clock);
+
+    expect(fn (): RateLimitResult => $limiter->attempt('login', 5, -1))
+        ->toThrow(InvalidDurationException::class, 'RateLimiter::attempt() $decaySeconds');
 });

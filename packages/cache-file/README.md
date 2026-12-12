@@ -12,6 +12,7 @@ composer require marko/cache-file
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class SettingsService
 {
@@ -26,7 +27,7 @@ class SettingsService
         }
 
         $settings = $this->loadFromDatabase();
-        $this->cache->set('settings.all', $settings, ttl: 7200);
+        $this->cache->set('settings.all', $settings, ttl: Duration::fromHours(2));
 
         return $settings;
     }

@@ -12,6 +12,7 @@ composer require marko/cache-redis
 
 ```php
 use Marko\Cache\Contracts\CacheInterface;
+use Time\Duration;
 
 class SessionStore
 {
@@ -28,7 +29,7 @@ class SessionStore
         string $token,
         array $data,
     ): void {
-        $this->cache->set("session.$token", $data, ttl: 1800);
+        $this->cache->set("session.$token", $data, ttl: Duration::fromMinutes(30));
     }
 }
 ```

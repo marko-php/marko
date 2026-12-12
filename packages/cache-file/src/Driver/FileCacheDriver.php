@@ -14,8 +14,11 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Signer\CacheValueSigner;
+use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Support\StreamContext;
+use Marko\Core\Time\Durations;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 readonly class FileCacheDriver implements CacheInterface
 {
@@ -55,12 +58,12 @@ readonly class FileCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException
+     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function set(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->validateKey($key);
 
@@ -176,11 +179,11 @@ readonly class FileCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException
+     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function setMultiple(
         array $values,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $success = true;
 
@@ -211,13 +214,14 @@ readonly class FileCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException
+     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function increment(
         string $key,
-        int $ttl,
+        Duration $ttl,
     ): int {
         $this->validateKey($key);
+        $this->rejectNegative($ttl);
 
         // Never fail open: a counter that silently restarts at 1 on every call
         // would let a rate limiter allow every request. mutateLocked() throws
@@ -237,16 +241,17 @@ readonly class FileCacheDriver implements CacheInterface
      * Set-if-absent under the same exclusive file lock increment() uses, so of
      * any number of concurrent processes exactly one stores its value.
      *
-     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException
+     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function add(
         string $key,
         mixed $value,
-        ?int $ttl = null,
+        ?Duration $ttl = null,
     ): bool {
         $this->validateKey($key);
 
         $ttl ??= $this->config->defaultTtl();
+        $this->rejectNegative($ttl);
 
         return $this->storage->mutateLocked(
             $key,
@@ -257,11 +262,11 @@ readonly class FileCacheDriver implements CacheInterface
     }
 
     /**
-     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException
+     * @throws InvalidKeyException|FileCacheException|TamperedCacheValueException|InvalidDurationException
      */
     public function remember(
         string $key,
-        ?int $ttl,
+        ?Duration $ttl,
         callable $callback,
     ): mixed {
         return $this->operations->remember($this, $key, $ttl, $callback);
@@ -285,6 +290,18 @@ readonly class FileCacheDriver implements CacheInterface
         mixed $value,
     ): bool {
         return $this->operations->forever($this, $key, $value);
+    }
+
+    /**
+     * Rejects a negative ttl before mutateLocked() opens (and so creates) the
+     * entry's file, and even when a live entry means no new entry is built.
+     *
+     * @throws InvalidDurationException
+     */
+    private function rejectNegative(
+        Duration $ttl,
+    ): void {
+        Durations::toSeconds($ttl);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Marko\Cache\Contracts;
 
 use Marko\Cache\Exceptions\LockException;
 use Marko\Cache\Lock\LockScope;
+use Time\Duration;
 
 /**
  * Creates and restores atomic locks on the bound LockStoreInterface.
@@ -13,14 +14,14 @@ use Marko\Cache\Lock\LockScope;
 interface LockFactoryInterface
 {
     /**
-     * A new lock with a fresh random owner token, expiring $seconds after it
+     * A new lock with a fresh random owner token, expiring $expiresAfter after it
      * is acquired.
      *
-     * @throws LockException when $seconds is below 1 or $name is empty
+     * @throws LockException when $expiresAfter is below 1 second or $name is empty
      */
     public function create(
         string $name,
-        int $seconds,
+        Duration $expiresAfter,
     ): LockInterface;
 
     /**

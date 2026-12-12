@@ -25,6 +25,7 @@ use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
+use Time\Duration;
 
 const FILE_LOCK_TEST_SIGNING_KEY = 'file-lock-test-signing-key';
 
@@ -179,7 +180,7 @@ describe('FileLockStore across processes', function (): void {
     });
 
     it('releases a lock restored by name and owner in a separate process', function (): void {
-        $lock = $this->factory->create('video:42', 60);
+        $lock = $this->factory->create('video:42', Duration::fromSeconds(60));
         $lock->acquire();
 
         $wrongOwner = fileLockTestFinishWorker(
@@ -192,7 +193,7 @@ describe('FileLockStore across processes', function (): void {
             ->and($heldAfterWrongOwner)->toBe($lock->owner())
             ->and($owner)->toBe('1')
             ->and($this->store->currentOwner('video:42'))->toBeNull()
-            ->and($this->factory->create('video:42', 60)->acquire())->toBeTrue();
+            ->and($this->factory->create('video:42', Duration::fromSeconds(60))->acquire())->toBeTrue();
     });
 
     it('lets exactly one of several concurrent processes acquire the same lock', function (): void {
@@ -233,15 +234,89 @@ describe('FileLockStore', function (): void {
         $store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
 
         $driver->set('video-42', 'cached');
-        $store->acquire('video-42', 'owner-a', 60);
+        $store->acquire('video-42', 'owner-a', Duration::fromSeconds(60));
 
         expect($driver->get('video-42'))->toBe('cached')
             ->and($store->currentOwner('video-42'))->toBe('owner-a');
     });
 
+    it('frees a lock once its expiry Duration has passed', function (): void {
+        $store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
+        $store->acquire('video:42', 'owner-a', Duration::fromSeconds(60));
+
+        $this->clock->travel('+60 seconds');
+        $heldAtExpiry = $store->acquire('video:42', 'owner-b', Duration::fromSeconds(60));
+
+        $this->clock->travel('+1 second');
+
+        expect($heldAtExpiry)->toBeFalse()
+            ->and($store->acquire('video:42', 'owner-b', Duration::fromSeconds(60)))->toBeTrue()
+            ->and($store->currentOwner('video:42'))->toBe('owner-b');
+    });
+
+    /*
+     * Regression check: the lock file bytes below were produced by the code
+     * before lock expiries became Durations (FileLockStore::acquire('video:42',
+     * 'owner-a', 60) at 2026-01-01 12:00:00 UTC, signing key
+     * 'legacy-cache-signing-key').
+     */
+    it('honours a lock file written before lock expiries became Durations', function (): void {
+        $legacyBytes = 'f366ba1c53b237aeb698c6fc8bcd38207d15719230b3586e8d02b01b084c6162.'
+            . 'a:3:{s:5:"value";s:7:"owner-a";s:10:"expires_at";i:1767268860;s:10:"created_at";i:1767268800;}';
+        $clock = new FakeClock('2026-01-01 12:00:00 UTC');
+        $config = new FakeConfigRepository(
+            ['encryption.key' => 'legacy-cache-signing-key'] + fileLockTestConfig($this->path),
+        );
+        $store = new FileLockStore(new FileEntryStorage(
+            new CacheConfig($config, new ProjectPaths()),
+            $clock,
+            new CacheValueSigner(new EncryptionConfig($config)),
+        ));
+        $lockFile = $this->path . '/' . hash('xxh128', 'lock:video:42') . '.cache';
+        mkdir($this->path, 0755, true);
+        file_put_contents($lockFile, $legacyBytes);
+
+        $otherOwnerWhileHeld = $store->acquire('video:42', 'owner-b', Duration::fromSeconds(60));
+        $wrongOwnerRelease = $store->release('video:42', 'owner-b');
+        $ownerWhileHeld = $store->currentOwner('video:42');
+
+        $clock->travel('+61 seconds');
+        $freeAfterExpiry = $store->acquire('video:42', 'owner-b', Duration::fromSeconds(60));
+
+        file_put_contents($lockFile, $legacyBytes);
+        $clock->travel('-61 seconds');
+        $ownerRelease = $store->release('video:42', 'owner-a');
+
+        expect($otherOwnerWhileHeld)->toBeFalse()
+            ->and($wrongOwnerRelease)->toBeFalse()
+            ->and($ownerWhileHeld)->toBe('owner-a')
+            ->and($freeAfterExpiry)->toBeTrue()
+            ->and($ownerRelease)->toBeTrue()
+            ->and(file_exists($lockFile))->toBeFalse();
+    });
+
+    it('writes the same lock bytes as before lock expiries became Durations', function (): void {
+        $config = new FakeConfigRepository(
+            ['encryption.key' => 'legacy-cache-signing-key'] + fileLockTestConfig($this->path),
+        );
+        $store = new FileLockStore(new FileEntryStorage(
+            new CacheConfig($config, new ProjectPaths()),
+            new FakeClock('2026-01-01 12:00:00 UTC'),
+            new CacheValueSigner(new EncryptionConfig($config)),
+        ));
+
+        $store->acquire('video:42', 'owner-a', Duration::fromSeconds(60));
+
+        expect(file_get_contents($this->path . '/' . hash('xxh128', 'lock:video:42') . '.cache'))
+            ->toBe(
+                'f366ba1c53b237aeb698c6fc8bcd38207d15719230b3586e8d02b01b084c6162.'
+                . 'a:3:{s:5:"value";s:7:"owner-a";s:10:"expires_at";i:1767268860;s:10:"created_at";i:1767268800;}',
+            );
+    });
+
     it('leaves no file behind once a lock is released', function (): void {
         $store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
-        $store->acquire('video:42', 'owner-a', 60);
+        $store->acquire('video:42', 'owner-a', Duration::fromSeconds(60));
         $store->release('video:42', 'owner-a');
         $store->currentOwner('video:42');
 
@@ -266,10 +341,12 @@ describe('FileLockStore', function (): void {
             }
         }
 
-        $lock = $container->get(LockFactoryInterface::class)->create('video:42', 60);
+        $lock = $container->get(LockFactoryInterface::class)->create('video:42', Duration::fromSeconds(60));
 
         expect($container->get(LockStoreInterface::class))->toBeInstanceOf(FileLockStore::class)
             ->and($lock->acquire())->toBeTrue()
-            ->and($container->get(LockFactoryInterface::class)->create('video:42', 60)->acquire())->toBeFalse();
+            ->and(
+                $container->get(LockFactoryInterface::class)->create('video:42', Duration::fromSeconds(60))->acquire(),
+            )->toBeFalse();
     });
 });

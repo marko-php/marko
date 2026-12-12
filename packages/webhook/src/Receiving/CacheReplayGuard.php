@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Marko\Webhook\Receiving;
 
 use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
 
 /**
@@ -25,12 +28,15 @@ readonly class CacheReplayGuard implements WebhookReplayGuardInterface
     ) {}
 
     /**
-     * @throws InvalidKeyException
+     * @throws InvalidKeyException|CacheException|InvalidDurationException
      */
     public function claim(
         string $webhookId,
         int $ttl,
     ): bool {
-        return $this->cache->increment(self::KEY_PREFIX . hash('sha256', $webhookId), $ttl) === 1;
+        return $this->cache->increment(
+            self::KEY_PREFIX . hash('sha256', $webhookId),
+            Durations::ofSeconds($ttl, 'CacheReplayGuard::claim() $ttl'),
+        ) === 1;
     }
 }

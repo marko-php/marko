@@ -11,6 +11,7 @@ use Marko\Cache\Exceptions\LockException;
 use Marko\Core\Sleep\SleeperInterface;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use Time\Duration;
 
 /**
  * Builds Lock instances on the bound LockStoreInterface. A cache driver
@@ -30,9 +31,9 @@ class LockFactory implements LockFactoryInterface
      */
     public function create(
         string $name,
-        int $seconds,
+        Duration $expiresAfter,
     ): LockInterface {
-        return new Lock($this->store, $this->clock, $this->sleeper, $name, bin2hex(random_bytes(16)), $seconds);
+        return new Lock($this->store, $this->clock, $this->sleeper, $name, bin2hex(random_bytes(16)), $expiresAfter);
     }
 
     /**
