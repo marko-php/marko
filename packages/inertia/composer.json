@@ -15,6 +15,9 @@
     "require-dev": {
         "marko/testing": "self.version"
     },
+    "suggest": {
+        "marko/log": "An unusable answer from the SSR server is written to the application's log instead of PHP's error log"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Inertia\\": "src/"

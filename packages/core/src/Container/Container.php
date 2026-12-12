@@ -605,13 +605,11 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                     $dependencies[] = $this->resolve($typeName);
                 }
 
-                if (!$forMake) {
-                    $instance = $reflectionClass->newInstanceArgs($dependencies);
-                } elseif ($reflectionClass->isInstantiable()) {
+                if ($reflectionClass->isInstantiable()) {
                     // No reflection call, whose frame would hold every value in a stack trace
                     $instance = new $id(...$dependencies);
                 } else {
-                    // Fails with the same exception as get(), without passing the values
+                    // Fails with the reflection error, without passing the values
                     $instance = $reflectionClass->newInstanceArgs();
                 }
             } finally {

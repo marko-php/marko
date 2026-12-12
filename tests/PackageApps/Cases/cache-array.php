@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 use Marko\Core\Application;
 use Marko\Tests\PackageApps\PackageCase;
-use PackageApps\CacheArray\Greeter;
+use PackageApps\CacheArray\GreetingReader;
+use PackageApps\CacheArray\GreetingWriter;
 
 return new PackageCase(
     files: [
         ...packageAppModule('PackageApps\\CacheArray\\'),
-        'app/package-app/src/Greeter.php' => <<<'PHP'
+        'app/package-app/src/GreetingWriter.php' => <<<'PHP'
             <?php
 
             declare(strict_types=1);
@@ -18,7 +19,7 @@ return new PackageCase(
 
             use Marko\Cache\Contracts\CacheInterface;
 
-            readonly class Greeter
+            readonly class GreetingWriter
             {
                 public function __construct(
                     private CacheInterface $cache,
@@ -29,6 +30,22 @@ return new PackageCase(
                 ): void {
                     $this->cache->set('greeting', "Hello, $name");
                 }
+            }
+            PHP,
+        'app/package-app/src/GreetingReader.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace PackageApps\CacheArray;
+
+            use Marko\Cache\Contracts\CacheInterface;
+
+            readonly class GreetingReader
+            {
+                public function __construct(
+                    private CacheInterface $cache,
+                ) {}
 
                 public function recall(): ?string
                 {
@@ -38,10 +55,8 @@ return new PackageCase(
             PHP,
     ],
     use: function (Application $app): void {
-        $greeter = $app->container->get(Greeter::class);
+        $app->container->get(GreetingWriter::class)->remember('Marko');
 
-        $greeter->remember('Marko');
-
-        expect($greeter->recall())->toBe('Hello, Marko');
+        expect($app->container->get(GreetingReader::class)->recall())->toBe('Hello, Marko');
     },
 );
