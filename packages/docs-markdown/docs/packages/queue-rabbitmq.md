@@ -91,6 +91,40 @@ For `direct` and `topic` exchanges, the queue name is used as the routing key. `
 
 The connection opens on the first call to `channel()`. Credentials are checked earlier, when the connection is built. If the broker refuses it, a `RabbitmqException` names the host and port and points back to this config file. An unknown `exchange.type` also throws `RabbitmqException`, listing the valid types.
 
+### Customization
+
+To change how the AMQP connection is made, extend `RabbitmqConnection` with a Preference and override `createConnection()`, for example to turn on heartbeats:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Queue\Rabbitmq\RabbitmqConnection;
+use PhpAmqpLib\Connection\AbstractConnection;
+use PhpAmqpLib\Connection\AMQPStreamConnection;
+
+#[Preference(replaces: RabbitmqConnection::class)]
+class HeartbeatRabbitmqConnection extends RabbitmqConnection
+{
+    protected function createConnection(): AbstractConnection
+    {
+        return new AMQPStreamConnection(
+            $this->host,
+            $this->port,
+            $this->user,
+            $this->password,
+            $this->vhost,
+            // At least twice the heartbeat, or php-amqplib throws
+            read_write_timeout: 60,
+            context: $this->buildSslContext(),
+            heartbeat: 30,
+        );
+    }
+}
+```
+
+The replacement gets the same `queue-rabbitmq` config as `RabbitmqConnection`.
+
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `user`, `password`, `vhost`, `tlsOptions`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
+
 ## Usage
 
 ### Dispatching Jobs

@@ -15,9 +15,11 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * @param list<string> $without Config keys to leave out
+ * @param array<string, mixed> $overrides Config values to replace
  */
 function createPubSubRedisContainer(
     array $without = [],
+    array $overrides = [],
 ): Container {
     $config = [
         'pubsub.prefix' => 'app:',
@@ -27,6 +29,8 @@ function createPubSubRedisContainer(
         'pubsub-redis.database' => 4,
         'pubsub-redis.scheme' => 'tls',
     ];
+
+    $config = [...$config, ...$overrides];
 
     foreach ($without as $key) {
         unset($config[$key]);
@@ -39,6 +43,10 @@ function createPubSubRedisContainer(
 
     foreach ($module['bindings'] as $id => $implementation) {
         $container->bind($id, $implementation);
+    }
+
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
     }
 
     foreach ($module['singletons'] ?? [] as $id) {
@@ -71,6 +79,16 @@ describe('pubsub-redis module bindings', function (): void {
 
         expect(fn () => $container->get(RedisPubSubConnection::class))
             ->toThrow(ConfigNotFoundException::class);
+    });
+
+    it('treats a null or empty pubsub-redis.password as no password', function (): void {
+        $connection = fn (?string $password): RedisPubSubConnection => createPubSubRedisContainer(
+            overrides: ['pubsub-redis.password' => $password],
+        )->get(RedisPubSubConnection::class);
+
+        expect($connection(null)->password)->toBeNull()
+            ->and($connection('')->password)->toBeNull()
+            ->and($connection('0')->password)->toBe('0');
     });
 
     it('takes the connection prefix from pubsub.prefix', function (): void {
