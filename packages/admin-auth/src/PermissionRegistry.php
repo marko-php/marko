@@ -61,16 +61,6 @@ class PermissionRegistry implements PermissionRegistryInterface
         string $pattern,
         string $permissionKey,
     ): bool {
-        if ($pattern === '*') {
-            return true;
-        }
-
-        if (!str_contains($pattern, '*')) {
-            return $pattern === $permissionKey;
-        }
-
-        $regex = '/^' . str_replace('\\*', '.*', preg_quote($pattern, '/')) . '$/';
-
-        return (bool) preg_match($regex, $permissionKey);
+        return PermissionPattern::matches($pattern, $permissionKey);
     }
 }

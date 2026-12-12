@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\AdminAuth\Entity;
 
 use DateTimeImmutable;
+use Marko\AdminAuth\PermissionPattern;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -134,7 +135,7 @@ class AdminUser extends Entity implements AdminUserInterface
             return true;
         }
 
-        return in_array($key, $this->permissionKeys, true);
+        return array_any($this->permissionKeys, PermissionPattern::matches(?, $key));
     }
 
     public function hasRole(
