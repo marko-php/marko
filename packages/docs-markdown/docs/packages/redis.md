@@ -92,7 +92,7 @@ class VisitCounter
 }
 ```
 
-The connection opens lazily: `connection()` only builds the object, and the first `client()` call connects. A refused connection throws `RedisConnectionException` there, naming the host and port, instead of failing on the first command.
+The connection opens lazily: `connection()` only builds the object, and the first `client()` call connects. If the connection cannot be opened, `RedisConnectionException` is thrown there, naming the host and port, instead of failing on the first command. Errors on a command after the connection is open stay Predis exceptions.
 
 ### Building a Redis-backed Package
 
@@ -154,7 +154,7 @@ A replacement with its own constructor must keep the five parameter names (`$hos
 
 | Exception | When |
 |---|---|
-| `RedisConnectionException` | The scheme is not `tcp` or `tls`; the server refuses the connection; or `connection()` is asked for a name that is not under `redis.connections` (the message lists the configured names) |
+| `RedisConnectionException` | The scheme is not `tcp` or `tls`; the connection cannot be opened (the server is unreachable, TLS fails, or the login or database selection is rejected; the Predis exception is the previous exception); or `connection()` is asked for a name that is not under `redis.connections` (the message lists the configured names) |
 
 ## API Reference
 
@@ -170,7 +170,7 @@ Bound to `RedisConnectionFactory` as a singleton.
 
 | Method | Description |
 |---|---|
-| `client(): Predis\ClientInterface` | The Predis client, created and connected on first call; throws `RedisConnectionException` if the connection is refused |
+| `client(): Predis\ClientInterface` | The Predis client, created and connected on first call; throws `RedisConnectionException` if the connection cannot be opened: the server is unreachable, TLS fails, or the login or database selection is rejected. The Predis exception is the previous exception |
 | `disconnect(): void` | Release the client; the next `client()` call connects again |
 | `isConnected(): bool` | Whether a client instance is currently held |
 
