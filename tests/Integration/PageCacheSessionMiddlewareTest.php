@@ -50,13 +50,15 @@ function makeRepeatVisitSession(): SessionInterface
             $this->data[$key] = $value;
         }
 
-        public function has(string $key): bool
-        {
+        public function has(
+            string $key,
+        ): bool {
             return isset($this->data[$key]);
         }
 
-        public function remove(string $key): void
-        {
+        public function remove(
+            string $key,
+        ): void {
             unset($this->data[$key]);
         }
 
@@ -150,9 +152,11 @@ function makeSessionConfig(): SessionConfig
 it(
     'never caches a repeat visit that resumes a session, even though the response carries no new cookie',
     function (): void {
+        $clock = new FakeClock();
         $session = makeRepeatVisitSession();
+        $session->set(SessionMiddleware::COOKIE_SENT_AT_KEY, $clock->now()->getTimestamp());
         $sessionConfig = makeSessionConfig();
-        $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
+        $middleware = new SessionMiddleware($session, $sessionConfig, $clock);
         $request = new Request(
             server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
             cookies: [$sessionConfig->cookieName() => 'existing-session-id'],
@@ -165,8 +169,9 @@ it(
 
         $checker = makePageCacheabilityChecker();
 
-        // Resuming a session emits no Set-Cookie, so the response alone looks cacheable;
-        // the session cookie on the request is what keeps the page out of the cache.
+        // Resuming a session emits no Set-Cookie until the cookie is due for renewal (past half
+        // its lifetime), so the response alone looks cacheable; the session cookie on the request
+        // is what keeps the page out of the cache.
         expect($response->cookies())->toBeEmpty()
             ->and($checker->isResponseCacheable($response))->toBeTrue()
             ->and($checker->isRequestCacheable($request))->toBeFalse();

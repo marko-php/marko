@@ -18,6 +18,11 @@ use Psr\Clock\ClockInterface;
 
 readonly class SessionMiddleware implements MiddlewareInterface
 {
+    /**
+     * Session data key holding the Unix time the session cookie was last sent.
+     */
+    public const string COOKIE_SENT_AT_KEY = '_cookie_sent_at';
+
     private const int EXPIRED_COOKIE_OFFSET_SECONDS = 42000;
 
     public function __construct(
@@ -43,6 +48,12 @@ readonly class SessionMiddleware implements MiddlewareInterface
      * expired or malformed) is expired on the response unless a new session
      * was persisted in its place, so the client stops replaying it.
      *
+     * The cookie's expiry is fixed when it is sent, while the stored session's
+     * expiry slides on every request. To keep an active user signed in, the
+     * cookie is sent again once more than half of the lifetime has passed since
+     * it was last sent. A new session and a regenerated id always send it.
+     * With expire_on_close the cookie has no expiry and is never renewed.
+     *
      * @throws CookieException|InvalidDurationException
      */
     public function handle(
@@ -58,9 +69,11 @@ readonly class SessionMiddleware implements MiddlewareInterface
         $resumed = $inboundId !== null
             && $this->session->getId() === $inboundId;
         $persisted = false;
+        $cookieDue = false;
 
         try {
             $response = $next($request);
+            $cookieDue = $this->storeCookieTime($resumed, $inboundId);
         } finally {
             $persisted = $this->close($resumed);
         }
@@ -71,7 +84,60 @@ readonly class SessionMiddleware implements MiddlewareInterface
                 : $response;
         }
 
-        return $this->attachSessionCookie($response, $inboundId);
+        return $this->attachSessionCookie($response, $inboundId, $cookieDue);
+    }
+
+    /**
+     * Store the time the session cookie is about to be sent and return whether
+     * it is due. Runs before close() saves the session, and only after the
+     * controller returned: when it throws, the response is lost and the browser
+     * never gets the cookie, so no time may be stored.
+     *
+     * Does nothing when the session is closed (destroyed, or saved by the
+     * controller), when the cookie has no expiry, or when the session will be
+     * discarded (storing the time would make it modified).
+     *
+     * @throws InvalidDurationException
+     */
+    private function storeCookieTime(
+        bool $resumed,
+        ?string $inboundId,
+    ): bool {
+        if (
+            !$this->session->started
+            || $this->sessionConfig->expireOnClose()
+            || (
+                !$resumed
+                && !$this->session->isModified()
+            )
+        ) {
+            return false;
+        }
+
+        $now = $this->clock->now()->getTimestamp();
+
+        if (
+            $this->session->getId() === $inboundId
+            && !$this->isPastHalfLifetime($now)
+        ) {
+            return false;
+        }
+
+        $this->session->set(self::COOKIE_SENT_AT_KEY, $now);
+
+        return true;
+    }
+
+    /**
+     * @throws InvalidDurationException
+     */
+    private function isPastHalfLifetime(
+        int $now,
+    ): bool {
+        $sentAt = $this->session->get(self::COOKIE_SENT_AT_KEY);
+
+        return !is_int($sentAt)
+            || ($now - $sentAt) * 2 > Durations::toSeconds($this->sessionConfig->lifetime());
     }
 
     /**
@@ -150,6 +216,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
     private function attachSessionCookie(
         Response $response,
         ?string $inboundId,
+        bool $cookieDue,
     ): Response {
         $outgoingId = $this->session->getId();
 
@@ -157,7 +224,10 @@ readonly class SessionMiddleware implements MiddlewareInterface
             return $response->withCookie($this->expiredCookie());
         }
 
-        if ($outgoingId === $inboundId) {
+        if (
+            $outgoingId === $inboundId
+            && !$cookieDue
+        ) {
             return $response;
         }
 
