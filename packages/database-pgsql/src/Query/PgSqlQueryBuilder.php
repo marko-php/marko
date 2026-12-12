@@ -111,7 +111,7 @@ class PgSqlQueryBuilder extends SqlQueryBuilder
     ): string {
         $conflict = sprintf(
             'ON CONFLICT (%s)',
-            implode(', ', array_map(fn (string $column): string => $this->quoteIdentifier($column), $uniqueBy)),
+            implode(', ', array_map($this->quoteIdentifier(?), $uniqueBy)),
         );
 
         if ($updateColumns === []) {

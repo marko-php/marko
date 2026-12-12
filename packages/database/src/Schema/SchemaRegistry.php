@@ -6,7 +6,6 @@ namespace Marko\Database\Schema;
 
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
-use Marko\Database\Entity\ForeignKeyMetadata;
 use Marko\Database\Entity\SchemaBuilder;
 use Marko\Database\Exceptions\EntityException;
 
@@ -159,8 +158,8 @@ class SchemaRegistry
                     $parentMetadata->columns,
                 );
                 $declaredForeignKeys = array_map(
-                    fn (ForeignKeyMetadata $foreignKey) => $this->schemaBuilder->buildForeignKey(
-                        $foreignKey,
+                    $this->schemaBuilder->buildForeignKey(
+                        ?,
                         $parentClass,
                         $parentMetadata->tableName,
                     ),

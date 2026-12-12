@@ -205,7 +205,7 @@ readonly class Input
     public function optionNames(): array
     {
         return array_map(
-            fn (string $token): string => $this->optionName($token),
+            $this->optionName(?),
             $this->optionTokens(),
         );
     }

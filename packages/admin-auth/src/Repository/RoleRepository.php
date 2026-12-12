@@ -163,9 +163,9 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         $permissionMetadata = $this->metadataFactory->parse(Permission::class);
 
         return array_map(
-            fn (array $row): Permission => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 Permission::class,
-                $row,
+                ?,
                 $permissionMetadata,
             ),
             $rows,
@@ -196,9 +196,9 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         $permissionMetadata = $this->metadataFactory->parse(Permission::class);
 
         return array_map(
-            fn (array $row): Permission => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 Permission::class,
-                $row,
+                ?,
                 $permissionMetadata,
             ),
             $rows,

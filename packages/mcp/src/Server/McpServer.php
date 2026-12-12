@@ -60,10 +60,10 @@ class McpServer
 
     private function registerHandlers(): void
     {
-        $this->protocol->registerMethod('initialize', fn (array $params) => $this->initialize($params));
+        $this->protocol->registerMethod('initialize', $this->initialize(?));
         $this->protocol->registerMethod('initialized', fn (array $params) => null);
         $this->protocol->registerMethod('tools/list', fn (array $params) => $this->toolsList());
-        $this->protocol->registerMethod('tools/call', fn (array $params) => $this->toolsCall($params));
+        $this->protocol->registerMethod('tools/call', $this->toolsCall(?));
     }
 
     /** @param array<string, mixed> $params */

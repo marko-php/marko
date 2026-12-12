@@ -77,7 +77,7 @@ readonly class Enum implements RuleInterface
         return new self(
             $this->enum,
             array_values(
-                array_filter($this->cases, static fn (BackedEnum $case): bool => in_array($case, $cases, true)),
+                array_filter($this->cases, in_array(?, $cases, true)),
             ),
         );
     }

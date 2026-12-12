@@ -246,7 +246,7 @@ class IndexCache implements IndexCacheInterface
             }
         }
 
-        if (array_any($dirsToCheck, fn (string $dir): bool => $this->hasFileNewerThan($dir, $cacheMtime))) {
+        if (array_any($dirsToCheck, $this->hasFileNewerThan(?, $cacheMtime))) {
             return true;
         }
 

@@ -134,7 +134,7 @@ class DiscoveryCache
             'version' => self::CACHE_VERSION,
             'fingerprint' => $this->discoveryFingerprint->compute($this->projectPaths),
             'modules' => array_map(
-                fn (ModuleManifest|CachedModule $module): array => $this->exportModule($module),
+                $this->exportModule(?),
                 array_values($payload['modules'] ?? []),
             ),
             'globalMiddleware' => array_values($payload['globalMiddleware'] ?? []),

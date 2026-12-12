@@ -52,9 +52,9 @@ class AdminUserRepository extends Repository implements AdminUserRepositoryInter
         $roleMetadata = $this->metadataFactory->parse(Role::class);
 
         return array_map(
-            fn (array $row): Role => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 Role::class,
-                $row,
+                ?,
                 $roleMetadata,
             ),
             $rows,

@@ -173,14 +173,14 @@ readonly class SmtpMailer implements MailerInterface
         // To
         $toAddresses = $message->to;
         if ($toAddresses !== []) {
-            $to = array_map(fn (Address $addr) => $this->formatAddress('To header', $addr), $toAddresses);
+            $to = array_map($this->formatAddress('To header', ?), $toAddresses);
             $headers[] = 'To: ' . implode(', ', $to);
         }
 
         // Cc
         $ccAddresses = $message->cc;
         if ($ccAddresses !== []) {
-            $cc = array_map(fn (Address $addr) => $this->formatAddress('Cc header', $addr), $ccAddresses);
+            $cc = array_map($this->formatAddress('Cc header', ?), $ccAddresses);
             $headers[] = 'Cc: ' . implode(', ', $cc);
         }
 

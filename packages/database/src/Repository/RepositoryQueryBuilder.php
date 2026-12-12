@@ -505,9 +505,9 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         $rows = $this->queryBuilder->get();
 
         $entities = array_map(
-            fn (array $row): Entity => $this->hydrator->hydrate(
+            $this->hydrator->hydrate(
                 $this->entityClass,
-                $row,
+                ?,
                 $this->metadata,
             ),
             $rows,

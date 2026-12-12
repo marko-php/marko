@@ -102,7 +102,7 @@ readonly class FileLogReader implements LogReaderInterface
         }
 
         return array_map(
-            fn (string $line): string => rtrim($line, "\r"),
+            rtrim(?, "\r"),
             array_slice($lines, -$count),
         );
     }

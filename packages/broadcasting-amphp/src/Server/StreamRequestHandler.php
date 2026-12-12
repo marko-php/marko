@@ -251,7 +251,7 @@ class StreamRequestHandler implements RequestHandler
     ): AmphpTokenClaims|false|null {
         $private = array_filter(
             $channels,
-            fn (string $channel): bool => str_starts_with($channel, AmphpBroadcaster::PRIVATE_PREFIX),
+            str_starts_with(?, AmphpBroadcaster::PRIVATE_PREFIX),
         );
 
         if ($private === []) {

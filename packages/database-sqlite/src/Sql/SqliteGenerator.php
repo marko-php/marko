@@ -379,7 +379,7 @@ class SqliteGenerator implements SqlGeneratorInterface
             }
         }
 
-        return array_map(fn (Index $index): string => $this->generateAddIndex($table->name, $index), $indexes);
+        return array_map($this->generateAddIndex($table->name, ?), $indexes);
     }
 
     /**

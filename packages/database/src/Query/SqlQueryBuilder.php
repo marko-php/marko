@@ -646,7 +646,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         }
 
         $quotedColumns = array_map(
-            fn (string $col): string => $this->quoteIdentifier($col),
+            $this->quoteIdentifier(?),
             $columns,
         );
 
@@ -847,7 +847,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $sql = sprintf(
             'INSERT INTO %s (%s) VALUES %s %s',
             $this->quoteIdentifier($this->table),
-            implode(', ', array_map(fn (string $column): string => $this->quoteIdentifier($column), $columns)),
+            implode(', ', array_map($this->quoteIdentifier(?), $columns)),
             implode(', ', array_fill(0, count($rows), $placeholderRow)),
             $this->buildUpsertConflictClause(array_values($uniqueBy), $updateColumns),
         );
@@ -1101,7 +1101,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $regularColumns = $this->columns[0] === '*'
             ? ['*']
             : array_map(
-                fn (string $col): string => $this->compileColumnExpression($col),
+                $this->compileColumnExpression(?),
                 $this->columns,
             );
 
@@ -1135,7 +1135,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         }
 
         $columns = array_map(
-            fn (string $col): string => $this->quoteIdentifier($col),
+            $this->quoteIdentifier(?),
             $this->groups,
         );
 
