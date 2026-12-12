@@ -268,6 +268,8 @@ class AppPermissionRegistry extends PermissionRegistry
 }
 ```
 
+`AdminUser::hasPermission()` always uses the built-in rule, so a stricter `matches()` also needs an admin user that overrides `hasPermission()`.
+
 ### Syncing Permissions to the Database
 
 ```bash
@@ -366,7 +368,7 @@ $permissionRegistry->matches('catalog.products.*', 'catalog.orders'); // false
 
 ### Checking Permissions in Code
 
-`AdminUserInterface` provides methods for checking permissions and roles:
+`AdminUserInterface` provides methods for checking permissions and roles. `hasPermission()` honours wildcard permissions: a user granted `orders.*` passes a check for `orders.cancel`, and a user granted `*` passes every check.
 
 ```php title="OrderService.php"
 use Marko\AdminAuth\Entity\AdminUserInterface;

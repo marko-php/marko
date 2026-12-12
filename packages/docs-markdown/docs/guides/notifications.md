@@ -261,13 +261,35 @@ class SmsChannel implements ChannelInterface
 }
 ```
 
-Register the channel during module boot:
+Register the channel in your module's `boot` callback in `module.php`. Marko injects typed parameters, so ask for `NotificationManager`:
 
 ```php
+use App\Sms\SmsChannel;
+use App\Sms\SmsClient;
 use Marko\Notification\NotificationManager;
 
-$notificationManager->register('sms', new SmsChannel($smsClient));
+return [
+    'boot' => function (NotificationManager $notificationManager, SmsClient $smsClient): void {
+        $notificationManager->register('sms', new SmsChannel($smsClient));
+    },
+];
 ```
+
+`register()` also accepts a closure. The manager calls it again every time the channel is resolved, once per channel per send, and never caches the result. Use a closure when building the channel opens a connection, so booting stays free of connections:
+
+```php
+use App\Sms\SmsChannel;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Notification\NotificationManager;
+
+return [
+    'boot' => function (NotificationManager $notificationManager, ContainerInterface $container): void {
+        $notificationManager->register('sms', fn (): SmsChannel => $container->get(SmsChannel::class));
+    },
+];
+```
+
+Resolve the client inside the closure, as above. A client injected into `boot` is built while the app boots.
 
 Then reference `'sms'` in any notification's `channels()` method.
 

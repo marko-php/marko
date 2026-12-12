@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Marko\Notification\Contracts\ChannelInterface;
+use Marko\Notification\Contracts\NotifiableInterface;
+use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Exceptions\NotificationException;
 use Marko\Notification\NotificationManager;
+use Marko\Notification\NotificationSender;
 
 test('it registers a channel by name', function (): void {
     $manager = new NotificationManager();
@@ -65,4 +68,27 @@ test('it replaces channel when registering same name twice', function (): void {
 
     expect($manager->channel('mail'))->toBe($channelB)
         ->and($manager->getRegisteredChannels())->toBe(['mail']);
+});
+
+test('it resolves a closure-registered channel again for each send', function (): void {
+    $manager = new NotificationManager();
+    $calls = 0;
+    $manager->register('counted', function () use (&$calls): ChannelInterface {
+        $calls++;
+
+        return $this->createStub(ChannelInterface::class);
+    });
+    $sender = new NotificationSender($manager);
+    $notification = $this->createStub(NotificationInterface::class);
+    $notification->method('channels')->willReturn(['counted']);
+    $notifiable = $this->createStub(NotifiableInterface::class);
+
+    $sender->send($notifiable, $notification);
+    $sender->send($notifiable, $notification);
+
+    expect($calls)->toBe(2);
+
+    $sender->send([$notifiable, $notifiable], $notification);
+
+    expect($calls)->toBe(3);
 });
