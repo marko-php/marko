@@ -75,7 +75,7 @@ This page lists what to change in an existing application when you move to a new
 
 **Proxies and HSTS.** Behind a proxy that ends TLS, set [`routing.trusted_proxies`](#trusted-proxies-have-one-setting), or have the web server set `HTTPS=on`. Without either, the app no longer sends `Strict-Transport-Security`.
 
-**Session lifetime.** The session cookie of an active user is now renewed, so `session.lifetime` counts from the last activity instead of from the login. Lower it if you relied on the old limit.
+**Session lifetime.** The session cookie of an active user is now renewed. Before, every user was signed out once `session.lifetime` had passed since the cookie was first sent. Now that happens only to a user who stays away. Check that the value still fits your app.
 
 **Mail sender.** Set `MAIL_FROM_ADDRESS`. The shipped `hello@example.com` is gone, and a message without any sender throws.
 
@@ -83,7 +83,7 @@ This page lists what to change in an existing application when you move to a new
 
 **Scripts that run PHP.** A script that ends with an uncaught exception now exits with status 255 instead of 0. A cron job, deploy step or CI step whose failure went unnoticed now stops.
 
-**Long-running processes.** Restart queue workers, `schedule:work`, `pubsub:listen` and the SSE server, so that they run the new code on PHP 8.6. From 0.17, `pubsub:listen` finishes its current message before it stops, which can take up to `amphp.shutdown_timeout` seconds (30 by default). Give your process manager at least that long.
+**Long-running processes.** Restart queue workers, `schedule:work`, `pubsub:listen` and the SSE server, so that they run the new code on PHP 8.6. From 0.17, `pubsub:listen` finishes its current message before it stops, which can take up to `amphp.shutdown_timeout` seconds (30 by default). Give your process manager at least that long. The command exits with 1 when the subscription ends without a stop signal.
 
 **Open-file limit.** If you run the [`marko/broadcasting-amphp`](/docs/packages/broadcasting-amphp/) server, check `ulimit -n`. PHP 8.6 lifts the old cap of about 1,000 connections, so the process open-file limit is now the ceiling. The server warns at startup when `max_connections` is too high for it. See [Open-File Limit](/docs/packages/broadcasting-amphp/#open-file-limit).
 
@@ -580,6 +580,7 @@ The prefix must start with `/` and cannot be `/` itself, or the boot fails. A su
 
 ### Queues, Webhooks and Scheduled Tasks
 
+- **`queue:retry --all`** skips a job it cannot retry, goes on with the rest and exits with 1. Before, it stopped at that job.
 - **`RabbitmqQueue::size()`** throws when the broker cannot be reached. Before, it returned 0.
 - **Queued webhooks work without your own binding.** `marko/webhook` now ships and binds `WebhookAttemptRepositoryInterface`, which extends `RepositoryInterface`. Delete your own class and binding, or make the class extend `Repository`. A package in `vendor/` that binds the interface stops the boot: use a Preference there.
 - **An invalid cron expression throws** an `InvalidCronExpressionException` at boot, also when only one part is wrong, as in `0,99 * * * *`. Before, the invalid part never ran.
@@ -708,6 +709,9 @@ Keep catching Predis exceptions for a command that fails after the connection is
 - **Inject `SearchDriverFactoryInterface` instead of `SearchInterface`**, and call `create('posts', new Post())`. `marko/search` no longer binds `SearchInterface`, which never resolved. Your own binding still works.
 - **Pagination cursors are URL-safe base64.** Old cursors still work. Code that decodes a cursor without `Cursor::decode()` must accept `-` and `_`. During a rolling deploy, a 0.16 server throws for a new cursor with one of these characters.
 - **`HashManager::verify()` uses the bcrypt hasher for a bcrypt hash**, whatever `HASH_DRIVER` is. A value over 72 bytes never matches such a hash.
+- **All services share one filesystem manager.** A disk replaced with `useDisk()` is now replaced for every service that injects `FilesystemManagerInterface`.
+- **`marko/errors-advanced` works without a binding.** You can remove your own binding of `ErrorHandlerInterface` to `AdvancedErrorHandler`.
+- **Migrations work with the `readwrite` driver.** They use `connections.write`, so you can remove connection settings that you repeated at the top level. `DatabaseConfig::$driver` is now the real driver, such as `pgsql`.
 - **An exception in a shutdown function** stops the shutdown functions after it, as in plain PHP. `get_exception_handler()` returns a closure now.
 - **Guzzle options are checked more strictly.** An option value that Guzzle 8 rejects, such as a header value that is not a string, throws `InvalidRequestOptionException`. Custom HTTP methods are sent in upper case.
 - **Queue retries wait at most 24 hours** when neither the job nor `queue.backoff` sets a backoff. This affects jobs that reach 14 attempts or more. Webhook retries have the same cap, unless `webhook.retry_delay` is longer.
