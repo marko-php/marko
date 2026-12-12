@@ -9,7 +9,11 @@ use function Amp\Postgres\connect;
 use Amp\Postgres\PostgresConfig;
 
 use Amp\Postgres\PostgresConnection;
+use Amp\Sql\SqlConnectionException;
+use Amp\Sql\SqlException;
+use Marko\Core\Support\ErrorCapture;
 use Marko\PubSub\Exceptions\PubSubException;
+use PgSql\Connection;
 use SensitiveParameter;
 
 class PgSqlPubSubConnection
@@ -42,10 +46,21 @@ class PgSqlPubSubConnection
         }
     }
 
+    /**
+     * @throws PubSubException|SqlException
+     */
     public function connection(): PostgresConnection
     {
         if ($this->connection === null) {
-            $this->connection = $this->createConnection();
+            try {
+                $this->connection = $this->createConnection();
+            } catch (SqlConnectionException $exception) {
+                throw PubSubException::connectionFailed(
+                    'pgsql',
+                    "$this->host:$this->port: {$exception->getMessage()}",
+                    $exception,
+                );
+            }
         }
 
         return $this->connection;
@@ -73,8 +88,46 @@ class PgSqlPubSubConnection
         );
     }
 
+    /**
+     * @throws SqlException
+     */
     protected function createConnection(): PostgresConnection
     {
+        $this->assertServerAccepts();
+
         return connect($this->createConfig());
+    }
+
+    /**
+     * Connects once and blocking before amphp does, on macOS and BSD only.
+     *
+     * When a connect is refused, libpq closes its socket while amphp still watches it. amphp disables
+     * one watcher, Revolt's IoPollDriver then changes the other on a closed descriptor, and kqueue
+     * refuses. The event loop throws that into the main program, where no catch around the connect
+     * can reach it (a fiber included). Finding the failure here keeps it out of the event loop.
+     * Remove this method when Revolt or amphp fixes the watcher handling.
+     *
+     * @throws SqlConnectionException
+     */
+    protected function assertServerAccepts(): void
+    {
+        if (
+            !in_array(PHP_OS_FAMILY, ['Darwin', 'BSD'], true)
+            || !extension_loaded('pgsql')
+        ) {
+            return;
+        }
+
+        $connectionString = $this->createConfig()->getConnectionString() . ' connect_timeout=2';
+        $probe = ErrorCapture::run(
+            $reason,
+            static fn (): Connection|false => pg_connect($connectionString, PGSQL_CONNECT_FORCE_NEW),
+        );
+
+        if ($probe === false) {
+            throw new SqlConnectionException($reason ?? 'pg_connect() failed');
+        }
+
+        pg_close($probe);
     }
 }

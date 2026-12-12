@@ -11,6 +11,7 @@ use JsonException;
 use Marko\Clock\SystemClock;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
+use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
 use Marko\PubSub\Subscription;
 use Marko\Sse\Exceptions\SseException;
@@ -107,7 +108,7 @@ readonly class SseStream implements IteratorAggregate
 
     /**
      * @return Generator<int, string>
-     * @throws JsonException|SseException
+     * @throws JsonException|PubSubException|SseException
      */
     public function getIterator(): Generator
     {
@@ -122,7 +123,7 @@ readonly class SseStream implements IteratorAggregate
 
     /**
      * @return Generator<int, string>
-     * @throws JsonException|SseException
+     * @throws JsonException|PubSubException|SseException
      */
     private function iterateSubscription(): Generator
     {

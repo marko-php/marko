@@ -6,17 +6,20 @@ namespace Marko\PubSub\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\UnsupportedFeature;
+use Throwable;
 
 class PubSubException extends MarkoException
 {
     public static function connectionFailed(
         string $driver,
         string $reason,
+        ?Throwable $previous = null,
     ): self {
         return new self(
             message: "Failed to connect to pub/sub driver '$driver'.",
             context: "Connection attempt to driver '$driver' failed: $reason",
             suggestion: "Check that the '$driver' server is running and accessible, and verify your connection configuration.",
+            previous: $previous,
         );
     }
 
