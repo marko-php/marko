@@ -57,7 +57,45 @@ class ProductController
 }
 ```
 
-Tags in the attribute are literal: route placeholders such as `product-{id}` are not filled in. To tag a page with `product-42`, return the tag from a [tag provider](/docs/packages/page-cache/#dynamic-tags-from-the-request).
+Tags in the attribute are literal. A placeholder such as `product-{id}` throws a `PageCacheException` at boot. To tag a page with `product-42`, return the tag from a [tag provider](/docs/packages/page-cache/#dynamic-tags-from-the-request):
+
+```php
+use App\Catalog\Repository\ProductRepository;
+use Marko\PageCache\Attributes\Cacheable;
+use Marko\PageCache\Contracts\CacheTagProviderInterface;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+
+class ProductController
+{
+    public function __construct(
+        private ProductRepository $productRepository,
+    ) {}
+
+    #[Get('/products/{id}')]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'], provider: ProductTagProvider::class)]
+    public function show(int $id): Response
+    {
+        return Response::json($this->productRepository->findOrFail($id));
+    }
+}
+
+class ProductTagProvider implements CacheTagProviderInterface
+{
+    public function tags(
+        Request $request,
+        Cacheable $attribute,
+    ): array {
+        // The request holds no route parameters, so read the id from the path: /products/42
+        $id = basename($request->path());
+
+        return ["product-$id"];
+    }
+}
+```
+
+The entity purges `product-7`, not `product-blue-shirt`. If a page is found by slug, look the entity up in the provider and return its id tag.
 
 ### Automatic Purge on Save
 
