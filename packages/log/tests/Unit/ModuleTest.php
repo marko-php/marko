@@ -38,8 +38,30 @@ function logModuleContainer(
         $container->bind($abstract, $concrete);
     }
 
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
+
     return $container;
 }
+
+it('passes the configured channel, level and clock to the logger', function (): void {
+    $handler = new RecordingHandler();
+    $container = logModuleContainer([
+        'log.level' => 'info',
+        'log.handlers' => ['recording'],
+        'log.handler_map' => ['recording' => RecordingHandler::class],
+    ]);
+    $container->instance(RecordingHandler::class, $handler);
+
+    $logger = $container->get(LoggerInterface::class);
+    $logger->debug('Below threshold');
+    $logger->info('Kept');
+
+    expect($handler->records)->toHaveCount(1)
+        ->and($handler->records[0]->channel)->toBe('app')
+        ->and($handler->records[0]->datetime->format('Y-m-d H:i:s'))->toBe('2026-01-21 09:30:15');
+});
 
 it('binds LoggerInterface to the shared Logger built from the configured handlers', function (): void {
     $handler = new RecordingHandler();
