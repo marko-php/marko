@@ -155,13 +155,35 @@ $byChannel = new ChannelResolver()->resolve([$user1, $user2], $notification);
 
 ### Registering Custom Channels
 
-Register channels via `NotificationManager`:
+Register channels in your module's `boot` callback in `module.php`. Marko injects typed parameters, so ask for `NotificationManager`:
 
 ```php
+use App\Sms\SmsChannel;
+use App\Sms\SmsClient;
 use Marko\Notification\NotificationManager;
 
-$notificationManager->register('sms', new SmsChannel($smsClient));
+return [
+    'boot' => function (NotificationManager $notificationManager, SmsClient $smsClient): void {
+        $notificationManager->register('sms', new SmsChannel($smsClient));
+    },
+];
 ```
+
+`register()` also accepts a closure. The manager calls it again every time the channel is resolved, once per channel per send, and never caches the result. Use a closure when building the channel opens a connection, so booting stays free of connections:
+
+```php
+use App\Sms\SmsChannel;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Notification\NotificationManager;
+
+return [
+    'boot' => function (NotificationManager $notificationManager, ContainerInterface $container): void {
+        $notificationManager->register('sms', fn (): SmsChannel => $container->get(SmsChannel::class));
+    },
+];
+```
+
+Resolve the client inside the closure, as above. A client injected into `boot` is built while the app boots.
 
 ## Customization
 
@@ -225,12 +247,13 @@ public function resolve(
 ### NotificationManager
 
 ```php
+use Closure;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\Contracts\ChannelInterface;
 
 public function register(
     string $name,
-    ChannelInterface $channel,
+    ChannelInterface|Closure $channel,
 ): void;
 public function channel(string $name): ChannelInterface;
 public function hasChannel(string $name): bool;
