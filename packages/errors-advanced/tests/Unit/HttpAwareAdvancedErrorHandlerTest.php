@@ -165,6 +165,29 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
             ->and(json_decode($output, true))->toBe(['message' => 'Server Error']);
     });
 
+    it('renders JSON for a JSON body with Accept */*', function (): void {
+        [$handler, $output] = handleWithAdvanced(
+            advancedWebEnvironment(
+                production: true,
+                server: ['HTTP_ACCEPT' => '*/*', 'CONTENT_TYPE' => 'application/json'],
+            ),
+            new RuntimeException('secret'),
+        );
+
+        expect($handler->headersSent['Content-Type'])->toBe('application/json')
+            ->and(json_decode($output, true))->toBe(['message' => 'Server Error']);
+    });
+
+    it('renders HTML when Accept prefers HTML over JSON', function (): void {
+        [$handler, $output] = handleWithAdvanced(
+            advancedWebEnvironment(production: true, server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
+            new RuntimeException('secret'),
+        );
+
+        expect($handler->headersSent['Content-Type'])->toBe('text/html; charset=UTF-8')
+            ->and($output)->toContain('An error occurred');
+    });
+
     it('uses the status of an HttpExceptionInterface that reaches the handler', function (): void {
         [$handler, $output] = handleWithAdvanced(
             advancedWebEnvironment(production: true, server: ['HTTP_ACCEPT' => 'application/json']),

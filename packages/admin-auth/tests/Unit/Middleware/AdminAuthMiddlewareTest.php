@@ -408,6 +408,23 @@ it(
     },
 );
 
+it(
+    'throws a 401 for an unauthenticated JSON body without an Accept header on a stateful guard',
+    function (): void {
+        $middleware = createMiddleware(guard: new FakeGuard(name: 'admin', attemptResult: false));
+
+        $request = (new Request(server: [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/admin/api/posts',
+            'CONTENT_TYPE' => 'application/json',
+        ]))->withRoute(TestControllerWithPermission::class, 'create');
+
+        $exception = captureHttpException($middleware, $request);
+
+        expect($exception->getStatusCode())->toBe(401);
+    },
+);
+
 it('throws a 401 HttpException for an unauthenticated request asking for a +json type', function (): void {
     $guard = new FakeGuard(name: 'admin', attemptResult: false); // No user
 

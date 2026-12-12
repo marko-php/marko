@@ -99,6 +99,37 @@ describe('Environment::acceptsJson()', function (): void {
             )->toBeFalse()
             ->and((new Environment(server: []))->acceptsJson())->toBeFalse();
     });
+
+    it('accepts JSON for a JSON body with Accept */*', function (): void {
+        $environment = new Environment(server: ['HTTP_ACCEPT' => '*/*', 'CONTENT_TYPE' => 'application/json']);
+
+        expect($environment->acceptsJson())->toBeTrue();
+    });
+
+    it('does not accept JSON when Accept refuses it with q=0', function (): void {
+        $environment = new Environment(server: ['HTTP_ACCEPT' => 'application/json;q=0']);
+
+        expect($environment->acceptsJson())->toBeFalse();
+    });
+
+    it('accepts the format with the highest q value when Accept names HTML and JSON', function (): void {
+        expect((new Environment(server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']))->acceptsJson())
+            ->toBeFalse()
+            ->and((new Environment(server: ['HTTP_ACCEPT' => 'text/html;q=0.5, application/json']))->acceptsJson())
+            ->toBeTrue();
+    });
+
+    it('reads HTTP_CONTENT_TYPE before CONTENT_TYPE', function (): void {
+        $textFirst = new Environment(
+            server: ['HTTP_CONTENT_TYPE' => 'text/plain', 'CONTENT_TYPE' => 'application/json'],
+        );
+        $jsonFirst = new Environment(
+            server: ['HTTP_CONTENT_TYPE' => 'application/json', 'CONTENT_TYPE' => 'text/plain'],
+        );
+
+        expect($textFirst->acceptsJson())->toBeFalse()
+            ->and($jsonFirst->acceptsJson())->toBeTrue();
+    });
 });
 
 describe('JsonFormatter', function (): void {

@@ -7,6 +7,7 @@ namespace Marko\Core\Error;
 use Closure;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Http\JsonNegotiation;
 use Throwable;
 
 /**
@@ -131,7 +132,7 @@ class BootstrapErrorHandler
         );
 
         $development = $this->appEnvironment->isDevelopment();
-        $json = $this->acceptsJson();
+        $json = JsonNegotiation::serverWantsJson($_SERVER);
 
         if (
             PHP_SAPI !== 'cli'
@@ -160,7 +161,12 @@ class BootstrapErrorHandler
         if ($json) {
             return (string) json_encode(
                 ['message' => self::GENERIC_MESSAGE, 'exception' => $detail] + $this->fixDetails($throwable),
-                JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+                JSON_UNESCAPED_SLASHES
+                | JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT
+                | JSON_INVALID_UTF8_SUBSTITUTE,
             );
         }
 
@@ -196,17 +202,5 @@ class BootstrapErrorHandler
         }
 
         return $lines;
-    }
-
-    private function acceptsJson(): bool
-    {
-        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
-
-        if (!is_string($accept)) {
-            return false;
-        }
-
-        return str_contains($accept, 'application/json')
-            || str_contains($accept, '+json');
     }
 }

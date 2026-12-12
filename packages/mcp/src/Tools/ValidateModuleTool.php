@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mcp\Tools;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 
 readonly class ValidateModuleTool implements ToolHandlerInterface
 {
@@ -25,6 +26,7 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         );
     }
 
+    /** @throws IndexCacheException */
     public function handle(
         array $arguments,
     ): array {
@@ -57,34 +59,34 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
             ];
         }
 
-        $prefix = $this->classPrefix($moduleName);
-        $modulePlugins = array_filter(
-            $this->index->getPlugins(),
-            fn ($p) => str_starts_with($p->class, $prefix),
-        );
+        $namespacePrefix = rtrim($module->namespace, '\\') . '\\';
+        $groups = [];
 
-        $bySortOrderTarget = [];
-
-        foreach ($modulePlugins as $p) {
-            if ($p->type !== 'Before') {
+        foreach ($this->index->getPlugins() as $plugin) {
+            if (!$plugin->sortOrderKnown) {
                 continue;
             }
 
-            $key = $p->target . '::' . $p->method . ':' . $p->sortOrder;
-            $bySortOrderTarget[$key][] = $p;
+            $key = $plugin->type . '|' . $plugin->target . '|' . $plugin->method . '|' . $plugin->sortOrder;
+            $groups[$key][] = $plugin;
         }
 
-        foreach ($bySortOrderTarget as $group) {
-            if (count($group) > 1) {
-                foreach ($group as $p) {
-                    $diagnostics[] = [
-                        'severity' => 'warning',
-                        'message' => "Duplicate Before sortOrder $p->sortOrder for $p->target::$p->method",
-                        'file' => $module->path,
-                        'line' => 0,
-                        'suggestion' => 'Adjust sortOrder values to be unique per target method',
-                    ];
-                }
+        foreach ($groups as $group) {
+            $classes = array_values(array_unique(array_map(fn ($p) => $p->class, $group)));
+
+            if (
+                count($classes) > 1
+                && array_any($classes, fn ($class) => str_starts_with($class, $namespacePrefix))
+            ) {
+                $first = $group[0];
+                $classNames = implode(' and ', $classes);
+                $diagnostics[] = [
+                    'severity' => 'error',
+                    'message' => "Plugins have conflicting sort order ($first->sortOrder) for $first->type hook on '$first->target::$first->method()': " . $classNames,
+                    'file' => $module->path,
+                    'line' => 0,
+                    'suggestion' => 'Change the sortOrder on one of the plugins. The application does not boot while they are equal.',
+                ];
             }
         }
 
@@ -119,20 +121,5 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         }
 
         return ['content' => [['type' => 'text', 'text' => $text]]];
-    }
-
-    private function classPrefix(
-        string $moduleName,
-    ): string {
-        $parts = explode('/', $moduleName, 2);
-
-        if (count($parts) !== 2) {
-            return '';
-        }
-
-        $vendor = ucfirst($parts[0]);
-        $name = str_replace(' ', '', ucwords(str_replace(['-', '_'], ' ', $parts[1])));
-
-        return "$vendor\\$name\\";
     }
 }
