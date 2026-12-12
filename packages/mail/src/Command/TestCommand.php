@@ -8,9 +8,9 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
-use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\MessageException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 
 /** @noinspection PhpUnused */
@@ -19,9 +19,11 @@ readonly class TestCommand implements CommandInterface
 {
     public function __construct(
         private MailerInterface $mailer,
-        private MailConfig $config,
     ) {}
 
+    /**
+     * @throws MessageException
+     */
     public function execute(
         Input $input,
         Output $output,
@@ -41,7 +43,6 @@ readonly class TestCommand implements CommandInterface
 
         $message = Message::create()
             ->to($email)
-            ->from($this->config->fromAddress(), $this->config->fromName())
             ->subject($subject)
             ->text('This is a test email sent from Marko to verify your mail configuration is working correctly.')
             ->html(

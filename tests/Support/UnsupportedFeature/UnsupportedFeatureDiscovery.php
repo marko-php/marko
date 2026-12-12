@@ -12,9 +12,8 @@ use UnexpectedValueException;
 /**
  * Discovers every PHP source file under `packages/*\/src`.
  *
- * Deliberately not restricted to `Exceptions/` directories: `packages/mail/src/Exception/`
- * is singular and `PluginArgumentCountException` sits in `Plugin/`. The detector decides
- * which declared classes matter.
+ * Deliberately not restricted to `Exceptions/` directories: `PluginArgumentCountException`
+ * sits in `Plugin/`. The detector decides which declared classes matter.
  */
 readonly class UnsupportedFeatureDiscovery
 {
@@ -23,8 +22,9 @@ readonly class UnsupportedFeatureDiscovery
      *
      * @throws UnexpectedValueException
      */
-    public function discover(string $packagesRoot): array
-    {
+    public function discover(
+        string $packagesRoot,
+    ): array {
         $files = [];
 
         $entries = scandir($packagesRoot);
@@ -36,7 +36,11 @@ readonly class UnsupportedFeatureDiscovery
         foreach ($entries as $entry) {
             $srcDirectory = $packagesRoot . '/' . $entry . '/src';
 
-            if ($entry === '.' || $entry === '..' || !is_dir($srcDirectory)) {
+            if (
+                $entry === '.'
+                || $entry === '..'
+                || !is_dir($srcDirectory)
+            ) {
                 continue;
             }
 
@@ -46,7 +50,10 @@ readonly class UnsupportedFeatureDiscovery
 
             foreach ($iterator as $fileInfo) {
                 /** @var SplFileInfo $fileInfo */
-                if ($fileInfo->isFile() && $fileInfo->getExtension() === 'php') {
+                if (
+                    $fileInfo->isFile()
+                    && $fileInfo->getExtension() === 'php'
+                ) {
                     $files[] = $fileInfo->getPathname();
                 }
             }

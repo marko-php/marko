@@ -3,11 +3,25 @@
 declare(strict_types=1);
 
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Mail\Log\Exceptions\MailLogException;
 use Marko\Mail\Log\ProductionGuard;
 use Marko\Mail\Log\Tests\Support\MailLogFactory;
 
 describe('ProductionGuard', function (): void {
+    it('lets a catch of MailException handle mail-log refusing to run in production', function (): void {
+        $guard = MailLogFactory::guard('production');
+        $caught = null;
+
+        try {
+            $guard->check();
+        } catch (MailException $e) {
+            $caught = $e;
+        }
+
+        expect($caught)->toBeInstanceOf(MailLogException::class);
+    });
+
     it('refuses to boot in production by default', function (string $environment): void {
         $guard = MailLogFactory::guard($environment);
 

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Exceptions;
 
-use Marko\Mail\Exception\MailException;
-
 class ViewNotInstalledException extends MailException
 {
     public static function forTemplate(

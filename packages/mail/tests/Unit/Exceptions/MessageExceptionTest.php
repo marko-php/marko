@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Marko\Mail\Exception\MailException;
-use Marko\Mail\Exception\MessageException;
+use Marko\Mail\Exceptions\MailException;
+use Marko\Mail\Exceptions\MessageException;
 
 test('MessageException has invalidEmailAddress factory method', function () {
     $exception = MessageException::invalidEmailAddress('not-an-email');
@@ -11,9 +11,9 @@ test('MessageException has invalidEmailAddress factory method', function () {
     expect($exception)
         ->toBeInstanceOf(MessageException::class)
         ->toBeInstanceOf(MailException::class)
-        ->getMessage()->toBe('Invalid email address.')
-        ->getContext()->toBe('The address "not-an-email" is not a valid email address.')
-        ->getSuggestion()->toBe('Provide a valid email address in the format: name@example.com');
+        ->getMessage()->toBe("Invalid email address: 'not-an-email'")
+        ->getContext()->toBe("While validating email address 'not-an-email'")
+        ->getSuggestion()->toBe('Provide a valid email address in the format user@domain.com');
 });
 
 test('MessageException has attachmentNotFound factory method', function () {
@@ -21,9 +21,9 @@ test('MessageException has attachmentNotFound factory method', function () {
 
     expect($exception)
         ->toBeInstanceOf(MessageException::class)
-        ->getMessage()->toBe('Attachment file not found.')
-        ->getContext()->toBe('Could not find file at: /path/to/missing/file.pdf')
-        ->getSuggestion()->toBe('Verify the file path is correct and the file exists.');
+        ->getMessage()->toBe("Attachment file not found: '/path/to/missing/file.pdf'")
+        ->getContext()->toBe('Attempted to attach file: /path/to/missing/file.pdf')
+        ->getSuggestion()->toBe('Verify the file path exists and is readable.');
 });
 
 test('MessageException has noRecipients factory method', function () {

@@ -242,64 +242,49 @@ This constraint is inherited from the single-binding design of `ConnectionInterf
 
 ## Customization
 
-To use your own connection class, register it from a [`boot` callback](/docs/concepts/dependency-injection/#overriding-another-modules-bindings) in your module. A `#[Preference(replaces: ReadWriteConnection::class)]` has no effect on `ConnectionInterface`: this package creates `ReadWriteConnection` itself in its own `boot` callback and registers the finished object, so the container never resolves the class.
+The container builds `ReadWriteConnection`, `RandomReplicaSelector` and `WeightedReplicaSelector`, so a [Preference](/docs/packages/core/) on any of the three takes effect. To use your own connection class, extend `ReadWriteConnection` and replace it:
 
-```php title="module.php"
+```php title="src/Database/CustomReadWriteConnection.php"
 <?php
 
 declare(strict_types=1);
 
-use Acme\Database\ReadWrite\Connection\CustomReadWriteConnection;
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
-use Marko\Database\Config\DatabaseConfig;
-use Marko\Database\Config\DatabaseTimezoneConfig;
-use Marko\Database\Connection\ConnectionFactoryInterface;
-use Marko\Database\Connection\ConnectionInterface;
-use Marko\Database\Connection\TransactionInterface;
-use Marko\Database\ReadWrite\Config\ReadWriteConnectionConfig;
-use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
-use Marko\Database\ReadWrite\Replica\WeightedReplicaSelector;
+namespace Acme\Database;
 
-return [
-    'boot' => function (
-        ContainerInterface $container,
-        ConfigRepositoryInterface $config,
-        ConnectionFactoryInterface $connectionFactory,
-        DatabaseTimezoneConfig $databaseTimezoneConfig,
-    ): void {
-        if ($config->get('database.driver') !== 'readwrite') {
-            return;
-        }
+use Marko\Core\Attributes\Preference;
+use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 
-        $readWriteConfig = ReadWriteConnectionConfig::fromArray([
-            'connections' => $config->get('database.connections'),
-        ]);
-
-        $makeNode = fn (array $node): ConnectionInterface => $connectionFactory->make(DatabaseConfig::fromArray([
-            ...$node,
-            'timezone' => $databaseTimezoneConfig->timezone->getName(),
-        ]));
-
-        $connection = new CustomReadWriteConnection(
-            write: $makeNode($readWriteConfig->write),
-            replicas: array_map($makeNode, $readWriteConfig->reads),
-            replicaSelector: $readWriteConfig->readStrategy === 'weighted'
-                ? new WeightedReplicaSelector(
-                    array_map(fn (array $node): int => $node['weight'] ?? 1, $readWriteConfig->reads),
-                )
-                : new RandomReplicaSelector(),
-        );
-
-        $container->instance(ConnectionInterface::class, $connection);
-        $container->instance(TransactionInterface::class, $connection);
-    },
-];
+#[Preference(replaces: ReadWriteConnection::class)]
+class CustomReadWriteConnection extends ReadWriteConnection {}
 ```
 
-Require `marko/database-readwrite` in your module's `composer.json`, so your `boot` callback runs after the package's and replaces its connection.
+To change how a replica is chosen, replace `RandomReplicaSelector` or `WeightedReplicaSelector` the same way. A selector implements `select(array $replicas): ConnectionInterface` and returns one connection from the list. A selector that extends a shipped selector must be a `readonly` class, because both are `readonly`:
 
-Your `CustomReadWriteConnection` must extend `ReadWriteConnection` (or independently implement `ConnectionInterface` and `TransactionInterface`).
+```php title="src/Database/FirstReplicaSelector.php"
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Database;
+
+use Marko\Core\Attributes\Preference;
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\ReadWrite\Replica\RandomReplicaSelector;
+
+#[Preference(replaces: RandomReplicaSelector::class)]
+readonly class FirstReplicaSelector extends RandomReplicaSelector
+{
+    public function select(
+        array $replicas,
+    ): ConnectionInterface {
+        return $replicas[array_key_first($replicas)];
+    }
+}
+```
+
+If your replacement has its own constructor, keep the parameter names the container fills from the module's `arguments`. A connection takes `$write`, `$replicas` and `$replicaSelector`. `WeightedReplicaSelector` takes `$weights`. With other names, boot fails with an `ArgumentException`, whatever driver is configured.
+
+To register your own connection instead, do it from a [`boot` callback](/docs/concepts/dependency-injection/#overriding-another-modules-bindings) in your module. Require `marko/database-readwrite` in your module's `composer.json`, so your `boot` callback runs after the package's.
 
 ## API Reference
 
