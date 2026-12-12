@@ -70,7 +70,7 @@ This release changes the queue contracts once for the per-job features built on 
 
 #### Upgrading from 0.16
 
-See [Jobs Take Services in handle()](/docs/guides/upgrading/#jobs-take-services-in-handle) and [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide. The notes below are for older releases.
+See [Jobs Take Services in handle()](/docs/guides/upgrading/#jobs-take-services-in-handle) and [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide. The other upgrade notes on this page are for older releases.
 
 #### Upgrade note: `handleUndecodablePayload()`
 
