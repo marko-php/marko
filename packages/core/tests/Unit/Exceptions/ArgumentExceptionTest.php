@@ -104,3 +104,29 @@ it('explains that arguments on a class rebound to another class never apply', fu
         ->and($exception->getSuggestion())
         ->toContain("Key the arguments by 'App\SmtpMailer'");
 });
+
+it('names make() in the errors a runtime value can cause', function (): void {
+    $exceptions = [
+        ArgumentException::closureBound('App\Mailer'),
+        ArgumentException::noConstructor('App\Mailer'),
+        ArgumentException::unknownParameter('App\Mailer', 'hots', ['host']),
+        ArgumentException::typeMismatch('App\Mailer', 'port', 'int', 'string'),
+        ArgumentException::classDoesNotSatisfyType('App\Mailer', 'transport', 'App\TransportInterface', 'App\Other'),
+        ArgumentException::ambiguousType('App\Mailer', 'transport', 'int|string'),
+        ArgumentException::variadicParameter('App\Mailer', 'hosts'),
+    ];
+
+    foreach ($exceptions as $exception) {
+        $text = $exception->getMessage() . ' ' . $exception->getContext() . ' ' . $exception->getSuggestion();
+
+        expect($text)->toContain('make()');
+    }
+
+    expect($exceptions[0]->getSuggestion())
+        ->toContain('pass the values inside the closure')
+        ->toContain('bind the class to a class')
+        ->toContain('higher-priority module')
+        ->and($exceptions[6]->getSuggestion())
+        ->toContain('get()')
+        ->toContain('array parameter');
+});

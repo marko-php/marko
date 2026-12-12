@@ -171,25 +171,30 @@ return [
 
 ### Factory Bindings
 
-For complex instantiation, use a closure that receives the container:
+To give a class values from config, bind the interface to the class and set the values with `arguments`. The container still builds the class, so Preferences and plugins apply. A value that needs a service is a closure that receives the container:
 
 ```php
+use App\Cache\FileStore;
+use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\Contracts\CacheInterface;
 use Marko\Core\Container\ContainerInterface;
 
 return [
     'enabled' => true,
     'bindings' => [
-        CacheInterface::class => function (ContainerInterface $container): CacheInterface {
-            $config = $container->get(CacheConfig::class);
-
-            return new RedisCache(
-                host: $config->host,
-                port: $config->port,
-            );
-        },
+        CacheInterface::class => FileStore::class,
+    ],
+    'arguments' => [
+        FileStore::class => [
+            'path' => fn (ContainerInterface $container): string => $container->get(CacheConfig::class)->path(),
+        ],
     ],
 ];
 ```
+
+Use a closure binding only when the construction has real branching. A closure binding that calls `new` bypasses Preferences and plugins on that class.
+
+For values known only at runtime, inject `Marko\Core\Container\ObjectFactoryInterface` and call `make(FileStore::class, ['path' => $path])`. Use `new` for values (entities, messages, records), never for services.
 
 ### Disabling a Module
 
