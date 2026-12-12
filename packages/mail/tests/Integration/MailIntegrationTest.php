@@ -4,52 +4,51 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Tests\Integration;
 
-use Closure;
 use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Exception\MailException;
 use Marko\Mail\Smtp\SmtpConfig;
 use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpMailerFactory;
+use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /**
- * Create a stub socket for integration testing.
+ * A stub socket for integration testing.
  */
-function createIntegrationSocket(): SocketInterface
+class IntegrationSocket implements SocketInterface
 {
-    return new class () implements SocketInterface
+    public private(set) bool $connected = false;
+
+    public function connect(
+        string $host,
+        int $port,
+        ?string $encryption = null,
+        ?Duration $timeout = null,
+    ): void {
+        $this->connected = true;
+    }
+
+    public function read(): string
     {
-        public private(set) bool $connected = false;
+        return "220 smtp.example.com ESMTP\r\n";
+    }
 
-        public function connect(
-            string $host,
-            int $port,
-            ?string $encryption = null,
-            ?Duration $timeout = null,
-        ): void {
-            $this->connected = true;
-        }
+    public function write(
+        string $data,
+    ): void {}
 
-        public function read(): string
-        {
-            return "220 smtp.example.com ESMTP\r\n";
-        }
+    public function enableTls(): bool
+    {
+        return true;
+    }
 
-        public function write(string $data): void {}
-
-        public function enableTls(): bool
-        {
-            return true;
-        }
-
-        public function close(): void
-        {
-            $this->connected = false;
-        }
-    };
+    public function close(): void
+    {
+        $this->connected = false;
+    }
 }
 
 test('MailConfig loads from config file', function (): void {
@@ -112,7 +111,7 @@ test('SmtpConfig extracts SMTP settings from MailConfig', function (): void {
         ->and($smtpConfig->authMode())->toBe('plain');
 });
 
-test('SmtpMailerFactory creates configured mailer', function (): void {
+test('SmtpMailerFactory connects the configured transport', function (): void {
     $configRepo = new FakeConfigRepository([
         'mail' => true,
         'mail.driver' => 'smtp',
@@ -127,13 +126,13 @@ test('SmtpMailerFactory creates configured mailer', function (): void {
 
     $mailConfig = new MailConfig($configRepo);
     $smtpConfig = new SmtpConfig($mailConfig);
-    $socket = createIntegrationSocket();
+    $socket = new IntegrationSocket();
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $mailer = $factory->create();
+    $transport = new SmtpTransport($socket);
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
 
-    expect($mailer)->toBeInstanceOf(MailerInterface::class)
-        ->and($mailer)->toBeInstanceOf(SmtpMailer::class);
+    expect($factory->connect())->toBe($transport)
+        ->and($socket->connected)->toBeTrue();
 });
 
 test('module bindings resolve correctly', function (): void {
@@ -146,7 +145,7 @@ test('module bindings resolve correctly', function (): void {
     expect($smtpModule)->toBeArray()
         ->and($smtpModule)->toHaveKey('bindings')
         ->and($smtpModule['bindings'])->toHaveKey(MailerInterface::class)
-        ->and($smtpModule['bindings'][MailerInterface::class])->toBeInstanceOf(Closure::class);
+        ->and($smtpModule['bindings'][MailerInterface::class])->toBe(SmtpMailer::class);
 });
 
 test('missing driver throws MailException', function (): void {

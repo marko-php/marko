@@ -67,7 +67,7 @@ Using `ssl` against a STARTTLS port, or `tls` against an implicit-TLS port, fail
 
 ### Automatic via Binding
 
-Installing the package binds `MailerInterface` for you, through `SmtpMailerFactory`, which connects and authenticates when the mailer is resolved. Don't bind `MailerInterface` to `SmtpMailer::class` yourself: that skips the factory, so the mailer has no connection.
+Installing the package binds `MailerInterface` to `SmtpMailer` for you. The container builds the mailer and its `SmtpTransport`, and the module gives `SmtpMailer` a transport that `SmtpMailerFactory::connect()` has connected and authenticated. The connection opens when the mailer is resolved, not at boot.
 
 Inject `MailerInterface` and send emails:
 
@@ -122,6 +122,10 @@ readonly class CustomSmtpMailer extends SmtpMailer
     // Custom SMTP behavior
 }
 ```
+
+A Preference on `SmtpTransport` works too. `SmtpMailer` is a `readonly class`, but `SmtpTransport` is not, so a class that extends the transport must not be `readonly`.
+
+If your replacement mailer has its own constructor, keep a parameter named `$transport`. The module passes the connected transport under that name, and boot fails with an `ArgumentException` without it.
 
 ## API Reference
 
