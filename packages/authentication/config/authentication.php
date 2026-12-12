@@ -65,11 +65,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Redirects
+    |--------------------------------------------------------------------------
+    |
+    | 'login' is where AuthMiddleware sends a guest, after remembering the
+    | URL they asked for so the login can return them with
+    | IntendedUrlInterface::pull(). 'home' is where GuestMiddleware sends a
+    | signed-in user. Both are URL paths your app serves. A 'redirectTo'
+    | argument set in an app module overrides them.
+    |
+    */
+    'redirects' => [
+        'login' => '/login',
+        'home' => '/',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Hashing
     |--------------------------------------------------------------------------
     |
-    | Configuration for password hashing. The bcrypt driver is recommended
-    | for most applications.
+    | Passwords are hashed with bcrypt at 'bcrypt.cost'. To use another
+    | algorithm such as Argon2id, install marko/hashing and set HASH_DRIVER:
+    | config/hashing.php then governs login passwords and 'bcrypt.cost' here
+    | is ignored.
     |
     | The remaining keys are the app-wide password rules that
     | AuthRules::password() builds: at least 'min' characters (1 or more),
@@ -79,7 +98,6 @@ return [
     |
     */
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 12,
         ],

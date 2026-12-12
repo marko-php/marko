@@ -98,7 +98,7 @@ class UniqueJobStack
 
     public function jobRunner(): JobRunner
     {
-        return new JobRunner($this->container, $this->jobEnvelope, $this->eventDispatcher);
+        return new JobRunner($this->container, $this->eventDispatcher);
     }
 
     public function failedJobHandler(

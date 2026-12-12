@@ -2,11 +2,63 @@
 
 declare(strict_types=1);
 
+use Marko\Amphp\Command\MessageHandlerInterface;
+use Marko\Config\ConfigRepository;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
+use Marko\DevServer\Detection\PubSubDetector;
+use Marko\PubSub\Message;
+use Marko\PubSub\Redis\Driver\RedisSubscriber;
+use Marko\PubSub\SubscriberInterface;
+
 // ---------------------------------------------------------------------------
 // Shared devserver test helpers (loaded via composer autoload-dev.files)
 // ---------------------------------------------------------------------------
 
 if (!function_exists('devserverWaitUntil')) {
+    /**
+     * The PubSubDetector of an app, resolved from a real container and a real config.
+     *
+     * The defaults are a complete app: a bound subscriber, a bound message handler and one channel. Each
+     * argument leaves out exactly one of the three. Neither bound class is ever built.
+     *
+     * @param list<string>|null $channels The amphp.channels value, or null for an app with no amphp config at all
+     */
+    function devserverPubSubDetector(
+        bool $subscriber = true,
+        bool $handler = true,
+        ?array $channels = ['orders'],
+    ): PubSubDetector {
+        $container = new Container();
+        $config = new ConfigRepository(
+            $channels === null
+                ? []
+                : ['amphp' => ['channels' => $channels]],
+        );
+
+        $container->instance(ContainerInterface::class, $container);
+        $container->instance(ConfigRepositoryInterface::class, $config);
+
+        if ($subscriber) {
+            $container->bind(SubscriberInterface::class, RedisSubscriber::class);
+        }
+
+        if ($handler) {
+            $container->bind(MessageHandlerInterface::class, DevserverPubSubMessageHandler::class);
+        }
+
+        return $container->get(PubSubDetector::class);
+    }
+
+    /**
+     * The PubSubDetector of an app that has none of pub/sub: no driver, no handler and no amphp config.
+     */
+    function devserverEmptyPubSubDetector(): PubSubDetector
+    {
+        return devserverPubSubDetector(subscriber: false, handler: false, channels: null);
+    }
+
     /**
      * Poll a condition until it holds or the deadline passes.
      *
@@ -246,6 +298,16 @@ if (!function_exists('devserverWaitUntil')) {
 }
 
 use Marko\DevServer\Process\PidFile;
+
+/**
+ * A message handler that does nothing, bound where a test needs the listener's handler to exist.
+ */
+class DevserverPubSubMessageHandler implements MessageHandlerInterface
+{
+    public function handle(
+        Message $message,
+    ): void {}
+}
 
 /**
  * A PidFile that never signals a real process.

@@ -8,6 +8,8 @@ Cache-backed rate limiter with route middleware --- per-route limits via `#[Rate
 composer require marko/ratelimiter
 ```
 
+You also need a cache driver, such as `marko/cache-file`.
+
 ## Quick Example
 
 ```php

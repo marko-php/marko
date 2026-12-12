@@ -47,6 +47,50 @@ describe('Request JSON', function (): void {
             ->and((new Request())->wantsJson())->toBeFalse();
     });
 
+    it('wants JSON for a JSON body without an Accept header', function (): void {
+        expect(jsonRequest('{}')->wantsJson())->toBeTrue();
+    });
+
+    it('wants JSON for a JSON body with Accept */*', function (): void {
+        $request = new Request(
+            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*'],
+        );
+
+        expect($request->wantsJson())->toBeTrue();
+    });
+
+    it('does not want JSON when Accept refuses it with q=0', function (): void {
+        $request = new Request(
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json;q=0, text/html',
+            ],
+        );
+
+        expect($request->wantsJson())->toBeFalse();
+    });
+
+    it('wants the format with the highest q value when Accept names HTML and JSON', function (): void {
+        $prefersHtml = new Request(server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']);
+        $prefersJson = new Request(server: ['HTTP_ACCEPT' => 'text/html;q=0.5, application/json']);
+
+        expect($prefersHtml->wantsJson())->toBeFalse()
+            ->and($prefersJson->wantsJson())->toBeTrue();
+    });
+
+    it('does not want JSON for a form post without an Accept preference', function (): void {
+        $request = new Request(
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+                'HTTP_ACCEPT' => '*/*',
+            ],
+        );
+
+        expect($request->wantsJson())->toBeFalse();
+    });
+
     it('returns the decoded json body', function (): void {
         $request = jsonRequest('{"title":"Hello","count":3}');
 

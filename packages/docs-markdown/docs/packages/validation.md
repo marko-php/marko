@@ -89,13 +89,29 @@ if ($this->validator->fails($input, ['email' => 'required|email'])) {
 $errors = $this->validator->validate($input, $rules);
 
 $errors->has('email');        // true if email has errors
-$errors->get('email');        // ['The email field must be a valid email.']
-$errors->first('email');      // 'The email field must be a valid email.'
+$errors->get('email');        // ['The email field must be a valid email address.']
+$errors->first('email');      // 'The email field must be a valid email address.'
 $errors->all();               // ['email' => [...], 'name' => [...]]
 $errors->toFlatArray();       // ['email: ...', 'name: ...']
 $errors->isEmpty();           // true if no errors
 $errors->count();             // total error count across all fields
 ```
+
+To see which rules failed, call `failedRules()`. It returns each rule name once, in the order the rules first failed:
+
+```php
+$errors = $this->validator->validate(
+    ['email' => 'not-an-email'],
+    ['email' => 'required|email|max:5'],
+);
+
+$errors->failedRules('email');   // ['email', 'max']
+$errors->failedRules('name');    // []
+```
+
+A built-in rule goes by its short name, however it was written: `'required'` and `new Required()` are both `required`. `Boolean` is `boolean`, never `bool`. Any other rule goes by its class name, so a `Slug` rule is `Slug::class`. A rule class of your own that extends a built-in one also goes by its class name.
+
+`failedRules()` returns an empty list for an error that came from no rule, such as `The items field must be an array to apply the items.*.name rules.`, and for errors read back after a redirect: `marko/forms` flashes the messages only, so rule names do not survive a redirect. The 422 JSON does not contain rule names either. They are available in PHP only.
 
 ### Built-in Rules
 
@@ -129,8 +145,8 @@ $errors->count();             // total error count across all fields
 | Same | `same:other_field` | Must match another field (a dot path; see [wildcards](#validating-arrays-with-wildcards)) |
 | Different | `different:other_field` | Must differ from another field (a dot path; see [wildcards](#validating-arrays-with-wildcards)) |
 | Confirmed | `confirmed` | Must have a matching `_confirmation` field next to it (`account.password` checks `account.password_confirmation`) |
-| Regex | `regex:/^\d{3}$/` | Must match the pattern |
-| Date | `date` or `date:Y-m-d` | Must be a valid date |
+| Regex | `regex:/^\d{3}$/` or `['regex:/^(draft\|published)$/']` | Must match the pattern; a pattern with `\|` needs an array (see [Regex Patterns](#regex-patterns)) |
+| Date | `date` or `date:Y-m-d` | Must be a valid date; the format may hold a comma (`date:M j, Y`) |
 | After | `after:today` or `after:starts_at` | A date later than a date or another field (see [Comparing Dates](#comparing-dates)) |
 | AfterOrEqual | `after_or_equal:starts_at` | A date no earlier than a date or another field |
 | Before | `before:2027-01-01` or `before:ends_at` | A date earlier than a date or another field |
@@ -155,7 +171,158 @@ $errors->count();             // total error count across all fields
 | CurrentPassword | `$authRules->currentPassword()` (no string form) | The signed-in user's password; from [marko/authentication](/docs/packages/authentication/#validation-rules) |
 | Password | `$authRules->password()` (no string form) | Password strength from the app-wide `authentication.password` defaults; from [marko/authentication](/docs/packages/authentication/#validation-rules) |
 
-Rules that take a number (`size`, `digits`, `digits_between`, `max_size`, `min_size`) throw `InvalidArgumentException` when it is missing or not a number, as do `after`/`before` without a reference and `uuid` with a version outside 1--8.
+Rules that take a parameter throw `InvalidArgumentException` when it is missing or not valid: `min`, `max`, `between`, `size`, `digits`, `digits_between`, `max_size` and `min_size` need a number, `in` and `not_in` need at least one value, `same`, `different` and `regex` need a field or pattern, and `after`/`before` need a reference. So does `uuid` with a version outside 1--8, and so does a `regex` pattern that does not compile.
+
+The exception message names the field: `Invalid rules for the age field: The min rule needs a number, e.g. min:5`.
+
+A field's rules are a string, an array or a `RuleInterface`. `null` or anything else that is not a rule throws `InvalidArgumentException`, both as a field's rules and as an entry in a list. `[]` means no rules. For a conditional rule, drop the `null` with `array_filter()`:
+
+```php
+$this->validator->validate($input, [
+    'email' => array_filter([
+        'string',
+        $emailRequired ? 'required' : null,
+        'email',
+    ]),
+]);
+```
+
+### Custom Messages
+
+Pass the wording you want as the third argument of `validate()`, `validateOrFail()`, `passes()` and `fails()`. A message for a field and rule is nested, field first. A text value at the top level names a rule and applies to every field that has it:
+
+```php
+$errors = $this->validator->validate(
+    ['name' => str_repeat('a', 300), 'email' => ''],
+    [
+        'name' => 'required|string|max:255',
+        'email' => 'required',
+        'title' => 'required',
+    ],
+    [
+        'required' => 'Please fill in :field.',
+        'name' => ['max' => 'Keep :field under :max characters.'],
+        'email' => ['required' => 'We need your email.'],
+    ],
+);
+
+$errors->all();
+// [
+//     'name' => ['Keep name under 255 characters.'],
+//     'email' => ['We need your email.'],
+//     'title' => ['Please fill in title.'],
+// ]
+```
+
+The message for a field and rule wins over the message for the rule, which wins over the default. A rule without a custom message keeps its default text. The 422 JSON carries the custom text.
+
+The key of a field is written as in the rules, wildcards included, and a message under it applies to every matched field. `items.0.qty` matches only when the rules have that exact key:
+
+```php
+$errors = $this->validator->validate(
+    ['items' => [['qty' => 3], ['qty' => 25]]],
+    ['items.*.qty' => 'integer|max:10'],
+    ['items.*.qty' => ['max' => 'At most :max per item.']],
+);
+
+$errors->all();
+// ['items.1.qty' => ['At most 10 per item.']]
+```
+
+A rule is named as in `failedRules()`: the short name of a built-in rule (`'required'` and `new Required()` share one message), the class name of any other. This message replaces the ones of the `Slug` rule from [Rules With Several Messages](#rules-with-several-messages):
+
+```php
+use App\Rules\Slug;
+
+$errors = $this->validator->validate(
+    ['slug' => 'My Slug'],
+    ['slug' => ['required', new Slug()]],
+    ['slug' => [Slug::class => 'Use lowercase letters and no spaces.']],
+);
+
+$errors->all();
+// ['slug' => ['Use lowercase letters and no spaces.']]
+```
+
+A rule that returns several messages from `messages()` takes the custom message once, in place of all of them. When a custom message applies, the validator calls neither `message()` nor `messages()`.
+
+A field can have the same rule twice, such as two `regex` entries. Each one that fails adds the message.
+
+#### Placeholders
+
+`:field` is the concrete field (`items.1.qty`, not `items.*.qty`). A rule can add placeholders of its own, such as `:max`, when it implements [`ParameterizedRuleInterface`](#parameterizedruleinterface). These built-in rules do:
+
+| Rule | Placeholders |
+|------|--------------|
+| `min` | `:min` |
+| `max` | `:max` |
+| `between` | `:min`, `:max` |
+| `size` | `:size` |
+| `digits` | `:digits` |
+| `digits_between` | `:min`, `:max` |
+| `min_size`, `max_size` | `:min`, `:max` (kilobytes) |
+| `in`, `not_in`, `enum` | `:values` (strings quoted: `'draft', 'published'`) |
+| `mimes` | `:extensions` |
+| `mimetypes` | `:types` |
+| `url` | `:schemes` |
+| `regex` | `:pattern`, as given |
+| `date` | `:format`, only when a format was given |
+| `uuid` | `:version`, only when a version was given |
+| `same`, `different` | `:other` |
+| `required_if`, `required_unless` | `:other`, `:values` |
+| `required_with`, `required_without` | `:other` |
+| `after`, `after_or_equal`, `before`, `before_or_equal` | `:date` |
+| `Password` from [marko/authentication](/docs/packages/authentication/#password-strength) | `:min` |
+
+Every other rule, including `distinct`, `exists`, `unique` and any custom rule that does not implement the interface, has `:field` only. `:other` and `:date` hold the concrete path after the wildcards are filled, such as `items.1.sku`. A number reads as in the default message: `max:255` gives `255`.
+
+A placeholder is a colon followed by a letter, then letters, digits or `_`. A colon directly after a letter, digit or `_` is plain text, so `Use the format HH:MM` and `https://example.com` need no escaping. The placeholders are replaced in one pass, so a value that itself contains `:max` (a wildcard index comes from the client) is not replaced again.
+
+#### Limits
+
+One array cannot hold both the messages of a field and the top-level message of a rule of the same name. When a field and a rule share a name, such as `email`, PHP keeps only the last value of the key. Use the nested form for both:
+
+```php
+[
+    'email' => [
+        'required' => 'We need your email.',
+        'email' => 'That is not an email address.',
+    ],
+]
+```
+
+A custom message on a file rule (`file`, `image`, `mimes`, `mimetypes`, `max_size` or `min_size`) replaces every error of that rule, the built-in upload errors too. Those are `The avatar field must be a file.`, `The avatar file has already been moved.`, `The avatar file is larger than the server allows.` and `The avatar file failed to upload.` A message for `image` therefore also shows for an upload that did not arrive or was too large for the server. Word it so that it fits these cases, or leave the file rules without a custom message.
+
+#### Mistakes That Throw
+
+A wrong key or placeholder throws `InvalidArgumentException` before any data is checked, even when the data is valid. A typo shows on the first call, not on the first invalid form:
+
+| Mistake | The exception names |
+|---------|---------------------|
+| A field with no rules (`['emial' => [...]]`) | the key and the fields that have rules |
+| A rule the field does not have (`['email' => ['reqired' => '...']]`) | the field, the key and the rules of the field |
+| A top-level message that matches no rule of any field, `email.required` included | the key and the rules in use, and that a message for one field is written as `['email' => ['required' => '...']]` |
+| A value that is not text, or a nested value that is not text | the key and the type found |
+| A placeholder the rule does not have (`:maximum` on `max`, `:version` on a plain `uuid`) | the placeholder, the rule, the field and the placeholders the rule has |
+| A rule whose `parameters()` has the key `field`, when a custom message applies to it | that `field` is reserved, and the rule's class |
+
+With a top-level `uuid` message that uses `:version`, every field that uses the message must have a version. A field with its own `uuid` message is not checked against the top-level one. Messages for `nullable` and `sometimes` are accepted when a field has the rule, although those rules never fail.
+
+#### Translated Messages
+
+A translated string can be passed as a message, because [marko/translation](/docs/packages/translation/) uses the same `:name` placeholders. It leaves a placeholder it gets no value for in the text, and the validator fills in `:field` and the rule's parameters.
+
+### Regex Patterns
+
+A pattern can hold `,` and `:`, so `regex:/^\d{2,4}$/` works in a string or an array. A pattern with `|` does not work in a pipe-delimited string, because the string is split at every `|`. Put it in an array:
+
+```php
+$this->validator->validate($input, [
+    'status' => ['required', 'regex:/^(draft|published)$/'],
+]);
+```
+
+An array entry that starts with `regex:` is one rule. The whole entry is the pattern, so other rules go in their own entries: `['regex:/^a$/', 'required']`, never `['regex:/^a$/|required']`.
 
 ### Implicit and Presence Rules
 
@@ -369,7 +536,7 @@ A failure throws `ValidationException`, which renders as a 422 with the file err
 
 The type rules never trust what the client sent. `image`, `mimes` and `mimetypes` read the MIME type that `UploadedFile::mimeType()` detects from the file contents, so a text file named `avatar.png` with a `Content-Type` of `image/png` fails `image` and `mimes:png`. `image` accepts JPEG, PNG, GIF and WebP only: SVG can carry script, so allow it explicitly with `mimes:svg` or `mimetypes:image/svg+xml` when you serve it safely. The `image/*` wildcard does not match SVG either: `mimetypes:image/*` rejects an SVG upload, and `mimetypes:image/*,image/svg+xml` accepts it.
 
-Every file rule fails a value that is not an uploaded file, and an upload that failed or was already moved. Failed uploads get a message that says why --- for example `The avatar file is larger than the server allows.` when the file exceeded `upload_max_filesize`.
+Every file rule fails a value that is not an uploaded file, and an upload that failed or was already moved. Failed uploads get a message that says why --- for example `The avatar file is larger than the server allows.` when the file exceeded `upload_max_filesize`. A [custom message](#limits) on a file rule replaces these too.
 
 Sizes are in kilobytes (1 KB = 1024 bytes) and the limits are inclusive. `max`, `min` and `between` keep their meaning for strings, numbers and arrays; given a file, they fail with a message that points to `max_size` / `min_size` (`The avatar field is a file: use max_size:2048 to limit its size in kilobytes.`). `max_size` and `min_size` without a number throw `InvalidArgumentException`, as do `mimes` and `mimetypes` without a list.
 
@@ -410,7 +577,7 @@ A few rules govern expansion:
 - **A non-array where a list is expected fails loudly.** When a `*` meets any other value (a string, a number, a single uploaded file), the validator reports `The items field must be an array to apply the items.*.name rules.` under the path it reached. A wildcard rule never passes silently because the data has the wrong shape.
 - **`*` is always a wildcard.** A rules key cannot address a literal `*` array key.
 - **Keys a path cannot address fail loudly.** An array key that contains a dot, or is exactly `*`, cannot be reached by a field path. The parent field gets one error (`The tags field contains a key that cannot be validated.`) and the other elements are still validated.
-- **Rule strings are parsed up front.** An unknown rule under a wildcard key throws `InvalidArgumentException` even when the parent is empty.
+- **Rule strings are parsed up front.** Every invalid rule throws `InvalidArgumentException` before any data is checked: an unknown rule, a missing parameter, a pattern that does not compile, a `null`. It throws even when the parent of a wildcard key is empty. The message names the field.
 
 ### Cross-Field Rules Inside Rows
 
@@ -508,9 +675,54 @@ $this->validator->validate($input, [
 ]);
 ```
 
+A custom rule goes by its class name in [custom messages](#custom-messages) and `failedRules()`: `[UniqueEmail::class => '...']`. Its messages can use `:field` only. To let them use the rule's own parameters too, implement `ParameterizedRuleInterface`:
+
+```php
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
+
+readonly class MaxWords implements ParameterizedRuleInterface
+{
+    public function __construct(
+        private int $max,
+    ) {}
+
+    public function passes(
+        string $field,
+        mixed $value,
+        array $data,
+    ): bool {
+        return str_word_count((string) $value) <= $this->max;
+    }
+
+    public function message(
+        string $field,
+        mixed $value,
+    ): string {
+        return "The $field field must have at most $this->max words.";
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'max' => $this->max,
+        ];
+    }
+}
+
+// Usage:
+$errors = $this->validator->validate(
+    ['bio' => str_repeat('word ', 60)],
+    ['bio' => [new MaxWords(50)]],
+    ['bio' => [MaxWords::class => 'Use at most :max words in :field.']],
+);
+
+$errors->all();
+// ['bio' => ['Use at most 50 words in bio.']]
+```
+
 ### Rules With Several Messages
 
-A rule that checks several requirements, such as a password strength rule, can implement `MultiMessageRuleInterface` to report each failed requirement as its own error. When it fails, the validator adds every string from `messages()` instead of the single `message()`:
+A rule that checks several requirements, such as a password strength rule, can implement `MultiMessageRuleInterface` to report each failed requirement as its own error. When it fails, the validator adds every string from `messages()` instead of the single `message()`. A [custom message](#custom-messages) replaces all of them: the validator adds it once and does not call `messages()`:
 
 ```php
 use Marko\Validation\Contracts\MultiMessageRuleInterface;
@@ -610,21 +822,27 @@ interface ValidatorInterface
     public function validate(
         array $data,
         array $rules,
+        array $messages = [],
     ): ValidationErrors;
     public function validateOrFail(
         array $data,
         array $rules,
+        array $messages = [],
     ): void;
     public function passes(
         array $data,
         array $rules,
+        array $messages = [],
     ): bool;
     public function fails(
         array $data,
         array $rules,
+        array $messages = [],
     ): bool;
 }
 ```
+
+`$messages` is `array<string, string|array<string, string>>`: a rule name to text, or a field to its rule names and text. See [Custom Messages](#custom-messages). All four methods throw `InvalidArgumentException` for invalid rules or messages. A class that implements this interface must add the `$messages` parameter to all four.
 
 ### RuleInterface
 
@@ -684,6 +902,17 @@ interface NumericAwareRuleInterface extends RuleInterface
 
 Implement it on a custom size rule whose meaning for a numeric string depends on the field's other rules. When a field's rules include `numeric` or `integer`, the parser replaces each such rule with the one `asNumeric()` returns. `Min`, `Max`, `Between`, and `Size` implement it (see [Numeric-Aware Rules](#numeric-aware-rules)).
 
+### ParameterizedRuleInterface
+
+```php
+interface ParameterizedRuleInterface extends RuleInterface
+{
+    public function parameters(): array; // array<string, string|int|float>
+}
+```
+
+Implement it on a custom rule to let its [custom messages](#placeholders) use the rule's own parameters. The keys are the placeholder names without the colon. Each starts with a letter followed by letters, digits or `_`, and `field` is reserved for the field name. A rule leaves out an optional parameter it was not given. A rule that does not implement the interface still works, and its custom messages can use `:field` only. `Min`, `Max`, `Between`, `Size`, `In` and the other built-in rules in the [placeholder table](#placeholders) implement it, and so does `Password` from [marko/authentication](/docs/packages/authentication/#validation-rules).
+
 ### RecordLookupInterface
 
 ```php
@@ -737,7 +966,7 @@ interface MultiMessageRuleInterface extends RuleInterface
 }
 ```
 
-When the rule fails, the validator adds each message to the field's errors instead of `message()`. `Password` from [marko/authentication](/docs/packages/authentication/#validation-rules) implements it. See [Rules With Several Messages](#rules-with-several-messages).
+When the rule fails, the validator adds each message to the field's errors instead of `message()`. A [custom message](#custom-messages) replaces all of them and is added once. `Password` from [marko/authentication](/docs/packages/authentication/#validation-rules) implements it. See [Rules With Several Messages](#rules-with-several-messages).
 
 ### ValidationErrors
 
@@ -747,7 +976,9 @@ class ValidationErrors implements Countable, IteratorAggregate
     public function add(
         string $field,
         string $message,
+        ?string $rule = null,
     ): self;
+    public function failedRules(string $field): array; // list<string>
     public function has(string $field): bool;
     public function get(string $field): array;
     public function first(string $field): ?string;
@@ -759,6 +990,8 @@ class ValidationErrors implements Countable, IteratorAggregate
     public function toFlatArray(): array;
 }
 ```
+
+`add()` takes the name of the rule that failed. `failedRules()` returns the names recorded for a field, each once, in the order they first failed, and `[]` for an error added without a rule. A class that extends `ValidationErrors` and overrides `add()` must add the `$rule` parameter. See [Working with Errors](#working-with-errors).
 
 ### ValidationException
 

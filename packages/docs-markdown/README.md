@@ -21,22 +21,18 @@ use Marko\DocsMarkdown\MarkdownRepository;
 
 $repo = $container->get(MarkdownRepository::class);
 
-foreach ($repo->all() as $doc) {
-    echo $doc->path;    // Relative path, e.g. "getting-started/installation.md"
-    echo $doc->title;   // Extracted from first H1
-    echo $doc->content; // Raw Markdown content
+foreach ($repo->listAllPages() as $id) {
+    echo $id; // Page id, e.g. "getting-started/installation"
 }
 
-$doc = $repo->find('getting-started/installation');
+$markdown = $repo->getRawMarkdown('getting-started/installation');
 ```
 
 ## API Reference
 
-- `MarkdownRepository::all()` — Return all documentation files as `MarkdownDoc[]`
-- `MarkdownRepository::find(string $path)` — Return a single doc by path (without `.md` extension)
-- `MarkdownDoc::$path` — Relative path within the docs tree
-- `MarkdownDoc::$title` — Title extracted from first H1 heading
-- `MarkdownDoc::$content` — Full Markdown content
+- `MarkdownRepository::listAllPages()` — Return every page id (relative path without `.md` extension)
+- `MarkdownRepository::getRawMarkdown(string $id)` — Return a page's raw Markdown; throws `DocsMarkdownException` when the page does not exist
+- `MarkdownRepository::getDocsPath()` — Absolute path to the package's `docs/` directory
 
 ## Documentation
 

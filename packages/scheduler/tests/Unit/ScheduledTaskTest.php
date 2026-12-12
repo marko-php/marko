@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Marko\Scheduler\CronExpression;
+use Marko\Scheduler\Exceptions\InvalidCronExpressionException;
 use Marko\Scheduler\ScheduledTask;
 
 it('creates ScheduledTask with callable and cron expression', function (): void {
@@ -45,6 +47,39 @@ it('sets custom cron expression', function (): void {
     $task->cron('15 3 * * 1');
 
     expect($task->getExpression())->toBe('15 3 * * 1');
+});
+
+it('throws from cron() when the expression is invalid', function (): void {
+    $task = new ScheduledTask(fn (): null => null);
+
+    expect(fn () => $task->cron('99 * * * *'))
+        ->toThrow(InvalidCronExpressionException::class)
+        ->and($task->getExpression())->toBe('* * * * *');
+});
+
+it('accepts the expression of every frequency helper', function (): void {
+    $tasks = [
+        new ScheduledTask(fn (): null => null)->everyMinute(),
+        new ScheduledTask(fn (): null => null)->everyFiveMinutes(),
+        new ScheduledTask(fn (): null => null)->everyTenMinutes(),
+        new ScheduledTask(fn (): null => null)->everyFifteenMinutes(),
+        new ScheduledTask(fn (): null => null)->everyThirtyMinutes(),
+        new ScheduledTask(fn (): null => null)->hourly(),
+        new ScheduledTask(fn (): null => null)->daily(),
+        new ScheduledTask(fn (): null => null)->weekly(),
+        new ScheduledTask(fn (): null => null)->monthly(),
+        new ScheduledTask(fn (): null => null)->dailyAt('03:30'),
+        new ScheduledTask(fn (): null => null)->at('23:59'),
+        new ScheduledTask(fn (): null => null)->twiceDaily(1, 13, 15),
+        new ScheduledTask(fn (): null => null)->weeklyOn(7, '08:05'),
+        new ScheduledTask(fn (): null => null)->monthlyOn(31, '00:00'),
+    ];
+
+    foreach ($tasks as $task) {
+        CronExpression::validate($task->getExpression());
+    }
+
+    expect($tasks)->toHaveCount(14);
 });
 
 it('has marko module flag in composer.json', function (): void {

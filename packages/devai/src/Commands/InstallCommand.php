@@ -50,7 +50,10 @@ readonly class InstallCommand implements CommandInterface
 
         if ($agentsArg !== null) {
             $context = new InstallationContext(
-                selectedAgents: explode(',', $agentsArg),
+                selectedAgents: array_values(array_filter(
+                    array_map(trim(...), explode(',', $agentsArg)),
+                    static fn (string $name): bool => $name !== '',
+                )),
                 force: $force,
                 updateGitignore: $gitignoreArg,
                 skipLspDeps: $skipLspDeps,
@@ -64,6 +67,8 @@ readonly class InstallCommand implements CommandInterface
             }
             $context = $this->buildContextFromDetection($detected, $force, $gitignoreArg, $skipLspDeps, $output);
         }
+
+        $this->orchestrator->assertInstallable($context, $projectRoot);
 
         if (
             !$context->skipLspDeps
@@ -199,12 +204,10 @@ readonly class InstallCommand implements CommandInterface
         bool $skipLspDeps,
         Output $output,
     ): InstallationContext {
-        $output->writeLine(
-            $detectedAgents === []
-                ? 'No agent CLIs detected on PATH.'
-                : 'Detected agents: ' . implode(', ', $detectedAgents),
-        );
-        $output->writeLine('Pass --agents=<name,name> to override.');
+        if ($detectedAgents !== []) {
+            $output->writeLine('Detected agents: ' . implode(', ', $detectedAgents));
+            $output->writeLine('Pass --agents=<name,name> to override.');
+        }
 
         return new InstallationContext(
             selectedAgents: $detectedAgents,

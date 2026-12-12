@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Contracts;
 
+use Marko\Database\Repository\RepositoryInterface;
 use Marko\Webhook\Entity\WebhookAttempt;
 
-interface WebhookAttemptRepositoryInterface
-{
-    public function save(
-        WebhookAttempt $attempt,
-    ): WebhookAttempt;
-}
+/**
+ * @extends RepositoryInterface<WebhookAttempt>
+ */
+interface WebhookAttemptRepositoryInterface extends RepositoryInterface {}

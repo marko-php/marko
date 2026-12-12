@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionFactoryInterface;
@@ -18,7 +19,9 @@ function makePgSqlTestConnection(
     return new class ($queryCalls, $executeCalls) implements ConnectionInterface, TransactionInterface
     {
         public function __construct(
+            /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
             private array &$queryCalls,
+            /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
             private array &$executeCalls,
         ) {}
 
@@ -218,57 +221,18 @@ function makePgSqlSpyFactory(): ConnectionFactoryInterface
 function makePgSqlContainer(
     ConfigRepositoryInterface $config,
     ConnectionFactoryInterface $factory,
-): ContainerInterface {
-    return new class ($config, $factory) implements ContainerInterface
-    {
-        /** @var array<string, object> */
-        public array $registered = [];
+): Container {
+    $container = new Container();
+    $container->instance(ConfigRepositoryInterface::class, $config);
+    $container->instance(ConnectionFactoryInterface::class, $factory);
 
-        public function __construct(
-            private ConfigRepositoryInterface $config,
-            private ConnectionFactoryInterface $factory,
-        ) {}
+    $module = require dirname(__DIR__, 2) . '/module.php';
 
-        public function get(
-            string $id,
-        ): mixed {
-            return match ($id) {
-                ConfigRepositoryInterface::class => $this->config,
-                ConnectionFactoryInterface::class => $this->factory,
-                default => throw new RuntimeException("Unexpected get($id)"),
-            };
-        }
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
 
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {
-            $this->registered[$id] = $instance;
-        }
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return $callable($this);
-        }
-
-        /**
-         * @return array<string, object>
-         */
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 function bootPgSqlModule(
@@ -286,8 +250,7 @@ describe('pgsql wiring integration', function (): void {
 
         bootPgSqlModule($container);
 
-        expect($container->registered)->toHaveKey(ConnectionInterface::class)
-            ->and($container->registered[ConnectionInterface::class])->toBeInstanceOf(ReadWriteConnection::class);
+        expect($container->get(ConnectionInterface::class))->toBeInstanceOf(ReadWriteConnection::class);
     });
 
     it('routes read queries to the replica connection', function (): void {
@@ -299,7 +262,7 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $replicaConnection,
+                private readonly ConnectionInterface&TransactionInterface $replicaConnection,
             ) {}
 
             public function make(
@@ -316,7 +279,7 @@ describe('pgsql wiring integration', function (): void {
         bootPgSqlModule($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
         $rwConn->query('SELECT 1');
 
         expect($replicaQueries)->toContain('SELECT 1');
@@ -331,7 +294,7 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $writeConnection,
+                private readonly ConnectionInterface&TransactionInterface $writeConnection,
             ) {}
 
             public function make(
@@ -348,7 +311,7 @@ describe('pgsql wiring integration', function (): void {
         bootPgSqlModule($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
         $rwConn->execute('INSERT INTO users (name) VALUES (?)', ['Alice']);
 
         expect($writeExecutes)->toContain('INSERT INTO users (name) VALUES (?)');
@@ -365,8 +328,8 @@ describe('pgsql wiring integration', function (): void {
             private int $callIndex = 0;
 
             public function __construct(
-                private ConnectionInterface&TransactionInterface $writeConnection,
-                private ConnectionInterface&TransactionInterface $replicaConnection,
+                private readonly ConnectionInterface&TransactionInterface $writeConnection,
+                private readonly ConnectionInterface&TransactionInterface $replicaConnection,
             ) {}
 
             public function make(
@@ -383,7 +346,7 @@ describe('pgsql wiring integration', function (): void {
         bootPgSqlModule($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
 
         // Execute a write — this should activate sticky write
         $rwConn->execute('INSERT INTO logs (msg) VALUES (?)', ['event']);
@@ -402,8 +365,7 @@ describe('pgsql wiring integration', function (): void {
 
         bootPgSqlModule($container);
 
-        expect($container->registered)->toHaveKey(TransactionInterface::class)
-            ->and($container->registered[TransactionInterface::class])
-            ->toBe($container->registered[ConnectionInterface::class]);
+        expect($container->get(TransactionInterface::class))
+            ->toBe($container->get(ConnectionInterface::class));
     });
 });

@@ -23,14 +23,14 @@ use ReflectionMethod;
  */
 trait PluginInterception
 {
-    private object $pluginTarget;
+    private readonly object $pluginTarget;
 
     /** @var class-string */
-    private string $pluginTargetClass;
+    private readonly string $pluginTargetClass;
 
-    private ContainerInterface $pluginContainer;
+    private readonly ContainerInterface $pluginContainer;
 
-    private PluginRegistry $pluginRegistry;
+    private readonly PluginRegistry $pluginRegistry;
 
     /**
      * Initialize the interception state. Called after object construction by
@@ -59,14 +59,26 @@ trait PluginInterception
     }
 
     /**
+     * Get the class or interface the plugins of this interceptor are registered under.
+     *
+     * @return class-string
+     */
+    public function getPluginTargetClass(): string
+    {
+        return $this->pluginTargetClass;
+    }
+
+    /**
      * Execute the plugin chain for a method call using the wrapper strategy.
      * Calls $this->pluginTarget->$method(...$arguments) as the target invocation.
+     * When the method returns `static`, the result is turned into an interceptor first.
      *
      * @throws PluginArgumentCountException|ContainerExceptionInterface|ReflectionException
      */
     protected function interceptCall(
         string $method,
         array $arguments,
+        bool $returnsStatic = false,
     ): mixed {
         $arguments = $this->runBeforePlugins($method, $arguments, $shortCircuit);
 
@@ -75,6 +87,10 @@ trait PluginInterception
         }
 
         $result = $this->pluginTarget->$method(...$arguments);
+
+        if ($returnsStatic) {
+            $result = $this->keepInterceptor($result);
+        }
 
         return $this->runAfterPlugins($method, $arguments, $result);
     }
@@ -99,6 +115,29 @@ trait PluginInterception
         $result = $parentCall(...$arguments);
 
         return $this->runAfterPlugins($method, $arguments, $result);
+    }
+
+    /**
+     * Turn what a `static`-returning method of the target returned into an interceptor.
+     * The target itself becomes this interceptor, a copy of the target gets an interceptor
+     * of its own, and anything else (null, a scalar, an interceptor) is returned as it is.
+     */
+    private function keepInterceptor(
+        mixed $result,
+    ): mixed {
+        if ($result === $this->pluginTarget) {
+            return $this;
+        }
+
+        if ($result instanceof self) {
+            return $result;
+        }
+
+        if ($result instanceof $this->pluginTargetClass) {
+            return clone($this, ['pluginTarget' => $result]);
+        }
+
+        return $result;
     }
 
     /**

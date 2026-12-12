@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp\Tests\Unit;
 
+use Marko\Mail\Address;
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\MessageException;
-use Marko\Mail\Exception\TransportException;
-use Marko\Mail\Exceptions\MessageException as SmtpMessageException;
+use Marko\Mail\Exceptions\MessageException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpTransport;
 use Marko\Mail\Smtp\SocketInterface;
 use ReflectionProperty;
+use Throwable;
 use Time\Duration;
 
 it('throws a loud TransportException when the server rejects a RCPT TO recipient', function (): void {
@@ -185,90 +186,92 @@ test('SmtpMailer sends multipart email', function (): void {
 
 test('SmtpMailer handles attachments', function (): void {
     // Create a temporary file for attachment
-    $tempFile = sys_get_temp_dir() . '/test_attachment.txt';
+    $tempFile = tempnam(sys_get_temp_dir(), 'marko-attachment-');
     file_put_contents($tempFile, 'This is attachment content');
 
-    $socket = new SmtpMockSocket([
-        '220 smtp.example.com ESMTP ready',
-        '250 OK', // MAIL FROM
-        '250 OK', // RCPT TO
-        '354 Start mail input', // DATA
-        '250 OK', // End of DATA
-    ]);
-    $transport = new SmtpTransport($socket);
-    $transport->connect('smtp.example.com', 587);
+    try {
+        $socket = new SmtpMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            '250 OK', // MAIL FROM
+            '250 OK', // RCPT TO
+            '354 Start mail input', // DATA
+            '250 OK', // End of DATA
+        ]);
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
 
-    $mailer = new SmtpMailer($transport);
+        $mailer = new SmtpMailer($transport);
 
-    $message = Message::create()
-        ->from('sender@example.com')
-        ->to('recipient@example.com')
-        ->subject('Email with Attachment')
-        ->text('See attached file.')
-        ->attach($tempFile, 'document.txt', 'text/plain');
+        $message = Message::create()
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->subject('Email with Attachment')
+            ->text('See attached file.')
+            ->attach($tempFile, 'document.txt', 'text/plain');
 
-    $result = $mailer->send($message);
+        $result = $mailer->send($message);
 
-    expect($result)->toBeTrue();
+        expect($result)->toBeTrue();
 
-    $written = $socket->written;
-    $writtenString = implode('', $written);
+        $written = $socket->written;
+        $writtenString = implode('', $written);
 
-    // Verify multipart/mixed for attachments
-    expect($writtenString)->toContain('Content-Type: multipart/mixed')
-        ->and($writtenString)->toContain('Content-Disposition: attachment; filename="document.txt"')
-        ->and($writtenString)->toContain('Content-Transfer-Encoding: base64');
+        // Verify multipart/mixed for attachments
+        expect($writtenString)->toContain('Content-Type: multipart/mixed')
+            ->and($writtenString)->toContain('Content-Disposition: attachment; filename="document.txt"')
+            ->and($writtenString)->toContain('Content-Transfer-Encoding: base64');
 
-    // Verify the attachment content is base64 encoded
-    $encodedContent = base64_encode('This is attachment content');
-    expect($writtenString)->toContain($encodedContent);
-
-    // Cleanup
-    unlink($tempFile);
+        // Verify the attachment content is base64 encoded
+        $encodedContent = base64_encode('This is attachment content');
+        expect($writtenString)->toContain($encodedContent);
+    } finally {
+        unlink($tempFile);
+    }
 });
 
 test('SmtpMailer handles inline images', function (): void {
     // Create a temporary image file
-    $tempImage = sys_get_temp_dir() . '/test_image.png';
+    $tempImage = tempnam(sys_get_temp_dir(), 'marko-inline-');
     // Create a minimal PNG (1x1 transparent pixel)
     $pngData = base64_decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     );
     file_put_contents($tempImage, $pngData);
 
-    $socket = new SmtpMockSocket([
-        '220 smtp.example.com ESMTP ready',
-        '250 OK', // MAIL FROM
-        '250 OK', // RCPT TO
-        '354 Start mail input', // DATA
-        '250 OK', // End of DATA
-    ]);
-    $transport = new SmtpTransport($socket);
-    $transport->connect('smtp.example.com', 587);
+    try {
+        $socket = new SmtpMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            '250 OK', // MAIL FROM
+            '250 OK', // RCPT TO
+            '354 Start mail input', // DATA
+            '250 OK', // End of DATA
+        ]);
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
 
-    $mailer = new SmtpMailer($transport);
+        $mailer = new SmtpMailer($transport);
 
-    $message = Message::create()
-        ->from('sender@example.com')
-        ->to('recipient@example.com')
-        ->subject('Email with Inline Image')
-        ->html('<html lang=""><body><img src="cid:logo123" alt=""></body></html>')
-        ->embed($tempImage, 'logo123', 'logo.png', 'image/png');
+        $message = Message::create()
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->subject('Email with Inline Image')
+            ->html('<html lang=""><body><img src="cid:logo123" alt=""></body></html>')
+            ->embed($tempImage, 'logo123', 'logo.png', 'image/png');
 
-    $result = $mailer->send($message);
+        $result = $mailer->send($message);
 
-    expect($result)->toBeTrue();
+        expect($result)->toBeTrue();
 
-    $written = $socket->written;
-    $writtenString = implode('', $written);
+        $written = $socket->written;
+        $writtenString = implode('', $written);
 
-    // Verify multipart/related structure for inline images
-    expect($writtenString)->toContain('Content-Type: multipart/related')
-        ->and($writtenString)->toContain('Content-ID: <logo123>')
-        ->and($writtenString)->toContain('Content-Disposition: inline; filename="logo.png"');
-
-    // Cleanup
-    unlink($tempImage);
+        // Verify multipart/related structure for inline images
+        expect($writtenString)->toContain('Content-Type: multipart/related')
+            ->and($writtenString)->toContain('Content-ID: <logo123>')
+            ->and($writtenString)->toContain('Content-Disposition: inline; filename="logo.png"');
+    } finally {
+        unlink($tempImage);
+    }
 });
 
 test('SmtpMailer sets proper headers', function (): void {
@@ -329,6 +332,22 @@ test('SmtpMailer throws on no recipients', function (): void {
 
     $mailer->send($message);
 })->throws(MessageException::class, 'No recipients specified');
+
+it('throws MessageException from a hand-built SmtpMailer when the message has no sender', function (): void {
+    $socket = new SmtpMockSocket([
+        '220 smtp.example.com ESMTP ready',
+    ]);
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587);
+    $mailer = new SmtpMailer($transport);
+    $message = Message::create()
+        ->to('rcpt@example.com')
+        ->subject('No Sender')
+        ->text('This has no sender');
+
+    expect(fn () => $mailer->send($message))->toThrow(MessageException::class, 'No sender specified')
+        ->and(implode('', $socket->written))->not->toContain('MAIL FROM');
+});
 
 test('SmtpMailer generates correct MIME boundaries', function (): void {
     $socket = new SmtpMockSocket([
@@ -430,49 +449,50 @@ test('SmtpMailer handles UTF-8 subjects', function (): void {
 
 test('SmtpMailer generates correct Content-ID for inline', function (): void {
     // Create a temporary image file
-    $tempImage = sys_get_temp_dir() . '/test_content_id.png';
+    $tempImage = tempnam(sys_get_temp_dir(), 'marko-inline-');
     $pngData = base64_decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     );
     file_put_contents($tempImage, $pngData);
 
-    $socket = new SmtpMockSocket([
-        '220 smtp.example.com ESMTP ready',
-        '250 OK', // MAIL FROM
-        '250 OK', // RCPT TO
-        '354 Start mail input', // DATA
-        '250 OK', // End of DATA
-    ]);
-    $transport = new SmtpTransport($socket);
-    $transport->connect('smtp.example.com', 587);
+    try {
+        $socket = new SmtpMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            '250 OK', // MAIL FROM
+            '250 OK', // RCPT TO
+            '354 Start mail input', // DATA
+            '250 OK', // End of DATA
+        ]);
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
 
-    $mailer = new SmtpMailer($transport);
+        $mailer = new SmtpMailer($transport);
 
-    // Use a specific content ID
-    $contentId = 'unique-image-123';
+        // Use a specific content ID
+        $contentId = 'unique-image-123';
 
-    $message = Message::create()
-        ->from('sender@example.com')
-        ->to('recipient@example.com')
-        ->subject('Email with Inline')
-        ->html('<html lang=""><body><img src="cid:' . $contentId . '" alt=""></body></html>')
-        ->embed($tempImage, $contentId, 'image.png', 'image/png');
+        $message = Message::create()
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->subject('Email with Inline')
+            ->html('<html lang=""><body><img src="cid:' . $contentId . '" alt=""></body></html>')
+            ->embed($tempImage, $contentId, 'image.png', 'image/png');
 
-    $mailer->send($message);
+        $mailer->send($message);
 
-    $writtenString = implode('', $socket->written);
+        $writtenString = implode('', $socket->written);
 
-    // Content-ID should be wrapped in angle brackets per RFC 2045
-    expect($writtenString)->toContain("Content-ID: <$contentId>")
-        ->and($writtenString)->toContain("cid:$contentId")
-        ->and($writtenString)->toContain('Content-Disposition: inline');
+        // Content-ID should be wrapped in angle brackets per RFC 2045
+        expect($writtenString)->toContain("Content-ID: <$contentId>")
+            ->and($writtenString)->toContain("cid:$contentId")
+            ->and($writtenString)->toContain('Content-Disposition: inline');
 
-    // Also verify the HTML references the CID correctly
+        // Also verify the HTML references the CID correctly
 
-    // Verify inline disposition
-
-    // Cleanup
-    unlink($tempImage);
+        // Verify inline disposition
+    } finally {
+        unlink($tempImage);
+    }
 });
 
 test('SmtpMailer handles message priority headers', function (): void {
@@ -560,43 +580,44 @@ test('SmtpMailer omits priority header when not set', function (): void {
 
 test('SmtpMailer generates Content-ID with special characters', function (): void {
     // Create a temporary image file
-    $tempImage = sys_get_temp_dir() . '/test_special_cid.png';
+    $tempImage = tempnam(sys_get_temp_dir(), 'marko-inline-');
     $pngData = base64_decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     );
     file_put_contents($tempImage, $pngData);
 
-    $socket = new SmtpMockSocket([
-        '220 smtp.example.com ESMTP ready',
-        '250 OK', // MAIL FROM
-        '250 OK', // RCPT TO
-        '354 Start mail input', // DATA
-        '250 OK', // End of DATA
-    ]);
-    $transport = new SmtpTransport($socket);
-    $transport->connect('smtp.example.com', 587);
+    try {
+        $socket = new SmtpMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            '250 OK', // MAIL FROM
+            '250 OK', // RCPT TO
+            '354 Start mail input', // DATA
+            '250 OK', // End of DATA
+        ]);
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
 
-    $mailer = new SmtpMailer($transport);
+        $mailer = new SmtpMailer($transport);
 
-    // Content ID with dots and hyphens (common in email)
-    $contentId = 'logo.v2-2024';
+        // Content ID with dots and hyphens (common in email)
+        $contentId = 'logo.v2-2024';
 
-    $message = Message::create()
-        ->from('sender@example.com')
-        ->to('recipient@example.com')
-        ->subject('Email with Special CID')
-        ->html('<html lang=""><body><img src="cid:' . $contentId . '" alt=""></body></html>')
-        ->embed($tempImage, $contentId, 'logo.png', 'image/png');
+        $message = Message::create()
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->subject('Email with Special CID')
+            ->html('<html lang=""><body><img src="cid:' . $contentId . '" alt=""></body></html>')
+            ->embed($tempImage, $contentId, 'logo.png', 'image/png');
 
-    $mailer->send($message);
+        $mailer->send($message);
 
-    $writtenString = implode('', $socket->written);
+        $writtenString = implode('', $socket->written);
 
-    // Content-ID should preserve special characters
-    expect($writtenString)->toContain("Content-ID: <$contentId>");
-
-    // Cleanup
-    unlink($tempImage);
+        // Content-ID should preserve special characters
+        expect($writtenString)->toContain("Content-ID: <$contentId>");
+    } finally {
+        unlink($tempImage);
+    }
 });
 
 test('SmtpMailer encodes headers properly', function (): void {
@@ -634,46 +655,47 @@ test('SmtpMailer encodes headers properly', function (): void {
 
 test('SmtpMailer generates unique boundaries for nested multipart', function (): void {
     // Create a temporary file for attachment
-    $tempFile = sys_get_temp_dir() . '/test_boundary_attachment.txt';
+    $tempFile = tempnam(sys_get_temp_dir(), 'marko-attachment-');
     file_put_contents($tempFile, 'Attachment content');
 
-    $socket = new SmtpMockSocket([
-        '220 smtp.example.com ESMTP ready',
-        '250 OK', // MAIL FROM
-        '250 OK', // RCPT TO
-        '354 Start mail input', // DATA
-        '250 OK', // End of DATA
-    ]);
-    $transport = new SmtpTransport($socket);
-    $transport->connect('smtp.example.com', 587);
+    try {
+        $socket = new SmtpMockSocket([
+            '220 smtp.example.com ESMTP ready',
+            '250 OK', // MAIL FROM
+            '250 OK', // RCPT TO
+            '354 Start mail input', // DATA
+            '250 OK', // End of DATA
+        ]);
+        $transport = new SmtpTransport($socket);
+        $transport->connect('smtp.example.com', 587);
 
-    $mailer = new SmtpMailer($transport);
+        $mailer = new SmtpMailer($transport);
 
-    // Message with text, HTML, AND attachment requires nested boundaries
-    $message = Message::create()
-        ->from('sender@example.com')
-        ->to('recipient@example.com')
-        ->subject('Nested Boundaries')
-        ->text('Plain text')
-        ->html('<html lang=""><body>HTML</body></html>')
-        ->attach($tempFile, 'file.txt', 'text/plain');
+        // Message with text, HTML, AND attachment requires nested boundaries
+        $message = Message::create()
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->subject('Nested Boundaries')
+            ->text('Plain text')
+            ->html('<html lang=""><body>HTML</body></html>')
+            ->attach($tempFile, 'file.txt', 'text/plain');
 
-    $mailer->send($message);
+        $mailer->send($message);
 
-    $writtenString = implode('', $socket->written);
+        $writtenString = implode('', $socket->written);
 
-    // Extract all boundaries
-    preg_match_all('/boundary="(=_Part_[a-f0-9]{32})"/', $writtenString, $matches);
-    $boundaries = $matches[1];
+        // Extract all boundaries
+        preg_match_all('/boundary="(=_Part_[a-f0-9]{32})"/', $writtenString, $matches);
+        $boundaries = $matches[1];
 
-    // Should have 2 boundaries: mixed (outer) and alternative (inner)
-    expect($boundaries)->toHaveCount(2)
-        ->and(array_unique($boundaries))->toHaveCount(2);
+        // Should have 2 boundaries: mixed (outer) and alternative (inner)
+        expect($boundaries)->toHaveCount(2)
+            ->and(array_unique($boundaries))->toHaveCount(2);
 
-    // Verify boundaries are unique (no conflicts)
-
-    // Cleanup
-    unlink($tempFile);
+        // Verify boundaries are unique (no conflicts)
+    } finally {
+        unlink($tempFile);
+    }
 });
 
 test('SmtpMailer sendRaw sends pre-formatted message', function (): void {
@@ -939,7 +961,7 @@ it('rejects a custom header value containing CR or LF when building headers', fu
     $reflection->setValue($message, ['X-Evil' => "safe\r\nBcc: injected@evil.com"]);
 
     expect(fn () => $mailer->send($message))
-        ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
+        ->toThrow(MessageException::class, 'Header injection attempt detected');
 });
 
 it('rejects a custom header name containing CR or LF when building headers', function (): void {
@@ -966,7 +988,7 @@ it('rejects a custom header name containing CR or LF when building headers', fun
     $reflection->setValue($message, ["X-Evil\r\nBcc" => 'injected@evil.com']);
 
     expect(fn () => $mailer->send($message))
-        ->toThrow(SmtpMessageException::class, 'Header injection attempt detected');
+        ->toThrow(MessageException::class, 'Header injection attempt detected');
 });
 
 function createSmtpMockTransport(
@@ -1129,7 +1151,7 @@ it('rejects a sendRaw recipient containing CRLF before writing to the socket', f
     $rawMessage = "From: sender@example.com\r\nSubject: Raw\r\n\r\nBody";
 
     expect(fn () => $mailer->sendRaw("a@x.com>\r\nRCPT TO:<victim@y.com", $rawMessage))
-        ->toThrow(SmtpMessageException::class)
+        ->toThrow(MessageException::class)
         ->and($socket->written)->toBe([]);
 });
 
@@ -1143,6 +1165,35 @@ it('rejects an invalid sendRaw recipient address before writing to the socket', 
     $mailer = new SmtpMailer($transport);
 
     expect(fn () => $mailer->sendRaw('not-an-email', "From: a@b.com\r\n\r\nBody"))
-        ->toThrow(SmtpMessageException::class, "Invalid email address: 'not-an-email'")
+        ->toThrow(MessageException::class, "Invalid email address: 'not-an-email'")
         ->and($socket->written)->toBe([]);
+});
+
+it('has one MessageException, used for addresses and for missing recipients', function (): void {
+    $socket = new SmtpMockSocket([
+        '220 smtp.example.com ESMTP ready',
+    ]);
+    $transport = new SmtpTransport($socket);
+    $transport->connect('smtp.example.com', 587);
+    $mailer = new SmtpMailer($transport);
+
+    $addressException = null;
+    $recipientsException = null;
+
+    try {
+        new Address('not-an-address');
+    } catch (MessageException $e) {
+        $addressException = $e;
+    }
+
+    try {
+        $mailer->send(Message::create()->from('sender@example.com')->text('No recipients'));
+    } catch (Throwable $e) {
+        $recipientsException = $e;
+    }
+
+    expect($addressException)->toBeInstanceOf(MessageException::class)
+        ->and($recipientsException)->toBeInstanceOf(Throwable::class)
+        ->and($recipientsException::class)->toBe($addressException::class)
+        ->and($addressException::class)->toBe(MessageException::class);
 });

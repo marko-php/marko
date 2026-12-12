@@ -10,6 +10,7 @@ use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Discovery\DiscoveryEnvironment;
 use Marko\Core\Event\ObserverDiscovery;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Plugin\PluginDiscovery;
@@ -17,6 +18,7 @@ use Marko\Core\Plugin\PluginDiscovery;
 // Helper to create a temp module directory with an src/ folder
 function makeCompilerTestModule(
     string $name,
+    string $source = '',
 ): array {
     $tempDir = sys_get_temp_dir() . '/marko_compiler_test_' . bin2hex(random_bytes(8));
     mkdir($tempDir . '/src', 0755, true);
@@ -32,8 +34,37 @@ function makeCompilerTestModule(
             name: $name,
             version: '1.0.0',
             path: $tempDir,
+            source: $source,
         ),
     ];
+}
+
+// Helper to write a class into a module's src/ folder
+function compilerTestWriteClass(
+    array $module,
+    string $namespace,
+    string $class,
+    string $body,
+): void {
+    file_put_contents(
+        $module['dir'] . "/src/$class.php",
+        "<?php\n\ndeclare(strict_types=1);\n\nnamespace $namespace;\n\n$body\n",
+    );
+}
+
+// Helper to write a class that carries a Preference replacing $replaces
+function compilerTestWritePreference(
+    array $module,
+    string $namespace,
+    string $class,
+    string $replaces,
+): void {
+    compilerTestWriteClass(
+        $module,
+        $namespace,
+        $class,
+        "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: '$replaces')]\nclass $class {}",
+    );
 }
 
 // Recursively remove a directory
@@ -354,4 +385,53 @@ PHP;
             compilerTestCleanup($moduleB['dir']);
         },
     );
+
+    it('compiles only the highest-priority Preference for a replaced class', function (): void {
+        $vendor = makeCompilerTestModule('test/vendor-module', 'vendor');
+        $app = makeCompilerTestModule('test/app-module', 'app');
+        $original = 'DiscoveryCompilerTest\\Winner\\Original';
+        compilerTestWritePreference($vendor, 'DiscoveryCompilerTest\\Winner', 'VendorReplacement', $original);
+        compilerTestWritePreference($app, 'DiscoveryCompilerTest\\Winner', 'AppReplacement', $original);
+
+        // The vendor module loads first, so a list in load order ends with the loser
+        $payload = new DiscoveryCompiler(new Container())->compile([$vendor['manifest'], $app['manifest']]);
+
+        expect($payload['preferences'])->toHaveCount(1)
+            ->and($payload['preferences'][0]->replaces)->toBe($original)
+            ->and($payload['preferences'][0]->replacement)->toBe('DiscoveryCompilerTest\\Winner\\AppReplacement');
+
+        compilerTestCleanup($vendor['dir']);
+        compilerTestCleanup($app['dir']);
+    });
+
+    it('keeps every link of a Preference chain in the payload', function (): void {
+        $module = makeCompilerTestModule('test/chain-module', 'app');
+        $namespace = 'DiscoveryCompilerTest\\Chain';
+        compilerTestWritePreference($module, $namespace, 'B', "$namespace\\A");
+        compilerTestWritePreference($module, $namespace, 'C', "$namespace\\B");
+
+        $payload = new DiscoveryCompiler(new Container())->compile([$module['manifest']]);
+        $links = array_column($payload['preferences'], 'replacement', 'replaces');
+
+        expect($links)->toHaveCount(2)
+            ->and($links["$namespace\\A"])->toBe("$namespace\\B")
+            ->and($links["$namespace\\B"])->toBe("$namespace\\C");
+
+        compilerTestCleanup($module['dir']);
+    });
+
+    it('throws when two modules of the same priority replace the same class', function (): void {
+        $first = makeCompilerTestModule('test/first-module', 'vendor');
+        $second = makeCompilerTestModule('test/second-module', 'vendor');
+        $original = 'DiscoveryCompilerTest\\Conflict\\Original';
+        compilerTestWritePreference($first, 'DiscoveryCompilerTest\\Conflict', 'FirstReplacement', $original);
+        compilerTestWritePreference($second, 'DiscoveryCompilerTest\\Conflict', 'SecondReplacement', $original);
+
+        $compile = fn () => new DiscoveryCompiler(new Container())->compile([$first['manifest'], $second['manifest']]);
+
+        expect($compile)->toThrow(PreferenceConflictException::class, 'test/first-module, test/second-module');
+
+        compilerTestCleanup($first['dir']);
+        compilerTestCleanup($second['dir']);
+    });
 });

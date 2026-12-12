@@ -66,6 +66,14 @@ return [
 
 Preferences and bindings are coarse-grained (whole class replacement). Plugins are fine-grained (method-level interception). Use the right tool for the scope of your change.
 
+## Preferences and Bindings
+
+A Preference also applies when the class is injected through an interface bound to it. Say `CacheInterface` is bound to `FileCache`, and `CustomFileCache` has `#[Preference(replaces: FileCache::class)]`. Requesting `CacheInterface` builds `CustomFileCache`. Chains are followed to the last replacement.
+
+A closure binding builds the object itself, so a Preference cannot apply to an object the closure builds with `new`. An object the closure gets with `$container->get(FileCache::class)` does get the Preference. If the replacement has its own closure binding, the container uses it. A class binding on the replacement is not followed.
+
+Preferences apply to services the container builds, not to values created with `new`. A factory that needs a runtime value for a service should ask the container with `ObjectFactoryInterface::make()`, so the Preference applies. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
+
 ## Arguments Are Inherited
 
 When a Preference replaces a class, the replacement is built with the replaced class's [`arguments`](/docs/concepts/dependency-injection/#argument-substitution). The replacement's own `arguments` override them per argument. Every parameter name the replaced class's arguments set must exist on the replacement's constructor, or boot fails with an `ArgumentException`.
@@ -80,7 +88,7 @@ Preferences can chain. If module A prefers `PostController` → `CustomPostContr
 
 Marko enforces explicit, deterministic Preference resolution — no silent "last one wins" behavior.
 
-**Same-priority conflict:** If two modules at the same priority level (e.g., two `vendor/` packages) both define a Preference for the same class, Marko throws a `PreferenceConflictException` naming both modules. You must resolve the conflict by moving one Preference to a higher-priority module or removing the duplicate.
+**Same-priority conflict:** If two modules at the same priority level (e.g., two `vendor/` packages) both define a Preference for the same class, Marko throws a `PreferenceConflictException` naming both modules. You must resolve the conflict by moving one Preference to a higher-priority module or removing the duplicate. A Preference in a higher-priority module, such as your `app/` module, settles a conflict between two packages. The result does not depend on load order and is the same on a cached boot. `marko discovery:cache` fails while a Preference conflict remains.
 
 **Different priorities:** Higher-priority modules override lower ones silently, as designed. `app/` beats `modules/` beats `vendor/`. This is the intended mechanism for customization.
 

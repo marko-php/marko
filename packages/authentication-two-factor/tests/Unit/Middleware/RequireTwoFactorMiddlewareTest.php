@@ -82,6 +82,16 @@ it('rejects a JSON request from an unconfirmed user with a 403', function (): vo
     throw new RuntimeException('Expected TwoFactorRequiredException');
 });
 
+it('rejects a JSON body without an Accept header from an unconfirmed user with a 403', function (): void {
+    $harness = new TwoFactorHarness();
+    $harness->authManager()->guard()->login($harness->user);
+
+    expect(fn () => requireTwoFactorMiddleware($harness)->handle(
+        new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']),
+        okResponse(),
+    ))->toThrow(TwoFactorRequiredException::class);
+});
+
 it('throws a 401 when no user is authenticated', function (): void {
     requireTwoFactorMiddleware(new TwoFactorHarness())->handle(new Request(), okResponse());
 })->throws(UnauthenticatedException::class);
@@ -105,6 +115,7 @@ it('fails loudly for a user entity without two-factor support', function (): voi
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: $container,
     );
     $authManager->guard()->login($user);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Integration;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
@@ -59,7 +60,7 @@ function mysqlWhereHasRepository(
         $connection,
         new EntityMetadataFactory(),
         new EntityHydrator(),
-        new MySqlQueryBuilderFactory($connection),
+        new MySqlQueryBuilderFactory($connection, new Container()),
     );
 }
 

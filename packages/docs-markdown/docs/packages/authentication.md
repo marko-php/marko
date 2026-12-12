@@ -11,6 +11,8 @@ Session and token-based authentication — guards protect routes, events track a
 composer require marko/authentication
 ```
 
+Session guards need a session driver, such as [marko/session-file](/docs/packages/session-file/) or [marko/session-database](/docs/packages/session-database/). An app that uses token guards alone boots and authenticates without a session driver, and building a session guard without one throws `NoDriverException`. [Login throttling](#login-throttling) is on by default and needs a cache driver, such as [marko/cache-file](/docs/packages/cache-file/).
+
 ## Configuration
 
 The package reads configuration from `config/authentication.php`:
@@ -37,8 +39,12 @@ return [
         'users' => [], // no 'class': the app's UserProviderInterface binding
     ],
 
+    'redirects' => [
+        'login' => '/login',   // where AuthMiddleware sends a guest
+        'home' => '/',         // where GuestMiddleware sends a signed-in user
+    ],
+
     'password' => [
-        'driver' => 'bcrypt',
         'bcrypt' => [
             'cost' => 12,
         ],
@@ -98,13 +104,17 @@ Each guard's `driver` picks how it is built. `session` is built in. The shipped 
 
 Each guard's `provider` names an entry in `providers`. See [User Providers](#user-providers).
 
-See [Remember Me](#remember-me) for what each `remember` option controls, [Login Throttling](#login-throttling) for `throttle`, [Password Reset](#password-reset) for `password_reset`, [Email Verification](#email-verification) for `verification`, [Password Confirmation](#password-confirmation) for `password_confirmation`, and [Validation Rules](#validation-rules) for the `password` rule keys.
+See [AuthMiddleware](#authmiddleware) and [GuestMiddleware](#guestmiddleware) for `redirects`, [Remember Me](#remember-me) for what each `remember` option controls, [Login Throttling](#login-throttling) for `throttle`, [Password Reset](#password-reset) for `password_reset`, [Email Verification](#email-verification) for `verification`, [Password Confirmation](#password-confirmation) for `password_confirmation`, and [Validation Rules](#validation-rules) for the `password` rule keys.
 
 ### Password Hashing
 
-`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.driver` and `.bcrypt` are then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
+`PasswordHasherInterface` is bound to `BcryptPasswordHasher`, using `password.bcrypt.cost`. When [marko/hashing](/docs/packages/hashing/) is installed, the binding switches to `HashManagerPasswordHasher` instead, and `config/hashing.php` (`HASH_DRIVER`, `BCRYPT_COST`, the Argon2id settings) governs login passwords; `authentication.password.bcrypt` is then ignored. The password rule keys (`min`, `mixed_case`, ...) always apply.
 
-After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::rehashPasswordIfNeeded()`, which rehashes and saves the password when `needsRehash()` says the stored hash is out of date. Raising the bcrypt cost, or switching `HASH_DRIVER` from `bcrypt` to `argon2id`, therefore upgrades each account on its next login. Under any driver, existing bcrypt hashes keep verifying, with the same 72-byte and NUL-byte rejection as `BcryptPasswordHasher`.
+The built-in hasher only knows bcrypt. To use another algorithm, install `marko/hashing` and set `HASH_DRIVER`, for example to `argon2id`.
+
+The container builds `BcryptPasswordHasher`, so a `#[Preference]` on it applies when marko/hashing is not installed. If your replacement has its own constructor, it must keep the `$cost` parameter. Without it, boot fails with an `ArgumentException`.
+
+After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::rehashPasswordIfNeeded()`, which rehashes and saves the password when `needsRehash()` says the stored hash is out of date. Raising the bcrypt cost, or switching `HASH_DRIVER` from `bcrypt` to `argon2id`, therefore upgrades each account on its next login. Under any driver, existing bcrypt hashes keep verifying, with the same 72-byte and NUL-byte rejection as `BcryptPasswordHasher`. Under the bcrypt driver with marko/hashing, a correct password that bcrypt cannot hash (over 72 bytes or with a NUL byte) still logs in against its Argon2 hash and keeps that hash, because `SessionGuard` catches the `InvalidPasswordException` from the rehash.
 
 ## Usage
 
@@ -114,6 +124,7 @@ Inject `AuthManager` to check if a user is authenticated:
 
 ```php title="DashboardController.php"
 use Marko\Authentication\AuthManager;
+use Marko\Routing\Http\Response;
 
 class DashboardController
 {
@@ -133,26 +144,57 @@ class DashboardController
 }
 ```
 
+### Commands and Queue Jobs
+
+A guard knows its user only while an HTTP request is being handled. In a command, a queue job or boot code, `user()` and `id()` throw an `AuthException`, `check()` returns `false` and `guest()` returns `true`. The session is not touched. Pass the user's id to the job and load the user from it, or ask `check()` first in code that runs both inside and outside a request:
+
+```php title="ReportBuilder.php"
+use Marko\Authentication\AuthManager;
+
+if ($this->authManager->check()) {
+    $user = $this->authManager->user();
+}
+```
+
+The session guard needs `SessionMiddleware` to be running. Inside a request where it is not (a global middleware ordered before it, a route that excludes it with `#[WithoutMiddleware]`, or a 404 or 405 page), all four methods throw an `AuthException` that names `SessionMiddleware`. A session that is already available is always read.
+
+[`TokenGuard`](/docs/packages/authentication-token/) never throws from these four methods inside a request, because it reads the token from the request itself. `login()` and `logout()` throw outside a request with both guards.
+
 ### Logging In
 
 Use `attempt()` to authenticate with credentials:
 
 ```php
-public function login(
-    Request $request,
-): Response {
-    $credentials = [
-        'email' => $request->get('email'),
-        'password' => $request->get('password'),
-    ];
+use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
 
-    if ($this->authManager->attempt($credentials)) {
-        return Response::redirect('/dashboard');
+class LoginController
+{
+    public function __construct(
+        private AuthManager $authManager,
+        private IntendedUrlInterface $intendedUrl,
+    ) {}
+
+    public function login(
+        Request $request,
+    ): Response {
+        $credentials = [
+            'email' => $request->post('email'),
+            'password' => $request->post('password'),
+        ];
+
+        if ($this->authManager->attempt($credentials)) {
+            return Response::redirect($this->intendedUrl->pull('/dashboard'));
+        }
+
+        return new Response('Invalid credentials', 401);
     }
-
-    return new Response('Invalid credentials', 401);
 }
 ```
+
+When [`AuthMiddleware`](#authmiddleware) sends a guest to the login page, it first remembers the URL they asked for. After a successful login, `pull()` returns that URL once, so the user lands on the page they wanted. The argument is where to go when nothing was remembered, such as a user who opened the login page directly. Redirect only to the value `pull()` returns, never to a URL taken from the request.
 
 `attempt()` is [throttled](#login-throttling): once a login identifier is locked out for a client, it throws `TooManyLoginAttemptsException` instead of returning `false`. Pass `remember: true` to keep the user signed in with a [remember-me cookie](#remember-me).
 
@@ -167,7 +209,7 @@ public function login(
 
 When the credentials resolve to a user, failures and lockouts are counted per user (and client), so every spelling of the identifier that your database treats as the same account shares one counter. For example, on a MySQL collation that ignores accents, `ádmin@example.com` and `admin@example.com` cannot each get their own set of guesses. A locked user's password is not checked, and the same `TooManyLoginAttemptsException` is thrown either way. Identifiers that match no user keep the credential-based key described next.
 
-The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. When [marko/ratelimiter](/docs/packages/ratelimiter/) is installed, the client IP comes from its `RateLimitKeyResolverInterface` binding, which honours `ratelimiter.trusted_proxies` and groups IPv6 clients by /64. Without it, the throttle uses `REMOTE_ADDR`. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
+The credential-based throttle keys on the login identifier and the client IP together. The identifier is every non-password credential, trimmed and lower-cased, so `Admin@Example.com ` and `admin@example.com` share one counter. Because the client IP is part of the key, an attacker can only lock an account out for their own network, never for the real user. The client IP comes from the `RateLimitKeyResolverInterface` binding of [marko/ratelimiter](/docs/packages/ratelimiter/), which this package requires. It honours `routing.trusted_proxies` and groups IPv6 clients by /64. Behind a reverse proxy, set `routing.trusted_proxies` (see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy)): without it every visitor has the proxy's address, so an attacker can lock an account out for everyone. Outside an HTTP request (CLI, queue jobs), it keys on the identifier alone.
 
 Counters live in the cache, so login throttling needs a cache driver such as [marko/cache-file](/docs/packages/cache-file/) or, across several servers, [marko/cache-redis](/docs/packages/cache-redis/). Without one, `attempt()` throws an `AuthException` that says which driver to install. Cache errors propagate, so the throttle fails closed. Set `authentication.throttle.enabled` to `false` to turn throttling off, for example when you throttle logins yourself from a [`FailedLoginEvent`](#failedloginevent) observer or at a reverse proxy.
 
@@ -225,9 +267,12 @@ Each entry is a class implementing `LoginChallengeInterface`, resolved from the 
 ```php
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
+use Marko\Routing\Http\Response;
 
+// $this->intendedUrl is an injected `private IntendedUrlInterface $intendedUrl`
 if ($this->authManager->attempt($credentials)) {
-    return Response::redirect('/dashboard');
+    return Response::redirect($this->intendedUrl->pull('/dashboard'));
 }
 
 $guard = $this->authManager->guard();
@@ -241,6 +286,8 @@ if (
 
 return new Response('Invalid credentials', 401);
 ```
+
+When `attempt()` returns `false` for a pending challenge, do not pull the intended URL yet. The remembered URL stays in the session, and your challenge handler pulls it after `completeChallenge()` logs the user in.
 
 `cancelChallenge()` forgets the pending user (for a "cancel" link), and `logout()` clears a pending challenge too. Guards without `challenges` behave exactly as before.
 
@@ -270,6 +317,8 @@ $this->authManager->logoutOtherDevices($user, 'admin'); // a named guard
 
 `SessionGuard` implements `OtherDeviceLogoutInterface`, and `AuthManager::logoutOtherDevices()` throws an `AuthException` for a guard that doesn't (stateless guards keep no sessions; revoke their tokens instead). When you hold a guard directly, check `$guard instanceof OtherDeviceLogoutInterface` first. The current session and remember-me cookie are kept when they belong to `$user`; it then dispatches [`OtherDevicesLoggedOutEvent`](#otherdevicesloggedoutevent).
 
+Outside a request (a command or queue job), there is no current device to keep, so it ends every session and remembered device of the given user.
+
 **Remember-me devices** are always ended. With [per-device tokens](#per-device-tokens), every token the guard issued to the user is deleted except the current device's (`RememberTokenStorageInterface::deleteAllForUser()`). Without them, the user's single column token is rotated when the current device holds it (keeping its expiry), or cleared otherwise, so no other device's cookie matches it again.
 
 **Sessions** are ended only when the user entity implements `HasSessionVersionInterface`. Session handlers have no per-user index, so the guard versions sessions instead: it copies the user's session version into the session at login (`auth_{guard}_session_version`) and logs out a session whose copy no longer matches, on that session's next request. `logoutOtherDevices()` stores a random new version on the user, saves it through the [user persister](#saving-changed-users) of the guard's provider, and moves the current session to it. This works with every session driver:
@@ -298,7 +347,7 @@ class User implements HasSessionVersionInterface
 }
 ```
 
-An empty version means it was never changed, so sessions started before you added the column stay valid until other devices are first logged out. A user without the interface only has its remember-me devices ended: its other sessions stay logged in until they expire.
+An empty version means it was never changed, so sessions started before you added the column stay valid until other devices are first logged out. A user without the interface only has its remember-me devices ended: its other sessions stay logged in until they expire. That includes `AdminUser` from [marko/admin-auth](/docs/packages/admin-auth/), which does not implement it.
 
 ### Making Users Authenticatable
 
@@ -473,13 +522,14 @@ Registering a driver name again replaces the earlier factory, so a later module 
 
 A guard whose credentials can be scoped to a subset of what the user may do (an API token issued with abilities, for example) implements `Marko\Authentication\Contracts\AbilityScopedGuardInterface`, which adds `hasAbility(string $ability): bool`. The [authorization Gate](/docs/packages/authorization/#api-token-abilities) denies an authenticated user any ability the guard's `hasAbility()` rejects, so `#[Can]` respects token scopes.
 
-Implement `GuardInterface` to create custom guards, then register them as a driver. A stateless guard implements `StatelessGuardInterface` instead and throws from the stateful methods:
+Implement `GuardInterface` to create custom guards, then register them as a driver. A custom guard follows the same rule as the built-in ones: outside a request, `user()` and `id()` throw an `AuthException`, while `check()` returns `false` and `guest()` returns `true`. A stateless guard implements `StatelessGuardInterface` instead and throws from the stateful methods:
 
 ```php title="JwtGuard.php"
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Exceptions\AuthException;
+use SensitiveParameter;
 
 class JwtGuard implements StatelessGuardInterface
 {
@@ -638,6 +688,7 @@ Pass `remember: true` to `attempt()` (or `login()`) to keep the user signed in a
 
 ```php title="LoginController.php"
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
@@ -645,6 +696,7 @@ class LoginController
 {
     public function __construct(
         private GuardInterface $guard,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     public function login(
@@ -659,7 +711,7 @@ class LoginController
             return new Response('Invalid credentials', 401);
         }
 
-        return Response::redirect('/dashboard');
+        return Response::redirect($this->intendedUrl->pull('/dashboard'));
     }
 }
 ```
@@ -787,7 +839,7 @@ The broker:
 - throttles link requests to one per `throttle_seconds` through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`. It throttles per credentials first, before looking the user up, so `Throttled` is returned whether or not a user exists. The credentials are normalised for this (strings are trimmed and lowercased, keys are sorted), so `Ada@Example.com ` and `ada@example.com` share one counter. A per-user limit still applies after that, but it answers `Sent` without storing a token or sending mail;
 - returns `ResetStatus::InvalidToken` from `reset()` for an unknown user, the same as for a wrong or expired token, so the response doesn't reveal which emails are registered;
 - hashes the new password with `PasswordHasherInterface`, saves the user through [`UserPersisterInterface`](#saving-changed-users), and dispatches [`PasswordResetEvent`](#passwordresetevent);
-- after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
+- after a successful `reset()`, ends the user's other sessions and remember-me tokens on every guard that uses the `password_reset.provider` provider and supports it, through `AuthManager::logoutOtherDevicesForProvider()`. Sessions are ended only when the user entity implements `HasSessionVersionInterface` (see [Logging Out Other Devices](#logging-out-other-devices)); without it, a session opened before the reset stays logged in. Guards whose driver is not installed, or that cannot log out other devices, are skipped. Without a session driver nothing is ended.
 
 Under read/write splitting, the session guard validates an existing session against the primary database, so another session can't stay valid for the replica-lag window after a reset. Every read that decides whether a request is logged in runs there: the user a session points at (and its session version), the user behind a remember-me cookie (the remember token, or the per-device token storage and its user), the user a pending login challenge points at, whose last used TOTP step stops a code being replayed, and the lookups behind `attempt()` (the user matching the credentials, so a just-reset password is checked against the new hash), `loginById()` (the user lookup) and `logout()` and `logoutOtherDevices()` (this device's token, so a just-issued remember token is revoked, or kept, correctly). Writes and events stay where they were.
 
@@ -1279,7 +1331,7 @@ class DashboardController
 For a user who isn't verified:
 
 - a browser request is redirected to `verification.notice_route`;
-- a request that wants JSON gets a `403` `EmailNotVerifiedException`: `{"message": "Your email address is not verified."}`.
+- a request that [wants JSON](/docs/packages/routing/#json-or-html) gets a `403` `EmailNotVerifiedException`: `{"message": "Your email address is not verified."}`.
 
 Misconfiguration is never let through quietly:
 
@@ -1293,7 +1345,7 @@ Sensitive pages, such as two-factor setup or account deletion, can ask a signed-
 
 - `PasswordVerifierInterface` (`PasswordVerifier`) is the framework's one password check. `verify(?AuthenticatableInterface $user, string $password): bool` compares the password with the user's hash through `PasswordHasherInterface` and does nothing else. With a `null` user it still runs `verifyDummy()` and returns `false`, so timing doesn't reveal whether the user exists. Use it for any "is this the user's password?" check instead of calling the hasher yourself.
 - `PasswordConfirmationInterface` (`PasswordConfirmation`) keeps the proof. `confirm($user, $password)` verifies the password and, only when it matches, stamps the session key `auth.password_confirmed_at` with the time from `ClockInterface`. `isRecentlyConfirmed()` is true while that stamp is younger than `timeout_seconds`. `markConfirmed()` sets the stamp without a password, for other proofs of presence such as a passkey.
-- `IntendedUrlInterface` (`IntendedUrl`) remembers where the user was going. `remember(Request $request)` stores the request's path and query string in the session; `pull(string $default)` returns it once, or `$default`.
+- `IntendedUrlInterface` (`IntendedUrl`) remembers where the user was going. `remember(Request $request)` stores the request's path and query string in the session; `pull(string $default)` returns it once, or `$default`. The same service serves [login](#logging-in): `AuthMiddleware` remembers the page a guest asked for, and the login controller pulls it.
 
 `confirm()` is throttled per user through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`: after `throttle.max_attempts` attempts within `throttle.decay_seconds`, it throws `TooManyPasswordConfirmationAttemptsException` (429 with `Retry-After`). A correct password resets the count. The counters live in the cache, so a cache driver is required.
 
@@ -1324,7 +1376,7 @@ class AccountController
 When the session isn't recently confirmed:
 
 - a browser request is redirected to `password_confirmation.route`, with its URL remembered through `IntendedUrlInterface` (only GET and HEAD URLs are remembered, since a redirect can only revisit those);
-- a request that wants JSON gets a `423` `PasswordConfirmationRequiredException`: `{"message": "Password confirmation required."}`.
+- a request that [wants JSON](/docs/packages/routing/#json-or-html) gets a `423` `PasswordConfirmationRequiredException`: `{"message": "Password confirmation required."}`.
 
 `#[Middleware]` takes only class names, so the timeout and the route are global config, not per-route arguments.
 
@@ -1443,6 +1495,20 @@ $this->validator->validateOrFail($input, [
 
 A non-string value fails with `The password field must be a string.` only. Checking a password against known breaches is not built in.
 
+`Password` also implements [`ParameterizedRuleInterface`](/docs/packages/validation/#parameterizedruleinterface) and exposes `:min`, the minimum length after any `min()` call. Its [custom messages](/docs/packages/validation/#custom-messages) are keyed by `Password::class`. One custom message replaces all the requirement errors, and it is added once:
+
+```php
+use Marko\Authentication\Validation\Password;
+
+$this->validator->validateOrFail($input, [
+    'password' => ['required', 'confirmed', $this->authRules->password()],
+], [
+    'password' => [Password::class => 'Use at least :min characters, with a number.'],
+]);
+```
+
+The message also replaces the error for a value that is not a string. `failedRules('password')` lists the rule as `Password::class`.
+
 ## Middleware
 
 ### AuthMiddleware
@@ -1453,6 +1519,7 @@ Protects routes by requiring authentication:
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class DashboardController
 {
@@ -1467,10 +1534,10 @@ class DashboardController
 
 When the request is not authenticated, `AuthMiddleware` does one of two things:
 
-- **Redirects** to `redirectTo` (default `/login`) when the guard is stateful, such as `SessionGuard`, and the request does not want JSON. A redirect is a real response, not an error.
-- **Throws a `401` `UnauthenticatedException`** (an `HttpException`) otherwise: when `redirectTo` is `null`, when the request wants JSON (`Request::wantsJson()`, whatever the guard), and always for a [stateless guard](#stateless-guards) such as the token guard, because API clients can't follow a login redirect. A stateless guard's `401` also carries its `WWW-Authenticate` challenge (`WWW-Authenticate: Bearer` for the token guard).
+- **Redirects** to `redirectTo` (default `authentication.redirects.login`, which is `/login`) when the guard is stateful, such as `SessionGuard`, and the request does not want JSON. A redirect is a real response, not an error. Before it redirects, the middleware remembers the requested path and query through [`IntendedUrlInterface`](#intendedurlinterface), so the login can send the user back (see [Logging In](#logging-in)). Only `GET` and `HEAD` requests are remembered; any other method forgets an earlier URL.
+- **Throws a `401` `UnauthenticatedException`** (an `HttpException`) otherwise: when `redirectTo` is `null`, when the request wants JSON (`Request::wantsJson()`, whatever the guard; see [JSON or HTML](/docs/packages/routing/#json-or-html)), and always for a [stateless guard](#stateless-guards) such as the token guard, because API clients can't follow a login redirect. A stateless guard's `401` also carries its `WWW-Authenticate` challenge (`WWW-Authenticate: Bearer` for the token guard).
 
-The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions), so the format comes from the request, not from the guard. It is JSON when the `Accept` header asks for `application/json` or a `+json` type (or when the request has a JSON `Content-Type` and no `Accept`), and a minimal HTML page otherwise:
+The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions), so the format comes from the request, not from the guard. It is JSON when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule, and a minimal HTML page otherwise:
 
 ```json
 {"message": "Unauthorized."}
@@ -1490,6 +1557,10 @@ return [
 ];
 ```
 
+The module sets the `intendedUrl` argument for you: the bound `IntendedUrlInterface` when a session driver is installed, `null` otherwise, so a token-only app needs no change. Set it to `null` yourself to turn remembering off. A background `fetch()` that should not replace the remembered page must send `Accept: application/json`, so it gets the `401` instead of a redirect.
+
+The module's `arguments` apply to `AuthMiddleware` itself and to a `#[Preference]` that replaces it. A subclass that is neither gets none of them: give it its own `arguments` entry for `redirectTo` and `intendedUrl`. Without a session driver, set `'intendedUrl' => null` for it.
+
 To change how the `401` looks (a branded page, a different JSON shape), replace `ExceptionRenderer` with a `#[Preference]`. See [Custom error pages](/docs/packages/routing/#custom-error-pages). Authorization failures from `#[Can]` and `Gate::authorize()` use the same renderer; see [Failure Responses](/docs/packages/authorization/#failure-responses).
 
 ### GuestMiddleware
@@ -1498,6 +1569,9 @@ Restricts routes to unauthenticated users (e.g., login pages):
 
 ```php title="LoginController.php"
 use Marko\Authentication\Middleware\GuestMiddleware;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class LoginController
 {
@@ -1510,7 +1584,7 @@ class LoginController
 }
 ```
 
-Authenticated users are redirected to a configured path (default: `/`).
+Authenticated users are redirected to `redirectTo` (default `authentication.redirects.home`, which is `/`).
 
 ### RequirePasswordConfirmationMiddleware
 
@@ -1522,7 +1596,7 @@ Keeps users without a verified email out of a route. See [Email Verification](#r
 
 ## Events
 
-The auth package dispatches [events](/docs/packages/events/) during the authentication lifecycle. Create observers to react to these events.
+The auth package dispatches [events](/docs/concepts/events/) during the authentication lifecycle. Create observers to react to these events.
 
 `SessionGuard` dispatches `LoginEvent`, `LogoutEvent` and `FailedLoginEvent` through core's `EventDispatcherInterface`, which `AuthManager` passes to every session guard it builds. Any guard you get from `AuthManager::guard()` or by injecting `GuardInterface` fires them. Stateless guards have no login or logout, so they never fire these events. The token guard has its own token lifecycle events instead; see [marko/authentication-token events](/docs/packages/authentication-token/#events).
 
@@ -1613,7 +1687,7 @@ class NotifyPasswordResetObserver
     ): void {
         $user = $event->getUser();
 
-        // Send confirmation email, invalidate other sessions, etc.
+        // Send confirmation email, revoke API tokens, etc.
     }
 }
 ```
@@ -1948,7 +2022,7 @@ public function numbers(): self;
 public function symbols(): self;
 ```
 
-Each method returns a new rule. `Password` implements `MultiMessageRuleInterface`; `CurrentPassword` implements `RuleInterface`. See [Validation Rules](#validation-rules).
+Each method returns a new rule. `Password` implements `MultiMessageRuleInterface` and `ParameterizedRuleInterface` (`parameters()` returns `['min' => ...]`, so a custom message can use `:min`); `CurrentPassword` implements `RuleInterface`. Both go by their class names in custom messages and `failedRules()`. See [Validation Rules](#validation-rules).
 
 ### IntendedUrlInterface
 
@@ -1956,6 +2030,8 @@ Each method returns a new rule. `Password` implements `MultiMessageRuleInterface
 public function remember(Request $request): void; // GET/HEAD only; other methods forget the URL
 public function pull(string $default): string;
 ```
+
+Login and password confirmation share this service. `AuthConfig::loginRedirect()` and `homeRedirect()` return `authentication.redirects.login` and `authentication.redirects.home`.
 
 ### PasswordConfirmationRequiredException
 
@@ -2006,7 +2082,7 @@ PHP attributes are not inherited, so repeat `#[SensitiveParameter]` on the crede
 
 `retrieveByCredentials()` and `validateCredentials()` receive request input as-is, so a provider must treat non-string `email` or `password` values (such as `email[]=x`) as a failed login rather than passing them to typed methods. When `retrieveByCredentials()` finds no usable account (unknown or inactive), it should call `PasswordHasherInterface::verifyDummy()` before returning `null`, so a failed login costs one password check either way and response timing does not reveal which accounts exist. `AdminUserProvider` in [admin-auth](/docs/packages/admin-auth/) does both.
 
-`SessionGuard` calls `rehashPasswordIfNeeded()` only after `validateCredentials()` accepted the same credentials. Check `PasswordHasherInterface::needsRehash()` against the stored hash and, when it returns `true`, hash the plain password and save it:
+`SessionGuard` calls `rehashPasswordIfNeeded()` only after `validateCredentials()` accepted the same credentials. The provider need not catch `InvalidPasswordException` from `hash()`: when the configured hasher cannot hash a correct password, `SessionGuard` logs the user in with the old hash kept. Check `PasswordHasherInterface::needsRehash()` against the stored hash and, when it returns `true`, hash the plain password and save it:
 
 ```php
 public function rehashPasswordIfNeeded(
@@ -2066,9 +2142,28 @@ public function logoutOtherDevices(AuthenticatableInterface $user): void;
 
 If you construct a `SessionGuard` by hand, pass `userPersisterResolver` (and the guard's `providerName`) for `logoutOtherDevices()` to save a new session version; without it, the call throws an `AuthException` for a user implementing `HasSessionVersionInterface`.
 
+The last constructor parameter is `?ActiveRequest $activeRequest = null` (`Marko\Routing\Http\ActiveRequest`, see [marko/routing](/docs/packages/routing/#activerequest)). The guard uses it to tell a command or queue job (no request) from a request. A class that replaces `SessionGuard` with its own constructor should accept `activeRequest` and pass it to the parent.
+
+The container builds `SessionGuard` for every session guard, so a `#[Preference]` on it takes effect:
+
+```php title="app/web/src/Auth/AuditedSessionGuard.php"
+use Marko\Authentication\Guard\SessionGuard;
+use Marko\Core\Attributes\Preference;
+
+#[Preference(replaces: SessionGuard::class)]
+class AuditedSessionGuard extends SessionGuard
+{
+    // Override the methods you want to change
+}
+```
+
+If your replacement has its own constructor, it must keep every parameter of the `SessionGuard` constructor. Without them, the first use of the guard fails.
+
 ### LoginThrottleInterface
 
-Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.enabled` is `false`). Replace the binding with a Preference to change the policy.
+Bound to `LoginThrottle` (or `NullLoginThrottle` when `authentication.throttle.enabled` is `false`). To change the policy, replace `LoginThrottle` with a `#[Preference]`. When your class extends it, it must be a `readonly` class, because `LoginThrottle` is `readonly`.
+
+If your replacement has its own constructor, it must keep the parameters the framework sets: `$cache`, `$maxAttempts`, `$decay`, `$lockout`, `$maxLockout` and `$rateLimitKeyResolver`. Without them, boot fails with an `ArgumentException`.
 
 ```php
 public function ensureNotLockedOut(

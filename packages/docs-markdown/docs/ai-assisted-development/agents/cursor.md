@@ -8,7 +8,7 @@ description: Set up Marko's AI tooling with Cursor — .cursor/rules/marko.mdc g
 ## Prerequisites
 
 - Cursor installed: [cursor.sh/download](https://cursor.sh/download)
-- `marko/devai` installed (see [Installation](../installation/))
+- `marko/devai` installed (see [Installation](/docs/ai-assisted-development/installation/))
 
 ## What devai:install writes
 
@@ -18,17 +18,25 @@ Running `marko devai:install` with Cursor detected produces the following files:
 .cursor/rules/marko.mdc            # Project guidelines and conventions (alwaysApply: true)
 .cursor/mcp.json                   # MCP server registration (marko mcp:serve)
 AGENTS.md                          # Shared guidelines file (devai-managed marker block)
+.agents/skills/<skill-name>/       # Skills shipped by your installed packages
 ```
 
-Cursor does not implement LSP registration and no skills are distributed for Cursor.
+Cursor does not implement LSP registration.
+
+### Skills
+
+Skills that your installed packages ship in `resources/ai/skills/` are copied to `.agents/skills/`. Codex uses the same folder, so the two agents share one copy.
+
+Cursor also reads `.claude/skills/` for compatibility. When Claude Code is installed too, Cursor can list a skill twice.
+
+devai keeps a record of what it wrote in `.marko/devai.json`. A folder it has no record of is never overwritten or deleted. It prints a notice instead.
 
 ### .cursor/rules/marko.mdc
 
 The `.cursor/rules/marko.mdc` file is written with `alwaysApply: true` frontmatter so it is always included in Cursor's context. The YAML frontmatter stays the first line of the file; the devai-managed guidelines sit below it inside a `<!-- BEGIN/END marko:devai -->` marker block, so you can add your own rules outside the markers without losing them on re-run. It contains merged Marko guidelines:
 
-- Module structure and naming conventions
-- Available MCP tools and usage patterns
-- Project-specific guidelines from every installed package's `resources/ai/guidelines.md`
+- Marko's core coding conventions, with a pointer to the `search_docs` MCP tool
+- Package guidelines from every installed Marko module's `resources/ai/guidelines.md`
 
 ### MCP registration
 
@@ -36,7 +44,7 @@ The `.cursor/mcp.json` file registers `marko mcp:serve` as an MCP server using t
 
 ### AGENTS.md
 
-`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](../#editing-generated-files).
+`devai:install` writes the shared `AGENTS.md` guidelines inside a `<!-- BEGIN/END marko:devai -->` marker block: created if absent, and on later runs only the marked region is refreshed, so content you add outside the markers is preserved. Remove the markers to take full ownership — devai then leaves the file alone. See [Editing generated files](/docs/ai-assisted-development/#editing-generated-files).
 
 ## Manual verification
 
@@ -53,5 +61,5 @@ The `.cursor/mcp.json` file registers `marko mcp:serve` as an MCP server using t
 
 ## Package READMEs
 
-- [`marko/devai`](https://github.com/markshust/marko/tree/develop/packages/devai)
-- [`marko/mcp`](https://github.com/markshust/marko/tree/develop/packages/mcp)
+- [`marko/devai`](https://github.com/marko-php/marko/tree/develop/packages/devai)
+- [`marko/mcp`](https://github.com/marko-php/marko/tree/develop/packages/mcp)

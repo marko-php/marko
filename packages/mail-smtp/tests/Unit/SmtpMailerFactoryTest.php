@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Mail\Smtp\Tests\Unit;
 
-use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SmtpMailerFactory;
+use Marko\Mail\Smtp\SmtpTransport;
 use Time\Duration;
 
-test('SmtpMailerFactory creates SmtpMailer instance', function (): void {
+it('returns the injected transport from connect()', function (): void {
     $socket = Helpers::createMockSocket([
         '220 smtp.example.com ESMTP ready',             // connect banner
         "250-smtp.example.com\r\n250 AUTH LOGIN PLAIN", // EHLO response
@@ -30,13 +29,13 @@ test('SmtpMailerFactory creates SmtpMailer instance', function (): void {
         'password' => 'secret',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $mailer = $factory->create();
+    $transport = new SmtpTransport($socket);
 
-    expect($mailer)->toBeInstanceOf(SmtpMailer::class);
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    expect($factory->connect())->toBe($transport);
 });
 
-test('SmtpMailerFactory returns MailerInterface', function (): void {
+it('sends EHLO, STARTTLS, a second EHLO and AUTH in that order', function (): void {
     $socket = Helpers::createMockSocket([
         '220 smtp.example.com ESMTP ready',
         "250-smtp.example.com\r\n250 AUTH LOGIN PLAIN",
@@ -57,14 +56,25 @@ test('SmtpMailerFactory returns MailerInterface', function (): void {
         'password' => 'secret',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $mailer = $factory->create();
+    $transport = new SmtpTransport($socket);
 
-    expect($mailer)->toBeInstanceOf(MailerInterface::class);
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    $factory->connect();
+
+    $hostname = gethostname();
+
+    expect($socket->written)->toBe([
+        "EHLO $hostname\r\n",
+        "STARTTLS\r\n",
+        "EHLO $hostname\r\n",
+        "AUTH LOGIN\r\n",
+        base64_encode('user@example.com') . "\r\n",
+        base64_encode('secret') . "\r\n",
+    ]);
 });
 
 it(
-    'connects, sends EHLO, and authenticates using values from SmtpConfig when create() builds the mailer',
+    'connects, sends EHLO, and authenticates using values from SmtpConfig when connect() is called',
     function (): void {
         $socket = Helpers::createMockSocket([
             '220 smtp.example.com ESMTP ready',
@@ -86,8 +96,10 @@ it(
             'password' => 'secret',
         ]);
 
-        $factory = new SmtpMailerFactory($smtpConfig, $socket);
-        $factory->create();
+        $transport = new SmtpTransport($socket);
+
+        $factory = new SmtpMailerFactory($smtpConfig, $transport);
+        $factory->connect();
 
         expect($socket->connected)->toBeTrue()
             ->and($socket->written)->toContain('EHLO ' . gethostname() . "\r\n")
@@ -118,8 +130,10 @@ it('authenticates when the configured auth mode is lowercase "login" (case-insen
         'password' => 'secret',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $factory->create();
+    $transport = new SmtpTransport($socket);
+
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    $factory->connect();
 
     expect($socket->written)->toContain("AUTH LOGIN\r\n");
 });
@@ -143,8 +157,10 @@ it('authenticates when the configured auth mode is lowercase "plain"', function 
         'password' => 'secret',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $factory->create();
+    $transport = new SmtpTransport($socket);
+
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    $factory->connect();
 
     $expectedCredentials = base64_encode("\0user@example.com\0secret");
     expect($socket->written)->toContain("AUTH PLAIN $expectedCredentials\r\n");
@@ -169,10 +185,12 @@ it(
             // no username or password = null credentials
         ]);
 
-        $factory = new SmtpMailerFactory($smtpConfig, $socket);
-        $mailer = $factory->create();
+        $transport = new SmtpTransport($socket);
 
-        expect($mailer)->toBeInstanceOf(MailerInterface::class)
+        $factory = new SmtpMailerFactory($smtpConfig, $transport);
+        $connected = $factory->connect();
+
+        expect($connected)->toBe($transport)
             ->and($socket->written)->not->toContain("AUTH LOGIN\r\n")
             ->and($socket->written)->not->toContain('AUTH PLAIN ');
     },
@@ -197,8 +215,10 @@ it('does not issue STARTTLS when encryption is "ssl" (implicit TLS from connect)
         'password' => 'secret',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $factory->create();
+    $transport = new SmtpTransport($socket);
+
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    $factory->connect();
 
     expect($socket->written)->not->toContain("STARTTLS\r\n");
 });
@@ -217,8 +237,10 @@ it('passes the configured timeout Duration from the factory to the transport', f
         'auth_mode' => 'login',
     ]);
 
-    $factory = new SmtpMailerFactory($smtpConfig, $socket);
-    $factory->create();
+    $transport = new SmtpTransport($socket);
+
+    $factory = new SmtpMailerFactory($smtpConfig, $transport);
+    $factory->connect();
 
     expect($socket->timeout)->toEqual(Duration::fromSeconds(7));
 });

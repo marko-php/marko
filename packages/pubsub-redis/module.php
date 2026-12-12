@@ -14,21 +14,34 @@ return [
     'bindings' => [
         PublisherInterface::class => RedisPublisher::class,
         SubscriberInterface::class => RedisSubscriber::class,
-        RedisPubSubConnection::class => static function (ContainerInterface $container): RedisPubSubConnection {
-            $config = $container->get(ConfigRepositoryInterface::class);
-            $password = $config->get(key: 'pubsub-redis.password');
+    ],
+    'arguments' => [
+        RedisPubSubConnection::class => [
+            'host' => fn (ContainerInterface $container): string => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getString(key: 'pubsub-redis.host'),
+            'port' => fn (ContainerInterface $container): int => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getInt(key: 'pubsub-redis.port'),
+            'password' => function (ContainerInterface $container): ?string {
+                $password = $container
+                    ->get(ConfigRepositoryInterface::class)
+                    ->get(key: 'pubsub-redis.password');
 
-            return new RedisPubSubConnection(
-                host: $config->getString(key: 'pubsub-redis.host'),
-                port: $config->getInt(key: 'pubsub-redis.port'),
-                password: ($password === null || $password === '')
+                return ($password === null || $password === '')
                     ? null
-                    : (string) $password,
-                database: $config->getInt(key: 'pubsub-redis.database'),
-                prefix: $config->getString(key: 'pubsub.prefix'),
-                scheme: $config->getString(key: 'pubsub-redis.scheme'),
-            );
-        },
+                    : (string) $password;
+            },
+            'database' => fn (ContainerInterface $container): int => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getInt(key: 'pubsub-redis.database'),
+            'prefix' => fn (ContainerInterface $container): string => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getString(key: 'pubsub.prefix'),
+            'scheme' => fn (ContainerInterface $container): string => $container
+                ->get(ConfigRepositoryInterface::class)
+                ->getString(key: 'pubsub-redis.scheme'),
+        ],
     ],
     'singletons' => [
         RedisPubSubConnection::class,

@@ -32,7 +32,6 @@ return [
         'open' => Env::bool('DEBUGBAR_ROUTE_OPEN', false),
         'allowed_ips' => ['127.0.0.1', '::1'],
         'allowed_hosts' => ['*.localhost'],
-        'trusted_proxies' => [],
     ],
     'storage' => [
         'enabled' => Env::bool('DEBUGBAR_STORAGE_ENABLED', true),
@@ -94,7 +93,6 @@ Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` 
 | `route.open` | When false, the toolbar and profiler routes are restricted to `route.allowed_ips`. Set to `true` only on trusted networks. |
 | `route.allowed_ips` | Client IPs allowed to see the toolbar and reach `/_debugbar`. |
 | `route.allowed_hosts` | Extra `Host` header values accepted for loopback clients, in addition to `localhost` and loopback IP literals. An entry is an exact name or a leading wildcard such as `*.test`, which matches any subdomain (`myapp.test`, `a.b.test`) but not `test` itself or `myapptest`. A malformed wildcard (`*`, `*.`, `my*.test`) throws `DebugbarConfigException`. Defaults to `['*.localhost']`; setting the key replaces the default, so keep `*.localhost` in your list if you still want it. |
-| `route.trusted_proxies` | Reverse-proxy IPs whose `X-Forwarded-For`/`Forwarded` headers are honoured. Empty by default. |
 | `storage.path` | Directory where request snapshots are written. A relative path resolves against the project root; an absolute path (Unix, Windows drive or UNC) is used as given. |
 | `storage.max_files` | Snapshot retention cap. Older files are pruned. |
 | `collectors.*` | Toggle individual collectors. The `config` collector is off by default. |
@@ -183,18 +181,17 @@ The same rules gate the injected toolbar, the debug response headers, snapshot s
 1. The debugbar must be enabled and the environment must not be production (see below).
 2. If `route.open` is true, every client is allowed. Otherwise:
 3. A missing or invalid `REMOTE_ADDR` is denied.
-4. If the request carries any proxy marker header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via`), it is denied unless `REMOTE_ADDR` is listed in `route.trusted_proxies`. Behind a trusted proxy, the right-most forwarded hop that is not itself a trusted proxy is treated as the client; any hop that is not a valid IP denies. Only `X-Forwarded-For` and `Forwarded` are parsed as client addresses. `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` and `Via` are markers only, so a trusted proxy that sends only those headers is denied too.
+4. If the request carries any proxy marker header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via`), it is denied unless `REMOTE_ADDR` is listed in `routing.trusted_proxies`. Behind a trusted proxy, the visitor's address is the right-most forwarded hop that is not itself a trusted proxy; any hop that is not a valid IP denies. Only the header family chosen with `routing.trusted_proxy_headers` is parsed for the client address (`X-Forwarded-For` by default, or `Forwarded`). `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` and `Via` are markers only, so a trusted proxy that sends only those headers is denied too. A trusted proxy that sends no usable visitor address is always denied, also when it sends only `X-Forwarded-Proto` or `X-Forwarded-Host` (or only a scheme or host in `Forwarded`). The debugbar never falls back to the proxy's own address.
 5. The client IP must be in `route.allowed_ips`.
 6. If the resolved client is loopback (including a forwarded loopback client behind a trusted proxy), the request `Host` header must be `localhost`, a loopback IP literal, or listed in `route.allowed_hosts`. This stops DNS rebinding, where a hostile site resolves its own name to `127.0.0.1` and reads the debugbar from the victim's browser.
 
-Rule 4 matters when a reverse proxy (nginx, Caddy, Traefik) runs on the same host as PHP: every request then arrives from loopback, so without it any internet visitor would pass the loopback allowlist. If you develop behind such a proxy, list it explicitly:
+Rule 4 matters when a reverse proxy (nginx, Caddy, Traefik) runs on the same host as PHP: every request then arrives from loopback, so without it any internet visitor would pass the loopback allowlist. If you develop behind such a proxy, list it in the shared proxy setting of [marko/routing](/docs/packages/routing/#behind-a-proxy), and make the proxy set or remove every `X-Forwarded-*` header:
 
-```php title="config/debugbar.php"
-'route' => [
-    'allowed_ips' => ['127.0.0.1', '::1'],
-    'trusted_proxies' => ['127.0.0.1'],
-],
+```php title="config/routing.php"
+'trusted_proxies' => ['127.0.0.1'],
 ```
+
+The list accepts addresses and ranges, and a wrong entry throws `TrustedProxyException` when the app boots. With `'*'` in the list, anyone who can reach the app directly can send `X-Forwarded-For: 127.0.0.1` and `Host: localhost` and pass as a local client. Use `*` only when the proxy is the only way in.
 
 The `Host` check (rule 6) reads `HTTP_HOST` only. The port and one trailing dot are stripped and the comparison is case-insensitive. Entries are exact names except a leading `*.` wildcard, which matches subdomains only. A missing or empty `Host` is denied. `route.open` skips it, along with the other client rules.
 
@@ -251,7 +248,7 @@ Top-level entries (e.g. `key`, `password`) match root config keys directly. Wild
 
 - The toolbar and `/_debugbar` routes now disappear on custom hostnames (for example `myapp.test`) until the host is listed in `debugbar.route.allowed_hosts`.
 - `options.database.with_bindings` and `options.response.preview` are now off by default. Set `DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS=true` or `DEBUGBAR_OPTIONS_RESPONSE_PREVIEW=true` to restore them.
-- Requests carrying `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via` from a peer that is not in `route.trusted_proxies` are now denied.
+- Requests carrying `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` or `Via` from a peer that is not in `routing.trusted_proxies` are now denied. The app does not boot while `debugbar.route.trusted_proxies` still lists a proxy, and the error names the new key.
 
 ## API Reference
 

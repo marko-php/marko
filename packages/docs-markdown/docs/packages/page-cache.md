@@ -17,7 +17,7 @@ For automatic cache invalidation when entities change, install [marko/page-cache
 composer require marko/page-cache marko/page-cache-file
 ```
 
-Note: Installing a driver package does not automatically install this package. Require both explicitly.
+Note: This package does not install a driver. `marko/page-cache-file` requires this package, so installing the driver alone also works.
 
 ## Usage
 
@@ -33,14 +33,16 @@ use Marko\Routing\Http\Response;
 class ProductController
 {
     #[Get('/products/{id}')]
-    #[Cacheable(ttlSeconds: 3600, tags: ['products', 'product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
         // This response will be cached for 1 hour
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 ```
+
+`tags` are stored exactly as written; route placeholders such as `{id}` are not replaced. For a per-product tag, use a [tag provider](#dynamic-tags-from-the-request).
 
 `PageCacheMiddleware` is automatically registered as global middleware. On the first request the response is served from the controller and stored. Subsequent requests return the stored response without executing the controller.
 
@@ -89,7 +91,7 @@ A request that carries credentials is never served from the cache and its respon
 - the session cookie --- when `marko/session` is installed, the name in `session.cookie.name` is always included, even if you rename it
 - any cookie matching `page-cache.bypass_cookies` (fnmatch patterns; default `['marko_session', 'remember_*']`, which covers the `marko/authentication` remember-me cookies)
 
-A request that starts a session gets a `Set-Cookie` on its response, which is never stored (see below); a request that resumes one carries the session cookie and bypasses the cache. Together these keep one user's page --- their name, their orders, their CSRF token --- out of every other visitor's response. Add your own auth cookie names to `bypass_cookies` when you authenticate with a different cookie.
+A request that starts a session gets a `Set-Cookie` on its response, which is never stored (see above); a request that resumes one carries the session cookie and bypasses the cache. Together these keep one user's page --- their name, their orders, their CSRF token --- out of every other visitor's response. Add your own auth cookie names to `bypass_cookies` when you authenticate with a different cookie.
 
 ### Query Parameters Must Be Listed
 
@@ -115,9 +117,9 @@ Allowlisted values are still client-controlled, so `page-cache.max_variants_per_
 
 ### Cache Keys Include Scheme and Host
 
-Entries are keyed by method, scheme, host, path and the normalized allowlisted query parameters, so `http://` and `https://` pages and pages for different hosts are cached separately. The scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables; forwarded headers such as `X-Forwarded-Proto` are ignored. The host comes from the `Host` header (falling back to `SERVER_NAME`), lowercased, with the scheme's default port dropped.
+Entries are keyed by method, scheme, host, path and the normalized allowlisted query parameters, so `http://` and `https://` pages and pages for different hosts are cached separately. The scheme and host are the visitor's: `Request::scheme()` and `Request::host()`. Behind a proxy listed in `routing.trusted_proxies` they are the ones the proxy forwards, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). Otherwise the scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and the host from the `Host` header (falling back to `SERVER_NAME`), and forwarded headers such as `X-Forwarded-Proto` are ignored. The host is lowercased, with the scheme's default port dropped. Clear the page cache once after you set `routing.trusted_proxies`, because entries are then stored under the visitor's scheme and host.
 
-The `Host` header is sent by the client. List your real host names in `page-cache.trusted_hosts` (fnmatch patterns such as `example.com` or `*.example.com`, matched without the port) and requests for any other host bypass the cache entirely. With an empty list every host is cached under its own key.
+The host is sent by the client. List your real host names in `page-cache.trusted_hosts` (fnmatch patterns such as `example.com` or `*.example.com`, matched without the port) and requests for any other host bypass the cache entirely. With an empty list every host is cached under its own key. Behind a trusted proxy the list is compared with the visitor's host, not with the host the proxy sends.
 
 ### What Bypasses the Cache
 
@@ -142,7 +144,7 @@ use Marko\PageCache\CacheabilityChecker;
 use Marko\Routing\Http\Request;
 
 #[Preference(replaces: CacheabilityChecker::class)]
-class PreviewAwareCacheabilityChecker extends CacheabilityChecker
+readonly class PreviewAwareCacheabilityChecker extends CacheabilityChecker
 {
     public function isRequestCacheable(Request $request): bool
     {
@@ -174,7 +176,7 @@ class ProductController
     #[Cacheable(ttlSeconds: 3600, tags: ['products'], provider: ProductTagProvider::class)]
     public function show(int $id): Response
     {
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->find($id));
     }
 }
 
@@ -184,9 +186,10 @@ final class ProductTagProvider implements CacheTagProviderInterface
         Request $request,
         Cacheable $attribute,
     ): array {
-        $id = $request->routeParam('id');
+        // The request holds no route parameters, so read the id from the path: /products/42
+        $id = basename($request->path());
 
-        return ["product-{$id}"];
+        return ["product-$id"];
     }
 }
 ```
@@ -358,7 +361,6 @@ public static function fromRequest(
     Request $request,
     array $queryParams,
 ): self;
-public static function schemeFromRequest(Request $request): string;
 public static function hostnameFromRequest(Request $request): string;
 public static function normalizeHost(
     string $host,

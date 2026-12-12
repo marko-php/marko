@@ -6,6 +6,7 @@ use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Repository\DatabaseNotificationRepository;
+use Marko\Notification\Database\Tests\Fixtures\TestPaginationConfig;
 use Marko\Testing\Fake\FakeClock;
 
 test('it stores read_at in the database timezone when marking one notification read', function (): void {
@@ -13,7 +14,7 @@ test('it stores read_at in the database timezone when marking one notification r
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 1;
@@ -23,6 +24,7 @@ test('it stores read_at in the database timezone when marking one notification r
         $connection,
         new FakeClock(new DateTimeImmutable('2026-03-14 11:09:26', new DateTimeZone('America/New_York'))),
         DatabaseTimezoneConfig::fromName('UTC'),
+        TestPaginationConfig::make(),
     );
     $repo->markAsRead('uuid-123');
 
@@ -34,7 +36,7 @@ test('it stores read_at in the database timezone when marking all notifications 
 
     $connection = $this->createStub(ConnectionInterface::class);
     $connection->method('execute')
-        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings): int {
             $capturedBindings = $bindings;
 
             return 2;
@@ -48,6 +50,7 @@ test('it stores read_at in the database timezone when marking all notifications 
         $connection,
         new FakeClock(new DateTimeImmutable('2026-03-14 11:09:26', new DateTimeZone('America/New_York'))),
         DatabaseTimezoneConfig::fromName('UTC'),
+        TestPaginationConfig::make(),
     );
     $repo->markAllAsRead($notifiable);
 

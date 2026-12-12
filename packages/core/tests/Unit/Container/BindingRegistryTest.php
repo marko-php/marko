@@ -217,7 +217,7 @@ it('includes resolution suggestions in BindingConflictException', function (): v
     }
 
     expect($exception)->not->toBeNull()
-        ->and($exception->getSuggestion())->toContain('Preference');
+        ->and($exception->getSuggestion())->toContain('higher-priority module');
 });
 
 it('resolves interface to bound implementation via container', function (): void {

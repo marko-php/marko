@@ -12,12 +12,13 @@ use Closure;
  */
 class Growth
 {
-    private const int ATTEMPTS = 3;
+    private const int ATTEMPTS = 9;
 
     /**
      * How many times slower the work is for `$factor` times as many elements: about `$factor`
-     * when it is linear, about `$factor` squared when it is quadratic. Each size is timed
-     * several times and the fastest run kept, so a noisy neighbour cannot inflate it.
+     * when it is linear, about `$factor` squared when it is quadratic. Both sizes are timed in turns
+     * and the fastest run of each kept: load only makes a run slower, and a stall that lasts for a
+     * while hits both sizes instead of every run of one of them, so a noisy neighbour cannot skew it.
      *
      * @param Closure(int): void $work Runs the work for the given number of elements
      */
@@ -26,24 +27,27 @@ class Growth
         int $size,
         int $factor = 8,
     ): float {
-        return self::fastest($work, $size * $factor) / self::fastest($work, $size);
+        $small = INF;
+        $large = INF;
+
+        for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
+            $small = min($small, self::time($work, $size));
+            $large = min($large, self::time($work, $size * $factor));
+        }
+
+        return $large / $small;
     }
 
     /**
      * @param Closure(int): void $work
      */
-    private static function fastest(
+    private static function time(
         Closure $work,
         int $size,
     ): float {
-        $fastest = INF;
+        $start = hrtime(true);
+        $work($size);
 
-        for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
-            $start = hrtime(true);
-            $work($size);
-            $fastest = min($fastest, (float) (hrtime(true) - $start));
-        }
-
-        return $fastest;
+        return (float) (hrtime(true) - $start);
     }
 }

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Marko\Security;
 
 use Marko\Core\Contracts\ResettableInterface;
-use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Override;
+use Random\RandomException;
 
 class CsrfTokenManager implements CsrfTokenManagerInterface, ResettableInterface
 {
@@ -25,10 +25,12 @@ class CsrfTokenManager implements CsrfTokenManagerInterface, ResettableInterface
      */
     public function __construct(
         private readonly SessionInterface $session,
-        private readonly EncryptorInterface $encryptor,
         private readonly string $sessionKey = '_csrf_token',
     ) {}
 
+    /**
+     * @throws RandomException
+     */
     public function get(): string
     {
         $existing = $this->session->get($this->sessionKey);
@@ -61,6 +63,9 @@ class CsrfTokenManager implements CsrfTokenManagerInterface, ResettableInterface
             && hash_equals($this->arrivedWith, $token);
     }
 
+    /**
+     * @throws RandomException
+     */
     public function regenerate(): string
     {
         return $this->generateToken();
@@ -73,6 +78,9 @@ class CsrfTokenManager implements CsrfTokenManagerInterface, ResettableInterface
         $this->hasWritten = false;
     }
 
+    /**
+     * @throws RandomException
+     */
     private function generateToken(): string
     {
         if (!$this->hasWritten) {
@@ -81,8 +89,7 @@ class CsrfTokenManager implements CsrfTokenManagerInterface, ResettableInterface
             $this->hasWritten = true;
         }
 
-        $randomBytes = random_bytes(32);
-        $token = $this->encryptor->encrypt($randomBytes);
+        $token = bin2hex(random_bytes(32));
 
         $this->session->set($this->sessionKey, $token);
 

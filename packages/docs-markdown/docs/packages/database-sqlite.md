@@ -101,7 +101,7 @@ Tables are created without `STRICT`, with the Marko type declared as the column 
 - **`VARCHAR(n)` length is not enforced.** SQLite stores longer strings in full. Validate length in the application (see [`marko/validation`](/docs/packages/validation/)).
 - **`decimal` is stored with REAL semantics.** `DECIMAL(p,s)` has NUMERIC affinity, so values are stored as REAL or INTEGER with float precision. Do not rely on exact decimal arithmetic in SQL; keep money in integer minor units.
 - **Auto-increment keys** are `INTEGER PRIMARY KEY AUTOINCREMENT`, the form SQLite requires. A `bigint` or `smallint` key keeps its Marko type in a comment inside the column definition, which the introspector reads back.
-- **Unique columns** are created as named unique indexes, the same as the other drivers.
+- **Unique columns** are created as named unique indexes (`<table>_<column>_unique`), where the other drivers write an inline `UNIQUE` for a new column.
 - Composite primary keys are emitted as a table-level `PRIMARY KEY (...)`.
 
 ### Dates and Time Zones

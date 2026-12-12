@@ -1402,3 +1402,81 @@ describe('PgSqlGenerator with a current table', function (): void {
             ->and($generator->generateDown($with))->toBe($generator->generateDown($without));
     });
 });
+
+describe('PgSqlGenerator JSON columns', function (): void {
+    it('creates a JSON column declared with an array initial value', function (): void {
+        $entity = new #[TableAttribute('documents')]
+        class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(primaryKey: true, autoIncrement: true)]
+            public int $id;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(type: 'json')]
+            public array $metadata = [];
+        };
+        $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse($entity::class));
+
+        $sql = new PgSqlGenerator()->generateCreateTable($table);
+
+        expect($sql)->toContain('"metadata" JSONB NOT NULL')
+            ->and($sql)->not->toContain('DEFAULT');
+    });
+
+    it('throws for a default of an unsupported type and names the column', function (): void {
+        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $generator = new PgSqlGenerator();
+
+        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+            ->toThrow(MigrationException::class, 'posts.metadata')
+            ->and(fn () => $generator->generateAddColumn('posts', $column))
+            ->toThrow(MigrationException::class, 'posts.metadata')
+            ->and(
+                fn () => $generator->generateModifyColumn(
+                    'posts',
+                    $column,
+                    new Column(name: 'metadata', type: 'json'),
+                ),
+            )
+            ->toThrow(MigrationException::class, 'posts.metadata');
+    });
+});
+
+describe('PgSqlGenerator primary key in CREATE TABLE', function (): void {
+    it('generates a table-level primary key for two key columns', function (): void {
+        $entity = new #[TableAttribute('group_members')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(primaryKey: true)]
+            public int $groupId;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[ColumnAttribute(primaryKey: true)]
+            public int $memberId;
+        };
+        $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse($entity::class));
+
+        expect(new PgSqlGenerator()->generateCreateTable($table))->toBe(
+            "CREATE TABLE \"group_members\" (\n"
+            . "    \"group_id\" INTEGER,\n"
+            . "    \"member_id\" INTEGER,\n"
+            . "    PRIMARY KEY (\"group_id\", \"member_id\")\n"
+            . ')',
+        );
+    });
+
+    it('keeps the inline primary key for a single key column', function (): void {
+        $table = new Table(name: 'posts', columns: [
+            new Column(name: 'id', type: 'int', primaryKey: true, autoIncrement: true),
+            new Column(name: 'title', type: 'string', length: 100),
+        ]);
+
+        expect(new PgSqlGenerator()->generateCreateTable($table))->toBe(
+            "CREATE TABLE \"posts\" (\n"
+            . "    \"id\" SERIAL PRIMARY KEY,\n"
+            . "    \"title\" VARCHAR(100) NOT NULL\n"
+            . ')',
+        );
+    });
+});

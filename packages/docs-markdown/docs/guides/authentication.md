@@ -7,13 +7,21 @@ Marko's authentication system uses a guard-based architecture. Guards handle the
 
 ## Setup
 
+Install the package with a session driver and a cache driver. The `session` guard keeps the login in the session, and login throttling, which is on by default, counts failed attempts in the cache:
+
 ```bash
-composer require marko/authentication
+composer require marko/authentication marko/session-file marko/cache-file
 ```
 
-Configure guards in `config/auth.php`:
+Cached values are signed, so set an encryption key in `.env`. Generate one with `php -r 'echo base64_encode(random_bytes(32));'`:
 
-```php title="config/auth.php"
+```bash title=".env"
+ENCRYPTION_KEY=your-generated-key
+```
+
+Configure guards in `config/authentication.php`:
+
+```php title="config/authentication.php"
 <?php
 
 declare(strict_types=1);
@@ -38,7 +46,7 @@ return [
 ];
 ```
 
-Each guard loads its users through the provider it names. A provider entry without a `class` uses the `UserProviderInterface` your module binds; give an entry a `class` to back a guard with its own provider. See [User Providers](/docs/packages/authentication/#user-providers).
+Each guard loads its users through the provider it names. A provider entry without a `class` uses the `UserProviderInterface` your module binds; give an entry a `class` to back a guard with its own provider. Marko ships no default provider, so a guard throws until you bind one. Your user class implements `AuthenticatableInterface`. See [Making Users Authenticatable](/docs/packages/authentication/#making-users-authenticatable) and [User Providers](/docs/packages/authentication/#user-providers).
 
 The `session` driver is built in. The `token` driver comes from [marko/authentication-token](/docs/packages/authentication-token/) (`composer require marko/authentication-token`); until it is installed, resolving the `api` guard throws an error telling you so. Other drivers can be registered with `GuardDriverRegistry`. See [Guard Drivers](/docs/packages/authentication/#guard-drivers).
 
@@ -86,19 +94,19 @@ For traditional web applications with cookie-based sessions:
 
 ```php
 // Login
-$this->auth->guard('web')->attempt([
+$this->authManager->guard('web')->attempt([
     'email' => $email,
     'password' => $password,
 ]);
 
 // Check if authenticated
-$this->auth->guard('web')->check(); // bool
+$this->authManager->guard('web')->check(); // bool
 
 // Get the authenticated user
-$this->auth->guard('web')->user(); // AuthenticatableInterface|null
+$this->authManager->guard('web')->user(); // AuthenticatableInterface|null
 
 // Logout
-$this->auth->guard('web')->logout();
+$this->authManager->guard('web')->logout();
 ```
 
 ### Token Guard
@@ -107,7 +115,7 @@ For APIs using bearer tokens:
 
 ```php
 // Authenticate from the request's Authorization header
-$this->auth->guard('api')->user();
+$this->authManager->guard('api')->user();
 ```
 
 The token guard is stateless: `login()`, `logout()` and `attempt()` throw, and you issue or revoke tokens with `TokenManager` instead. `AuthMiddleware` answers an unauthenticated token request with a `401` and `WWW-Authenticate: Bearer`, never a login redirect. A `#[Can]` route on the token guard sends the same `401` and header.
@@ -144,6 +152,7 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Exceptions\AuthException;
+use SensitiveParameter;
 
 class ApiKeyGuard implements StatelessGuardInterface
 {

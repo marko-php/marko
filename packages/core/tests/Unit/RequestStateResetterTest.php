@@ -170,22 +170,27 @@ describe('RequestStateResetter', function (): void {
     it('resets a resettable service behind a proxy that wraps another proxy', function (): void {
         $container = new Container();
         $registry = new PluginRegistry();
-        $registry->register(new PluginDefinition(
-            pluginClass: ResetterCurrentUserPlugin::class,
-            targetClass: ResetterCurrentUserInterface::class,
-            beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
-        ));
+        foreach ([ResetterCurrentUserInterface::class, ResetterCurrentUser::class] as $targetClass) {
+            $registry->register(new PluginDefinition(
+                pluginClass: ResetterCurrentUserPlugin::class,
+                targetClass: $targetClass,
+                beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
+            ));
+        }
         $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
-        $user = new ResetterCurrentUser();
-        $inner = $interceptor->createProxy(ResetterCurrentUserInterface::class, ResetterCurrentUser::class, $user);
+        $inner = $interceptor->createProxy(
+            ResetterCurrentUser::class,
+            ResetterCurrentUser::class,
+            new ResetterCurrentUser(),
+        );
         $outer = $interceptor->createProxy(ResetterCurrentUserInterface::class, $inner::class, $inner);
         $container->instance(ResetterCurrentUserInterface::class, $outer);
-        $user->remember('Etienne Aaron Scherrer');
+        $inner->remember('Etienne Aaron Scherrer');
 
         new RequestStateResetter($container)->reset();
 
         expect($outer->getPluginTarget())->toBe($inner)
-            ->and($user->name())->toBeNull();
+            ->and($inner->name())->toBeNull();
     });
 
     it('skips a wrapped service passed as an exception', function (): void {

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Message;
 use Marko\Notification\Channel\MailChannel;
 use Marko\Notification\Contracts\ChannelInterface;

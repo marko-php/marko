@@ -41,3 +41,36 @@ it('starts phpstan without a PHP startup warning', function (): void {
     expect(str_contains($output, 'PHPStan'))->toBeTrue($output)
         ->and(str_contains($output, 'PHP Startup'))->toBeFalse($output);
 });
+
+/**
+ * @return array<string, string>
+ */
+function composerScripts(): array
+{
+    $composer = json_decode(
+        (string) file_get_contents(dirname(__DIR__) . '/composer.json'),
+        true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+
+    return $composer['scripts'];
+}
+
+it('leaves the package-apps group out of composer test', function (): void {
+    $script = composerScripts()['test'];
+
+    expect(str_contains($script, '--exclude-group=integration-destructive'))->toBeTrue($script)
+        ->and(str_contains($script, '--exclude-group=package-apps'))->toBeTrue($script);
+});
+
+it('runs only the package-apps group with composer test:packages', function (): void {
+    $script = composerScripts()['test:packages'];
+
+    expect(str_contains($script, '--group=package-apps'))->toBeTrue($script)
+        ->and(str_contains($script, '--parallel'))->toBeTrue($script)
+        ->and(str_contains($script, '--passthru-php="-d memory_limit=2G"'))->toBeTrue($script);
+});
+
+it('keeps the package-apps group in composer test:all', function (): void {
+    expect(str_contains(composerScripts()['test:all'], '--exclude-group'))->toBeFalse();
+});

@@ -20,6 +20,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\GlobalMiddlewareResolver;
@@ -90,10 +91,12 @@ function bootTokenContainer(
     InMemoryTokenRepository $tokenRepository,
     string $now = '2026-01-01 12:00:00',
     string $databaseTimezone = 'UTC',
+    bool $sessionDriver = true,
 ): Container {
     $packages = dirname(__DIR__, 3);
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'api',
         'authentication.guards' => [
@@ -106,9 +109,11 @@ function bootTokenContainer(
         'authorization.default_guard' => null,
         'authentication-token.token_expiration_days' => (require "$packages/authentication-token/config/authentication-token.php")['token_expiration_days'],
     ]));
-    $session = new FakeSession();
-    $session->start();
-    $container->instance(SessionInterface::class, $session);
+    if ($sessionDriver) {
+        $session = new FakeSession();
+        $session->start();
+        $container->instance(SessionInterface::class, $session);
+    }
     $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable(id: 1)]));
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(ClockInterface::class, new FakeClock($now));
@@ -192,6 +197,12 @@ it('makes AuthManager return the authentication-token TokenGuard for the token d
         ->and($guard->getName())->toBe('api');
 });
 
+it('builds a token guard without a session driver', function (): void {
+    $container = bootTokenContainer(new InMemoryTokenRepository(), sessionDriver: false);
+
+    expect($container->get(AuthManager::class)->guard())->toBeInstanceOf(TokenGuard::class);
+});
+
 it('gives the container-resolved AuthManager the singleton registry', function (): void {
     $container = bootTokenContainer(new InMemoryTokenRepository());
 
@@ -224,6 +235,20 @@ it('lets a valid token through AuthMiddleware', function (): void {
     $token = issueToken($tokenRepository, expiresAt: '2026-01-01 13:00:00');
 
     $response = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/profile', $token));
+
+    expect($response->statusCode())->toBe(200)
+        ->and($response->body())->toBe('profile');
+});
+
+it('authenticates a request with a bearer token without a session driver', function (): void {
+    $tokenRepository = new InMemoryTokenRepository();
+    $token = bootTokenContainer($tokenRepository, sessionDriver: false)->get(TokenManager::class)->createToken(
+        user: new FakeAuthenticatable(),
+        name: 'cli',
+    )->plainTextToken;
+
+    $response = tokenRouter(bootTokenContainer($tokenRepository, sessionDriver: false))
+        ->handle(bearerRequest('/profile', $token));
 
     expect($response->statusCode())->toBe(200)
         ->and($response->body())->toBe('profile');

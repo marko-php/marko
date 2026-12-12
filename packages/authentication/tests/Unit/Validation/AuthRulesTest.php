@@ -15,6 +15,7 @@ use Marko\Authentication\Validation\AuthRules;
 use Marko\Authentication\Validation\CurrentPassword;
 use Marko\Authentication\Validation\Password;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Container\Container;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -82,6 +83,7 @@ function authRules(
         eventDispatcher: new FakeEventDispatcher(),
         cookieJar: new FakeCookieJar(),
         rememberTokenManager: new RememberTokenManager(new FakeClock()),
+        objectFactory: new Container(),
         guardDriverRegistry: $registry,
     );
 

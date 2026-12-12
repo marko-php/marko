@@ -13,7 +13,7 @@ Installing this package binds `PublisherInterface` and `SubscriberInterface` to 
 composer require marko/pubsub-redis
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/redis`. To use the `pubsub:listen` command, also install [`marko/amphp`](/docs/packages/amphp/).
 
 ## Configuration
 
@@ -66,6 +66,13 @@ How the shared subscriber connection behaves:
 Delivery uses backpressure: the connection waits until a message has been read before it reads the next one. A subscription you stop iterating therefore stalls delivery for **every** subscription in the process. Iterate each subscription in its own fiber (as `marko/broadcasting-amphp` does), and `cancel()` a subscription as soon as you no longer read it. A subscription to several channels reads all of them at once, so a quiet first channel never holds up the others.
 :::
 
+## Connection Failures
+
+When Redis cannot be reached, the driver throws `PubSubException::connectionFailed()`. The context names the host and port, and the original error is the previous exception.
+
+- `publish()` throws it after about 6 seconds (three attempts).
+- `subscribe()` and `psubscribe()` connect later, so there the exception comes out of the loop over the subscription. It is also thrown when a lost connection cannot be restored.
+
 ## Usage
 
 ### Publishing
@@ -99,7 +106,7 @@ class NotificationService
 
 ### Subscribing
 
-Inject `SubscriberInterface` and iterate the `Subscription`. Pass multiple channel names to receive from all of them in a single subscription; its channels are read at the same time, and each channel's messages arrive in order. Run the subscriber loop via the `pubsub:listen` command:
+Inject `SubscriberInterface` and iterate the `Subscription`. Pass multiple channel names to receive from all of them in a single subscription; its channels are read at the same time, and each channel's messages arrive in order:
 
 ```php
 use Marko\PubSub\SubscriberInterface;
@@ -134,10 +141,10 @@ class NotificationListener
 }
 ```
 
-Start the listener process:
+Or let [`marko/amphp`](/docs/packages/amphp/#starting-the-subscriber-process) run the loop. Its `pubsub:listen` command subscribes to the channels in `AMPHP_CHANNELS` and passes each message to the `MessageHandlerInterface` you bind:
 
 ```bash
-marko pubsub:listen
+AMPHP_CHANNELS=orders,shipments marko pubsub:listen
 ```
 
 ### Pattern Subscriptions
@@ -181,12 +188,14 @@ public function stream(int $userId): StreamingResponse
 
 ## Customization
 
-To change how the connection is built (for example, to connect over a Unix socket), extend `RedisPubSubConnection` and override `redisConfig()`, which both the client and the connector use:
+To change how the connection is built (for example, to connect over a Unix socket), extend `RedisPubSubConnection` with a Preference and override `redisConfig()`, which both the client and the connector use:
 
 ```php
 use Amp\Redis\RedisConfig;
+use Marko\Core\Attributes\Preference;
 use Marko\PubSub\Redis\RedisPubSubConnection;
 
+#[Preference(replaces: RedisPubSubConnection::class)]
 class SocketRedisPubSubConnection extends RedisPubSubConnection
 {
     protected function redisConfig(): RedisConfig
@@ -198,29 +207,9 @@ class SocketRedisPubSubConnection extends RedisPubSubConnection
 }
 ```
 
-Bind it in your app module with the same config keys the package binding reads:
+The replacement gets the same `pubsub-redis` config as `RedisPubSubConnection`, and the prefix from `pubsub.prefix`.
 
-```php title="app/mymodule/module.php"
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
-use Marko\PubSub\Redis\RedisPubSubConnection;
-
-return [
-    'bindings' => [
-        RedisPubSubConnection::class => static function (ContainerInterface $container): RedisPubSubConnection {
-            $config = $container->get(ConfigRepositoryInterface::class);
-
-            return new SocketRedisPubSubConnection(
-                host: $config->getString(key: 'pubsub-redis.host'),
-                port: $config->getInt(key: 'pubsub-redis.port'),
-                password: $config->get(key: 'pubsub-redis.password'),
-                database: $config->getInt(key: 'pubsub-redis.database'),
-                prefix: $config->getString(key: 'pubsub.prefix'),
-            );
-        },
-    ],
-];
-```
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `password`, `database`, `prefix`, `scheme`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
 
 ## API Reference
 
@@ -228,14 +217,14 @@ return [
 
 | Method | Description |
 |---|---|
-| `__construct(RedisPubSubConnection $redisPubSubConnection, PubSubConfig $pubSubConfig)` | Create a publisher with a Redis connection and pub/sub configuration |
+| `__construct(RedisPubSubConnection $connection, PubSubConfig $config)` | Create a publisher with a Redis connection and pub/sub configuration |
 | `publish(string $channel, Message $message): void` | Publish a message to the given channel |
 
 ### RedisSubscriber
 
 | Method | Description |
 |---|---|
-| `__construct(RedisPubSubConnection $redisPubSubConnection, PubSubConfig $pubSubConfig)` | Create a subscriber with a Redis connection and pub/sub configuration |
+| `__construct(RedisPubSubConnection $connection, PubSubConfig $config)` | Create a subscriber with a Redis connection and pub/sub configuration |
 | `subscribe(string ...$channels): Subscription` | Subscribe to one or more channels (Redis `SUBSCRIBE`), returning an iterable `Subscription`. Every call shares this subscriber's one Redis connection |
 | `psubscribe(string ...$patterns): Subscription` | Subscribe to channels matching glob patterns (Redis `PSUBSCRIBE`), returning an iterable `Subscription`. Shares the same connection |
 | `createAmphpSubscriber(): AmphpRedisSubscriberInterface` (protected) | Build the amphp subscriber behind the shared connection. Called once, on the first subscription; override it to substitute the subscriber in tests |
@@ -244,8 +233,8 @@ return [
 
 | Method | Description |
 |---|---|
-| `__construct(AmphpRedisSubscription[] $amphpSubscriptions, string $prefix, string[] $channels, string[] $patterns)` | Wrap one or more amphp subscriptions with prefix stripping and message conversion. Pass channel names for channel subscriptions, pattern names for pattern subscriptions. |
-| `getIterator(): Generator` | Yield `Message` instances from all subscriptions, reading every channel at once --- includes `pattern` and resolved `channel` for pattern subscriptions |
+| `__construct(AmphpRedisSubscription[] $amphpSubscriptions, string $prefix, string[] $channels, string[] $patterns, ?RedisPubSubConnection $connection = null)` | Wrap one or more amphp subscriptions with prefix stripping and message conversion. Pass channel names for channel subscriptions, pattern names for pattern subscriptions. |
+| `getIterator(?Duration $idleAfter = null): Generator` | Yield `Message` instances from all subscriptions, reading every channel at once --- includes `pattern` and resolved `channel` for pattern subscriptions. With `$idleAfter`, also yields `null` each time that long passes without a message. Iterate a subscription once: iterating again can lose a message that was read ahead |
 | `cancel(): void` | Unsubscribe from this subscription's channels/patterns and stop iteration. Other subscriptions on the shared connection are not affected |
 
 ### AmphpRedisSubscriberInterface, DefaultAmphpRedisSubscriber and SharedAmphpRedisSubscriber
@@ -266,5 +255,6 @@ Internal abstraction over the `amphp/redis` subscriber, which multiplexes channe
 | `connector(): RedisConnector` | Get the Redis connector instance --- lazily created on first call |
 | `redisConfig(): RedisConfig` (protected) | Build the amphp `RedisConfig` (host, port, password, database) used by the client and connector |
 | `socketRedisConnector(): ?RedisConnector` (protected) | The connector that opens the socket: `null` for `tcp`, or one that completes a verified TLS handshake (through `TlsSocketConnector`) for `tls` |
+| `connectionFailed(RedisConnectionException $exception): PubSubException` | Build the `PubSubException::connectionFailed()` for a failed connect, naming the host and port, with the original error as the previous exception |
 | `disconnect(): void` | Release both client and connector instances. A subscriber that already connected keeps its own connection open |
 | `isConnected(): bool` | Check whether a client instance is currently active |

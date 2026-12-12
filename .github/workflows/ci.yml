@@ -35,7 +35,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.6'
-          extensions: sockets
+          extensions: sockets, pgsql
           tools: phpize, php-config
           coverage: none
           ini-values: memory_limit=2G
@@ -132,7 +132,8 @@ jobs:
   # in tests/Integration/App (Postgres and Redis), the database-pgsql and
   # database-mysql driver integration tests (MARKO_TEST_PGSQL_* and
   # MARKO_TEST_MYSQL_*) and the live Redis tests of pubsub-redis and
-  # broadcasting-amphp, and the RoadRunner end-to-end suite
+  # broadcasting-amphp, the live RabbitMQ tests of queue-rabbitmq
+  # (MARKO_TEST_RABBITMQ_*), and the RoadRunner end-to-end suite
   # (packages/roadrunner/tests/Integration, a real `rr serve`; the job installs
   # the binary). The database-mysql driver tests then run a second time
   # against MariaDB. MARKO_INTEGRATION_REQUIRED turns "service unreachable
@@ -204,6 +205,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      rabbitmq:
+        image: mirror.gcr.io/library/rabbitmq:4
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
@@ -224,6 +234,8 @@ jobs:
       MARKO_TEST_MYSQL_DATABASE: marko_test
       MARKO_TEST_MYSQL_USERNAME: root
       MARKO_TEST_MYSQL_PASSWORD: marko
+      MARKO_TEST_RABBITMQ_HOST: 127.0.0.1
+      MARKO_TEST_RABBITMQ_PORT: 5672
       # Fails a run that reached the other server (see ServerIdentityTest)
       MARKO_TEST_MYSQL_SERVER: mysql
       MARKO_INTEGRATION_REQUIRED: '1'
@@ -235,7 +247,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.6'
-          extensions: sockets, pdo_pgsql, pdo_mysql
+          extensions: sockets, pdo_pgsql, pdo_mysql, pgsql
           coverage: none
           ini-values: memory_limit=2G
 
@@ -264,16 +276,17 @@ jobs:
       # Only the MySQL suites run again against each MariaDB: the MySQL driver
       # suite, the admin-auth MySQL repository tests, the queue-database and
       # session-database MySQL tests, the search driver's reserved-word tests,
-      # and the fresh db:migrate of the queue and session tables. The fixture
-      # app and the other suites do not touch MySQL.
+      # the notification-database claim tests, and the fresh db:migrate of the
+      # queue and session tables. The fixture app and the other suites do not
+      # touch MySQL.
       - name: Run MySQL integration suites against MariaDB 11.8
         env:
           MARKO_TEST_MYSQL_PORT: 3307
           MARKO_TEST_MYSQL_SERVER: mariadb
-        run: php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration packages/admin-auth/tests/Integration/MySql packages/queue-database/tests/Integration/MySqlRoundTripTest.php packages/session-database/tests/Integration/MySql packages/search/tests/Integration/MySql packages/validation-database/tests/Integration/MySql tests/Integration/App/QueueSessionTablesMySqlTest.php
+        run: php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration packages/admin-auth/tests/Integration/MySql packages/queue-database/tests/Integration/MySqlRoundTripTest.php packages/session-database/tests/Integration/MySql packages/search/tests/Integration/MySql packages/validation-database/tests/Integration/MySql packages/notification-database/tests/Integration/MySql tests/Integration/App/QueueSessionTablesMySqlTest.php
 
       - name: Run MySQL integration suites against MariaDB 10.11
         env:
           MARKO_TEST_MYSQL_PORT: 3308
           MARKO_TEST_MYSQL_SERVER: mariadb
-        run: php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration packages/admin-auth/tests/Integration/MySql packages/queue-database/tests/Integration/MySqlRoundTripTest.php packages/session-database/tests/Integration/MySql packages/search/tests/Integration/MySql packages/validation-database/tests/Integration/MySql tests/Integration/App/QueueSessionTablesMySqlTest.php
+        run: php -d memory_limit=2G vendor/bin/pest -c phpunit.xml --group=integration-services packages/database-mysql/tests/Integration packages/admin-auth/tests/Integration/MySql packages/queue-database/tests/Integration/MySqlRoundTripTest.php packages/session-database/tests/Integration/MySql packages/search/tests/Integration/MySql packages/validation-database/tests/Integration/MySql packages/notification-database/tests/Integration/MySql tests/Integration/App/QueueSessionTablesMySqlTest.php

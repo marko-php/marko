@@ -4,30 +4,23 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Tests\Jobs;
 
-use Closure;
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Config\DatabaseTimezoneConfig;
-use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\HttpResponse;
 use Marko\Queue\JobInterface;
-use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Webhook\Config\WebhookConfig;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
-use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
-use RuntimeException;
 
 describe('DispatchWebhookJob', function (): void {
     it('queues webhook delivery via DispatchWebhookJob for async dispatch', function (): void {
@@ -88,14 +81,7 @@ describe('DispatchWebhookJob', function (): void {
             }
         };
 
-        $attemptRepository = new class () implements WebhookAttemptRepositoryInterface
-        {
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                return $attempt;
-            }
-        };
+        $attemptRepository = new RecordingWebhookAttemptRepository();
 
         $config = new FakeConfigRepository([
             'webhook.timeout' => 30,
@@ -124,56 +110,7 @@ describe('DispatchWebhookJob', function (): void {
         );
         $fakeQueue = new FakeQueue();
 
-        $container = new readonly class ($dispatcher, $deliveryService, $config, $fakeQueue) implements ContainerInterface
-        {
-            public function __construct(
-                private WebhookDispatcher $dispatcher,
-                private WebhookDeliveryService $deliveryService,
-                private ConfigRepositoryInterface $config,
-                private QueueInterface $queue,
-            ) {}
-
-            public function get(
-                string $id,
-            ): object {
-                return match ($id) {
-                    EncryptorInterface::class => new FakeEncryptor(),
-                    WebhookDispatcherInterface::class => $this->dispatcher,
-                    WebhookDeliveryService::class => $this->deliveryService,
-                    ConfigRepositoryInterface::class => $this->config,
-                    QueueInterface::class => $this->queue,
-                    default => throw new RuntimeException("No binding for: $id"),
-                };
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return true;
-            }
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
-
         $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()));
-        $job->setContainer($container);
 
         expect($job)->toBeInstanceOf(JobInterface::class);
 
@@ -181,8 +118,53 @@ describe('DispatchWebhookJob', function (): void {
         $fakeQueue->assertPushed(DispatchWebhookJob::class);
 
         // Verify the job can handle (dispatch the webhook)
-        $job->handle();
+        $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $fakeQueue);
 
         expect($httpClient->postCalled)->toBeTrue();
+    });
+
+    it('sends with the services it is given', function (): void {
+        $httpClient = new FakeHttpClient()->stub('https://example.com/webhook', new HttpResponse(200, 'OK'));
+        $attemptRepository = new RecordingWebhookAttemptRepository();
+        $queue = new FakeQueue();
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal(
+            new WebhookPayload(
+                url: 'https://example.com/webhook',
+                event: 'order.created',
+                data: ['order_id' => 123],
+                secret: 'my-signing-secret',
+            ),
+            new FakeEncryptor(),
+        ));
+
+        $job->handle(
+            new FakeEncryptor(),
+            new WebhookDispatcher(
+                $httpClient,
+                new FakeClock(),
+                new WebhookConfig(new FakeConfigRepository([
+                    'webhook.timeout' => 30,
+                    'webhook.max_retries' => 3,
+                    'webhook.retry_delay' => 60,
+                    'webhook.timestamp_tolerance' => 300,
+                    'webhook.max_body_bytes' => 1048576,
+                    'webhook.max_response_bytes' => 65536,
+                    'webhook.replay_protection' => false,
+                ])),
+                FakeHostResolver::policy(),
+            ),
+            new WebhookDeliveryService(
+                $attemptRepository,
+                new FakeClock(),
+                DatabaseTimezoneConfig::fromName('UTC'),
+            ),
+            new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
+            $queue,
+        );
+
+        expect($httpClient->requests)->toHaveCount(1)
+            ->and($attemptRepository->saved)->toHaveCount(1)
+            ->and($attemptRepository->saved[0]->statusCode)->toBe(200)
+            ->and($queue->pushed)->toBeEmpty();
     });
 });

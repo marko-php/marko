@@ -275,6 +275,19 @@ class MigrationException extends MarkoException
         );
     }
 
+    public static function duplicateDataMigration(
+        string $migrationName,
+        string $firstPath,
+        string $secondPath,
+    ): self {
+        return new self(
+            message: "Data migration '$migrationName' exists twice in one module: $firstPath and $secondPath",
+            context: 'While discovering data migrations in the Data and src/Data folders of one module',
+            suggestion: 'Only one of them could be recorded under this name. Rename or remove one of the files, and '
+                . 'keep the one that is already recorded under its name.',
+        );
+    }
+
     public static function unsupportedIndexType(
         string $indexName,
         string $type,
@@ -304,6 +317,21 @@ class MigrationException extends MarkoException
             suggestion: 'This change runs as a table rebuild through generateUp(); do not call the single-statement '
                 . 'foreign key methods for it.',
         ));
+    }
+
+    public static function unsupportedDefaultType(
+        string $table,
+        string $column,
+        mixed $default,
+    ): self {
+        $type = get_debug_type($default);
+
+        return new self(
+            message: "Column '$table.$column' has a default of type $type, which cannot be written as SQL",
+            context: "While generating the default for column '$table.$column'",
+            suggestion: 'Use a string, number or boolean, or an Expression for a database expression, in '
+                . "#[Column(default: ...)]. The attribute wins over the property's initial value.",
+        );
     }
 
     public static function unsupportedDefaultExpression(

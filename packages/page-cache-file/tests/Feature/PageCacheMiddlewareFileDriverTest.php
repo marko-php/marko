@@ -67,6 +67,11 @@ function makeFileDriverMiddleware(
             return class_exists($id);
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(
             string $id,
         ): void {}
@@ -78,8 +83,9 @@ function makeFileDriverMiddleware(
 
         public function call(
             Closure $callable,
+            array $arguments = [],
         ): mixed {
-            return $callable();
+            return $callable(...$arguments);
         }
 
         public function resolvedInstances(

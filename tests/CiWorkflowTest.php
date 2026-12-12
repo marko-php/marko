@@ -109,10 +109,28 @@ it('runs a mysql service with a health check in the integration job', function (
         ->toContain('--health-cmd "mysqladmin ping');
 });
 
+it('runs a rabbitmq service with a health check in the integration job', function () use ($ci): void {
+    $job = substr($ci, (int) strpos($ci, 'name: Integration'));
+
+    expect($job)
+        ->toContain('image: mirror.gcr.io/library/rabbitmq:4')
+        ->toContain('- 5672:5672')
+        ->toContain('--health-cmd "rabbitmq-diagnostics -q check_port_connectivity"')
+        ->toContain('MARKO_TEST_RABBITMQ_HOST: 127.0.0.1')
+        ->toContain('MARKO_TEST_RABBITMQ_PORT: 5672');
+});
+
 it('installs pdo_mysql alongside pdo_pgsql in the integration job', function () use ($ci): void {
     $job = substr($ci, (int) strpos($ci, 'name: Integration'));
 
     expect($job)->toContain('extensions: sockets, pdo_pgsql, pdo_mysql');
+});
+
+it('installs the pgsql extension for the pub/sub driver in the integration job', function () use ($ci): void {
+    $job = substr($ci, (int) strpos($ci, 'name: Integration'));
+
+    // ext-pgsql (amphp/postgres) is not pdo_pgsql, and "pgsql" alone matches inside "pdo_pgsql"
+    expect($job)->toContain('pdo_mysql, pgsql');
 });
 
 it(
@@ -179,6 +197,19 @@ it('runs the validation-database MySQL suite against both MariaDB services', fun
         ))->toHaveCount(2);
 })->issue(563);
 
+it('runs the notification-database MySQL suite against both MariaDB services', function () use ($ci): void {
+    $steps = array_values(array_filter(
+        preg_split('/\n(?=      - name: )/', $ci) ?: [],
+        fn (string $step): bool => str_contains($step, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+    ));
+
+    expect($steps)->toHaveCount(2)
+        ->and(array_filter(
+            $steps,
+            fn (string $step): bool => str_contains($step, 'packages/notification-database/tests/Integration/MySql'),
+        ))->toHaveCount(2);
+})->issue(959);
+
 it('points the mysql driver integration tests at the mysql service', function () use ($ci): void {
     $job = substr($ci, (int) strpos($ci, 'name: Integration'));
 
@@ -200,6 +231,7 @@ it('defines every integration service in the local compose file', function (): v
         ->toContain('image: postgres:17')
         ->toContain('image: mysql:8.4')
         ->toContain('image: redis:7')
+        ->toContain('image: rabbitmq:4')
         ->toContain('MYSQL_DATABASE: marko_test')
         ->toContain('./postgres-init:/docker-entrypoint-initdb.d')
         ->and($init)->toContain('CREATE DATABASE marko_test');
@@ -243,6 +275,16 @@ it(
             ->and($workflowJob($nightly, 'destructive'))
             ->toContain($imagickCommit)
             ->not->toContain(':imagick');
+    },
+);
+
+it(
+    'installs the pgsql extension in the jobs that run the unit suite',
+    function () use ($ci, $nightly, $workflowJob): void {
+        expect($workflowJob($ci, 'test'))
+            ->toContain('extensions: sockets, pgsql')
+            ->and($workflowJob($nightly, 'destructive'))
+            ->toContain('extensions: sockets, pgsql');
     },
 );
 

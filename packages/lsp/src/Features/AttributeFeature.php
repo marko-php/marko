@@ -8,7 +8,7 @@ use Marko\CodeIndexer\Cache\IndexCache;
 
 readonly class AttributeFeature
 {
-    private const string COMMAND_NAME_PATTERN = '/^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)+$/';
+    private const string COMMAND_NAME_PATTERN = '/^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$/';
 
     public function __construct(private IndexCache $index) {}
 
@@ -86,7 +86,7 @@ readonly class AttributeFeature
                             'end' => ['line' => $lineNum, 'character' => $m[1][1] + strlen($name)],
                         ],
                         'severity' => 1,
-                        'message' => "Invalid command name format: $name (expected lowercase 'group:command')",
+                        'message' => "Invalid command name format: $name (expected lowercase 'name' or 'group:command')",
                         'code' => 'marko.command.invalid_name',
                     ];
                 }

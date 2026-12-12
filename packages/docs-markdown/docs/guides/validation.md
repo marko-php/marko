@@ -75,13 +75,31 @@ try {
 }
 ```
 
+## Custom Messages
+
+Pass your own wording as the third argument. A message for one field is nested, field first, and a message at the top level applies to every field that has the rule. `:field` and the rule's own parameters, such as `:max`, are filled in:
+
+```php
+$errors = $this->validator->validate($data, [
+    'title' => ['required', 'string', 'max:200'],
+    'email' => ['required', 'email'],
+], [
+    'required' => 'Please fill in :field.',
+    'title' => ['max' => 'Keep the title under :max characters.'],
+]);
+
+$errors->failedRules('title'); // e.g. ['max']
+```
+
+`failedRules()` returns the names of the rules that failed for a field. See [Custom Messages](/docs/packages/validation/#custom-messages) for placeholders, wildcard keys, custom rules and the mistakes that throw.
+
 ## Available Rules
 
 | Rule | Description |
 |---|---|
 | `required` | Field must be present and not empty |
 | `string` | Must be a string |
-| `int` | Must be an integer |
+| `integer` | Must be an integer |
 | `email` | Must be a valid email address |
 | `min:n` | Minimum length (string) or value (number) |
 | `max:n` | Maximum length (string) or value (number) |

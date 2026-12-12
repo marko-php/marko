@@ -15,6 +15,14 @@ composer require marko/queue marko/queue-database
 composer require marko/queue marko/queue-rabbitmq
 ```
 
+The database queue uses your app's database, so it also needs a [database driver and connection](/docs/guides/database/#setup). Run `marko db:migrate` to create its `jobs` and `failed_jobs` tables.
+
+Job payloads are signed, so set an encryption key in `.env`. Generate one with `php -r 'echo base64_encode(random_bytes(32));'`:
+
+```bash title=".env"
+ENCRYPTION_KEY=your-generated-key
+```
+
 ## Creating Jobs
 
 ```php title="app/blog/src/Job/SendWelcomeEmail.php"
@@ -24,6 +32,8 @@ declare(strict_types=1);
 
 namespace App\Blog\Job;
 
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Message;
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -33,12 +43,21 @@ class SendWelcomeEmail extends Job
         private readonly string $name,
     ) {}
 
-    public function handle(): void
+    public function handle(MailerInterface $mailer): void
     {
         // Send the email — this runs in the background
+        $mailer->send(
+            Message::create()
+                ->to($this->email)
+                ->from('hello@example.com')
+                ->subject("Welcome, $this->name")
+                ->text('Thanks for signing up.'),
+        );
     }
 }
 ```
+
+The job holds only its own data. Type-hint the services it needs, such as `MailerInterface`, on `handle()` and the container passes them in for each run. See [Jobs That Need Container Services](/docs/packages/queue/#jobs-that-need-container-services).
 
 ## Dispatching Jobs
 
@@ -47,8 +66,10 @@ class SendWelcomeEmail extends Job
 
 declare(strict_types=1);
 
-use Marko\Queue\QueueInterface;
+namespace App\Blog\Service;
+
 use App\Blog\Job\SendWelcomeEmail;
+use Marko\Queue\QueueInterface;
 
 readonly class RegistrationService
 {

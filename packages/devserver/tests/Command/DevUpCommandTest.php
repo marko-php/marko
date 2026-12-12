@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Application;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
@@ -178,7 +179,7 @@ function createDevUpCommand(
 
     $dockerDetector = new DockerDetector($dir);
     $frontendDetector = new FrontendDetector($dir);
-    $resolvedPubsubDetector = $pubsubDetector ?? new PubSubDetector();
+    $resolvedPubsubDetector = $pubsubDetector ?? devserverEmptyPubSubDetector();
     $pidFile = new PidFile($dir);
     $processManager = new FakeProcessManager();
     $paths = new ProjectPaths($dir);
@@ -682,17 +683,9 @@ it('never appends -d to docker command even in detach mode', function (): void {
 });
 
 it('starts pubsub:listen as managed process in DevUpCommand when detected', function (): void {
-    $pubsubDetector = new class () extends PubSubDetector
-    {
-        protected function isPubSubInstalled(): bool
-        {
-            return true;
-        }
-    };
-
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
         config: ['dev.pubsub' => true],
-        pubsubDetector: $pubsubDetector,
+        pubsubDetector: devserverPubSubDetector(),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -701,6 +694,20 @@ it('starts pubsub:listen as managed process in DevUpCommand when detected', func
 
     expect($pm->started)->toHaveKey('pubsub')
         ->and($pm->started['pubsub'])->toBe('marko pubsub:listen');
+});
+
+it('uses a custom pub/sub command when pubsub config is a string', function (): void {
+    ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
+        config: ['dev.pubsub' => 'vendor/bin/marko pubsub:listen'],
+        pubsubDetector: devserverPubSubDetector(),
+    );
+    ['output' => $output] = createMemoryOutput();
+
+    $input = new Input(['marko', 'dev:up']);
+    $command->execute($input, $output);
+
+    expect($pm->started)->toHaveKey('pubsub')
+        ->and($pm->started['pubsub'])->toBe('vendor/bin/marko pubsub:listen');
 });
 
 it('throws DevServerException when public/index.php does not exist', function (): void {
@@ -713,7 +720,7 @@ it('throws DevServerException when public/index.php does not exist', function ()
         config: $fakeConfig,
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: new PidFile($dir),
         processManager: new FakeProcessManager(),
         paths: new ProjectPaths($dir),
@@ -733,7 +740,7 @@ it('includes helpful message with bootstrap code in the exception', function ():
         config: $fakeConfig,
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: new PidFile($dir),
         processManager: new FakeProcessManager(),
         paths: new ProjectPaths($dir),
@@ -766,7 +773,7 @@ it('throws before any processes start when public/index.php is missing', functio
         config: $fakeConfig,
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: new PidFile($dir),
         processManager: $pm,
         paths: new ProjectPaths($dir),
@@ -795,7 +802,7 @@ it('starts PHP server normally when public/index.php exists', function (): void 
         config: $fakeConfig,
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: new PidFile($dir),
         processManager: $pm,
         paths: new ProjectPaths($dir),
@@ -887,17 +894,9 @@ it('defaults to detached mode when no flags are passed', function (): void {
 });
 
 it('skips pubsub process when pubsub config is false', function (): void {
-    $pubsubDetector = new class () extends PubSubDetector
-    {
-        protected function isPubSubInstalled(): bool
-        {
-            return true;
-        }
-    };
-
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
         config: ['dev.pubsub' => false],
-        pubsubDetector: $pubsubDetector,
+        pubsubDetector: devserverPubSubDetector(),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -1039,7 +1038,7 @@ it('throws portInUse for an occupied port with the real process manager', functi
         ])),
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: new PidFile($dir),
         processManager: new ProcessManager($output),
         paths: new ProjectPaths($dir),
@@ -1190,7 +1189,7 @@ function createRealDevUpCommand(
         config: new FakeConfigRepository(array_merge(CONFIG_DEFAULTS, $config)),
         dockerDetector: new DockerDetector($dir),
         frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: new PubSubDetector(),
+        pubsubDetector: devserverEmptyPubSubDetector(),
         pidFile: $pidFile,
         processManager: $processManager,
         paths: new ProjectPaths($dir),
@@ -1390,4 +1389,188 @@ it('binds all IPv6 interfaces for the :: host', function (): void {
     } finally {
         array_map(devserverStopDetached(...), $pm->startedPids);
     }
+});
+
+/**
+ * Build a project whose vendor/marko/* link to this monorepo, so the real module.php and config files run.
+ *
+ * @param list<string> $packages The packages to link next to the ones every project needs
+ * @param bool $withHandler Whether app/shop binds a MessageHandlerInterface
+ */
+function devserverBootedPubSubProject(
+    array $packages,
+    bool $withHandler,
+): string {
+    $root = dirname(__DIR__, 4);
+    $base = sys_get_temp_dir() . '/marko-devserver-pubsub-' . bin2hex(random_bytes(6));
+
+    mkdir("$base/vendor/marko", 0755, true);
+    mkdir("$base/config", 0755, true);
+    mkdir("$base/public", 0755, true);
+    mkdir("$base/app/shop", 0755, true);
+
+    foreach (['core', 'config', 'devserver', ...$packages] as $package) {
+        symlink("$root/packages/$package", "$base/vendor/marko/$package");
+    }
+
+    file_put_contents("$base/public/index.php", '<?php');
+    file_put_contents(
+        "$base/config/amphp.php",
+        <<<'PHP'
+            <?php
+
+            return [
+                'shutdown_timeout' => 30,
+                'channels' => ['orders'],
+            ];
+            PHP,
+    );
+    file_put_contents(
+        "$base/app/shop/composer.json",
+        json_encode([
+            'name' => 'app/shop',
+            'extra' => ['marko' => ['module' => true]],
+        ], JSON_THROW_ON_ERROR),
+    );
+
+    if ($withHandler) {
+        file_put_contents(
+            "$base/app/shop/module.php",
+            <<<'PHP'
+                <?php
+
+                declare(strict_types=1);
+
+                use Marko\Amphp\Command\MessageHandlerInterface;
+
+                return [
+                    'bindings' => [
+                        MessageHandlerInterface::class => DevserverPubSubMessageHandler::class,
+                    ],
+                ];
+                PHP,
+        );
+    }
+
+    return $base;
+}
+
+/**
+ * Delete a project built by devserverBootedPubSubProject(). Symlinks are unlinked, never followed.
+ */
+function devserverBootedPubSubCleanup(
+    string $path,
+): void {
+    if (
+        is_link($path)
+        || is_file($path)
+    ) {
+        unlink($path);
+
+        return;
+    }
+
+    if (!is_dir($path)) {
+        return;
+    }
+
+    foreach (scandir($path) ?: [] as $item) {
+        if (
+            $item !== '.'
+            && $item !== '..'
+        ) {
+            devserverBootedPubSubCleanup("$path/$item");
+        }
+    }
+
+    rmdir($path);
+}
+
+describe('dev:up in a booted app', function (): void {
+    beforeEach(function (): void {
+        $this->savedEnv = [];
+
+        foreach (['APP_ENV', 'MARKO_ENV', 'DISCOVERY_CACHE_ENABLED', 'DISCOVERY_CACHE_PATH'] as $key) {
+            $this->savedEnv[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+            unset($_ENV[$key]);
+            putenv($key);
+        }
+
+        $this->base = null;
+        $this->app = null;
+    });
+
+    afterEach(function (): void {
+        $this->app?->shutdown();
+
+        if ($this->base !== null) {
+            devserverBootedPubSubCleanup($this->base);
+        }
+
+        foreach ($this->savedEnv as $key => [$env, $process]) {
+            unset($_ENV[$key]);
+            putenv($key);
+
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+
+            if ($process !== false) {
+                putenv("$key=$process");
+            }
+        }
+    });
+
+    it('starts the pub/sub listener in a booted app that has a driver, a handler and a channel', function (): void {
+        $this->base = devserverBootedPubSubProject(['pubsub', 'pubsub-redis', 'amphp'], withHandler: true);
+        $this->app = Application::boot($this->base);
+        $fake = new FakeProcessManager();
+        $this->app->container->instance(ProcessManager::class, $fake);
+        ['output' => $output] = createMemoryOutput();
+
+        $exitCode = $this->app->container
+            ->get(DevUpCommand::class)
+            ->execute(new Input(['marko', 'dev:up']), $output);
+
+        expect($exitCode)->toBe(0)
+            ->and($fake->started)->toHaveKey('pubsub')
+            ->and($fake->started['pubsub'])->toBe('marko pubsub:listen');
+    });
+
+    it(
+        'starts without a pub/sub listener when marko/broadcasting-amphp is installed and no message handler is bound',
+        function (): void {
+            $this->base = devserverBootedPubSubProject(
+                [
+                    'pubsub',
+                    'pubsub-redis',
+                    'amphp',
+                    'broadcasting-amphp',
+                    'broadcasting',
+                    'clock',
+                    'log',
+                    'authentication',
+                    'session',
+                    'routing',
+                    'encryption',
+                    'cache',
+                    'ratelimiter',
+                    'validation',
+                ],
+                withHandler: false,
+            );
+            $this->app = Application::boot($this->base);
+            $fake = new FakeProcessManager();
+            $this->app->container->instance(ProcessManager::class, $fake);
+            ['output' => $output] = createMemoryOutput();
+
+            $exitCode = $this->app->container
+                ->get(DevUpCommand::class)
+                ->execute(new Input(['marko', 'dev:up']), $output);
+
+            expect($exitCode)->toBe(0)
+                ->and($fake->started)->toHaveKey('php')
+                ->and($fake->started)->not->toHaveKey('pubsub');
+        },
+    );
 });

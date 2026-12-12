@@ -12,6 +12,7 @@ use Marko\AdminAuth\Config\AdminAuthConfig;
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\AdminAuth\PermissionRegistry;
 use Marko\AdminAuth\Tests\Fixtures\FixedAdminGuardResolver;
@@ -168,11 +169,13 @@ function createMiddleware(
     ?GuardInterface $guard = null,
     ?AdminConfigInterface $adminConfig = null,
     ?PermissionRegistryInterface $permissionRegistry = null,
+    ?AdminIntendedUrl $intendedUrl = null,
 ): AdminAuthMiddleware {
     return new AdminAuthMiddleware(
         adminGuard: new FixedAdminGuardResolver($guard ?? new FakeGuard(name: 'admin', attemptResult: false)),
         adminConfig: $adminConfig ?? new StubAdminConfig(),
         permissionRegistry: $permissionRegistry ?? new PermissionRegistry(),
+        intendedUrl: $intendedUrl,
     );
 }
 
@@ -405,6 +408,23 @@ it(
         expect($exception)->toBeInstanceOf(UnauthenticatedException::class)
             ->and($exception->getStatusCode())->toBe(401)
             ->and($exception->getHeaders())->toBe(['WWW-Authenticate' => 'Bearer']);
+    },
+);
+
+it(
+    'throws a 401 for an unauthenticated JSON body without an Accept header on a stateful guard',
+    function (): void {
+        $middleware = createMiddleware(guard: new FakeGuard(name: 'admin', attemptResult: false));
+
+        $request = (new Request(server: [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/admin/api/posts',
+            'CONTENT_TYPE' => 'application/json',
+        ]))->withRoute(TestControllerWithPermission::class, 'create');
+
+        $exception = captureHttpException($middleware, $request);
+
+        expect($exception->getStatusCode())->toBe(401);
     },
 );
 
@@ -738,6 +758,7 @@ describe('admin guard resolution through AuthManager', function (): void {
             eventDispatcher: new FakeEventDispatcher(),
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: $container,
         );
 
         $this->middleware = new AdminAuthMiddleware(
@@ -839,3 +860,106 @@ it(
             ->toBeNull();
     },
 );
+
+function adminIntendedSession(): FakeSession
+{
+    $session = new FakeSession();
+    $session->start();
+
+    return $session;
+}
+
+function adminBrowserRequest(
+    string $uri,
+    string $method = 'GET',
+    string $accept = 'text/html',
+): Request {
+    return new Request(server: [
+        'REQUEST_METHOD' => $method,
+        'REQUEST_URI' => $uri,
+        'HTTP_ACCEPT' => $accept,
+    ]);
+}
+
+describe('remembering the intended admin URL', function (): void {
+    it('remembers the path and query before redirecting to the admin login', function (): void {
+        $session = adminIntendedSession();
+        $middleware = createMiddleware(intendedUrl: new AdminIntendedUrl($session));
+
+        $response = $middleware->handle(adminBrowserRequest('/admin/posts?page=2'), createSuccessNext());
+
+        expect($response->statusCode())->toBe(302)
+            ->and($response->headers()['Location'])->toBe('/admin/login')
+            ->and($session->get(AdminIntendedUrl::SESSION_KEY))->toBe('/admin/posts?page=2');
+    });
+
+    it('forgets an earlier intended URL when it redirects a POST', function (): void {
+        $session = adminIntendedSession();
+        $session->set(AdminIntendedUrl::SESSION_KEY, '/admin/posts');
+        $middleware = createMiddleware(intendedUrl: new AdminIntendedUrl($session));
+
+        $response = $middleware->handle(adminBrowserRequest('/admin/posts', 'POST'), createSuccessNext());
+
+        expect($response->statusCode())->toBe(302)
+            ->and($session->get(AdminIntendedUrl::SESSION_KEY))->toBeNull();
+    });
+
+    it('remembers nothing for a request that wants JSON', function (): void {
+        $session = adminIntendedSession();
+        $middleware = createMiddleware(intendedUrl: new AdminIntendedUrl($session));
+
+        $exception = captureHttpException(
+            $middleware,
+            adminBrowserRequest('/admin/posts', accept: 'application/json'),
+        );
+
+        expect($exception->getStatusCode())->toBe(401)
+            ->and($session->get(AdminIntendedUrl::SESSION_KEY))->toBeNull();
+    });
+
+    it('remembers nothing for a stateless admin guard', function (): void {
+        $session = adminIntendedSession();
+        $middleware = createMiddleware(
+            guard: new StatelessAdminGuard(name: 'admin-api', attemptResult: false),
+            intendedUrl: new AdminIntendedUrl($session),
+        );
+
+        $exception = captureHttpException($middleware, adminBrowserRequest('/admin/api/v1/me'));
+
+        expect($exception->getStatusCode())->toBe(401)
+            ->and($session->get(AdminIntendedUrl::SESSION_KEY))->toBeNull();
+    });
+
+    it('remembers nothing for an admin who lacks the permission', function (): void {
+        $session = adminIntendedSession();
+        $guard = new FakeGuard(name: 'admin', attemptResult: false);
+        $guard->setUser(createAdminUser(roles: []));
+        $middleware = createMiddleware(guard: $guard, intendedUrl: new AdminIntendedUrl($session));
+
+        $request = adminBrowserRequest('/admin/posts/create')
+            ->withRoute(TestControllerWithPermission::class, 'create');
+        $exception = captureHttpException($middleware, $request);
+
+        expect($exception->getStatusCode())->toBe(403)
+            ->and($session->get(AdminIntendedUrl::SESSION_KEY))->toBeNull();
+    });
+
+    it('still redirects to the admin login without an intended URL service', function (): void {
+        $response = createMiddleware()->handle(adminBrowserRequest('/admin/posts'), createSuccessNext());
+
+        expect($response->statusCode())->toBe(302)
+            ->and($response->headers()['Location'])->toBe('/admin/login');
+    });
+
+    it('remembers a URL that stays on this host', function (string $requested): void {
+        $session = adminIntendedSession();
+        $middleware = createMiddleware(intendedUrl: new AdminIntendedUrl($session));
+
+        $middleware->handle(adminBrowserRequest($requested), createSuccessNext());
+
+        expect($session->get(AdminIntendedUrl::SESSION_KEY))->toBe('/evil.example/x');
+    })->with([
+        'two slashes' => ['//evil.example/x'],
+        'slash and backslash' => ['/\\evil.example/x'],
+    ]);
+});

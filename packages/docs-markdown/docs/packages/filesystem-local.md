@@ -110,6 +110,8 @@ readonly class AuditedLocalFilesystem extends LocalFilesystem
 }
 ```
 
+The replacement applies to every disk that uses the `local` driver. A replacement with its own constructor must keep the parameters the factory passes, `$basePath` and `$isPublic`, or building the disk throws an `ArgumentException`. Other parameters are autowired.
+
 ## API Reference
 
 Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/docs/packages/filesystem/) for the full contract.
@@ -146,7 +148,7 @@ Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/doc
 - Paths that resolve through a symbolic link to a location outside the disk root are rejected with a `PathException`. Paths that do not exist yet are checked against the deepest directory that does.
 - `deleteDirectory()` refuses any path that resolves to the disk root (`''`, `'/'`, `'.'`) with a `PathException`, and removes symbolic links it encounters without recursing into their targets.
 - Missing parent directories are created automatically on write, copy, and move operations.
-- `delete()`, `copy()`, `move()`, `makeDirectory()` and `deleteDirectory()` throw a `PermissionException` when the call fails. They don't return `false`. The context names the reason. When PHP reported the failure as a `StreamException`, it is the `previous`. `deleteDirectory()` stops at the first entry it cannot remove. A path that another process already removed, or a directory that another process already created, is not a failure.
+- `delete()`, `copy()`, `move()`, `makeDirectory()` and `deleteDirectory()` throw a `PermissionException` when the call fails. They don't return `false`. `copy()` and `move()` throw a `FileNotFoundException` when the source does not exist. The context names the reason. When PHP reported the failure as a `StreamException`, it is the `previous`. `deleteDirectory()` stops at the first entry it cannot remove. A path that another process already removed, or a directory that another process already created, is not a failure.
 - `read()` throws a `FilesystemException` when the path is a directory, or when the read fails.
 - MIME type detection uses `finfo_open(FILEINFO_MIME_TYPE)`, falling back to `application/octet-stream`.
 - Visibility is determined by checking the world-readable bit on the file's permissions.

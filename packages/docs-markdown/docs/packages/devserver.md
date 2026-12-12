@@ -24,6 +24,7 @@ This starts all detected services:
 - **PHP server** --- always started at `http://localhost:8000` (serving `public/`)
 - **Docker** --- started if a `compose.yaml` / `docker-compose.yml` file is found
 - **Frontend** --- started if `package.json` has a `dev` script (uses bun, pnpm, yarn, or npm)
+- **Pub/sub listener** --- `marko pubsub:listen` is started if the app has a pub/sub driver, a bound `MessageHandlerInterface` and at least one channel in `amphp.channels`
 
 By default `marko up` runs in detached (background) mode. Use `marko status` and `marko down` to manage running services.
 
@@ -177,15 +178,16 @@ return [
 | `detach` | `bool` | `true` | Run services in background by default (default: true) |
 | `docker` | `true\|string\|false` | `true` | Auto-detect Docker (`true`), custom command (`string`), or disable (`false`) |
 | `frontend` | `true\|string\|false` | `true` | Auto-detect frontend (`true`), custom command (`string`), or disable (`false`) |
-| `pubsub` | `true\|string\|false` | `true` | Auto-detect pub/sub listener (`true`), custom command (`string`), or disable (`false`) |
+| `pubsub` | `true\|string\|false` | `true` | Start `marko pubsub:listen` when the app has a pub/sub driver, a message handler and a channel (`true`), custom command (`string`), or disable (`false`) |
 | `processes` | `array<string, string>` | `[]` | Named custom processes to run alongside the dev environment |
 
 ### The `true | string | false` Pattern
 
-The `docker` and `frontend` keys accept three forms:
+The `docker`, `frontend` and `pubsub` keys accept three forms:
 
 ```php
-// Auto-detect (default): scan for compose file / package.json
+// Auto-detect (default): scan for compose file / package.json,
+// or check for a pub/sub driver, handler and channel
 'docker' => true,
 
 // Custom command: run exactly this
@@ -193,6 +195,12 @@ The `docker` and `frontend` keys accept three forms:
 
 // Disabled: skip entirely
 'docker' => false,
+```
+
+For `pubsub`, `true` starts `marko pubsub:listen` when the app has a pub/sub driver, a bound `MessageHandlerInterface` and at least one channel in `amphp.channels`. Otherwise nothing is started. The command needs `marko` in the `PATH`. For a project-local binary, set the command as a string:
+
+```php
+'pubsub' => 'vendor/bin/marko pubsub:listen',
 ```
 
 ### Custom Processes

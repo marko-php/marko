@@ -14,7 +14,11 @@ use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Time\Durations;
+use Marko\RateLimiter\ClientIpKeyResolver;
+use Marko\RateLimiter\ClientIpResolver;
+use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
+use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -221,6 +225,35 @@ describe('LoginThrottle', function (): void {
 
         expect(lockoutRetryAfter($throttle))->toBe(30);
     });
+
+    it(
+        'throttles logins by the visitor\'s address behind a trusted proxy',
+        function (bool $withKeyResolver): void {
+            $overrides = $withKeyResolver
+                ? ['rateLimitKeyResolver' => new ClientIpKeyResolver(
+                    new ClientIpResolver(),
+                    new RateLimiterConfig(new FakeConfigRepository(['ratelimiter.ipv6_prefix' => 64])),
+                )]
+                : [];
+            $viaProxy = fn (string $visitor): Request => new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])
+                ->withForwardedOrigin(new ForwardedOrigin(ip: $visitor));
+            $currentRequest = new CurrentRequest();
+            $currentRequest->set($viaProxy('203.0.113.7'));
+            $throttle = createLoginThrottle($this->clock, $currentRequest, $overrides);
+            failLogins($throttle, 3);
+
+            $currentRequest->set($viaProxy('198.51.100.9'));
+            $otherVisitorRetryAfter = lockoutRetryAfter($throttle);
+
+            $currentRequest->set($viaProxy('203.0.113.7'));
+
+            expect($otherVisitorRetryAfter)->toBeNull()
+                ->and(lockoutRetryAfter($throttle))->toBe(30);
+        },
+    )->with([
+        'without a key resolver' => [false],
+        'with a key resolver' => [true],
+    ]);
 
     it('throttles by identifier alone outside an HTTP request', function (): void {
         $throttle = createLoginThrottle($this->clock, new CurrentRequest());

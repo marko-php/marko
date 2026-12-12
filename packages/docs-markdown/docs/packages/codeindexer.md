@@ -59,6 +59,31 @@ class MyTool
 }
 ```
 
+### Finding a template by name
+
+`TemplateLookup::find()` returns the entries a template name refers to, the one the renderer picks first. It accepts `web::page`, the full `app/web::page`, and names that go through `extra.marko.templates_for`.
+
+```php
+use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Views\TemplateLookup;
+
+class TemplatePath
+{
+    public function __construct(
+        private IndexCache $indexCache,
+        private TemplateLookup $templateLookup,
+    ) {}
+
+    public function of(
+        string $template,
+    ): ?string {
+        $matches = $this->templateLookup->find($this->indexCache->getTemplates(), $template);
+
+        return $matches[0]->absolutePath ?? null;
+    }
+}
+```
+
 ### Rebuilding the index
 
 The running MCP/LSP server re-checks staleness on **every read** — there is no TTL window. Any addition, edit, or deletion under `app/`, `modules/`, or the project-root `config/`, and any `composer require`, `update`, or `remove`, is visible to tooling on the very next tool call, with no server restart or manual rebuild. You can also force a clean rebuild from the CLI:
@@ -67,7 +92,7 @@ The running MCP/LSP server re-checks staleness on **every read** — there is no
 marko indexer:rebuild
 ```
 
-This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, commands, routes, config keys, templates, and translations indexed.
+This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, preferences, commands, routes, config keys, templates, and translations indexed.
 
 :::note[What the on-read staleness check covers]
 - **`app/`, `modules/`, and the project-root `config/`**: every file is tracked. A file newer than the cache, or a file added or deleted since the last build, marks the index stale.
@@ -77,6 +102,8 @@ Hand edits to individual files inside `vendor/` are not tracked. Use `marko inde
 :::
 
 Config keys from the project-root `config/` directory are recorded with the module name `project` (`IndexCache::ROOT_CONFIG_MODULE`), so tooling such as `marko-lsp` recognizes app-level keys and overrides.
+
+Array sections are indexed as keys of type `array`, next to the keys inside them. Their default value is not recorded.
 
 ## API Reference
 
@@ -96,7 +123,8 @@ The concrete indexer. Holds both the raw key/value cache and the high-level symb
 | `getCommands()` | `list<CommandEntry>` | All `#[Command]` registrations |
 | `getRoutes()` | `list<RouteEntry>` | All route attributes |
 | `getConfigKeys()` | `list<ConfigKeyEntry>` | All config keys |
-| `getTemplates()` | `list<TemplateEntry>` | All view templates |
+| `getConfigFiles()` | `list<ConfigFileEntry>` | Every config file, with the prefixes below which not every key can be listed |
+| `getTemplates()` | `list<TemplateEntry>` | Latte and Twig templates of enabled modules, strongest module first |
 | `getTranslationKeys()` | `list<TranslationEntry>` | All translation keys |
 | `findObserversForEvent(string $eventClass)` | `list<ObserverEntry>` | Observers listening to a given event |
 | `findPluginsForTarget(string $targetClass)` | `list<PluginEntry>` | Plugins targeting a given class |

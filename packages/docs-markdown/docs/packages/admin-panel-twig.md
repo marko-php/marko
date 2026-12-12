@@ -35,16 +35,18 @@ Templates are discovered automatically via the `extra.marko.templates_for` decla
 
 ### Overriding Templates
 
-Override any template by placing a file with the same path under your own module's `resources/views/admin-panel/` directory:
+Override any template from a module that supplies templates for the panel: either name it `admin-panel` (such as `app/admin-panel`), or set `"templates_for": "marko/admin-panel"` under `extra.marko` in its `composer.json`. Place a file with the same path under its `resources/views/` directory:
 
 ```
-mymodule/
+app/admin-panel/
+  composer.json          # "name": "app/admin-panel", "extra": {"marko": {"module": true}}
   resources/
     views/
-      admin-panel/
-        dashboard/
-          index.twig    # Overrides the default dashboard
+      dashboard/
+        index.twig       # Overrides the default dashboard
 ```
+
+Both ways are searched by the [template search order](/docs/packages/view/#template-search-order). To extend the original instead of replacing it, name this package: `{% extends 'marko/admin-panel-twig::layout/base' %}`. `admin-panel::layout/base` would extend the override itself.
 
 ## Related Packages
 

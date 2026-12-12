@@ -8,10 +8,10 @@ Bridge package that auto-purges page-cache tags when entities implementing `Iden
 ## Installation
 
 ```bash
-composer require marko/page-cache-entity
+composer require marko/page-cache-entity marko/page-cache-file
 ```
 
-This package requires `marko/page-cache` and `marko/database`.
+This package requires `marko/page-cache` and `marko/database`, which hold the interfaces. You also need a page-cache driver ([`marko/page-cache-file`](/docs/packages/page-cache-file/)) and a [database driver](/docs/packages/database/#available-drivers). Without a page-cache driver, the observers cannot be built, so saving any entity fails.
 
 ## Usage
 
@@ -34,30 +34,37 @@ class Product extends Entity implements IdentityInterface
 
 ### Tagging Controller Actions
 
-Tag the corresponding route with the same cache tags so the page cache tracks the relationship:
+Tag the corresponding route with one of the same cache tags so the page cache tracks the relationship:
 
 ```php
+use App\Catalog\Repository\ProductRepository;
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 
 class ProductController
 {
+    public function __construct(
+        private ProductRepository $productRepository,
+    ) {}
+
     #[Get('/products/{id}')]
-    #[Cacheable(ttlSeconds: 3600, tags: ['product-{id}'])]
+    #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
-        return Response::ok($this->productRepository->find($id));
+        return Response::json($this->productRepository->findOrFail($id));
     }
 }
 ```
+
+Tags in the attribute are literal: route placeholders such as `product-{id}` are not filled in. To tag a page with `product-42`, return the tag from a [tag provider](/docs/packages/page-cache/#dynamic-tags-from-the-request).
 
 ### Automatic Purge on Save
 
 When the entity is saved or deleted, the associated cached page is purged automatically:
 
 ```php
-$repository->save($product); // purges 'product-42' — no extra code needed
+$repository->save($product); // purges 'products' and 'product-42' — no extra code needed
 ```
 
 ## How It Works

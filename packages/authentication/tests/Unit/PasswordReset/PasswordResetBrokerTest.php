@@ -8,6 +8,7 @@ use Marko\Authentication\Contracts\PasswordResetBrokerInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Event\PasswordResetEvent;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Exceptions\UserPersisterException;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
@@ -33,6 +34,22 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeUserPersister;
 
 class ProviderSpecificUserPersister extends FakeUserPersister {}
+
+/**
+ * An email provider that counts how often it is asked for a user.
+ */
+class LookupCountingUserProvider extends EmailUserProvider
+{
+    public int $lookups = 0;
+
+    public function retrieveByCredentials(
+        array $credentials,
+    ): ?AuthenticatableInterface {
+        $this->lookups++;
+
+        return parent::retrieveByCredentials($credentials);
+    }
+}
 
 /**
  * Everything a PasswordResetBroker test needs, wired to in-memory collaborators.
@@ -455,4 +472,57 @@ it('throws naming the provider when checking a token and no persister can be res
 
     expect(fn () => $harness->broker()->tokenIsValid(['email' => 'nobody@example.com'], 'token'))
         ->toThrow(UserPersisterException::class, "user provider 'users'");
+});
+
+it('does not look the user up when the credentials are throttled', function (string $email): void {
+    $harness = new PasswordResetHarness();
+    $provider = new LookupCountingUserProvider(['ada@example.com' => $harness->user]);
+    $harness->container->instance(UserProviderInterface::class, $provider);
+    $broker = $harness->broker();
+
+    $statuses = [];
+
+    for ($request = 0; $request < 4; $request++) {
+        $statuses[] = $broker->sendResetLink(['email' => $email]);
+    }
+
+    expect($statuses)->toBe([
+        ResetLinkStatus::Sent,
+        ResetLinkStatus::Throttled,
+        ResetLinkStatus::Throttled,
+        ResetLinkStatus::Throttled,
+    ])->and($provider->lookups)->toBe(1);
+})->with(['an unknown email' => 'nobody@example.com', 'a registered email' => 'ada@example.com']);
+
+it('returns Throttled for a throttled request whether or not the email is registered', function (): void {
+    $harness = new PasswordResetHarness();
+    $broker = $harness->broker();
+
+    $broker->sendResetLink(['email' => 'ada@example.com']);
+    $broker->sendResetLink(['email' => 'nobody@example.com']);
+
+    expect($broker->sendResetLink(['email' => 'ada@example.com']))->toBe(ResetLinkStatus::Throttled)
+        ->and($broker->sendResetLink(['email' => 'nobody@example.com']))->toBe(ResetLinkStatus::Throttled);
+});
+
+it('still fails with UserPersisterException before throttling when no persister is bound', function (): void {
+    $harness = new PasswordResetHarness(bindPersister: false);
+    $broker = $harness->broker();
+
+    expect(fn () => $broker->sendResetLink(['email' => 'nobody@example.com']))
+        ->toThrow(UserPersisterException::class)
+        ->and(fn () => $broker->sendResetLink(['email' => 'nobody@example.com']))
+        ->toThrow(UserPersisterException::class);
+});
+
+it('still fails on every request when the provider config is wrong', function (): void {
+    $harness = new PasswordResetHarness(config: [
+        'authentication.providers' => ['users' => ['class' => stdClass::class]],
+    ]);
+    $broker = $harness->broker();
+
+    expect(fn () => $broker->sendResetLink(['email' => 'nobody@example.com']))
+        ->toThrow(AuthException::class)
+        ->and(fn () => $broker->sendResetLink(['email' => 'nobody@example.com']))
+        ->toThrow(AuthException::class);
 });

@@ -231,6 +231,6 @@ enum Severity: string
 
 ## Related Packages
 
-- **marko/errors-simple** --- Zero-dependency fallback handler
-- **marko/errors-advanced** --- Rich error pages (planned)
+- [marko/errors-simple](/docs/packages/errors-simple/) --- The default error handler
+- [marko/errors-advanced](/docs/packages/errors-advanced/) --- Rich error pages for development
 - [marko/core](/docs/packages/core/) --- Provides `MarkoException` with `context` and `suggestion` fields

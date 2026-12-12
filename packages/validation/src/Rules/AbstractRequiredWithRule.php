@@ -6,6 +6,7 @@ namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
 use Marko\Validation\Contracts\ImplicitRuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 use Marko\Validation\Contracts\RuleInterface;
 use Marko\Validation\Contracts\WildcardAwareRuleInterface;
 use Marko\Validation\Validation\EmptyValue;
@@ -18,7 +19,7 @@ use Marko\Validation\Validation\FieldReference;
  *
  * @phpstan-consistent-constructor
  */
-abstract readonly class AbstractRequiredWithRule implements ImplicitRuleInterface, WildcardAwareRuleInterface
+abstract readonly class AbstractRequiredWithRule implements ImplicitRuleInterface, ParameterizedRuleInterface, WildcardAwareRuleInterface
 {
     /**
      * @var list<FieldReference>
@@ -61,12 +62,14 @@ abstract readonly class AbstractRequiredWithRule implements ImplicitRuleInterfac
         string $field,
         mixed $value,
     ): string {
-        $otherFields = implode(' / ', array_map(
-            static fn (FieldReference $reference): string => $reference->path,
-            $this->otherFields,
-        ));
+        return "The $field field is required when {$this->listed()} {$this->relation()}.";
+    }
 
-        return "The $field field is required when $otherFields {$this->relation()}.";
+    public function parameters(): array
+    {
+        return [
+            'other' => $this->listed(),
+        ];
     }
 
     /**
@@ -107,4 +110,12 @@ abstract readonly class AbstractRequiredWithRule implements ImplicitRuleInterfac
      * How the other fields relate to the requirement, for the message, e.g. `is present`.
      */
     abstract protected function relation(): string;
+
+    private function listed(): string
+    {
+        return implode(' / ', array_map(
+            static fn (FieldReference $reference): string => $reference->path,
+            $this->otherFields,
+        ));
+    }
 }

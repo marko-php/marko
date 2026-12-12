@@ -8,11 +8,12 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\Exceptions\ClientIpException;
-use Marko\RateLimiter\Support\IpAddress;
+use Marko\Routing\Http\IpAddress;
 use Marko\Routing\Http\Request;
 
 /**
- * Default rate limit identity: the real client IP, honouring trusted proxies.
+ * Default rate limit identity: the client IP of the request (the visitor's address behind a proxy in
+ * routing.trusted_proxies).
  *
  * IPv6 clients are bucketed by network prefix (ratelimiter.ipv6_prefix, /64 by
  * default): a single subscriber is routinely handed a whole /64, so keying by

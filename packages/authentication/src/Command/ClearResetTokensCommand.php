@@ -20,6 +20,7 @@ use Psr\Clock\ClockInterface;
 #[Command(
     name: 'auth:clear-reset-tokens',
     description: 'Delete password reset tokens older than authentication.password_reset.expire_seconds',
+    destructive: true,
 )]
 readonly class ClearResetTokensCommand implements CommandInterface
 {

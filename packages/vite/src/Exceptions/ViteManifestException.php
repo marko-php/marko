@@ -13,8 +13,8 @@ class ViteManifestException extends MarkoException
     ): self {
         return new self(
             sprintf('Vite manifest not found at "%s".', $manifestPath),
-            'The production manifest is required when vite.useDevServer is false.',
-            'Run "npm run build" to generate the manifest, or set vite.useDevServer=true for development.',
+            'The production manifest is required when vite.use_dev_server is false.',
+            'Run "npm run build" to generate the manifest, or set vite.use_dev_server=true for development.',
         );
     }
 

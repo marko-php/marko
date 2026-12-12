@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Tests\Jobs;
 
-use Closure;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
-use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Support\ErrorCapture;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Contracts\EncryptorInterface;
@@ -29,12 +28,11 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 use Marko\Testing\Fake\FakeQueue;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
-use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
+use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Tests\Fixtures\StoredWebhookJobPayloads;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
@@ -70,7 +68,6 @@ final class SerializableWebhookJobTestHelpers
     {
         return new QueueConfig(new FakeConfigRepository([
             'queue.driver' => 'sync',
-            'queue.connection' => 'default',
             'queue.queue' => 'default',
             'queue.retry_after' => 90,
             'queue.max_attempts' => 3,
@@ -131,16 +128,22 @@ final class SerializableWebhookJobTestHelpers
 
     public static function deliveryService(): WebhookDeliveryService
     {
-        $stubRepo = new class () implements WebhookAttemptRepositoryInterface
-        {
-            public function save(
-                WebhookAttempt $attempt,
-            ): WebhookAttempt {
-                return $attempt;
-            }
-        };
+        $stubRepo = new RecordingWebhookAttemptRepository();
 
         return new WebhookDeliveryService($stubRepo, new FakeClock(), DatabaseTimezoneConfig::fromName('UTC'));
+    }
+
+    /**
+     * The five services DispatchWebhookJob::handle() takes, in parameter order.
+     *
+     * @return array{EncryptorInterface, WebhookDispatcherInterface, WebhookDeliveryService, ConfigRepositoryInterface, QueueInterface}
+     */
+    public static function services(
+        WebhookDispatcherInterface $dispatcher,
+        ConfigRepositoryInterface $config,
+        QueueInterface $queue,
+    ): array {
+        return [new FakeEncryptor(), $dispatcher, self::deliveryService(), $config, $queue];
     }
 
     public static function container(
@@ -148,94 +151,35 @@ final class SerializableWebhookJobTestHelpers
         WebhookDeliveryService $deliveryService,
         ConfigRepositoryInterface $config,
         QueueInterface $queue,
-    ): ContainerInterface {
-        return new readonly class ($dispatcher, $deliveryService, $config, $queue) implements ContainerInterface
-        {
-            public function __construct(
-                private WebhookDispatcherInterface $dispatcher,
-                private WebhookDeliveryService $deliveryService,
-                private ConfigRepositoryInterface $config,
-                private QueueInterface $queue,
-            ) {}
+    ): Container {
+        $container = new Container();
+        $container->instance(EncryptorInterface::class, new FakeEncryptor());
+        $container->instance(WebhookDispatcherInterface::class, $dispatcher);
+        $container->instance(WebhookDeliveryService::class, $deliveryService);
+        $container->instance(ConfigRepositoryInterface::class, $config);
+        $container->instance(QueueInterface::class, $queue);
 
-            public function get(
-                string $id,
-            ): object {
-                return match ($id) {
-                    EncryptorInterface::class => new FakeEncryptor(),
-                    WebhookDispatcherInterface::class => $this->dispatcher,
-                    WebhookDeliveryService::class => $this->deliveryService,
-                    ConfigRepositoryInterface::class => $this->config,
-                    QueueInterface::class => $this->queue,
-                    default => throw new RuntimeException("No binding for: $id"),
-                };
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return true;
-            }
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
+        return $container;
     }
 
     /**
-     * A container that cannot be serialized (anonymous class) and resolves nothing.
+     * A container whose webhook dispatcher cannot be built, so handling a DispatchWebhookJob fails with a known message.
      */
-    public static function unserializableFailingContainer(): ContainerInterface
+    public static function unserializableFailingContainer(): Container
     {
-        return new class () implements ContainerInterface
-        {
-            public function get(
-                string $id,
-            ): never {
-                throw new RuntimeException("Webhook dispatcher unavailable: $id");
-            }
+        $container = new Container();
+        $container->instance(EncryptorInterface::class, new FakeEncryptor());
+        $container->bind(
+            WebhookDispatcherInterface::class,
+            fn (): WebhookDispatcherInterface => throw new RuntimeException(
+                'Webhook dispatcher unavailable: ' . WebhookDispatcherInterface::class,
+            ),
+        );
+        $container->instance(WebhookDeliveryService::class, self::deliveryService());
+        $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([]));
+        $container->instance(QueueInterface::class, new FakeQueue());
 
-            public function has(
-                string $id,
-            ): bool {
-                return false;
-            }
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
+        return $container;
     }
 
     /**
@@ -343,7 +287,6 @@ describe('DispatchWebhookJob final failure', function (): void {
                     SerializableWebhookJobTestHelpers::envelope(),
                     new JobRunner(
                         SerializableWebhookJobTestHelpers::unserializableFailingContainer(),
-                        SerializableWebhookJobTestHelpers::envelope(),
                         new FakeEventDispatcher(),
                     ),
                     new FakeEventDispatcher(),
@@ -353,7 +296,6 @@ describe('DispatchWebhookJob final failure', function (): void {
                 SerializableWebhookJobTestHelpers::queueConfig(),
                 new JobRunner(
                     SerializableWebhookJobTestHelpers::unserializableFailingContainer(),
-                    SerializableWebhookJobTestHelpers::envelope(),
                     new FakeEventDispatcher(),
                 ),
                 new RetryPolicy(SerializableWebhookJobTestHelpers::queueConfig(), new FakeClock()),
@@ -374,17 +316,6 @@ describe('DispatchWebhookJob final failure', function (): void {
                 ->and($queue->deleted)->toBe(['webhook-final-failure', 'stop-worker']);
         },
     );
-
-    it('releases the container from DispatchWebhookJob when releaseContainer is called', function (): void {
-        $job = new DispatchWebhookJob(
-            SealedWebhookPayload::seal(SerializableWebhookJobTestHelpers::payload(), new FakeEncryptor()),
-        );
-        $job->setContainer(SerializableWebhookJobTestHelpers::unserializableFailingContainer());
-
-        $job->releaseContainer();
-
-        expect(fn () => $job->handle())->toThrow(RuntimeException::class, 'without a container');
-    });
 });
 
 describe('DispatchWebhookJob serialization', function (): void {
@@ -424,15 +355,11 @@ describe('DispatchWebhookJob serialization', function (): void {
             }
         };
 
-        $container = SerializableWebhookJobTestHelpers::container(
+        $unserialized->handle(...SerializableWebhookJobTestHelpers::services(
             $dispatcher,
-            SerializableWebhookJobTestHelpers::deliveryService(),
             new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
             new FakeQueue(),
-        );
-
-        $unserialized->setContainer($container);
-        $unserialized->handle();
+        ));
 
         expect($dispatched)->toHaveCount(1)
             ->and($dispatched[0])->toEqual($payload);
@@ -454,14 +381,11 @@ describe('DispatchWebhookJob serialization', function (): void {
                 }
             };
 
-            $job->setContainer(SerializableWebhookJobTestHelpers::container(
+            $job->handle(...SerializableWebhookJobTestHelpers::services(
                 $failingDispatcher,
-                SerializableWebhookJobTestHelpers::deliveryService(),
                 new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
                 $queue,
             ));
-            $job->handle();
-            $job->releaseContainer();
 
             /** @var DispatchWebhookJob $retry */
             $retry = $queue->pushed[0]['job'];
@@ -491,15 +415,11 @@ describe('DispatchWebhookJob serialization', function (): void {
             }
         };
 
-        $container = SerializableWebhookJobTestHelpers::container(
+        $unserialized->handle(...SerializableWebhookJobTestHelpers::services(
             $dispatcher,
-            SerializableWebhookJobTestHelpers::deliveryService(),
             new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
             $retryQueue,
-        );
-
-        $unserialized->setContainer($container);
-        $unserialized->handle();
+        ));
 
         // A retry job should have been enqueued with a delay
         expect($retryQueue->pushed)->toHaveCount(1);
@@ -530,13 +450,11 @@ describe('DispatchWebhookJob serialization', function (): void {
             }
         };
 
-        $job->setContainer(SerializableWebhookJobTestHelpers::container(
+        $job->handle(...SerializableWebhookJobTestHelpers::services(
             $failingDispatcher,
-            SerializableWebhookJobTestHelpers::deliveryService(),
             new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
             $retryQueue,
         ));
-        $job->handle();
 
         expect($retryQueue->pushed)->toHaveCount(1)
             ->and($retryQueue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(120));
@@ -554,7 +472,7 @@ describe('DispatchWebhookJob serialization', function (): void {
     });
 
     it(
-        'receives the container from the Worker so a webhook or notification job resolves its services in the real Worker path',
+        'gets its services from the container when the Worker runs it',
         function (): void {
             $payload = SerializableWebhookJobTestHelpers::payload();
             $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()));
@@ -652,19 +570,19 @@ describe('DispatchWebhookJob serialization', function (): void {
             $failedRepository = SerializableWebhookJobTestHelpers::failedJobRepository();
             $queueConfig = SerializableWebhookJobTestHelpers::queueConfig();
 
-            // Drive through Worker::work() — NOT a manual setContainer() call
+            // Drive through Worker::work() — NOT a manual handle() call
             $worker = new Worker(
                 $workerQueue,
                 new FailedJobHandler(
                     $failedRepository,
                     $envelope,
-                    new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                    new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
                     logger: new FakeLogger(),
                 ),
                 $queueConfig,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($queueConfig, new FakeClock()),
                 clock: new FakeClock(),
                 logger: new FakeLogger(),
@@ -672,7 +590,7 @@ describe('DispatchWebhookJob serialization', function (): void {
             );
             $worker->work(once: true);
 
-            // The dispatcher was called, proving Worker injected the container via the ContainerAwareJobInterface gate
+            // The dispatcher was called, proving the Worker resolved handle()'s services from the container
             expect($dispatched)->toHaveCount(1)
                     ->and($dispatched[0])->toEqual($payload);
         },
@@ -766,19 +684,19 @@ describe('DispatchWebhookJob serialization', function (): void {
         $failedRepository = SerializableWebhookJobTestHelpers::failedJobRepository();
         $queueConfig = SerializableWebhookJobTestHelpers::queueConfig();
 
-        // Drive through Worker::work() so the container is injected via ContainerAwareJobInterface gate
+        // Drive through Worker::work() so handle()'s services come from the container
         $worker = new Worker(
             $workerQueue,
             new FailedJobHandler(
                 $failedRepository,
                 $envelope,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
                 logger: new FakeLogger(),
             ),
             $queueConfig,
-            new JobRunner($container, $envelope, new FakeEventDispatcher()),
+            new JobRunner($container, new FakeEventDispatcher()),
             new RetryPolicy($queueConfig, new FakeClock()),
             clock: new FakeClock(),
             logger: new FakeLogger(),
@@ -793,6 +711,18 @@ describe('DispatchWebhookJob serialization', function (): void {
 });
 
 describe('DispatchWebhookJob stored before the upgrade', function (): void {
+    it('loads a webhook job stored by 0.16 without a notice', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
+        ])));
+        $serialized = $envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED);
+
+        $job = ErrorCapture::run($reason, fn (): mixed => unserialize($serialized));
+
+        expect($reason)->toBeNull()
+            ->and($job)->toBeInstanceOf(DispatchWebhookJob::class);
+    });
+
     it('loads, runs and retries a webhook job stored before the upgrade', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
@@ -819,14 +749,12 @@ describe('DispatchWebhookJob stored before the upgrade', function (): void {
             }
         };
         $queue = new FakeQueue();
-        $job->setContainer(SerializableWebhookJobTestHelpers::container(
+
+        $job->handle(...SerializableWebhookJobTestHelpers::services(
             $dispatcher,
-            SerializableWebhookJobTestHelpers::deliveryService(),
             new FakeConfigRepository(['webhook.max_retries' => 3, 'webhook.retry_delay' => 60]),
             $queue,
         ));
-
-        $job->handle();
 
         /** @var DispatchWebhookJob $retry */
         $retry = $queue->pushed[0]['job'];

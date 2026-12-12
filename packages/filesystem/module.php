@@ -12,4 +12,8 @@ return [
         FilesystemInterface::class => DefaultFilesystem::class,
         FilesystemManagerInterface::class => FilesystemManager::class,
     ],
+    // One manager per application, so a disk replaced with useDisk() is replaced for every service.
+    'singletons' => [
+        FilesystemManagerInterface::class,
+    ],
 ];

@@ -76,29 +76,34 @@ const requestOptions = await postJson('/login/passkey/options');
 await postJson('/login/passkey', { credential: await getPasskey(requestOptions) });
 ```
 
-`createPasskey()` and `getPasskey()` take the options JSON as returned by the server and resolve to the credential JSON (`PublicKeyCredential.toJSON()`) the server methods accept. `getPasskey(options, { conditional: true })` offers passkeys in the browser's autofill; the username input needs `autocomplete="username webauthn"`.
+`createPasskey()` and `getPasskey()` take the options JSON as returned by the server and resolve to the credential JSON (`PublicKeyCredential.toJSON()`) the server methods accept. `getPasskey(options, { conditional: true })` offers passkeys in the browser's autofill; the username input needs `autocomplete="username webauthn"`. With [marko/security](/docs/packages/security/) installed, `postJson()` must also send the CSRF token (for example in an `X-CSRF-TOKEN` header), or every request is rejected with a `419`.
 
 ### Registering a Passkey
 
 ```php title="app/web/src/Controller/PasskeyController.php"
+use App\Web\Entity\User;
+use Marko\Authentication\AuthManager;
 use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Authentication\Middleware\RequirePasswordConfirmationMiddleware;
 use Marko\AuthenticationPasskey\Service\PasskeyRegistration;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
-#[Middleware(AuthMiddleware::class)]
+#[Middleware([AuthMiddleware::class, RequirePasswordConfirmationMiddleware::class])]
 class PasskeyController
 {
     public function __construct(
         private readonly PasskeyRegistration $passkeyRegistration,
+        private readonly AuthManager $authManager,
     ) {}
 
     #[Post('/passkeys/options')]
     public function options(): Response
     {
-        $user = $this->currentUser();
+        /** @var User $user */
+        $user = $this->authManager->user();
 
         return Response::json($this->passkeyRegistration->creationOptions(
             userName: $user->email,
@@ -166,7 +171,7 @@ class PasskeyLoginController
 
 - looks the passkey up by credential id, for the configured guard's user provider, and checks the response's user handle (when sent) belongs to its owner
 - checks the signature counter increased; authenticators that keep no counter always report `0`, which is accepted (WebAuthn §6.1.1), but a counter that goes backwards is rejected as a possible cloned authenticator
-- stores the new counter and `lastUsedAt` with `recordUse()`, a compare-and-set on the stored counter: if another sign-in with the same passkey changed it first, this one is rejected as `SignCountRegressed`, so two parallel requests cannot both replay one assertion. Then logs the owner in with `GuardInterface::login()` (which fires `LoginEvent`)
+- stores the new counter and `lastUsedAt` with `recordUse()`, a compare-and-set on the stored counter: if another sign-in with the same passkey changed it first, this one is rejected as `SignCountRegressed`, so two parallel requests cannot both replay one assertion. A passkey whose counter stays `0` can't be checked this way; there only the single-use challenge prevents a replay. Then logs the owner in with `GuardInterface::login()` (which fires `LoginEvent`)
 - marks the session as password-confirmed (see below)
 
 A rejected sign-in dispatches `PasskeyLoginFailedEvent` and throws `PasskeyAuthenticationFailedException`, rendered as a 401 with the same message whatever went wrong. After `max_attempts` attempts from one client within `decay_seconds`, further attempts throw `TooManyPasskeyAttemptsException` (429 with `Retry-After`) without being verified. `getRetryAfter()` returns a `Time\Duration`, always whole seconds and at least one; `PasskeyConfig::timeout()` and `throttleDecay()` return a `Duration` too. The config keys keep their units.
@@ -400,7 +405,7 @@ public function verifyAssertion(
 | `PasskeyVerificationException` | 400 | A registration response is rejected; `getReason()` says why |
 | `PasskeyAuthenticationFailedException` | 401 | A sign-in or confirmation is rejected; `getReason()` says why, the response does not |
 | `TooManyPasskeyAttemptsException` | 429 | The client is locked out; carries `Retry-After` |
-| `PasswordConfirmationRequiredException` | 423 | `creationOptions()` or `register()` runs without a recent password confirmation |
+| `PasswordConfirmationRequiredException` | 423 | `creationOptions()`, `register()` or `PasskeyManager::delete()` runs without a recent password confirmation |
 | `PasskeyNotFoundException` | 404 | The signed-in user has no passkey with that credential id |
 | `InvalidPasskeyNameException` | 422 | A passkey name is empty or longer than 255 characters |
 

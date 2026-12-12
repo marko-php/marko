@@ -125,6 +125,18 @@ class PluginException extends MarkoException
         );
     }
 
+    public static function replacementNotSubtype(
+        string $pluginClass,
+        string $targetClass,
+        string $replacement,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' targets '$targetClass', but a Preference replaces it with '$replacement', which does not extend or implement '$targetClass', so the plugin's hooks cannot be applied safely",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: "Make '$replacement' extend or implement '$targetClass', or move the plugin to '$replacement'",
+        );
+    }
+
     /**
      * @param array<string> $interfaces
      */
@@ -137,17 +149,7 @@ class PluginException extends MarkoException
         return new self(
             message: "Cannot determine which interface to intercept for '$concreteClass': multiple interfaces have plugins registered ($interfaceList)",
             context: "While resolving plugin interceptor for '$concreteClass'",
-            suggestion: "Target the concrete class directly with #[Plugin(target: $concreteClass::class)] instead of targeting multiple interfaces",
-        );
-    }
-
-    public static function cannotInterceptReadonly(
-        string $targetClass,
-    ): self {
-        return new self(
-            message: "Cannot create interceptor for '$targetClass': readonly classes cannot be extended",
-            context: "While creating plugin interceptor for '$targetClass'",
-            suggestion: "Target the interface instead of the readonly class. Use #[Plugin(target: InterfaceName::class)] where InterfaceName is an interface that '$targetClass' implements",
+            suggestion: "Put all the plugins on one of these interfaces, the one that declares the methods they hook. Or target the class with #[Plugin(target: $concreteClass::class)]: that works only when the container builds it from a class binding (not a closure) and the class is not final",
         );
     }
 
@@ -182,6 +184,38 @@ class PluginException extends MarkoException
             context: "While registering plugin '$pluginClass' targeting '$targetClass'",
             suggestion: "Final methods cannot be overridden, so they cannot be intercepted. Use #[Plugin(target: InterfaceName::class)] where InterfaceName is an interface that '$targetClass' implements and that declares $method()",
         );
+    }
+
+    public static function cannotHookByReferenceParameter(
+        string $pluginClass,
+        string $targetClass,
+        string $method,
+        string $parameter,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' cannot hook '$targetClass::$method()' because its parameter '\$$parameter' is passed by reference",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: self::byReferenceSuggestion($targetClass, $method),
+        );
+    }
+
+    public static function cannotHookReturnByReference(
+        string $pluginClass,
+        string $targetClass,
+        string $method,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' cannot hook '$targetClass::$method()' because the method returns by reference",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: self::byReferenceSuggestion($targetClass, $method),
+        );
+    }
+
+    private static function byReferenceSuggestion(
+        string $targetClass,
+        string $method,
+    ): string {
+        return "Plugins work on values, so the caller's variable would not change. Hook another method of '$targetClass', or replace the class with a Preference instead of hooking $method()";
     }
 
     public static function unsupportedDefaultValue(

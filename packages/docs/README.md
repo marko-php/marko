@@ -44,7 +44,12 @@ class DocsController
 Implement `DocsSearchInterface` and register your implementation as a Preference:
 
 ```php
-#[Preference(DocsSearchInterface::class)]
+use Marko\Core\Attributes\Preference;
+use Marko\Docs\Contract\DocsSearchInterface;
+use Marko\Docs\ValueObject\DocsPage;
+use Marko\Docs\ValueObject\DocsQuery;
+
+#[Preference(replaces: DocsSearchInterface::class)]
 class MyDocsSearch implements DocsSearchInterface
 {
     public function search(DocsQuery $query): array { /* ... */ }

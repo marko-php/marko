@@ -24,6 +24,8 @@ class RecordingQueryConnection implements ConnectionInterface, TransactionInterf
 
     public function __construct(
         public bool $open = true,
+        /** @var array<array<string, mixed>> Rows returned by query() */
+        public array $rows = [],
     ) {}
 
     public function connect(): void {}
@@ -42,7 +44,7 @@ class RecordingQueryConnection implements ConnectionInterface, TransactionInterf
         $this->lastQuerySql = $sql;
         $this->lastQueryBindings = $bindings;
 
-        return [];
+        return $this->rows;
     }
 
     public function execute(

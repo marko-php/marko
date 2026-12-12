@@ -79,11 +79,51 @@ rabbitmqctl add_user app 'a-long-random-password'
 rabbitmqctl set_permissions -p / app '.*' '.*' '.*'
 ```
 
+A user with restricted `configure` permissions must be allowed to declare everything the driver creates: the exchange, your queues, their delay queues `{queue}_delay_*`, and `failed_jobs`. Permission patterns are regular expressions, so for the `marko` exchange and the `default` queue:
+
+```bash
+rabbitmqctl set_permissions -p / app '^(marko|default|default_delay_.*|failed_jobs)$' '.*' '.*'
+```
+
 Use `tls` for any broker reached over a network.
 
 For `direct` and `topic` exchanges, the queue name is used as the routing key. `fanout` and `headers` exchanges use an empty routing key.
 
 The connection opens on the first call to `channel()`. Credentials are checked earlier, when the connection is built. If the broker refuses it, a `RabbitmqException` names the host and port and points back to this config file. An unknown `exchange.type` also throws `RabbitmqException`, listing the valid types.
+
+### Customization
+
+To change how the AMQP connection is made, extend `RabbitmqConnection` with a Preference and override `createConnection()`, for example to turn on heartbeats:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Queue\Rabbitmq\RabbitmqConnection;
+use PhpAmqpLib\Connection\AbstractConnection;
+use PhpAmqpLib\Connection\AMQPStreamConnection;
+
+#[Preference(replaces: RabbitmqConnection::class)]
+class HeartbeatRabbitmqConnection extends RabbitmqConnection
+{
+    protected function createConnection(): AbstractConnection
+    {
+        return new AMQPStreamConnection(
+            $this->host,
+            $this->port,
+            $this->user,
+            $this->password,
+            $this->vhost,
+            // At least twice the heartbeat, or php-amqplib throws
+            read_write_timeout: 60,
+            context: $this->buildSslContext(),
+            heartbeat: 30,
+        );
+    }
+}
+```
+
+The replacement gets the same `queue-rabbitmq` config as `RabbitmqConnection`.
+
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `user`, `password`, `vhost`, `tlsOptions`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
 
 ## Usage
 
@@ -101,7 +141,7 @@ readonly class OrderProcessor
         private QueueInterface $queue,
     ) {}
 
-    public function dispatch(): void
+    public function dispatch(int $orderId): void
     {
         $this->queue->push(new ProcessPayment($orderId));
 
@@ -114,7 +154,15 @@ readonly class OrderProcessor
 }
 ```
 
-Delays are a `Duration`. RabbitMQ keeps milliseconds, so unlike the database and Redis drivers it does not round up to whole seconds. A zero `Duration` means no delay and a negative one throws.
+Delays are a `Duration`. RabbitMQ keeps milliseconds, so unlike the database and Redis drivers it does not round up to whole seconds. A zero `Duration` means no delay and a negative one throws. The longest delay is 10 years minus one minute.
+
+### Delay Queues
+
+Each delayed job goes to a delay queue for its queue and delay length, named `{queue}_delay_{milliseconds}`. When the delay has passed, RabbitMQ dead-letters the job into the real queue. Delay queues are always classic queues.
+
+A delay queue removes itself one minute after its delay has passed since the last job was put on it. An app that uses many different delays gets that many short-lived queues.
+
+Jobs that an earlier release left in `{queue}_delay` still run. That queue does not remove itself, so delete it once it is empty.
 
 ## API Reference
 

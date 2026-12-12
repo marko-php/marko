@@ -19,13 +19,13 @@ This automatically installs `marko/cache`, [`marko/redis`](/docs/packages/redis/
 use Marko\Config\Env;
 
 return [
-    'key' => Env::string('APP_KEY', ''),
+    'key' => Env::string('ENCRYPTION_KEY', ''),
 ];
 ```
 
 ## Configuration
 
-Set the cache driver to `redis` in your config:
+Installing the package binds `CacheInterface` to the Redis driver. The `driver` key does not select the driver; it is the name `marko cache:status` prints, so set it to match:
 
 ```php title="config/cache.php"
 return [
@@ -82,7 +82,7 @@ return [
 ];
 ```
 
-The connection opens on first use. If Redis refuses it, a `RedisConnectionException` names the host and port and points to `config/redis.php`.
+The connection opens on first use. If the connection cannot be opened (the server is unreachable, TLS fails, or the login or database selection is rejected), a `RedisConnectionException` names the host and port and points to `config/redis.php`. The Predis exception is the previous exception.
 
 ### Upgrading from 0.11
 

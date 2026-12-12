@@ -98,15 +98,13 @@ class RecordingRateLimiter implements RateLimiterInterface
     ): void {}
 }
 
-function createMiddlewareKeyResolver(
-    array $trustedProxies = [],
-): RateLimitKeyResolverInterface {
+function createMiddlewareKeyResolver(): RateLimitKeyResolverInterface
+{
     $config = new FakeConfigRepository([
-        'ratelimiter.trusted_proxies' => $trustedProxies,
         'ratelimiter.ipv6_prefix' => 64,
     ]);
 
-    return new ClientIpKeyResolver(new ClientIpResolver($config), new RateLimiterConfig($config));
+    return new ClientIpKeyResolver(new ClientIpResolver(), new RateLimiterConfig($config));
 }
 
 function createMiddlewareConfig(

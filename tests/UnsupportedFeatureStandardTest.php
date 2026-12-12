@@ -44,6 +44,8 @@ const UNSUPPORTED_FEATURE_ALLOWLIST = [
     'Marko\Database\Exceptions\LockException::unsupportedOperation',
     // Usage validation: extension chaining is a framework-wide limit.
     'Marko\Database\Exceptions\EntityException::chainedExtensionNotSupported',
+    // Input validation: a column default of a type that cannot be written as SQL on any driver.
+    'Marko\Database\Exceptions\MigrationException::unsupportedDefaultType',
     // Input validation: the offload header value is malformed.
     'Marko\Routing\Exceptions\FileResponseException::invalidOffloadHeader',
 ];
@@ -73,8 +75,7 @@ it('discovers exception classes outside an Exceptions directory', function () us
     $files = (new UnsupportedFeatureDiscovery())->discover(dirname(__DIR__) . '/packages');
     $classes = $detector->declaredClasses($files);
 
-    expect($classes)->toHaveKey('Marko\Mail\Exception\TransportException')
-        ->and($classes)->toHaveKey('Marko\Core\Plugin\PluginArgumentCountException')
+    expect($classes)->toHaveKey('Marko\Core\Plugin\PluginArgumentCountException')
         ->and(array_filter($files, fn (string $file): bool => str_contains($file, '/tests/Fixtures/')))
         ->toBeEmpty();
 });

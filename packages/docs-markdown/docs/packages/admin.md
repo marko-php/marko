@@ -19,6 +19,7 @@ Create a class that implements `AdminSectionInterface` and mark it with `#[Admin
 
 ```php
 use Marko\Admin\Attributes\AdminSection;
+use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
 use Marko\Admin\MenuItem;
@@ -31,6 +32,10 @@ use Marko\Admin\MenuItem;
 )]
 class CatalogSection implements AdminSectionInterface
 {
+    public function __construct(
+        private readonly AdminConfigInterface $adminConfig,
+    ) {}
+
     public function getId(): string
     {
         return 'catalog';
@@ -60,7 +65,7 @@ class CatalogSection implements AdminSectionInterface
             new MenuItem(
                 id: 'products',
                 label: 'Products',
-                url: '/admin/catalog/products',
+                url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
                 icon: 'package',
                 sortOrder: 10,
                 permission: 'catalog.products.view',
@@ -68,7 +73,7 @@ class CatalogSection implements AdminSectionInterface
             new MenuItem(
                 id: 'categories',
                 label: 'Categories',
-                url: '/admin/catalog/categories',
+                url: $this->adminConfig->getRoutePrefix() . '/catalog/categories',
                 icon: 'folder',
                 sortOrder: 20,
                 permission: 'catalog.categories.view',
@@ -152,34 +157,43 @@ readonly class NavigationBuilder
 
 ### Creating Dashboard Widgets
 
-Implement `DashboardWidgetInterface` to add widgets to the admin dashboard:
+Create a class that implements `DashboardWidgetInterface` and mark it with `#[DashboardWidget]`. Put it anywhere under a module's `src/` directory and it appears on the admin dashboard by itself, with no registration:
 
 ```php
+use Marko\Admin\Attributes\DashboardWidget;
 use Marko\Admin\Contracts\DashboardWidgetInterface;
+use Marko\View\ViewInterface;
 
-class RecentOrdersWidget implements DashboardWidgetInterface
+#[DashboardWidget(
+    id: 'recent-orders',
+    label: 'Recent Orders',
+    permission: 'orders.view',
+    sortOrder: 10,
+)]
+readonly class RecentOrdersWidget implements DashboardWidgetInterface
 {
-    public function getId(): string
-    {
-        return 'recent-orders';
-    }
-
-    public function getLabel(): string
-    {
-        return 'Recent Orders';
-    }
-
-    public function getSortOrder(): int
-    {
-        return 10;
-    }
+    public function __construct(
+        private ViewInterface $view,
+    ) {}
 
     public function render(): string
     {
-        return '<div>Order list here</div>';
+        return $this->view->renderToString('shop::widget/recent-orders', [
+            'orders' => [], // Fetch recent orders from your repository
+        ]);
     }
 }
 ```
+
+The attribute carries the widget's id, label, permission and sort order, so the interface has only `render()`. [marko/admin-panel](/docs/packages/admin-panel/) prints the label above the widget's HTML, so the widget doesn't print its own heading.
+
+- **Escaping.** The dashboard prints the string from `render()` unescaped, so the widget escapes its own output. Rendering a template through `ViewInterface::renderToString()` does this for you, because the template engine escapes values.
+- **Permission.** `permission` is optional. An empty permission shows the widget to every admin user. Otherwise only users who have the permission (wildcards such as `orders.*` included) see it, and the widget is not even built for the others. The permission must exist: with [marko/admin-auth](/docs/packages/admin-auth/#widget-permissions) installed, a live boot fails when a widget names a permission that nobody registered.
+- **Order.** Widgets are ordered by `sortOrder`, lowest first, then by discovery order: module load order, then the order the filesystem lists the files, which is not sorted. Two widgets in one module need different `sortOrder` values for a fixed order.
+- **Dependencies.** A widget is built through the container each time the dashboard needs it, so it can inject services in its constructor. Nothing is kept between calls, so a widget can show per-request data, even in a long-running worker.
+- **Cache.** In production, `marko discovery:cache` stores the widget list. Run it again after adding or changing a widget, or the cached boot does not know about it.
+
+Boot and `marko discovery:cache` fail loudly with an `AdminException` when two classes declare the same widget id, or when a class marked with `#[DashboardWidget]` does not implement `DashboardWidgetInterface`. The registry checks the class itself only when it builds a widget, so a cached boot loads no widget class. When the discovery cache names a class that no longer exists, or a widget's constructor throws, the failure comes when the dashboard asks for that widget. See [marko/admin-panel](/docs/packages/admin-panel/#dashboard-widgets) for how the dashboard handles it.
 
 ### Admin Configuration
 
@@ -213,7 +227,50 @@ readonly class AdminRouter
 }
 ```
 
-The route prefix is validated on access --- it must start with `/` or an `InvalidAdminConfigException` is thrown.
+`route_prefix` moves the whole admin area: the login, logout, dashboard and API routes, the redirects between them, and the login form's action. Change the value and all of them follow.
+
+The framework does not rewrite your own URLs. Your admin code follows the prefix in three ways:
+
+- **Controllers.** Put `#[RoutePrefix(config: 'admin.route_prefix')]` on the class and write short paths on the routes:
+
+```php
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
+
+#[RoutePrefix(config: 'admin.route_prefix')]
+class ProductController
+{
+    #[Get('/catalog/products')]
+    public function index(): Response
+    {
+        // ...
+    }
+}
+```
+
+- **Menu URLs.** Build them from `AdminConfigInterface`. A section is built through the container, so it can inject it:
+
+```php
+use Marko\Admin\Config\AdminConfigInterface;
+
+public function __construct(
+    private readonly AdminConfigInterface $adminConfig,
+) {}
+
+// in getMenuItems():
+url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
+```
+
+- **Links and redirects.** Build them the same way, or from a named route.
+
+The route prefix is checked when `AdminConfig` reads it, and again when the application boots (the `Marko\Admin\Observer\CheckRoutePrefixOnBoot` observer), so an invalid value fails the boot instead of a later request:
+
+- A prefix without a leading `/` throws `InvalidAdminConfigException`. With `marko/admin-panel` or `marko/admin-api` installed, the router rejects it first, with a `RouteException`.
+- Trailing slashes are dropped: `/admin/` reads as `/admin`.
+- A prefix of only slashes, such as `/`, throws `InvalidAdminConfigException`.
+
+The routes and the config are both cached. After changing `route_prefix`, run `marko discovery:cache` again.
 
 ## API Reference
 
@@ -267,12 +324,28 @@ A concrete `MenuItem` class is provided with all properties accepted as construc
 ```php
 interface DashboardWidgetInterface
 {
-    public function getId(): string;
-    public function getLabel(): string;
-    public function getSortOrder(): int;
     public function render(): string;
 }
 ```
+
+`render()` returns the widget's HTML, which the dashboard prints unescaped. The id, label, permission and sort order come from `#[DashboardWidget]`.
+
+### DashboardWidgetRegistryInterface
+
+```php
+interface DashboardWidgetRegistryInterface
+{
+    public function registerDefinition(DashboardWidgetDefinition $definition): void;
+    public function definitions(): array;
+    public function get(string $id): DashboardWidgetInterface;
+}
+```
+
+`registerDefinition()` registers a widget without building it and throws `AdminException` for a duplicate id. `definitions()` returns every `DashboardWidgetDefinition` ordered by `sortOrder`, then registration order, and builds no widget. `get()` builds the widget through the container on every call and keeps nothing. It throws `AdminException` for an unknown id, a class that does not exist or does not implement `DashboardWidgetInterface`, or a widget that fails to build.
+
+`DashboardWidgetRegistry`, the default implementation, is a shared singleton and takes `ContainerInterface` in its constructor. marko/admin's boot callback registers every discovered widget through `registerDefinition()`.
+
+`DashboardWidgetDefinition` is a readonly value object with `className`, `id`, `label`, `permission` and `sortOrder`.
 
 ### AdminConfigInterface
 
@@ -290,6 +363,7 @@ interface AdminConfigInterface
 |-----------|--------|------------|
 | `#[AdminSection]` | Class | `id`, `label`, `icon` (optional), `sortOrder` (optional) |
 | `#[AdminPermission]` | Class (repeatable) | `id`, `label` (optional) |
+| `#[DashboardWidget]` | Class | `id`, `label`, `permission` (optional, defaults to `''`), `sortOrder` (optional, defaults to `0`) |
 
 ### AdminSectionDiscovery
 
@@ -315,9 +389,31 @@ public function parseAdminSectionClass(string $className): AdminSectionDefinitio
 
 The discovery cache contributor declared in `module.php` under `discovery`, with the key `admin_sections`. `compile()` stores each definition as plain values: class name, id, label, icon, sort order and permissions. `hydrate()` rebuilds the definitions and throws `DiscoveryCacheException` for a malformed record.
 
+### DashboardWidgetDiscovery
+
+`DashboardWidgetDiscovery` finds widget classes and reads their metadata, the same way `AdminSectionDiscovery` does for sections:
+
+```php
+public function discoverAll(array $modules): array;
+public function discoverInModule(ModuleManifest $manifest): array;
+public function parseDashboardWidgetClass(string $className): DashboardWidgetDefinition;
+```
+
+`discoverAll()` parses every widget across the given modules, in module order, into `DashboardWidgetDefinition`s. Two widgets with the same id throw `AdminException::duplicateWidget()` naming both classes. `discoverInModule()` returns the classes in a module's `src/` directory marked with `#[DashboardWidget]`, and `parseDashboardWidgetClass()` checks the attribute first, then the interface.
+
+### DiscoveredDashboardWidgets
+
+`DiscoveredDashboardWidgets::all()` returns the widget definitions for the current boot. On a cached boot it reads the `dashboard_widgets` cache section; otherwise it scans the enabled modules. The work runs once and the result is kept. It is a shared singleton: marko/admin's boot callback uses it to register the widgets, and marko/admin-auth uses it to check their permissions.
+
+### DashboardWidgetCacheContributor
+
+The discovery cache contributor declared in `module.php` under `discovery`, with the key `dashboard_widgets`. `compile()` stores each definition as plain values: class name, id, label, permission and sort order. `hydrate()` rebuilds the definitions and throws `DiscoveryCacheException` for a malformed record.
+
+A cache compiled before this key existed has no `dashboard_widgets` section and fails the boot. Run `marko discovery:cache` again.
+
 ### Exceptions
 
-Section registry and discovery errors are thrown as `AdminException`, each with a message, context and suggestion:
+Section and widget registry and discovery errors are thrown as `AdminException`, each with a message, context and suggestion:
 
 | Factory | Thrown when |
 |---------|-------------|
@@ -328,5 +424,11 @@ Section registry and discovery errors are thrown as `AdminException`, each with 
 | `AdminException::sectionNotFound()` | `AdminSectionRegistry::get()` is called with an unknown id |
 | `AdminException::missingSectionAttribute()` | `parseAdminSectionClass()` is given a class that is not marked with `#[AdminSection]` |
 | `AdminException::sectionMustImplementInterface()` | `parseAdminSectionClass()` is given a class marked with `#[AdminSection]` that does not implement `AdminSectionInterface`, or `registerDefinition()` is given a class (at boot, from the discovery cache) that does not |
+| `AdminException::duplicateWidget()` | Two widgets share an id, in `discoverAll()` or `registerDefinition()`. The message names both classes when known |
+| `AdminException::missingWidgetAttribute()` | `parseDashboardWidgetClass()` is given a class that is not marked with `#[DashboardWidget]` |
+| `AdminException::widgetMustImplementInterface()` | `parseDashboardWidgetClass()` is given a class marked with `#[DashboardWidget]` that does not implement `DashboardWidgetInterface`, or `get()` builds one that does not |
+| `AdminException::widgetBuildFailed()` | `get()` builds a widget and its constructor or one of its dependencies throws. The message names the widget id and class, and the original exception is the previous exception |
+| `AdminException::widgetClassNotFound()` | `get()` is asked for a widget whose class no longer exists, because the discovery cache is stale |
+| `AdminException::widgetNotFound()` | `DashboardWidgetRegistry::get()` is called with an unknown id |
 
-`InvalidAdminConfigException` is thrown by `AdminConfig` when the route prefix does not start with `/`.
+`InvalidAdminConfigException` is thrown by `AdminConfig` when the route prefix does not start with `/`, or when it is only slashes. `getRoutePrefix()` drops trailing slashes.

@@ -86,6 +86,17 @@ $this->translator->setLocale('fr');
 $greeting = $this->translator->get('messages.welcome');
 ```
 
+The locale is shared by every service and lasts for the current request. The next request starts again with the configured locale.
+
+To translate one string in another language without changing the locale, pass `$locale` to `get()` or `choice()`:
+
+```php
+$greeting = $this->translator->get(
+    'messages.welcome',
+    locale: 'fr',
+);
+```
+
 ### Configuration
 
 The `TranslationConfig` class provides typed access to translation configuration values:

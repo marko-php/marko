@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\Container;
-use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Support\ErrorCapture;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\ChannelInterface;
@@ -13,6 +13,7 @@ use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
+use Marko\Notification\Tests\Fixtures\StoredNotificationJobPayloads;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
 use Marko\Queue\FailedJobRepositoryInterface;
@@ -35,11 +36,11 @@ class TestNotifiable implements NotifiableInterface
 {
     public function routeNotificationFor(
         string $channel,
-    ): mixed {
+    ): string {
         return 'test@example.com';
     }
 
-    public function getNotifiableId(): string|int
+    public function getNotifiableId(): int
     {
         return 1;
     }
@@ -52,8 +53,6 @@ class TestNotifiable implements NotifiableInterface
 
 class TestNotification implements NotificationInterface
 {
-    public array $sentTo = [];
-
     /** @return array<string> */
     public function channels(
         NotifiableInterface $notifiable,
@@ -86,7 +85,6 @@ function createNotificationTestQueueConfig(): QueueConfig
 {
     return new QueueConfig(new FakeConfigRepository([
         'queue.driver' => 'sync',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,
@@ -191,49 +189,10 @@ describe('SendNotificationJob serialization', function (): void {
             $manager->register('mail', $channel);
             $sender = new NotificationSender($manager);
 
-            $container = new readonly class ($sender) implements ContainerInterface
-            {
-                public function __construct(
-                    private NotificationSender $sender,
-                ) {}
+            $container = new Container();
+            $container->instance(NotificationSender::class, $sender);
 
-                public function get(
-                    string $id,
-                ): object {
-                    return match ($id) {
-                        NotificationSender::class => $this->sender,
-                        default => throw new RuntimeException("No binding for: $id"),
-                    };
-                }
-
-                public function has(
-                    string $id,
-                ): bool {
-                    return true;
-                }
-
-                public function singleton(string $id): void {}
-
-                public function instance(
-                    string $id,
-                    object $instance,
-                ): void {}
-
-                public function call(
-                    Closure $callable,
-                ): mixed {
-                    return null;
-                }
-
-                public function resolvedInstances(
-                    ?string $interface = null,
-                ): array {
-                    return [];
-                }
-            };
-
-            $unserialized->setContainer($container);
-            $unserialized->handle();
+            $container->call($unserialized->handle(...));
 
             expect($sentNotifications)->toHaveCount(1)
                 ->and($sentNotifications[0]['notifiable'])->toBeInstanceOf(TestNotifiable::class);
@@ -254,7 +213,7 @@ describe('SendNotificationJob serialization', function (): void {
     });
 
     it(
-        'receives the container from the Worker so a webhook or notification job resolves its services in the real Worker path',
+        'gets its NotificationSender from the container when the Worker runs it',
         function (): void {
             $notifiable = new TestNotifiable();
             $notification = new TestNotification();
@@ -344,64 +303,26 @@ describe('SendNotificationJob serialization', function (): void {
                 }
             };
 
-            $container = new readonly class ($sender) implements ContainerInterface
-            {
-                public function __construct(
-                    private NotificationSender $sender,
-                ) {}
-
-                public function get(
-                    string $id,
-                ): object {
-                    return match ($id) {
-                        NotificationSender::class => $this->sender,
-                        default => throw new RuntimeException("No binding for: $id"),
-                    };
-                }
-
-                public function has(
-                    string $id,
-                ): bool {
-                    return true;
-                }
-
-                public function singleton(string $id): void {}
-
-                public function instance(
-                    string $id,
-                    object $instance,
-                ): void {}
-
-                public function call(
-                    Closure $callable,
-                ): mixed {
-                    return null;
-                }
-
-                public function resolvedInstances(
-                    ?string $interface = null,
-                ): array {
-                    return [];
-                }
-            };
+            $container = new Container();
+            $container->instance(NotificationSender::class, $sender);
 
             $envelope = createNotificationTestEnvelope();
             $failedRepository = createNotificationTestFailedJobRepository();
             $queueConfig = createNotificationTestQueueConfig();
 
-            // Drive through Worker::work() — NOT a manual setContainer() call
+            // Drive through Worker::work(): the JobRunner resolves handle()'s NotificationSender from the container
             $worker = new Worker(
                 $workerQueue,
                 new FailedJobHandler(
                     $failedRepository,
                     $envelope,
-                    new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                    new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
                     logger: new FakeLogger(),
                 ),
                 $queueConfig,
-                new JobRunner($container, $envelope, new FakeEventDispatcher()),
+                new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($queueConfig, new FakeClock()),
                 clock: new FakeClock(),
                 logger: new FakeLogger(),
@@ -409,7 +330,7 @@ describe('SendNotificationJob serialization', function (): void {
             );
             $worker->work(once: true);
 
-            // The notification was sent, proving Worker injected the container via ContainerAwareJobInterface gate
+            // The notification was sent, proving the Worker's JobRunner resolved the sender for handle()
             expect($sentNotifications)->toHaveCount(1)
                     ->and($sentNotifications[0]['notifiable'])->toBeInstanceOf(TestNotifiable::class);
         },
@@ -495,43 +416,17 @@ class NotificationStopWorkerJob extends Job
 }
 
 /**
- * A container that cannot be serialized (anonymous class) and resolves nothing.
+ * A container whose NotificationSender cannot be built.
  */
-function createUnserializableNotificationContainer(): ContainerInterface
+function createNotificationContainerWithoutSender(): Container
 {
-    return new class () implements ContainerInterface
-    {
-        public function get(
-            string $id,
-        ): never {
-            throw new RuntimeException("Notification sender unavailable: $id");
-        }
+    $container = new Container();
+    $container->bind(
+        NotificationSender::class,
+        fn (): never => throw new RuntimeException('Notification sender unavailable: ' . NotificationSender::class),
+    );
 
-        public function has(
-            string $id,
-        ): bool {
-            return false;
-        }
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 describe('SendNotificationJob final failure', function (): void {
@@ -556,8 +451,7 @@ describe('SendNotificationJob final failure', function (): void {
                     $failedRepository,
                     createNotificationTestEnvelope(),
                     new JobRunner(
-                        createUnserializableNotificationContainer(),
-                        createNotificationTestEnvelope(),
+                        createNotificationContainerWithoutSender(),
                         new FakeEventDispatcher(),
                     ),
                     new FakeEventDispatcher(),
@@ -566,8 +460,7 @@ describe('SendNotificationJob final failure', function (): void {
                 ),
                 createNotificationTestQueueConfig(),
                 new JobRunner(
-                    createUnserializableNotificationContainer(),
-                    createNotificationTestEnvelope(),
+                    createNotificationContainerWithoutSender(),
                     new FakeEventDispatcher(),
                 ),
                 new RetryPolicy(createNotificationTestQueueConfig(), new FakeClock()),
@@ -587,13 +480,95 @@ describe('SendNotificationJob final failure', function (): void {
                 ->and($queue->deleted)->toBe(['notification-final-failure', 'stop-worker']);
         },
     );
+});
 
-    it('releases the container from SendNotificationJob when releaseContainer is called', function (): void {
-        $job = new SendNotificationJob(new TestNotifiable(), new TestNotification());
-        $job->setContainer(createUnserializableNotificationContainer());
+describe('SendNotificationJob stored by 0.16', function (): void {
+    it('loads and runs a notification job stored by 0.16 without a notice', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
+        ])));
 
-        $job->releaseContainer();
+        $reason = null;
+        /** @var SendNotificationJob $job */
+        $job = ErrorCapture::run(
+            $reason,
+            fn (): Job => Job::unserialize($envelope->verifyAndUnwrap(StoredNotificationJobPayloads::STORED)),
+        );
 
-        expect(fn () => $job->handle())->toThrow(RuntimeException::class, 'without a container');
+        $delivered = [];
+        $manager = new NotificationManager();
+        $manager->register('mail', new class ($delivered) implements ChannelInterface
+        {
+            /** @param array<array{notifiable: NotifiableInterface, notification: NotificationInterface}> $delivered */
+            public function __construct(
+                /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property used to track sent */
+                private array &$delivered,
+            ) {}
+
+            public function send(
+                NotifiableInterface $notifiable,
+                NotificationInterface $notification,
+            ): void {
+                $this->delivered[] = compact('notifiable', 'notification');
+            }
+        });
+        $container = new Container();
+        $container->instance(NotificationSender::class, new NotificationSender($manager));
+
+        new JobRunner($container, new FakeEventDispatcher())->run($job, 'default');
+
+        expect($reason)->toBeNull()
+            ->and($job)->toBeInstanceOf(SendNotificationJob::class)
+            ->and($job->id)->toBe(StoredNotificationJobPayloads::ID)
+            ->and($delivered)->toHaveCount(2)
+            ->and($delivered[0]['notifiable']->id)->toBe(1)
+            ->and($delivered[1]['notifiable']->id)->toBe(2)
+            ->and($delivered[0]['notification']->text)->toBe('Your order shipped');
+    });
+});
+
+describe('SendNotificationJob stored before jobs had a channel', function (): void {
+    it('loads, runs and retries a notification job stored before jobs had a channel', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
+        ])));
+
+        $reason = null;
+        /** @var SendNotificationJob $job */
+        $job = ErrorCapture::run(
+            $reason,
+            fn (): Job => Job::unserialize(
+                $envelope->verifyAndUnwrap(StoredNotificationJobPayloads::STORED_WITHOUT_CHANNEL),
+            ),
+        );
+
+        $delivered = [];
+        $manager = new NotificationManager();
+        $manager->register('mail', new class ($delivered) implements ChannelInterface
+        {
+            /** @param array<int> $delivered */
+            public function __construct(
+                /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property used to track sent */
+                private array &$delivered,
+            ) {}
+
+            public function send(
+                NotifiableInterface $notifiable,
+                NotificationInterface $notification,
+            ): void {
+                $this->delivered[] = $notifiable->getNotifiableId();
+            }
+        });
+        $container = new Container();
+        $container->instance(NotificationSender::class, new NotificationSender($manager));
+        $runner = new JobRunner($container, new FakeEventDispatcher());
+
+        $runner->run($job, 'default');
+        $runner->run(Job::unserialize($job->serialize()), 'default');
+
+        expect($reason)->toBeNull()
+            ->and($job)->toBeInstanceOf(SendNotificationJob::class)
+            ->and($job->id)->toBe(StoredNotificationJobPayloads::ID)
+            ->and($delivered)->toBe([1, 2, 1, 2]);
     });
 });

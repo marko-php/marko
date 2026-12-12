@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\ErrorsAdvanced;
 
 use ErrorException;
+use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
@@ -41,8 +42,8 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
     /**
      * The pretty formatter defaults to one built for the real environment, so
      * production gets the safe generic page. The container cannot autowire
-     * the nullable FormatterInterface; module.php binds this class with a
-     * closure that passes an Environment backed by the container's shared
+     * the nullable FormatterInterface; module.php sets prettyHtmlFormatter to
+     * null, and the container autowires an Environment backed by its shared
      * AppEnvironment, so this handler and errors-simple agree on which
      * environments show details.
      */
@@ -140,11 +141,12 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         ErrorReport $report,
     ): void {
         $label = $report->severity->label();
+        $entry = "[$label] $report->message in $report->file:$report->line";
 
         if (!$this->environment->isCli()) {
             // Rendering a page here would send headers mid-request and leave the
             // controller's own response without them, so the web SAPI only logs.
-            $this->writeToErrorLog("[$label] $report->message in $report->file:$report->line");
+            $this->writeToErrorLog($entry);
 
             return;
         }
@@ -152,7 +154,7 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         $color = $report->severity->color();
         $reset = "\033[0m";
 
-        fwrite(STDERR, "$color[$label]$reset $report->message in $report->file:$report->line\n");
+        fwrite(STDERR, "$color$entry$reset\n");
     }
 
     protected function writeToErrorLog(
@@ -228,7 +230,16 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
             return;
         }
 
-        $this->previousExceptionHandler = set_exception_handler([$this, 'handleException']);
+        // PHP ends with status 0 when an exception handler returns. Keep its failure status on the
+        // command line, so cron jobs and deploy scripts see that the script failed. Only the registered
+        // function exits: code that calls handle() or handleException() itself keeps running.
+        $this->previousExceptionHandler = set_exception_handler(function (Throwable $exception): void {
+            $this->handleException($exception);
+
+            if ($this->environment->isCli()) {
+                exit(BootstrapErrorHandler::EXIT_STATUS);
+            }
+        });
         $this->previousErrorHandler = set_error_handler([$this, 'handleError']);
         register_shutdown_function([$this, 'handleShutdown']);
         $this->registered = true;

@@ -237,6 +237,11 @@ function makeContainer(
             return isset($this->instances[$id]);
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(string $id): void {}
 
         public function instance(
@@ -248,8 +253,9 @@ function makeContainer(
 
         public function call(
             Closure $callable,
+            array $arguments = [],
         ): mixed {
-            return $callable();
+            return $callable(...$arguments);
         }
 
         public function resolvedInstances(

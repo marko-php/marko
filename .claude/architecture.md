@@ -562,6 +562,8 @@ Engine siblings do **not** need Composer `conflict` declarations against each ot
 1. The parent module's own `resources/views/` directory.
 2. Any installed module that declares `templates_for: marko/{parent}`.
 
+The first match wins, in this order: by source (`app/`, then `modules/`, then `vendor/`); within one source, the module itself before the modules that supply its templates with `templates_for`; still equal, the module that loads later. `Marko\Core\Module\ModulePriority` defines the source order, and config uses it too. A full module name (`acme/blog::...`) searches the module with exactly that name first, then the rest in this order.
+
 Controllers reference templates using the parent module's namespace regardless of which engine sibling is installed:
 
 ```php
@@ -646,7 +648,7 @@ Bindings tell the container what to create when something requests an interface.
 ],
 ```
 
-**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic like calling a method, reading config, or passing specific constructor values:
+**Closure bindings** are for when a simple class mapping isn't enough — when you need custom build logic, like calling a method on another service or choosing between classes:
 
 ```php
 'bindings' => [
@@ -654,17 +656,32 @@ Bindings tell the container what to create when something requests an interface.
     GuardInterface::class => function (ContainerInterface $container): GuardInterface {
         return $container->get(AuthManager::class)->guard();
     },
-
-    // Need to pass a config value to the constructor
-    PasswordHasherInterface::class => function (ContainerInterface $container): PasswordHasherInterface {
-        $config = $container->get(AuthConfig::class);
-
-        return new BcryptPasswordHasher(
-            cost: $config->bcryptCost(),
-        );
-    },
 ],
 ```
+
+**A config value for the constructor is not a reason for a closure.** Bind the interface to the class and set the value with `arguments`, so the container still builds the class and Preferences and plugins apply:
+
+```php
+'bindings' => [
+    PasswordHasherInterface::class => BcryptPasswordHasher::class,
+],
+'arguments' => [
+    BcryptPasswordHasher::class => [
+        'cost' => fn (ContainerInterface $container): int => $container->get(AuthConfig::class)->bcryptCost(),
+    ],
+],
+```
+
+**Building with `new`, `arguments` or `make()`:**
+
+| What you are building | How |
+|---|---|
+| A service: a driver, connection, formatter, guard, mailer, or anything else behind an interface, with values from config | bind the class and set the values with `arguments`; a factory calls `$container->get()` |
+| The same, with values known only at runtime | `ObjectFactoryInterface::make()` |
+| A value: an entity, message, record, paginator, config object or exception | `new`. Preferences do not apply to values |
+| Anything that must work when the container does not, such as an error handler's formatters | `new` |
+
+`ObjectFactoryInterface` (`Marko\Core\Container`) is implemented by `Container` and registered by `Application`. `make($class, $arguments)` builds a new instance with Preferences, plugins and `arguments` applied; values passed to it win. It throws for a class bound to a closure.
 
 **Prefer simple bindings, then arguments, then closures.** If a class takes only type-hinted interfaces/classes as constructor params, it's autowirable — no closure needed. If most parameters autowire and one or two need a value, bind the interface to the class and set those with `arguments` (`'arguments' => [Gate::class => ['guard' => fn (ContainerInterface $c) => ...]]`). Only use a closure binding when the construction has real branching. A closure binding that calls `new Foo(...)` bypasses `Foo`'s arguments. Once a class has arguments, its constructor parameter names are public API.
 
@@ -716,9 +733,9 @@ interface ResettableInterface
 }
 ```
 
-`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process discovers what to reset via `Container::resolvedInstances(ResettableInterface::class)`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. `resolvedInstances()` lives on the concrete `Container` class, not on `ContainerInterface`.
+`reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process discovers what to reset via `Container::resolvedInstances(ResettableInterface::class)`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. `resolvedInstances()` is declared on `ContainerInterface` and implemented by `Container`.
 
-Current implementors: `Session`, `AuthManager`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), and `Inertia` (`marko/inertia`).
+Current implementors: `Session`, `AuthManager`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ActiveRequest` (`marko/routing`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), `Inertia` (`marko/inertia`), and `Translator` (`marko/translation`).
 
 ### Preferences
 
@@ -730,10 +747,13 @@ Use the `#[Preference]` attribute on the replacement class to declare what it re
 
 When resolving a dependency:
 
-1. Check for explicit binding in the requesting context
-2. Check for preference that replaces the class
-3. Check module-level bindings (app overrides modules overrides vendor)
-4. Autowire if no binding exists
+1. Return the shared instance for the requested name, if there is one
+2. Check for a preference on the requested name (chains are followed to the last replacement)
+3. Check for a binding (module bindings: app overrides modules overrides vendor). A closure binding ends the search
+4. If the binding names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
+5. Autowire
+
+Shared instances are keyed by the requested name, so an interface and its class are separate instances.
 
 ### Conflict Handling
 
@@ -747,7 +767,7 @@ Boot callbacks support auto-injection: any dependency registered in the containe
 
 ```php
 // module.php
-use Psr\Container\ContainerInterface;
+use Marko\Core\Container\ContainerInterface;
 
 return [
     'bindings' => [
@@ -842,7 +862,13 @@ Plugins are discovered via the `#[Plugin]` attribute on classes. Methods with `#
 
 When a plugin targets an interface, the container returns a generated wrapper around the real object. The wrapper implements the plugged interface and also the other interfaces of the concrete class behind it, so `instanceof` checks on a plugged service keep working (a plugin on `ConnectionInterface` does not stop the connection being a `TransactionInterface`). Only methods of the plugged interface go through the plugin chain; methods of the other interfaces are passed straight to the real object.
 
-An interface is left out of the wrapper when it cannot be reproduced exactly: it has plugins of its own, it is a PHP built-in interface, it declares properties or static, by-reference-returning or `static`-returning methods, or its methods or constants clash with another interface's. Code that must reach the real object can still use `PluginInterceptedInterface::getPluginTarget()`.
+An interface is left out of the wrapper when it cannot be reproduced exactly: it is a PHP built-in interface, it has a property that the plugged interface (and its parents) does not have, it declares static, by-reference-returning or `static`-returning methods, or its methods or constants clash with another interface's. Code that must reach the real object can still use `PluginInterceptedInterface::getPluginTarget()`.
+
+When the object behind a plugged interface implements another interface that also has plugins, requesting the interface throws a `PluginException` (`ambiguousInterfacePlugins`), also when one interface extends the other and when a closure binding returns the object. Put the plugins on one of the interfaces. Targeting the class works only when the container builds it from a class binding (not a closure) and the class is not final. Plugins on an interface and on the class behind it are still allowed.
+
+A method of the plugged interface with a by-reference parameter or a by-reference return cannot be hooked: `PluginRegistry::register()` throws a `PluginException` at boot, because plugins work on values. Other methods can be hooked, and the by-reference method still works through the wrapper. A method that returns `static` gives back an interceptor, so plugins keep running in a fluent chain; if the target returns a copy of itself, the copy is wrapped too. The wrapper declares the properties of the plugged interface and passes reads and writes to the real object; plugins do not run for properties.
+
+The wrapper is returned only when the requested type is one it implements. When the class itself, or an interface the wrapper leaves out, is requested, the container returns a generated subclass of the real object's class instead, so the result is an instance of what was asked for. The subclass holds a copy of the object's state and registers its plugins under the plugged interface (`PluginInterceptedInterface::getPluginTargetClass()`); `getPluginTarget()` returns the original. Calls the subclass makes to its own hooked methods go through the plugin chain, as with a plugin on a class. Readonly classes get a readonly subclass. A class that cannot be extended (final, anonymous, extending a PHP built-in class, with a final hooked method, an object default, a by-reference parameter or return, a `never` return, or a method or property name the interceptor reserves) gets the wrapper even when requested by name. `InterceptorClassGenerator::canExtend()` makes this decision. An object that is already an interceptor for the same plugins and implements the requested type is returned as it is, so a plugin runs once per service.
 
 ### The Intercepted Instance (`#[Subject]`)
 
@@ -914,7 +940,7 @@ Routes are defined via attributes on controller methods. No separate route files
 - `#[Head(path)]` - HEAD request (optional: HEAD falls back to the GET route, body removed)
 - `#[Options(path)]` - OPTIONS request (optional: OPTIONS is answered automatically with 204 and `Allow`)
 
-Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot.
+Each attribute accepts a path, an optional middleware array and an optional unique `name`. Class-level `#[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]` prefixes paths and names. `#[RoutePrefix(config: 'admin.route_prefix')]` reads the prefix from config (an absolute static path; `/` adds nothing; with a literal prefix too, the config value comes first); the resolved path is stored in the discovery cache, so run `discovery:cache` again after changing it. `#[WithoutMiddleware]` (class or method) removes global or route middleware from a route; excluding middleware that is not in the stack fails at boot.
 
 ### Route Precedence and Unmatched Requests
 
@@ -1124,10 +1150,11 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[Middleware]`           | Method/Class | Applies middleware                        |
 | `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method |
 | `#[DisableRoute]`         | Method       | Explicitly removes inherited route        |
-| `#[RoutePrefix]`          | Class        | Prefixes route paths and names            |
+| `#[RoutePrefix]`          | Class        | Prefixes route paths and names (literal or from config) |
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware          |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[Command]`              | Class        | Registers CLI command                     |
+| `#[DashboardWidget]`      | Class        | Adds a widget to the admin dashboard      |
 
 ### PHP Built-in Attributes to Use
 

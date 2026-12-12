@@ -78,6 +78,7 @@ declare(strict_types=1);
 namespace App\Database;
 
 use Marko\Config\ConfigRepositoryInterface;
+use PDO;
 
 class DatabaseConnection
 {
@@ -245,7 +246,7 @@ return [
 declare(strict_types=1);
 
 // WITHOUT scope - accesses config directly (won't find values inside 'default')
-$config->get('store.currency'); // null - 'currency' is inside 'default', not at top level
+$config->get('store.currency'); // throws ConfigNotFoundException - 'currency' is inside 'default', not at top level
 $config->get('store.default.currency'); // 'USD' - explicit path works
 
 // WITH scope - uses resolution order: scopes.{scope} → default → direct
@@ -384,7 +385,7 @@ Store a class name instead and resolve it through the container where you use it
 
 ### Environment variables are fixed when the cache is built
 
-Config files run once, during `discovery:cache`, so every value they read from the environment is fixed at that moment. To keep that from going unnoticed, every variable a config file reads while the cache is compiled is recorded, and the `config` section stores those names with a hash of their values. That covers reads through `Env` and the variables the core-owned `config/discovery.php` reads through `DiscoveryEnvironment`: `MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED` and `DISCOVERY_CACHE_PATH`. On a cached boot the hashes are recomputed from the current environment (no file reads). If any differ, boot throws `ConfigCacheException`, a `DiscoveryCacheException`, naming the changed variables:
+Config files run once, during `discovery:cache`, so every value they read from the environment is fixed at that moment. To keep that from going unnoticed, every variable a config file reads while the cache is compiled is recorded, and the `config` section stores those names with a hash of their values. That covers reads through `Env` and the variables the core-owned `config/discovery.php` reads through `DiscoveryEnvironment`: `MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED` and `DISCOVERY_CACHE_PATH`. On a cached boot the hashes are recomputed from the current environment (no file reads). This happens when `ConfigRepositoryInterface` is first resolved. If any differ, it throws `ConfigCacheException`, a `DiscoveryCacheException`, naming the changed variables:
 
 ```text
 Environment variables changed since the discovery cache was built: DB_PASSWORD, MAIL_HOST
@@ -400,40 +401,66 @@ Run `marko discovery:cache` again after changing an environment variable. Config
 
 Editing, adding or removing a file in the root `config/` directory makes boot throw a stale `DiscoveryCacheException`. Config files in vendor packages change only through Composer, which the cache already detects. Config files inside `modules/` and `app/` modules aren't tracked, the same as code in those modules, so recompile the cache on every deploy.
 
-## Customization via Preferences
+## Replacing the Repository
 
-Replace the default `ConfigRepository` implementation using Marko's [Preference system](/docs/packages/core/).
+`ConfigRepository` takes the merged config array, which the container can't autowire, so replace it with a binding rather than a Preference. `ConfigRepository` is a `readonly` class, so a subclass must be `readonly` too:
 
-```php
+```php title="app/settings/src/LoggedConfigRepository.php"
 <?php
 
 declare(strict_types=1);
 
-namespace App\Config;
+namespace App\Settings;
 
 use Marko\Config\ConfigRepository;
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Attributes\Preference;
 
-#[Preference(replaces: ConfigRepositoryInterface::class)]
-class CachedConfigRepository extends ConfigRepository
+readonly class LoggedConfigRepository extends ConfigRepository
 {
-    private array $cache = [];
-
     public function get(
         string $key,
         ?string $scope = null,
     ): mixed {
-        $cacheKey = $key . ($scope ? ":{$scope}" : '');
+        error_log("Config read: $key");
 
-        if (!isset($this->cache[$cacheKey])) {
-            $this->cache[$cacheKey] = parent::get($key, $scope);
-        }
-
-        return $this->cache[$cacheKey];
+        return parent::get($key, $scope);
     }
 }
 ```
+
+Bind it in your app module. The closure builds the default repository, then passes its values on:
+
+```php title="app/settings/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Settings\LoggedConfigRepository;
+use Marko\Config\ConfigModuleOrder;
+use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\ConfigServiceProvider;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Discovery\CachedDiscovery;
+use Marko\Core\Module\ModuleRepositoryInterface;
+use Marko\Core\Path\ProjectPaths;
+
+return [
+    'bindings' => [
+        ConfigRepositoryInterface::class => function (ContainerInterface $container): ConfigRepositoryInterface {
+            $modules = $container->get(ModuleRepositoryInterface::class);
+
+            $config = $container->get(ConfigServiceProvider::class)->createRepository(
+                modulePaths: $container->get(ConfigModuleOrder::class)->paths($modules->all()),
+                rootConfigPath: $container->get(ProjectPaths::class)->config,
+                cachedDiscovery: $container->get(CachedDiscovery::class),
+            );
+
+            return new LoggedConfigRepository($config->all());
+        },
+    ],
+];
+```
+
+`withScope()` returns a plain `ConfigRepository`. Override it as well if scoped repositories need the same behavior.
 
 ## API Reference
 

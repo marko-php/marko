@@ -36,7 +36,7 @@ Without it, every other job works as usual, and pushing a unique job throws a `Q
 use Marko\Config\Env;
 
 return [
-    'key' => Env::string('APP_KEY', ''),
+    'key' => Env::string('ENCRYPTION_KEY', ''),
 ];
 ```
 
@@ -68,6 +68,22 @@ This release changes the queue contracts once for the per-job features built on 
 6. **Code that called `Worker::backoffFor()`** calls `RetryPolicy::backoffFor()` instead. It takes the same job and returns the same delay.
 7. **A job that calls `release()` inside `handle()`** is now released by the worker after the delay it asked for instead of being deleted. See [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release).
 
+#### Upgrading: jobs take services as parameters
+
+A job type-hints the services it needs on `handle()` and `failed()`, and the container passes them in for each run. See [Jobs That Need Container Services](#jobs-that-need-container-services).
+
+1. **`handle()` and `failed()` leave the interfaces.** `JobInterface` no longer declares `handle()`, and `FailableJobInterface` no longer declares `failed()`. A job with a plain `handle(): void` or `failed(Throwable $exception): void` keeps working. Code that calls `$job->handle()` through the interface uses `JobRunnerInterface::run()`, or `$container->call($job->handle(...))`.
+2. **Remove `#[\Override]` from `handle()` and `failed()`.** No parent declares them now, so the attribute is a PHP fatal error.
+3. **An optional class-typed parameter**, such as `handle(?LoggerInterface $logger = null)`, got its default before. Now the container resolves it, and it is `null` only when the type is nullable and the container does not have it.
+4. **A push checks the job.** Pushing a job with no public `handle()` throws a `QueueException`. So does pushing a `FailableJobInterface` job whose `failed()` is missing, is not public, or does not take the `Throwable` as its first parameter.
+5. **`ContainerAwareJobInterface` is removed.** Delete `setContainer()`, `setJobEnvelope()`, `releaseContainer()` and the container property from the job, and type-hint the services on `handle()` and `failed()`. Type-hint `JobEnvelope` or `ContainerInterface` if the job used them.
+6. **Jobs already queued keep running.** A job class of the app that drops its private `$container` property gets one PHP deprecation notice ("Creation of dynamic property") per old payload when it loads. Let the queue drain before the deploy, or add `#[AllowDynamicProperties]` to the class until it has drained.
+7. **Custom `ContainerInterface` implementations** add the second parameter of `call()`: `call(Closure $callable, array $arguments = []): mixed`.
+8. **Custom `JobRunnerInterface` implementations** drop `withContainer()` and add `callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void`.
+9. **Code that constructs `JobRunner` by hand** passes `(ContainerInterface $container, EventDispatcherInterface $eventDispatcher)`. The `JobEnvelope` argument is gone. Containers that autowire it need no change.
+10. **Subclasses of `DispatchWebhookJob`, `SendNotificationJob` and `AsyncObserverJob`** that override `handle()` or call the parent follow the new signatures, which take their services as parameters.
+11. **`AsyncObserverJob` always verifies the signature of its event data.** Before, a job that was run by hand without an envelope read unsigned data.
+
 #### Upgrade note: `handleUndecodablePayload()`
 
 **Custom `FailedJobHandlerInterface` implementations** (and test doubles) add `handleUndecodablePayload(string $jobId, string $queue, string $payload, Throwable $reason): void`. Store a failed job that keeps the raw payload as a string, log without the payload, and throw `FailedJobNotStoredException` when the store can't take it. See [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded).
@@ -82,6 +98,10 @@ This release changes the queue contracts once for the per-job features built on 
 
 1. **Apps using `marko/queue`** now need a [`marko/log`](/docs/packages/log/) handler package, because the worker resolves `LoggerInterface`. Install [`marko/log-file`](/docs/packages/log-file/) (the default `file` handler) or [`marko/log-stream`](/docs/packages/log-stream/) with `LOG_HANDLERS=stream` to keep worker lines on STDERR as before. Without a handler, resolving the worker throws `NoDriverException`. See [Worker Logs](#worker-logs).
 2. **Code that constructs `Worker` by hand** passes a `LoggerInterface` after the clock: `new Worker($queue, $failedJobHandler, $config, $jobRunner, $retryPolicy, $clock, $logger)`. **Code that constructs `FailedJobHandler` by hand** passes it last: `new FailedJobHandler($failedJobs, $envelope, $jobRunner, $eventDispatcher, $clock, $logger)`. Containers that autowire them need no change.
+
+#### Upgrading: state reset between jobs
+
+**Code that constructs `Worker` by hand** passes a `Marko\Core\RequestStateResetter` after the logger: `new Worker($queue, $failedJobHandler, $config, $jobRunner, $retryPolicy, $clock, $logger, new RequestStateResetter($container))`. Containers that autowire the worker need no change. See [State Reset Between Jobs](#state-reset-between-jobs).
 
 #### Upgrading: `queue:restart`
 
@@ -245,7 +265,7 @@ class WaitForRender extends Job implements RetryUntilInterface
 
 **Exception limit.** `maxExceptions` caps the attempts that end in an exception, separately from releases. `JobRunner` counts them in `exceptions`, and the count survives retries because the driver stores the job the worker hands back. A timed-out attempt counts as an exception too. With `maxExceptions = 1`, the first exception fails the job.
 
-**Precedence.** `RetryPolicy` (see [RetryPolicy](#retrypolicy)) decides whether a job that threw or released itself runs again. The worker and the database driver's pop-time check both ask it, so the order is the same everywhere:
+**Precedence.** `RetryPolicy` (see [RetryPolicy](#retrypolicy)) decides whether a job that threw or released itself runs again. The worker and the pop-time checks of the database and Redis drivers all ask it, so the order is the same everywhere:
 
 1. The retry deadline has passed (`now >= retryDeadline`): fail with `JobRetryDeadlinePassedException`.
 2. `exceptions >= maxExceptions`: fail with `JobExceptionsExhaustedException`.
@@ -258,7 +278,7 @@ A job that threw is failed with its own exception, and the reason it wasn't retr
 
 #### Implementing `JobInterface` Directly
 
-Extending `Job` is the recommended way to write a job. A class that implements `JobInterface` itself must declare every property and method of the interface (see [JobInterface](#jobinterface)), including the per-job state above:
+Extending `Job` is the recommended way to write a job. A class that implements `JobInterface` itself must declare every property and method of the interface (see [JobInterface](#jobinterface)), including the per-job state above, and a public `handle()`:
 
 ```php
 use DateTimeImmutable;
@@ -342,46 +362,48 @@ class CustomJob implements JobInterface
 
 ### Jobs That Need Container Services
 
-If your job needs to resolve services (like a mailer or repository) from the container at handle-time rather than serializing them, implement `ContainerAwareJobInterface`. The worker injects the container before calling `handle()`, and calls `releaseContainer()` afterwards:
+If your job needs a service (like a mailer or repository), type-hint it on `handle()` instead of serializing it. The container resolves each parameter for that call only, so the job keeps nothing but its own data:
 
 ```php
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Message;
 use Marko\Queue\Job;
-use Marko\Queue\ContainerAwareJobInterface;
-use Marko\Queue\JobEnvelope;
-use Marko\Core\Container\ContainerInterface;
 
-class SendOrderEmail extends Job implements ContainerAwareJobInterface
+class SendOrderEmail extends Job
 {
-    private ?ContainerInterface $container = null;
-
     public function __construct(
         private readonly int $orderId,
         private readonly string $email,
     ) {}
 
-    public function setContainer(ContainerInterface $container): void
+    public function handle(MailerInterface $mailer): void
     {
-        $this->container = $container;
-    }
-
-    public function setJobEnvelope(JobEnvelope $jobEnvelope): void {}
-
-    public function releaseContainer(): void
-    {
-        $this->container = null;
-    }
-
-    public function handle(): void
-    {
-        $mailer = $this->container->get(MailerInterface::class);
-        $mailer->send($this->email, "Order #{$this->orderId} confirmed");
+        $mailer->send(
+            Message::create()
+                ->to($this->email)
+                ->from('orders@example.com')
+                ->subject("Order #$this->orderId confirmed")
+                ->text('Thank you for your order.'),
+        );
     }
 }
 ```
 
-Store only scalar values (IDs, strings) in the job's constructor — resolve heavy services from the container in `handle()`. This avoids serializing objects that may not survive across queue backends.
+Store only scalar values (IDs, strings) in the job's constructor and take the services as parameters of `handle()`. This avoids serializing objects that may not survive across queue backends. The services are never stored on the job, so a job that fails for the last time is serialized into the failed-job store without them.
 
-`releaseContainer()` must drop everything `setContainer()` and `setJobEnvelope()` stored, so the job holds only serializable data again. `JobRunner` (see [Running One Attempt](#running-one-attempt)) calls it in a `finally` block around `handle()`, so it runs when the job succeeds and when it throws. That matters on the job's last attempt: the worker serializes the failed job into the failed-job store, and the container holds closures that cannot be serialized. Make `releaseContainer()` safe to call more than once, and before anything was injected.
+The container resolves each class-typed parameter for every run. A nullable parameter is `null` when the container does not have that type. A parameter with a builtin type (such as `int` or `string`) is filled from its default, and one with no default throws a `BindingException` that names the job and the parameter. A job that needs to look up a class by name type-hints `ContainerInterface` and calls `$container->get()`.
+
+A job that needs the `JobEnvelope`, such as `AsyncObserverJob`, type-hints that too.
+
+#### What a Push Checks
+
+`push()` and `later()` check the job on every driver, and on [`FakeQueue`](/docs/packages/testing/), before anything is stored. Nothing is queued and a `QueueException` is thrown when:
+
+- the job has no public `handle()` method
+- the job implements `FailableJobInterface` and its `failed()` is missing or not public
+- `failed()` does not take the `Throwable` as its first parameter, or types it so that not every `Throwable` fits
+
+The check does not resolve the services. A service that can't be built fails when the job runs, and the container's error names it.
 
 ### When a Failed Job Cannot Be Serialized
 
@@ -403,23 +425,23 @@ A payload whose signature doesn't verify (a changed `encryption.key`, a tampered
 
 `queue:failed` lists such a row with the job `Unknown`. `queue:retry` skips it with a message (exit code 1) and leaves the row in place. If the failed-job store can't take it, `handleUndecodablePayload()` throws `FailedJobNotStoredException` and the driver leaves the payload reserved. See [`marko/queue-database`](/docs/packages/queue-database/#bad-payloads-and-key-rotation) and [`marko/queue-redis`](/docs/packages/queue-redis/#bad-payloads-and-key-rotation).
 
+A failed-job row whose own signature does not verify, for example one stored before `encryption.key` changed, is listed by `queue:failed` as `Unverified`.
+
 ### Running One Attempt
 
 `JobRunnerInterface` (bound to `JobRunner`) runs one attempt of a job. The worker and the [sync driver](/docs/packages/queue-sync/) both run jobs through it, so the attempt lifecycle is written once:
 
-1. A `ContainerAwareJobInterface` job gets the container and the `JobEnvelope`.
-2. Any release request left over from an earlier attempt is cleared, and `attempts` is incremented.
-3. `JobProcessingEvent` is dispatched.
-4. `handle()` runs. If it throws, `incrementExceptions()` is called and the exception is rethrown. If it returns, `JobProcessedEvent` is dispatched.
+1. Any release request left over from an earlier attempt is cleared, and `attempts` is incremented.
+2. `JobProcessingEvent` is dispatched.
+3. `handle()` runs through the container's `call()`, which resolves the services it type-hints for this call only. If it throws, `incrementExceptions()` is called and the exception is rethrown. If it returns, `JobProcessedEvent` is dispatched.
 
 `run()` takes the queue name along with the job and passes it to both events. The worker passes the queue it popped the job from. The sync driver passes the queue given to `push()`, or the configured default when none is given.
-5. A container-aware job's `releaseContainer()` runs, whether `handle()` returned or threw.
 
-`withContainer(JobInterface $job, callable $callback): mixed` does steps 1 and 5 around any callback and returns its result. Use it to call something else on a container-aware job with the container in place.
+`callFailed(FailableJobInterface&JobInterface $job, Throwable $exception): void` calls `failed()` the same way. The exception goes in as the first parameter, whatever it is called, and the container resolves the others. A job with no usable `failed()` throws a `QueueException`.
 
 ### When a Job Fails for Good
 
-A job fails for good when its last attempt throws or times out, when it reaches its retry deadline or `maxExceptions` (see [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release)), when its backoff is invalid so it can't be retried, when the [database driver](/docs/packages/queue-database/#retries-and-attempt-counting) finds its attempts used up by workers that crashed, and when it throws under the [sync driver](/docs/packages/queue-sync/). Every one of those paths goes through `FailedJobHandlerInterface` (bound to `FailedJobHandler`), which in order:
+A job fails for good when its last attempt throws or times out, when it reaches its retry deadline or `maxExceptions` (see [Retry Deadlines, Exception Limits and Self-Release](#retry-deadlines-exception-limits-and-self-release)), when its backoff is invalid so it can't be retried, when the [database](/docs/packages/queue-database/#retries-and-attempt-counting) or [Redis](/docs/packages/queue-redis/#retries-and-attempt-counting) driver finds its attempts used up by workers that crashed, and when it throws under the [sync driver](/docs/packages/queue-sync/). Every one of those paths goes through `FailedJobHandlerInterface` (bound to `FailedJobHandler`), which in order:
 
 1. stores the job in the failed-job store, with its exception and a [trace that follows `php.ini`](#failed-job-traces)
 2. calls `failed()` if the job implements `FailableJobInterface`
@@ -448,6 +470,7 @@ How each caller reacts:
 Implement `FailableJobInterface` to put domain state back when a job gives up, so records don't stay stuck in an in-progress state:
 
 ```php
+use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
 use Throwable;
@@ -463,18 +486,22 @@ class RegenerateTranscript extends Job implements FailableJobInterface
         // ... regenerate the transcript
     }
 
-    public function failed(Throwable $exception): void
-    {
+    public function failed(
+        Throwable $exception,
+        LoggerInterface $logger,
+    ): void {
+        $logger->error("Transcript of video $this->videoId failed: {$exception->getMessage()}");
+
         // Put the video back to "needs review" so it doesn't stay "regenerating" forever
     }
 }
 ```
 
 - `failed()` runs once, on the final failure only. It doesn't run on an attempt that is released for a retry, and `queue:retry` doesn't call it.
-- A `ContainerAwareJobInterface` job has its container while `failed()` runs, through `JobRunner::withContainer()`, so it can resolve the same services as `handle()`.
+- The first parameter of `failed()` is the exception, whatever its name. The container resolves every other parameter, as it does for `handle()`, through `JobRunnerInterface::callFailed()`. Its first parameter must accept any `Throwable`.
 - If `failed()` throws, the error is [logged](#worker-logs) at `error` level with the job class and id, `JobFailedEvent` is still dispatched, and the worker keeps running.
 - On a [timeout](#worker-limits-and-shutdown), `failed()` runs inside the alarm signal handler, just before the worker process exits. Keep it short.
-- Under the database driver, `failed()` gets a `JobAttemptsExhaustedException`, because no exception was thrown: the workers died.
+- When the database or Redis driver fails a job whose workers crashed, `failed()` gets a `JobAttemptsExhaustedException`, because no exception was thrown: the workers died.
 
 #### Job Lifecycle Events
 
@@ -588,7 +615,7 @@ Pushing takes the atomic lock `unique-job:{class}:{uniqueId}` through [`LockFact
 | `Processed` | when the job completes (`JobProcessedEvent`) or fails for the last time (`JobFailedEvent`) | only after it finishes |
 
 - A retry is not a final failure, so the lock stays held while the job waits for its next attempt. A `Processed` job that calls `release()` from `handle()` keeps its lock too.
-- Every final failure goes through `FailedJobHandler`, so the lock is released for a job that runs out of attempts in the worker, times out (before the worker exits), is failed at pop time by the database driver after crashed reservations, or fails in the sync driver.
+- Every final failure goes through `FailedJobHandler`, so the lock is released for a job that runs out of attempts in the worker, times out (before the worker exits), is failed at pop time by the database or Redis driver after crashed reservations, or fails in the sync driver.
 - `uniqueFor()` returns the lock's lifetime as a `Duration` and it must be greater than zero, or the push throws a `QueueException`: a lock that never expires would block the job forever after a crash. Once it expires, the job can be pushed again even if the first copy never ran. The same happens when the driver throws while storing the job: the lock was already taken, so it stays held until it expires.
 - Uniqueness lives in `marko/queue`, as the `UniqueJobPushPlugin` (a `#[Before]` plugin on `QueueInterface::push()` and `later()`, with `sortOrder` 100 so it takes the lock after `RetryDeadlinePlugin` and the other push plugins have run) and three lifecycle observers, so every driver gets it with no driver code. Code that builds a driver by hand, outside the container, skips the plugin.
 - The lock reaches as far as the lock store does: install [`marko/cache-redis`](/docs/packages/cache-redis/) when workers or web servers run on more than one host. [`marko/cache-file`](/docs/packages/cache-file/) locks one host and [`marko/cache-array`](/docs/packages/cache-array/) one process.
@@ -868,7 +895,7 @@ When an async observer fires, `QueueAsyncObserverDispatcher` serializes the even
 |---------|-------------|
 | `marko queue:failed` | List failed jobs |
 | `marko queue:retry <id>` | Retry a failed job (resets its attempt and exception counts so it gets its full `maxAttempts` and `maxExceptions`, and clears its retry deadline so a fresh one is captured on push). When the push is skipped, for example because a copy of a [unique job](#unique-jobs) is already queued, the failed-job row is kept, the skip reason is printed and the command returns exit code 1 |
-| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), and rows whose push was skipped, are kept and reported, and the command returns exit code 1 if any were skipped |
+| `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), rows whose push was skipped, and jobs whose `handle()` or `failed()` is not usable, are kept and reported, and the command goes on with the rest. The command returns exit code 1 if any were skipped |
 | `marko queue:clear` | Clear all jobs from a queue |
 | `marko queue:status` | Show queue size |
 
@@ -891,7 +918,7 @@ it('records when a job failed', function (): void {
     $clock = new FakeClock('2026-03-01 09:15:00 UTC');
     $events = new FakeEventDispatcher();
     $logger = new FakeLogger();
-    $runner = new JobRunner($container, $envelope, $events);
+    $runner = new JobRunner($container, $events);
     $worker = new Worker(
         $queue,
         new FailedJobHandler($failedJobs, $envelope, $runner, $events, $clock, $logger),
@@ -918,8 +945,7 @@ Queue behavior is controlled by `config/queue.php`:
 
 ```php title="config/queue.php"
 return [
-    'driver'       => 'database',   // 'sync', 'database', 'redis' or 'rabbitmq'
-    'connection'   => 'default',
+    'driver'       => 'database',   // name shown by queue:status; the installed driver package is what runs
     'queue'        => 'default',
     'retry_after'  => 90,           // seconds before a reserved-but-unfinished job is reclaimed
     'queues'       => [],           // per-queue settings, e.g. ['engine' => ['retry_after' => 3900]]
@@ -933,8 +959,7 @@ return [
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `driver` | `sync` | Queue backend: `sync`, `database`, `redis` or `rabbitmq` |
-| `connection` | `default` | Named connection passed to the driver |
+| `driver` | `sync` | Driver name that `queue:status` prints. It doesn't select the backend: the installed driver package binds `QueueInterface`, so set this to match it |
 | `queue` | `default` | Default queue name, used by `push()`, `later()` and `pop()` when no queue is given |
 | `retry_after` | `90` | Seconds after which a reserved job that has not been deleted or released is considered crashed and becomes eligible for re-reservation. The reclaimed reservation still counts as an attempt |
 | `queues` | `[]` | Per-queue settings, keyed by queue name. A queue's `retry_after` replaces the global `retry_after` for that queue only; it must be a positive integer. See [Per-Queue Retry After](#per-queue-retry-after) |
@@ -958,7 +983,6 @@ class MyService
     public function setup(): void
     {
         $driver = $this->queueConfig->driver();
-        $connection = $this->queueConfig->connection();
         $defaultQueue = $this->queueConfig->queue();
         $retryAfter = $this->queueConfig->retryAfter(); // Duration
         $timeout = $this->queueConfig->timeout(); // Duration
@@ -1091,7 +1115,6 @@ public ?int $maxExceptions { get; } // null = no exception limit
 public int $exceptions { get; }
 public ?DateTimeImmutable $retryDeadline { get; }
 public ?int $releaseDelay { get; } // set by release(), null when no release was requested
-public function handle(): void;
 public function setId(string $id): void;
 public function incrementAttempts(): void;
 public function resetAttempts(): void;
@@ -1104,6 +1127,8 @@ public function clearRelease(): void;
 public function serialize(): string;
 public static function unserialize(string $data): static;
 ```
+
+`JobInterface` does not declare `handle()`. A job has a public `handle()` with the services it needs as parameters, and a push [checks it](#what-a-push-checks).
 
 ### RetryUntilInterface
 
@@ -1153,13 +1178,13 @@ public function run(
     JobInterface $job,
     string $queue,
 ): void; // rethrows whatever handle() throws
-public function withContainer(
-    JobInterface $job,
-    callable $callback,
-): mixed;
+public function callFailed(
+    FailableJobInterface&JobInterface $job,
+    Throwable $exception,
+): void; // rethrows whatever failed() throws
 ```
 
-Bound to `JobRunner`, which is constructed with the container, the `JobEnvelope` and the `EventDispatcherInterface`. See [Running One Attempt](#running-one-attempt).
+Bound to `JobRunner`, which is constructed with the `ContainerInterface` and the `EventDispatcherInterface`: `new JobRunner($container, $eventDispatcher)`. See [Running One Attempt](#running-one-attempt).
 
 ### FailedJobHandlerInterface
 
@@ -1189,8 +1214,10 @@ public function handleUndecodablePayload(
 ```php
 use Marko\Queue\FailableJobInterface;
 
-public function failed(Throwable $exception): void;
+// a marker with no methods: the job has a public failed(Throwable $exception, ...services): void
 ```
+
+`FailableJobInterface` declares no method. The job's `failed()` takes the `Throwable` first, then the services it needs. See [When a Job Fails for Good](#when-a-job-fails-for-good).
 
 ### WorkerInterface
 
@@ -1281,7 +1308,6 @@ use Marko\Queue\QueueConfig;
 use Time\Duration;
 
 public function driver(): string;
-public function connection(): string;
 public function queue(): string;
 public function retryAfter(?string $queue = null): Duration; // the queue's queues.<name>.retry_after, else retry_after
 public function retryAfterKey(?string $queue = null): string; // the config key that value comes from
@@ -1292,22 +1318,6 @@ public function backoff(): array|int|null; // int, list<int>, or null; throws Qu
 public function restartSignalDriver(): string; // 'file' or 'cache', as configured
 public function restartSignal(): string;   // path of the restart signal file, as configured
 ```
-
-### ContainerAwareJobInterface
-
-```php
-use Marko\Queue\ContainerAwareJobInterface;
-use Marko\Queue\JobEnvelope;
-use Marko\Core\Container\ContainerInterface;
-
-public function setContainer(ContainerInterface $container): void;
-public function setJobEnvelope(JobEnvelope $jobEnvelope): void;
-public function releaseContainer(): void;
-```
-
-Implement this interface on any job class that needs to resolve services from the container when `handle()` runs. `JobRunner`, which the `Worker` and the [sync driver](/docs/packages/queue-sync/) both run jobs through, detects the interface, calls both setters before invoking `handle()`, and calls `releaseContainer()` once `handle()` returns or throws. Keep job constructor arguments to scalars and IDs only --- resolve services inside `handle()`.
-
-`releaseContainer()` is part of the contract: a job written before it existed must add it. It must drop the container, the envelope and anything else the setters stored. See [Jobs That Need Container Services](#jobs-that-need-container-services).
 
 ### QueueAsyncObserverDispatcher
 
@@ -1330,7 +1340,7 @@ Implements `Marko\Core\Event\AsyncObserverDispatcherInterface` and is bound to i
 | `QueueException` | Base exception for all queue errors --- includes `getContext()` and `getSuggestion()` methods |
 | `JobFailedException` | Thrown when a job fails during execution |
 | `FailedJobNotStoredException` | Thrown by `FailedJobHandler` when the failed-job repository can't store a job that failed for good, with the storage error as `getPrevious()`. See [When a Failed Job Cannot Be Stored](#when-a-failed-job-cannot-be-stored) |
-| `JobAttemptsExhaustedException` | The reason a job without a retry deadline was not retried once it used its `maxAttempts`. Passed to `failed()` and `JobFailedEvent` for a job that released itself on its last attempt, and when the database driver fails a job whose attempts were all reserved by workers that crashed or timed out |
+| `JobAttemptsExhaustedException` | The reason a job without a retry deadline was not retried once it used its `maxAttempts`. Passed to `failed()` and `JobFailedEvent` for a job that released itself on its last attempt, and when the database or Redis driver fails a job whose attempts were all reserved by workers that crashed or timed out |
 | `JobRetryDeadlinePassedException` | The reason a job was not retried once its retry deadline passed |
 | `JobExceptionsExhaustedException` | The reason a job was not retried once its exceptions reached `maxExceptions` |
 | `JobTimedOutException` | Recorded as the failure of a job that ran longer than its timeout (its own `$timeout`, or the worker's). See [Worker Limits and Shutdown](#worker-limits-and-shutdown) |

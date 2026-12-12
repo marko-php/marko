@@ -15,19 +15,23 @@ Requires [`marko/admin`](/docs/packages/admin/) and `marko/admin-auth`.
 
 ## Configuration
 
-The package has no configuration of its own. The routes are always under `/admin/api/v1`, and they authenticate on the [admin guard](/docs/packages/admin-auth/#the-admin-guard) named by `admin-auth.guard`. Earlier versions shipped a `config/admin-api.php` with `version`, `rate_limit` and `guard` keys that nothing read, so setting them changed nothing; they have been removed. The endpoints are not rate limited; to throttle them, put [`marko/ratelimiter`](/docs/packages/ratelimiter/)'s `RateLimitMiddleware` in front of them.
+The package has no configuration of its own. The routes are under `/api/v1` inside the `admin.route_prefix` from [marko/admin](/docs/packages/admin/#admin-configuration) (`/admin/api/v1` by default), and they authenticate on the [admin guard](/docs/packages/admin-auth/#the-admin-guard) named by `admin-auth.guard`. Earlier versions shipped a `config/admin-api.php` with `version`, `rate_limit` and `guard` keys that nothing read, so setting them changed nothing; they have been removed. The endpoints are not rate limited; to throttle them, put [`marko/ratelimiter`](/docs/packages/ratelimiter/)'s `RateLimitMiddleware` in front of them.
 
 ## Usage
 
 ### Available Endpoints
 
-All endpoints require admin authentication through `AdminAuthMiddleware`, on the [admin guard](/docs/packages/admin-auth/#the-admin-guard) (`admin-auth.guard`), not the application's default guard. When the admin guard is stateless (the token guard from [`marko/authentication-token`](/docs/packages/authentication-token/), the usual setup for a headless admin), an unauthenticated request always gets a `401` with the guard's `WWW-Authenticate` challenge, whatever its `Accept` header. On a stateful (session) guard, an unauthenticated request whose `Accept` header asks for JSON gets a `401` and any other unauthenticated request is redirected to the admin login, so send `Accept: application/json` from API clients that authenticate with the session. A user that is not an admin user, or lacks the required permission, gets a `403`. See [Protecting Admin Routes](/docs/packages/admin-auth/#protecting-admin-routes).
+All endpoints require admin authentication through `AdminAuthMiddleware`, on the [admin guard](/docs/packages/admin-auth/#the-admin-guard) (`admin-auth.guard`), not the application's default guard. When the admin guard is stateless (the token guard from [`marko/authentication-token`](/docs/packages/authentication-token/), the usual setup for a headless admin), an unauthenticated request always gets a `401` with the guard's `WWW-Authenticate` challenge, whatever its `Accept` header. On a stateful (session) guard, an unauthenticated request that [wants JSON](/docs/packages/routing/#json-or-html) gets a `401` and any other unauthenticated request is redirected to the admin login, so send `Accept: application/json` from API clients that authenticate with the session. A user that is not an admin user, or lacks the required permission, gets a `403`. See [Protecting Admin Routes](/docs/packages/admin-auth/#protecting-admin-routes).
+
+`{prefix}` is the configured `admin.route_prefix`, `/admin` by default:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/admin/api/v1/sections` | List all sections (filtered by permissions) |
-| GET | `/admin/api/v1/sections/{id}` | Section detail with menu items |
-| GET | `/admin/api/v1/me` | Current authenticated user profile |
+| GET | `{prefix}/api/v1/sections` | List all sections (filtered by permissions) |
+| GET | `{prefix}/api/v1/sections/{id}` | Section detail with menu items |
+| GET | `{prefix}/api/v1/me` | Current authenticated user profile |
+
+The examples below use the default prefix.
 
 ### Error Responses
 
@@ -64,11 +68,11 @@ Response:
             "sort_order": 20
         }
     ],
-    "meta": {}
+    "meta": []
 }
 ```
 
-Sections are filtered based on the authenticated user's permissions --- only sections with at least one accessible menu item are returned. Permission checks honor wildcard permissions (e.g. a user holding `catalog.*` can access any menu item whose permission starts with `catalog.`). A user that is not an admin user sees no sections, even if the controller is reached without `AdminAuthMiddleware`.
+Sections are filtered based on the authenticated user's permissions --- a section is returned when at least one of its menu items is accessible, or when it has no menu items at all. Permission checks honor wildcard permissions (e.g. a user holding `catalog.*` can access any menu item whose permission starts with `catalog.`). A user that is not an admin user sees no sections, even if the controller is reached without `AdminAuthMiddleware`.
 
 ### Section Detail
 
@@ -96,7 +100,7 @@ Response:
             }
         ]
     },
-    "meta": {}
+    "meta": []
 }
 ```
 
@@ -121,7 +125,7 @@ Response:
         ],
         "permissions": ["catalog.products.view", "catalog.products.edit"]
     },
-    "meta": {}
+    "meta": []
 }
 ```
 
@@ -134,13 +138,15 @@ use Marko\AdminApi\ApiResponse;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Response;
 
+#[RoutePrefix('/api/v1', config: 'admin.route_prefix')]
 #[Middleware(AdminAuthMiddleware::class)]
 class OrderApiController
 {
-    #[Get('/admin/api/v1/orders')]
+    #[Get('/orders')]
     public function index(): Response
     {
         return ApiResponse::paginated(
@@ -151,7 +157,7 @@ class OrderApiController
         );
     }
 
-    #[Get('/admin/api/v1/orders/{id}')]
+    #[Get('/orders/{id}')]
     public function show(
         int $id,
     ): Response {

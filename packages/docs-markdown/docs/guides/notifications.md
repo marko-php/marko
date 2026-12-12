@@ -13,10 +13,17 @@ Install the core notification package:
 composer require marko/notification
 ```
 
-To persist notifications in the database, also install the database storage package:
+The `mail` channel needs the [mail package](/docs/guides/mail/) with a driver:
+
+```bash
+composer require marko/mail marko/mail-smtp
+```
+
+To persist notifications in the database, also install the database storage package. It needs a [database driver and connection](/docs/guides/database/#setup). Run `marko db:migrate` afterwards to create the `notifications` table:
 
 ```bash
 composer require marko/notification-database
+marko db:migrate
 ```
 
 For background delivery, install a queue driver such as [marko/queue-database](/docs/packages/queue-database/) or [marko/queue-sync](/docs/packages/queue-sync/).
@@ -147,7 +154,13 @@ $this->notificationSender->queue(
 );
 ```
 
+A queued notification becomes one job per channel and recipient (one job for a channel that sends in batches), so a failed channel retries alone and the others are not sent again. Restart your queue workers when you deploy.
+
 If no queue implementation is available, `queue()` throws a `NotificationException` with a suggestion to install a queue driver.
+
+### Sending Once
+
+When the code that sends a notification can run twice, for example a retried job, implement `OnceNotificationInterface` and return a key that starts with a name, such as `order-shipped:42`, from `onceKey()`. Marko then delivers the notification once per recipient and channel. It needs a claim store: `marko/notification-database` ships one, and `marko db:migrate` creates its table. See [Sending a Notification Once](/docs/packages/notification/#sending-a-notification-once) for the example and the limits.
 
 ## Database Notifications
 
@@ -155,10 +168,11 @@ When the `database` channel is used, notifications are persisted to a `notificat
 
 ### Querying Notifications
 
-Inject `NotificationRepositoryInterface` to fetch notifications for a user:
+Inject `NotificationRepositoryInterface` to fetch notifications for a user. `paginate()` returns one page of an inbox with its total, and `latest()` returns the newest few for a dropdown. See [marko/notification-database](/docs/packages/notification-database/) for read state and type filters.
 
 ```php
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
+use Marko\Routing\Http\Request;
 
 class NotificationController
 {
@@ -167,9 +181,18 @@ class NotificationController
     ) {}
 
     public function index(
+        Request $request,
         User $user,
     ): array {
-        return $this->notificationRepository->forNotifiable($user);
+        $page = max(1, (int) $request->query('page', 1));
+
+        return $this->notificationRepository->paginate($user, $page)->toArray();
+    }
+
+    public function dropdown(
+        User $user,
+    ): array {
+        return $this->notificationRepository->latest($user, 5);
     }
 
     public function unreadCount(
@@ -186,8 +209,9 @@ Each `DatabaseNotification` stores its payload as JSON. Decode it to access the 
 
 ```php
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
+use Marko\Notification\Database\Repository\ReadState;
 
-$unread = $this->notificationRepository->unread($user);
+$unread = $this->notificationRepository->latest($user, 10, ReadState::Unread);
 
 foreach ($unread as $notification) {
     $data = json_decode($notification->data, true);
@@ -254,13 +278,35 @@ class SmsChannel implements ChannelInterface
 }
 ```
 
-Register the channel during module boot:
+Register the channel in your module's `boot` callback in `module.php`. Marko injects typed parameters, so ask for `NotificationManager`:
 
 ```php
+use App\Sms\SmsChannel;
+use App\Sms\SmsClient;
 use Marko\Notification\NotificationManager;
 
-$notificationManager->register('sms', new SmsChannel($smsClient));
+return [
+    'boot' => function (NotificationManager $notificationManager, SmsClient $smsClient): void {
+        $notificationManager->register('sms', new SmsChannel($smsClient));
+    },
+];
 ```
+
+`register()` also accepts a closure. The manager calls it again every time the channel is resolved, once per channel per send, and never caches the result. Use a closure when building the channel opens a connection, so booting stays free of connections:
+
+```php
+use App\Sms\SmsChannel;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Notification\NotificationManager;
+
+return [
+    'boot' => function (NotificationManager $notificationManager, ContainerInterface $container): void {
+        $notificationManager->register('sms', fn (): SmsChannel => $container->get(SmsChannel::class));
+    },
+];
+```
+
+Resolve the client inside the closure, as above. A client injected into `boot` is built while the app boots.
 
 Then reference `'sms'` in any notification's `channels()` method.
 
@@ -311,9 +357,10 @@ test('it sends order shipped notification via mail', function (): void {
 });
 ```
 
-To test queued notifications, mock `QueueInterface` and verify the job is pushed:
+To test queued notifications, mock `QueueInterface` and verify the jobs are pushed:
 
 ```php
+use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
@@ -323,16 +370,20 @@ test('it queues notification for background delivery', function (): void {
     $notifiable = $this->createMock(NotifiableInterface::class);
 
     $queue = $this->createMock(QueueInterface::class);
-    $queue->expects($this->once())
+    $queue->expects($this->exactly(2))
         ->method('push')
         ->with($this->isInstanceOf(SendNotificationJob::class));
 
     $manager = new NotificationManager();
+    $manager->register('mail', $this->createMock(ChannelInterface::class));
+    $manager->register('database', $this->createMock(ChannelInterface::class));
     $sender = new NotificationSender($manager, $queue);
 
     $sender->queue($notifiable, new OrderShippedNotification('TRACK-456'));
 });
 ```
+
+`OrderShippedNotification` uses two channels, so the sender pushes two jobs. Queueing throws a `NotificationException` for a channel that is not registered, which is why the test registers both.
 
 ## Related Links
 

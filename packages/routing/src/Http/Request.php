@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Http;
 
+use Marko\Core\Http\JsonNegotiation;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UploadedFileException;
@@ -15,6 +16,11 @@ readonly class Request
      * The raw body, read on first access ({@see body()}, {@see json()}), never when the request is built.
      */
     private RequestBody $body;
+
+    /**
+     * What a trusted proxy says about the visitor, set once by the router ({@see withForwardedOrigin()}).
+     */
+    private ?ForwardedOrigin $forwardedOrigin;
 
     /**
      * @param array<string, mixed> $server
@@ -35,6 +41,7 @@ readonly class Request
         private array $files = [],
     ) {
         $this->body = $body instanceof RequestBody ? $body : RequestBody::fromString($body);
+        $this->forwardedOrigin = null;
     }
 
     public static function fromGlobals(): self
@@ -124,11 +131,14 @@ readonly class Request
     /**
      * Read a single uploaded file by field name; nested fields use dot-notation (`user.avatar`).
      *
-     * @throws UploadedFileException when the field holds several files (use files() instead)
+     * @throws UploadedFileException|RequestBodyTooLargeException when the field holds several files (use files() instead),
+     *     or the declared body is over the limit (post_max_size)
      */
     public function file(
         string $key,
     ): ?UploadedFile {
+        $this->body->ensureWithinLimit();
+
         $file = self::dataGet($this->files, $key);
 
         if (is_array($file)) {
@@ -143,10 +153,13 @@ readonly class Request
      * With a key, the files for that field as a list — a single file is wrapped in one.
      *
      * @return array<mixed>
+     * @throws RequestBodyTooLargeException
      */
     public function files(
         ?string $key = null,
     ): array {
+        $this->body->ensureWithinLimit();
+
         if ($key === null) {
             return $this->files;
         }
@@ -163,6 +176,8 @@ readonly class Request
     /**
      * Whether at least one file was uploaded for the field. Check isValid() on the file
      * before using it: an upload that failed (e.g. too large) is still present.
+     *
+     * @throws RequestBodyTooLargeException
      */
     public function hasFile(
         string $key,
@@ -175,20 +190,17 @@ readonly class Request
      */
     public function isJson(): bool
     {
-        return $this->isJsonMediaType($this->mediaType($this->header('Content-Type', '')));
+        return JsonNegotiation::isJson($this->header('Content-Type'));
     }
 
     /**
-     * Whether the client asked for a JSON response via its Accept header.
+     * Whether the response should be JSON: the higher `q` of HTML and JSON in the Accept header
+     * wins and JSON wins a tie. With no preference (Accept is missing, empty or accepts any type), a
+     * JSON request body ({@see isJson()}) means JSON. See {@see JsonNegotiation::wantsJson()}.
      */
     public function wantsJson(): bool
     {
-        $accept = $this->header('Accept', '');
-
-        return array_any(
-            explode(',', $accept),
-            fn (string $mediaRange): bool => $this->isJsonMediaType($this->mediaType($mediaRange)),
-        );
+        return JsonNegotiation::wantsJson($this->header('Accept'), $this->header('Content-Type'));
     }
 
     /**
@@ -239,6 +251,9 @@ readonly class Request
             ?? self::dataGet($this->query, $key, $default);
     }
 
+    /**
+     * A raw server variable, exactly as the web server gave it, whatever a proxy says.
+     */
     public function server(
         string $key,
     ): ?string {
@@ -247,9 +262,62 @@ readonly class Request
         return $value !== null ? (string) $value : null;
     }
 
+    /**
+     * The visitor's address: the one a trusted proxy reports, else the peer that connected.
+     * The peer itself is always `server('REMOTE_ADDR')`.
+     */
     public function ip(): ?string
     {
-        return $this->server('REMOTE_ADDR');
+        return $this->forwardedOrigin?->ip ?? $this->server('REMOTE_ADDR');
+    }
+
+    /**
+     * The scheme the visitor used: the one a trusted proxy reports, else the server's own
+     * (`HTTPS`, then `REQUEST_SCHEME`). A reported `http` wins over `HTTPS=on`, because it is
+     * what the visitor used.
+     */
+    public function scheme(): string
+    {
+        if ($this->forwardedOrigin?->scheme !== null) {
+            return $this->forwardedOrigin->scheme;
+        }
+
+        $https = $this->server('HTTPS');
+
+        if (
+            $https !== null
+            && $https !== ''
+            && strtolower($https) !== 'off'
+        ) {
+            return 'https';
+        }
+
+        return strtolower($this->server('REQUEST_SCHEME') ?? '') === 'https' ? 'https' : 'http';
+    }
+
+    public function isSecure(): bool
+    {
+        return $this->scheme() === 'https';
+    }
+
+    /**
+     * The host the visitor asked for, with its port, as sent: the one a trusted proxy reports,
+     * else `HTTP_HOST`, else `SERVER_NAME`. Only a missing `HTTP_HOST` falls back, not an empty one.
+     */
+    public function host(): ?string
+    {
+        return $this->forwardedOrigin?->host
+            ?? $this->server('HTTP_HOST')
+            ?? $this->server('SERVER_NAME');
+    }
+
+    #[NoDiscard]
+    public function withForwardedOrigin(
+        ForwardedOrigin $origin,
+    ): self {
+        return clone($this, [
+            'forwardedOrigin' => $origin,
+        ]);
     }
 
     #[NoDiscard]
@@ -273,6 +341,9 @@ readonly class Request
         return $this->action;
     }
 
+    /**
+     * A raw request header, exactly as sent, whatever a proxy says.
+     */
     public function header(
         string $name,
         ?string $default = null,
@@ -298,6 +369,8 @@ readonly class Request
     }
 
     /**
+     * Every raw request header, exactly as sent, whatever a proxy says.
+     *
      * @return array<string, string>
      */
     public function headers(): array
@@ -421,6 +494,8 @@ readonly class Request
      */
     private function formFields(): array
     {
+        $this->body->ensureWithinLimit();
+
         if (
             $this->post === []
             && in_array($this->method(), ['PUT', 'PATCH', 'DELETE'], true)
@@ -436,13 +511,6 @@ readonly class Request
         string $headerValue,
     ): string {
         return strtolower(trim(explode(';', $headerValue, 2)[0]));
-    }
-
-    private function isJsonMediaType(
-        string $mediaType,
-    ): bool {
-        return $mediaType === 'application/json'
-            || str_ends_with($mediaType, '+json');
     }
 
     /**

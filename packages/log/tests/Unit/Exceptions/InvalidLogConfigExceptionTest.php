@@ -22,3 +22,11 @@ it('reports the type of an invalid redact key', function () {
     expect($exception->getMessage())->toContain('got array')
         ->and($exception->getSuggestion())->toContain("['password', 'token']");
 });
+
+it('suggests injecting LoggerInterface when a logger has no handlers', function () {
+    $exception = InvalidLogConfigException::loggerWithoutHandlers();
+
+    expect($exception->getSuggestion())->toBe(
+        "Pass at least one LogHandlerInterface, or inject LoggerInterface, which gets its handlers from 'log.handlers'",
+    );
+});

@@ -56,6 +56,11 @@ function filesystemManagerUnderTest(): FilesystemManager
             return true;
         }
 
+        public function bind(
+            string $interface,
+            string|Closure $implementation,
+        ): void {}
+
         public function singleton(
             string $id,
         ): void {}
@@ -67,8 +72,9 @@ function filesystemManagerUnderTest(): FilesystemManager
 
         public function call(
             Closure $callable,
+            array $arguments = [],
         ): mixed {
-            return $callable();
+            return $callable(...$arguments);
         }
 
         public function resolvedInstances(

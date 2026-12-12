@@ -19,6 +19,23 @@ class TranslationException extends MarkoException
         );
     }
 
+    public static function conflictingKey(
+        string $key,
+        string $locale,
+        string $firstFile,
+        string $secondFile,
+    ): self {
+        $namespace = str_contains($key, '::') ? strstr($key, '::', true) : null;
+
+        return new self(
+            message: "Translation key '$key' is defined differently in two modules of the same source",
+            context: "Key: $key, Locale: $locale, Files: $firstFile and $secondFile",
+            suggestion: $namespace !== null
+                ? "Set '$key' in an app module with the short name '$namespace' to choose the text, or rename the key in one of the modules"
+                : "Set '$key' in an app module or the project's lang/ folder to choose the text, or rename the key in one of the modules",
+        );
+    }
+
     public static function namespaceNotRegistered(
         string $namespace,
         string $locale,

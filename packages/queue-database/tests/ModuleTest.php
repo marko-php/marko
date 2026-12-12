@@ -38,14 +38,16 @@ function queueDatabaseModuleContainer(
     $container->instance(ContainerInterface::class, $container);
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(ConnectionInterface::class, $connection);
-    $container->instance(QueryBuilderFactoryInterface::class, new PgSqlQueryBuilderFactory($connection));
+    $container->instance(
+        QueryBuilderFactoryInterface::class,
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+    );
     $container->instance(ClockInterface::class, new FakeClock());
     $container->instance(LoggerInterface::class, new FakeLogger());
     $container->instance(DatabaseTimezoneConfig::class, DatabaseTimezoneConfig::fromName('UTC'));
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'encryption.key' => 'module-test-key',
         'queue.driver' => 'database',
-        'queue.connection' => 'default',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,

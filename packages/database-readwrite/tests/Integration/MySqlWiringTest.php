@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
@@ -205,19 +205,12 @@ function makeMySqlSpyFactory(
     {
         public int $callCount = 0;
 
-        /** @var array<DatabaseConfig> */
-        public array $receivedConfigs = [];
-
-        /** @var array<ConnectionInterface> */
-        public array $createdConnections = [];
-
-        public function __construct(private bool $failFirstReplica) {}
+        public function __construct(private readonly bool $failFirstReplica) {}
 
         public function make(
             DatabaseConfig $config,
         ): ConnectionInterface {
             $this->callCount++;
-            $this->receivedConfigs[] = $config;
 
             // First call is for write connection, subsequent calls are replicas
             $isWrite = $this->callCount === 1;
@@ -226,10 +219,7 @@ function makeMySqlSpyFactory(
                 && $isFirstReplica
                 && $this->failFirstReplica;
 
-            $conn = makeMySqlTestConnection(failOnQuery: $shouldFail);
-            $this->createdConnections[] = $conn;
-
-            return $conn;
+            return makeMySqlTestConnection(failOnQuery: $shouldFail);
         }
     };
 }
@@ -237,57 +227,18 @@ function makeMySqlSpyFactory(
 function makeMySqlContainer(
     ConfigRepositoryInterface $config,
     ConnectionFactoryInterface $factory,
-): ContainerInterface {
-    return new class ($config, $factory) implements ContainerInterface
-    {
-        /** @var array<string, object> */
-        public array $registered = [];
+): Container {
+    $container = new Container();
+    $container->instance(ConfigRepositoryInterface::class, $config);
+    $container->instance(ConnectionFactoryInterface::class, $factory);
 
-        public function __construct(
-            private ConfigRepositoryInterface $config,
-            private ConnectionFactoryInterface $factory,
-        ) {}
+    $module = require dirname(__DIR__, 2) . '/module.php';
 
-        public function get(
-            string $id,
-        ): mixed {
-            return match ($id) {
-                ConfigRepositoryInterface::class => $this->config,
-                ConnectionFactoryInterface::class => $this->factory,
-                default => throw new RuntimeException("Unexpected get($id)"),
-            };
-        }
+    foreach ($module['arguments'] ?? [] as $class => $arguments) {
+        $container->setArguments($class, $arguments);
+    }
 
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {
-            $this->registered[$id] = $instance;
-        }
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return $callable($this);
-        }
-
-        /**
-         * @return array<string, object>
-         */
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 describe('mysql wiring integration', function (): void {
@@ -299,8 +250,7 @@ describe('mysql wiring integration', function (): void {
         $boot = getMySqlBootCallback();
         $boot($container);
 
-        expect($container->registered)->toHaveKey(ConnectionInterface::class)
-            ->and($container->registered[ConnectionInterface::class])->toBeInstanceOf(ReadWriteConnection::class);
+        expect($container->get(ConnectionInterface::class))->toBeInstanceOf(ReadWriteConnection::class);
     });
 
     it('routes read queries to the replica connection with mysql driver', function (): void {
@@ -312,7 +262,7 @@ describe('mysql wiring integration', function (): void {
         $boot($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
 
         $result = $rwConn->query('SELECT 1');
 
@@ -328,7 +278,7 @@ describe('mysql wiring integration', function (): void {
         $boot($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
 
         $rowsAffected = $rwConn->execute('INSERT INTO users (name) VALUES (?)', ['Alice']);
 
@@ -349,7 +299,7 @@ describe('mysql wiring integration', function (): void {
         $boot = getMySqlBootCallback();
         $boot($container);
 
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
 
         $reflection = new ReflectionClass($rwConn);
         $selectorProp = $reflection->getProperty('replicaSelector');
@@ -374,7 +324,7 @@ describe('mysql wiring integration', function (): void {
         $boot($container);
 
         /** @var ReadWriteConnection $rwConn */
-        $rwConn = $container->registered[ConnectionInterface::class];
+        $rwConn = $container->get(ConnectionInterface::class);
 
         // The first replica will throw a PDOException; the second should succeed
         $result = $rwConn->query('SELECT 1');

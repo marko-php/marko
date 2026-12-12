@@ -55,7 +55,7 @@ http:
 ```
 
 | Key | Why it's set |
-| — | — |
+| --- | --- |
 | `http.static.dir: public` | Serves files under `public/` directly from RoadRunner instead of routing every asset request through PHP — the same role `.htaccess`/nginx static-file rules play in front of PHP-FPM. `.php` and `.htaccess` are explicitly forbidden from static serving so a request can never fetch application source. |
 | `http.max_request_size: 16` | Largest request body, in megabytes, that RoadRunner accepts. RoadRunner's own default is unlimited, and the worker copies the whole body into memory before routing, so without a limit an unauthenticated client could exhaust memory with a large body. A larger body is answered with `413 Request Entity Too Large` by RoadRunner before it reaches PHP. Set from `roadrunner.max_request_size` (env `ROADRUNNER_MAX_REQUEST_SIZE`, default `16`). See [Request Size Limit](#request-size-limit). |
 | `pool.max_jobs: 64` | Recycles each worker after 64 requests. A safety net for any per-request state that isn't cleaned up — including a leak in a third-party package this driver has no visibility into — bounding how many requests a single leaking worker can affect before it is replaced. |
@@ -86,20 +86,21 @@ This driver buffers all output produced while handling a request (`ob_start()` a
 
 Use instead:
 
-- A PSR logger (`Psr\Log\LoggerInterface`, e.g. via `marko/log-file`) — the worker also replaces the framework's own exception handler with one that reports through the logger, or to STDERR when no logger is bound, rather than echoing (`Marko\Roadrunner\Worker\WorkerSafeExceptionHandler`).
+- The logger (`Marko\Log\Contracts\LoggerInterface`, from `marko/log` with a handler package such as `marko/log-file`). The worker also replaces the framework's own exception handler with one that reports to STDERR rather than echoing, or through `Psr\Log\LoggerInterface` when your application binds one (no Marko package does) (`Marko\Roadrunner\Worker\WorkerSafeExceptionHandler`).
 - `fwrite(STDERR, ...)` directly. RoadRunner captures a worker's STDERR as worker logs — it is the one stream a worker may write to freely.
 
 ## Reset Lifecycle and the Stateful Singleton Rule
 
 **Request-scoped state held in a singleton is a cross-user leak under this worker.** PHP-FPM makes this rule invisible: every request gets a fresh process, so a singleton that caches "the current session" or "the currently authenticated user" quietly starts over each time. Under one long-running worker process, the same singleton instance serves every request, so anything it caches from request A is still sitting there when request B — a different user — is handled next, unless something explicitly clears it.
 
-Before handling each request, `Marko\Roadrunner\Worker\WorkerRequestHandler` calls `Marko\Core\RequestStateResetter`, which resets every already-resolved instance implementing `Marko\Core\Contracts\ResettableInterface`, discovered via `ContainerInterface::resolvedInstances(ResettableInterface::class)` — never a hardcoded per-package list, and never forcing a service to be constructed just to reset it. Instances are reset in a fixed, deterministic order (`ksort()`ed by container binding identifier), so reset behavior never depends on which services happened to be resolved first for a given request.
+Before handling each request, `Marko\Roadrunner\Worker\WorkerRequestHandler` calls `Marko\Core\RequestStateResetter`, which resets every already-resolved instance implementing `Marko\Core\Contracts\ResettableInterface`, discovered via `ContainerInterface::resolvedInstances()`, including one behind a plugin proxy — never a hardcoded per-package list, and never forcing a service to be constructed just to reset it. Instances are reset in a fixed, deterministic order (`ksort()`ed by container binding identifier), so reset behavior never depends on which services happened to be resolved first for a given request.
 
 The reset runs **before** each request, not after: a request that throws, or a worker that is killed mid-request, must never be allowed to hand stale state forward into the *next* request. If a `reset()` call itself throws, that failure propagates and fails the current request with a 500 rather than being swallowed — silently continuing past a failed reset would itself be the cross-user leak this mechanism exists to prevent.
 
-**If you write a module with a singleton that caches anything derived from the current request** (the logged-in user, session data, per-request shared view props, an open transaction, …), implement `ResettableInterface` and clear that state in `reset()`. Two worked examples fixed for exactly this reason:
+**If you write a module with a singleton that caches anything derived from the current request** (the logged-in user, session data, per-request shared view props, an open transaction, …), implement `ResettableInterface` and clear that state in `reset()`. Worked examples fixed for exactly this reason:
 
-- **`Session`** and **`SessionGuard`** (`marko/session-file`, `marko/authentication`) — `reset()` clears the cached session id, session data, and cached authenticated user, so the next request starts from a clean slate regardless of which user or session the previous request belonged to.
+- **`Session`** and **`SessionGuard`** (`marko/session`, `marko/authentication`) — `reset()` clears the cached session id, session data, and cached authenticated user, so the next request starts from a clean slate regardless of which user or session the previous request belonged to.
+- **`Translator`** (`marko/translation`) — `reset()` restores the configured locale, so a `setLocale()` call in one request does not carry into the next. Loaded translation groups are kept, because they are not request state.
 - **`Inertia::$shared`** (`marko/inertia`) — `share()` merges values into `$shared` for every subsequent `render()` call. Without a reset, data shared by one request's middleware (e.g. the current user) would still be present — and visible — in the next request's Inertia response. `reset()` clears `$shared` between requests.
 
 `ReadWriteConnection` (`marko/database-readwrite`) also implements `ResettableInterface` for the same underlying reason, covered in more detail in [`marko/database-readwrite`'s Long-Running Processes section](/docs/packages/database-readwrite/#long-running-processes) — sticky-write routing state and any transaction left open by a request that threw before `commit()`/`rollback()` are exactly the kind of per-request state this section describes, just for a database connection rather than a session.
@@ -112,14 +113,15 @@ Some state lives for the whole worker on purpose. Keep these in mind when extend
 
 - **Admin sections** (`marko/admin`) are built once and live as long as the worker. A section must not keep request or user data in its properties.
 - **Custom casts** — `CastResolver` caches one instance per `CastInterface` class for the worker's lifetime, so a custom cast must be stateless (the built-in casts are).
-- **Login throttle counts** (`marko/authentication`) live in the cache, keyed by login identifier and client, so they persist across requests by design.
+- **Login throttle counts** (`marko/authentication`) live in the cache, keyed by login identifier and client, so they persist across requests by design. With the array cache driver ([`marko/cache-array`](/docs/packages/cache-array/)) each worker counts on its own.
+- **Values in `marko/cache-array`** are not cleared between requests. An expired entry is removed only when it is read again, so memory grows with the number of keys. Use another cache driver in a long-running worker.
 - **Database server detection** — `MySqlServer` caches whether it is talking to MySQL or MariaDB (and the version) for the worker's lifetime. Restart workers after moving the database to a different server type.
 
 ## The Session Cookie Caveat
 
-`Marko\Session\Middleware\SessionMiddleware` only attaches a `Set-Cookie` header to the `Response` when the outgoing session id **differs** from the id the request came in with (or clears the cookie when the session becomes empty). On a repeat request with an unchanged session id, no `Set-Cookie` header is added at all.
+`Marko\Session\Middleware\SessionMiddleware` only attaches a `Set-Cookie` header to the `Response` when the outgoing session id **differs** from the id the request came in with, when the cookie is due for renewal (more than half of the session lifetime has passed since it was last sent), or to clear the cookie when the session becomes empty. On other repeat requests with an unchanged session id, no `Set-Cookie` header is added.
 
-This means the `Response` object is **not** a complete picture of session state on a repeat request — the absence of a `Set-Cookie` header does not mean the session is empty or unused, only that its id did not change during this request. Anything inspecting session state from the response alone (a test assertion, a debugging tool, custom middleware) must account for this instead of treating a missing cookie as "no session."
+This means the `Response` object is **not** a complete picture of session state on a repeat request — the absence of a `Set-Cookie` header does not mean the session is empty or unused, only that its id did not change and its cookie was not due for renewal during this request. Anything inspecting session state from the response alone (a test assertion, a debugging tool, custom middleware) must account for this instead of treating a missing cookie as "no session."
 
 ## File Uploads
 
@@ -163,7 +165,7 @@ A dev-only tool that reads `$_SERVER` directly (stale under a worker — those v
 
 ### `Marko\Roadrunner\Worker\WorkerRequestHandler`
 
-Drives the RoadRunner accept loop: resets resolved `ResettableInterface` instances, bridges the incoming PSR-7 request, routes it through the already-booted application, bridges the response back, converts any thrown exception into a 500 without leaking details outside `development`, and keeps serving.
+Drives the RoadRunner accept loop: resets resolved `ResettableInterface` instances, bridges the incoming PSR-7 request, routes it through the already-booted application, bridges the response back, converts any thrown exception into a 500 and keeps serving. The 500 response shows the exception and its trace only in a development environment (`development`, `dev` or `local`, with `MARKO_ENV` read before `APP_ENV`). See [Application Environment](/docs/packages/core/#application-environment).
 
 ### `Marko\Roadrunner\Worker\BasePathResolver`
 
@@ -176,17 +178,17 @@ Convert between PSR-7 messages and `Marko\Routing\Http\Request`/`Response`. `Psr
 ### `Marko\Roadrunner\GuardRails\UnsafePackageChecker`
 
 | Method | Description |
-| — | — |
+| --- | --- |
 | `check(): array` | Reads `ModuleRepositoryInterface`; throws `UnsafePackageException` if `marko/sse` is installed and not acknowledged via `roadrunner.acknowledged_unsafe_packages`; returns warning strings for an acknowledged `marko/sse` or an installed `marko/debugbar`. |
 
 ### `Marko\Roadrunner\Config\RrYamlTemplate`
 
 | Method | Description |
-| — | — |
+| --- | --- |
 | `render(string $basePath, int $maxRequestSize): string` | Renders the default `.rr.yaml` contents documented above, with `$basePath` interpolated into `server.env.MARKO_BASE_PATH` and `$maxRequestSize` (megabytes) into `http.max_request_size`. |
 
 ### `rr:serve`
 
 | Option | Default | Description |
-| — | — | — |
+| --- | --- | --- |
 | `--config` | `.rr.yaml` | Path to the RoadRunner config file. Generated from `RrYamlTemplate` on first run if it doesn't already exist. |

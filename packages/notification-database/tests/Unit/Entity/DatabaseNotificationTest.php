@@ -5,21 +5,21 @@ declare(strict_types=1);
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Entity\SchemaBuilder;
+use Marko\Database\Schema\IndexType;
 use Marko\Notification\Database\Entity\DatabaseNotification;
 
 test('it defines DatabaseNotification entity with Table and Column attributes', function (): void {
     $reflection = new ReflectionClass(DatabaseNotification::class);
-
-    expect($reflection->isSubclassOf(Entity::class))->toBeTrue();
-
     $tableAttributes = $reflection->getAttributes(Table::class);
-    expect($tableAttributes)->toHaveCount(1);
 
-    $table = $tableAttributes[0]->newInstance();
-    expect($table->name)->toBe('notifications');
+    expect($reflection->isSubclassOf(Entity::class))->toBeTrue()
+        ->and($tableAttributes)->toHaveCount(1)
+        ->and($tableAttributes[0]->newInstance()->name)->toBe('notifications');
 });
 
-test('it has id, type, notifiableType, notifiableId, data, readAt, and createdAt properties', function (): void {
+test('it has a property for every notification column', function (): void {
     $reflection = new ReflectionClass(DatabaseNotification::class);
 
     expect($reflection->hasProperty('id'))->toBeTrue()
@@ -61,11 +61,19 @@ test('it maps entity properties to correct column types', function (): void {
 
     // readAt: timestamp (nullable via PHP type)
     $readAtColumn = $reflection->getProperty('readAt')->getAttributes(Column::class)[0]->newInstance();
-    expect($readAtColumn->type)->toBe('timestamp');
-    $readAtProp = $reflection->getProperty('readAt');
-    expect($readAtProp->getType()?->allowsNull())->toBeTrue();
+    expect($readAtColumn->type)->toBe('timestamp')
+        ->and($reflection->getProperty('readAt')->getType()?->allowsNull())->toBeTrue();
 
     // createdAt: timestamp
     $createdAtColumn = $reflection->getProperty('createdAt')->getAttributes(Column::class)[0]->newInstance();
     expect($createdAtColumn->type)->toBe('timestamp');
+});
+
+test('it builds the notifications schema with an index on notifiable and created_at', function (): void {
+    $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse(DatabaseNotification::class));
+
+    expect($table->indexes)->toHaveCount(1)
+        ->and($table->indexes[0]->columns)->toBe(['notifiable_type', 'notifiable_id', 'created_at'])
+        ->and($table->indexes[0]->name)->toBe('notifications_notifiable_type_notifiable_id_created_at_index')
+        ->and($table->indexes[0]->type)->toBe(IndexType::Btree);
 });

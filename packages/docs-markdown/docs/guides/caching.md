@@ -3,16 +3,24 @@ title: Caching
 description: Cache data with pluggable backends — file, Redis, or array for testing.
 ---
 
-Marko's cache system follows the interface/implementation pattern. Code against `CacheInterface`, swap backends by changing a binding.
+Marko's cache system follows the interface/implementation pattern. Code against `CacheInterface`, swap backends by changing the installed driver package.
 
 ## Setup
 
+Install one driver:
+
 ```bash
-# File-based caching (default)
+# File-based caching (recommended)
 composer require marko/cache marko/cache-file
 
 # Redis caching
 composer require marko/cache marko/cache-redis
+```
+
+The file and Redis drivers sign every value they store, so set an encryption key in `.env`. Without one, `set()` throws a `TamperedCacheValueException`. Generate a key with `php -r 'echo base64_encode(random_bytes(32));'`:
+
+```bash title=".env"
+ENCRYPTION_KEY=your-generated-key
 ```
 
 ## Basic Usage
@@ -82,24 +90,14 @@ $this->cache->clear();
 
 ## Switching Backends
 
-Change from file cache to Redis by updating your `module.php`:
+Each driver package binds `CacheInterface` in its own `module.php`, so changing from file cache to Redis is a Composer swap:
 
-```php title="module.php"
-<?php
-
-declare(strict_types=1);
-
-use Marko\Cache\Contracts\CacheInterface;
-use Marko\Cache\Redis\Driver\RedisCacheDriver;
-
-return [
-    'bindings' => [
-        CacheInterface::class => RedisCacheDriver::class,
-    ],
-];
+```bash
+composer remove marko/cache-file
+composer require marko/cache-redis
 ```
 
-No application code changes needed.
+Keep only one cache driver installed: two drivers bind the same interfaces, and the application refuses to boot with a `BindingConflictException`. No application code changes needed.
 
 ## Available Backends
 

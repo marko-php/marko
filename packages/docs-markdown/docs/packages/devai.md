@@ -38,7 +38,9 @@ marko devai:install --agents=claude-code,cursor
 marko devai:update
 ```
 
-`devai:install` writes the marker file `.marko/devai.json` recording the selected agents and shipped skills. Re-running without `--force` is a no-op once a project is installed; use `marko devai:update` to refresh, or `--force` to re-run from scratch.
+`devai:install` writes the marker file `.marko/devai.json` recording the selected agents and shipped skills. Re-running without `--force` is a no-op once a project is installed; use `marko devai:update` to refresh, or `--force` to re-run from scratch. A marker with an empty agents list does not count as an install, so the next run goes ahead without `--force`.
+
+`devai:install` fails with exit code 1, a clear error and no marker when it finds no agent, or when a name in `--agents` is unknown. Names in `--agents` are trimmed. `devai:update` fails the same way when the marker's agents list is empty or names an unknown agent.
 
 ## Commands
 
@@ -51,7 +53,7 @@ marko devai:update
 
 | Option | Effect |
 |--------|--------|
-| `--agents=<a,b>` | Install for an explicit comma-separated agent list instead of auto-detecting |
+| `--agents=<a,b>` | Install for an explicit comma-separated agent list instead of auto-detecting. An unknown name is an error |
 | `--force` | Overwrite an existing install |
 | `--update-gitignore` | Append devai's generated paths to `.gitignore` |
 | `--skip-lsp-deps` | Skip installing the intelephense LSP dependency (Claude Code) |
@@ -112,13 +114,28 @@ The token is new, so the generated `AGENTS.md` shows a one-time diff on the next
 
 Skills shipped by modules in `resources/ai/skills` follow the same `guidelines.allow_packages` allowlist. Skills are copied as real files only: symlinked files inside a skill are skipped, and a skill whose directory or `SKILL.md` is a symlink is skipped with a warning. A skill is also skipped with a warning when its name conflicts with an earlier skill, it has no `SKILL.md`, its frontmatter lacks `name` or `description`, or its frontmatter `name` does not match its directory. `devai:install` and `devai:update` print each of these as a `[skills] WARNING:` line in the install output.
 
+Each agent gets the skills in its own folder:
+
+| Agent | Skills folder |
+|---|---|
+| Claude Code | `.claude/skills/` |
+| Codex | `.agents/skills/` |
+| Cursor | `.agents/skills/` |
+| GitHub Copilot | `.github/skills/` |
+| Gemini CLI | `.gemini/skills/` |
+| Junie | `.junie/skills/` |
+
+Codex and Cursor share one folder. Claude Code gets Marko's own skills from the `marko-skills` plugin, so only package skills are copied to `.claude/skills/`.
+
+`.marko/devai.json` records the skills devai wrote per folder, and `devai:update` keeps that record. A skill a package no longer ships is removed from the folder. A folder devai has no record of writing is kept as it is, and a `[skills]` notice is printed. If its files are exactly the package's files, devai takes it over silently.
+
 ## How agents are installed
 
 Each supported agent implements a single `AgentInterface::install()` method. The orchestrator renders the shared install data once (guidelines, skills, MCP registration) and hands it to every selected agent through an `InstallationContext` — so adding a new agent means implementing one method, with no capability-flag plumbing.
 
 ## Override model
 
-Every guideline file devai writes --- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `junie/guidelines.md`, `.cursor/rules/marko.mdc` --- contains a single managed region delimited by HTML comments:
+Every guideline file devai writes --- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.junie/guidelines.md`, `.cursor/rules/marko.mdc` --- contains a single managed region delimited by HTML comments:
 
 ```
 <!-- BEGIN marko:devai -->

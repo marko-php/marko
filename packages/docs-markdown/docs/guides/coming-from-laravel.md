@@ -471,7 +471,7 @@ use Marko\Database\Repository\Repository;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 }
 ```
 
@@ -489,7 +489,7 @@ use Marko\Database\Repository\Repository;
 
 class PostRepository extends Repository
 {
-    protected const ENTITY_CLASS = Post::class;
+    protected const string ENTITY_CLASS = Post::class;
 
     public function findByTitle(string $title): ?Post
     {
@@ -678,6 +678,8 @@ readonly class PostController
 
 - `validateOrFail()` returns nothing; read the input from the request after it passes. `validate()` returns a `ValidationErrors` object instead of throwing.
 - A failure is a `422` with the errors as JSON. To redirect HTML forms back with flashed errors and old input, as Laravel does, install [marko/forms](/docs/packages/forms/). It also adds the `old()`, `errors()` and `csrf_field()` template functions.
+- Custom messages are the third argument, and they are nested, field then rule: `['email' => ['required' => 'We need your email.']]`. There is no `email.required` key, and it throws. A top-level `['required' => '...']` applies to every field. `:field` takes the place of `:attribute`, and a rule's parameters such as `:max` work as in Laravel. See [Custom Messages](/docs/packages/validation/#custom-messages).
+- `$errors->failedRules('email')` returns the names of the rules that failed, like Laravel's `$validator->failed()`.
 - There are no form request classes. Put shared rules in a class of your own and inject it.
 
 See [Validation](/docs/guides/validation/) and the [Validation package](/docs/packages/validation/).
@@ -829,7 +831,7 @@ In Laravel, a job uses the `Dispatchable` and `Queueable` traits and dispatches 
 SendWelcomeEmail::dispatch($user->id);
 ```
 
-In Marko, a job extends `Marko\Queue\Job` and implements `handle()`. Inject `QueueInterface` and push it:
+In Marko, a job extends `Marko\Queue\Job` and implements `handle()`. As in Laravel, `handle()` type-hints the services it needs and the container passes them in. Inject `QueueInterface` and push it:
 
 ```php title="app/blog/src/Job/SendWelcomeEmail.php"
 <?php
@@ -838,6 +840,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Job;
 
+use Marko\Mail\Contracts\MailerInterface;
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -846,9 +849,9 @@ class SendWelcomeEmail extends Job
         private int $userId,
     ) {}
 
-    public function handle(): void
+    public function handle(MailerInterface $mailer): void
     {
-        // ...
+        // Send the email with $mailer...
     }
 }
 ```
@@ -1000,6 +1003,7 @@ declare(strict_types=1);
 namespace App\Account\Controller;
 
 use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Middleware;
@@ -1010,6 +1014,7 @@ readonly class LoginController
 {
     public function __construct(
         private AuthManager $authManager,
+        private IntendedUrlInterface $intendedUrl,
     ) {}
 
     #[Post('/login')]
@@ -1019,13 +1024,15 @@ readonly class LoginController
         #[FromBody] string $password,
     ): Response {
         if ($this->authManager->attempt(['email' => $email, 'password' => $password])) {
-            return Response::redirect('/dashboard', 303);
+            return Response::redirect($this->intendedUrl->pull('/dashboard'), 303);
         }
 
         return new Response('Invalid credentials.', 401);
     }
 }
 ```
+
+`AuthMiddleware` remembers the page a guest asked for, and `IntendedUrlInterface::pull()` is the counterpart of `redirect()->intended()`: it returns that page once, or the default you pass. See [Logging In](/docs/packages/authentication/#logging-in).
 
 Guards and user providers are configured in `config/authentication.php`, much as in Laravel's `config/auth.php`. The big difference is where users come from:
 
@@ -1203,7 +1210,7 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 ```
 
-Marko has no base `TestCase` to extend. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait: call `begin()` before each test and `rollback()` after it. `client()` returns an HTTP client that shares the test's transaction:
+Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait: call `begin()` before each test and `rollback()` after it. `client()` returns an HTTP client that shares the test's transaction:
 
 ```php title="tests/Pest.php"
 <?php

@@ -104,13 +104,35 @@ Create a directory in `app/` with a `composer.json`:
 ```
 app/
   mymodule/
-    composer.json    # Required: name, autoload
+    composer.json    # Required: name, autoload, and extra.marko.module set to true
     module.php       # Optional: enabled, sequence, bindings, arguments, singletons, boot, shutdown, globalMiddleware, discovery
     src/
       MyService.php
 ```
 
-Modules are discovered automatically. Use `module.php` for bindings:
+```json title="app/mymodule/composer.json"
+{
+    "name": "app/mymodule",
+    "autoload": {
+        "psr-4": {
+            "App\\MyModule\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
+
+Modules are discovered automatically. A directory is a module only when its `composer.json` sets `extra.marko.module` to `true`.
+
+A folder in `app/` that has a `src/` directory or a `module.php` but is not registered throws a `ModuleException` that names the folder, instead of being skipped. Either set `extra.marko.module` to `true`, or set it to `false` to say the folder is not a module. A folder with a `package.json` and no `composer.json` or `module.php` is treated as a JavaScript project and left alone. This check covers `app/` only, not `modules/` or `vendor/`, and it runs on live discovery, so a boot from the [discovery cache](#discovery-cache) does not repeat it.
+
+A `composer.json` under `app/` or `modules/` that holds invalid JSON, or JSON that is not an object, also throws a `ModuleException` naming the file and the problem. `vendor/` packages, and `vendor/` or `node_modules/` folders nested in `modules/`, still skip it silently.
+
+Use `module.php` for bindings:
 
 ```php title="module.php"
 return [
@@ -145,6 +167,8 @@ return [
     },
 ];
 ```
+
+`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments`. An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
 
 Boot callbacks run in module load order. A callback can't see what a module that boots later sets up in its own `boot` callback. To check the finished setup, observe `Marko\Core\Event\ApplicationBooted`. `Application` dispatches it once per boot, on live and cached boots, after every `boot` callback has run:
 
@@ -228,10 +252,10 @@ Any other name (for example `staging`) is none of these. Code that should only a
 
 ### Errors During Boot
 
-An errors module ([marko/errors-simple](/docs/packages/errors-simple/) or [marko/errors-advanced](/docs/packages/errors-advanced/)) registers its handler from its boot callback, which runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
+[marko/errors-simple](/docs/packages/errors-simple/) registers the error handler from its boot callback, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. The boot callback runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
 
-- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request's `Accept` header asks for JSON. The full exception, stack trace included, goes to `error_log()`. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
-- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped.
+- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule (a JSON body without an `Accept` preference counts). The full exception, stack trace included, goes to `error_log()`. The context and suggestion of a `MarkoException` are logged too, in every environment. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
+- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped. For a `MarkoException` it also shows the context and suggestion, as `Context:` and `Suggestion:` lines, or as `context` and `suggestion` keys in JSON. An empty one is left out.
 - The process exits with status `255`, so a failed boot in a CLI command or deploy script is still a failure.
 
 The errors module's boot callback removes the bootstrap handler before registering its own, so the two never stack. Without an errors module, `initialize()` removes it once boot succeeds. When boot fails, the handler stays installed so it can handle the uncaught exception. A test that expects `initialize()` to throw and catches the exception removes it with `$app->bootstrapErrorHandler->unregister()`.
@@ -241,7 +265,7 @@ The errors module's boot callback removes the bootstrap handler before registeri
 When different environments need different implementations (e.g., a mock service in development vs the real one in production), use the `boot` callback to conditionally override bindings:
 
 ```php title="module.php"
-use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Environment\AppEnvironment;
 
 return [
@@ -249,7 +273,7 @@ return [
         // Default binding — used in all environments
         PaymentGatewayInterface::class => StripePaymentGateway::class,
     ],
-    'boot' => function (Container $container, AppEnvironment $appEnvironment): void {
+    'boot' => function (ContainerInterface $container, AppEnvironment $appEnvironment): void {
         if ($appEnvironment->isDevelopment()) {
             $container->bind(
                 PaymentGatewayInterface::class,
@@ -318,7 +342,7 @@ foreach ($container->resolvedInstances(ResettableInterface::class) as $resettabl
 
 `resolvedInstances()` is declared on `ContainerInterface` and implemented by `Container`.
 
-Current implementors: `Session` ([marko/session](/docs/packages/session/)), `SessionGuard` ([marko/authentication](/docs/packages/authentication/)), and `ReadWriteConnection` ([marko/database-readwrite](/docs/packages/database-readwrite/)).
+Implementors include `Session` ([marko/session](/docs/packages/session/)), `SessionGuard` and `AuthManager` ([marko/authentication](/docs/packages/authentication/)), `CsrfTokenManager` ([marko/security](/docs/packages/security/)), and `ReadWriteConnection` ([marko/database-readwrite](/docs/packages/database-readwrite/)) and the other database connections.
 
 ### Registering Console Commands
 
@@ -438,7 +462,7 @@ Without a cache, every boot discovers the application from scratch: it scans eve
 The cache holds:
 
 - the resolved module list, in load order (the `composer.json` fields only --- each `module.php` is still loaded, so its bindings and `boot` closures stay live)
-- preferences, plugins, observers and commands
+- the winning Preference for each replaced class, plus plugins, observers and commands
 - the global middleware order
 - one section per [discovery contributor](#adding-a-section-to-the-discovery-cache): routes from [`marko/routing`](/docs/packages/routing/#route-cache), entities from [`marko/database`](/docs/packages/database/#entity-discovery-cache), the merged config from [`marko/config`](/docs/packages/config/#config-caching)
 - a fingerprint of the installed packages, module directories and root config files, so a stale cache fails loudly
@@ -530,7 +554,7 @@ The cache stores a fingerprint of:
 - every directory holding a `composer.json` under `modules/` (recursively, stopping at a module) and `app/` (one level), with a hash of that `composer.json`
 - every `config/*.php` file in the project root, with a hash of its contents
 
-Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence` or `globalMiddleware`, is also reported as stale.
+Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence` or `globalMiddleware`, is also reported as stale. An unknown key in a `module.php` throws on a cached boot as well, but the check for an unregistered `app/` folder only runs on live discovery.
 
 The fingerprint does not cover the PHP files inside a module: a new route, plugin, observer, preference, command, entity or config file in an existing module under `modules/` or `app/` is only picked up by recompiling. Enabling a module that was disabled when the cache was compiled is not detected either.
 
@@ -543,7 +567,7 @@ composer install --no-dev --optimize-autoloader
 marko discovery:cache
 ```
 
-With [`marko/config`](/docs/packages/config/#config-caching) installed, this also compiles your config, so a cached boot reads no config files. Config values, including those read from environment variables through `Env`, are fixed when the cache is built: change an environment variable and boot throws `DiscoveryCacheException` naming it until you run `discovery:cache` again. That includes the variables behind `config/discovery.php` (`MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED`, `DISCOVERY_CACHE_PATH`), so a changed `APP_ENV` fails loudly instead of leaving `discovery.environment` stale. `.env` is still loaded on every boot, because the boot gate reads `APP_ENV` and `DISCOVERY_CACHE_ENABLED` from it before the cache is loaded.
+With [`marko/config`](/docs/packages/config/#config-caching) installed, this also compiles your config, so a cached boot reads no config files. Config values, including those read from environment variables through `Env`, are fixed when the cache is built: change an environment variable and the first config read throws a `DiscoveryCacheException` naming it until you run `discovery:cache` again. That includes the variables behind `config/discovery.php` (`MARKO_ENV`, `APP_ENV`, `DISCOVERY_CACHE_ENABLED`, `DISCOVERY_CACHE_PATH`), so a changed `APP_ENV` fails loudly instead of leaving `discovery.environment` stale. `.env` is still loaded on every boot, because the boot gate reads `APP_ENV` and `DISCOVERY_CACHE_ENABLED` from it before the cache is loaded.
 
 The cache file holds resolved config, including secrets, so `discovery:cache` writes it with mode `0600` (readable and writable by its owner only).
 
@@ -614,7 +638,7 @@ return [
 ];
 ```
 
-The core-owned `config/discovery.php` is shipped with `marko/core` and mirrors the boot gate by delegating to `DiscoveryEnvironment`, the single parser for these variables. `enabled` follows `DISCOVERY_CACHE_ENABLED` with the strict values above, `environment` follows `MARKO_ENV` then `APP_ENV` (lowercased, default `production`), and `cache_path` follows `DISCOVERY_CACHE_PATH`. An invalid `DISCOVERY_CACHE_ENABLED` value fails here the same way it fails at boot. The boot gate reads `DiscoveryEnvironment` directly and does not depend on `marko/config`. `DiscoveryEnvironment` reads through [`EnvironmentVariables`](#environmentvariables), so when `discovery:cache` compiles your config, the variables it read are recorded with the rest and changing one afterwards fails the next cached boot, naming the variable (never its value).
+The core-owned `config/discovery.php` is shipped with `marko/core` and mirrors the boot gate by delegating to `DiscoveryEnvironment`, the single parser for these variables. `enabled` follows `DISCOVERY_CACHE_ENABLED` with the strict values above, `environment` follows `MARKO_ENV` then `APP_ENV` (lowercased, default `production`), and `cache_path` follows `DISCOVERY_CACHE_PATH`. An invalid `DISCOVERY_CACHE_ENABLED` value fails here the same way it fails at boot. The boot gate reads `DiscoveryEnvironment` directly and does not depend on `marko/config`. `DiscoveryEnvironment` reads through [`EnvironmentVariables`](#environmentvariables), so when `discovery:cache` compiles your config, the variables it read are recorded with the rest and changing one afterwards makes the next config read on a cached boot fail, naming the variable (never its value).
 
 #### Not the same as the code index
 
@@ -706,6 +730,8 @@ use Marko\Core\Support\StreamContext;
 unlink($tempPath, StreamContext::silent());
 ```
 
+`scandir()` is an exception: with `silent()` it still raises a plain warning of its own when the directory can't be opened, so use `throwing()` for it.
+
 Always create a fresh context for each call. Some failures that happen after the file is open, such as a full disk, return `false` without throwing, so keep the `=== false` check after the call and use `StreamContext::lastReason()` for the message. Read `lastReason()` before the next `throwing()` or `silent()` call, because both clear the stored errors.
 
 `file_put_contents()` needs both tools. When it writes only part of the data, PHP also raises a plain warning that no stream context stops. Run it through `ErrorCapture` with the context inside:
@@ -731,7 +757,7 @@ if ($written === false) {
 
 ### Unreadable Source Files
 
-Discovery reads every module source file, `composer.json` and the modules directory. If one of these exists but can't be read, discovery throws a `ModuleException` that names the path and the reason, with the `StreamException` as `previous`. Skipping it would hide a plugin, observer or preference that is never registered.
+Discovery reads every module source file, `composer.json` and the modules directory. If one of these exists but can't be read, discovery throws a `ModuleException` that names the path and the reason, with the `StreamException` as `previous`. Skipping it would hide a plugin, observer or preference that is never registered. A `composer.json` with invalid JSON under `app/` or `modules/` throws too (see [Creating Modules](#creating-modules)).
 
 A file that is gone is not an error. A dangling symlink, such as an editor lock file in `src/`, or a file removed by a deploy after the directory was listed, is still skipped.
 
@@ -843,18 +869,50 @@ interface ContainerInterface extends PsrContainerInterface
 {
     public function get(string $id): mixed;
     public function has(string $id): bool;
+    public function bind(
+        string $interface,
+        string|Closure $implementation,
+    ): void;
     public function singleton(string $id): void;
     public function instance(
         string $id,
         object $instance,
     ): void;
-    public function call(Closure $callable): mixed;
+    public function call(
+        Closure $callable,
+        array $arguments = [],
+    ): mixed;
+    public function resolvedInstances(?string $interface = null): array;
 }
 ```
 
+`call()` invokes a closure. A parameter named in `$arguments` gets that value as it is, and the container resolves the others from their types. A nullable class type is `null` when the container does not have it, a builtin type uses its default, and a builtin with no default or a name in `$arguments` that is not a parameter throws a `BindingException`. The queue [calls a job's `handle()` this way](/docs/packages/queue/#jobs-that-need-container-services).
+
 `has()` returns `true` for existing classes, interface bindings and instances registered with `instance()`, so it works for an interface that only has a pre-built instance and no binding.
 
-The concrete `Container` class additionally provides `resolvedInstances(?string $interface = null): array` --- not part of `ContainerInterface`. It returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
+`resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
+
+### ObjectFactoryInterface
+
+```php
+use Marko\Core\Container\ObjectFactoryInterface;
+
+interface ObjectFactoryInterface
+{
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @param array<string, mixed> $arguments
+     * @return T
+     */
+    public function make(
+        string $class,
+        array $arguments = [],
+    ): object;
+}
+```
+
+`make()` builds a new instance of `$class` with constructor values you pass by parameter name. Preferences, plugins and `arguments` apply as for `get()`, so a factory that knows a value only at runtime can use it instead of `new`. `Container` implements it and the application registers the container under it, so inject it like any service. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
 
 ### Console
 
@@ -940,7 +998,7 @@ class EnvironmentVariables
 }
 ```
 
-The single raw reader for environment variables: `read()` returns the `$_ENV` value (when scalar), then the `getenv()` value, or `null` when the variable is unset. `AppEnvironment` and `DiscoveryEnvironment` read through it, and [`Env`](/docs/packages/config/#environment-variables) reports its reads with `record()`. Between `startRecording()` and `stopRecording()` every name read is recorded; `stopRecording()` returns them once each, in first-read order. Starting twice, or stopping without starting, throws `EnvironmentException`. `valueHashes()` returns a hash of each variable's current value keyed by name (an empty value hashes differently from an unset one) and is not recorded. The [config cache](/docs/packages/config/#config-caching) uses these to detect environment changes on a cached boot. The methods are static because the readers are created inside config files, before the container exists.
+The single raw reader for environment variables: `read()` returns the `$_ENV` value (when scalar), then the `getenv()` value, or `null` when the variable is unset or its name starts with `HTTP_` (a request header can set such a name). `AppEnvironment` and `DiscoveryEnvironment` read through it, and [`Env`](/docs/packages/config/#environment-variables) reports its reads with `record()`. Between `startRecording()` and `stopRecording()` every name read is recorded; `stopRecording()` returns them once each, in first-read order. Starting twice, or stopping without starting, throws `EnvironmentException`. `valueHashes()` returns a hash of each variable's current value keyed by name (an empty value hashes differently from an unset one) and is not recorded. The [config cache](/docs/packages/config/#config-caching) uses these to detect environment changes on a cached boot. The methods are static because the readers are created inside config files, before the container exists.
 
 ### Contracts
 
@@ -1001,6 +1059,8 @@ class MarkoException extends Exception
         string $message,
         string $context = '',
         string $suggestion = '',
+        int $code = 0,
+        ?Throwable $previous = null,
     );
 
     public function getContext(): string;
@@ -1019,6 +1079,8 @@ use Marko\Core\Exceptions\ArgumentException;
 ```
 
 Thrown when a module's `arguments` entry is invalid: the wrong shape, a key that is an interface or a class bound to another class, an unknown or variadic constructor parameter, a value that doesn't fit the parameter's type, or a union, `mixed` or untyped parameter given a non-closure value. Every message names the module or class and the parameter, with a suggestion. Validated at the end of boot and again when the class is resolved. See [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution).
+
+Also thrown by `ObjectFactoryInterface::make()` for the same problems in the values you pass: an unknown parameter, a value of the wrong type, a value for a class without a constructor, a scalar or array for a union-typed parameter, or a class bound to a closure. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
 
 Implements `Psr\Container\ContainerExceptionInterface`.
 
@@ -1062,16 +1124,18 @@ Named constructors:
 
 | Method | When thrown |
 |---|---|
+| `DiscoveryCacheException::invalidEnabledValue($value)` | `DISCOVERY_CACHE_ENABLED` holds something other than an accepted boolean |
+| `DiscoveryCacheException::untrusted($path, $reason)` | The cache file or its directory is world-writable or owned by another user (see [Cache file security](#cache-file-security)) |
 | `DiscoveryCacheException::unreadable($path)` | Cache file exists but cannot be read |
 | `DiscoveryCacheException::malformed($path, $reason)` | Cache file structure is invalid or missing required keys |
 | `DiscoveryCacheException::versionMismatch($path, $found, $expected)` | Cache was compiled by a different core version |
-| `DiscoveryCacheException::stale($path, $reason)` | Installed packages, module directories or a module's `module.php` changed since the cache was compiled |
+| `DiscoveryCacheException::stale($path, $reason)` | Installed packages, module directories, root `config/*.php` files or a module's `module.php` changed since the cache was compiled |
 | `DiscoveryCacheException::missingSection($path, $key)` | A cached boot asked for a contributor section the cache does not hold |
 | `DiscoveryCacheException::malformedSection($key, $reason)` | A contributor section has the wrong shape when hydrated |
 | `DiscoveryCacheException::invalidContributor($module, $class, $reason)` | A `discovery` entry in `module.php` is not an existing `DiscoveryCacheContributorInterface` (thrown by `discovery:cache`) |
 | `DiscoveryCacheException::duplicateContributorKey($key, $first, $second)` | Two contributors use the same `key()` (thrown by `discovery:cache`) |
 | `DiscoveryCacheException::unexportableSection($key, $class, $reason)` | A contributor returned objects or closures (thrown by `discovery:cache`) |
-| `DiscoveryCacheException::notWritable($path, $reason)` | Cache directory or file is not writable (thrown by `discovery:cache`); the context carries the operating system's reason, such as `Permission denied` |
+| `DiscoveryCacheException::notWritable($path, $reason)` | Cache directory or file is not writable (thrown by `discovery:cache` and `discovery:clear`); the context carries the operating system's reason, such as `Permission denied` |
 
 Fix for a bad cache file: `marko discovery:cache` (or `marko discovery:clear` to fall back to live discovery). Both commands boot without the cache, so they work while it is broken.
 

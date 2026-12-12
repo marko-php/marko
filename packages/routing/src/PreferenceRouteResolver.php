@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Routing\Attributes\DisableRoute;
 use Marko\Routing\Attributes\InheritRoute;
 use Marko\Routing\Exceptions\RouteException;
+use Psr\Container\ContainerExceptionInterface;
 use ReflectionClass;
 use ReflectionException;
 
@@ -38,7 +40,7 @@ class PreferenceRouteResolver
      *
      * @param class-string $className
      * @return array<RouteDefinition>
-     * @throws RouteException|ReflectionException When a method is overridden without a route attribute, or a class cannot be reflected
+     * @throws RouteException|ReflectionException|ConfigException|ContainerExceptionInterface When a method is overridden without a route attribute, or a class cannot be reflected
      */
     public function resolveRoutes(
         string $className,

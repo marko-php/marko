@@ -5,7 +5,7 @@ AI-assisted development installer for Marko — wires MCP, LSP, and per-agent co
 ## Installation
 
 ```bash
-composer require marko/devai
+composer require --dev marko/devai
 ```
 
 ## Quick Example

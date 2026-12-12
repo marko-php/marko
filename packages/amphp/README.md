@@ -6,7 +6,7 @@ Async event loop foundation for Marko -- runs the Revolt event loop and provides
 
 `marko/amphp` integrates the [amphp/amp](https://amphp.org/) async runtime into the Marko framework. It wraps the Revolt event loop in an `EventLoopRunner` that can be started and stopped cleanly, and registers the `pubsub:listen` console command for running long-lived subscriber processes.
 
-Driver packages that require the async event loop install this package automatically.
+`marko/broadcasting-amphp` installs this package automatically. The pub/sub drivers do not: install it next to one of them to use `pubsub:listen`.
 
 ## Installation
 
@@ -33,13 +33,13 @@ $runner->run(); // blocks until the loop exits
 
 ### Starting the pub/sub listener
 
-Use the built-in console command to start a long-lived subscriber process:
+Install a pub/sub driver, bind your own `MessageHandlerInterface` implementation, and list the channels in `AMPHP_CHANNELS`. Then start a long-lived subscriber process:
 
 ```bash
-php marko pubsub:listen
+AMPHP_CHANNELS=orders marko pubsub:listen
 ```
 
-The command blocks until stopped with `Ctrl+C`, running all registered Revolt callbacks and pub/sub subscribers.
+The command passes each message to your handler and blocks until stopped with `Ctrl+C`.
 
 ### Stopping the loop programmatically
 
@@ -66,7 +66,7 @@ Reads amphp-related configuration values.
 
 | Method | Return | Description |
 |--------|--------|-------------|
-| `shutdownTimeout()` | `int` | Returns `amphp.shutdown_timeout` from config (milliseconds). |
+| `shutdownTimeout()` | `int` | Returns `amphp.shutdown_timeout` from config (seconds). |
 
 ### `PubSubListenCommand`
 

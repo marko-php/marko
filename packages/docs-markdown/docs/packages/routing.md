@@ -13,7 +13,7 @@ composer require marko/routing
 
 ## Configuration
 
-`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it:
+`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it. `trusted_proxies` and `trusted_proxy_headers` tell the app which proxies in front of it to believe, see [Behind a Proxy](#behind-a-proxy):
 
 ```php title="config/routing.php"
 use Marko\Config\Env;
@@ -29,12 +29,15 @@ return [
         'header' => Env::string('ROUTING_FILE_OFFLOAD_HEADER', ''), // 'X-Sendfile', 'X-Accel-Redirect' or '' (off)
         'prefix_map' => [], // local path prefix => server path prefix
     ],
+    'trusted_proxies' => Env::list('ROUTING_TRUSTED_PROXIES', []),                       // addresses, ranges or '*'; empty trusts no proxy
+    'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'), // 'x-forwarded' or 'forwarded'
 ];
 ```
 
 ```bash title=".env"
 APP_URL=https://example.com
 URL_SIGNING_KEY=  # generate with: php -r "echo bin2hex(random_bytes(32));"
+ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
 ```
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
@@ -86,6 +89,9 @@ Controller method arguments are bound from the route path, a `Request` type hint
 ```php
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 
 #[Get('/shows/{id}/export')]
 public function export(
@@ -168,8 +174,11 @@ A rejected value is treated like a failed constraint: the router tries the next 
 These checks keep values from climbing out of a directory, but they don't make a value a safe filename on their own. When a parameter becomes part of a filesystem path, join it with `SafePath::join()`, which normalises the path and refuses anything that escapes the base directory:
 
 ```php title="AssetController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\File\LocalFileSource;
 use Marko\Routing\Http\FileResponse;
+use Marko\Routing\Http\Request;
 use Marko\Routing\SafePath;
 
 #[Get('/assets/{path*}')]
@@ -215,6 +224,8 @@ public function show(int $id): Response { /* ... */ }
 Inject `UrlGeneratorInterface` to build URLs. There is no global `route()` helper:
 
 ```php title="ShowController.php"
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 use Marko\Routing\UrlGeneratorInterface;
 
 class ShowController
@@ -293,6 +304,9 @@ class NewsletterMailer
 Protect the route with `ValidSignatureMiddleware`:
 
 ```php title="NewsletterController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\ValidSignatureMiddleware;
 
 #[Get('/newsletter/{id:\d+}/unsubscribe', name: 'newsletter.unsubscribe')]
@@ -308,7 +322,7 @@ A missing, tampered or expired signature throws `InvalidSignatureException`, an 
 - Query parameters listed in `signing.ignored_parameters` are left out of the signature, so a link still validates when an email client or tracker appends them (`['utm_source', 'utm_medium', 'fbclid']`). `#[Middleware]` takes class names only, so this list is global.
 - A request with a valid signature is still rejected with the same `This link is invalid.` 403 when its body (JSON or form) contains a key that is also a signed query parameter, including a dotted JSON key such as `user.id` against a signed `user[id]`. Otherwise `input()` and `#[FromInput]`, which prefer the body, would let the holder of the link substitute a signed value. Parameters in `signing.ignored_parameters` don't count.
 - Expiry is checked against `Psr\Clock\ClockInterface` from [marko/clock](/docs/packages/clock/), so tests can freeze time with `FakeClock`.
-- The request's scheme comes from the server's `HTTPS` / `REQUEST_SCHEME` variables and its host from the `Host` header; `X-Forwarded-*` headers are ignored. Behind a proxy that terminates TLS, have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`), or `https://` links fail to validate.
+- The request's scheme is `Request::scheme()` and its host is `Request::host()`. Without a trusted proxy they come from the server's `HTTPS` / `REQUEST_SCHEME` variables and the `Host` header; forwarded headers are ignored. Behind a proxy that terminates TLS, list the proxy in `routing.trusted_proxies` (see [Behind a Proxy](#behind-a-proxy)), or have the web server set `HTTPS=on` (e.g. `fastcgi_param HTTPS on;`). Otherwise `https://` links fail to validate.
 
 > **Upgrading:** a form that repeats a signed query parameter in its body now gets a 403. Remove the field from the form, or leave the parameter out of the signed URL.
 
@@ -325,12 +339,91 @@ URL_SIGNING_KEY=new-key...
 URL_SIGNING_PREVIOUS_KEYS=old-key...
 ```
 
+### Behind a Proxy
+
+Behind a reverse proxy or load balancer, the web server sees the proxy as the visitor. Tell Marko which proxies to believe, and `Request::ip()`, `scheme()`, `isSecure()` and `host()` give what the visitor used. Every package that needs the visitor's address, scheme or host asks the request: rate limiting, signed URLs, HSTS, the page cache, forms and the debugbar.
+
+```bash title=".env"
+ROUTING_TRUSTED_PROXIES=10.0.0.1,172.16.0.0/12,fd00::/8
+```
+
+- `routing.trusted_proxies` (`ROUTING_TRUSTED_PROXIES`, comma-separated) lists addresses and ranges, IPv4 or IPv6. It is empty by default: the request is then exactly what the web server saw, and forwarded headers are ignored. A range with a prefix length of `0` (`0.0.0.0/0`, `::/0`) throws, use `*` instead.
+- `routing.trusted_proxy_headers` (`ROUTING_TRUSTED_PROXY_HEADERS`) picks the header family: `x-forwarded` (the default) reads `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; `forwarded` reads the standard `Forwarded` header. One family counts at a time, the other is ignored.
+- Headers are read only when the address that connected (`REMOTE_ADDR`) is a listed proxy. From any other address they are ignored.
+
+```php
+use Marko\Routing\Http\Request;
+
+$request->ip();                   // 203.0.113.9, the visitor
+$request->server('REMOTE_ADDR');  // 10.0.0.1, the proxy that connected
+$request->scheme();               // 'https'
+$request->isSecure();             // true
+$request->host();                 // 'example.com'
+```
+
+`server()`, `header()` and `headers()` always return the raw request. `server('REMOTE_ADDR')` is the proxy that connected.
+
+#### How the values are read
+
+- **Address:** the chain in `X-Forwarded-For` is read from the right. Listed proxies are skipped, and the first other address is the visitor's. A visitor can put anything at the start of the chain, so the left-most address is never used. The walk stops at an entry that is not an address.
+- **Scheme and host:** when `X-Forwarded-Proto` or `X-Forwarded-Host` holds a list, the last value counts, the one your proxy wrote. Only `http` and `https` are accepted as a scheme. A host is a name, an IPv4 address or a bracketed IPv6 address, with an optional port.
+- **`Forwarded`:** the elements are read from the right. The first element that is not a listed proxy gives the address, scheme and host together.
+- **Unusable values** are ignored, never an error. The request falls back to the raw value, so a visitor cannot make a request throw with a header.
+- **The port** comes from the host. `X-Forwarded-Port` is not read.
+
+#### nginx
+
+The proxy must set or clear every header of the chosen family. A header it passes through unchanged comes from the visitor, and the app cannot tell the difference. This example sets all three `X-Forwarded-*` headers:
+
+```nginx title="nginx.conf"
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+}
+```
+
+`$proxy_add_x_forwarded_for` appends the connecting address to what the visitor sent. That is fine, because only the right-most address counts.
+
+For the standard `Forwarded` header, set `ROUTING_TRUSTED_PROXY_HEADERS=forwarded` and have the proxy write the header itself. An IPv6 address must be in brackets and quotes, so use a `map`:
+
+```nginx title="nginx.conf"
+map $remote_addr $forwarded_for {
+    ~:      "\"[$remote_addr]\"";
+    default $remote_addr;
+}
+
+server {
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header Forwarded "for=$forwarded_for;proto=$scheme";
+    }
+}
+```
+
+Leave `host` out of `Forwarded` and let the proxy pass the visitor's `Host` header as usual, as above. A `host` parameter is safe only with a proxy that quotes the value and escapes quotes inside it. Anything else lets a visitor close the quote and write into the proxy's element.
+
+#### Rules for your setup
+
+- **More than one proxy:** the scheme and host are the last values, so the proxy next to the app must pass on the values of the first one and not append its own.
+- **Underscores in header names:** the web server must drop header names with an underscore, as nginx does by default. Otherwise a visitor's `X_Forwarded_For` replaces the proxy's header.
+- **`*`:** trusts whoever connects directly, and the visitor is then the right-most forwarded address. Use it only when the app cannot be reached except through the proxy. Entries listed next to `*` are the proxies to skip in the chain. `*` never skips a hop.
+- **`real_ip`:** if nginx `real_ip` or a RoadRunner plugin already puts the visitor's address in `REMOTE_ADDR`, the proxy is not seen any more. Leave `routing.trusted_proxies` empty and have the web server set `HTTPS=on` there.
+- **A wrong entry** in `routing.trusted_proxies`, or a value other than `x-forwarded` or `forwarded` in `routing.trusted_proxy_headers`, throws `TrustedProxyException` on the first request that carries a forwarded header. The setting is not read at boot, so an app without proxies never builds it. With the debugbar installed, the entry is checked at boot.
+
+[Rate limiting](/docs/packages/ratelimiter/), the [debugbar](/docs/packages/debugbar/), [HSTS](/docs/packages/security/) and the [page cache](/docs/packages/page-cache/) all use this one setting. [marko/broadcasting-amphp](/docs/packages/broadcasting-amphp/) keeps its own.
+
 ### Route Prefixes
 
 `#[RoutePrefix]` on a controller prefixes every route the class declares. The optional `namePrefix` is prepended to each route name:
 
 ```php title="app/api/src/Controller/ShowController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
 
 #[RoutePrefix('/api/v1', namePrefix: 'api.v1.')]
 class ShowController
@@ -346,6 +439,47 @@ class ShowController
 Slashes are normalised when joining, so `#[RoutePrefix('/api/')]` with `#[Get('shows')]` gives `/api/shows`, and `#[Get('/')]` gives `/api`. A prefix must start with `/`; anything else throws at boot. Unnamed routes stay unnamed.
 
 The prefix belongs to the class that declares the method. A [`#[Preference]`](#overriding-vendor-routes) subclass without its own `#[RoutePrefix]` keeps the parent's prefix, including on methods it overrides. If the subclass declares its own prefix, that prefix applies only to the methods the subclass declares. Inherited routes keep the parent's prefix.
+
+#### Prefix From Config
+
+Pass `config:` to read the prefix from a config key, so the app decides where the routes live:
+
+```php title="app/admin/src/Controller/DashboardController.php"
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\RoutePrefix;
+use Marko\Routing\Http\Response;
+
+#[RoutePrefix(config: 'admin.route_prefix')]
+class DashboardController
+{
+    #[Get('/dashboard')]                        // GET /backstage/dashboard
+    public function index(): Response { /* ... */ }
+}
+```
+
+```php title="config/admin.php"
+return [
+    'route_prefix' => '/backstage',
+];
+```
+
+With both a literal prefix and `config:`, the config value comes first: `#[RoutePrefix('/api/v1', config: 'admin.route_prefix')]` with `admin.route_prefix` set to `/admin` gives `/admin/api/v1`.
+
+The config value is checked when routes are discovered. Each failure throws a `RouteException`, except a missing key:
+
+- It must start with `/`.
+- It must not contain `{` or `}`. A route parameter in a config value would not match any controller argument.
+- It must not contain characters `route()` refuses: a space, non-ASCII characters, `?`, `#`, a leading `//` and so on. Percent-encode them, for example `/caf%C3%A9` instead of `/café`.
+- `/` means no extra prefix.
+- A trailing slash is trimmed.
+
+A `#[RoutePrefix]` with neither a prefix nor a `config:` key throws. A key that does not exist throws `ConfigNotFoundException`.
+
+The resolved prefix is stored in the discovery cache. A cached boot keeps the prefix from when `discovery:cache` ran, so run it again after any change to the value:
+
+- Editing a root `config/*.php` file makes the cached boot throw until you do.
+- Editing a module's own config file has no effect until you do.
+- Changing an environment variable that the config reads makes the first config read throw, which is not necessarily the boot.
 
 ### Unmatched Requests: 404 and 405
 
@@ -367,7 +501,7 @@ Only global middleware marked `#[RunsOnUnmatched]` runs for unmatched requests (
 | `SecurityHeadersMiddleware` ([`marko/security`](/docs/packages/security/)) | Yes --- security headers on 404/405 |
 | `CsrfMiddleware` ([`marko/security`](/docs/packages/security/)) | No |
 | Authentication and `AuthorizationMiddleware` | No |
-| `TokenRequestMiddleware` ([`marko/authentication-token`](/docs/packages/authentication-token/)) | No --- nothing authenticates a token without a route |
+| `TokenRequestMiddleware` ([`marko/authentication-token`](/docs/packages/authentication-token/)) | No --- a token guard still finds the token's user through [`ActiveRequest`](#activerequest) |
 | `LayoutMiddleware`, `PageCacheMiddleware` | No (they only act on matched routes anyway) |
 | Your own global middleware | No, unless it declares `#[RunsOnUnmatched]` |
 
@@ -388,7 +522,7 @@ class SecurityHeadersMiddleware implements MiddlewareInterface
 
 The attribute is read from the class listed under `globalMiddleware`, not from a `#[Preference]` that replaces it. Opt in only for middleware that does not depend on a route or on session state. In middleware that opts in, `$request->controller()` and `$request->action()` are `null`.
 
-Because session and auth middleware do not run, a custom error page (an `ExceptionRenderer` Preference) must not read the session, the logged-in user, flash messages or a CSRF token when rendering a 404 or 405. The session is not started there, so the read throws `SessionNotStartedException` and the 404 becomes a 500.
+Because session and auth middleware do not run, a custom error page (an `ExceptionRenderer` Preference) must not read the session, the logged-in user, flash messages or a CSRF token when rendering a 404 or 405. The session is not started there, so a read of session data throws `SessionNotStartedException` and the 404 becomes a 500. The session guard throws `AuthException` naming `SessionMiddleware`. A token guard works there, because it reads the request through [`ActiveRequest`](#activerequest).
 
 ### HEAD and OPTIONS
 
@@ -398,7 +532,9 @@ Because session and auth middleware do not run, a custom error page (an `Excepti
 ### Adding Middleware
 
 ```php title="AdminController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class AdminController
 {
@@ -440,7 +576,9 @@ class AuthMiddleware implements MiddlewareInterface
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
 
 ```php title="app/api/src/Controller/WebhookController.php"
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 use Marko\Session\Middleware\SessionMiddleware;
 
 #[WithoutMiddleware(SessionMiddleware::class)]
@@ -595,7 +733,7 @@ public function create(
 $title = $request->input('title', 'Untitled');
 ```
 
-A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` checks the `Accept` header, so you can pick a response format for the client:
+A malformed JSON body throws `MalformedJsonException` when it is read, never silently returning an empty payload. It implements `HttpExceptionInterface`, so the pipeline renders it as a `400` wherever it is thrown --- while binding controller parameters or inside your controller. `wantsJson()` follows the [JSON or HTML](#json-or-html) rule, so you can pick a response format for the client:
 
 ```php
 if ($request->wantsJson()) {
@@ -631,7 +769,7 @@ public function upload(Request $request): Response
 }
 ```
 
-The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. A move or read that the operating system refuses throws the same exception with that reason in its context. Calling `file()` on a multi-file input also throws --- use `files()` there.
+The client filename and media type are untrusted: `mimeType()` and `guessExtension()` inspect the file contents with `finfo` instead. Inputs submitted without a file are left out, so `hasFile()` is `false` for them. An upload that failed (for example, larger than `upload_max_filesize`) is still present but not valid; moving it, or moving any file twice, throws `UploadedFileException` naming the reason. A move or read that the operating system refuses throws the same exception with that reason in its context. Calling `file()` on a multi-file input also throws --- use `files()` there. When the request's `Content-Length` is over `post_max_size`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, rendered as a `413` (see [Request](#request)).
 
 To check type and size with 422 errors in the same shape as the rest of the form, use the file rules in [`marko/validation`](/docs/packages/validation/#validating-file-uploads) (`file`, `image`, `mimes`, `mimetypes`, `max_size`, `min_size`) instead of hand-written checks. `UploadedFile` implements `Marko\Core\Contracts\UploadedFileInterface`, the contract those rules depend on.
 
@@ -747,7 +885,12 @@ In production, let the web server send the bytes. Set `routing.file_offload` and
 ```
 
 ```php
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\File\LocalFileSource;
+use Marko\Routing\Http\FileResponse;
 use Marko\Routing\Http\FileResponseFactory;
+use Marko\Routing\Http\Request;
+use Marko\Routing\SafePath;
 
 public function __construct(
     private FileResponseFactory $fileResponseFactory,
@@ -772,6 +915,7 @@ With offload on, a `LocalFileSource` response carries `Content-Type`, `Last-Modi
 `StreamedResponse` takes a callback that receives the `OutputStreamer` and writes chunks as it produces them:
 
 ```php
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\OutputStreamer;
 use Marko\Routing\Http\StreamedResponse;
 
@@ -806,6 +950,7 @@ Use [Preferences](/docs/packages/core/) to replace a vendor's controller:
 ```php title="MyPostController.php"
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
 use Vendor\Blog\PostController;
 
 #[Preference(replaces: PostController::class)]
@@ -832,8 +977,10 @@ An `#[InheritRoute]` override keeps the parent's path and name, and also picks u
 To drop inherited middleware on purpose, exclude it on the override:
 
 ```php title="MyAdminController.php"
+use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 
 #[Preference(replaces: AdminController::class)]
 class MyAdminController extends AdminController
@@ -861,7 +1008,9 @@ Upgrade note: a subclass that previously dropped a parent's `#[Can]`, `#[RateLim
 Explicitly remove an inherited route:
 
 ```php title="MyPostController.php"
+use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\DisableRoute;
+use Marko\Routing\Http\Response;
 
 #[Preference(replaces: PostController::class)]
 class MyPostController extends PostController
@@ -880,14 +1029,9 @@ class MyPostController extends PostController
 If two modules define the same route, Marko throws `RouteConflictException` at boot:
 
 ```
-Route conflict detected for GET /products
-
-Defined in:
-  - Vendor\Catalog\ProductController::index()
-  - App\Store\ProductController::list()
-
-Resolution: Use #[Preference] to extend one controller,
-or use #[DisableRoute] to remove one route.
+Duplicate route defined for GET /products
+Existing: Vendor\Catalog\ProductController::index(), New: App\Store\ProductController::list()
+Use #[Preference] to replace the existing controller, or change the route path to avoid conflicts.
 ```
 
 Two routes with the same name fail the same way. The error lists both `Controller::action()` locations.
@@ -897,7 +1041,9 @@ Two routes with the same name fail the same way. The error lists both `Controlle
 Throw `HttpException` from a controller or middleware to respond with an error status. There is no global `abort()` helper --- throw the exception explicitly:
 
 ```php title="app/blog/src/Controller/PostController.php"
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Exceptions\HttpException;
+use Marko\Routing\Http\Response;
 
 #[Get('/posts/{id}')]
 public function show(int $id): Response
@@ -935,6 +1081,7 @@ These framework exceptions implement `HttpExceptionInterface`, so they render wi
 |---|---|---|
 | `Marko\Routing\Exceptions\InvalidRouteParameterException` | `400` | `{"message": "Missing required parameter 'id' of type 'int'"}` |
 | `Marko\Routing\Exceptions\UnsafePathException` | `404` | `{"message": "Not Found"}` (never the rejected path) |
+| `Marko\Routing\Exceptions\RequestBodyTooLargeException` | `413` | `{"message": "The request body is too large."}` |
 | `Marko\Security\Exceptions\CsrfTokenMismatchException` | `419` | `{"message": "CSRF token mismatch."}` |
 | `Marko\Validation\Exceptions\ValidationException` | `422` | `{"message": "The given data was invalid.", "errors": {"email": ["..."]}}` |
 | `Marko\Database\Exceptions\EntityNotFoundException` | `404` | `{"message": "Not found."}` (never the entity class or ID) |
@@ -970,7 +1117,14 @@ Only `getResponseData()` reaches the client. The exception message, file, and tr
 
 #### JSON or HTML
 
-`ExceptionRenderer` renders JSON when the request's `Accept` header contains `application/json` or a `+json` type (for example `application/problem+json`), or when there is no `Accept` header and the `Content-Type` is JSON. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
+One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionRenderer`, the middleware that answer `401`, `403` and `423` instead of redirecting, the [marko/errors-simple](/docs/packages/errors-simple/) and [marko/errors-advanced](/docs/packages/errors-advanced/) handlers, and the boot error page all use it:
+
+- When `Accept` names HTML (`text/html`, `application/xhtml+xml`) or JSON (`application/json`, any `+json` type such as `application/problem+json`), the one with the higher `q` wins, and JSON wins a tie. `q=0` refuses a type.
+- With no `Accept` header, an empty one, or only `*/*`, a JSON `Content-Type` means JSON.
+- Anything else is not JSON. A wildcard next to a named type never beats it.
+- Media types match whole and without regard to case, so `application/json-seq` is not JSON.
+
+`ExceptionRenderer` renders JSON under this rule. The body is the response data with a `message` key guaranteed. Otherwise it renders a minimal HTML page showing the status and message. The exception's headers are added in both cases.
 
 #### HTTP exception responders
 
@@ -1083,9 +1237,11 @@ marko route:list --method=GET --path=blog
 #[Head(path: '/path')]
 #[Options(path: '/path')]
 #[DisableRoute]
+#[InheritRoute]                                     // override keeps the parent's route; an override with no route attribute, #[InheritRoute] or #[DisableRoute] throws at boot
 #[Middleware(MiddlewareClass::class)]               // class or method; class-string or array
 #[WithoutMiddleware(MiddlewareClass::class)]        // class or method; class-string or array
 #[RoutePrefix(prefix: '/api', namePrefix: 'api.')] // class only
+#[RoutePrefix(config: 'admin.route_prefix')]        // class only; prefix from a config key, before any literal prefix
 #[RunsOnUnmatched]                                  // middleware class only; runs on 404/405/automatic OPTIONS
 #[RunsInnermost]                                    // global middleware class only; runs after route middleware
 ```
@@ -1231,6 +1387,9 @@ class Request
     public function headers(): array;
     public function server(string $key): ?string;
     public function ip(): ?string;
+    public function scheme(): string;
+    public function isSecure(): bool;
+    public function host(): ?string;
     public function withRoute(
         string $controller,
         string $action,
@@ -1241,21 +1400,23 @@ class Request
 }
 ```
 
-`ip()` returns `REMOTE_ADDR` from the server bag (equivalent to `server('REMOTE_ADDR')`). `cookie()` reads from the request's `$_COOKIE` bag and mirrors the signature of `query()` and `post()`. `withRoute()` returns a new immutable `Request` with the matched controller class and action method attached; `controller()` and `action()` retrieve them. The router attaches route context before invoking middleware, which allows middleware (such as `AdminAuthMiddleware`) to inspect which controller method is handling the request. `withRoute()` carries the uploaded files and the body (read or not) through unchanged.
+`ip()` returns the visitor's address: the one a [trusted proxy](#behind-a-proxy) reports, else `REMOTE_ADDR` from the server bag. `server('REMOTE_ADDR')` always returns the address that connected, the proxy's behind one. `scheme()` returns `https` or `http`: behind a trusted proxy the scheme it reports, else `https` when `HTTPS` is set and not `off` or `REQUEST_SCHEME` is `https`, else `http`. `isSecure()` is `scheme() === 'https'`. `host()` returns the host the visitor asked for, with its port as sent: behind a trusted proxy the host it reports, else the `Host` header, else `SERVER_NAME`. `cookie()` reads from the request's `$_COOKIE` bag and mirrors the signature of `query()` and `post()`. `withRoute()` returns a new immutable `Request` with the matched controller class and action method attached; `controller()` and `action()` retrieve them. The router attaches route context before invoking middleware, which allows middleware (such as `AdminAuthMiddleware`) to inspect which controller method is handling the request. `withRoute()` carries the uploaded files and the body (read or not) through unchanged.
 
 | Method | Description |
 | --- | --- |
 | `isJson()` | `true` when `Content-Type` is `application/json` or ends in `+json` (e.g. `application/vnd.api+json`) |
-| `wantsJson()` | `true` when the `Accept` header lists `application/json` or a `+json` type |
+| `wantsJson()` | `true` when the response should be JSON, by the [JSON or HTML](#json-or-html) rule |
 | `json($key, $default)` | The decoded JSON body, or one value from it by dot-notation key (`user.email`). Returns `[]` / `$default` for non-JSON requests and empty bodies. Throws `MalformedJsonException` for a malformed body |
-| `input($key, $default)` | The JSON body for JSON requests, form data otherwise, then the query string. With no key, the query string merged with the body (body values win) |
-| `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files |
-| `files($key)` | With no key, every uploaded file keyed like its form field. With a key, that field's files as a list |
-| `hasFile($key)` | Whether at least one file was uploaded for the field (check `isValid()` before using it) |
+| `input($key, $default)` | The JSON body for JSON requests, form data otherwise, then the query string. With no key, the query string merged with the body (body values win). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
+| `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files, and `RequestBodyTooLargeException` (`413`) when the body is over `post_max_size` |
+| `files($key)` | With no key, every uploaded file keyed like its form field. With a key, that field's files as a list. Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
+| `hasFile($key)` | Whether at least one file was uploaded for the field (check `isValid()` before using it). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
 
 The constructor accepts a `files` argument (`array<string, UploadedFile|array>`), so a request with uploads can be built without superglobals. Its `body` argument takes a string or a `RequestBody`.
 
-The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a POST declares a `Content-Length` over `post_max_size`, PHP has already discarded `$_POST` and `$_FILES`, so the body is never read: `post()`, `files()` and `input()` on a non-JSON request return empty results, and reading the body (`body()`, or `json()` / `input()` on a JSON request) throws `RequestBodyTooLargeException`, which the pipeline renders as a `413`. An oversized upload therefore reaches your code instead of exhausting `memory_limit`.
+The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a request declares a `Content-Length` over `post_max_size`, the body is never read. `body()`, `post()`, `input()`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, and the pipeline renders a `413`. For a POST, PHP has already discarded `$_POST` and `$_FILES`, so there is nothing valid to return. Nothing is thrown until one of these methods is called. `query()`, `header()`, `cookie()`, `server()` and `json()` on a non-JSON request do not throw. An oversized upload never exhausts `memory_limit`.
+
+An [HTTP exception responder](#http-exception-responders) that answers this `413` must not read the form fields or files, because that throws again.
 
 The `post_max_size` limit applies to every method, so a `PUT`, `PATCH`, `DELETE` or a `GET` with a body over it is answered with the same `413`. The read stops at the limit even when the request has no `Content-Length`. Urlencoded `PUT`, `PATCH` and `DELETE` bodies are parsed on first access, not while the request is built.
 
@@ -1269,7 +1430,10 @@ RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0
 RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
 public function exceedsLimit(): bool;            // checks the declared length without reading
-``` `fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
+public function ensureWithinLimit(): void;       // throws RequestBodyTooLargeException when the declared length is over the limit; never reads the body
+```
+
+`Request::fromGlobals()` normalizes `$_FILES`, including PHP's inverted `name[]` / `name[key]` layout for multi-file and nested inputs, and leaves out inputs submitted without a file (`UPLOAD_ERR_NO_FILE`).
 
 ### UploadedFile
 
@@ -1546,6 +1710,17 @@ interface MiddlewareInterface
 }
 ```
 
+### ActiveRequest
+
+`Marko\Routing\Http\ActiveRequest` says whether an HTTP request is being handled and which one. A guard uses it to tell a console command or queue job (no request) from a request whose own middleware has not run yet. The router sets it in `handle()` before any middleware runs, for matched and unmatched routes alike. It is not cleared when `handle()` returns, because a streamed response is sent after that. `RequestStateResetter` clears it before the next request, like every `ResettableInterface` instance. `RoutingBootstrapper` registers the shared instance.
+
+```php
+public function begin(Request $request): void; // called by the Router
+public function get(): ?Request;               // the request as the router received it
+public function isActive(): bool;
+public function reset(): void;
+```
+
 ### HttpException
 
 ```php
@@ -1600,7 +1775,6 @@ public function render(
     HttpExceptionInterface $exception,
     Request $request,
 ): Response; // asks the responders first
-public function wantsJson(Request $request): bool;
 protected function renderJson(
     int $statusCode,
     array $data,

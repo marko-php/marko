@@ -23,6 +23,30 @@ class QueueException extends MarkoException
         );
     }
 
+    public static function missingHandleMethod(
+        string $jobClass,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Job $jobClass cannot run: it has no usable handle() method.",
+            context: $reason,
+            suggestion: "Add a public handle() method to $jobClass, with the services it needs as parameters,"
+                . ' e.g. public function handle(MailerInterface $mailer): void.',
+        );
+    }
+
+    public static function invalidFailedMethod(
+        string $jobClass,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Job $jobClass cannot run: its failed() method is not usable.",
+            context: $reason,
+            suggestion: 'A job that implements FailableJobInterface needs a public failed() method that takes the'
+                . ' Throwable first, e.g. public function failed(Throwable $exception, LoggerInterface $logger): void.',
+        );
+    }
+
     public static function noQueuesGiven(): self
     {
         return new self(

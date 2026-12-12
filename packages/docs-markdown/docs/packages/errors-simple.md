@@ -16,13 +16,15 @@ Non-fatal PHP errors (warnings, notices, deprecations) are reported via `error_l
 
 The one exception is a warning in a development web request (`MARKO_ENV` of `development`, `dev` or `local`). It is thrown as an `ErrorException`, so the request stops at the line that warned and the error page shows it. Code that runs on after a warning in production (a failed `imagecreatefromstring()` that returns `false`, for example) shows the error page in development instead, so check its input before the call rather than relying on the warning.
 
+On the command line, a script that ends with an uncaught exception exits with status 255, like PHP without a handler. Shutdown functions still run. Calling `handle()` or `handleException()` yourself does not end the process.
+
 ## Installation
 
 ```bash
 composer require marko/errors-simple
 ```
 
-The handler registers automatically via module boot --- no configuration required. `ErrorHandlerInterface` is bound as a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
+The handler registers automatically via module boot --- no configuration required. The module binds `ErrorHandlerInterface` to `AdvancedErrorHandler` when `marko/errors-advanced` is installed, and to `SimpleErrorHandler` otherwise. A binding in an app module, or a Preference on `ErrorHandlerInterface`, still wins. The handler is a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
 
 ## Usage
 
@@ -69,7 +71,7 @@ Detection is delegated to core's [`AppEnvironment`](/docs/packages/core/#applica
 
 Uncaught exceptions are sent with status `500`. Exceptions that carry an HTTP meaning --- anything implementing `Marko\Core\Exceptions\HttpExceptionInterface`, such as `HttpException::notFound()` or `ValidationException` --- are normally rendered inside the routing pipeline (see [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions)) and never reach the handler. If one is thrown outside the pipeline (for example in a boot callback during a request), the handler uses its status and headers instead of `500`.
 
-When the request `Accept` header contains `application/json` or a `+json` type (or there is no `Accept` header and the `Content-Type` is JSON), the handler responds with `Content-Type: application/json`:
+When the request wants JSON (see [JSON or HTML](/docs/packages/routing/#json-or-html)), the handler responds with `Content-Type: application/json`:
 
 ```json
 // Production
@@ -216,7 +218,7 @@ class Environment
     public function isDevelopment(): bool; // delegates to AppEnvironment::isDevelopment()
     public function isProduction(): bool; // !isDevelopment(): unset, staging, etc. hide details
     public function appEnvironment(): AppEnvironment;
-    public function acceptsJson(): bool; // reads $server, defaulting to $_SERVER
+    public function acceptsJson(): bool; // the JSON or HTML rule, read from $server (default $_SERVER)
 }
 ```
 

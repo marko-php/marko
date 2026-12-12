@@ -13,7 +13,7 @@ For cross-origin requests, install [marko/cors](/docs/packages/cors/). `marko/se
 composer require marko/security
 ```
 
-Requires [marko/session](/docs/packages/session/) and [marko/encryption](/docs/packages/encryption/) for CSRF token management.
+Requires [marko/session](/docs/packages/session/) for CSRF token management. It is a contract only, so also install a session driver, such as [marko/session-file](/docs/packages/session-file/). `CsrfMiddleware` runs on every route, so without a session driver every matched route fails.
 
 ## Configuration
 
@@ -45,6 +45,7 @@ Installing `marko/security` protects every route. Its `module.php` registers `Cs
 
 ```php
 use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
 
 class FormController
 {
@@ -59,11 +60,16 @@ class FormController
 
 The middleware reads the token from the `_token` form field, the `X-CSRF-TOKEN` header, or the `X-XSRF-TOKEN` header. Safe methods (GET, HEAD, OPTIONS) are skipped.
 
+A form post whose `Content-Length` is over `post_max_size` gets a `413`, not a `419`: PHP has discarded the token with the rest of the form, and reading it throws `RequestBodyTooLargeException`.
+
 It carries `#[RunsInnermost]`, so it checks the token after the route's own middleware (see [Innermost global middleware](/docs/packages/routing/#innermost-global-middleware)). An auth guard on the route answers a logged out visitor's stale form with its login redirect, not a `419`. When that middleware logs the visitor in, for example from a remember-me cookie, the login rotates the token, and the token the request arrived with is still accepted for that one request.
 
 Route middleware therefore also sees requests that end in a `419`. A route that needs the token checked before its own middleware, for a rate limiter that should only count verified requests, excludes the global check and lists `RouteCsrfMiddleware` where the check belongs. The admin panel's login route does this:
 
 ```php
+use Marko\RateLimiter\Middleware\RateLimitMiddleware;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Security\Middleware\RouteCsrfMiddleware;
 
@@ -89,6 +95,7 @@ Webhook receivers, token-authenticated APIs and other routes that are not driven
 ```php
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Session\Middleware\SessionMiddleware;
 
@@ -112,6 +119,7 @@ Issuing a token (`CsrfTokenManagerInterface::get()` the first time) writes it to
 Include the token in forms:
 
 ```php
+use Marko\Routing\Http\Response;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 
 readonly class ContactController
@@ -143,13 +151,13 @@ A request whose session is only read and then discarded (a cookieless visitor on
 
 ### Security Headers
 
-Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)).
+Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)). The exception is an uncaught error that is not an HTTP exception: it passes through the middleware to your error handler, so that `500` page carries none of these headers.
 
 Headers are configured in `config/security.php` under the `headers` key (see [Configuration](#configuration) above):
 
 - An empty value omits that header.
 - A header the response already carries is left alone (names compared case-insensitively). A controller or inner middleware that sets its own `Content-Security-Policy` or `X-Frame-Options` keeps it, so one route can send a stricter or looser policy than the default.
-- `Strict-Transport-Security` is sent only on HTTPS responses: when the server reports `HTTPS` (anything but `off`), `REQUEST_SCHEME` is `https`, or the first `X-Forwarded-Proto` value is `https` (a TLS-terminating proxy). Browsers ignore HSTS on plain HTTP, so a forged `X-Forwarded-Proto` gains nothing.
+- `Strict-Transport-Security` is sent only on HTTPS responses: when the request is secure (`Request::isSecure()`): the server reports `HTTPS` (anything but `off`), `REQUEST_SCHEME` is `https`, or a trusted proxy reports `https`. Behind a proxy that terminates TLS, list the proxy in `routing.trusted_proxies`, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy), or have the web server set `HTTPS=on`. An `X-Forwarded-Proto` header from an address that is not trusted is ignored. With a trusted proxy, the last value of the header counts, and `http` from the proxy wins over `HTTPS=on`.
 - `X-XSS-Protection` defaults to `0`, which turns off the legacy browser XSS auditor. The old `1; mode=block` value is deprecated and opened XS-Leak attacks in the browsers that still honoured it. Set the value to `''` to omit the header.
 
 ```php
@@ -202,7 +210,7 @@ if (!$this->csrfTokenManager->validate($submittedToken)) {
 }
 ```
 
-Tokens are generated using 32 random bytes encrypted via [marko/encryption](/docs/packages/encryption/) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
+A token is 32 random bytes written in hexadecimal (64 characters) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
 
 ## Customization
 
@@ -282,7 +290,6 @@ use Marko\Security\CsrfTokenManager;
 
 public function __construct(
     SessionInterface $session,
-    EncryptorInterface $encryptor,
     string $sessionKey = '_csrf_token', // module.php passes security.csrf.session_key
 );
 ```

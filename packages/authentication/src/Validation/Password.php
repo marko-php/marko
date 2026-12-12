@@ -6,13 +6,14 @@ namespace Marko\Authentication\Validation;
 
 use InvalidArgumentException;
 use Marko\Validation\Contracts\MultiMessageRuleInterface;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 /**
  * Password strength rule. Each builder method returns a new rule, so tightening the
  * configured defaults from AuthRules::password() for one form never changes them.
  * Every failed requirement is reported as its own error.
  */
-readonly class Password implements MultiMessageRuleInterface
+readonly class Password implements MultiMessageRuleInterface, ParameterizedRuleInterface
 {
     /**
      * @throws InvalidArgumentException When $min is below 1
@@ -137,6 +138,13 @@ readonly class Password implements MultiMessageRuleInterface
         }
 
         return $messages;
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'min' => $this->min,
+        ];
     }
 
     private function matches(

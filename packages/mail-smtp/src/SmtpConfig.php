@@ -7,7 +7,7 @@ namespace Marko\Mail\Smtp;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\Mail\Config\MailConfig;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 use Time\Duration;
 
 readonly class SmtpConfig

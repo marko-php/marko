@@ -1,9 +1,9 @@
 ---
 title: marko/search
-description: Generic search abstraction — add full-text search to any entity with a database driver included and support for Elasticsearch, Meilisearch, and Typesense.
+description: Generic search abstraction — add text search to any entity with a database driver included, and write your own driver for an engine such as Elasticsearch, Meilisearch, or Typesense.
 ---
 
-Generic search abstraction --- add full-text search to any entity with a database driver included and support for Elasticsearch, Meilisearch, and Typesense. Search provides a driver-based architecture for querying any entity with filtering, sorting, and pagination. Entities declare their searchable fields and weights by implementing `SearchableInterface`. The `DatabaseSearchDriver` executes SQL LIKE queries across those fields. Additional drivers for Elasticsearch, Meilisearch, and Typesense can be wired in without changing application code.
+Generic search abstraction --- add text search to any entity with a database driver included, and write your own driver for an engine such as Elasticsearch, Meilisearch, or Typesense. Search provides a driver-based architecture for querying any entity with filtering, sorting, and pagination. Entities declare their searchable fields and weights by implementing `SearchableInterface`. The `DatabaseSearchDriver` executes SQL LIKE queries across those fields. It is the only driver Marko ships; a driver for another engine implements `SearchInterface` and comes with a `SearchDriverFactoryInterface` that creates it (see [Customization](#customization)).
 
 ## Installation
 
@@ -11,11 +11,13 @@ Generic search abstraction --- add full-text search to any entity with a databas
 composer require marko/search
 ```
 
+This installs `marko/database`, but not a database driver. `DatabaseSearchDriver` needs one: [`marko/database-pgsql`](/docs/packages/database-pgsql/), [`marko/database-mysql`](/docs/packages/database-mysql/) or [`marko/database-sqlite`](/docs/packages/database-sqlite/).
+
 ## Usage
 
 ### Implementing SearchableInterface
 
-Make any entity searchable by implementing `getSearchableFields()`. Return a map of field names to boost weights --- higher weights increase relevance:
+Make any entity searchable by implementing `getSearchableFields()`. Return a map of field names to boost weights. The weights are there for drivers that rank by relevance: `DatabaseSearchDriver` ignores them and returns rows in the order `withSort()` asks for.
 
 ```php
 use Marko\Search\Contracts\SearchableInterface;
@@ -106,25 +108,48 @@ $criteria = SearchCriteria::create('php tutorial')
 
 ### Executing a Search
 
-Instantiate `DatabaseSearchDriver` with a database connection, table name, searchable entity, and `SearchConfig` (inject it, or build it from the `ConfigRepositoryInterface`), then call `search()`:
+A search driver belongs to one table and one searchable, so `marko/search` binds no shared `SearchInterface`. Inject `SearchDriverFactoryInterface`, call `create()` with the table name and the searchable, then call `search()` on the driver it returns:
 
 ```php
-use Marko\Search\Config\SearchConfig;
-use Marko\Search\Driver\DatabaseSearchDriver;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Value\SearchCriteria;
+use Marko\Search\Value\SearchResult;
 
-$driver = new DatabaseSearchDriver(
-    connection: $connection,
-    tableName: 'posts',
-    searchable: new Post(),
-    config: $searchConfig,
-);
+readonly class PostFinder
+{
+    public function __construct(
+        private SearchDriverFactoryInterface $searchDriverFactory,
+    ) {}
 
-$result = $driver->search(
-    query: 'php tutorial',
-    criteria: $criteria,
-);
+    public function find(
+        string $query,
+        SearchCriteria $criteria,
+    ): SearchResult {
+        $driver = $this->searchDriverFactory->create('posts', new Post());
+
+        return $driver->search($query, $criteria);
+    }
+}
 ```
+
+An application with one searchable can bind `SearchInterface` in its own `module.php` with a closure that calls the factory, and then inject `SearchInterface` directly:
+
+```php title="app/shop/module.php"
+use Marko\Core\Container\ContainerInterface;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
+use Marko\Search\Contracts\SearchInterface;
+
+return [
+    'bindings' => [
+        SearchInterface::class => function (ContainerInterface $container): SearchInterface {
+            return $container->get(SearchDriverFactoryInterface::class)
+                ->create('posts', new Post());
+        },
+    ],
+];
+```
+
+Requesting `SearchInterface` without such a binding throws `NoDriverException`, which points to the factory.
 
 ### Working with Results
 
@@ -195,17 +220,23 @@ Your app's `config/search.php` is merged over this default, so set `max_offset` 
 
 ## Customization
 
-Swap the search driver via a [Preference](/docs/packages/core/) without changing call sites:
+To use another engine, write a driver that implements `SearchInterface` and a factory that returns it. Replace the shipped factory with a [Preference](/docs/packages/core/), and call sites that inject `SearchDriverFactoryInterface` do not change:
 
 ```php
 use Marko\Core\Attributes\Preference;
+use Marko\Search\Contracts\SearchableInterface;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Contracts\SearchInterface;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchResult;
 
-#[Preference(replaces: SearchInterface::class)]
-class MeilisearchDriver implements SearchInterface
+readonly class MeilisearchDriver implements SearchInterface
 {
+    public function __construct(
+        private string $index,
+        private SearchableInterface $searchable,
+    ) {}
+
     public function search(
         string $query,
         SearchCriteria $criteria,
@@ -213,7 +244,20 @@ class MeilisearchDriver implements SearchInterface
         // Meilisearch implementation
     }
 }
+
+#[Preference(replaces: SearchDriverFactoryInterface::class)]
+readonly class MeilisearchDriverFactory implements SearchDriverFactoryInterface
+{
+    public function create(
+        string $tableName,
+        SearchableInterface $searchable,
+    ): SearchInterface {
+        return new MeilisearchDriver($tableName, $searchable);
+    }
+}
 ```
+
+A Composer package must use a Preference. If a package binds `SearchDriverFactoryInterface` or `SearchInterface` in its own `module.php` and another vendor module binds the same interface, the app fails at boot with `BindingConflictException`.
 
 ## API Reference
 
@@ -229,6 +273,21 @@ public function search(
     SearchCriteria $criteria,
 ): SearchResult;
 ```
+
+### SearchDriverFactoryInterface
+
+```php
+use Marko\Search\Contracts\SearchableInterface;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
+use Marko\Search\Contracts\SearchInterface;
+
+public function create(
+    string $tableName,
+    SearchableInterface $searchable,
+): SearchInterface;
+```
+
+Bound to `DatabaseSearchDriverFactory` by `module.php`.
 
 ### SearchableInterface
 
@@ -352,8 +411,26 @@ Filter fields must be filterable and the sort column sortable, and each row retu
 
 The driver uses `LIKE`, so searchable fields must be text columns; PostgreSQL has no `LIKE` on integer columns. Filterable and sortable columns can be any type.
 
+### DatabaseSearchDriverFactory
+
+```php
+use Marko\Core\Container\ObjectFactoryInterface;
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Search\Config\SearchConfig;
+use Marko\Search\Driver\DatabaseSearchDriverFactory;
+
+public function __construct(
+    private ConnectionInterface $connection,
+    private SearchConfig $config,
+    private ObjectFactoryInterface $objectFactory,
+);
+```
+
+Implements `SearchDriverFactoryInterface`. `create()` builds a `DatabaseSearchDriver` for the given table and searchable through the object factory, so a Preference on `DatabaseSearchDriver` applies.
+
 ### Exceptions
 
 | Exception | Description |
 |-----------|-------------|
+| `NoDriverException` | Thrown when `SearchInterface` is requested and nothing binds it. The suggestion points to `SearchDriverFactoryInterface` |
 | `SearchException` | Base exception for all search errors --- includes `getContext()` and `getSuggestion()` methods. Thrown for an invalid identifier, a filter on a column that is not filterable, a sort by a column that is not sortable, a page below 1, a page beyond `search.max_offset` (`pageBeyondMaxOffset()`), and a `search.max_per_page` below 1 (`invalidMaxPerPage()`) |

@@ -26,7 +26,7 @@ class LayoutController
 }
 ```
 
-In dev (`vite.useDevServer = true`), this emits `<script type="module">` tags pointing at the Vite dev server. In production, it reads `public/build/.vite/manifest.json` and emits hashed `<script>`, `<link rel="stylesheet">`, and `<link rel="modulepreload">` tags.
+In dev (`vite.use_dev_server = true`), this emits `<script type="module">` tags pointing at the Vite dev server. In production, it reads `public/build/.vite/manifest.json` and emits hashed `<script>`, `<link rel="stylesheet">`, and `<link rel="modulepreload">` tags.
 
 ## Documentation
 

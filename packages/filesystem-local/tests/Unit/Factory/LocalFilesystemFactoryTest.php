@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Exceptions\FilesystemException;
@@ -36,7 +37,7 @@ it('resolves a relative disk root against the project root, not the working dire
     chdir($workingDirectory);
 
     try {
-        $factory = new LocalFilesystemFactory(new ProjectPaths($projectRoot));
+        $factory = new LocalFilesystemFactory(new ProjectPaths($projectRoot), new Container());
         $filesystem = $factory->create(['path' => 'storage/app']);
         $filesystem->write('hello.txt', 'hi');
 
@@ -50,7 +51,7 @@ it('resolves a relative disk root against the project root, not the working dire
 });
 
 it('uses an absolute disk root as given', function (string $root) {
-    $factory = new LocalFilesystemFactory(new ProjectPaths('/project'));
+    $factory = new LocalFilesystemFactory(new ProjectPaths('/project'), new Container());
 
     expect(localDiskBasePath($factory->create(['path' => $root])))->toBe($root);
 })->with([
@@ -61,7 +62,7 @@ it('uses an absolute disk root as given', function (string $root) {
 ]);
 
 it('throws when the disk configuration has no path', function () {
-    $factory = new LocalFilesystemFactory(new ProjectPaths('/project'));
+    $factory = new LocalFilesystemFactory(new ProjectPaths('/project'), new Container());
 
     $factory->create([]);
 })->throws(FilesystemException::class, 'Missing path in disk configuration');

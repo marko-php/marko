@@ -8,8 +8,8 @@ use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionFactoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Sqlite\Connection\SqliteConnection;
-use Marko\Database\Sqlite\Connection\SqliteConnectionFactory;
 use Marko\Database\Sqlite\Exceptions\ConnectionException;
+use Marko\Database\Sqlite\Tests\Fixtures\SqliteContainer;
 
 function sqliteMemoryConnection(): SqliteConnection
 {
@@ -85,7 +85,7 @@ describe('SqliteConnection queries', function (): void {
     });
 
     it('makes a SqliteConnection from the connection factory', function (): void {
-        $factory = new SqliteConnectionFactory();
+        $factory = SqliteContainer::build(SqliteContainer::config())->get(ConnectionFactoryInterface::class);
         $connection = $factory->make(DatabaseConfig::fromArray(['driver' => 'sqlite', 'database' => ':memory:']));
 
         expect($factory)->toBeInstanceOf(ConnectionFactoryInterface::class)

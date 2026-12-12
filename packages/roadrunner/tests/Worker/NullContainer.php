@@ -28,6 +28,11 @@ class NullContainer implements ContainerInterface
         return false;
     }
 
+    public function bind(
+        string $interface,
+        string|Closure $implementation,
+    ): void {}
+
     public function singleton(string $id): void {}
 
     public function instance(
@@ -37,6 +42,7 @@ class NullContainer implements ContainerInterface
 
     public function call(
         Closure $callable,
+        array $arguments = [],
     ): never {
         throw new RuntimeException('Unexpected container call() in test.');
     }

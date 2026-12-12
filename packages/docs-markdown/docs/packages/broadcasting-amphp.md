@@ -66,7 +66,7 @@ return [
 | `max_connections`, `max_connections_per_ip` | Open streams per process and per client IP. Requests over a limit get `503` with `Retry-After`. Set `max_connections_per_ip` to `0` to disable the per-IP limit |
 | `idle_timeout` | Seconds a connection may stay open without sending a request before the server closes it (default `10`, minimum `1`, env `BROADCASTING_AMPHP_IDLE_TIMEOUT`). Building the config throws below `1`, because an unlimited timeout lets clients hold sockets forever |
 | `allowed_origins` | Origins allowed to open streams (`*` allows any). Other origins get `403` |
-| `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP stream limit. When set, the per-IP socket limit is turned off (see [Connection Limits](#connection-limits)) |
+| `trusted_proxies` | Proxy addresses or CIDRs whose `X-Forwarded-For` header sets the client IP for the per-IP stream limit. When set, the per-IP socket limit is turned off (see [Connection Limits](#connection-limits)). It is separate from `routing.trusted_proxies`, because this server may sit behind a different proxy than the app (see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy)) |
 | `token_ttl` | Lifetime of subscriber tokens, in seconds. A stream opened with a token is closed with a `reconnect` event at the next heartbeat or event delivery after the token expires, so the browser reconnects with a fresh token. With `0`, private streams close at their first heartbeat |
 | `log_interval` | Seconds between connection-count log lines (`0` disables them) |
 

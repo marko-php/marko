@@ -14,7 +14,7 @@ Note: PostgreSQL does not support pattern-based subscriptions. Calling `psubscri
 composer require marko/pubsub-pgsql
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/postgres`. To use the `pubsub:listen` command, also install `marko/amphp`.
 
 ## Usage
 
@@ -83,9 +83,11 @@ public function psubscribe(string ...$patterns): Subscription; // throws Unsuppo
 Iterates incoming `NOTIFY` payloads as `Message` instances. Implements `Subscription` (`IteratorAggregate<int, Message>`).
 
 ```php
-public function getIterator(): Generator; // yields Message
+public function getIterator(?Duration $idleAfter = null): Generator; // yields Message, plus null per $idleAfter of silence
 public function cancel(): void;
 ```
+
+Iterate a subscription once. Leaving the loop and iterating again can lose a message that was read ahead.
 
 ### `PgSqlPubSubConnection`
 

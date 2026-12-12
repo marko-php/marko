@@ -10,6 +10,7 @@ use Marko\Debugbar\Exceptions\DebugbarConfigException;
 function makeAccessGate(
     array $debugbar = [],
     string $environment = 'local',
+    array $routing = [],
 ): AccessGate {
     $config = new ConfigRepository([
         'debugbar' => array_replace_recursive([
@@ -18,9 +19,9 @@ function makeAccessGate(
             'route' => [
                 'open' => false,
                 'allowed_ips' => ['127.0.0.1', '::1'],
-                'trusted_proxies' => [],
             ],
         ], $debugbar),
+        'routing' => $routing,
     ]);
 
     return new AccessGate($config, new AppEnvironment(['APP_ENV' => $environment]));
@@ -82,31 +83,148 @@ describe('client allowlist', function (): void {
 });
 
 describe('reverse proxies', function (): void {
-    it('denies a loopback peer that forwards X-Forwarded-For when no proxy is trusted', function (): void {
-        $server = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.9'];
+    it('refuses a request with proxy headers of either family from an untrusted address', function (
+        string $family,
+        array $headers,
+    ): void {
+        foreach ([[], ['trusted_proxies' => ['10.0.0.2']]] as $routing) {
+            $gate = makeAccessGate(routing: [...$routing, 'trusted_proxy_headers' => $family]);
 
-        expect(makeAccessGate()->clientAllowed($server))->toBeFalse();
+            foreach (['127.0.0.1', '::1'] as $peer) {
+                expect($gate->clientAllowed(['REMOTE_ADDR' => $peer, 'HTTP_HOST' => 'localhost', ...$headers]))
+                    ->toBeFalse($peer);
+            }
+        }
+    })->with([
+        'X-Forwarded-For with its family' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => '::1']],
+        'Forwarded with the other family' => ['x-forwarded', ['HTTP_FORWARDED' => 'for="[::1]"']],
+        'Forwarded with its family' => ['forwarded', ['HTTP_FORWARDED' => 'for="[::1]"']],
+        'X-Forwarded-For with the other family' => ['forwarded', ['HTTP_X_FORWARDED_FOR' => '::1']],
+    ]);
+
+    it('refuses an untrusted loopback peer that forwards a loopback client', function (): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']]);
+        $server = [
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_HOST' => 'localhost',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1',
+        ];
+
+        expect($gate->clientAllowed($server))->toBeFalse();
     });
 
-    it('denies a loopback peer that forwards a Forwarded header when no proxy is trusted', function (): void {
-        $server = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_FORWARDED' => 'for=203.0.113.9'];
+    it('refuses a garbage, empty or fully trusted chain from a proxy on 127.0.0.1', function (
+        string $family,
+        array $headers,
+    ): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['127.0.0.1'], 'trusted_proxy_headers' => $family]);
 
-        expect(makeAccessGate()->clientAllowed($server))->toBeFalse();
+        expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', ...$headers]))
+            ->toBeFalse();
+    })->with([
+        'unknown hop' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => 'unknown']],
+        'empty header' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => '']],
+        'only the proxy' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']],
+        'only proxies' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => '127.0.0.1, 127.0.0.1']],
+        'garbage in front of the proxy' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => 'garbage, 127.0.0.1']],
+        'Forwarded unknown hop' => ['forwarded', ['HTTP_FORWARDED' => 'for=unknown']],
+        'Forwarded empty header' => ['forwarded', ['HTTP_FORWARDED' => '']],
+        'Forwarded only the proxy' => ['forwarded', ['HTTP_FORWARDED' => 'for=127.0.0.1']],
+        'Forwarded hidden hop' => ['forwarded', ['HTTP_FORWARDED' => 'for=_hidden']],
+    ]);
+
+    it('refuses a trusted proxy on 127.0.0.1 that sends only a marker header', function (
+        string $marker,
+    ): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['127.0.0.1']]);
+
+        foreach (['127.0.0.1', '203.0.113.9'] as $value) {
+            expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', $marker => $value]))
+                ->toBeFalse($value);
+        }
+    })->with(['HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_VIA']);
+
+    it('refuses a trusted proxy on 127.0.0.1 that sends only the family that is not configured', function (
+        string $family,
+        string $header,
+    ): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['127.0.0.1'], 'trusted_proxy_headers' => $family]);
+
+        expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', $header => '::1']))
+            ->toBeFalse();
+    })->with([
+        'Forwarded under x-forwarded' => ['x-forwarded', 'HTTP_FORWARDED'],
+        'X-Forwarded-For under forwarded' => ['forwarded', 'HTTP_X_FORWARDED_FOR'],
+    ]);
+
+    it('refuses a trusted proxy on 127.0.0.1 that sends only a scheme or a host', function (
+        string $family,
+        string $header,
+        string $value,
+    ): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['127.0.0.1'], 'trusted_proxy_headers' => $family]);
+
+        expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', $header => $value]))
+            ->toBeFalse();
+    })->with([
+        'X-Forwarded-Proto, x-forwarded' => ['x-forwarded', 'HTTP_X_FORWARDED_PROTO', 'https'],
+        'X-Forwarded-Host, x-forwarded' => ['x-forwarded', 'HTTP_X_FORWARDED_HOST', 'shop.example'],
+        'X-Forwarded-Proto, forwarded' => ['forwarded', 'HTTP_X_FORWARDED_PROTO', 'https'],
+        'X-Forwarded-Host, forwarded' => ['forwarded', 'HTTP_X_FORWARDED_HOST', 'shop.example'],
+    ]);
+
+    it('lets a direct loopback client with X-Forwarded-Proto in when no proxy is configured', function (): void {
+        $server = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost'];
+        $elsewhere = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']]);
+
+        expect(makeAccessGate()->clientAllowed([...$server, 'HTTP_X_FORWARDED_PROTO' => 'https']))->toBeTrue()
+            ->and(makeAccessGate()->clientAllowed([...$server, 'HTTP_X_FORWARDED_HOST' => 'shop.example']))->toBeTrue()
+            ->and($elsewhere->clientAllowed([...$server, 'HTTP_X_FORWARDED_PROTO' => 'https']))->toBeTrue()
+            ->and($elsewhere->clientAllowed([...$server, 'HTTP_X_FORWARDED_HOST' => 'shop.example']))->toBeTrue();
     });
 
-    it('denies even a forwarded loopback client when the peer is not a trusted proxy', function (): void {
-        $server = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '127.0.0.1'];
+    it('checks the right-most hop with a wildcard, not an address the visitor put in front', function (): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['*']]);
+        $server = [
+            'REMOTE_ADDR' => '198.51.100.7',
+            'HTTP_HOST' => 'localhost',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1, 203.0.113.9',
+        ];
 
-        expect(makeAccessGate()->clientAllowed($server))->toBeFalse();
+        expect($gate->clientAllowed($server))->toBeFalse();
     });
+
+    it('believes the header of a direct visitor with a wildcard', function (): void {
+        // The documented risk of `*`: it trusts whoever connects, so a visitor who reaches the app
+        // directly can say that it is a local client. `*` is safe only when the proxy is the only way in.
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['*']]);
+        $server = [
+            'REMOTE_ADDR' => '203.0.113.9',
+            'HTTP_HOST' => 'localhost',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1',
+        ];
+
+        expect($gate->clientAllowed($server))->toBeTrue();
+    });
+
+    it('does not read an address from the family that is not configured', function (
+        string $family,
+        array $headers,
+    ): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['127.0.0.1'], 'trusted_proxy_headers' => $family]);
+
+        expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', ...$headers]))
+            ->toBeFalse();
+    })->with([
+        'x-forwarded' => ['x-forwarded', ['HTTP_X_FORWARDED_FOR' => '203.0.113.9', 'HTTP_FORWARDED' => 'for="[::1]"']],
+        'forwarded' => ['forwarded', ['HTTP_FORWARDED' => 'for=203.0.113.9', 'HTTP_X_FORWARDED_FOR' => '::1']],
+    ]);
 
     it('checks the forwarded client against the allowlist behind a trusted proxy', function (): void {
-        $gate = makeAccessGate([
-            'route' => [
-                'allowed_ips' => ['192.0.2.10'],
-                'trusted_proxies' => ['127.0.0.1'],
-            ],
-        ]);
+        $gate = makeAccessGate(
+            ['route' => ['allowed_ips' => ['192.0.2.10']]],
+            routing: ['trusted_proxies' => ['127.0.0.1']],
+        );
 
         expect($gate->clientAllowed(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '192.0.2.10']))
             ->toBeTrue()
@@ -115,15 +233,19 @@ describe('reverse proxies', function (): void {
     });
 
     it('uses the right-most untrusted hop so a spoofed left-most entry cannot pass', function (): void {
-        $gate = makeAccessGate(['route' => ['trusted_proxies' => ['10.0.0.2']]]);
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']]);
 
-        $server = ['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '127.0.0.1, 203.0.113.9'];
+        $server = [
+            'REMOTE_ADDR' => '10.0.0.2',
+            'HTTP_HOST' => 'localhost',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1, 203.0.113.9',
+        ];
 
         expect($gate->clientAllowed($server))->toBeFalse();
     });
 
-    it('reads the client from an RFC 7239 Forwarded header behind a trusted proxy', function (): void {
-        $gate = makeAccessGate(['route' => ['trusted_proxies' => ['10.0.0.2']]]);
+    it('reads the client from a Forwarded header when that family is configured', function (): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2'], 'trusted_proxy_headers' => 'forwarded']);
 
         expect($gate->clientAllowed([
             'REMOTE_ADDR' => '10.0.0.2',
@@ -141,13 +263,44 @@ describe('reverse proxies', function (): void {
             ->toBeFalse();
     });
 
-    it('denies when a forwarded hop is not a valid IP address', function (): void {
-        $gate = makeAccessGate(['route' => ['trusted_proxies' => ['10.0.0.2']]]);
+    it('trusts a proxy in an address range', function (): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.0/24']]);
+        $forwarded = fn (string $peer): array => [
+            'REMOTE_ADDR' => $peer,
+            'HTTP_HOST' => 'localhost',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1',
+        ];
 
-        expect($gate->clientAllowed(['REMOTE_ADDR' => '10.0.0.2', 'HTTP_FORWARDED' => 'for=unknown']))
+        expect($gate->clientAllowed($forwarded('10.0.0.77')))->toBeTrue()
+            ->and($gate->clientAllowed($forwarded('10.0.1.77')))->toBeFalse();
+    });
+
+    it('checks the raw Host of a forwarded loopback client and ignores X-Forwarded-Host', function (): void {
+        $gate = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']]);
+        $server = [
+            'REMOTE_ADDR' => '10.0.0.2',
+            'HTTP_X_FORWARDED_FOR' => '127.0.0.1',
+        ];
+
+        expect(
+            $gate->clientAllowed(
+                [...$server, 'HTTP_HOST' => 'attacker.example', 'HTTP_X_FORWARDED_HOST' => 'localhost'],
+            ),
+        )
             ->toBeFalse()
-            ->and($gate->clientAllowed(['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '']))
-            ->toBeFalse();
+            ->and(
+                $gate->clientAllowed(
+                    [...$server, 'HTTP_HOST' => 'localhost', 'HTTP_X_FORWARDED_HOST' => 'attacker.example'],
+                ),
+            )
+            ->toBeTrue();
+    });
+
+    it('lets a direct loopback client in when no proxy is configured', function (): void {
+        $server = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost'];
+
+        expect(makeAccessGate()->clientAllowed($server))->toBeTrue()
+            ->and(makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']])->clientAllowed($server))->toBeTrue();
     });
 });
 
@@ -244,7 +397,8 @@ describe('host check', function (): void {
 
     it('checks the Host of a loopback client forwarded by a trusted proxy', function (): void {
         $gate = makeAccessGate(
-            ['route' => ['trusted_proxies' => ['10.0.0.2'], 'allowed_ips' => ['127.0.0.1', '192.0.2.10']]],
+            ['route' => ['allowed_ips' => ['127.0.0.1', '192.0.2.10']]],
+            routing: ['trusted_proxies' => ['10.0.0.2']],
         );
         $forwarded = fn (string $client, string $host): array => [
             'REMOTE_ADDR' => '10.0.0.2',
@@ -262,7 +416,7 @@ describe('host check', function (): void {
         function (): void {
             $markers = ['HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_VIA'];
             $untrusted = makeAccessGate();
-            $trusted = makeAccessGate(['route' => ['trusted_proxies' => ['10.0.0.2']]]);
+            $trusted = makeAccessGate(routing: ['trusted_proxies' => ['10.0.0.2']]);
 
             foreach ($markers as $marker) {
                 expect(

@@ -68,17 +68,17 @@ my-module/
 │   ├── Model/            # Domain models / entities
 │   ├── Repository/       # Data access
 │   ├── Observer/         # Event observers
-│   └── Plugin/           # Method plugins
+│   ├── Plugin/           # Method plugins
+│   └── Seed/             # Data seeders
 ├── config/               # Module configuration files
-├── database/
-│   ├── migrations/       # Schema migrations
-│   └── seeders/          # Data seeders
 ├── resources/
 │   └── views/            # View templates
 ├── tests/                # Module tests
 ├── composer.json         # Package definition
 └── module.php            # Optional: bindings, arguments, singletons, sequence, boot
 ```
+
+Schema migrations are not part of a module. `marko db:migrate` generates them from your entities into the project's `database/migrations/` directory.
 
 ## The `module.php` File
 
@@ -97,7 +97,7 @@ return [
         CacheInterface::class => FileCacheDriver::class,
     ],
     'singletons' => [
-        FileCacheDriver::class,
+        CacheInterface::class,
     ],
 ];
 ```

@@ -9,6 +9,7 @@ use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Command\StdinConfirmationPrompter;
+use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\CircularDependencyException;
@@ -17,6 +18,27 @@ use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
+
+interface AppContainerHintGateway {}
+
+class AppContainerHintStripeGateway implements AppContainerHintGateway {}
+
+class AppContainerHintMockGateway implements AppContainerHintGateway {}
+
+readonly class AppContainerHintConcreteConsumer
+{
+    public function __construct(
+        public Container $container,
+    ) {}
+}
+
+readonly class AppContainerHintPsrConsumer
+{
+    public function __construct(
+        public PsrContainerInterface $container,
+    ) {}
+}
 
 it('creates Application class as main entry point', function (): void {
     $app = new Application();
@@ -2138,4 +2160,183 @@ PHP;
     expect($service->run())->toBe('original-modified');
 
     appTestCleanupDirectory($baseDir);
+});
+
+// Writes a temporary app with one module whose module.php is the given source; returns the base directory
+function appTestWriteContainerHintModule(
+    string $modulePhp,
+): string {
+    $baseDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
+    $modulePath = $baseDir . '/vendor/acme/container-hint';
+    mkdir($modulePath, 0755, true);
+
+    file_put_contents($modulePath . '/composer.json', json_encode([
+        'name' => 'acme/container-hint',
+        'version' => '1.0.0',
+        'extra' => ['marko' => ['module' => true]],
+    ], JSON_PRETTY_PRINT));
+    file_put_contents($modulePath . '/module.php', $modulePhp);
+
+    return $baseDir;
+}
+
+it('applies a binding made through a Container type hint in a boot callback', function (): void {
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [
+    'bindings' => [AppContainerHintGateway::class => AppContainerHintStripeGateway::class],
+    'boot' => function (\Marko\Core\Container\Container $container): void {
+        $container->bind(AppContainerHintGateway::class, AppContainerHintMockGateway::class);
+    },
+];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+
+        expect($app->container->get(AppContainerHintGateway::class))->toBeInstanceOf(
+            AppContainerHintMockGateway::class,
+        );
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        appTestCleanupDirectory($baseDir);
+    }
+});
+
+it('injects the application\'s container for the concrete Container type', function (): void {
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+
+        expect($app->container->get(AppContainerHintConcreteConsumer::class)->container)->toBe($app->container);
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        appTestCleanupDirectory($baseDir);
+    }
+});
+
+it('injects the application\'s container for the PSR container interface', function (): void {
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+
+        expect($app->container->get(AppContainerHintPsrConsumer::class)->container)->toBe($app->container);
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        appTestCleanupDirectory($baseDir);
+    }
+});
+
+it('injects the application\'s container for every container type hint in a boot callback', function (): void {
+    unset($GLOBALS['__marko_container_hint_boot']);
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [
+    'boot' => function (
+        \Marko\Core\Container\ContainerInterface $marko,
+        \Marko\Core\Container\Container $concrete,
+        \Psr\Container\ContainerInterface $psr,
+    ): void {
+        $GLOBALS['__marko_container_hint_boot'] = [$marko, $concrete, $psr];
+    },
+];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+
+        expect($GLOBALS['__marko_container_hint_boot'])->toHaveCount(3)
+            ->and($GLOBALS['__marko_container_hint_boot'][0])->toBe($app->container)
+            ->and($GLOBALS['__marko_container_hint_boot'][1])->toBe($app->container)
+            ->and($GLOBALS['__marko_container_hint_boot'][2])->toBe($app->container);
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        unset($GLOBALS['__marko_container_hint_boot']);
+        appTestCleanupDirectory($baseDir);
+    }
+});
+
+it('injects the application\'s container for every container type hint in a shutdown callback', function (): void {
+    unset($GLOBALS['__marko_container_hint_shutdown']);
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [
+    'shutdown' => function (
+        \Marko\Core\Container\ContainerInterface $marko,
+        \Marko\Core\Container\Container $concrete,
+        \Psr\Container\ContainerInterface $psr,
+    ): void {
+        $GLOBALS['__marko_container_hint_shutdown'] = [$marko, $concrete, $psr];
+    },
+];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+        $app->shutdown();
+
+        expect($GLOBALS['__marko_container_hint_shutdown'])->toHaveCount(3)
+            ->and($GLOBALS['__marko_container_hint_shutdown'][0])->toBe($app->container)
+            ->and($GLOBALS['__marko_container_hint_shutdown'][1])->toBe($app->container)
+            ->and($GLOBALS['__marko_container_hint_shutdown'][2])->toBe($app->container);
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        unset($GLOBALS['__marko_container_hint_shutdown']);
+        appTestCleanupDirectory($baseDir);
+    }
+});
+
+it('applies a binding made through ContainerInterface in a boot callback', function (): void {
+    $baseDir = appTestWriteContainerHintModule(<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+return [
+    'bindings' => [AppContainerHintGateway::class => AppContainerHintStripeGateway::class],
+    'boot' => function (\Marko\Core\Container\ContainerInterface $container): void {
+        $container->bind(AppContainerHintGateway::class, AppContainerHintMockGateway::class);
+    },
+];
+PHP);
+    $app = new Application(vendorPath: $baseDir . '/vendor');
+
+    try {
+        $app->initialize();
+
+        expect($app->container->get(AppContainerHintGateway::class))->toBeInstanceOf(
+            AppContainerHintMockGateway::class,
+        );
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        appTestCleanupDirectory($baseDir);
+    }
 });

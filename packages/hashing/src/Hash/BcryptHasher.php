@@ -57,17 +57,22 @@ readonly class BcryptHasher implements HasherInterface
     }
 
     /**
-     * Returns false for a value bcrypt cannot hash in full (over 72 bytes or containing a NUL byte),
-     * since no hash() result can belong to it. A dummy hash of the configured cost is still checked
-     * so rejecting such a value costs the same time as checking a real one.
+     * Against a bcrypt hash (any $2 prefix), returns false for a value bcrypt cannot hash in full
+     * (over 72 bytes or containing a NUL byte), since no hash() result can belong to it. A dummy
+     * hash of the configured cost is still checked so rejecting such a value costs the same time as
+     * checking a real one. Any other hash, such as one made before switching back from Argon2, is
+     * verified by password_verify() as it is, because bcrypt's limits do not apply to it.
      */
     public function verify(
         #[SensitiveParameter] string $value,
         string $hash,
     ): bool {
         if (
-            strlen($value) > self::MAX_VALUE_BYTES
-            || str_contains($value, "\0")
+            str_starts_with($hash, '$2')
+            && (
+                strlen($value) > self::MAX_VALUE_BYTES
+                || str_contains($value, "\0")
+            )
         ) {
             $this->verifyDummy($value);
 

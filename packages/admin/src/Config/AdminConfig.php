@@ -25,7 +25,13 @@ readonly class AdminConfig implements AdminConfigInterface
             throw InvalidAdminConfigException::routePrefixMustStartWithSlash($prefix);
         }
 
-        return $prefix;
+        $trimmed = rtrim($prefix, '/');
+
+        if ($trimmed === '') {
+            throw InvalidAdminConfigException::routePrefixIsOnlySlashes($prefix);
+        }
+
+        return $trimmed;
     }
 
     /**

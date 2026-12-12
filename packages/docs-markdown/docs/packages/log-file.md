@@ -65,7 +65,7 @@ class ImportService
 }
 ```
 
-Log output (with daily rotation): `var/log/app-2025-01-15.log`
+Log output (with daily rotation): `storage/logs/app-2025-01-15.log`
 
 ```
 [2025-01-15 10:30:00] app.INFO: Starting import {"file":"products.csv"}
@@ -77,16 +77,16 @@ Log output (with daily rotation): `var/log/app-2025-01-15.log`
 **Daily rotation** (default) --- one file per day, date in filename:
 
 ```
-var/log/app-2025-01-15.log
-var/log/app-2025-01-16.log
+storage/logs/app-2025-01-15.log
+storage/logs/app-2025-01-16.log
 ```
 
 **Size rotation** --- rotates when a file exceeds the configured size limit (default: 10 MB):
 
 ```
-var/log/app.log
-var/log/app.1.log
-var/log/app.2.log
+storage/logs/app.log
+storage/logs/app.1.log
+storage/logs/app.2.log
 ```
 
 ### Time and Testing
@@ -137,7 +137,7 @@ use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\SizeRotation;
 
 #[Preference(replaces: DailyRotation::class)]
-class CustomRotation extends SizeRotation
+readonly class CustomRotation extends SizeRotation
 {
     public function __construct()
     {

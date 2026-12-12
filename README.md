@@ -33,7 +33,7 @@ Marko is a modular PHP 8.6+ framework where everything is a module: your app cod
 ### What makes Marko different
 
 - **True modularity** — Interface and implementation are always separate. Swap any driver (database, cache, mail, queue) without touching a line of application code.
-- **Preferences** — Remap any interface to your own implementation, framework-wide. One line of config replaces an entire class.
+- **Preferences** — Replace a class with your own, framework-wide. One attribute on your class is all it takes.
 - **Plugins** — Intercept any public method with `before` and `after` hooks. Modify inputs, transform outputs, or add behavior — all without inheritance.
 - **PHP-native configuration** — No XML. No YAML. Every route, binding, and plugin is defined in PHP, including full IDE autocompletion and `::class` constants.
 - **Attribute-driven** — Routes, plugins, observers, layouts, commands, and more are declared with PHP attributes. Discovery is automatic.
@@ -52,6 +52,7 @@ Learn what Marko is, why it exists, and how it works in this short video overvie
 ```bash
 composer create-project marko/skeleton my-app
 cd my-app
+cp .env.example .env
 ```
 
 Register your first module in `app/hello/composer.json`:
@@ -117,15 +118,25 @@ Everything in Marko is a module. Modules are discovered automatically from three
 
 ### Extending vendor behavior
 
-**Preferences** — Replace any interface binding:
+**Bindings** — Choose the implementation behind an interface:
 
 ```php
 // app/my-module/module.php
 return [
-    'preferences' => [
-        PaymentProcessorInterface::class => MyCustomPaymentProcessor::class,
+    'bindings' => [
+        PaymentProcessorInterface::class => MyPaymentProcessor::class,
     ],
 ];
+```
+
+**Preferences** — Replace a class with your own:
+
+```php
+#[Preference(replaces: OrderTotals::class)]
+class MyOrderTotals extends OrderTotals
+{
+    // Override only what you need
+}
 ```
 
 **Plugins** — Intercept any public method:
@@ -171,7 +182,7 @@ class SendOrderNotification
 
 ## Packages
 
-Marko ships as composable packages — require only what you need. Every package follows an interface/implementation split, so you can swap drivers without changing application code.
+Marko ships as composable packages — require only what you need. Packages with interchangeable backends split the interface from its drivers, so you can swap drivers without changing application code.
 
 ### Core
 
@@ -396,7 +407,7 @@ Marko ships as composable packages — require only what you need. Every package
 
 ## Status
 
-Marko is in **active development**. The architecture is stable and packages are fully functional, but APIs may evolve before the 1.0 release. We welcome early adopters and feedback.
+Marko is in **active development**. The architecture is stable, but APIs may evolve before the 1.0 release. We welcome early adopters and feedback.
 
 ## Contributing
 
@@ -411,7 +422,7 @@ cd marko
 composer install
 
 # Run tests
-./vendor/bin/pest --parallel
+composer test
 
 # Check code style
 ./vendor/bin/phpcs

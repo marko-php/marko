@@ -18,7 +18,9 @@ readonly class CacheKey
 
     /**
      * Build the key for a request. Only the query parameters named in $queryParams form part of the
-     * key. Requests carrying any other parameter never reach the cache (the middleware bypasses them),
+     * key. The scheme and host are the visitor's (`Request::scheme()` and `host()`): behind a trusted
+     * proxy the ones it forwards, else the server's own, never a forwarded header from an untrusted address.
+     * Requests carrying any other parameter never reach the cache (the middleware bypasses them),
      * so arbitrary query strings cannot mint new entries.
      *
      * @param array<string> $queryParams Allowlisted query parameter names (#[Cacheable(query: [...])])
@@ -27,38 +29,15 @@ readonly class CacheKey
         Request $request,
         array $queryParams,
     ): self {
-        $scheme = self::schemeFromRequest($request);
+        $scheme = $request->scheme();
 
         return new self(
             method: $request->method(),
             scheme: $scheme,
-            host: self::normalizeHost(self::rawHostFromRequest($request), $scheme),
+            host: self::normalizeHost($request->host() ?? '', $scheme),
             path: $request->path(),
             query: self::buildQuery(array_intersect_key($request->query(), array_flip($queryParams))),
         );
-    }
-
-    /**
-     * The request scheme, from the server's own HTTPS / REQUEST_SCHEME variables.
-     *
-     * Forwarded headers (X-Forwarded-Proto) are client-controlled and deliberately ignored.
-     */
-    public static function schemeFromRequest(
-        Request $request,
-    ): string {
-        $https = $request->server('HTTPS');
-
-        if (
-            $https !== null
-            && $https !== ''
-            && strtolower($https) !== 'off'
-        ) {
-            return 'https';
-        }
-
-        $requestScheme = strtolower($request->server('REQUEST_SCHEME') ?? '');
-
-        return $requestScheme === 'https' ? 'https' : 'http';
     }
 
     /**
@@ -67,7 +46,7 @@ readonly class CacheKey
     public static function hostnameFromRequest(
         Request $request,
     ): string {
-        $host = self::normalizeHost(self::rawHostFromRequest($request), 'http');
+        $host = self::normalizeHost($request->host() ?? '', 'http');
 
         return preg_replace('/:\d+$/', '', $host) ?? $host;
     }
@@ -99,12 +78,6 @@ readonly class CacheKey
         parse_str($rawQuery, $queryArray);
 
         return self::buildQuery($queryArray);
-    }
-
-    private static function rawHostFromRequest(
-        Request $request,
-    ): string {
-        return $request->server('HTTP_HOST') ?? $request->server('SERVER_NAME') ?? '';
     }
 
     /**

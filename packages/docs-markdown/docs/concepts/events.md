@@ -16,8 +16,9 @@ declare(strict_types=1);
 
 namespace App\Blog\Services;
 
-use Marko\Core\Event\EventDispatcherInterface;
+use App\Blog\Entity\Post;
 use App\Blog\Events\Post\PostCreated;
+use Marko\Core\Event\EventDispatcherInterface;
 
 readonly class PostService
 {
@@ -166,14 +167,13 @@ Marko packages dispatch events at meaningful points:
 | `FailedLoginEvent` | Login attempt fails |
 | `PasswordResetEvent` | Password is reset |
 
-### Blog Events
+### Entity Events
 
 | Event | When |
 |---|---|
-| `PostCreated` | New post is created |
-| `PostUpdated` | Post is modified |
-| `PostDeleted` | Post is deleted |
-| `CommentCreated` | New comment is added |
+| `EntityCreating` / `EntityCreated` | Before and after a repository inserts an entity |
+| `EntityUpdating` / `EntityUpdated` | Before and after a repository updates an entity |
+| `EntityDeleting` / `EntityDeleted` | Before and after a repository deletes an entity |
 
 ## When to Use Events
 

@@ -4,27 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Exceptions\PluginException;
 
-describe('cannotInterceptReadonly', function (): void {
-    it('creates cannotInterceptReadonly exception with class name in message', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception->getMessage())->toContain('App\Models\User');
-    });
-
-    it('includes suggestion to target the interface instead in cannotInterceptReadonly', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception->getMessage())->toContain('App\Models\User')
-            ->and($exception->getSuggestion())->toContain('interface');
-    });
-
-    it('creates cannotInterceptReadonly exception that is instance of PluginException', function (): void {
-        $exception = PluginException::cannotInterceptReadonly('App\Models\User');
-
-        expect($exception)->toBeInstanceOf(PluginException::class);
-    });
-});
-
 describe('final targets', function (): void {
     it('suggests targeting an interface when a plugin targets a final class', function (): void {
         $exception = PluginException::cannotTargetFinalClass('App\\Plugin\\FooPlugin', 'Vendor\\Foo');
@@ -49,6 +28,27 @@ describe('final targets', function (): void {
         expect($exception->getMessage())->toContain('Vendor\\Foo')
             ->and($exception->getSuggestion())->toContain('interface');
     });
+});
+
+describe('replacementNotSubtype', function (): void {
+    it(
+        'names the plugin, the replaced class and the replacement when a replacement is not a subtype',
+        function (): void {
+            $exception = PluginException::replacementNotSubtype(
+                'App\\Plugin\\FooPlugin',
+                'Vendor\\Foo',
+                'App\\Custom\\Foo',
+            );
+
+            expect($exception)->toBeInstanceOf(PluginException::class)
+                ->and($exception->getMessage())
+                ->toContain('App\\Plugin\\FooPlugin')
+                ->toContain('Vendor\\Foo')
+                ->toContain('App\\Custom\\Foo')
+                ->and($exception->getContext())->toContain('App\\Plugin\\FooPlugin')
+                ->and($exception->getSuggestion())->toContain('App\\Custom\\Foo');
+        },
+    );
 });
 
 describe('ambiguousInterfacePlugins', function (): void {

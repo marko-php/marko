@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Smtp\SmtpMailer;
 use Marko\Mail\Smtp\SocketInterface;
 use Marko\Mail\Smtp\StreamSocket;
 
@@ -19,12 +20,12 @@ describe('module.php', function (): void {
             ->and($module['bindings'])->toBeArray();
     });
 
-    it('module.php binds MailerInterface via factory', function (): void {
+    it('module.php binds MailerInterface to SmtpMailer', function (): void {
         $modulePath = dirname(__DIR__, 2) . '/module.php';
         $module = require $modulePath;
 
         expect($module['bindings'])->toHaveKey(MailerInterface::class)
-            ->and($module['bindings'][MailerInterface::class])->toBeInstanceOf(Closure::class);
+            ->and($module['bindings'][MailerInterface::class])->toBe(SmtpMailer::class);
     });
 
     it('binds SocketInterface to the concrete StreamSocket in module.php', function (): void {

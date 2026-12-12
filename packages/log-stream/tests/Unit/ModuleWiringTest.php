@@ -58,7 +58,7 @@ function bootLogPackages(
         $registry->registerModule(new ModuleManifest(
             name: $name,
             version: '1.0.0',
-            bindings: $module['bindings'],
+            bindings: $module['bindings'] ?? [],
             arguments: $module['arguments'] ?? [],
             path: $paths[$name],
             source: 'vendor',

@@ -152,7 +152,12 @@ class ShowController
     public function show(int $showId): Response
     {
         $user = $this->guard->user();
-        $channels = ["shows.$showId", new PrivateChannel("customers.{$user?->getAuthIdentifier()}")];
+        $channels = ["shows.$showId"];
+
+        // Guests have no private channel: an empty id matches no authorizer and would throw
+        if ($user !== null) {
+            $channels[] = new PrivateChannel("customers.{$user->getAuthIdentifier()}");
+        }
 
         $response = $this->view->render('shop::show', [
             'hubUrl' => $this->mercureSubscriberToken->subscribeUrl($channels),

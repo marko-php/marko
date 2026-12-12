@@ -59,7 +59,7 @@ public function __construct(
     private readonly QueueInterface $queue,
 ) {}
 
-public function enqueue(): void
+public function enqueue(int $orderId): void
 {
     $this->queue->push(new ProcessOrder($orderId));
 

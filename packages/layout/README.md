@@ -8,6 +8,8 @@ Composable layout system with slot-based injection---define layouts and componen
 composer require marko/layout
 ```
 
+Note: You also need a view driver, `marko/view-latte` or `marko/view-twig`.
+
 ## Quick Example
 
 Define a layout component with named slots:
@@ -45,7 +47,7 @@ Inject a page component into a slot from any module:
 ```php
 #[Component(
     template: 'blog::post/body',
-    handle: 'post_show',
+    handle: 'posts_post_show',
     slot: 'content',
 )]
 class PostBodyComponent {}

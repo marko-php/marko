@@ -41,6 +41,13 @@ it('throws BindingConflictException when multiple modules bind same interface', 
         ->toContain('Vendor_ModuleB');
 });
 
+it('suggests binding the interface in a higher-priority module when bindings conflict', function (): void {
+    $exception = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
+
+    expect($exception->getSuggestion())
+        ->toContain('binding the interface in a higher-priority module');
+});
+
 it('throws ModuleException when module manifest is invalid', function (): void {
     expect(class_exists(ModuleException::class))->toBeTrue();
 

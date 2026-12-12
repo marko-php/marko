@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
@@ -150,6 +151,39 @@ class LimitsCallbackJob extends Job implements FailableJobInterface
 }
 
 /**
+ * Service that LimitsServiceFailedJob gets as a parameter of failed().
+ */
+class LimitsFailureRecorder
+{
+    /** @var list<Throwable> */
+    public array $failedWith = [];
+}
+
+/**
+ * Job that runs a callback in handle() and takes a service as a parameter of failed().
+ */
+class LimitsServiceFailedJob extends Job implements FailableJobInterface
+{
+    public protected(set) ?int $maxAttempts = 1;
+
+    public function __construct(
+        private readonly Closure $during,
+    ) {}
+
+    public function handle(): void
+    {
+        ($this->during)();
+    }
+
+    public function failed(
+        Throwable $exception,
+        LimitsFailureRecorder $recorder,
+    ): void {
+        $recorder->failedWith[] = $exception;
+    }
+}
+
+/**
  * Job that fails inside a function called with a secret argument.
  */
 class LimitsSecretArgumentJob extends Job
@@ -206,6 +240,7 @@ function limitsJob(
 
 /**
  * @param array<string, mixed> $config Overrides for the queue.* config the worker reads
+ * @param ContainerInterface $container The container that resolves the services of handle() and failed()
  * @return array{worker: LimitsTestWorker, failed: StubFailedJobRepository, logger: FakeLogger}
  */
 function createLimitsWorker(
@@ -213,6 +248,7 @@ function createLimitsWorker(
     FakeProcessControl $processControl,
     FakeClock $clock = new FakeClock(),
     array $config = [],
+    ContainerInterface $container = new Container(),
 ): array {
     $failed = Helpers::createStubFailedJobRepository();
     $logger = new FakeLogger();
@@ -225,7 +261,7 @@ function createLimitsWorker(
         new FailedJobHandler(
             $failed,
             $envelope,
-            new JobRunner(new Container(), $envelope, new FakeEventDispatcher()),
+            new JobRunner($container, new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
             $logger,
@@ -236,7 +272,7 @@ function createLimitsWorker(
             'queue.retry_after' => 90,
             ...$config,
         ])),
-        new JobRunner(new Container(), $envelope, new FakeEventDispatcher()),
+        new JobRunner($container, new FakeEventDispatcher()),
         new RetryPolicy(new QueueConfig(new FakeConfigRepository([
             'queue.queue' => 'default',
             'queue.max_attempts' => 3,
@@ -378,6 +414,22 @@ describe('Worker job timeout', function (): void {
         expect($job->failedWith)->toHaveCount(1)
             ->and($job->failedWith[0])->toBeInstanceOf(JobTimedOutException::class)
             ->and($job->failedWith[0]->getMessage())->toContain('exceeded the 5-second timeout')
+            ->and($process->terminatedWith)->toBe(Worker::EXIT_TIMED_OUT);
+    });
+
+    it('calls failed() with its services when a job times out', function (): void {
+        $process = new FakeProcessControl();
+        $recorder = new LimitsFailureRecorder();
+        $container = new Container();
+        $container->instance(LimitsFailureRecorder::class, $recorder);
+        $job = new LimitsServiceFailedJob(fn () => $process->fireTimer());
+        $job->setId('slow');
+        ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([$job]), $process, container: $container);
+
+        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+
+        expect($recorder->failedWith)->toHaveCount(1)
+            ->and($recorder->failedWith[0])->toBeInstanceOf(JobTimedOutException::class)
             ->and($process->terminatedWith)->toBe(Worker::EXIT_TIMED_OUT);
     });
 

@@ -55,13 +55,28 @@ readonly class PluginInterceptor
             }
         }
 
-        // --- 2. Choose strategy and generate interceptor class ---------------
+        // --- 2. Leave an interceptor for the same plugins alone --------------
+
+        $originalIsPlugged = interface_exists($originalId)
+            && $this->registry->hasPluginsFor($originalId);
+        $pluginKey = $originalIsPlugged
+            ? $originalId
+            : ($this->registry->getEffectiveTargetClass($resolvedId) ?? $resolvedId);
+
+        if (
+            $target instanceof PluginInterceptedInterface
+            && $target->getPluginTargetClass() === $pluginKey
+            && $target instanceof $originalId
+        ) {
+            return $target;
+        }
+
+        // --- 3. Choose strategy and generate interceptor class ---------------
 
         // Interface wrapper: $originalId is an interface with plugins.
-        if (
-            interface_exists($originalId)
-            && $this->registry->hasPluginsFor($originalId)
-        ) {
+        if ($originalIsPlugged) {
+            $this->assertNoOtherPluggedInterface($originalId, $target);
+
             $className = $this->generator->generateInterfaceWrapper(
                 $originalId,
                 $this->registry,
@@ -89,6 +104,16 @@ readonly class PluginInterceptor
                 $target::class,
             );
 
+            // A wrapper that is not what was requested cannot be injected where the class is
+            // asked for by name: hand out a subclass of the object's own class instead.
+            if (
+                !is_a($className, $originalId, true)
+                && $target instanceof $originalId
+                && $this->generator->canExtend($target::class, $effectiveTarget, $this->registry)
+            ) {
+                return $this->createSubclass($target::class, $effectiveTarget, $target);
+            }
+
             /** @var PluginInterceptedInterface&object $instance */
             $instance = new $className();
             $instance->initInterception($target, $effectiveTarget, $this->container, $this->registry);
@@ -96,16 +121,61 @@ readonly class PluginInterceptor
             return $instance;
         }
 
-        // Concrete subclass strategy (may throw for readonly classes).
+        // Concrete subclass strategy.
+        return $this->createSubclass($resolvedId, $resolvedId, $target);
+    }
+
+    /**
+     * Refuse a wrapper for $pluggedInterface when the object behind it implements another
+     * interface that has plugins: the wrapper would leave that interface out, and its plugins
+     * would not run. The object is the real one: an interceptor is followed to its target.
+     *
+     * @param class-string $pluggedInterface
+     * @throws PluginException
+     */
+    private function assertNoOtherPluggedInterface(
+        string $pluggedInterface,
+        object $target,
+    ): void {
+        while ($target instanceof PluginInterceptedInterface) {
+            $target = $target->getPluginTarget();
+        }
+
+        $interfaces = array_values(array_unique([
+            $pluggedInterface,
+            ...$this->registry->getPluggedInterfaces($target::class),
+        ]));
+
+        if (count($interfaces) > 1) {
+            sort($interfaces);
+
+            throw PluginException::ambiguousInterfacePlugins($target::class, $interfaces);
+        }
+    }
+
+    /**
+     * Build a subclass of $classToExtend that holds a copy of $target's state, with the plugins
+     * registered under $pluginTarget.
+     *
+     * @param class-string $classToExtend
+     * @param class-string $pluginTarget
+     * @throws PluginException|ReflectionException
+     */
+    private function createSubclass(
+        string $classToExtend,
+        string $pluginTarget,
+        object $target,
+    ): object {
         $className = $this->generator->generateConcreteSubclass(
-            $resolvedId,
+            $classToExtend,
             $this->registry,
+            $pluginTarget,
         );
 
         /** @var PluginInterceptedInterface&object $instance */
         $instance = (new ReflectionClass($className))->newInstanceWithoutConstructor();
         $this->copyProperties($target, $instance);
-        $instance->initInterception($target, $resolvedId, $this->container, $this->registry);
+        $instance->initInterception($target, $pluginTarget, $this->container, $this->registry);
 
         return $instance;
     }
@@ -113,7 +183,8 @@ readonly class PluginInterceptor
     /**
      * Copy all property values from $source onto $destination by walking the
      * class hierarchy of $source. Only properties declared in each class are
-     * processed at that level to avoid double-setting inherited properties.
+     * processed at that level, and a parent's property that a class below it
+     * declared again is the same property and is copied once.
      * Private/protected properties are accessible via reflection in PHP 8.1+.
      */
     private function copyProperties(
@@ -121,6 +192,7 @@ readonly class PluginInterceptor
         object $destination,
     ): void {
         $class = new ReflectionClass($source);
+        $declaredBelow = [];
 
         while ($class !== false) {
             foreach ($class->getProperties() as $property) {
@@ -132,7 +204,25 @@ readonly class PluginInterceptor
                     continue;
                 }
 
+                if (!$property->isPrivate()) {
+                    if (isset($declaredBelow[$property->getName()])) {
+                        continue;
+                    }
+
+                    $declaredBelow[$property->getName()] = true;
+                }
+
+                if ($property->isVirtual()) {
+                    continue;
+                }
+
                 if (!$property->isInitialized($source)) {
+                    continue;
+                }
+
+                if ($property->hasHooks()) {
+                    $property->setRawValue($destination, $property->getRawValue($source));
+
                     continue;
                 }
 

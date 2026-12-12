@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Mail\Smtp\Tests\Unit;
 
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Mail\Exception\TransportException;
+use Marko\Mail\Exceptions\TransportException;
 use Marko\Mail\Smtp\SocketInterface;
 use Marko\Mail\Smtp\StreamSocket;
 use Time\Duration;

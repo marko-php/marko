@@ -26,12 +26,14 @@ use Marko\Database\Events\EntityUpdating;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
+use Marko\Database\Exceptions\MissingPrimaryKeyException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
 use Psr\Clock\ClockInterface;
 use ReflectionClass;
+use ReflectionProperty;
 use Throwable;
 
 /**
@@ -69,7 +71,7 @@ abstract class Repository implements RepositoryInterface
      * @param RelationshipLoader|null $relationshipLoader Optional loader for eager-loading relationships
      * @param ClockInterface $clock Clock for #[Timestamps]; the container injects the bound clock
      *
-     * @throws RepositoryException
+     * @throws EntityException|MissingPrimaryKeyException|RepositoryException
      */
     public function __construct(
         protected readonly ConnectionInterface $connection,
@@ -85,6 +87,15 @@ abstract class Repository implements RepositoryInterface
 
         if ($this->metadata->isExtender()) {
             throw RepositoryException::extenderCannotHaveRepository(static::ENTITY_CLASS);
+        }
+
+        $primaryKeys = array_keys(array_filter(
+            $this->metadata->properties,
+            fn (PropertyMetadata $property): bool => $property->isPrimaryKey,
+        ));
+
+        if (count($primaryKeys) > 1) {
+            throw RepositoryException::multiplePrimaryKeys(static::ENTITY_CLASS, $primaryKeys);
         }
     }
 
@@ -199,28 +210,23 @@ abstract class Repository implements RepositoryInterface
     /**
      * Find entities matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return EntityCollection<TEntity>
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function findBy(
         array $criteria,
     ): EntityCollection {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('findBy', $criteria);
 
         $sql = sprintf(
             'SELECT * FROM %s WHERE %s',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -246,27 +252,23 @@ abstract class Repository implements RepositoryInterface
      * The returned entity is fully hydrated and eager-loaded, identical to findBy()->first()
      * but without fetching all matching rows first.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
+     * @param array<string, mixed> $criteria Column-value pairs to match
      * @return TEntity|null
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function findOneBy(
         array $criteria,
     ): ?Entity {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('findOneBy', $criteria);
 
         $sql = sprintf(
             'SELECT * FROM %s WHERE %s LIMIT 1',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -289,12 +291,13 @@ abstract class Repository implements RepositoryInterface
     /**
      * Save an entity (insert or update).
      *
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function save(
         Entity $entity,
     ): void {
         $this->validateEntityType($entity);
+        $this->assertPersistedEntityHasPrimaryKey($entity);
 
         if ($this->hydrator->isNew($entity, $this->metadata)) {
             $this->eventDispatcher?->dispatch(new EntityCreating($entity, static::ENTITY_CLASS));
@@ -305,6 +308,31 @@ abstract class Repository implements RepositoryInterface
             $this->update($entity);
             $this->eventDispatcher?->dispatch(new EntityUpdated($entity, static::ENTITY_CLASS));
         }
+    }
+
+    /**
+     * An entity that has a snapshot came from a row, or was saved before: without its key it
+     * cannot say which row it is, and saving it would insert a copy.
+     *
+     * @throws RepositoryException
+     */
+    private function assertPersistedEntityHasPrimaryKey(
+        Entity $entity,
+    ): void {
+        if (!$this->hydrator->hasOriginalValues($entity)) {
+            return;
+        }
+
+        $property = new ReflectionProperty($entity, $this->metadata->primaryKey);
+
+        if (
+            $property->isInitialized($entity)
+            && $property->getValue($entity) !== null
+        ) {
+            return;
+        }
+
+        throw RepositoryException::persistedWithoutPrimaryKey(static::ENTITY_CLASS, $this->metadata->primaryKey);
     }
 
     /**
@@ -324,7 +352,7 @@ abstract class Repository implements RepositoryInterface
      * runs on the same table). See RepositoryInterface::insertBatch().
      *
      * @param array<Entity> $entities
-     * @throws BatchInsertException|RepositoryException|Throwable
+     * @throws BatchInsertException|EntityException|RepositoryException|Throwable
      */
     public function insertBatch(
         array $entities,
@@ -472,7 +500,7 @@ abstract class Repository implements RepositoryInterface
      * @param array<int, string> $uniqueBy Properties identifying an existing row
      * @param array<int, string>|null $update Properties to update on conflict
      * @return int Affected-row count as reported by the driver
-     * @throws BatchInsertException|RepositoryException
+     * @throws BatchInsertException|EntityException|RepositoryException
      */
     public function upsert(
         array $entities,
@@ -772,29 +800,14 @@ abstract class Repository implements RepositoryInterface
      * Create a query builder for custom queries.
      *
      * Returns a RepositoryQueryBuilder that wraps QueryBuilderInterface
-     * and provides entity hydration via getEntities() method.
+     * and provides entity hydration via getEntities() method. Relationships
+     * named in with()->query() are kept and loaded by getEntities().
      *
      * @throws RepositoryException If no query builder factory was provided
      */
     public function query(): RepositoryQueryBuilder
     {
-        if ($this->queryBuilderFactory === null) {
-            throw RepositoryException::queryBuilderNotConfigured(static::class);
-        }
-
-        $queryBuilder = $this->queryBuilderFactory->create();
-
-        // Pre-configure the query builder with the table name
-        $queryBuilder->table($this->metadata->tableName);
-
-        return new RepositoryQueryBuilder(
-            $queryBuilder,
-            $this->hydrator,
-            $this->metadata,
-            static::ENTITY_CLASS,
-            null,
-            new RelationshipExistsCompiler($this->metadataFactory, $this->queryBuilderFactory),
-        );
+        return $this->newQueryBuilder();
     }
 
     /**
@@ -810,6 +823,23 @@ abstract class Repository implements RepositoryInterface
     public function matching(
         QuerySpecification ...$specifications,
     ): EntityCollection {
+        $repositoryQueryBuilder = $this->newQueryBuilder();
+
+        foreach ($specifications as $specification) {
+            $specification->apply($repositoryQueryBuilder);
+        }
+
+        return $repositoryQueryBuilder->getEntities();
+    }
+
+    /**
+     * Build the query builder shared by query() and matching(), pre-seeded
+     * with the relationships from with().
+     *
+     * @throws RepositoryException If no query builder factory was provided
+     */
+    private function newQueryBuilder(): RepositoryQueryBuilder
+    {
         if ($this->queryBuilderFactory === null) {
             throw RepositoryException::queryBuilderNotConfigured(static::class);
         }
@@ -826,16 +856,11 @@ abstract class Repository implements RepositoryInterface
             new RelationshipExistsCompiler($this->metadataFactory, $this->queryBuilderFactory),
         );
 
-        // Pre-seed call-site relationships (from $repo->with(...)->matching(...))
         if ($this->pendingRelationships !== []) {
             $repositoryQueryBuilder->with(...$this->pendingRelationships);
         }
 
-        foreach ($specifications as $specification) {
-            $specification->apply($repositoryQueryBuilder);
-        }
-
-        return $repositoryQueryBuilder->getEntities();
+        return $repositoryQueryBuilder;
     }
 
     /**
@@ -890,27 +915,22 @@ abstract class Repository implements RepositoryInterface
      * Issues a `SELECT 1 FROM <table> WHERE ... LIMIT 1` probe —
      * no hydration, no eager-loading.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      *
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function existsBy(
         array $criteria,
     ): bool {
-        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
-        $conditions = [];
-        $bindings = [];
-
-        foreach ($criteria as $property => $value) {
-            $column = $propertyToColumn[$property] ?? $property;
-            $conditions[] = $this->quote($column) . ' = ?';
-            $bindings[] = $this->criteriaValue($property, $value);
-        }
+        [$where, $bindings] = $this->compileCriteria('existsBy', $criteria);
 
         $sql = sprintf(
             'SELECT 1 FROM %s WHERE %s LIMIT 1',
             $this->quote($this->metadata->tableName),
-            implode(' AND ', $conditions),
+            $where,
         );
 
         $rows = $this->connection->query($sql, $bindings);
@@ -926,6 +946,41 @@ abstract class Repository implements RepositoryInterface
         string $identifier,
     ): string {
         return $this->connection->quoteIdentifier($identifier);
+    }
+
+    /**
+     * Turn criteria into a WHERE condition and its bindings.
+     *
+     * @param array<string|int, mixed> $criteria
+     * @return array{string, list<mixed>}
+     *
+     * @throws EntityException|RepositoryException
+     */
+    private function compileCriteria(
+        string $method,
+        array $criteria,
+    ): array {
+        if ($criteria === []) {
+            throw RepositoryException::emptyCriteria(static::class, $method);
+        }
+
+        $propertyToColumn = $this->metadata->getPropertyToColumnMap();
+        $conditions = [];
+        $bindings = [];
+
+        foreach ($criteria as $property => $value) {
+            $column = $propertyToColumn[$property] ?? $property;
+            $binding = $this->criteriaValue($property, $value);
+
+            if ($binding === null) {
+                throw RepositoryException::nullCriterion(static::class, $method, (string) $property, (string) $column);
+            }
+
+            $conditions[] = $this->quote($column) . ' = ?';
+            $bindings[] = $binding;
+        }
+
+        return [implode(' AND ', $conditions), $bindings];
     }
 
     /**
@@ -1089,6 +1144,9 @@ abstract class Repository implements RepositoryInterface
      *
      * Only dirty (changed) fields are updated to minimize database operations.
      * Dirty fields from attached companions are merged into the same UPDATE statement.
+     * A companion attached after loading has no snapshot: all its initialised properties are written.
+     *
+     * @throws EntityException
      */
     protected function update(
         Entity $entity,
@@ -1111,30 +1169,26 @@ abstract class Repository implements RepositoryInterface
             $data[$columnName] = $this->hydrator->toDatabaseValue($value, $this->metadata->properties[$propertyName]);
         }
 
-        // Collect dirty companion data. Companions with no originalValues
-        // (never hydrated, rolling deploy) are skipped entirely.
+        // Collect the companion data. A companion with a snapshot, even an empty one, writes its
+        // dirty properties. One without a snapshot was attached after loading, or to a new
+        // entity: it writes every initialised property.
         $participatingCompanions = [];
 
         foreach ($entity->companions() as $companion) {
             $companionMetadata = $this->metadataFactory->parse($companion::class);
-            $companionOriginalValues = $this->hydrator->getOriginalValues($companion);
-
-            // Never hydrated and no original values — skip (rolling deploy)
-            if ($companionOriginalValues === []) {
-                continue;
-            }
-
-            $companionDirtyProperties = $this->hydrator->getDirtyProperties($companion, $companionMetadata);
-
-            if ($companionDirtyProperties === []) {
-                $participatingCompanions[] = [$companion, $companionMetadata];
-                continue;
-            }
-
-            $companionPropertyToColumn = $companionMetadata->getPropertyToColumnMap();
             $companionReflection = new ReflectionClass($companion);
+            $companionPropertyToColumn = $companionMetadata->getPropertyToColumnMap();
 
-            foreach ($companionDirtyProperties as $propertyName) {
+            $companionProperties = $this->hydrator->hasOriginalValues($companion)
+                ? $this->hydrator->getDirtyProperties($companion, $companionMetadata)
+                : array_keys(array_filter(
+                    $companionMetadata->properties,
+                    fn (PropertyMetadata $meta): bool => $companionReflection
+                        ->getProperty($meta->name)
+                        ->isInitialized($companion),
+                ));
+
+            foreach ($companionProperties as $propertyName) {
                 $property = $companionReflection->getProperty($propertyName);
                 $value = $property->getValue($companion);
                 $columnName = $companionPropertyToColumn[$propertyName];

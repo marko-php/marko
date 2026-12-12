@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Integration;
 
+use DateTimeImmutable;
+use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Diff\DiffCalculator;
@@ -20,15 +22,23 @@ use Marko\Database\MySql\Sql\MySqlGenerator;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
 use Marko\Database\Schema\IdentifierName;
 use Marko\Database\Schema\Table as SchemaTable;
+use Marko\Webhook\Entity\WebhookAttempt;
 
 /*
  * Schema diffs that must settle against a real MySQL server: typed defaults right after creation, and uniqueness
  * added to or removed from an existing column. Entities go through EntityMetadataFactory and SchemaBuilder, as
- * db:migrate builds them. The tests create and drop the settle_* tables.
+ * db:migrate builds them. The tests create and drop the settle_* tables, passkey_credentials
+ * and webhook_attempts.
  *
  * Settings come from tests/Fixtures/IntegrationDatabase. With MARKO_INTEGRATION_REQUIRED set (CI), a missing host
  * fails instead of skipping. Part of the integration-services group.
  */
+
+enum MySqlSettleLevel: int
+{
+    case Low = 1;
+    case High = 2;
+}
 
 /**
  * The schema table an entity declares.
@@ -59,6 +69,10 @@ beforeEach(function (): void {
             'settle_documents',
             'settle_users',
             'settle_pivots',
+            'settle_memberships',
+            'settle_levels',
+            'passkey_credentials',
+            'webhook_attempts',
         ];
 
         foreach ($tables as $table) {
@@ -149,6 +163,84 @@ afterEach(function (): void {
 });
 
 describe('MySQL schema diffs that settle', function (): void {
+    it('creates the passkey_credentials table and then diffs empty', function (): void {
+        $entityTable = mysqlSettleSchema(new PasskeyCredential());
+
+        ($this->create)($entityTable);
+
+        expect($this->introspector->tableExists('passkey_credentials'))->toBeTrue()
+            ->and(($this->diffAgainst)($entityTable)->isEmpty())->toBeTrue();
+    });
+
+    it('stores a webhook URL longer than 255 characters', function (): void {
+        $url = 'https://example.com/webhooks/' . str_repeat('a', 300);
+
+        ($this->create)(mysqlSettleSchema(new WebhookAttempt()));
+        $this->connection->execute(
+            'INSERT INTO webhook_attempts (webhook_url, event, attempt_number) VALUES (?, ?, ?)',
+            [$url, 'order.created', 1],
+        );
+
+        expect(array_column($this->connection->query('SELECT webhook_url FROM webhook_attempts'), 'webhook_url'))
+            ->toBe([$url]);
+    });
+
+    it(
+        'changes webhook_url to TEXT in an existing webhook_attempts table, keeps its rows and then diffs empty',
+        function (): void {
+            $before = mysqlSettleSchema(new #[Table('webhook_attempts')] class () extends Entity
+            {
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(primaryKey: true, autoIncrement: true)]
+                public ?int $id = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public string $webhookUrl;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public string $event;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public ?int $statusCode = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(type: 'TEXT')]
+                public ?string $responseBody = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column(type: 'TEXT')]
+                public ?string $errorMessage = null;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public int $attemptNumber;
+
+                /** @noinspection PhpUnused - Entity property for structural definition */
+                #[Column]
+                public ?string $attemptedAt = null;
+            });
+            $after = mysqlSettleSchema(new WebhookAttempt());
+
+            ($this->create)($before);
+            $this->connection->execute(
+                'INSERT INTO webhook_attempts (webhook_url, event, attempt_number) VALUES (?, ?, ?)',
+                ['https://example.com/hook', 'order.created', 1],
+            );
+            $diff = ($this->diffAgainst)($after);
+            ($this->run)($this->generator->generateUp($diff));
+
+            expect($diff->isEmpty())->toBeFalse()
+                ->and(($this->diffAgainst)($after)->isEmpty())->toBeTrue()
+                ->and(
+                    array_column($this->connection->query('SELECT webhook_url FROM webhook_attempts'), 'webhook_url'),
+                )
+                ->toBe(['https://example.com/hook']);
+        },
+    );
+
     it('diffs integer, boolean, decimal, varchar and timestamp defaults as empty after creation', function (): void {
         $entityTable = mysqlSettleSchema(new #[Table('settle_defaults')] class () extends Entity
         {
@@ -337,6 +429,81 @@ describe('MySQL schema diffs that settle', function (): void {
                 ->toContain(IdentifierName::derive($this->longBody, suffix: '_index'));
         },
     );
+
+    it('creates a table with two primary key columns', function (): void {
+        $memberships = mysqlSettleSchema(new #[Table('settle_memberships')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $groupId;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true)]
+            public int $memberId;
+        });
+
+        ($this->create)($memberships);
+        $this->connection->execute('INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1), (1, 2)');
+
+        expect($this->introspector->getPrimaryKey('settle_memberships'))->toBe(['group_id', 'member_id'])
+            ->and(($this->diffAgainst)($memberships)->isEmpty())->toBeTrue()
+            ->and(fn () => $this->connection->execute(
+                'INSERT INTO settle_memberships (group_id, member_id) VALUES (1, 1)',
+            ))->toThrow(UniqueConstraintViolationException::class);
+    });
+
+    it('converts stored datetime and int-backed enum text when the columns change type', function (): void {
+        // The table an earlier version created: both properties stored as text
+        ($this->create)(mysqlSettleSchema(new #[Table('settle_levels')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public int $id;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public ?string $startsAt = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public string $level = '1';
+        }));
+        $this->connection->execute(
+            "INSERT INTO settle_levels (starts_at, level) VALUES ('2026-01-02 03:04:05', '2'), (NULL, '1')",
+        );
+        $typed = mysqlSettleSchema(new #[Table('settle_levels')] class () extends Entity
+        {
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column(primaryKey: true, autoIncrement: true)]
+            public int $id;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public ?DateTimeImmutable $startsAt = null;
+
+            /** @noinspection PhpUnused - Entity property for structural definition */
+            #[Column]
+            public MySqlSettleLevel $level = MySqlSettleLevel::Low;
+        });
+        $diff = ($this->diffAgainst)($typed);
+        ($this->run)($this->generator->generateUp($diff));
+        $this->connection->execute('INSERT INTO settle_levels (starts_at) VALUES (NULL)');
+        $columns = $this->introspector->getTable('settle_levels')->columns;
+
+        expect($diff->isEmpty())->toBeFalse()
+            ->and(($this->diffAgainst)($typed)->isEmpty())->toBeTrue()
+            ->and(array_column($columns, 'type', 'name'))->toBe([
+                'id' => 'integer',
+                'starts_at' => 'datetime',
+                'level' => 'integer',
+            ])
+            ->and($this->connection->query('SELECT starts_at, level FROM settle_levels ORDER BY id'))
+            ->toEqual([
+                ['starts_at' => '2026-01-02 03:04:05', 'level' => 2],
+                ['starts_at' => null, 'level' => 1],
+                ['starts_at' => null, 'level' => 1],
+            ]);
+    });
 });
 
 describe('MySQL primary key columns added to existing tables', function (): void {

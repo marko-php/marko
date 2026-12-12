@@ -86,15 +86,15 @@ class RepositoryException extends MarkoException
     }
 
     /**
-     * @param class-string $repositoryClass
+     * @param class-string $class The repository or entity class that has no RelationshipLoader
      */
     public static function relationshipLoaderNotConfigured(
-        string $repositoryClass,
+        string $class,
     ): self {
         return new self(
-            message: "Repository '$repositoryClass' does not have a RelationshipLoader configured",
+            message: "No RelationshipLoader is configured for '$class'",
             context: 'Calling with() to eager-load relationships',
-            suggestion: 'Pass a RelationshipLoader instance as the sixth constructor argument, or ensure the DI container has a RelationshipLoader binding',
+            suggestion: 'Pass a RelationshipLoader to the Repository constructor (sixth argument) or the RepositoryQueryBuilder constructor (fifth argument), or let the DI container build the repository',
         );
     }
 
@@ -108,6 +108,23 @@ class RepositoryException extends MarkoException
             message: "Extender '$entityClass' has no primary key of its own and cannot have a standalone Repository. Use the parent entity's Repository.",
             context: "Constructing a Repository whose ENTITY_CLASS is '$entityClass'",
             suggestion: "Remove the Repository subclass for '$entityClass' and use the parent entity's Repository instead",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     * @param list<string> $properties The properties marked as primary key
+     */
+    public static function multiplePrimaryKeys(
+        string $entityClass,
+        array $properties,
+    ): self {
+        $names = implode(', ', $properties);
+
+        return new self(
+            message: "Entity '$entityClass' has more than one primary key column ($names), and a repository needs exactly one",
+            context: "Constructing a Repository whose ENTITY_CLASS is '$entityClass'",
+            suggestion: 'Give the table its own auto-increment key and a unique index on these columns, or read and write it with the query builder',
         );
     }
 
@@ -164,6 +181,36 @@ class RepositoryException extends MarkoException
     }
 
     /**
+     * @param class-string $repositoryClass
+     */
+    public static function emptyCriteria(
+        string $repositoryClass,
+        string $method,
+    ): self {
+        return new self(
+            message: "Repository '$repositoryClass' got empty criteria for $method()",
+            context: 'An empty array would match every row',
+            suggestion: 'Use findAll() to load every entity, or count() for an existence check. If the criteria come from input, check that input first',
+        );
+    }
+
+    /**
+     * @param class-string $repositoryClass
+     */
+    public static function nullCriterion(
+        string $repositoryClass,
+        string $method,
+        string $property,
+        string $column,
+    ): self {
+        return new self(
+            message: "Criterion '$property' of $method() on repository '$repositoryClass' is null",
+            context: "The comparison '$column = NULL' matches no row, and a cast can also turn a value into null",
+            suggestion: "Use query()->whereNull('$column') to find rows without a value, or skip the lookup when the value is missing",
+        );
+    }
+
+    /**
      * @param class-string $entityClass
      */
     public static function primaryKeyNotSet(
@@ -174,6 +221,20 @@ class RepositoryException extends MarkoException
             message: "Primary key '$property' of entity '$entityClass' is not set",
             context: "Inserting a new '$entityClass'",
             suggestion: "Set '$property' before saving, or let the database generate it: give the column a default and mark it generated, e.g. #[Column(primaryKey: true, type: 'uuid', default: 'gen_random_uuid()', generated: true)]",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function persistedWithoutPrimaryKey(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Entity '$entityClass' was loaded or saved before, but its primary key '$property' is not set",
+            context: "Saving an existing '$entityClass'",
+            suggestion: "Include the key column in select() when the entity will be saved. To insert a copy, save a clone with '$property' set to null, and attach clones of its companions, because a clone has none",
         );
     }
 

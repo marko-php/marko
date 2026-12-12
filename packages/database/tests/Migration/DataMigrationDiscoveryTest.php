@@ -3,8 +3,28 @@
 declare(strict_types=1);
 
 use Marko\Core\Path\ProjectPaths;
+use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Migration\DataMigrationDiscovery;
 use Marko\Database\Tests\Migration\Helpers;
+
+/**
+ * Create a Marko module folder holding one file, which is a data migration unless a source is given.
+ */
+function dataMigrationModule(
+    string $module,
+    string $file,
+    string $source = '<?php return new class {};',
+): void {
+    if (!is_dir("$module/" . dirname($file))) {
+        mkdir("$module/" . dirname($file), 0777, true);
+    }
+
+    file_put_contents("$module/composer.json", json_encode([
+        'name' => 'acme/module',
+        'extra' => ['marko' => ['module' => true]],
+    ], JSON_THROW_ON_ERROR));
+    file_put_contents("$module/$file", $source);
+}
 
 describe('DataMigrationDiscovery', function (): void {
     beforeEach(function (): void {
@@ -123,5 +143,119 @@ describe('DataMigrationDiscovery', function (): void {
         $migrations = $discovery->discover();
 
         expect($migrations[0]['path'])->toBe($vendorPath . '/001_insert_data.php');
+    });
+
+    it('discovers data migrations in src/Data of app, modules and vendor', function (): void {
+        $folders = [
+            'vendor/acme/blog' => '001_vendor_data',
+            'modules/custom/cms' => '002_modules_data',
+            'app/shop' => '003_app_data',
+        ];
+
+        foreach ($folders as $package => $name) {
+            dataMigrationModule("$this->tempDir/$package", "src/Data/$name.php");
+        }
+
+        $migrations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->discover();
+
+        expect($migrations)->toBe([
+            [
+                'name' => '001_vendor_data',
+                'path' => "$this->tempDir/vendor/acme/blog/src/Data/001_vendor_data.php",
+                'source' => 'vendor',
+            ],
+            [
+                'name' => '002_modules_data',
+                'path' => "$this->tempDir/modules/custom/cms/src/Data/002_modules_data.php",
+                'source' => 'modules',
+            ],
+            [
+                'name' => '003_app_data',
+                'path' => "$this->tempDir/app/shop/src/Data/003_app_data.php",
+                'source' => 'app',
+            ],
+        ]);
+    });
+
+    it('does not scan src/Data of a package that is not a Marko module', function (): void {
+        $plain = "$this->tempDir/vendor/acme/coverage";
+        $bare = "$this->tempDir/vendor/acme/bare";
+        dataMigrationModule($plain, 'src/Data/001_hidden.php');
+        dataMigrationModule($plain, 'Data/002_shown.php');
+        file_put_contents("$plain/composer.json", json_encode(['name' => 'acme/coverage'], JSON_THROW_ON_ERROR));
+        mkdir("$bare/src/Data", 0777, true);
+        file_put_contents("$bare/src/Data/003_hidden.php", '<?php return new class {};');
+
+        $migrations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->discover();
+
+        expect(array_column($migrations, 'name'))->toBe(['002_shown']);
+    });
+
+    it('skips a file in src/Data that declares a named class, interface, trait or enum', function (
+        string $declaration,
+    ): void {
+        $module = "$this->tempDir/app/blog";
+        dataMigrationModule($module, 'src/Data/001_statuses.php');
+        dataMigrationModule(
+            $module,
+            'src/Data/002_helper.php',
+            "<?php\n\ndeclare(strict_types=1);\n\nnamespace Acme\\Blog\\Data;\n\n$declaration\n\n"
+            . "throw new RuntimeException('This file must only be read.');\n",
+        );
+
+        $migrations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->discover();
+
+        expect(array_column($migrations, 'name'))->toBe(['001_statuses']);
+    })->with([
+        'class' => ['class Helper {}'],
+        'interface' => ['interface Helper {}'],
+        'trait' => ['trait Helper {}'],
+        'enum' => ['enum Helper {}'],
+    ]);
+
+    it('still discovers data migrations in Data next to src', function (): void {
+        $plain = "$this->tempDir/vendor/acme/plain";
+        mkdir("$plain/Data", 0777, true);
+        file_put_contents("$plain/Data/001_plain.php", '<?php namespace Acme\\Plain; class Helper {}');
+        dataMigrationModule("$this->tempDir/app/blog", 'Data/002_statuses.php');
+
+        $migrations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->discover();
+
+        expect(array_column($migrations, 'name'))->toBe(['001_plain', '002_statuses']);
+    });
+
+    it('throws when one module has the same data migration name in Data and src/Data', function (): void {
+        $module = "$this->tempDir/app/blog";
+        dataMigrationModule($module, 'Data/001_statuses.php');
+        dataMigrationModule($module, 'src/Data/001_statuses.php');
+
+        $discovery = new DataMigrationDiscovery(new ProjectPaths($this->tempDir));
+
+        try {
+            $discovery->discover();
+            $exception = null;
+        } catch (MigrationException $exception) {
+        }
+
+        expect($exception)->toBeInstanceOf(MigrationException::class)
+            ->and($exception->getMessage())
+            ->toContain('001_statuses')
+            ->toContain("$module/Data/001_statuses.php")
+            ->toContain("$module/src/Data/001_statuses.php");
+    });
+
+    it('does not throw for the same name in two modules or for a named class that shares a name', function (): void {
+        dataMigrationModule("$this->tempDir/app/blog", 'src/Data/001_statuses.php');
+        dataMigrationModule("$this->tempDir/app/shop", 'Data/001_statuses.php');
+        dataMigrationModule("$this->tempDir/app/cms", 'Data/002_pages.php');
+        dataMigrationModule("$this->tempDir/app/cms", 'src/Data/002_pages.php', '<?php class Pages {}');
+
+        $migrations = new DataMigrationDiscovery(new ProjectPaths($this->tempDir))->discover();
+
+        expect(array_column($migrations, 'path'))->toBe([
+            "$this->tempDir/app/blog/src/Data/001_statuses.php",
+            "$this->tempDir/app/shop/Data/001_statuses.php",
+            "$this->tempDir/app/cms/Data/002_pages.php",
+        ]);
     });
 });

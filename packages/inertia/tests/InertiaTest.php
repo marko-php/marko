@@ -27,15 +27,15 @@ function createInertia(
 ): Inertia {
     $mergedConfig = new FakeConfigRepository(array_merge([
         'inertia.version' => '1.0',
-        'inertia.assetEntry' => null,
+        'inertia.asset_entry' => null,
         'inertia.ssr.enabled' => false,
         'inertia.ssr.url' => 'http://localhost:13714',
         'vite.entry' => 'app/web/resources/js/app.js',
-        'vite.buildDirectory' => 'build',
-        'vite.manifestFilename' => '.vite/manifest.json',
-        'vite.devServerUrl' => 'http://localhost:5173',
-        'vite.devServerStylesheets' => [],
-        'vite.useDevServer' => true,
+        'vite.build_directory' => 'build',
+        'vite.manifest_filename' => '.vite/manifest.json',
+        'vite.dev_server_url' => 'http://localhost:5173',
+        'vite.dev_server_stylesheets' => [],
+        'vite.use_dev_server' => true,
     ], $config, array_combine(
         array_map(static fn (string $key): string => "vite.$key", array_keys($viteConfig)),
         array_values($viteConfig),
@@ -80,9 +80,9 @@ test('inertia returns html for non-inertia requests', function () {
 
 test('inertia html can target a custom vite asset entry', function () {
     $inertia = createInertia(viteConfig: [
-        'devServerUrl' => 'http://localhost:5173',
-        'devServerStylesheets' => [],
-        'useDevServer' => true,
+        'dev_server_url' => 'http://localhost:5173',
+        'dev_server_stylesheets' => [],
+        'use_dev_server' => true,
     ]);
     $request = new Request();
 
@@ -99,9 +99,9 @@ test('inertia html can target a custom vite asset entry', function () {
 test('inertia html defaults to the configured vite entry', function () {
     $inertia = createInertia(viteConfig: [
         'entry' => 'app/admin/resources/js/admin.js',
-        'devServerUrl' => 'http://localhost:5173',
-        'devServerStylesheets' => [],
-        'useDevServer' => true,
+        'dev_server_url' => 'http://localhost:5173',
+        'dev_server_stylesheets' => [],
+        'use_dev_server' => true,
     ]);
     $request = new Request();
 
@@ -113,12 +113,12 @@ test('inertia html defaults to the configured vite entry', function () {
 
 test('inertia html defaults to the configured inertia asset entry when present', function () {
     $inertia = createInertia([
-        'inertia.assetEntry' => 'app/react-web/resources/js/app.jsx',
+        'inertia.asset_entry' => 'app/react-web/resources/js/app.jsx',
     ], [
         'entry' => 'app/web/resources/js/app.js',
-        'devServerUrl' => 'http://localhost:5173',
-        'devServerStylesheets' => [],
-        'useDevServer' => true,
+        'dev_server_url' => 'http://localhost:5173',
+        'dev_server_stylesheets' => [],
+        'use_dev_server' => true,
     ]);
     $request = new Request();
 
@@ -126,6 +126,48 @@ test('inertia html defaults to the configured inertia asset entry when present',
 
     expect($response->body())->toContain('http://localhost:5173/app/react-web/resources/js/app.jsx')
         ->not->toContain('app/web/resources/js/app.js');
+});
+
+test('it rejects the old assetEntry key and names the new key and the config file', function () {
+    $inertia = createInertia(['inertia.assetEntry' => 'app/react-web/resources/js/app.jsx']);
+
+    try {
+        $inertia->render(new Request(), 'Home');
+    } catch (InertiaConfigurationException $exception) {
+        expect($exception->getMessage())
+            ->toContain('config/inertia.php')
+            ->toContain('"inertia.assetEntry" is now "inertia.asset_entry"');
+
+        return;
+    }
+
+    $this->fail('The old inertia.assetEntry key was not rejected.');
+});
+
+test('it rejects the old assetEntry key when its value is null', function () {
+    $inertia = createInertia(['inertia.assetEntry' => null]);
+
+    expect(fn () => $inertia->render(new Request(), 'Home'))
+        ->toThrow(InertiaConfigurationException::class, '"inertia.assetEntry" is now "inertia.asset_entry"');
+});
+
+test('it rejects the old assetEntry key for an Inertia request and when an entry is passed', function (
+    array $server,
+    ?string $assetEntry,
+) {
+    $inertia = createInertia(['inertia.assetEntry' => 'app/react-web/resources/js/app.jsx']);
+
+    expect(fn () => $inertia->render(new Request(server: $server), 'Home', assetEntry: $assetEntry))
+        ->toThrow(InertiaConfigurationException::class, '"inertia.assetEntry" is now "inertia.asset_entry"');
+})->with([
+    'an Inertia request' => [['HTTP_X_INERTIA' => 'true'], null],
+    'an entry argument' => [[], 'app/other/resources/js/app.js'],
+]);
+
+test('it ignores a key it does not know', function () {
+    $inertia = createInertia(['inertia.somethingElse' => 'value']);
+
+    expect($inertia->render(new Request(), 'Home')->body())->toContain('<!DOCTYPE html>');
 });
 
 test('inertia merges shared data with page props', function () {

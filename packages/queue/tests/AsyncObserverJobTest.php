@@ -2,13 +2,25 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Exceptions\BindingException;
+use Marko\Core\Support\ErrorCapture;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\Job;
 use Marko\Queue\JobEnvelope;
+use Marko\Queue\JobRunner;
+use Marko\Queue\Tests\Fixtures\StoredAsyncObserver;
+use Marko\Queue\Tests\Fixtures\StoredAsyncObserverJobPayloads;
+use Marko\Queue\Tests\Fixtures\StoredObserverEvent;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Testing\Fake\FakeEventDispatcher;
+
+beforeEach(function (): void {
+    StoredAsyncObserver::$handled = [];
+});
 
 function createAsyncObserverJobEnvelope(
     string $key = 'test-key-for-async-observer',
@@ -16,49 +28,128 @@ function createAsyncObserverJobEnvelope(
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
 }
 
-function createStubContainer(
+class AsyncObserverJobFailingObserver
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function handle(
+        object $event,
+    ): never {
+        throw new RuntimeException('observer failed');
+    }
+}
+
+function createAsyncObserverJobContainer(
     object $observer,
-): ContainerInterface {
-    return new readonly class ($observer) implements ContainerInterface
-    {
-        public function __construct(
-            private object $observer,
-        ) {}
+    JobEnvelope $envelope,
+): Container {
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(JobEnvelope::class, $envelope);
+    $container->instance($observer::class, $observer);
 
-        public function get(
-            string $id,
-        ): object {
-            return $this->observer;
-        }
-
-        public function has(
-            string $id,
-        ): bool {
-            return true;
-        }
-
-        public function singleton(string $id): void {}
-
-        public function instance(
-            string $id,
-            object $instance,
-        ): void {}
-
-        public function call(
-            Closure $callable,
-        ): mixed {
-            return null;
-        }
-
-        public function resolvedInstances(
-            ?string $interface = null,
-        ): array {
-            return [];
-        }
-    };
+    return $container;
 }
 
 describe('AsyncObserverJob', function (): void {
+    it('resolves the observer from the container it is given', function (): void {
+        $envelope = createAsyncObserverJobEnvelope();
+        $capture = (object) ['event' => null];
+
+        $observer = new readonly class ($capture)
+        {
+            public function __construct(
+                private object $capture,
+            ) {}
+
+            /** @noinspection PhpUnused - Invoked via reflection */
+            public function handle(
+                object $event,
+            ): void {
+                $this->capture->event = $event;
+            }
+        };
+
+        $event = new stdClass();
+        $event->value = 'resolved-from-container';
+
+        $job = new AsyncObserverJob(
+            observerClass: $observer::class,
+            eventData: $envelope->wrap(serialize($event)),
+        );
+
+        $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
+
+        expect($capture->event)->toEqual($event);
+    });
+
+    it('refuses event data that is not signed', function (): void {
+        $envelope = createAsyncObserverJobEnvelope();
+        $capture = (object) ['called' => false];
+
+        $observer = new readonly class ($capture)
+        {
+            public function __construct(
+                private object $capture,
+            ) {}
+
+            /** @noinspection PhpUnused - Invoked via reflection */
+            public function handle(
+                object $event,
+            ): void {
+                $this->capture->called = true;
+            }
+        };
+
+        $job = new AsyncObserverJob(
+            observerClass: $observer::class,
+            eventData: serialize(new stdClass()),
+        );
+
+        expect(fn () => $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope))
+            ->toThrow(SerializationException::class)
+            ->and($capture->called)->toBeFalse();
+    });
+
+    it('holds no container and no envelope after a run that failed', function (): void {
+        $envelope = createAsyncObserverJobEnvelope();
+        $observer = new AsyncObserverJobFailingObserver();
+        $job = new AsyncObserverJob(
+            observerClass: AsyncObserverJobFailingObserver::class,
+            eventData: $envelope->wrap(serialize(new stdClass())),
+        );
+        $runner = new JobRunner(
+            createAsyncObserverJobContainer($observer, $envelope),
+            new FakeEventDispatcher(),
+        );
+
+        expect(fn () => $runner->run($job, 'default'))->toThrow(RuntimeException::class, 'observer failed')
+            ->and($job->serialize())->not->toContain('container')
+            ->not->toContain('jobEnvelope');
+    });
+
+    it('loads and runs an async observer job stored by 0.16 without a notice', function (): void {
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => StoredAsyncObserverJobPayloads::ENCRYPTION_KEY,
+        ])));
+        $container = new Container();
+        $container->instance(ContainerInterface::class, $container);
+        $container->instance(JobEnvelope::class, $envelope);
+        $runner = new JobRunner($container, new FakeEventDispatcher());
+        $serializedJob = $envelope->verifyAndUnwrap(StoredAsyncObserverJobPayloads::STORED);
+
+        $job = ErrorCapture::run(
+            $loadNotices,
+            fn (): AsyncObserverJob => AsyncObserverJob::unserialize($serializedJob),
+        );
+        ErrorCapture::run($runNotices, fn () => $runner->run($job, 'default'));
+
+        expect($loadNotices)->toBeNull()
+            ->and($runNotices)->toBeNull()
+            ->and($job->id)->toBe(StoredAsyncObserverJobPayloads::ID)
+            ->and($job->attempts)->toBe(2)
+            ->and(StoredAsyncObserver::$handled)->toEqual([new StoredObserverEvent('order-42')]);
+    });
+
     it('extends Job', function (): void {
         $reflection = new ReflectionClass(AsyncObserverJob::class);
 
@@ -102,63 +193,22 @@ describe('AsyncObserverJob', function (): void {
             }
         };
 
+        $envelope = createAsyncObserverJobEnvelope();
         $event = new stdClass();
         $event->type = 'user.created';
         $event->userId = 42;
 
         $job = new AsyncObserverJob(
             observerClass: $observer::class,
-            eventData: serialize($event),
+            eventData: $envelope->wrap(serialize($event)),
         );
 
-        $job->setContainer(createStubContainer($observer));
-        $job->handle();
+        $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
 
         expect($capture->called)->toBeTrue()
             ->and($capture->event)->toBeInstanceOf(stdClass::class)
             ->and($capture->event->type)->toBe('user.created')
             ->and($capture->event->userId)->toBe(42);
-    });
-
-    it(
-        'releases the container and envelope from AsyncObserverJob when releaseContainer is called',
-        function (): void {
-            $observer = new readonly class ()
-            {
-                public function handle(
-                    object $event,
-                ): never {
-                    throw new RuntimeException('observer failed');
-                }
-            };
-            $envelope = createAsyncObserverJobEnvelope();
-            $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize(new stdClass())),
-            );
-            // The stub container is an anonymous class, which serialize() refuses.
-            $job->setContainer(createStubContainer($observer));
-            $job->setJobEnvelope($envelope);
-
-            expect(fn () => $job->handle())->toThrow(RuntimeException::class, 'observer failed');
-
-            $job->releaseContainer();
-
-            expect(AsyncObserverJob::unserialize($job->serialize()))->toBeInstanceOf(AsyncObserverJob::class)
-                ->and(fn () => $job->handle())->toThrow(RuntimeException::class, 'without a container');
-        },
-    );
-
-    it('allows releaseContainer to be called before anything was injected', function (): void {
-        $job = new AsyncObserverJob(
-            observerClass: 'App\Observers\TestObserver',
-            eventData: serialize(new stdClass()),
-        );
-
-        $job->releaseContainer();
-        $job->releaseContainer();
-
-        expect(AsyncObserverJob::unserialize($job->serialize()))->toBeInstanceOf(AsyncObserverJob::class);
     });
 
     it('serializes and unserializes correctly', function (): void {
@@ -206,9 +256,7 @@ describe('AsyncObserverJob', function (): void {
             eventData: $envelope->wrap(serialize($event)),
         );
 
-        $job->setContainer(createStubContainer($observer));
-        $job->setJobEnvelope($envelope);
-        $job->handle();
+        $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
 
         expect($capture->called)->toBeTrue()
             ->and($capture->event->type)->toBe('user.signed_up')
@@ -232,10 +280,7 @@ describe('AsyncObserverJob', function (): void {
             eventData: $tamperedEventData,
         );
 
-        $job->setContainer(createStubContainer($observer));
-        $job->setJobEnvelope($envelope);
-
-        expect(fn () => $job->handle())
+        expect(fn () => $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope))
             ->toThrow(SerializationException::class);
     });
 
@@ -258,16 +303,16 @@ describe('AsyncObserverJob', function (): void {
                 }
             };
 
+            $envelope = createAsyncObserverJobEnvelope();
             $event = new stdClass();
             $event->value = 'resolved-from-container';
 
             $job = new AsyncObserverJob(
                 observerClass: $observer::class,
-                eventData: serialize($event),
+                eventData: $envelope->wrap(serialize($event)),
             );
 
-            $job->setContainer(createStubContainer($observer));
-            $job->handle();
+            $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
 
             expect($capture->called)->toBeTrue()
                 ->and($capture->event->value)->toBe('resolved-from-container');
@@ -292,78 +337,37 @@ describe('AsyncObserverJob', function (): void {
                 }
             };
 
+            $envelope = createAsyncObserverJobEnvelope();
             $event = new stdClass();
 
             $job = new AsyncObserverJob(
                 observerClass: $observer::class,
-                eventData: serialize($event),
+                eventData: $envelope->wrap(serialize($event)),
             );
 
-            $job->setContainer(createStubContainer($observer));
-            $job->handle();
+            $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
 
             expect($capture->called)->toBeTrue();
         },
     );
 
     it('surfaces a loud error when the observer class cannot be resolved (no silent swallow)', function (): void {
-        $container = new class () implements ContainerInterface
-        {
-            public function get(
-                string $id,
-            ): never {
-                throw new RuntimeException("Cannot resolve: $id");
-            }
-
-            public function has(
-                string $id,
-            ): bool {
-                return false;
-            }
-
-            public function singleton(string $id): void {}
-
-            public function instance(
-                string $id,
-                object $instance,
-            ): void {}
-
-            public function call(
-                Closure $callable,
-            ): mixed {
-                return null;
-            }
-
-            public function resolvedInstances(
-                ?string $interface = null,
-            ): array {
-                return [];
-            }
-        };
+        $envelope = createAsyncObserverJobEnvelope();
+        $container = new Container();
+        $container->instance(ContainerInterface::class, $container);
+        $container->instance(JobEnvelope::class, $envelope);
 
         $job = new AsyncObserverJob(
             observerClass: 'NonExistentObserver',
-            eventData: serialize(new stdClass()),
+            eventData: $envelope->wrap(serialize(new stdClass())),
         );
 
-        $job->setContainer($container);
-
-        expect(fn () => $job->handle())
-            ->toThrow(RuntimeException::class, 'Cannot resolve: NonExistentObserver');
-    });
-
-    it('throws a loud error when handle() runs before a container has been set (never a no-op)', function (): void {
-        $job = new AsyncObserverJob(
-            observerClass: 'SomeObserver',
-            eventData: serialize(new stdClass()),
-        );
-
-        expect(fn () => $job->handle())
-            ->toThrow(RuntimeException::class);
+        expect(fn () => $job->handle($container, $envelope))
+            ->toThrow(BindingException::class, 'NonExistentObserver');
     });
 
     it(
-        'serializes and unserializes without the container or envelope (both are null across the serialize round-trip; no magic methods)',
+        'survives a serialize round trip with its observer class',
         function (): void {
             $observer = new readonly class ()
             {

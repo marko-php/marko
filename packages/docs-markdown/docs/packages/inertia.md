@@ -11,7 +11,11 @@ Inertia.js protocol integration for the Marko Framework. It renders Inertia page
 composer require marko/inertia
 ```
 
-`marko/inertia` depends on `marko/vite`, `marko/session`, `marko/routing`, and `marko/config`.
+`marko/inertia` depends on `marko/vite`, `marko/session`, `marko/routing`, `marko/validation`, and `marko/config`. `marko/session` has no driver of its own, so also install one, such as [`marko/session-file`](/docs/packages/session-file/):
+
+```bash
+composer require marko/session-file
+```
 
 ## Configuration
 
@@ -22,7 +26,7 @@ use Marko\Config\Env;
 
 return [
     'version' => null,
-    'assetEntry' => null,
+    'asset_entry' => null,
     'ssr' => [
         'enabled' => Env::bool('INERTIA_SSR_ENABLED', false),
         'url' => Env::string('INERTIA_SSR_URL', 'http://localhost:13714'),
@@ -33,9 +37,9 @@ return [
 | Key | Purpose |
 | --- | --- |
 | `version` | Asset version included in every Inertia page object. Set to `null` to disable version mismatch handling. |
-| `assetEntry` | Default Vite entry used by `render()` when no `$assetEntry` argument is passed. Frontend companion packages (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`) overlay this slot via `config/inertia.php` so installing one swaps the entry without code changes. |
+| `asset_entry` | Default Vite entry used by `render()` when no `$assetEntry` argument is passed. Frontend companion packages (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`) overlay this slot via `config/inertia.php` so installing one swaps the entry without code changes. |
 | `ssr.enabled` | When true, the initial browser response attempts to render through the configured Inertia SSR server. |
-| `ssr.url` | URL used by the SSR client when SSR is enabled. |
+| `ssr.url` | Base URL of the SSR server, without a query string. Used by the SSR client when SSR is enabled. |
 
 ## Usage
 
@@ -68,11 +72,16 @@ For an Inertia request (`X-Inertia: true`), `render()` returns JSON:
 {
     "component": "Dashboard",
     "props": {
+        "errors": {},
+        "flash": [],
         "user": {
             "name": "Paulo"
+        },
+        "stats": {
+            "orders": 12
         }
     },
-    "url": "/",
+    "url": "/dashboard",
     "version": null
 }
 ```
@@ -84,7 +93,7 @@ For a normal browser visit, `render()` returns the initial HTML shell with the p
 The Vite entry resolves in this order:
 
 1. The `$assetEntry` argument passed to `render()` (highest priority).
-2. The `inertia.assetEntry` config slot, typically populated by a frontend companion package (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`).
+2. The `inertia.asset_entry` config slot, typically populated by a frontend companion package (`marko/inertia-react`, `marko/inertia-vue`, `marko/inertia-svelte`).
 3. The `vite.entry` fallback from `marko/vite`.
 
 Pass an asset entry per call to override the configured default:
@@ -212,20 +221,30 @@ class DashboardController
 }
 ```
 
-The middleware adds `Vary: X-Inertia`, converts non-GET Inertia redirects from `302` to `303`, and returns `409` with `X-Inertia-Location` when a GET request sends a stale `X-Inertia-Version`.
+The middleware adds `Vary: X-Inertia`, converts Inertia redirects from `302` to `303` on `PUT`, `PATCH` and `DELETE` requests, and returns `409` with `X-Inertia-Location` when a GET request sends a stale `X-Inertia-Version`.
 
 ### Server-Side Rendering
 
-When `inertia.ssr.enabled` is true, the HTML shell posts the page object to `inertia.ssr.url`. A successful SSR response must return JSON with a non-empty `body` string and an optional `head` string:
+When `inertia.ssr.enabled` is true, the HTML shell posts the page object to `/render` on `inertia.ssr.url`. If the URL already ends in `/render`, it is used as it is. A successful SSR response must return JSON with a non-empty `body` string and an optional `head`. Inertia's server sends `head` as a list of strings:
 
 ```json
 {
-    "head": "<title>Dashboard</title>",
+    "head": ["<title>Dashboard</title>", "<meta name=\"description\" content=\"Your dashboard\">"],
     "body": "<div id=\"app\">...</div>"
 }
 ```
 
-If the SSR transport fails or returns an unusable response, Marko falls back to the client-rendered HTML shell. Configuration errors still throw loud Marko exceptions.
+A plain string for `head` is accepted too.
+
+When the rendered head has a `<title>`, the HTML shell leaves out its default `<title>`.
+
+A custom SSR server must serve `/render`. Otherwise, bind your own `SsrTransportInterface`, which receives the full URL with `/render` already added.
+
+If the SSR server is down or times out, Marko falls back to the client-rendered HTML shell.
+
+An answer Marko cannot use is handled by environment. This covers `NOT_FOUND`, invalid JSON, an `error` key, no `body`, and the status 500 that Inertia sends when a render fails. In development, Marko throws `SsrException`. In every other environment, Marko logs the problem and falls back to the client-rendered HTML shell. The message goes to the application's log when `marko/log` is installed, and to PHP's error log otherwise.
+
+Configuration errors still throw loud Marko exceptions.
 
 ## Errors
 
@@ -236,8 +255,11 @@ Following Marko's loud-errors principle, missing or invalid Inertia configuratio
 - `inertia.version` is missing, or is not a string, number, or `null`.
 - `inertia.ssr.enabled` is missing or invalid.
 - `inertia.ssr.url` is missing, invalid, or empty when SSR rendering is attempted.
+- The config still has the old `inertia.assetEntry` key. Rename it to `inertia.asset_entry`.
 
-SSR transport failures return `null` from the transport layer so the page can fall back to client rendering.
+`Marko\Inertia\Exceptions\SsrException` is thrown in development when the SSR server answers with something Marko cannot use. In every other environment the problem is logged and the page falls back to client rendering.
+
+The transport returns `null` only when there was no HTTP answer (server down, timeout, or no curl). Any other answer reaches `SsrClient`.
 
 ## API Reference
 

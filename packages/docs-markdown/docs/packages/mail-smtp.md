@@ -17,7 +17,7 @@ This automatically installs `marko/mail`.
 
 ## Configuration
 
-Set the mail driver to `smtp` in your config:
+Set the SMTP options in your config:
 
 ```php title="config/mail.php"
 use Marko\Config\Env;
@@ -25,7 +25,7 @@ use Marko\Config\Env;
 return [
     'driver' => 'smtp',
     'from' => [
-        'address' => Env::string('MAIL_FROM_ADDRESS', 'noreply@example.com'),
+        'address' => Env::string('MAIL_FROM_ADDRESS', ''),
         'name' => Env::string('MAIL_FROM_NAME', 'My App'),
     ],
     'smtp' => [
@@ -61,26 +61,15 @@ Using `ssl` against a STARTTLS port, or `tls` against an implicit-TLS port, fail
 
 ### Upgrade note
 
-`encryption` must now be `ssl`, `tls` or `none` (in any letter case). Other values (`starttls`, `smtps`, an empty string, `null`, `true`) used to connect in plaintext and still authenticate; they now throw a `MailException` at boot. Use `none` for plaintext. An unknown `auth_mode` also throws instead of skipping authentication.
+`encryption` must now be `ssl`, `tls` or `none` (in any letter case). Other values (`starttls`, `smtps`, an empty string, `null`, `true`) used to connect in plaintext and still authenticate; they now throw a `MailException` when the mailer is resolved. Use `none` for plaintext. An unknown `auth_mode` also throws instead of skipping authentication.
 
 ## Usage
 
 ### Automatic via Binding
 
-Bind the mailer interface in your `module.php`:
+Installing the package binds `MailerInterface` to `SmtpMailer` for you. The container builds the mailer and its `SmtpTransport`, and the module gives `SmtpMailer` a transport that `SmtpMailerFactory::connect()` has connected and authenticated. The connection opens when the mailer is resolved, not at boot.
 
-```php title="module.php"
-use Marko\Mail\Contracts\MailerInterface;
-use Marko\Mail\Smtp\SmtpMailer;
-
-return [
-    'bindings' => [
-        MailerInterface::class => SmtpMailer::class,
-    ],
-];
-```
-
-Then inject `MailerInterface` and send emails:
+Inject `MailerInterface` and send emails:
 
 ```php
 use Marko\Mail\Contracts\MailerInterface;
@@ -128,11 +117,15 @@ use Marko\Core\Attributes\Preference;
 use Marko\Mail\Smtp\SmtpMailer;
 
 #[Preference(replaces: SmtpMailer::class)]
-class CustomSmtpMailer extends SmtpMailer
+readonly class CustomSmtpMailer extends SmtpMailer
 {
     // Custom SMTP behavior
 }
 ```
+
+A Preference on `SmtpTransport` works too. `SmtpMailer` is a `readonly class`, but `SmtpTransport` is not, so a class that extends the transport must not be `readonly`.
+
+If your replacement mailer has its own constructor, keep a parameter named `$transport`. The module passes the connected transport under that name, and boot fails with an `ArgumentException` without it.
 
 ## API Reference
 

@@ -29,27 +29,37 @@ use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\HashManagerPasswordHasher;
 use Marko\Authentication\Hashing\PasswordVerifier;
 use Marko\Authentication\Http\IntendedUrl;
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
 use Marko\Authentication\PasswordReset\CachePasswordResetTokenRepository;
 use Marko\Authentication\PasswordReset\PasswordResetBroker;
+use Marko\Authentication\PasswordReset\ResetStatus;
+use Marko\Authentication\Tests\Fixtures\EmailUserProvider;
+use Marko\Authentication\Tests\Fixtures\InMemoryPasswordResetTokenRepository;
 use Marko\Authentication\Tests\Fixtures\RecordingPrimaryReadScope;
+use Marko\Authentication\Tests\Fixtures\RecordingResetLinkNotifier;
+use Marko\Authentication\Tests\Fixtures\ResettableUser;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
+use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
+use Marko\Testing\Fake\FakeUserPersister;
 use Marko\Testing\Fake\FakeUserProvider;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
@@ -75,22 +85,43 @@ function registerAuthenticationModule(
 /**
  * A container holding the authentication module's wiring plus the services AuthManager needs.
  */
-function authManagerContainer(): Container
-{
+function authManagerContainer(
+    bool $sessionDriver = true,
+): Container {
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'web',
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.remember.lifetime' => 43200,
         'authentication.guards' => ['web' => ['driver' => 'session']],
+        'authentication.redirects.login' => '/login',
+        'authentication.redirects.home' => '/',
     ]));
-    $container->instance(SessionInterface::class, new FakeSession());
+    if ($sessionDriver) {
+        $container->instance(SessionInterface::class, new FakeSession());
+    }
     $container->instance(UserProviderInterface::class, new FakeUserProvider([]));
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(CookieJarInterface::class, new FakeCookieJar());
     $container->instance(ClockInterface::class, new FakeClock());
     $container->instance(LoginThrottleInterface::class, new NullLoginThrottle());
+    registerAuthenticationModule($container, require dirname(__DIR__, 2) . '/module.php');
+
+    return $container;
+}
+
+/**
+ * A container holding the authentication module's wiring and a bcrypt cost of 5.
+ */
+function bcryptHasherContainer(): Container
+{
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
+        'authentication.password.bcrypt.cost' => 5,
+    ]));
     registerAuthenticationModule($container, require dirname(__DIR__, 2) . '/module.php');
 
     return $container;
@@ -131,45 +162,25 @@ it('binds GuardInterface with factory', function () {
 });
 
 it('creates password hasher with config cost', function () {
-    $modulePath = dirname(__DIR__, 2) . '/module.php';
-    $config = require $modulePath;
-    $binding = $config['bindings'][PasswordHasherInterface::class];
+    $container = bcryptHasherContainer();
 
-    $authConfig = $this->createMock(AuthConfig::class);
-    $authConfig->expects($this->once())
-        ->method('bcryptCost')
-        ->willReturn(10);
-
-    $container = $this->createMock(ContainerInterface::class);
-    $container->expects($this->once())
-        ->method('get')
-        ->with(AuthConfig::class)
-        ->willReturn($authConfig);
-
-    $result = $binding($container);
+    $result = $container->get(PasswordHasherInterface::class);
 
     expect($result)->toBeInstanceOf(BcryptPasswordHasher::class)
-        ->and($result)->toBeInstanceOf(PasswordHasherInterface::class);
+        ->and($result->hash('secret'))->toStartWith('$2y$05$');
 });
 
 it('creates the bcrypt password hasher when marko/hashing is not loaded', function () {
-    $config = require dirname(__DIR__, 2) . '/module.php';
-    $binding = $config['bindings'][PasswordHasherInterface::class];
-
-    $authConfig = $this->createStub(AuthConfig::class);
-    $authConfig->method('bcryptCost')->willReturn(10);
-    $modules = new ModuleRepository([new ModuleManifest(name: 'marko/session', version: '1.0.0')]);
-
-    $container = $this->createStub(ContainerInterface::class);
-    $container->method('has')->willReturn(true);
-    $container->method('get')->willReturnCallback(
-        fn (string $id): object => match ($id) {
-            ModuleRepositoryInterface::class => $modules,
-            AuthConfig::class => $authConfig,
-        },
+    $container = bcryptHasherContainer();
+    $container->instance(
+        ModuleRepositoryInterface::class,
+        new ModuleRepository([new ModuleManifest(name: 'marko/session', version: '1.0.0')]),
     );
 
-    expect($binding($container))->toBeInstanceOf(BcryptPasswordHasher::class);
+    $result = $container->get(PasswordHasherInterface::class);
+
+    expect($result)->toBeInstanceOf(BcryptPasswordHasher::class)
+        ->and($result->hash('secret'))->toStartWith('$2y$05$');
 });
 
 it('delegates password hashing to marko/hashing when that module is loaded', function () {
@@ -341,13 +352,63 @@ it(
     },
 );
 
-it('declares only the rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
+it('declares only the session, rememberTokenStorage and primaryReadScope arguments for AuthManager', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
 
     expect($config['bindings'])->not->toHaveKey(AuthManager::class)
         ->and(array_keys($config['arguments'][AuthManager::class]))->toBe(
-            ['rememberTokenStorage', 'primaryReadScope'],
+            ['session', 'rememberTokenStorage', 'primaryReadScope'],
         );
+});
+
+it(
+    'throws the "no session driver installed" exception when a session guard is requested without a session driver',
+    function () {
+        $manager = authManagerContainer(sessionDriver: false)->get(AuthManager::class);
+
+        expect(fn () => $manager->guard('web'))
+            ->toThrow(NoDriverException::class, 'No session driver installed.');
+    },
+);
+
+it('still passes the bound session to session guards', function () {
+    $container = authManagerContainer();
+    $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable()]));
+    $session = $container->get(SessionInterface::class);
+    $session->start();
+    $session->set('auth_web_user_id', 1);
+
+    $user = $container->get(AuthManager::class)->guard('web')->user();
+
+    expect($user)->toBeInstanceOf(FakeAuthenticatable::class)
+        ->and($user->getAuthIdentifier())->toBe(1);
+});
+
+it('resets a password through PasswordResetBroker without a session driver', function () {
+    $container = authManagerContainer(sessionDriver: false);
+    $user = new ResettableUser(id: 1, email: 'ada@example.com');
+    $tokens = new InMemoryPasswordResetTokenRepository();
+    $tokens->store(1, hash('sha256', 'reset-token'), $container->get(ClockInterface::class)->now());
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
+        'authentication.default.guard' => 'web',
+        'authentication.remember.cookie.prefix' => 'remember_',
+        'authentication.remember.lifetime' => 43200,
+        'authentication.guards' => ['web' => ['driver' => 'session', 'provider' => 'users']],
+        'authentication.password_reset.provider' => 'users',
+        'authentication.password_reset.expire_seconds' => 3600,
+    ]));
+    $container->instance(UserProviderInterface::class, new EmailUserProvider(['ada@example.com' => $user]));
+    $container->instance(UserPersisterInterface::class, new FakeUserPersister());
+    $container->instance(ResetLinkNotifierInterface::class, new RecordingResetLinkNotifier());
+    $container->instance(PasswordResetTokenRepositoryInterface::class, $tokens);
+    $container->instance(PasswordHasherInterface::class, new BcryptPasswordHasher(cost: 4));
+    $container->instance(RateLimiterInterface::class, $this->createStub(RateLimiterInterface::class));
+
+    $status = $container->get(PasswordResetBrokerInterface::class)
+        ->reset(['email' => 'ada@example.com'], 'reset-token', 'new-secret-password');
+
+    expect($status)->toBe(ResetStatus::PasswordReset)
+        ->and($user->getAuthPassword())->not->toBe('old-hash');
 });
 
 /**
@@ -450,6 +511,22 @@ it('builds AuthManager with the bound remember token storage', function () {
     expect($storage->getValue($container->get(AuthManager::class)))->toBe($bound);
 });
 
+it('gives AuthMiddleware the intended URL service when a session driver is bound', function () {
+    $container = authManagerContainer();
+
+    $intendedUrl = new ReflectionProperty(AuthMiddleware::class, 'intendedUrl');
+
+    expect($intendedUrl->getValue($container->get(AuthMiddleware::class)))->toBeInstanceOf(IntendedUrl::class);
+});
+
+it('builds AuthMiddleware without an intended URL service when no session driver is bound', function () {
+    $container = authManagerContainer(sessionDriver: false);
+
+    $intendedUrl = new ReflectionProperty(AuthMiddleware::class, 'intendedUrl');
+
+    expect($intendedUrl->getValue($container->get(AuthMiddleware::class)))->toBeNull();
+});
+
 it('builds AuthManager with a LoginChallengeResolver so guards get their configured challenges', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $session = new FakeSession();
@@ -457,6 +534,7 @@ it('builds AuthManager with a LoginChallengeResolver so guards get their configu
 
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
+    $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'authentication.default.guard' => 'web',
         'authentication.remember.cookie.prefix' => 'remember_',

@@ -57,6 +57,12 @@ it(
     'excludes phpunit.xml or phpunit.xml.dist from exports if present',
     function () use ($packagesRoot, $packages): void {
         foreach ($packages as $package) {
+            // skeleton is the project template (type:project): it ships its phpunit.xml
+            // to new projects and therefore must NOT export-ignore it.
+            if ($package === 'skeleton') {
+                continue;
+            }
+
             $path = $packagesRoot . '/' . $package . '/.gitattributes';
             $content = file_get_contents($path);
             $hasPhpunit = str_contains($content, '/phpunit.xml');

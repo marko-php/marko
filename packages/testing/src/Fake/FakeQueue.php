@@ -9,18 +9,21 @@ use Marko\Cache\Exceptions\LockException;
 use Marko\Core\Container\Container;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\JobInterface;
+use Marko\Queue\JobMethods;
 use Marko\Queue\Plugin\UniqueJobPushPlugin;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use ReflectionException;
 use Time\Duration;
 
 /**
  * Records pushed jobs instead of queuing them.
  *
- * Pushes go through the same UniqueJobPushPlugin the container puts on every QueueInterface,
- * so a duplicate UniqueJobInterface job is skipped (and recorded in $skipped) as in production.
+ * Pushes go through the same checks, in the same order, as on a QueueInterface the container resolves.
+ * First, JobMethods refuses a job whose handle() or failed() method is missing or invalid.
+ * Then UniqueJobPushPlugin skips a duplicate UniqueJobInterface job (recorded in $skipped).
  * Build it with withLockFactory() (for example LockFactory over marko/cache-array's ArrayLockStore)
  * to push unique jobs; without one, pushing a unique job throws, as it does in an app with no
  * lock driver. Jobs that are not unique never need it.
@@ -61,12 +64,14 @@ class FakeQueue implements QueueInterface
     }
 
     /**
-     * @throws QueueException|LockException
+     * @throws QueueException|LockException|ReflectionException
      */
     public function push(
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
+        JobMethods::validate($job);
+
         $skipped = $this->uniqueJobPushPlugin->beforePush($job, $queue);
 
         if ($skipped !== null) {
@@ -86,13 +91,15 @@ class FakeQueue implements QueueInterface
     }
 
     /**
-     * @throws QueueException|LockException
+     * @throws QueueException|LockException|ReflectionException
      */
     public function later(
         Duration $delay,
         JobInterface $job,
         ?string $queue = null,
     ): PushResult {
+        JobMethods::validate($job);
+
         $skipped = $this->uniqueJobPushPlugin->beforeLater($delay, $job, $queue);
 
         if ($skipped !== null) {

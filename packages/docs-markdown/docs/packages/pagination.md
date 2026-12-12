@@ -52,7 +52,7 @@ $paginator = new CursorPaginator(
 );
 
 $paginator->hasMorePages();           // true
-$paginator->nextCursor()->encode();   // Base64-encoded cursor string
+$paginator->nextCursor()->encode();   // URL-safe base64 cursor string
 ```
 
 ### Decoding Cursors from Requests
@@ -62,7 +62,7 @@ Parse a cursor string from a query parameter:
 ```php
 use Marko\Pagination\Cursor;
 
-$cursor = Cursor::decode($request->getQueryParams()['cursor']);
+$cursor = Cursor::decode($request->query('cursor'));
 $lastId = $cursor->parameter('id');
 ```
 
@@ -75,7 +75,7 @@ $response = $paginator->toArray();
 // ['items' => [...], 'meta' => [...], 'links' => [...]]
 ```
 
-Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with base64-encoded `previous` and `next` cursor strings in `links`.
+Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with URL-safe base64 `previous` and `next` cursor strings in `links`.
 
 ### Clamping Per-Page Values
 
@@ -100,13 +100,11 @@ public function list(
 
 ## Customization
 
-Replace `OffsetPaginator` or `CursorPaginator` via [Preferences](/docs/packages/core/) to add custom serialization or metadata:
+Extend `OffsetPaginator` or `CursorPaginator` to add custom serialization or metadata, and create your class where you would have created the original. Paginators are built with `new`, not by the container, so a [Preference](/docs/packages/core/) does not replace them.
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Pagination\OffsetPaginator;
 
-#[Preference(replaces: OffsetPaginator::class)]
 class MyPaginator extends OffsetPaginator
 {
     public function toArray(): array

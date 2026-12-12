@@ -13,7 +13,7 @@ Implements `SessionHandlerInterface` from [`marko/session`](/docs/packages/sessi
 composer require marko/session-database
 ```
 
-Requires [`marko/database`](/docs/packages/database/) for the database connection.
+Requires [`marko/database`](/docs/packages/database/) and one of its drivers, such as [`marko/database-mysql`](/docs/packages/database-mysql/) or [`marko/database-pgsql`](/docs/packages/database-pgsql/), for the database connection.
 
 ## Usage
 
@@ -66,7 +66,7 @@ marko session:gc
 
 This deletes rows where `last_activity` is older than the configured session lifetime.
 
-A session cookie only resumes a row that exists and is within the lifetime (see [Strict session IDs](/docs/packages/session/#strict-session-ids)). Replaying an unknown or expired cookie inserts nothing, and a resumed session that wasn't modified only updates `last_activity`.
+A session cookie only resumes a row that exists and is within the lifetime (see [Strict session IDs](/docs/packages/session/#strict-session-ids)). Replaying an unknown or expired cookie inserts nothing, and a resumed session that wasn't modified only updates `last_activity`, except on the request that renews the session cookie, which also rewrites the payload.
 
 ### Read Replicas
 

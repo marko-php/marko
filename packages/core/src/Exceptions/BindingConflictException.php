@@ -18,7 +18,7 @@ class BindingConflictException extends MarkoException
         return new self(
             message: "Multiple modules bind the same interface '$interface': $moduleList",
             context: "While loading module bindings for '$interface'",
-            suggestion: 'Use a Preference in a higher-priority module to resolve the conflict, or remove duplicate bindings',
+            suggestion: 'Resolve the conflict by binding the interface in a higher-priority module (app/ overrides modules/ overrides vendor/), or remove the duplicate binding',
         );
     }
 }

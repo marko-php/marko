@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Mail\Config\MailConfig;
-use Marko\Mail\Exception\MailException;
+use Marko\Mail\Exceptions\MailException;
 use Marko\Mail\Smtp\SmtpConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;

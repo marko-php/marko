@@ -124,13 +124,16 @@ class ResetSessionsWorld
             'authentication.password_reset.expire_seconds' => 3600,
             'authentication.password_reset.throttle_seconds' => 60,
         ]));
+        $session = new FakeSession();
+        $session->start();
         $this->authManager = new AuthManager(
             config: $this->authConfig,
-            session: new FakeSession(),
+            session: $session,
             providerResolver: new UserProviderResolver($this->authConfig, $this->container),
             eventDispatcher: $this->events,
             cookieJar: new FakeCookieJar(),
             rememberTokenManager: new RememberTokenManager($this->clock),
+            objectFactory: $this->container,
             guardDriverRegistry: $guardDriverRegistry,
             rememberTokenStorage: $this->rememberTokens,
             userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),

@@ -49,8 +49,8 @@ Configuration keys used by driver packages:
 ```php
 // config/pubsub.php
 return [
-    'driver' => 'redis',   // active driver
-    'prefix' => '',        // optional channel prefix applied by all drivers
+    'driver' => 'redis',   // driver name (PUBSUB_DRIVER); the installed driver package is what runs
+    'prefix' => 'marko:',  // channel prefix applied by all drivers (PUBSUB_PREFIX)
 ];
 ```
 
@@ -96,8 +96,13 @@ readonly class Message
 ```php
 interface Subscription extends IteratorAggregate
 {
-    /** @return Generator<int, Message> */
-    public function getIterator(): Generator;
+    /**
+     * With $idleAfter, also yields null each time that long passes without a message.
+     * Iterate a subscription once: iterating again can lose a message read ahead.
+     *
+     * @return ($idleAfter is null ? Generator<int, Message> : Generator<int, Message|null>)
+     */
+    public function getIterator(?Duration $idleAfter = null): Generator;
     public function cancel(): void;
 }
 ```

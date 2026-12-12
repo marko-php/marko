@@ -17,7 +17,7 @@ Pattern subscriptions are not supported by the PostgreSQL driver. Use `marko/pub
 composer require marko/pubsub-pgsql
 ```
 
-This automatically installs `marko/pubsub` and `marko/amphp`.
+This automatically installs `marko/pubsub` and `amphp/postgres`. To use the `pubsub:listen` command, also install [`marko/amphp`](/docs/packages/amphp/).
 
 ## Configuration
 
@@ -34,7 +34,19 @@ PUBSUB_DRIVER=pgsql
 PUBSUB_PREFIX=marko_
 ```
 
+`PUBSUB_PGSQL_USER`, `PUBSUB_PGSQL_PASSWORD` and `PUBSUB_PGSQL_DATABASE` may be left unset, for example with peer or trust authentication, which needs no password. An unset or empty value is not sent to libpq, which then uses its own defaults.
+
 `PUBSUB_PGSQL_SSLMODE` (config key `pubsub-pgsql.sslmode`) is passed to libpq as `sslmode`: one of `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. Any other value throws `PubSubException`. Use `verify-full` for any server reached over a network: it encrypts the connection and checks that the server certificate is valid for the host. Left unset, libpq uses `prefer`, which falls back to plain text when the server (or an attacker in between) does not offer TLS. `require` encrypts but does not check who is on the other end. With `verify-ca` or `verify-full`, libpq reads the CA from `~/.postgresql/root.crt`, or from the `PGSSLROOTCERT` environment variable.
+
+## Connection Failures
+
+When PostgreSQL cannot be reached, both `publish()` and `subscribe()` throw `PubSubException::connectionFailed()`. The context names the host and port, and the original error is the previous exception.
+
+Before the real connection, the driver opens and closes one short extra connection. It does this once per connection, not for each publish or subscribe. Newer versions of the Postgres client library (libpq) close their socket when a connect is refused, which breaks the event loop instead of reporting the error. This was seen with libpq 17 and 19, but not with libpq 15. As a result, the first connection briefly blocks the event loop, for up to 2 seconds per address when the server does not answer.
+
+:::note
+On macOS, use `127.0.0.1` as the host, not `localhost`. When a name has two addresses and the server listens on only one, the Postgres client library can hang there.
+:::
 
 ## Usage
 
@@ -69,7 +81,7 @@ class OrderService
 
 ### Subscribing
 
-Inject `SubscriberInterface` and iterate the `Subscription`. Run the subscriber loop via the `pubsub:listen` command:
+Inject `SubscriberInterface` and iterate the `Subscription`:
 
 ```php
 use Marko\PubSub\SubscriberInterface;
@@ -92,10 +104,10 @@ class OrderListener
 }
 ```
 
-Start the listener process:
+Or let [`marko/amphp`](/docs/packages/amphp/#starting-the-subscriber-process) run the loop. Its `pubsub:listen` command subscribes to the channels in `AMPHP_CHANNELS` and passes each message to the `MessageHandlerInterface` you bind:
 
 ```bash
-marko pubsub:listen
+AMPHP_CHANNELS=orders marko pubsub:listen
 ```
 
 ### Subscribing to Multiple Channels
@@ -137,12 +149,14 @@ public function stream(): StreamingResponse
 
 ## Customization
 
-Override the PostgreSQL connection by extending `PgSqlPubSubConnection` via a Preference, for example to set an application name:
+Override the PostgreSQL connection by extending `PgSqlPubSubConnection` with a Preference, for example to set an application name:
 
 ```php
-use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Amp\Postgres\PostgresConfig;
+use Marko\Core\Attributes\Preference;
+use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 
+#[Preference(replaces: PgSqlPubSubConnection::class)]
 class NamedPgSqlPubSubConnection extends PgSqlPubSubConnection
 {
     protected function createConfig(): PostgresConfig
@@ -152,15 +166,9 @@ class NamedPgSqlPubSubConnection extends PgSqlPubSubConnection
 }
 ```
 
-Register it in your module:
+The replacement gets the same `pubsub-pgsql` config as `PgSqlPubSubConnection`.
 
-```php title="module.php"
-return [
-    'bindings' => [
-        \Marko\PubSub\PgSql\PgSqlPubSubConnection::class => NamedPgSqlPubSubConnection::class,
-    ],
-];
-```
+If your replacement has its own constructor, keep the configured parameter names (`host`, `port`, `user`, `password`, `database`, `sslMode`), or boot fails with an `ArgumentException`. Mark `$password` with `#[SensitiveParameter]`, because PHP does not inherit the attribute.
 
 ## API Reference
 
@@ -170,7 +178,7 @@ Implements `PublisherInterface`. Sends messages via PostgreSQL `NOTIFY`.
 
 | Method | Description |
 |---|---|
-| `__construct(PgSqlPubSubConnection $pgSqlPubSubConnection, PubSubConfig $pubSubConfig)` | Create a publisher with a PostgreSQL connection and pub/sub configuration |
+| `__construct(PgSqlPubSubConnection $connection, PubSubConfig $config)` | Create a publisher with a PostgreSQL connection and pub/sub configuration |
 | `publish(string $channel, Message $message): void` | Publish a message to the given channel --- issues a `NOTIFY` on the prefixed channel |
 
 ### PgSqlSubscriber
@@ -179,7 +187,7 @@ Implements `SubscriberInterface`. Listens for messages via PostgreSQL `LISTEN`.
 
 | Method | Description |
 |---|---|
-| `__construct(PgSqlPubSubConnection $pgSqlPubSubConnection, PubSubConfig $pubSubConfig)` | Create a subscriber with a PostgreSQL connection and pub/sub configuration |
+| `__construct(PgSqlPubSubConnection $connection, PubSubConfig $config)` | Create a subscriber with a PostgreSQL connection and pub/sub configuration |
 | `subscribe(string ...$channels): Subscription` | Subscribe to one or more channels --- issues a `LISTEN` for each prefixed channel |
 | `psubscribe(string ...$patterns): Subscription` | Always throws `PubSubException` (an `UnsupportedPubSubFeatureException`, which also implements `UnsupportedFeatureExceptionInterface`) --- pattern subscriptions are not supported by PostgreSQL |
 
@@ -190,7 +198,7 @@ Implements `Subscription`. Wraps PostgreSQL listener(s) and yields `Message` ins
 | Method | Description |
 |---|---|
 | `__construct(array $listeners, string $prefix)` | Create a subscription from an array of `PostgresListener` instances and the channel prefix |
-| `getIterator(): Generator` | Yields `Message` instances as notifications arrive --- strips the prefix from channel names |
+| `getIterator(?Duration $idleAfter = null): Generator` | Yields `Message` instances as notifications arrive --- strips the prefix from channel names. With `$idleAfter`, also yields `null` each time that long passes without a notification. Iterate a subscription once: iterating again can lose a message that was read ahead |
 | `cancel(): void` | Unlisten from all channels and stop receiving notifications |
 
 ### PgSqlPubSubConnection

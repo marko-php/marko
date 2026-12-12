@@ -24,10 +24,17 @@ marko lsp:serve
 Configure your editor to launch it. Example for Neovim with `nvim-lspconfig`:
 
 ```lua
-require('lspconfig').marko.setup({
-  cmd = { 'marko', 'lsp:serve' },
-})
+require('lspconfig.configs').marko_lsp = {
+  default_config = {
+    cmd = { 'marko', 'lsp:serve' },
+    filetypes = { 'php' },
+    root_dir = require('lspconfig.util').root_pattern('composer.json'),
+  },
+}
+require('lspconfig').marko_lsp.setup{}
 ```
+
+`nvim-lspconfig` has no built-in Marko entry, so the first statement defines one.
 
 ## Capabilities
 
@@ -35,11 +42,11 @@ The server advertises the following on `initialize`:
 
 | Capability | What it provides |
 |------------|------------------|
-| `completionProvider` | Completion for config keys, template names, translation keys, and Marko attribute parameters |
+| `completionProvider` | Completion for config keys, template names, translation keys, and the classes in `#[Observer(event: ...)]` and `#[Plugin(target: ...)]` |
 | `definitionProvider` | Go-to-definition for config keys, templates, and translations |
-| `diagnosticProvider` | Diagnostics for unknown config keys, unresolved templates, and missing translations |
-| `codeLensProvider` | Inverse-index code lenses (e.g. "who observes this event", "what plugins target this class") |
-| `hoverProvider` | Hover documentation for Marko semantics |
+| `diagnosticProvider` | Diagnostics for unknown config keys, unresolved templates, missing translations, and badly formatted command names |
+| `codeLensProvider` | Counts above each class: how many observers listen for it and how many plugins target it |
+| `hoverProvider` | Hover details for config keys, templates, and translation keys |
 
 Feature coverage is implemented by focused feature classes — config keys, templates, translations, attributes, and code lenses — each wired into the protocol dispatch.
 

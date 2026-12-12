@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\MySql\Tests\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Exceptions\RepositoryException;
@@ -28,7 +29,7 @@ function mysqlRelationshipRepository(
         $connection,
         new EntityMetadataFactory(),
         new EntityHydrator(),
-        new MySqlQueryBuilderFactory($connection),
+        new MySqlQueryBuilderFactory($connection, new Container()),
     );
 }
 

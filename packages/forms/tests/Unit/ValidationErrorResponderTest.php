@@ -8,7 +8,10 @@ use Marko\Routing\Attributes\HttpExceptionResponder;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\Http\UploadedFile;
+use Marko\Routing\RoutingConfig;
+use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Validation\Exceptions\ValidationException;
 use Marko\Validation\Validation\ValidationErrors;
@@ -27,6 +30,24 @@ function expectLocalLocation(
         ->and($startsLocally)->toBeTrue()
         ->and(preg_match('/[\x00-\x20\x7F]/', (string) $location))->toBe(0)
         ->and(str_contains($beforeQuery, '\\'))->toBeFalse();
+}
+
+/**
+ * A form post resolved the way the router does it, behind the trusted proxy 10.0.0.1.
+ *
+ * @param array<string, string> $headers HTTP_* server keys
+ */
+function validationResponderResolvedPost(
+    array $headers,
+): Request {
+    $config = new FakeConfigRepository([
+        'routing.trusted_proxies' => ['10.0.0.1'],
+        'routing.trusted_proxy_headers' => 'x-forwarded',
+    ]);
+    $request = FormsHarness::post(headers: $headers);
+    $origin = new TrustedProxies(new RoutingConfig($config))->resolve($headers);
+
+    return $origin === null ? $request : $request->withForwardedOrigin($origin);
 }
 
 describe('ValidationErrorResponder', function (): void {
@@ -145,6 +166,48 @@ describe('ValidationErrorResponder', function (): void {
     });
 
     it(
+        'redirects back to a Referer on the visitor\'s host behind a trusted proxy that changes the Host header',
+        function (): void {
+            $harness = new FormsHarness();
+
+            $response = $harness->failValidation(validationResponderResolvedPost([
+                'REMOTE_ADDR' => '10.0.0.1',
+                'HTTP_HOST' => 'app.internal:8080',
+                'HTTP_X_FORWARDED_HOST' => 'example.com',
+                'HTTP_REFERER' => 'https://example.com/register',
+            ]));
+
+            expect($response?->headers()['Location'])->toBe('/register');
+        },
+    );
+
+    it('redirects to the fallback when an untrusted address forwards the Referer\'s host', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(validationResponderResolvedPost([
+            'REMOTE_ADDR' => '203.0.113.9',
+            'HTTP_HOST' => 'app.internal',
+            'HTTP_X_FORWARDED_HOST' => 'example.com',
+            'HTTP_REFERER' => 'https://example.com/register',
+        ]));
+
+        expect($response?->headers()['Location'])->toBe('/home');
+    });
+
+    it('redirects to the fallback when the request has a server name but no Host', function (): void {
+        $harness = new FormsHarness();
+        $request = new Request(server: [
+            'REQUEST_METHOD' => 'POST',
+            'SERVER_NAME' => 'example.com',
+            'HTTP_REFERER' => 'https://example.com/register',
+        ]);
+
+        $response = $harness->failValidation($request);
+
+        expect($response?->headers()['Location'])->toBe('/home');
+    });
+
+    it(
         'matches the Referer origin ignoring case, default ports and scheme',
         function (string $referer, string $host): void {
             $harness = new FormsHarness();
@@ -187,6 +250,30 @@ describe('ValidationErrorResponder', function (): void {
         'accepts json' => [['HTTP_ACCEPT' => 'application/json']],
         'json body' => [['CONTENT_TYPE' => 'application/json']],
     ]);
+
+    it('redirects a form post whose Accept prefers HTML over JSON', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            ['name' => 'Ann'],
+            ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5'],
+        ));
+
+        expect($response?->statusCode())->toBe(303);
+    });
+
+    it('passes for a JSON body even when Accept asks for HTML', function (): void {
+        $harness = new FormsHarness();
+
+        $response = $harness->failValidation(FormsHarness::post(
+            ['name' => 'Ann'],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'text/html'],
+        ));
+        $harness->nextRequest();
+
+        expect($response)->toBeNull()
+            ->and($harness->state->hasErrors())->toBeFalse();
+    });
 
     it('passes when the route has no session', function (): void {
         $harness = new FormsHarness();

@@ -79,7 +79,7 @@ return [
 ];
 ```
 
-You can also combine singletons with bindings:
+A singleton is shared under the name it is requested by. When consumers inject an interface, list the interface, not the class it is bound to:
 
 ```php
 return [
@@ -87,7 +87,7 @@ return [
         CacheInterface::class => FileCacheDriver::class,
     ],
     'singletons' => [
-        FileCacheDriver::class,
+        CacheInterface::class,
     ],
 ];
 ```
@@ -168,7 +168,7 @@ return [
 
 `null` matters for optional class-typed parameters: the autowirer resolves them from the container even when they have a default, so an unbound `?SomeInterface $x = null` throws unless you list it as `null`.
 
-Union, intersection, `mixed`, `object` and untyped parameters cannot be read from a type, so they require a closure. Object instances and variadic parameters are rejected. A `Closure`-typed parameter receives whatever closure your factory returns.
+Union, intersection, `mixed`, `object` and untyped parameters cannot be read from a type, so they require a closure. Object instances and variadic parameters are rejected in `arguments` (`make()` accepts objects, see below). A `Closure`-typed parameter receives whatever closure your factory returns.
 
 ### Closures for custom logic
 
@@ -205,7 +205,7 @@ Arguments are validated at the end of every boot, after the `boot` callbacks hav
 - **Unknown parameter**: the class has no constructor parameter with that name (`ArgumentException`)
 - **Type mismatch**: the value does not fit the parameter's type, for example a string for an `int`, or a class that does not satisfy the declared type
 - **Interface key**: arguments are keyed by concrete classes, never by an interface. Bind the interface to a class and key the class
-- **Closure-bound class**: the class is bound to a closure, so its constructor never receives arguments
+- **Closure-bound class**: the class is bound to a closure, so its constructor never receives arguments (or the values passed to `make()`)
 - **Rebound class**: `bindings` maps the class to another class, so it is never built and its arguments never apply
 - **Ambiguous type**: the parameter's type is a union, intersection, `mixed`, `object` or untyped, so a non-closure value cannot be checked
 
@@ -226,7 +226,7 @@ return [
 ];
 ```
 
-If two modules at the **same priority** set the same argument of the same class, the container throws an `ArgumentConflictException` naming both modules, the same rule as binding and preference conflicts.
+If two modules at the **same priority** set the same argument of the same class, the container throws an `ArgumentConflictException` naming both modules, the same rule as binding and preference conflicts. A module of higher priority settles the conflict by setting the argument itself, whatever its `require` or `sequence`.
 
 ### Arguments and Preferences
 
@@ -253,6 +253,95 @@ Two behaviours to know:
 
 Once a class has `arguments` entries, its constructor parameter names are part of its public API: renaming `guard` to `defaultGuard` breaks every module that sets it, and boot fails with the unknown-parameter error. Treat a rename as a breaking change.
 
+## Building Objects with Runtime Values
+
+`arguments` hold one set of values per class, fixed when the app boots. Sometimes a factory only learns a value at runtime: a disk's config, a connection name, a password it just read. If the factory calls `new`, a `#[Preference]` or plugin on that class is ignored, because the container never builds it.
+
+`Marko\Core\Container\ObjectFactoryInterface` fixes this. Its one method, `make()`, asks the container to build a new instance of a class with the values you pass, by constructor parameter name. Preferences, plugins and `arguments` apply as they do for `get()`. Inject it like any other service.
+
+### Choosing between a binding, `make()` and `new`
+
+| What you are building | How |
+|---|---|
+| A service: a driver, connection, formatter, guard, mailer, or anything else behind an interface, with values from config | Bind the class and set the values with `arguments`; a factory calls `$container->get()` |
+| The same, with values known only at runtime | `ObjectFactoryInterface::make()` |
+| A value: an entity, message, record, paginator, config object or exception | `new`. Preferences do not apply to values |
+| Anything that must work when the container does not, such as an error handler's formatters | `new` |
+
+### A factory example
+
+```php title="app/reports/src/ExporterFactory.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports;
+
+use Marko\Core\Container\ObjectFactoryInterface;
+
+readonly class ExporterFactory
+{
+    public function __construct(
+        private ObjectFactoryInterface $objectFactory,
+    ) {}
+
+    public function create(
+        string $outputDir,
+    ): ExporterInterface {
+        return $this->objectFactory->make(ReportExporter::class, [
+            'outputDir' => $outputDir,
+        ]);
+    }
+}
+```
+
+This uses the `ReportExporter` from above, with an `ExporterInterface` added that it implements. Every call returns a new one. If a module replaces the class with a `#[Preference]`, the replacement is built. `$filesystem` is not passed, so it autowires.
+
+Declare the interface as the return type, not the concrete class. When a plugin targets an interface of a class that cannot be extended, such as a final class, the result is a wrapper that implements the interface but is not an instance of the class, as with `get()`. See [plugin constraints](/docs/concepts/plugins/#constraints).
+
+### How `make()` behaves
+
+| Case | Behaviour |
+|---|---|
+| Preference on the class | Applied, including chains |
+| Plugins on the class | Applied, as in `get()` |
+| `arguments` configured for the class | Used; values passed to `make()` win |
+| Parameters in neither | Autowired, or their default |
+| Unknown parameter name | `ArgumentException`, as for `arguments` |
+| Wrong type | `ArgumentException` |
+| Class marked as a singleton | Still a new instance; the shared one is neither used nor replaced |
+| Class bound to a closure | `ArgumentException`, always, also with no values: a closure may return a shared object, so a new instance cannot be promised |
+
+Values reach only the requested class, never its dependencies. A dependency the container autowires for the new object is resolved as always, so a singleton stays shared.
+
+An explicit `null` is a passed value. It wins over `arguments` and stops autowiring, so an optional class-typed parameter stays `null`.
+
+### What a value may be
+
+| Value | Result |
+|---|---|
+| A literal, array or `null` | Used as given when it fits the type |
+| A string for a class-typed parameter | A class name, resolved through the container |
+| A closure | A factory called with the container; its result is the argument |
+| Any other object | Used as given when it satisfies the declared type, whatever kind of type that is; otherwise `ArgumentException` |
+
+Two consequences:
+
+- A closure is always called as a factory. To pass a closure to a `Closure` parameter, wrap it: `fn () => $closure`.
+- A scalar or array for a union-typed parameter throws `ArgumentException`, because the type cannot say how to read it. Wrap the value in a closure. An object is fine for any type it satisfies.
+
+Objects are accepted by `make()` only. The `arguments` entry in `module.php` still rejects them.
+
+### Secrets
+
+Marko hides the values from its own frames in stack traces. The constructor of the class you build is not Marko's frame, so a constructor that takes a secret must mark that parameter `#[SensitiveParameter]` itself:
+
+```php
+public function __construct(
+    #[SensitiveParameter] private string $password,
+) {}
+```
+
 ## Why There Are No Virtual Types
 
 Magento lets you declare a **virtual type**: a name in XML that stands for an existing class with different constructor arguments, and which you can then inject or bind as if it were a class. It is Magento's way to configure the same class two ways without writing a subclass.
@@ -268,11 +357,19 @@ Instead, use one of these:
 
 When the container resolves a dependency, it follows this priority:
 
-1. **Explicit bindings** — registered in `module.php`
-2. **Preferences** — interface-to-implementation swaps from higher-priority modules
-3. **Auto-resolution** — if a concrete class is requested (not an interface), the container creates it automatically by resolving its constructor parameters
+1. **Shared instance** — a singleton already built for the requested name is returned as is
+2. **Preference on the requested name** — a class-for-class replacement declared with `#[Preference]`, followed to the last replacement
+3. **Binding** — registered in `module.php`. A closure binding ends the search: the container calls it
+4. **Preference on the bound class** — when a binding maps an interface to a class, that class's Preference is applied
+5. **Auto-resolution** — the container creates the class by resolving its constructor parameters
 
 Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them.
+
+Say `CacheInterface` is bound to `FileCache`, and a Preference replaces `FileCache` with `CustomFileCache`. Requesting `CacheInterface` builds `CustomFileCache`. If the replacement has its own closure binding, the container calls that closure. A class binding on the replacement is not followed.
+
+A closure cannot get a Preference applied to an object it builds with `new`. An object it builds with `$container->get(Other::class)` does get it.
+
+Shared instances are keyed by the requested name. An interface and the class it is bound to are separate instances.
 
 ### Auto-Resolution Example
 
@@ -306,7 +403,9 @@ In all cases, Marko throws a loud, helpful error explaining exactly what's missi
 
 Sometimes a module needs to replace a binding that a different module — often a vendor package — has already registered. The static `bindings` key cannot do this: the `BindingRegistry` throws a `BindingConflictException` when two same-priority modules attempt to bind the same interface, protecting against accidental conflicts.
 
-The supported escape hatch is a `boot` callback. Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
+Modules register highest priority first (`app/`, then `modules/`, then `vendor/`). So when two packages bind the same interface, a module of higher priority settles the conflict by binding the interface itself, whatever its `require` or `sequence`. Two modules of the same priority with nothing above them still throw.
+
+A package that needs to override another package of the same priority uses a `boot` callback. Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
 
 ```php title="module.php"
 <?php
@@ -314,15 +413,17 @@ The supported escape hatch is a `boot` callback. Boot callbacks run after **all*
 declare(strict_types=1);
 
 use Acme\Database\CockroachDb\Diff\CockroachDbGenerator;
-use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Diff\SqlGeneratorInterface;
 
 return [
-    'boot' => function (Container $container): void {
+    'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
     },
 ];
 ```
+
+Type-hint `ContainerInterface`, which is the application's container.
 
 Because this is an explicit call inside your own `module.php`, the intent is clear and visible — there is no hidden conflict.
 
@@ -335,7 +436,7 @@ return [
     'sequence' => [
         'after' => ['marko/database-pgsql'],
     ],
-    'boot' => function (Container $container): void {
+    'boot' => function (ContainerInterface $container): void {
         $container->bind(SqlGeneratorInterface::class, CockroachDbGenerator::class);
     },
 ];

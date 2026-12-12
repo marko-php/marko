@@ -13,6 +13,7 @@ use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Discovery\DiscoverySkips;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Psr\Container\ContainerExceptionInterface;
 
@@ -27,7 +28,7 @@ readonly class DiscoveryCacheCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws ModuleException|ContainerExceptionInterface
+     * @throws ModuleException|PreferenceConflictException|ContainerExceptionInterface
      */
     public function execute(
         Input $input,

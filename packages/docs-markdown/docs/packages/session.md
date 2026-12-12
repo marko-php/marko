@@ -22,7 +22,7 @@ This package is inert on its own --- it defines contracts only and does not regi
 
 ```php title="config/session.php"
 return [
-    'driver' => 'file',
+    'driver' => 'file', // informational: the installed driver package decides where sessions are stored
     'lifetime' => 120, // minutes
     'expire_on_close' => false,
     'path' => 'storage/sessions', // relative to the project root; never inside public/
@@ -189,7 +189,7 @@ Starting on first use is limited to the session `SessionMiddleware` prepared. Ou
 
 A session is only stored when the request actually used it. When the response completes, the middleware:
 
-- **saves** the session when the request resumed a session the store knows, or when the request **modified** it (`set()`, `remove()`, `clear()`, a flash message, `regenerate()`). Saving an unmodified resumed session calls the handler's `updateTimestamp()` instead of `write()`, so its expiry slides forward without rewriting the payload.
+- **saves** the session when the request resumed a session the store knows, or when the request **modified** it (`set()`, `remove()`, `clear()`, a flash message, `regenerate()`). Saving an unmodified resumed session calls the handler's `updateTimestamp()` instead of `write()`, so its expiry slides forward without rewriting the payload. The request that renews the session cookie stores the new send time (see below), so it calls `write()`.
 - **discards** it otherwise: `discard()` closes the session without calling the handler's `write()`, and no `Set-Cookie` is sent.
 
 Reading never counts as a modification. A visitor without a session cookie who only views public pages gets no session row or file and no cookie, even if the page calls `get()` or `has()` or checks for a logged-in user. The first write (logging in, adding to a cart, issuing a CSRF token, flashing a message) persists the session and sends the cookie. A page that only reads the session (checking for a logged-in user, showing flash messages) still starts it, which reads the handler once, but stores nothing.
@@ -213,7 +213,9 @@ A rollback to the previous release cannot read sessions written in the new forma
 
 When the inbound cookie resumed nothing (an unknown, expired, malformed or tampered ID) and the request stored nothing, the response carries an expired session cookie so the client stops sending it. If the request did write to the session, the new session's cookie replaces the old one instead.
 
-The session cookie is attached to the `Response` rather than emitted directly by PHP --- `Session::configure()` disables PHP's built-in cookie handling, so `SessionMiddleware` reads the inbound cookie off the `Request`, seeds the session ID before `start()`, and attaches an outbound cookie only when a saved session's ID changed (a new session that was written to, a regenerated ID, or an expired cookie after `destroy()` of a session the client already had), or when an inbound cookie was rejected (an expired cookie, see above). A repeat visitor whose session ID is unchanged gets no `Set-Cookie` header. An invalid or tampered inbound cookie never raises an error --- the middleware falls through to a fresh session.
+The session cookie is attached to the `Response` rather than emitted directly by PHP --- `Session::configure()` disables PHP's built-in cookie handling, so `SessionMiddleware` reads the inbound cookie off the `Request`, seeds the session ID before `start()`, and attaches an outbound cookie when a saved session's ID changed (a new session that was written to, a regenerated ID, or an expired cookie after `destroy()` of a session the client already had), when an inbound cookie was rejected (an expired cookie, see above), or when the cookie is due for renewal. The cookie's expiry slides: a resumed session gets the cookie again, with the same ID and a fresh expiry, once more than half of `lifetime` has passed since it was last sent. A repeat visitor before that point gets no `Set-Cookie` header. With `expire_on_close` on, the cookie has no expiry and is never renewed. An invalid or tampered inbound cookie never raises an error --- the middleware falls through to a fresh session.
+
+The time the cookie was last sent is stored in the session data under the reserved key `_cookie_sent_at` (`SessionMiddleware::COOKIE_SENT_AT_KEY`). A new session and a regenerated ID always send the cookie and store the time. A session stored without a time gets its cookie renewed on its next request. With `expire_on_close` on, nothing is stored. If the controller throws, nothing is stored. `all()` includes the key.
 
 This matters for [`marko/page-cache`](/docs/packages/page-cache/): responses carrying any cookie are never cached, so attaching the session cookie unconditionally would silently disable page caching on every session-enabled route.
 
@@ -255,7 +257,7 @@ On these routes the session is never started. The session handler is never calle
 Code that needs the session fails loudly on a stateless route. It never starts a session behind your back:
 
 - `SessionInterface::get()`, `set()` and the other data methods throw `SessionNotStartedException`.
-- The session guard from [`marko/authentication`](/docs/packages/authentication/) throws `AuthException` ("Session not started"). Authenticate stateless APIs with a bearer token instead: [`marko/authentication-token`](/docs/packages/authentication-token/). The same applies to `#[Can]` checks on these routes.
+- The session guard from [`marko/authentication`](/docs/packages/authentication/) throws `AuthException` from `check()`, `user()`, `id()` and `guest()` (the message names `SessionMiddleware`), and from `login()`. Authenticate stateless APIs with a bearer token instead: [`marko/authentication-token`](/docs/packages/authentication-token/). The same applies to `#[Can]` checks on these routes.
 - CSRF protection that keeps its token in the session can't work there either. That's expected for token-authenticated APIs and signed webhooks. With [`marko/security`](/docs/packages/security/) installed, `CsrfMiddleware` is global, so a stateless route that accepts `POST`, `PUT`, `PATCH` or `DELETE` must exclude it too --- `#[WithoutMiddleware([SessionMiddleware::class, CsrfMiddleware::class])]` --- or the request fails with `CsrfSessionUnavailableException`.
 
 Excluding `SessionMiddleware` requires a session driver (`marko/session-file` or `marko/session-database`) to be installed, because the driver registers the middleware. Without a driver, the exclusion names a middleware that isn't in the stack, and boot fails with a `RouteException`.
@@ -432,6 +434,7 @@ use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\SessionIdGenerator;
 use Random\RandomException;
+use Redis;
 
 class RedisSessionHandler implements SessionHandlerInterface
 {
@@ -495,6 +498,6 @@ public function gcDivisor(): int;
 | Exception | Description |
 |-----------|-------------|
 | `SessionException` | Base exception for all session errors --- includes `getContext()` and `getSuggestion()` methods |
-| `SessionNotStartedException` | Thrown when accessing session data before calling `start()` |
+| `SessionNotStartedException` | Thrown when accessing session data while no session is started or armed, for example on a route without `SessionMiddleware` or in a command. The session guard of `marko/authentication` throws `AuthException` instead |
 | `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters), including when a handler's `create_sid()` returns one while `start()` or `regenerate()` runs. The message reports only the ID's length and the handler class |
 | `InvalidFlashDataException` | Thrown when `FlashDataInterface::put()` gets a closure or other object, naming the nested path |

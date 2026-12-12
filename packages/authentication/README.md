@@ -8,6 +8,8 @@ Session and token-based authentication---guards protect routes, remember-me keep
 composer require marko/authentication
 ```
 
+Session guards need a session driver (such as `marko/session-file`). Login throttling, which is on by default, needs a cache driver (such as `marko/cache-file`).
+
 ## Quick Example
 
 ```php

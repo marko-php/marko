@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\DevAi\Agents\CursorAgent;
 use Marko\DevAi\Contract\AgentInterface;
 use Marko\DevAi\ValueObject\McpRegistration;
+use Marko\DevAi\ValueObject\SkillBundle;
 use Marko\DevAi\Writing\GuidelinesWriter;
 
 beforeEach(function (): void {
@@ -111,4 +112,55 @@ it('does not modify cursor MCP registration behavior', function (): void {
         ->and($decoded['mcpServers']['marko-mcp']['command'])->toBe('php')
         ->and($decoded['mcpServers']['marko-mcp']['args'])->toBe(['artisan', 'mcp:serve'])
         ->and($decoded['mcpServers']['marko-mcp']['env'])->toBe(['APP_ENV' => 'test']);
+});
+
+it('leaves out env when there are no variables', function (): void {
+    (new CursorAgent(devaiRunner()))->install(devaiContext(), $this->root);
+
+    $raw = (string) file_get_contents($this->root . '/.cursor/mcp.json');
+
+    expect($raw)->not->toContain('"env"');
+});
+
+it('still writes env as an object when variables are given', function (): void {
+    $reg = new McpRegistration('marko-mcp', 'php', ['artisan', 'mcp:serve'], ['APP_ENV' => 'test']);
+    (new CursorAgent(devaiRunner()))->install(devaiContext(mcp: $reg), $this->root);
+
+    $raw = (string) file_get_contents($this->root . '/.cursor/mcp.json');
+    $decoded = json_decode($raw);
+
+    expect($raw)->toContain('"env"')
+        ->and($decoded->mcpServers->{'marko-mcp'}->env)->toBeObject()
+        ->and($decoded->mcpServers->{'marko-mcp'}->env->APP_ENV)->toBe('test');
+});
+
+it('keeps an empty env object of another server', function (): void {
+    $path = $this->root . '/.cursor/mcp.json';
+    mkdir($this->root . '/.cursor', 0755, true);
+    file_put_contents($path, '{"mcpServers":{"other":{"command":"other","args":[],"env":{}}}}');
+
+    (new CursorAgent(devaiRunner()))->install(devaiContext(), $this->root);
+
+    $servers = json_decode((string) file_get_contents($path))->mcpServers;
+
+    expect($servers->other->env)->toBeObject()
+        ->and($servers->{'marko-mcp'}->command)->toBe('/project/vendor/bin/marko');
+
+    foreach (['[]', '"nope"'] as $value) {
+        file_put_contents($path, '{"mcpServers":' . $value . '}');
+
+        (new CursorAgent(devaiRunner()))->install(devaiContext(), $this->root);
+
+        expect(json_decode((string) file_get_contents($path))->mcpServers->{'marko-mcp'}->command)
+            ->toBe('/project/vendor/bin/marko');
+    }
+});
+
+it('copies skills to .agents/skills for Cursor', function (): void {
+    $bundle = new SkillBundle('acme/web:web-skill', ['web-skill/SKILL.md' => '# Web']);
+
+    (new CursorAgent(devaiRunner()))->install(devaiContext(skills: [$bundle]), $this->root);
+
+    expect(file_get_contents($this->root . '/.agents/skills/web-skill/SKILL.md'))->toBe('# Web')
+        ->and(is_dir($this->root . '/.cursor/skills'))->toBeFalse();
 });

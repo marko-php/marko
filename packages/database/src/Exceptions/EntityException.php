@@ -125,6 +125,23 @@ class EntityException extends MarkoException
     /**
      * @param class-string $entityClass
      */
+    public static function columnTypeNotInferable(
+        string $entityClass,
+        string $property,
+        string $phpType,
+    ): self {
+        return new self(
+            message: "Property '$property' in entity '$entityClass' has the type '$phpType', "
+                . 'from which no column type can be inferred',
+            context: "Parsing column '$property' in entity '$entityClass'",
+            suggestion: "Declare the column type together with a cast, e.g. #[Column(type: 'varchar')] with #[Cast(YourCast::class)], "
+                . 'or use a PHP type Marko maps (int, string, float, bool, array, DateTimeImmutable or a backed enum)',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
     public static function unionTypeRequiresColumnType(
         string $entityClass,
         string $property,
@@ -254,19 +271,33 @@ class EntityException extends MarkoException
     /**
      * @param class-string $entityClass
      */
-    public static function jsonColumnNullableMismatch(
+    public static function arrayColumnDefault(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Property '$property' in entity '$entityClass' passes an array as #[Column(default: ...)], and an array cannot be a database default",
+            context: "Parsing column '$property' in entity '$entityClass'",
+            suggestion: "Pass a database expression, e.g. default: new Expression('JSON_ARRAY()') on MySQL or default: new Expression(\"'[]'::jsonb\") on PostgreSQL, or drop default: and give the property an initial value, which PHP applies to new entities",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function columnNullableMismatch(
         string $entityClass,
         string $property,
         bool $nullableFlag,
-        bool $nullableType,
+        string $phpType,
     ): self {
         $flagStr = $nullableFlag ? 'true' : 'false';
-        $typeStr = $nullableType ? '?array (nullable)' : 'array (not nullable)';
+        $fix = $nullableFlag ? 'make the property type nullable' : 'make the property type non-nullable';
 
         return new self(
-            message: "Property '$property' in entity '$entityClass' has nullable:$flagStr on #[Column] but is typed as $typeStr — they must agree",
+            message: "Property '$property' in entity '$entityClass' has nullable: $flagStr on #[Column] but is typed as '$phpType', they must agree",
             context: "Parsing column '$property' in entity '$entityClass'",
-            suggestion: "Either use #[Column(type: 'json', nullable: true)] with '?array' or #[Column(type: 'json')] with 'array'",
+            suggestion: "The PHP type decides whether the column is nullable. Remove nullable: $flagStr from #[Column], or $fix",
         );
     }
 
@@ -829,6 +860,49 @@ class EntityException extends MarkoException
             message: "Cannot query by encrypted property '$property' on entity '$entityClass'",
             context: "Building findBy/findOneBy/existsBy criteria for '$entityClass'",
             suggestion: 'Encrypted values are non-deterministic and cannot be matched in SQL. Query by another column and compare after hydration',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function propertyNotSet(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Property '$property' of entity '$entityClass' is not set and its column has no default",
+            context: "Reading the values of '$entityClass' to insert them",
+            suggestion: 'Set the property before saving, give it an initial value, or give the column a default with #[Column(default: ...)]',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function encryptedPropertyNotSet(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Encrypted property '$property' of entity '$entityClass' is not set, and the default of its column cannot be used for it",
+            context: "Reading the values of '$entityClass' to insert them",
+            suggestion: 'Set the property before saving. The database would store the column default as plain text, and the next load could not decrypt it',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function invalidGroupKey(
+        string $entityClass,
+        string $property,
+        string $type,
+    ): self {
+        return new self(
+            message: "Property '$property' on entity '$entityClass' cannot be used as a group key: its value is of type '$type'",
+            context: "Grouping a collection by '$entityClass::\$$property'",
+            suggestion: 'Group by a property that holds a string, number, boolean, backed enum or date, and give an enum without a backing value one',
         );
     }
 }

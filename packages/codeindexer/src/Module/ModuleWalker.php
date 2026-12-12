@@ -57,7 +57,7 @@ class ModuleWalker
         $pattern = $this->rootPath . '/vendor/*/*/composer.json';
 
         foreach (glob($pattern) ?: [] as $composerFile) {
-            $info = $this->buildModuleInfo($composerFile);
+            $info = $this->buildModuleInfo($composerFile, 'vendor');
             if ($info !== null) {
                 $results[] = $info;
             }
@@ -97,7 +97,7 @@ class ModuleWalker
         $pattern = $this->rootPath . '/app/*/composer.json';
 
         foreach (glob($pattern) ?: [] as $composerFile) {
-            $info = $this->buildModuleInfo($composerFile);
+            $info = $this->buildModuleInfo($composerFile, 'app');
             if ($info !== null) {
                 $results[] = $info;
             }
@@ -110,7 +110,7 @@ class ModuleWalker
     private function discoverRecursively(
         string $dir,
     ): array {
-        $info = $this->buildModuleInfo($dir . '/composer.json');
+        $info = $this->buildModuleInfo($dir . '/composer.json', 'modules');
 
         if ($info !== null) {
             return [$info];
@@ -157,6 +157,7 @@ class ModuleWalker
      */
     private function buildModuleInfo(
         string $composerFile,
+        string $source,
     ): ?ModuleInfo {
         if (!is_file($composerFile)) {
             return null;
@@ -185,7 +186,45 @@ class ModuleWalker
         $namespace = $this->extractNamespace($data);
         $manifest = $this->loadManifest($path);
 
-        return new ModuleInfo($name, $path, $namespace, $manifest);
+        return new ModuleInfo(
+            name: $name,
+            path: $path,
+            namespace: $namespace,
+            manifest: $manifest,
+            source: $source,
+            templatesFor: $this->extractTemplatesFor($data),
+            require: $this->extractRequire($data),
+        );
+    }
+
+    /** @param array<string, mixed> $composerData */
+    private function extractTemplatesFor(
+        array $composerData,
+    ): ?string {
+        $templatesFor = $composerData['extra']['marko']['templates_for'] ?? null;
+
+        return is_string($templatesFor) ? $templatesFor : null;
+    }
+
+    /**
+     * @param array<string, mixed> $composerData
+     * @return array<string, string>
+     */
+    private function extractRequire(
+        array $composerData,
+    ): array {
+        $require = $composerData['require'] ?? [];
+
+        if (!is_array($require)) {
+            return [];
+        }
+
+        return array_filter(
+            $require,
+            fn (mixed $constraint, int|string $package): bool => is_string($package)
+                && is_string($constraint),
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /** @param array<string, mixed> $composerData */

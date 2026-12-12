@@ -7,16 +7,22 @@ namespace Marko\AdminPanel\Tests\Unit\Controller;
 use LogicException;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
+use Marko\Admin\Contracts\DashboardWidgetInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
+use Marko\Admin\DashboardWidgetRegistry;
 use Marko\Admin\Discovery\AdminSectionDefinition;
+use Marko\Admin\Discovery\DashboardWidgetDefinition;
 use Marko\Admin\MenuItem;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\AdminPanel\Config\AdminPanelConfig;
 use Marko\AdminPanel\Controller\DashboardController;
+use Marko\AdminPanel\Dashboard\DashboardWidgetRenderer;
 use Marko\AdminPanel\Menu\AdminMenuBuilder;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
+use Marko\Core\Container\Container;
+use Marko\Core\Environment\AppEnvironment;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -86,17 +92,17 @@ class StubSectionRegistry implements AdminSectionRegistryInterface
 }
 
 // Stub for AdminSectionInterface
-class StubAdminSection implements AdminSectionInterface
+readonly class StubAdminSection implements AdminSectionInterface
 {
     /**
      * @param array<MenuItemInterface> $menuItems
      */
     public function __construct(
-        private readonly string $id,
-        private readonly string $label,
-        private readonly string $icon = 'default',
-        private readonly int $sortOrder = 0,
-        private readonly array $menuItems = [],
+        private string $id,
+        private string $label,
+        private string $icon = 'default',
+        private int $sortOrder = 0,
+        private array $menuItems = [],
     ) {}
 
     public function getId(): string
@@ -165,12 +171,24 @@ function createDashboardAdminUser(
     return $user;
 }
 
+// Stub for DashboardWidgetInterface
+class StubDashboardWidget implements DashboardWidgetInterface
+{
+    public function render(): string
+    {
+        return '<p>stub widget</p>';
+    }
+}
+
 function createDashboardController(
     StubView $view,
     StubSectionRegistry $registry,
     FakeGuard $guard,
     string $pageTitle = 'Marko Admin',
+    ?DashboardWidgetRegistry $widgetRegistry = null,
 ): DashboardController {
+    $container = new Container();
+
     return new DashboardController(
         view: $view,
         menuBuilder: new AdminMenuBuilder($registry),
@@ -178,6 +196,11 @@ function createDashboardController(
         config: new AdminPanelConfig(new FakeConfigRepository([
             'admin-panel.page_title' => $pageTitle,
         ])),
+        dashboardWidgetRenderer: new DashboardWidgetRenderer(
+            $widgetRegistry ?? new DashboardWidgetRegistry($container),
+            new AppEnvironment(),
+            $container,
+        ),
     );
 }
 
@@ -258,7 +281,7 @@ it('shows no sections to an authenticated user that is not an admin user', funct
 
     createDashboardController($view, $registry, $guard)->index(new Request());
 
-    expect($view->lastData['sections'])->toBe([]);
+    expect($view->lastData['sections'])->toBeEmpty();
 });
 
 it('passes current user to base layout template', function (): void {
@@ -287,4 +310,90 @@ it('passes the configured admin-panel.page_title to the template as pageTitle', 
 
     expect($view->lastData)->toHaveKey('pageTitle')
         ->and($view->lastData['pageTitle'])->toBe('Acme Back Office');
+});
+
+it('passes the menu items the user may see to the dashboard template', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toHaveCount(2)
+        ->and($view->lastData['menuItems'][0])->toBeInstanceOf(MenuItemInterface::class)
+        ->and($view->lastData['menuItems'][0]->getUrl())->toBe('/admin/catalog')
+        ->and($view->lastData['menuItems'][1])->toBeInstanceOf(MenuItemInterface::class)
+        ->and($view->lastData['menuItems'][1]->getUrl())->toBe('/admin/content');
+});
+
+it('leaves out menu items the user has no permission for', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $registry->register(createDashboardSection('settings', 'Settings', 30));
+    $guard->setUser(createDashboardAdminUser(permissionKeys: ['content.view']));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toHaveCount(1)
+        ->and($view->lastData['menuItems'][0]->getUrl())->toBe('/admin/content');
+});
+
+it('passes an empty list when no section has an accessible item', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog', 10));
+    $registry->register(createDashboardSection('content', 'Content', 20));
+    $guard->setUser(createDashboardAdminUser(permissionKeys: ['settings.view']));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toBeEmpty();
+});
+
+it('passes no menu items for a user that is not an admin user', function (): void {
+    $view = new StubView();
+    $registry = new StubSectionRegistry();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+
+    $registry->register(createDashboardSection('catalog', 'Catalog'));
+    $guard->setUser(new FakeAuthenticatable(id: 9));
+
+    createDashboardController($view, $registry, $guard)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('menuItems')
+        ->and($view->lastData['menuItems'])->toBeEmpty();
+});
+
+it('passes no widgets for a user that is not an admin user', function (): void {
+    $view = new StubView();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $widgetRegistry = new DashboardWidgetRegistry(new Container());
+
+    $widgetRegistry->registerDefinition(new DashboardWidgetDefinition(
+        className: StubDashboardWidget::class,
+        id: 'stub',
+        label: 'Stub',
+        permission: '',
+        sortOrder: 0,
+    ));
+    $guard->setUser(new FakeAuthenticatable(id: 9));
+
+    createDashboardController($view, new StubSectionRegistry(), $guard, widgetRegistry: $widgetRegistry)
+        ->index(new Request());
+
+    expect($view->lastData)->toHaveKey('widgets')
+        ->and($view->lastData['widgets'])->toBeEmpty();
 });

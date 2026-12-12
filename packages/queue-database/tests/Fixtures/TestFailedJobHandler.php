@@ -30,7 +30,7 @@ class TestFailedJobHandler
         return new FailedJobHandler(
             $failedJobRepository,
             $jobEnvelope,
-            new JobRunner($container, $jobEnvelope, $eventDispatcher),
+            new JobRunner($container, $eventDispatcher),
             $eventDispatcher,
             $clock,
             logger: new FakeLogger(),

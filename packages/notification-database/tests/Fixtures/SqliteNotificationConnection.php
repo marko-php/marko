@@ -13,7 +13,7 @@ use RuntimeException;
  * An in-memory SQLite connection with the notifications table, so the repository tests run their real SQL
  * against real rows and can prove which rows a statement touched.
  */
-class SqliteNotificationConnection implements ConnectionInterface
+readonly class SqliteNotificationConnection implements ConnectionInterface
 {
     private PDO $pdo;
 
@@ -37,12 +37,14 @@ class SqliteNotificationConnection implements ConnectionInterface
         string $notifiableType,
         string $notifiableId,
         ?string $readAt = null,
+        string $type = 'App\\Notification\\Test',
+        string $createdAt = '2026-01-01 00:00:00',
     ): void {
         $this->pdo->prepare(
             'INSERT INTO notifications (id, type, notifiable_type, notifiable_id, data, read_at, created_at) '
             . 'VALUES (?, ?, ?, ?, ?, ?, ?)',
         )->execute(
-            [$id, 'App\\Notification\\Test', $notifiableType, $notifiableId, '{}', $readAt, '2026-01-01 00:00:00'],
+            [$id, $type, $notifiableType, $notifiableId, '{}', $readAt, $createdAt],
         );
     }
 

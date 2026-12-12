@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Marko\Notification\Database\Entity;
 
 use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 
 #[Table(name: 'notifications')]
+#[Index(['notifiable_type', 'notifiable_id', 'created_at'])]
 class DatabaseNotification extends Entity
 {
     #[Column(type: 'varchar', length: 36, primaryKey: true)]

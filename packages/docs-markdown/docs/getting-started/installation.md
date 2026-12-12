@@ -21,7 +21,10 @@ Marko requires PHP 8.6.0 or later. The `^8.6.0` constraint also allows newer 8.x
 ```bash
 composer create-project marko/skeleton my-app
 cd my-app
+cp .env.example .env
 ```
+
+The `.env` file sets `APP_ENV=local`. Without it, Marko runs as if in production: error pages hide their details, and `marko db:migrate` does not generate migrations.
 
 ## Choose Your Stack
 
@@ -64,7 +67,6 @@ my-app/
 │   └── index.php         # Web entry point
 ├── config/               # Application configuration
 ├── storage/              # Logs, cache, sessions
-├── tests/                # Application tests
 ├── composer.json
 └── .env.example
 ```
@@ -80,7 +82,7 @@ composer global require marko/cli
 Make sure Composer's global bin directory is in your `PATH`. Add this to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.) if it isn't already:
 
 ```bash
-export PATH="$HOME/.composer/vendor/bin:$PATH"
+export PATH="$(composer global config bin-dir --absolute --quiet):$PATH"
 ```
 
 Verify it works:

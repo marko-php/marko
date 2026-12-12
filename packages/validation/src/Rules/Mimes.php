@@ -7,13 +7,14 @@ namespace Marko\Validation\Rules;
 use InvalidArgumentException;
 use Marko\Core\Contracts\UploadedFileInterface;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 /**
  * The extension of the MIME type sniffed from the file contents is one of the listed extensions.
  *
  * The client filename is never consulted: `photo.png` that is really text fails `mimes:png`.
  */
-readonly class Mimes extends AbstractFileRule
+readonly class Mimes extends AbstractFileRule implements ParameterizedRuleInterface
 {
     /** Spellings that name the same type as the extension guessExtension() reports. */
     private const array ALIASES = ['jpeg' => 'jpg', 'jpe' => 'jpg', 'tiff' => 'tif', 'htm' => 'html'];
@@ -40,6 +41,13 @@ readonly class Mimes extends AbstractFileRule
         $this->extensions = $normalized;
     }
 
+    public function parameters(): array
+    {
+        return [
+            'extensions' => $this->listed(),
+        ];
+    }
+
     /**
      * @throws MarkoException
      */
@@ -55,7 +63,12 @@ readonly class Mimes extends AbstractFileRule
     protected function fileMessage(
         string $field,
     ): string {
-        return "The $field field must be a file of type: " . implode(', ', $this->extensions) . '.';
+        return "The $field field must be a file of type: {$this->listed()}.";
+    }
+
+    private function listed(): string
+    {
+        return implode(', ', $this->extensions);
     }
 
     private static function normalize(

@@ -9,6 +9,42 @@ use Marko\Scheduler\Exceptions\InvalidCronExpressionException;
 
 class CronExpression
 {
+    /** The five fields in order: name, lowest value, highest value. */
+    private const array FIELDS = [
+        ['minute', 0, 59],
+        ['hour', 0, 23],
+        ['day-of-month', 1, 31],
+        ['month', 1, 12],
+        ['day-of-week', 0, 7],
+    ];
+
+    /** One part of a field: * or n or a-b, with an optional /n step. */
+    private const string PART_PATTERN = '/\A(\*|\d+-\d+|\d+)(?:\/(\d+))?\z/D';
+
+    /** Larger than every field's range and every step, so a long digit string stays out of range. */
+    private const int OVERSIZED_NUMBER = 100;
+
+    /**
+     * @throws InvalidCronExpressionException
+     */
+    public static function validate(
+        string $expression,
+    ): void {
+        $parts = explode(' ', trim($expression));
+
+        if (count($parts) !== 5) {
+            throw InvalidCronExpressionException::wrongFieldCount($expression, count($parts));
+        }
+
+        foreach ($parts as $position => $field) {
+            [$name, $minimum, $maximum] = self::FIELDS[$position];
+
+            foreach (explode(',', $field) as $part) {
+                self::assertPartValid($part, $name, $minimum, $maximum, $expression);
+            }
+        }
+    }
+
     /**
      * @throws InvalidCronExpressionException
      */
@@ -16,21 +52,9 @@ class CronExpression
         string $expression,
         DateTimeInterface $time,
     ): bool {
-        $parts = explode(' ', trim($expression));
+        self::validate($expression);
 
-        if (count($parts) !== 5) {
-            throw InvalidCronExpressionException::wrongFieldCount($expression, count($parts));
-        }
-
-        [$minute, $hour, $dayOfMonth, $month, $dayOfWeek] = $parts;
-
-        // Validate all fields before parsing
-        foreach ($parts as $field) {
-            self::assertFieldValid($field, $expression);
-        }
-
-        // Normalise DOW field: alias 7 → 0 (both represent Sunday)
-        $dayOfWeek = str_replace('7', '0', $dayOfWeek);
+        [$minute, $hour, $dayOfMonth, $month, $dayOfWeek] = explode(' ', trim($expression));
 
         if (!self::matchField($minute, (int) $time->format('i'))) {
             return false;
@@ -40,7 +64,7 @@ class CronExpression
             return false;
         }
 
-        if (!self::matchField($month, (int) $time->format('n'))) {
+        if (!self::matchField($month, (int) $time->format('n'), 1)) {
             return false;
         }
 
@@ -53,76 +77,130 @@ class CronExpression
             $domRestricted
             && $dowRestricted
         ) {
-            return self::matchField($dayOfMonth, (int) $time->format('j'))
-                || self::matchField($dayOfWeek, (int) $time->format('w'));
+            return self::matchField($dayOfMonth, (int) $time->format('j'), 1)
+                || self::matchDayOfWeek($dayOfWeek, (int) $time->format('w'));
         }
 
-        return self::matchField($dayOfMonth, (int) $time->format('j'))
-            && self::matchField($dayOfWeek, (int) $time->format('w'));
+        return self::matchField($dayOfMonth, (int) $time->format('j'), 1)
+            && self::matchDayOfWeek($dayOfWeek, (int) $time->format('w'));
     }
 
     /**
      * @throws InvalidCronExpressionException
      */
-    private static function assertFieldValid(
-        string $field,
+    private static function assertPartValid(
+        string $part,
+        string $fieldName,
+        int $minimum,
+        int $maximum,
         string $expression,
     ): void {
-        if (!preg_match('/^[\d,\-\/\*]+$/', $field)) {
-            throw InvalidCronExpressionException::unparseableField($field, $expression);
+        if (
+            !preg_match(self::PART_PATTERN, $part, $found)
+            || (
+                isset($found[2])
+                && ctype_digit($found[1])
+            )
+        ) {
+            throw InvalidCronExpressionException::unparseableField($part, $expression);
+        }
+
+        $bounds = $found[1] === '*' ? [] : explode('-', $found[1]);
+
+        foreach ($bounds as $bound) {
+            $number = self::toNumber($bound);
+
+            if (
+                $number < $minimum
+                || $number > $maximum
+            ) {
+                throw InvalidCronExpressionException::valueOutOfRange(
+                    $fieldName,
+                    $bound,
+                    $minimum,
+                    $maximum,
+                    $expression,
+                );
+            }
+        }
+
+        if (
+            count($bounds) === 2
+            && self::toNumber($bounds[0]) > self::toNumber($bounds[1])
+        ) {
+            throw InvalidCronExpressionException::descendingRange($found[1], $expression);
+        }
+
+        if (
+            isset($found[2])
+            && self::toNumber($found[2]) < 1
+        ) {
+            throw InvalidCronExpressionException::invalidStep($part, $expression);
         }
     }
 
-    private static function matchField(
+    /**
+     * Reads a string of digits without a (int) cast, which turns a very long string into 0 or PHP_INT_MAX.
+     */
+    private static function toNumber(
+        string $digits,
+    ): int {
+        $significant = ltrim($digits, '0');
+
+        if ($significant === '') {
+            return 0;
+        }
+
+        return strlen($significant) > 2 ? self::OVERSIZED_NUMBER : (int) $significant;
+    }
+
+    /**
+     * Sunday is both 0 and 7, so a Sunday matches if the field matches either value.
+     */
+    private static function matchDayOfWeek(
         string $field,
         int $value,
     ): bool {
-        if ($field === '*') {
-            return true;
-        }
-
-        // Handle comma-separated list: each part may itself be a range or step
-        if (str_contains($field, ',')) {
-            return array_any(
-                explode(',', $field),
-                fn (string $part) => self::matchField($part, $value),
+        return self::matchField($field, $value)
+            || (
+                $value === 0
+                && self::matchField($field, 7)
             );
+    }
+
+    /**
+     * Matches a field that validate() has already accepted.
+     */
+    private static function matchField(
+        string $field,
+        int $value,
+        int $minimum = 0,
+    ): bool {
+        return array_any(
+            explode(',', $field),
+            fn (string $part): bool => self::matchPart($part, $value, $minimum),
+        );
+    }
+
+    private static function matchPart(
+        string $part,
+        int $value,
+        int $minimum,
+    ): bool {
+        [$range, $step] = array_pad(explode('/', $part, 2), 2, '1');
+        $step = self::toNumber($step);
+
+        if ($range === '*') {
+            return ($value - $minimum) % $step === 0;
         }
 
-        // Handle step ranges: a-b/n or */n
-        if (str_contains($field, '/')) {
-            [$range, $stepStr] = explode('/', $field, 2);
-            $step = (int) $stepStr;
+        [$start, $end] = array_map(
+            fn (string $digits): int => self::toNumber($digits),
+            explode('-', $range, 2) + [1 => $range],
+        );
 
-            if ($step <= 0) {
-                return false;
-            }
-
-            if ($range === '*') {
-                return $value % $step === 0;
-            }
-
-            // a-b/n: generate values starting from a, stepping by n up to b
-            [$min, $max] = array_map('intval', explode('-', $range, 2));
-
-            for ($v = $min; $v <= $max; $v += $step) {
-                if ($v === $value) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // Handle plain ranges: 1-5
-        if (str_contains($field, '-')) {
-            [$min, $max] = array_map('intval', explode('-', $field, 2));
-
-            return $value >= $min
-                && $value <= $max;
-        }
-
-        // Direct value
-        return (int) $field === $value;
+        return $value >= $start
+            && $value <= $end
+            && ($value - $start) % $step === 0;
     }
 }

@@ -15,26 +15,21 @@ composer require marko/authorization
 
 ### Defining Abilities
 
-Register abilities as closures on the Gate:
+Register abilities as closures on the Gate, from your module's `boot` callback:
 
-```php
+```php title="app/web/module.php"
+use App\Web\Entity\User;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
 
-readonly class AuthorizationBootstrap
-{
-    public function __construct(
-        private GateInterface $gate,
-    ) {}
-
-    public function boot(): void
-    {
-        $this->gate->define(
+return [
+    'boot' => function (GateInterface $gate): void {
+        $gate->define(
             'edit-settings',
-            fn (?AuthorizableInterface $user) => $user?->can('admin', true) ?? false,
+            fn (?AuthorizableInterface $user): bool => $user instanceof User && $user->isAdmin(),
         );
-    }
-}
+    },
+];
 ```
 
 ### Checking Abilities
@@ -95,10 +90,10 @@ class PostPolicy
 }
 ```
 
-Register the policy:
+Register the policy in the same `boot` callback:
 
 ```php
-$this->gate->policy(
+$gate->policy(
     Post::class,
     PostPolicy::class,
 );
@@ -398,7 +393,7 @@ Authorization failures are thrown as exceptions that implement `Marko\Core\Excep
 | `#[Can]` route, ability denied | `AuthorizationMiddleware` | `Marko\Authorization\Exceptions\AuthorizationException` | `403` |
 | `$gate->authorize()` denied in a controller or service | `Gate` | `Marko\Authorization\Exceptions\AuthorizationException` | `403` |
 
-The renderer picks the format from the request. It sends JSON when the `Accept` header asks for `application/json` or any `+json` type (such as `application/vnd.api+json`), or when the request has a JSON `Content-Type` and no `Accept` header. Otherwise it sends a minimal HTML page:
+The renderer picks the format from the request. It sends JSON when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule. Otherwise it sends a minimal HTML page:
 
 ```json
 {"message": "Unauthorized."}
@@ -408,6 +403,8 @@ The renderer picks the format from the request. It sends JSON when the `Accept` 
 The `403` body never contains the ability or the resource name, because they can leak internals. Both stay on the exception for logging, through `getAbility()` and `getResource()`.
 
 A `Gate` has no notion of a guest. A denied `authorize()` call is always a `403`, even when nobody is logged in. Use `#[Can]` (or [`AuthMiddleware`](/docs/packages/authentication/#authmiddleware)) when a guest should get a `401`.
+
+Outside an HTTP request (a command, a queue job, boot code), `allows()`, `denies()` and `authorize()` throw an `AuthException` with every guard, because "may the current user do this" has no answer without a user. Pass the user's id to the job and check the user's abilities another way, or run the check inside a request. See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-jobs).
 
 To render branded error pages or a different JSON shape, replace `ExceptionRenderer` with a `#[Preference]`. See [Custom error pages](/docs/packages/routing/#custom-error-pages) in the routing docs. Authorization failures go through it like any other HTTP error, so nothing authorization-specific is needed.
 
@@ -438,6 +435,8 @@ class User implements AuthorizableInterface
     {
         return $this->passwordHash;
     }
+
+    // ...the other AuthenticatableInterface methods
 }
 ```
 
@@ -549,6 +548,8 @@ Targets classes and methods. A method-level `#[Can]` overrides a class-level one
 ### AuthorizationMiddleware
 
 Registered as global middleware by `module.php`. It reads the matched controller and action from the request. The constructor takes factories, not instances, so the Gate and guard are built only on the first route with `#[Can]`.
+
+A `#[Preference]` on `AuthorizationMiddleware` takes effect. If your replacement has its own constructor, it must keep `$gate` and `$guard`, both closures.
 
 ```php
 class AuthorizationMiddleware implements MiddlewareInterface

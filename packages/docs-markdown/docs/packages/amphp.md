@@ -3,7 +3,7 @@ title: marko/amphp
 description: Async event loop foundation for Marko — runs the Revolt event loop and provides the pubsub:listen command for long-lived subscriber processes.
 ---
 
-Async event loop foundation for Marko — runs the [Revolt event loop](https://revolt.run) and provides the `pubsub:listen` command for long-lived subscriber processes. This package provides `EventLoopRunner`, which wraps `EventLoop::run()` with lifecycle control, and `PubSubListenCommand`, which subscribes to the configured channels via [`marko/pubsub`](/docs/packages/pubsub/) and dispatches each message through `MessageHandlerInterface`. Driver packages ([marko/pubsub-redis](/docs/packages/pubsub-redis/), [marko/pubsub-pgsql](/docs/packages/pubsub-pgsql/)) depend on this package for their async I/O. You only need to interact with it directly if you are writing an async driver or need to manage the event loop lifecycle yourself.
+Async event loop foundation for Marko — runs the [Revolt event loop](https://revolt.run) and provides the `pubsub:listen` command for long-lived subscriber processes. This package provides `EventLoopRunner`, which wraps `EventLoop::run()` with lifecycle control, and `PubSubListenCommand`, which subscribes to the configured channels via [`marko/pubsub`](/docs/packages/pubsub/) and dispatches each message through `MessageHandlerInterface`. [marko/broadcasting-amphp](/docs/packages/broadcasting-amphp/) depends on this package. The pub/sub drivers ([marko/pubsub-redis](/docs/packages/pubsub-redis/), [marko/pubsub-pgsql](/docs/packages/pubsub-pgsql/)) don't: install it next to one of them to use `pubsub:listen`. You only need to interact with the event loop directly if you are writing an async driver or need to manage the event loop lifecycle yourself.
 
 ## Installation
 
@@ -11,7 +11,7 @@ Async event loop foundation for Marko — runs the [Revolt event loop](https://r
 composer require marko/amphp
 ```
 
-`marko/amphp` requires `marko/pubsub`. Driver packages that require the event loop install this automatically.
+`marko/amphp` requires `marko/pubsub`. For `pubsub:listen`, also install a pub/sub driver such as [marko/pubsub-redis](/docs/packages/pubsub-redis/).
 
 ## Configuration
 
@@ -26,7 +26,7 @@ return [
 
 | Key                | Env var                    | Default | Description |
 |--------------------|----------------------------|---------|-------------|
-| `shutdown_timeout` | `AMPHP_SHUTDOWN_TIMEOUT`   | `30`    | Seconds to wait for graceful shutdown on SIGINT |
+| `shutdown_timeout` | `AMPHP_SHUTDOWN_TIMEOUT`   | `30`    | Seconds the listener may take to finish the message it is handling after `SIGINT` or `SIGTERM`. `0` stops at once |
 | `channels`         | `AMPHP_CHANNELS`           | `[]`    | Comma-separated list of pub/sub channels the `pubsub:listen` command subscribes to |
 
 The `channels` key is required for `pubsub:listen` to function. If it is empty, the command throws `AmphpException::noChannelsConfigured()` on startup.
@@ -34,6 +34,32 @@ The `channels` key is required for `pubsub:listen` to function. If it is empty, 
 ## Usage
 
 ### Starting the subscriber process
+
+The package ships no message handler. Implement `MessageHandlerInterface` and bind it, or `pubsub:listen` fails with a `BindingException`:
+
+```php title="app/mymodule/src/OrderMessageHandler.php"
+use Marko\Amphp\Command\MessageHandlerInterface;
+use Marko\PubSub\Message;
+
+class OrderMessageHandler implements MessageHandlerInterface
+{
+    public function handle(Message $message): void
+    {
+        $data = json_decode($message->payload, true);
+        // $message->channel tells you which channel delivered the message
+    }
+}
+```
+
+```php title="app/mymodule/module.php"
+use Marko\Amphp\Command\MessageHandlerInterface;
+
+return [
+    'bindings' => [
+        MessageHandlerInterface::class => OrderMessageHandler::class,
+    ],
+];
+```
 
 Configure which channels to subscribe to via the `AMPHP_CHANNELS` environment variable (comma-separated), then run `pubsub:listen`:
 
@@ -56,19 +82,17 @@ Then start the listener:
 marko pubsub:listen
 ```
 
-The command subscribes to all configured channels via `SubscriberInterface`, dispatches each incoming message through `MessageHandlerInterface`, and handles `SIGINT` for graceful shutdown. Press `Ctrl+C` to stop the listener gracefully.
+The command subscribes to all configured channels via `SubscriberInterface`, dispatches each incoming message through `MessageHandlerInterface`, and shuts down on `SIGINT` or `SIGTERM`. Press `Ctrl+C` to stop the listener gracefully. A second signal while it is stopping is ignored.
+
+The listener exits with code `0` after a signal. If the subscription ends without one, it exits with code `1`, so a supervisor restarts it.
+
+After a signal, the listener has `shutdown_timeout` seconds to finish the message it is handling. If your process manager force-kills sooner than that, raise its stop timeout to at least `shutdown_timeout`. The limit applies to handlers that yield to the event loop. A blocking handler cannot be interrupted.
 
 ### Development server auto-detection
 
-When using [marko/devserver](/docs/packages/devserver/), add `pubsub:listen` to your processes configuration so it starts alongside the web server:
+When using [marko/devserver](/docs/packages/devserver/), `marko up` starts the listener on its own once it is configured: a pub/sub driver, a bound `MessageHandlerInterface` and at least one channel.
 
-```php title="config/dev.php"
-return [
-    'processes' => [
-        'pubsub' => 'marko pubsub:listen',
-    ],
-];
-```
+If you added `pubsub:listen` to `dev.processes` earlier, remove that entry, or set `'pubsub' => false` in `config/dev.php`. Two listeners would handle each message twice.
 
 ### When you need this package directly
 

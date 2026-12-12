@@ -102,6 +102,28 @@ gh api repos/marko-php/marko/issues/<N>/labels -f "labels[]=bug"
 gh api repos/marko-php/marko/issues/<N>/labels/enhancement -X DELETE
 ```
 
+### Draft security advisories
+
+Security bugs are tracked as private draft advisories, not public issues, until the release
+that fixes them is out. List the open ones:
+
+```bash
+gh api "repos/marko-php/marko/security-advisories?state=draft&per_page=100" \
+    --jq '.[] | "\(.ghsa_id) \(.severity) \(.summary)"'
+```
+
+For each, read the description and find its `Fixed by: #NN` line:
+
+- **The PR is in this release:** publish it in step 7.
+- **No `Fixed by` line, or the PR is not merged:** not fixed. It stays a draft, and the gate
+  must say so, because shipping without it is the user's call.
+
+Check the code too: confirm the tests the advisory asks for exist on `develop`. A merged PR
+is not proof that the hole is closed.
+
+This repo is public. Never copy advisory details into a PR, an issue, a commit message or
+the release notes before the advisory is published.
+
 ## Step 4 — Decide the version
 
 Marko is in `0.x`: all 70 packages share one version, and `1.0.0` is the first release with
@@ -184,6 +206,9 @@ Show, concisely:
 4. **What will happen on approval** — merge `develop` into `main`, run the full suite
    *including* the `integration-destructive` group, generate `CHANGELOG.md`, commit, tag,
    push, create the GitHub Release, merge back to `develop`.
+5. **Security advisories** — which drafts will be published after the release, and which
+   stay open because they are not fixed. Say "none" when there are none. Approving the
+   release approves publishing the listed ones; there is no second question.
 
 **Be precise about the failure state — do not promise a clean abort.** `bin/release.sh`
 checks out `main` and merges `develop` *before* it runs the tests. A test failure therefore
@@ -220,7 +245,29 @@ asynchronous things that finish after the tag:
 
 If the script aborted, relay its error verbatim and stop.
 
+### Publish the fixed advisories
+
+Skip this when the gate listed none. Otherwise wait until the split workflow for the tag has
+succeeded and Packagist lists the new version of each affected package. Publishing earlier
+tells people about a hole before they can install the fix.
+
+Then, for each advisory the gate listed as fixed:
+
+1. Write a JSON file in the scratchpad with `"state": "published"` and the advisory's full
+   `vulnerabilities` array, with `patched_versions` set to the new version on every entry.
+   Read the current array first: the request replaces it.
+2. Send it, then confirm the state:
+
+   ```bash
+   gh api -X PATCH repos/marko-php/marko/security-advisories/<GHSA-ID> --input <file> --jq .state
+   ```
+
+Report each published advisory with its URL. If one fails, say which and leave it a draft.
+
 ## Guardrails
+
+- **Never publish an advisory before its fix can be installed**, and never publish one the
+  gate did not list.
 
 - **Never tag without explicit approval of a specific version number.**
 - **Never hand-edit `CHANGELOG.md`.** `bin/release.sh` generates and commits it; a manual

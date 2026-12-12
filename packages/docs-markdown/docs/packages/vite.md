@@ -17,25 +17,26 @@ Configure via `config/vite.php`:
 
 ```php title="config/vite.php"
 use Marko\Config\Env;
+use Marko\Core\Environment\AppEnvironment;
 
 return [
     'entry' => Env::string('VITE_ENTRY', ''),
-    'buildDirectory' => 'build',
-    'manifestFilename' => '.vite/manifest.json',
-    'devServerUrl' => Env::string('VITE_DEV_SERVER_URL', ''),
-    'devServerStylesheets' => [],
-    'useDevServer' => Env::bool('VITE_USE_DEV_SERVER', Env::string('APP_ENV', 'local') === 'local'),
+    'build_directory' => 'build',
+    'manifest_filename' => '.vite/manifest.json',
+    'dev_server_url' => Env::string('VITE_DEV_SERVER_URL', ''),
+    'dev_server_stylesheets' => [],
+    'use_dev_server' => Env::bool('VITE_USE_DEV_SERVER', new AppEnvironment()->isDevelopment()),
 ];
 ```
 
 | Key | Purpose |
 | --- | --- |
 | `entry` | Default entry point relative to your project root (e.g. `app/web/resources/js/app.js`). Required when calling `headTags()` without an argument. |
-| `buildDirectory` | Subdirectory under `public/` where Vite writes built assets. Defaults to `build`. |
-| `manifestFilename` | Manifest path relative to `public/{buildDirectory}/`. Defaults to `.vite/manifest.json`. |
-| `devServerUrl` | URL of the running Vite dev server. Required when `useDevServer` is true. |
-| `devServerStylesheets` | Stylesheets served directly by Vite during dev (e.g. Tailwind entrypoints). |
-| `useDevServer` | When true, emit dev-server tags. When false, read the production manifest. |
+| `build_directory` | Subdirectory under `public/` where Vite writes built assets. Defaults to `build`. |
+| `manifest_filename` | Manifest path relative to `public/{build_directory}/`. Defaults to `.vite/manifest.json`. |
+| `dev_server_url` | URL of the running Vite dev server. Required when `use_dev_server` is true. |
+| `dev_server_stylesheets` | Stylesheets served directly by Vite during dev (e.g. Tailwind entrypoints). |
+| `use_dev_server` | When true, emit dev-server tags. When false, read the production manifest. Defaults to on in a development environment (`development`, `dev` or `local`, from `MARKO_ENV` and then `APP_ENV`) and off otherwise, also when neither is set. `VITE_USE_DEV_SERVER` overrides it. |
 
 ## Usage
 
@@ -61,7 +62,7 @@ Pass an entry path to override the configured default. With no argument, the val
 
 ### Development mode
 
-When `vite.useDevServer` is `true`, `headTags()` emits dev-server tags:
+When `vite.use_dev_server` is `true`, `headTags()` emits dev-server tags:
 
 ```html
 <link rel="stylesheet" href="http://localhost:5173/app/web/resources/css/app.css">
@@ -73,7 +74,7 @@ If the entry filename ends in `.jsx` or `.tsx`, a [React Fast Refresh](https://g
 
 ### Production mode
 
-When `useDevServer` is `false`, `headTags()` reads `public/{buildDirectory}/{manifestFilename}` and emits hashed asset tags:
+When `use_dev_server` is `false`, `headTags()` reads `public/{build_directory}/{manifest_filename}`. Vite writes that file only when your `vite.config.js` sets `build.manifest` to `true`, and `build.outDir` must point at `public/build`. `headTags()` then emits hashed asset tags:
 
 ```html
 <link rel="stylesheet" href="/build/assets/app.456.css">
@@ -90,8 +91,14 @@ Following Marko's loud-errors principle, configuration and manifest issues throw
 `Marko\Vite\Exceptions\ViteConfigurationException` is thrown when:
 
 - `vite.entry` is empty and no entry argument is passed to `headTags()`.
-- `vite.devServerUrl` is empty and `useDevServer` is true.
+- `vite.dev_server_url` is empty and `use_dev_server` is true.
 - A required config key is missing or has the wrong type.
+- The config still has a key renamed in 0.17. Rename it:
+  - `vite.buildDirectory` to `vite.build_directory`
+  - `vite.manifestFilename` to `vite.manifest_filename`
+  - `vite.devServerUrl` to `vite.dev_server_url`
+  - `vite.devServerStylesheets` to `vite.dev_server_stylesheets`
+  - `vite.useDevServer` to `vite.use_dev_server`
 
 `Marko\Vite\Exceptions\ViteManifestException` is thrown in production mode when:
 

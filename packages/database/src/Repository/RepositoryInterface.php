@@ -7,6 +7,7 @@ namespace Marko\Database\Repository;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Exceptions\BatchInsertException;
+use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
 use Marko\Database\Exceptions\RepositoryException;
 
@@ -42,23 +43,38 @@ interface RepositoryInterface
     /**
      * Find entities matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return EntityCollection<TEntity> Matching entities
+     *
+     * @throws EntityException|RepositoryException
      */
     public function findBy(array $criteria): EntityCollection;
 
     /**
      * Find a single entity matching the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
      * @return TEntity|null The entity or null if not found
+     *
+     * @throws EntityException|RepositoryException
      */
     public function findOneBy(array $criteria): ?Entity;
 
     /**
      * Check if any entity matches the given criteria.
      *
+     * The criteria must not be empty and no value may be null: `= NULL` matches no row. To find rows without a
+     * value, use `Repository::query()->whereNull()`.
+     *
      * @param array<string, mixed> $criteria Column-value pairs to match
+     *
+     * @throws EntityException|RepositoryException
      */
     public function existsBy(array $criteria): bool;
 
@@ -66,7 +82,7 @@ interface RepositoryInterface
      * Save an entity (insert or update).
      *
      * @param Entity $entity The entity to save
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function save(Entity $entity): void;
 
@@ -121,7 +137,7 @@ interface RepositoryInterface
      *   `transaction()` (N round trips instead of one).
      *
      * @param array<Entity> $entities Entities to insert — must all be the same class
-     * @throws BatchInsertException|RepositoryException
+     * @throws BatchInsertException|EntityException|RepositoryException
      */
     public function insertBatch(array $entities): void;
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Migration;
 
 use Closure;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\MigrationException;
 use Throwable;
@@ -30,7 +31,7 @@ class DataMigrator
      * Run all pending data migrations.
      *
      * @return array<string> List of applied migration names
-     * @throws MigrationException If a migration fails
+     * @throws MigrationException|ModuleException If a migration fails
      */
     public function migrate(): array
     {
@@ -61,7 +62,7 @@ class DataMigrator
      * Rollback the last batch of migrations.
      *
      * @return array<string> List of rolled back migration names
-     * @throws MigrationException If a rollback fails
+     * @throws MigrationException|ModuleException If a rollback fails
      */
     public function rollback(): array
     {
@@ -110,6 +111,7 @@ class DataMigrator
      * Get all pending data migrations.
      *
      * @return array<array{name: string, path: string, source: string}>
+     * @throws MigrationException|ModuleException
      */
     public function getPending(): array
     {
@@ -135,6 +137,7 @@ class DataMigrator
      * Internal method to get pending migrations (assumes table exists).
      *
      * @return array<array{name: string, path: string, source: string}>
+     * @throws MigrationException|ModuleException
      */
     private function getPendingInternal(): array
     {

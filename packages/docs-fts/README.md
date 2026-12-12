@@ -20,17 +20,18 @@ Build the search index (run once, re-run after updating `marko/docs-markdown`):
 marko docs-fts:build
 ```
 
-The index is written to `.marko/docs-fts.sqlite`. Once built, search is available automatically through the `DocsSearchInterface` binding and via `marko/mcp`'s `search_docs` tool.
+The index is written to `resources/docs.sqlite` inside the installed package. Once built, search is available automatically through the `DocsSearchInterface` binding and via `marko/mcp`'s `search_docs` tool.
 
 ```php
 use Marko\Docs\Contract\DocsSearchInterface;
+use Marko\Docs\ValueObject\DocsQuery;
 
-$results = $container->get(DocsSearchInterface::class)->search('rate limiting');
+$results = $container->get(DocsSearchInterface::class)->search(new DocsQuery('rate limiting'));
 ```
 
 ## API Reference
 
-- `FtsSearch::search(string $query, int $limit = 20)` — BM25-ranked keyword search
+- `FtsSearch::search(DocsQuery $query)` — BM25-ranked keyword search (`DocsQuery` takes the search text and a `limit`, default 10)
 - `marko docs-fts:build` — Build or rebuild the FTS5 index
 
 ## Documentation

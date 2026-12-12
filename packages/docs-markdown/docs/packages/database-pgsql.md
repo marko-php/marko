@@ -181,8 +181,8 @@ PostgreSQL has excellent support for advanced data types. Marko leverages these 
 | PHP Type | PostgreSQL Type |
 |---|---|
 | `array` | JSONB |
-| `DateTimeImmutable` | TIMESTAMPTZ |
-| `BackedEnum` | VARCHAR (enum values as strings) |
+| `DateTimeImmutable` | TIMESTAMP (without time zone), with or without a declared `type` |
+| `BackedEnum` | INTEGER for an int-backed enum, VARCHAR for a string-backed one |
 
 ### JSONB Columns
 
@@ -379,16 +379,16 @@ Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Que
 | `update(array $data): int` | Update matching rows and return affected count |
 | `delete(): int` | Delete matching rows and return affected count |
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
-| `sum(string $column): int\|float` | Return the sum of a column |
-| `avg(string $column): int\|float` | Return the average of a column |
-| `min(string $column): int\|float` | Return the minimum value of a column |
-| `max(string $column): int\|float` | Return the maximum value of a column |
+| `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |
+| `avg(string $column): int\|float\|null` | Return the average of a column, or `null` when no row matches |
+| `min(string $column): int\|float\|string\|null` | Return the minimum value of a column, or `null` when no row matches |
+| `max(string $column): int\|float\|string\|null` | Return the maximum value of a column, or `null` when no row matches |
 | `distinct(): static` | Add DISTINCT to the SELECT clause |
 | `groupBy(string ...$columns): static` | Add GROUP BY columns |
 | `having(string $expression, array $bindings = []): static` | Add a HAVING condition |
-| `union(QueryBuilderInterface $query): static` | Append a UNION (deduplicates rows) |
-| `unionAll(QueryBuilderInterface $query): static` | Append a UNION ALL (keeps duplicates) |
-| `whereJsonContains(string $column, mixed $value): static` | WHERE JSONB column @> value (containment) |
+| `union(QueryBuilderInterface $other): static` | Append a UNION (deduplicates rows) |
+| `unionAll(QueryBuilderInterface $other): static` | Append a UNION ALL (keeps duplicates) |
+| `whereJsonContains(string $path, mixed $value): static` | WHERE JSONB column @> value (containment) |
 | `whereJsonExists(string $path): static` | WHERE JSON key/path exists |
 | `whereJsonMissing(string $path): static` | WHERE JSON key/path does not exist |
 | `raw(string $sql, array $bindings = []): array` | Execute a raw SQL query |
@@ -439,7 +439,7 @@ Implements `SqlGeneratorInterface`. Generates PostgreSQL DDL for schema migratio
 |---|---|
 | `generateUp(SchemaDiff $diff): array` | Generate forward-migration SQL statements |
 | `generateDown(SchemaDiff $diff): array` | Generate rollback SQL statements |
-| `generateCreateTable(Table $table): string` | Generate a CREATE TABLE statement |
+| `generateCreateTable(Table $table): string` | Generate a CREATE TABLE statement. A single primary key column is declared inline; several get one table-level `PRIMARY KEY ("a", "b")`. Throws `MigrationException` naming the column for a default it cannot write as SQL |
 | `generateDropTable(string $tableName): string` | Generate a DROP TABLE statement |
 | `generateAddColumn(string $table, Column $column): string` | Generate an ALTER TABLE ADD COLUMN statement. A primary key column gets its `ADD PRIMARY KEY` in the same statement |
 | `generateDropColumn(string $table, string $columnName): string` | Generate an ALTER TABLE DROP COLUMN statement |

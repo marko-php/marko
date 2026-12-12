@@ -18,7 +18,7 @@ Marko is a modular PHP 8.6+ framework that combines Magento's powerful extensibi
 Magento's extensibility + Laravel's DX + Loud errors = Marko
 ```
 
-From **Magento**, Marko takes the extensibility primitives: Preferences (interface swapping), Plugins (method interception), Events & Observers, and a layered module system. Coming from Magento? [Coming From Magento](/docs/guides/coming-from-magento/) maps each Magento concept to its Marko equivalent.
+From **Magento**, Marko takes the extensibility primitives: Preferences (class replacement), Plugins (method interception), Events & Observers, and a layered module system. Coming from Magento? [Coming From Magento](/docs/guides/coming-from-magento/) maps each Magento concept to its Marko equivalent.
 
 From **Laravel**, Marko takes the developer experience: clean APIs, sensible defaults, Composer-native package management, and attribute-based routing. Coming from Laravel? [Coming From Laravel](/docs/guides/coming-from-laravel/) maps each Laravel feature to its Marko equivalent.
 
@@ -48,7 +48,7 @@ marko/cache-file     → FileCacheDriver (file-based implementation)
 marko/cache-redis    → RedisCacheDriver (Redis implementation)
 ```
 
-You code against the interface. Swap implementations by changing a single binding — no other code changes needed.
+You code against the interface. To swap implementations, install a different driver package. Your own code does not change.
 
 ## What's Next?
 

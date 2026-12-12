@@ -6,6 +6,7 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
@@ -13,6 +14,7 @@ use Marko\Authentication\Cookie\RequestCookieJar;
 use Marko\Authentication\Guard\GuardDriverRegistry;
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Http\CurrentRequest;
+use Marko\Authentication\Http\IntendedUrl;
 use Marko\Authentication\Middleware\QueuedCookiesMiddleware;
 use Marko\Authentication\Throttle\LoginThrottle;
 use Marko\Authentication\Throttle\NullLoginThrottle;
@@ -20,6 +22,7 @@ use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\UserProviderResolver;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Session\Contracts\SessionInterface;
@@ -56,6 +59,7 @@ return [
                 eventDispatcher: $container->get(EventDispatcherInterface::class),
                 cookieJar: $container->get(CookieJarInterface::class),
                 rememberTokenManager: $container->get(RememberTokenManager::class),
+                objectFactory: $container->get(ObjectFactoryInterface::class),
                 guardDriverRegistry: $container->get(GuardDriverRegistry::class),
                 loginThrottle: $container->get(LoginThrottleInterface::class),
                 rememberTokenStorage: $container->has(RememberTokenStorageInterface::class)
@@ -64,6 +68,7 @@ return [
                 currentRequest: $container->get(CurrentRequest::class),
             );
         },
+        IntendedUrlInterface::class => IntendedUrl::class,
         GuardInterface::class => function (ContainerInterface $container): GuardInterface {
             return $container->get(AuthManager::class)->guard();
         },

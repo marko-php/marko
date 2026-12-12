@@ -13,6 +13,7 @@ use Marko\Core\Command\StdinConfirmationPrompter;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Container\PreferenceDiscovery;
 use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Container\PreferenceRegistry;
@@ -46,6 +47,7 @@ use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleAutoloader;
 use Marko\Core\Module\ModuleDiscovery;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Module\ModulePriority;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
@@ -64,6 +66,7 @@ use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\Router;
 use Marko\Routing\RoutingBootstrapper;
 use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
 use ReflectionException;
 use RuntimeException;
 
@@ -197,6 +200,9 @@ class Application
         $container = new Container($this->preferenceRegistry);
         $this->container = $container;
         $this->container->instance(ContainerInterface::class, $this->container);
+        $this->container->instance(Container::class, $this->container);
+        $this->container->instance(ObjectFactoryInterface::class, $this->container);
+        $this->container->instance(PsrContainerInterface::class, $this->container);
         $this->container->instance(PreferenceRegistry::class, $this->preferenceRegistry);
         $this->container->instance(ClassFileParser::class, $this->classFileParser);
         $interceptor = new PluginInterceptor($this->container, $this->pluginRegistry, new InterceptorClassGenerator());
@@ -213,7 +219,7 @@ class Application
         $this->container->bind(SleeperInterface::class, UsleepSleeper::class);
 
         // Register bindings from all modules
-        foreach ($this->modules as $module) {
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
             $bindingRegistry->registerModule($module);
         }
 
@@ -228,14 +234,14 @@ class Application
                 : new CachedDiscovery(),
         );
 
-        // Fork 1 — preferences (independent of the other three)
+        // Fork 1 — preferences (independent of observers and commands; MUST run before plugins, which read them)
         if ($cachePayload !== null) {
             $this->registerPreferencesFromCache($cachePayload['preferences']);
         } else {
             $this->discoverPreferences();
         }
 
-        // Fork 2 — plugins (independent of the other three)
+        // Fork 2 — plugins (MUST run after preferences: a plugin on a replaced class is also registered on its replacement)
         if ($cachePayload !== null) {
             $this->registerPluginsFromCache($cachePayload['plugins']);
         } else {
@@ -385,13 +391,24 @@ class Application
     }
 
     /**
+     * The modules in the order their bindings and preferences are registered: app, then modules/, then
+     * vendor, each in load order, so a lower-priority module is always compared with the winner.
+     *
+     * @return list<ModuleManifest>
+     */
+    private function modulesHighestPriorityFirst(): array
+    {
+        return new ModulePriority()->highestFirst($this->modules);
+    }
+
+    /**
      * @throws PreferenceConflictException
      */
     private function discoverPreferences(): void
     {
         $preferenceDiscovery = new PreferenceDiscovery();
 
-        foreach ($this->modules as $module) {
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
             $records = $preferenceDiscovery->discoverInModule($module);
 
             foreach ($records as $record) {
@@ -406,7 +423,7 @@ class Application
     }
 
     /**
-     * @throws PluginException|ReflectionException
+     * @throws ModuleException|PluginException|PreferenceConflictException|ReflectionException
      */
     private function discoverPlugins(): void
     {
@@ -416,7 +433,7 @@ class Application
             $definitions = $pluginDiscovery->discoverInModule($module);
 
             foreach ($definitions as $definition) {
-                $this->pluginRegistry->register($definition);
+                $this->registerPlugin($definition);
             }
         }
     }
@@ -475,14 +492,52 @@ class Application
     /**
      * @param PluginDefinition[] $definitions
      *
-     * @throws PluginException|ReflectionException
+     * @throws PluginException|PreferenceConflictException|ReflectionException
      */
     private function registerPluginsFromCache(
         array $definitions,
     ): void {
         foreach ($definitions as $definition) {
-            $this->pluginRegistry->register($definition);
+            $this->registerPlugin($definition);
         }
+    }
+
+    /**
+     * Register a plugin as declared. When a Preference replaces its target class, register a copy
+     * on the final replacement too, so the plugin keeps running once the replacement is built.
+     * A plugin on an interface needs no copy: the container finds it through the interface.
+     *
+     * @throws PluginException|PreferenceConflictException|ReflectionException
+     */
+    private function registerPlugin(
+        PluginDefinition $definition,
+    ): void {
+        $this->pluginRegistry->register($definition);
+
+        $replacement = $this->preferenceRegistry->getPreference($definition->targetClass);
+
+        if ($replacement === null) {
+            return;
+        }
+
+        if (!is_a($replacement, $definition->targetClass, true)) {
+            throw PluginException::replacementNotSubtype(
+                pluginClass: $definition->pluginClass,
+                targetClass: $definition->targetClass,
+                replacement: $replacement,
+            );
+        }
+
+        if (interface_exists($definition->targetClass)) {
+            return;
+        }
+
+        $this->pluginRegistry->register(new PluginDefinition(
+            pluginClass: $definition->pluginClass,
+            targetClass: $replacement,
+            beforeMethods: $definition->beforeMethods,
+            afterMethods: $definition->afterMethods,
+        ));
     }
 
     /**

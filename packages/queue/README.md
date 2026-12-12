@@ -8,7 +8,7 @@ Queue interfaces and worker infrastructure -- defines how jobs are dispatched an
 composer require marko/queue
 ```
 
-Note: You also need a driver package. See `marko/queue-sync`, `marko/queue-database`, or `marko/queue-rabbitmq`.
+Note: You also need a driver package. See `marko/queue-sync`, `marko/queue-database`, `marko/queue-redis`, or `marko/queue-rabbitmq`.
 
 ## Quick Example
 

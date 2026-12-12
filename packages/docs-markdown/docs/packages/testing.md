@@ -3,7 +3,7 @@ title: marko/testing
 description: Reusable fakes with built-in assertions that eliminate test boilerplate.
 ---
 
-Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, encryption, the clock, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
+Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, encryption, the clock, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
 
 Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeConfirmationPrompter`.
 
@@ -85,11 +85,20 @@ $notifications->assertSentTimes(OrderShippedNotification::class, 1);
 $notifications->assertNothingSent();
 ```
 
+To apply a `#[Preference]` on `ChannelResolver`, let the container build the fake. `new FakeNotificationSender()` uses the plain resolver and ignores the Preference:
+
+```php
+$notifications = $container->get(FakeNotificationSender::class);
+$container->instance(NotificationSenderInterface::class, $notifications);
+```
+
 Each notifiable gets one record in the public `$notifications` property: the `notifiable`, the `notification`, the `channels` a real send would use (resolved by the same `ChannelResolver` as `NotificationSender`) and `queued`. Notifiables match by `getNotifiableType()` + `getNotifiableId()` (ids compared as strings), so a reloaded entity still matches.
 
 Sent and queued are kept apart: `assertSentTo()` and `assertSentTimes()` see only `send()`, `assertQueuedTo()` only `queue()`. `assertNotSentTo()` and `assertNothingSent()` fail on either, because a queued notification is still delivered.
 
 A queued `SendNotificationJob` always resolves the concrete `NotificationSender`, so running the queue in a test delivers for real even with the fake bound.
+
+The fake records a `OnceNotificationInterface` every time it is sent and needs no claim store. It records what the code asks for, so sending a once notification twice gives two records. To test once-only delivery, use the real `NotificationSender` with a `NotificationClaimStoreInterface`.
 
 ### FakeQueue
 
@@ -106,7 +115,7 @@ $queue->assertNothingPushed();
 $queue->assertNotPushed(ProcessPaymentJob::class);
 ```
 
-`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; [`marko/cache-array`](/docs/packages/cache-array/)'s `ArrayLockStore` keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Jobs that aren't unique never need it:
+`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; [`marko/cache-array`](/docs/packages/cache-array/)'s `ArrayLockStore` keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Like a real queue, it also [refuses a job](/docs/packages/queue/#what-a-push-checks) with no public `handle()`, or a `FailableJobInterface` job without a valid `failed()`, by throwing a `QueueException`. Jobs that aren't unique never need the lock factory:
 
 ```php
 use Marko\Cache\Lock\LockFactory;
@@ -159,6 +168,8 @@ expect($session->started)->toBeTrue()
 ```
 
 Unlike `Session`, a fake that was neither armed nor started does not throw on data access, and `started` stays `false`.
+
+Call `$session->start()` (or `arm()`) before you ask a `SessionGuard` built on the fake for the user. With neither, the guard sees no available session and, outside a request, `user()` and `id()` throw `AuthException` while `check()` returns `false`.
 
 `isModified()` reports whether data changed since `start()` (or the ID was regenerated), and `discard()` sets the public `$discarded` flag without setting `$saved` --- the two calls `SessionMiddleware` makes for [lazy persistence](/docs/packages/session/#lazy-persistence).
 
@@ -466,7 +477,7 @@ $request->body();                  // raw 'body', encoded 'json', or encoded 'fo
 
 ### KnownDriversValidator
 
-`KnownDriversValidator` is a static utility for package authors to assert that a package's `known-drivers.php` file is well-formed and stays in sync with the skeleton's `suggest` block. See [Known Drivers](/concepts/known-drivers/) for the file format and description-string conventions.
+`KnownDriversValidator` is a static utility for package authors to assert that a package's `known-drivers.php` file is well-formed and stays in sync with the skeleton's `suggest` block. See [Known Drivers](/docs/concepts/known-drivers/) for the file format and description-string conventions.
 
 ```php
 use Marko\Testing\KnownDrivers\KnownDriversValidator;
@@ -516,7 +527,7 @@ Use `TestClient::forApplication($app)` to wrap an `Application` you booted yours
 
 ### Shutdown after each test
 
-Booting runs every module's `boot` callback, and an errors module ([marko/errors-simple](/docs/packages/errors-simple/) or [marko/errors-advanced](/docs/packages/errors-advanced/)) uses it to install a global error handler and exception handler. Left in place, they would make PHPUnit report every HTTP test as risky ("did not remove its own error handlers") and pile up within a process.
+Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/packages/errors-simple/) uses it to install a global error handler and exception handler, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. Left in place, they would make PHPUnit report every HTTP test as risky ("did not remove its own error handlers") and pile up within a process.
 
 `marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 
@@ -524,6 +535,10 @@ Booting runs every module's `boot` callback, and an errors module ([marko/errors
 - **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`.
 
 An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
+
+### Asking a guard after a request
+
+The client resets request state before each request, not after. So after a request, a token guard you ask directly answers for that last request and returns its user. To ask a guard as code outside a request would, call `$client->resetRequestState()` first.
 
 ### Pest setup
 
@@ -571,6 +586,27 @@ The client behaves like a browser, so what you set stays set for later requests 
 - `withHeaders(array)` / `withHeader($name, $value)`: sent with every later request. Headers passed to one call win for that call only.
 - **Cookie jar**: cookies a response sets are stored and sent back with later requests (as request cookies and a `Cookie` header). Session-backed flows such as a form login followed by a protected page, or a CSRF token round trip, just work. `withCookie()` and `withCookies(array)` add cookies, and `withoutCookies()` empties the jar. The jar scopes cookies the way a browser does; see [Cookie scope](#cookie-scope).
 - `withFile($field, $path, ?$clientFilename = null, ?$clientMediaType = null)`: uploads a copy of the file with the **next** request as a `Marko\Routing\Http\UploadedFile` (multipart). The original file is never moved. A missing file throws `TestClientException`. `$field` uses form notation, so one request can carry several files; see [File uploads](#file-uploads).
+
+### Behind a proxy
+
+To test code that reads the visitor's address, scheme or host, set `ROUTING_TRUSTED_PROXIES` before the application boots, then play the proxy with `withServerVariables()` and `withHeader()`. The setting is read from the environment when the application boots, so set it before `TestClient::boot()`:
+
+```php title="tests/Feature/ProxyTest.php"
+use Marko\Testing\Http\TestClient;
+
+putenv('ROUTING_TRUSTED_PROXIES=10.0.0.1');
+
+$client = TestClient::boot(dirname(__DIR__, 2));
+
+$client
+    ->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])  // the proxy that connects
+    ->withHeader('X-Forwarded-For', '203.0.113.9')         // the visitor
+    ->withHeader('X-Forwarded-Proto', 'https')
+    ->get('/whoami')
+    ->assertOk();
+```
+
+The controller then sees `203.0.113.9` from `Request::ip()` and `https` from `Request::scheme()`, and `server('REMOTE_ADDR')` is still `10.0.0.1`. Without `ROUTING_TRUSTED_PROXIES`, or from a `REMOTE_ADDR` that is not listed, the headers are ignored. For the standard `Forwarded` header, also set `ROUTING_TRUSTED_PROXY_HEADERS=forwarded`. See [Behind a Proxy](/docs/packages/routing/#behind-a-proxy).
 
 ### File uploads
 
@@ -643,6 +679,8 @@ $this->http->actingAs($apiUser, 'api')->getJson('/api/me')->assertOk();
 ### Request-scoped state and exceptions
 
 Before each request, the client calls `reset()` on every resolved `ResettableInterface` service, including one a plugin proxy wraps (`Marko\Core\RequestStateResetter`, the same code the RoadRunner worker runs), so the session, the session guard and similar request-scoped state never leak from one request to the next.
+
+Values in `marko/cache-array` are not cleared between `TestClient` requests, so rate limits and login lockouts carry over from one request to the next. To start clean, build a new application, or call `clear()` on `CacheInterface`.
 
 An exception thrown by a controller or middleware propagates out of `$client->get()`, so the test shows the real stack trace. HTTP exceptions (`HttpExceptionInterface`, e.g. `HttpException::notFound()`) are rendered into a response by the router, exactly as in production, so `assertNotFound()` and friends work on them.
 

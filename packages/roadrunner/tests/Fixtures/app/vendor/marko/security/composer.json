@@ -5,7 +5,6 @@
     "license": "MIT",
     "require": {
         "marko/config": "self.version",
-        "marko/encryption": "self.version",
         "marko/session": "self.version"
     },
     "extra": {

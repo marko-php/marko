@@ -19,16 +19,6 @@ describe('QueueConfig', function (): void {
         expect($queueConfig->driver())->toBe('database');
     });
 
-    it('loads connection setting', function (): void {
-        $config = new FakeConfigRepository([
-            'queue.connection' => 'redis',
-        ]);
-
-        $queueConfig = new QueueConfig($config);
-
-        expect($queueConfig->connection())->toBe('redis');
-    });
-
     it('loads queue name setting', function (): void {
         $config = new FakeConfigRepository([
             'queue.queue' => 'high-priority',
@@ -125,6 +115,12 @@ describe('QueueConfig', function (): void {
         expect($defaults['restart_signal_driver'])->toBe('file');
     });
 
+    it('ships no connection key in the queue config', function (): void {
+        $config = require dirname(__DIR__) . '/config/queue.php';
+
+        expect($config)->not->toHaveKey('connection');
+    });
+
     it('loads max_attempts setting', function (): void {
         $config = new FakeConfigRepository([
             'queue.max_attempts' => 5,
@@ -140,7 +136,6 @@ describe('QueueConfig', function (): void {
         // This test verifies the expected default values match config file
         $config = new FakeConfigRepository([
             'queue.driver' => 'sync',
-            'queue.connection' => 'default',
             'queue.queue' => 'default',
             'queue.retry_after' => 90,
             'queue.max_attempts' => 3,
@@ -149,7 +144,6 @@ describe('QueueConfig', function (): void {
         $queueConfig = new QueueConfig($config);
 
         expect($queueConfig->driver())->toBe('sync')
-            ->and($queueConfig->connection())->toBe('default')
             ->and($queueConfig->queue())->toBe('default')
             ->and($queueConfig->retryAfter())->toEqual(Duration::fromSeconds(90))
             ->and($queueConfig->maxAttempts())->toBe(3);
@@ -165,7 +159,6 @@ describe('QueueConfig', function (): void {
     it('allows custom config values to override defaults', function (): void {
         $customConfig = new FakeConfigRepository([
             'queue.driver' => 'database',
-            'queue.connection' => 'mysql',
             'queue.queue' => 'high-priority',
             'queue.retry_after' => 300,
             'queue.max_attempts' => 5,
@@ -173,7 +166,6 @@ describe('QueueConfig', function (): void {
         $customQueueConfig = new QueueConfig($customConfig);
 
         expect($customQueueConfig->driver())->toBe('database')
-            ->and($customQueueConfig->connection())->toBe('mysql')
             ->and($customQueueConfig->queue())->toBe('high-priority')
             ->and($customQueueConfig->retryAfter())->toEqual(Duration::fromSeconds(300))
             ->and($customQueueConfig->maxAttempts())->toBe(5);

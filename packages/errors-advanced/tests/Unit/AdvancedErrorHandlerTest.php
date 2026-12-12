@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Marko\Core\Container\ContainerInterface;
-use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
@@ -225,7 +223,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
         $handler->unregister();
 
-        expect($currentExceptionHandler)->toBe([$handler, 'handleException'])
+        expect($currentExceptionHandler)->toBeInstanceOf(Closure::class)
+            ->and(new ReflectionFunction($currentExceptionHandler)->getClosureThis())->toBe($handler)
             ->and($currentErrorHandler)->toBe([$handler, 'handleError']);
     });
 
@@ -505,77 +504,6 @@ describe('AdvancedErrorHandler registration', function (): void {
 
             $handler->unregister();
             expect($handler->isRegistered())->toBeFalse();
-        },
-    );
-
-    it(
-        'boots successfully with errors-advanced as the sole error driver (module bindings load and the booted handler reports E_USER_WARNING as non-fatal)',
-        function (): void {
-            $modulePath = dirname(__DIR__, 2) . '/module.php';
-            $module = require $modulePath;
-
-            $handler = new TestableAdvancedHandler(
-                clock: new FakeClock(),
-                environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
-            );
-
-            $container = new class ($handler) implements ContainerInterface
-            {
-                public function __construct(
-                    private readonly TestableAdvancedHandler $handler,
-                ) {}
-
-                public function get(
-                    string $id,
-                ): object {
-                    return $this->handler;
-                }
-
-                public function has(
-                    string $id,
-                ): bool {
-                    return $id === ErrorHandlerInterface::class;
-                }
-
-                public function singleton(string $id): void {}
-
-                public function instance(
-                    string $id,
-                    object $instance,
-                ): void {}
-
-                public function call(
-                    Closure $callable,
-                ): mixed {
-                    return $callable($this);
-                }
-
-                public function resolvedInstances(
-                    ?string $interface = null,
-                ): array {
-                    return [];
-                }
-            };
-
-            ($module['boot'])($container, new BootstrapErrorHandler());
-
-            expect($handler->isRegistered())->toBeTrue();
-
-            $originalLevel = error_reporting();
-            error_reporting(E_ALL);
-
-            ob_start();
-            $result = $handler->handleError(E_USER_WARNING, 'Boot test warning', '/test/boot.php', 1);
-            $output = ob_get_clean();
-
-            error_reporting($originalLevel);
-
-            $handler->unregister();
-
-            expect($result)->toBeTrue()
-                ->and($output)->toBe('')
-                ->and($handler->nonFatalReports)->toHaveCount(1)
-                ->and($handler->nonFatalReports[0]->message)->toBe('Boot test warning');
         },
     );
 });

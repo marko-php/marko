@@ -80,6 +80,18 @@ describe('password reset', function (): void {
     });
 });
 
+describe('redirects', function (): void {
+    it('reads the login and home redirects', function (): void {
+        $config = new AuthConfig(new FakeConfigRepository([
+            'authentication.redirects.login' => '/sign-in',
+            'authentication.redirects.home' => '/account',
+        ]));
+
+        expect($config->loginRedirect())->toBe('/sign-in')
+            ->and($config->homeRedirect())->toBe('/account');
+    });
+});
+
 describe('password confirmation', function (): void {
     it('loads the password confirmation route and maximum attempts', function (): void {
         $config = new AuthConfig(new FakeConfigRepository([
@@ -307,6 +319,13 @@ it('config file contains all required keys with defaults', function () {
         ->and($config)->toHaveKey('password')
         ->and($config['password'])->toHaveKey('bcrypt')
         ->and($config['password']['bcrypt'])->toHaveKey('cost');
+});
+
+it('has no password.driver key in the shipped authentication config', function () {
+    $config = require dirname(__DIR__, 3) . '/config/authentication.php';
+
+    expect($config['password'])->not->toHaveKey('driver')
+        ->and($config['password']['bcrypt']['cost'])->toBe(12);
 });
 
 describe('login throttle', function (): void {

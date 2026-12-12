@@ -8,7 +8,7 @@ Realtime broadcasting contracts --- send events to everyone watching a channel, 
 composer require marko/broadcasting
 ```
 
-Install a driver as well: `marko/broadcasting-mercure` or `marko/broadcasting-pusher`.
+Install a driver as well: `marko/broadcasting-amphp`, `marko/broadcasting-mercure` or `marko/broadcasting-pusher`.
 
 ## Quick Example
 

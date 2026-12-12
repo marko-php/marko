@@ -19,6 +19,7 @@ use Marko\Queue\Rabbitmq\Tests\Fixtures\UniqueTestJob;
 use Marko\Testing\Fake\FakeConfigRepository;
 use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Connection\AbstractConnection;
+use PhpAmqpLib\Exception\AMQPConnectionClosedException;
 use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Wire\AMQPTable;
 use Time\Duration;
@@ -130,7 +131,7 @@ class MockQueueChannel extends AMQPChannel
             $passive
             && $this->passiveDeclareThrows
         ) {
-            throw new RuntimeException('NOT_FOUND - no queue');
+            throw new AMQPConnectionClosedException('Broken pipe or closed connection');
         }
 
         $this->calls[] = [
@@ -609,7 +610,7 @@ test('it uses configured exchange type for declaration', function (): void {
         ->and($exchangeDeclareCalls[0]['auto_delete'])->toBeTrue();
 });
 
-test('it queues delayed job with TTL expiration header', function (): void {
+test('it queues delayed job in a delay queue with the delay as its TTL', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
@@ -632,8 +633,10 @@ test('it queues delayed job with TTL expiration header', function (): void {
     /** @var AMQPMessage $msg */
     $msg = $publishCalls[0]['msg'];
 
-    // TTL should be delay in milliseconds as string
-    expect($msg->get('expiration'))->toBe('30000')
+    // The TTL is the queue's, so the message carries no expiration of its own
+    expect($publishCalls[0]['routing_key'])->toBe('default_delay_30000')
+        ->and(delayQueueArguments($channel, 'default_delay_30000')['x-message-ttl'])->toBe(30000)
+        ->and($msg->has('expiration'))->toBeFalse()
         ->and($msg->get('delivery_mode'))->toBe(AMQPMessage::DELIVERY_MODE_PERSISTENT);
 
     // Verify the body is the HMAC-signed envelope wrapping the serialized job
@@ -643,18 +646,7 @@ test('it queues delayed job with TTL expiration header', function (): void {
         ->and($unserialized->message)->toBe('delayed test');
 });
 
-function publishedExpiration(
-    MockQueueChannel $channel,
-): ?string {
-    $publishCalls = callsTo($channel, 'basic_publish');
-
-    /** @var AMQPMessage $msg */
-    $msg = $publishCalls[0]['msg'];
-
-    return $msg->has('expiration') ? $msg->get('expiration') : null;
-}
-
-test('it publishes a job pushed later with its delay as the expiration in milliseconds', function (): void {
+test('it publishes a job pushed later to a delay queue named after its delay in milliseconds', function (): void {
     $channel = createMockChannel();
     $queue = new RabbitmqQueue(
         createTestableRabbitmqConnection($channel),
@@ -664,10 +656,11 @@ test('it publishes a job pushed later with its delay as the expiration in millis
 
     $queue->later(Duration::fromSeconds(90), new TestJob('ninety'));
 
-    expect(publishedExpiration($channel))->toBe('90000');
+    expect(callsTo($channel, 'basic_publish')[0]['routing_key'])->toBe('default_delay_90000')
+        ->and(delayQueueArguments($channel, 'default_delay_90000')['x-message-ttl'])->toBe(90000);
 });
 
-test('it keeps a sub-second delay in the expiration', function (): void {
+test('it keeps a sub-second delay in the delay queue name and TTL', function (): void {
     $channel = createMockChannel();
     $queue = new RabbitmqQueue(
         createTestableRabbitmqConnection($channel),
@@ -677,11 +670,12 @@ test('it keeps a sub-second delay in the expiration', function (): void {
 
     $queue->later(Duration::fromMilliseconds(1500), new TestJob('sub-second'));
 
-    expect(publishedExpiration($channel))->toBe('1500');
+    expect(callsTo($channel, 'basic_publish')[0]['routing_key'])->toBe('default_delay_1500')
+        ->and(delayQueueArguments($channel, 'default_delay_1500')['x-message-ttl'])->toBe(1500);
 });
 
 test(
-    'it publishes a job pushed later with a zero Duration to the delay queue with an expiration of 0',
+    'it publishes a job pushed later with a zero Duration to the delay queue with a TTL of 0',
     function (): void {
         $channel = createMockChannel();
         $queue = createPoisonTestQueue($channel);
@@ -691,8 +685,9 @@ test(
         $publishCalls = callsTo($channel, 'basic_publish');
 
         expect($publishCalls)->toHaveCount(1)
-            ->and($publishCalls[0]['routing_key'])->toBe('default_delay')
-            ->and($publishCalls[0]['msg']->get('expiration'))->toBe('0');
+            ->and($publishCalls[0]['routing_key'])->toBe('default_delay_0')
+            ->and($publishCalls[0]['msg']->has('expiration'))->toBeFalse()
+            ->and(delayQueueArguments($channel, 'default_delay_0')['x-message-ttl'])->toBe(0);
     },
 );
 
@@ -713,7 +708,7 @@ test('it declares delay queue with dead letter exchange configuration', function
     $queueDeclareCalls = array_values(array_filter(
         $channel->calls,
         fn (array $call) => $call['method'] === 'queue_declare'
-            && $call['queue'] === 'default_delay',
+            && $call['queue'] === 'default_delay_60000',
     ));
 
     expect($queueDeclareCalls)->toHaveCount(1)
@@ -736,7 +731,92 @@ test('it declares delay queue with dead letter exchange configuration', function
 
     expect($publishCalls)->toHaveCount(1)
         ->and($publishCalls[0]['exchange'])->toBe('')
-        ->and($publishCalls[0]['routing_key'])->toBe('default_delay');
+        ->and($publishCalls[0]['routing_key'])->toBe('default_delay_60000');
+});
+
+/**
+ * The native arguments of the declare of a delay queue, found by its name.
+ *
+ * @return array<string, mixed>
+ */
+function delayQueueArguments(
+    MockQueueChannel $channel,
+    string $delayQueue,
+): array {
+    $declares = array_values(array_filter(
+        callsTo($channel, 'queue_declare'),
+        fn (array $call): bool => $call['queue'] === $delayQueue,
+    ));
+
+    expect($declares)->not->toBeEmpty();
+
+    /** @var AMQPTable $arguments */
+    $arguments = $declares[0]['arguments'];
+
+    return $arguments->getNativeData();
+}
+
+test('it uses a separate delay queue for each delay length', function (): void {
+    $channel = createMockChannel();
+    $queue = createPoisonTestQueue($channel);
+
+    $queue->later(Duration::fromSeconds(12), new TestJob('long'));
+    $queue->later(Duration::fromMilliseconds(1500), new TestJob('short'));
+
+    $publishCalls = callsTo($channel, 'basic_publish');
+
+    expect(array_column($publishCalls, 'routing_key'))->toBe(['default_delay_12000', 'default_delay_1500'])
+        ->and(array_column($publishCalls, 'exchange'))->toBe(['', ''])
+        ->and(delayQueueArguments($channel, 'default_delay_12000'))->toHaveKey('x-message-ttl')
+        ->and(delayQueueArguments($channel, 'default_delay_1500'))->toHaveKey('x-message-ttl');
+});
+
+test('it sets the delay as the queue\'s message ttl, not on the message', function (): void {
+    $channel = createMockChannel();
+    $queue = createPoisonTestQueue($channel);
+
+    $queue->later(Duration::fromSeconds(90), new TestJob('ninety'));
+
+    $publishCalls = callsTo($channel, 'basic_publish');
+
+    expect(delayQueueArguments($channel, 'default_delay_90000')['x-message-ttl'])->toBe(90000)
+        ->and($publishCalls[0]['msg']->has('expiration'))->toBeFalse();
+});
+
+test('it lets a delay queue expire one minute after its delay', function (): void {
+    $channel = createMockChannel();
+    $queue = createPoisonTestQueue($channel);
+
+    $queue->later(Duration::fromSeconds(90), new TestJob('ninety'));
+
+    expect(delayQueueArguments($channel, 'default_delay_90000')['x-expires'])->toBe(150000);
+});
+
+test('it declares delay queues as classic queues', function (): void {
+    $channel = createMockChannel();
+    $queue = createPoisonTestQueue($channel);
+
+    $queue->later(Duration::fromSeconds(90), new TestJob('ninety'));
+
+    expect(delayQueueArguments($channel, 'default_delay_90000')['x-queue-type'])->toBe('classic');
+});
+
+test('it declares the delay queue again for every delayed job', function (): void {
+    $channel = createMockChannel();
+    $channel->basicGetMessages = [validRabbitmqMessage('reserved', 5)];
+    $queue = createPoisonTestQueue($channel);
+    $popped = $queue->pop();
+
+    $queue->later(Duration::fromSeconds(5), new TestJob('first'));
+    $queue->later(Duration::fromSeconds(5), new TestJob('second'));
+    $queue->release($popped, Duration::fromSeconds(5));
+
+    $declares = array_filter(
+        callsTo($channel, 'queue_declare'),
+        fn (array $call): bool => $call['queue'] === 'default_delay_5000',
+    );
+
+    expect($declares)->toHaveCount(3);
 });
 
 test('it returns job ID for delayed job', function (): void {
@@ -853,7 +933,7 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     $delayQueueCalls = array_values(array_filter(
         $channel->calls,
         fn (array $call) => $call['method'] === 'queue_declare'
-            && $call['queue'] === 'default_delay',
+            && $call['queue'] === 'default_delay_45000',
     ));
 
     expect($delayQueueCalls)->toHaveCount(1);
@@ -869,7 +949,7 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     $publishCalls = array_values(array_filter(
         $channel->calls,
         fn (array $call) => $call['method'] === 'basic_publish'
-            && $call['routing_key'] === 'default_delay',
+            && $call['routing_key'] === 'default_delay_45000',
     ));
 
     expect($publishCalls)->toHaveCount(1);
@@ -877,7 +957,8 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     /** @var AMQPMessage $msg */
     $msg = $publishCalls[0]['msg'];
 
-    expect($msg->get('expiration'))->toBe('45000')
+    expect($nativeData['x-message-ttl'])->toBe(45000)
+        ->and($msg->has('expiration'))->toBeFalse()
         ->and($msg->get('delivery_mode'))->toBe(AMQPMessage::DELIVERY_MODE_PERSISTENT);
 
     $headers = $msg->get('application_headers')->getNativeData();
@@ -892,7 +973,7 @@ function createQueueWithReservedJob(
     return createPoisonTestQueue($channel);
 }
 
-test('it publishes a released job to the delay queue with the release Duration as the expiration', function (): void {
+test('it publishes a released job to the delay queue with the release Duration as the TTL', function (): void {
     $channel = createMockChannel();
     $queue = createQueueWithReservedJob($channel);
     $popped = $queue->pop();
@@ -902,8 +983,9 @@ test('it publishes a released job to the delay queue with the release Duration a
     $publishCalls = callsTo($channel, 'basic_publish');
 
     expect($publishCalls)->toHaveCount(1)
-        ->and($publishCalls[0]['routing_key'])->toBe('default_delay')
-        ->and($publishCalls[0]['msg']->get('expiration'))->toBe('2500');
+        ->and($publishCalls[0]['routing_key'])->toBe('default_delay_2500')
+        ->and($publishCalls[0]['msg']->has('expiration'))->toBeFalse()
+        ->and(delayQueueArguments($channel, 'default_delay_2500')['x-message-ttl'])->toBe(2500);
 });
 
 test('it republishes a job released without a delay straight to the main queue', function (): void {
@@ -998,7 +1080,28 @@ test('it returns queue size via passive declare', function (): void {
         ->and($passiveCalls[0]['queue'])->toBe('default');
 });
 
-test('it returns zero size for empty or non-existent queue', function (): void {
+test('it declares the queue before reading its size', function (): void {
+    $channel = createMockChannel(queueMessageCount: 3);
+    $connection = createTestableRabbitmqConnection($channel);
+    $exchangeConfig = new ExchangeConfig(
+        name: 'test-exchange',
+        type: ExchangeType::Direct,
+    );
+
+    $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
+    $size = $queue->size('fresh-queue');
+
+    $declares = array_values(array_filter(
+        $channel->calls,
+        fn (array $call): bool => $call['method'] === 'queue_declare'
+            && $call['queue'] === 'fresh-queue',
+    ));
+
+    expect($size)->toBe(3)
+        ->and(array_column($declares, 'passive'))->toBe([false, true]);
+});
+
+test('it lets a connection error out of size()', function (): void {
     $channel = createMockChannel(passiveDeclareThrows: true);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
@@ -1007,9 +1110,8 @@ test('it returns zero size for empty or non-existent queue', function (): void {
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
-    $size = $queue->size('nonexistent-queue');
 
-    expect($size)->toBe(0);
+    expect(fn () => $queue->size('any-queue'))->toThrow(AMQPConnectionClosedException::class);
 });
 
 test('it clears all messages from queue via purge', function (): void {
@@ -1505,11 +1607,11 @@ test('it derives the delay queue name from the originating queue when releasing 
     $delayQueueDeclareCalls = array_values(array_filter(
         $channel->calls,
         fn (array $call) => $call['method'] === 'queue_declare'
-            && str_ends_with($call['queue'], '_delay'),
+            && str_contains($call['queue'], '_delay_'),
     ));
 
     expect($delayQueueDeclareCalls)->toHaveCount(1)
-        ->and($delayQueueDeclareCalls[0]['queue'])->toBe('priority-queue_delay');
+        ->and($delayQueueDeclareCalls[0]['queue'])->toBe('priority-queue_delay_30000');
 
     $publishCalls = array_values(array_filter(
         $channel->calls,
@@ -1517,7 +1619,7 @@ test('it derives the delay queue name from the originating queue when releasing 
     ));
 
     expect($publishCalls)->toHaveCount(1)
-        ->and($publishCalls[0]['routing_key'])->toBe('priority-queue_delay');
+        ->and($publishCalls[0]['routing_key'])->toBe('priority-queue_delay_30000');
 });
 
 test('it declares each distinct queue (a second queue name triggers its own queue_declare)', function (): void {

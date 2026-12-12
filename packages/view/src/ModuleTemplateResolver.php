@@ -6,6 +6,7 @@ namespace Marko\View;
 
 use FilesystemIterator;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Module\ModulePriority;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\View\Exceptions\InvalidTemplateException;
 use Marko\View\Exceptions\TemplateNotFoundException;
@@ -21,10 +22,28 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
 
     private const string PATH_SEGMENT_PATTERN = '/^[A-Za-z0-9_.\-]+$/';
 
+    /**
+     * Modules grouped by source tier, strongest tier first and, within a tier,
+     * the module that loads later first. Ordered once, because every include
+     * runs the search.
+     *
+     * @var list<list<ModuleManifest>>
+     */
+    private array $modulesByTier;
+
     public function __construct(
         private ModuleRepositoryInterface $moduleRepository,
         private ViewConfig $viewConfig,
-    ) {}
+        ModulePriority $modulePriority = new ModulePriority(),
+    ) {
+        $tiers = [];
+
+        foreach (array_reverse($modulePriority->order($moduleRepository->all())) as $module) {
+            $tiers[$modulePriority->tier($module)][] = $module;
+        }
+
+        $this->modulesByTier = array_values($tiers);
+    }
 
     /**
      * @throws InvalidTemplateException|TemplateNotFoundException
@@ -164,23 +183,54 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
 
         $candidates = [];
 
-        $siblingCandidates = [];
-
-        foreach ($this->moduleRepository->all() as $module) {
+        foreach ($this->searchOrder($moduleName) as $module) {
             $viewsDirectory = $module->path . self::VIEWS_DIRECTORY;
-            $candidate = [$viewsDirectory, $viewsDirectory . $templatePath . $extension];
+            $candidates[] = [$viewsDirectory, $viewsDirectory . $templatePath . $extension];
+        }
 
-            if ($this->matchesModuleName($module->name, $moduleName)) {
-                $candidates[] = $candidate;
-                continue;
-            }
+        return $candidates;
+    }
 
-            if ($this->matchesTemplatesFor($module, $moduleName)) {
-                $siblingCandidates[] = $candidate;
+    /**
+     * The modules to search, strongest first. A full module name (vendor/package)
+     * names one package, so the module with exactly that name comes first. The
+     * rest follow by source tier: within a tier, the modules matched by name
+     * before the modules that supply templates for it (templates_for), the
+     * module that loads later first.
+     *
+     * @return list<ModuleManifest>
+     */
+    private function searchOrder(
+        string $moduleName,
+    ): array {
+        $ordered = [];
+
+        if (str_contains($moduleName, '/')) {
+            foreach ($this->modulesByTier as $tier) {
+                foreach ($tier as $module) {
+                    if ($module->name === $moduleName) {
+                        $ordered[spl_object_id($module)] = $module;
+                    }
+                }
             }
         }
 
-        return array_merge($candidates, $siblingCandidates);
+        foreach ($this->modulesByTier as $tier) {
+            $named = array_filter(
+                $tier,
+                fn (ModuleManifest $module): bool => $this->matchesModuleName($module->name, $moduleName),
+            );
+            $supplying = array_filter(
+                $tier,
+                fn (ModuleManifest $module): bool => $this->matchesTemplatesFor($module, $moduleName),
+            );
+
+            foreach ([...$named, ...$supplying] as $module) {
+                $ordered[spl_object_id($module)] ??= $module;
+            }
+        }
+
+        return array_values($ordered);
     }
 
     /**

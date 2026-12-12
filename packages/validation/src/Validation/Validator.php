@@ -24,56 +24,90 @@ readonly class Validator implements ValidatorInterface
      * A rules key containing `*` is expanded against the data, so errors are keyed by the
      * concrete path (`photos.1`, `items.0.name`).
      *
-     * @throws InvalidArgumentException When a rule string is invalid or a cross-field rule has more wildcards than its key
+     * Invalid rules and invalid custom messages are reported before any data is checked.
+     *
+     * @throws InvalidArgumentException When the rules of a field are invalid (the message names the field), a cross-field rule has more wildcards than its key, or a custom message is invalid (not text, or for a field, rule or placeholder that does not exist)
      */
     public function validate(
         array $data,
         array $rules,
+        array $messages = [],
     ): ValidationErrors {
         $errors = new ValidationErrors();
+        $customMessages = new CustomMessages($messages);
+        $allParsedRules = [];
+        $allBoundRules = [];
 
         foreach ($rules as $key => $fieldRules) {
             $key = (string) $key;
-            $parsedRules = $this->parser->parse($fieldRules);
-            $this->assertWildcardsResolvable($key, $parsedRules);
+
+            try {
+                $parsedRules = $this->parser->parse($fieldRules);
+            } catch (InvalidArgumentException $e) {
+                throw new InvalidArgumentException(
+                    "Invalid rules for the $key field: " . $e->getMessage(),
+                    previous: $e,
+                );
+            }
+
+            $allBoundRules[$key] = $this->bindWildcards($key, $parsedRules);
+            $allParsedRules[$key] = $parsedRules;
+        }
+
+        $customMessages->assertValid($allParsedRules, $allBoundRules);
+
+        foreach ($allParsedRules as $key => $parsedRules) {
+            $key = (string) $key;
 
             if (!str_contains($key, '*')) {
-                $this->validateField($key, $key, [], $data, $parsedRules, $errors);
+                $this->validateField($key, $key, [], $data, $parsedRules, $errors, $customMessages);
 
                 continue;
             }
 
             foreach ($this->expand($key, explode('.', $key), $data, '', [], $errors) as [$field, $indexes]) {
-                $this->validateField($key, $field, $indexes, $data, $parsedRules, $errors);
+                $this->validateField($key, $field, $indexes, $data, $parsedRules, $errors, $customMessages);
             }
         }
 
         return $errors;
     }
 
+    /**
+     * @throws ValidationException|InvalidArgumentException
+     */
     public function validateOrFail(
         array $data,
         array $rules,
+        array $messages = [],
     ): void {
-        $errors = $this->validate($data, $rules);
+        $errors = $this->validate($data, $rules, $messages);
 
         if ($errors->isNotEmpty()) {
             throw ValidationException::withErrors($errors);
         }
     }
 
+    /**
+     * @throws InvalidArgumentException
+     */
     public function passes(
         array $data,
         array $rules,
+        array $messages = [],
     ): bool {
-        return $this->validate($data, $rules)->isEmpty();
+        return $this->validate($data, $rules, $messages)->isEmpty();
     }
 
+    /**
+     * @throws InvalidArgumentException
+     */
     public function fails(
         array $data,
         array $rules,
+        array $messages = [],
     ): bool {
-        return !$this->passes($data, $rules);
+        return !$this->passes($data, $rules, $messages);
     }
 
     /**
@@ -91,13 +125,11 @@ readonly class Validator implements ValidatorInterface
         array $data,
         array $parsedRules,
         ValidationErrors $errors,
+        CustomMessages $customMessages,
     ): void {
-        $parsedRules = array_map(
-            static fn (RuleInterface $rule): RuleInterface => $rule instanceof WildcardAwareRuleInterface
-                ? $rule->forWildcardIndexes($key, $indexes)
-                : $rule,
-            $parsedRules,
-        );
+        $ruleNames = array_map(RuleName::of(?), $parsedRules);
+        $unboundRules = $parsedRules;
+        $parsedRules = $this->bind($key, $indexes, $parsedRules);
 
         // A field marked sometimes is validated only when its key is present
         if (
@@ -126,7 +158,7 @@ readonly class Validator implements ValidatorInterface
                 && $rule->requiresValue($field, $data),
             );
 
-        foreach ($parsedRules as $rule) {
+        foreach ($parsedRules as $position => $rule) {
             // Skip the meta rules
             if (
                 $rule instanceof Nullable
@@ -146,12 +178,20 @@ readonly class Validator implements ValidatorInterface
                 continue;
             }
 
+            $custom = $customMessages->messageFor($key, $field, $unboundRules[$position], $rule);
+
+            if ($custom !== null) {
+                $errors->add($field, $custom, $ruleNames[$position]);
+
+                continue;
+            }
+
             $messages = $rule instanceof MultiMessageRuleInterface
                 ? $rule->messages($field, $value)
                 : [$rule->message($field, $value)];
 
             foreach ($messages as $message) {
-                $errors->add($field, $message);
+                $errors->add($field, $message, $ruleNames[$position]);
             }
         }
     }
@@ -240,24 +280,44 @@ readonly class Validator implements ValidatorInterface
     }
 
     /**
-     * Check every cross-field rule against the key's wildcard count up front, so a reference
-     * with more wildcards than the key fails even when the data has no rows to expand.
+     * Bind every cross-field rule to the key's wildcards up front, so a reference with more
+     * wildcards than the key fails even when the data has no rows to expand. The bound rules
+     * are what a custom message reads its parameters from before any data is checked.
      *
      * @param array<RuleInterface> $parsedRules
      *
+     * @return array<RuleInterface>
+     *
      * @throws InvalidArgumentException
      */
-    private function assertWildcardsResolvable(
+    private function bindWildcards(
         string $key,
         array $parsedRules,
-    ): void {
+    ): array {
         $wildcards = array_fill(0, count(array_keys(explode('.', $key), '*', true)), '*');
 
-        foreach ($parsedRules as $rule) {
-            if ($rule instanceof WildcardAwareRuleInterface) {
-                $rule->forWildcardIndexes($key, $wildcards);
-            }
-        }
+        return $this->bind($key, $wildcards, $parsedRules);
+    }
+
+    /**
+     * @param list<string> $indexes The array keys the key's wildcards matched, in order
+     * @param array<RuleInterface> $parsedRules
+     *
+     * @return array<RuleInterface>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function bind(
+        string $key,
+        array $indexes,
+        array $parsedRules,
+    ): array {
+        return array_map(
+            static fn (RuleInterface $rule): RuleInterface => $rule instanceof WildcardAwareRuleInterface
+                ? $rule->forWildcardIndexes($key, $indexes)
+                : $rule,
+            $parsedRules,
+        );
     }
 
     private function join(

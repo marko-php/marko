@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\PgSql\Tests\Query;
 
+use Marko\Core\Container\Container;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
@@ -112,7 +113,7 @@ describe('PgSqlQueryBuilder whereExists', function (): void {
         $connection = new MockConnection();
         $received = null;
 
-        (new PgSqlQueryBuilder($connection, new PgSqlQueryBuilderFactory($connection)))
+        (new PgSqlQueryBuilder($connection, new PgSqlQueryBuilderFactory($connection, new Container())))
             ->table('users')
             ->whereNotExists(function (QueryBuilderInterface $subquery) use (&$received): void {
                 $received = $subquery;

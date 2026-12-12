@@ -20,9 +20,12 @@ use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Container\ObjectFactoryInterface;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Routing\Http\ActiveRequest;
 use Marko\Session\Contracts\SessionInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Override;
 use SensitiveParameter;
 
@@ -41,11 +44,12 @@ class AuthManager implements ResettableInterface
 
     public function __construct(
         private readonly AuthConfig $config,
-        private readonly SessionInterface $session,
+        private readonly ?SessionInterface $session,
         private readonly UserProviderResolver $providerResolver,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly CookieJarInterface $cookieJar,
         private readonly RememberTokenManager $rememberTokenManager,
+        private readonly ObjectFactoryInterface $objectFactory,
         private readonly GuardDriverRegistry $guardDriverRegistry = new GuardDriverRegistry(),
         private readonly ?LoginThrottleInterface $loginThrottle = null,
         private readonly ?RememberTokenStorageInterface $rememberTokenStorage = null,
@@ -53,10 +57,11 @@ class AuthManager implements ResettableInterface
         private readonly ?UserPersisterResolver $userPersisterResolver = null,
         private readonly ?LoginChallengeResolver $loginChallengeResolver = null,
         private readonly ?PrimaryReadScopeInterface $primaryReadScope = null,
+        private readonly ?ActiveRequest $activeRequest = null,
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function guard(
         ?string $name = null,
@@ -116,7 +121,7 @@ class AuthManager implements ResettableInterface
      * the built-in session guard receives the resolved challenges.
      *
      * @param array<string, mixed> $guardConfig
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     private function createGuard(
         string $driver,
@@ -184,34 +189,39 @@ class AuthManager implements ResettableInterface
     /**
      * @param array<string, mixed> $guardConfig
      * @param list<LoginChallengeInterface> $challenges
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     private function createSessionGuard(
         string $name,
         array $guardConfig,
         UserProviderInterface $provider,
         array $challenges = [],
-    ): SessionGuard {
-        return new SessionGuard(
-            session: $this->session,
-            provider: $provider,
-            name: $name,
-            cookieJar: $this->cookieJar,
-            tokenManager: $this->rememberTokenManager,
-            eventDispatcher: $this->eventDispatcher,
-            rememberCookiePrefix: $this->config->rememberCookiePrefix(),
-            loginThrottle: $this->loginThrottle,
-            rememberTokenStorage: $this->rememberTokenStorage,
-            currentRequest: $this->currentRequest,
-            userPersisterResolver: $this->userPersisterResolver,
-            providerName: $this->config->guardProviderName($name, $guardConfig),
-            challenges: $challenges,
-            primaryReadScope: $this->primaryReadScope,
-        );
+    ): GuardInterface {
+        if ($this->session === null) {
+            throw NoDriverException::noDriverInstalled();
+        }
+
+        return $this->objectFactory->make(SessionGuard::class, [
+            'session' => $this->session,
+            'provider' => $provider,
+            'name' => $name,
+            'cookieJar' => $this->cookieJar,
+            'tokenManager' => $this->rememberTokenManager,
+            'eventDispatcher' => $this->eventDispatcher,
+            'rememberCookiePrefix' => $this->config->rememberCookiePrefix(),
+            'loginThrottle' => $this->loginThrottle,
+            'rememberTokenStorage' => $this->rememberTokenStorage,
+            'currentRequest' => $this->currentRequest,
+            'userPersisterResolver' => $this->userPersisterResolver,
+            'providerName' => $this->config->guardProviderName($name, $guardConfig),
+            'challenges' => $challenges,
+            'primaryReadScope' => $this->primaryReadScope,
+            'activeRequest' => $this->activeRequest,
+        ]);
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function check(): bool
     {
@@ -219,7 +229,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function user(): ?AuthenticatableInterface
     {
@@ -227,7 +237,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function id(): int|string|null
     {
@@ -239,7 +249,7 @@ class AuthManager implements ResettableInterface
      *
      * @param array<string, mixed> $credentials
      * @param bool $remember Keep the user signed in with a remember-me cookie once logged in
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function attempt(
         #[SensitiveParameter] array $credentials,
@@ -249,7 +259,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException
+     * @throws AuthException|NoDriverException
      */
     public function logout(): void
     {
@@ -261,7 +271,7 @@ class AuthManager implements ResettableInterface
      * default guard), keeping the current session and remember token. Typically called
      * after the user changed or reset their password.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function logoutOtherDevices(
         AuthenticatableInterface $user,
@@ -280,7 +290,7 @@ class AuthManager implements ResettableInterface
      * End the user's other sessions and remember-me devices on every configured guard that uses the
      * given user provider.
      *
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function logoutOtherDevicesForProvider(
         AuthenticatableInterface $user,

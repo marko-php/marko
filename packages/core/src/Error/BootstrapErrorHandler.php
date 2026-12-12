@@ -6,6 +6,8 @@ namespace Marko\Core\Error;
 
 use Closure;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Http\JsonNegotiation;
 use Throwable;
 
 /**
@@ -19,7 +21,9 @@ use Throwable;
  * Outside development (an unset environment counts as production) it answers
  * with a generic 500 and no details, turns display_errors off, and writes the
  * full exception to error_log(). In development it shows the exception's
- * class and message, escaped. The logged trace follows php.ini
+ * class and message, escaped. For a MarkoException, development also shows
+ * its context and suggestion (when not empty), and the log includes them in
+ * every environment. The logged trace follows php.ini
  * (zend.exception_ignore_args): arguments appear only when PHP captured them,
  * and #[SensitiveParameter] arguments are always masked.
  *
@@ -120,10 +124,15 @@ class BootstrapErrorHandler
     public function handle(
         Throwable $throwable,
     ): void {
-        error_log('Uncaught exception during application boot: ' . $throwable);
+        $fixLines = $this->fixLines($throwable);
+
+        error_log(
+            'Uncaught exception during application boot: ' . $throwable
+            . ($fixLines === '' ? '' : "\n" . substr($fixLines, 0, -1)),
+        );
 
         $development = $this->appEnvironment->isDevelopment();
-        $json = $this->acceptsJson();
+        $json = JsonNegotiation::serverWantsJson($_SERVER);
 
         if (
             PHP_SAPI !== 'cli'
@@ -151,23 +160,47 @@ class BootstrapErrorHandler
 
         if ($json) {
             return (string) json_encode(
-                ['message' => self::GENERIC_MESSAGE, 'exception' => $detail],
-                JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+                ['message' => self::GENERIC_MESSAGE, 'exception' => $detail] + $this->fixDetails($throwable),
+                JSON_UNESCAPED_SLASHES
+                | JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT
+                | JSON_INVALID_UTF8_SUBSTITUTE,
             );
         }
 
-        return self::GENERIC_MESSAGE . ': ' . htmlspecialchars($detail, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n";
+        return self::GENERIC_MESSAGE . ': ' . htmlspecialchars($detail, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+            . htmlspecialchars($this->fixLines($throwable), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private function acceptsJson(): bool
-    {
-        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
-
-        if (!is_string($accept)) {
-            return false;
+    /**
+     * The non-empty context and suggestion of a MarkoException, keyed 'context' and 'suggestion'.
+     *
+     * @return array<string, string>
+     */
+    private function fixDetails(
+        Throwable $throwable,
+    ): array {
+        if (!$throwable instanceof MarkoException) {
+            return [];
         }
 
-        return str_contains($accept, 'application/json')
-            || str_contains($accept, '+json');
+        return array_filter(
+            ['context' => $throwable->getContext(), 'suggestion' => $throwable->getSuggestion()],
+            fn (string $value): bool => $value !== '',
+        );
+    }
+
+    private function fixLines(
+        Throwable $throwable,
+    ): string {
+        $lines = '';
+
+        foreach ($this->fixDetails($throwable) as $label => $value) {
+            $lines .= ucfirst($label) . ': ' . $value . "\n";
+        }
+
+        return $lines;
     }
 }

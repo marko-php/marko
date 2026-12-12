@@ -88,10 +88,16 @@ Accepted format strings: `jpeg` (or `jpg`), `png`, `webp`, `gif`. Passing an uns
 
 ### Thumbnail
 
-Generate a thumbnail where the longest side is at most 150px:
+Generate a thumbnail where the longest side is 150px (a smaller image is scaled up). `thumbnail()` is not part of `ImageProcessorInterface`, so inject `GdImageProcessor` to call it:
 
 ```php
-$outputPath = $this->imageProcessor->thumbnail(
+use Marko\MediaGd\Driver\GdImageProcessor;
+
+public function __construct(
+    private GdImageProcessor $gdImageProcessor,
+) {}
+
+$outputPath = $this->gdImageProcessor->thumbnail(
     imagePath: $imagePath,
     maxDimension: 150,
 );
@@ -118,6 +124,25 @@ return [
 | `max_dimension` | `16384` | Largest width or height, in pixels, GD will decode or create |
 
 Raise `memory_limit` alongside these if you need to process larger images. Both values must be positive integers; anything else throws `GdProcessingException` when the processor is built.
+
+## Customization
+
+Extend `GdImageProcessor` with a Preference to change how it works:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\MediaGd\Driver\GdImageProcessor;
+
+#[Preference(replaces: GdImageProcessor::class)]
+class CustomImageProcessor extends GdImageProcessor
+{
+    // Custom image processing
+}
+```
+
+`ImageProcessorInterface` is bound to `GdImageProcessor`, so the Preference applies there too. The replacement keeps the configured `max_pixels` and `max_dimension` limits.
+
+If your replacement has its own constructor, keep the configured parameter names (`maxPixels`, `maxDimension`), or boot fails with an `ArgumentException`.
 
 ## Requirements
 

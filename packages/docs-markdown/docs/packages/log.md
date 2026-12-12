@@ -213,15 +213,12 @@ Every built-in formatter (`LineFormatter` and `JsonFormatter`) turns the context
 
 ### Custom Formatters
 
-Replace a built-in formatter via [Preference](/docs/packages/core/):
+Implement `LogFormatterInterface`:
 
-```php
-use Marko\Core\Attributes\Preference;
+```php title="app/logging/src/CompactFormatter.php"
 use Marko\Log\Contracts\LogFormatterInterface;
-use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\LogRecord;
 
-#[Preference(replaces: LineFormatter::class)]
 class CompactFormatter implements LogFormatterInterface
 {
     public function format(
@@ -231,6 +228,21 @@ class CompactFormatter implements LogFormatterInterface
     }
 }
 ```
+
+Then bind the interface to it in your app module. The binding replaces the formatter for both built-in handlers, whatever `log.formatter` says:
+
+```php title="app/logging/module.php"
+use App\Logging\CompactFormatter;
+use Marko\Log\Contracts\LogFormatterInterface;
+
+return [
+    'bindings' => [
+        LogFormatterInterface::class => CompactFormatter::class,
+    ],
+];
+```
+
+A Preference on `LineFormatter`, `JsonFormatter` or `Logger` applies, and the replacement gets the configured values. A replacement with its own constructor must keep the parameters the module sets, or boot fails with an `ArgumentException`: `$format`, `$dateFormat`, `$escapeNewlines` and `$redactKeys` for `LineFormatter`, `$redactKeys` for `JsonFormatter`, and `$handlers`, `$channel` and `$minimumLevel` for `Logger`. A custom formatter does its own redaction and escaping: the ones described below belong to the built-in formatters.
 
 ### Custom Handlers
 
@@ -328,7 +340,7 @@ public function log(
 
 ### Logger
 
-The `LoggerInterface` implementation that `module.php` binds, built by `LoggerFactory` from `log.handlers`:
+The `LoggerInterface` implementation that `module.php` binds. Its handlers come from `LoggerFactory::handlers()` (built from `log.handlers`), and its channel and level from `LogConfig`:
 
 ```php
 use Marko\Log\Logger;

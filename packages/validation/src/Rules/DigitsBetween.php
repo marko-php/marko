@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Marko\Validation\Rules;
 
 use InvalidArgumentException;
+use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 /**
  * A number of digits within the given range, inclusive.
  */
-readonly class DigitsBetween extends AbstractDigitsRule
+readonly class DigitsBetween extends AbstractDigitsRule implements ParameterizedRuleInterface
 {
     /**
      * @throws InvalidArgumentException When the minimum is below 1 or above the maximum
@@ -26,6 +27,14 @@ readonly class DigitsBetween extends AbstractDigitsRule
                 "The digits_between rule needs a minimum of at least 1 and no greater than its maximum, $minimum,$maximum given",
             );
         }
+    }
+
+    public function parameters(): array
+    {
+        return [
+            'min' => $this->minimum,
+            'max' => $this->maximum,
+        ];
     }
 
     protected function acceptsLength(

@@ -145,6 +145,11 @@ class FakeContainer implements ContainerInterface
             || class_exists($id);
     }
 
+    public function bind(
+        string $interface,
+        string|Closure $implementation,
+    ): void {}
+
     public function singleton(string $id): void {}
 
     public function instance(
@@ -156,8 +161,9 @@ class FakeContainer implements ContainerInterface
 
     public function call(
         Closure $callable,
+        array $arguments = [],
     ): mixed {
-        return $callable();
+        return $callable(...$arguments);
     }
 
     public function resolvedInstances(

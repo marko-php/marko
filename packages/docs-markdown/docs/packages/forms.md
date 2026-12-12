@@ -124,11 +124,18 @@ The password fields are never refilled: `password` and `password_confirmation` a
 
 ### Testing a Form
 
-The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them:
+The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419`. Load the form first, then send the token from the `XSRF-TOKEN` cookie:
 
 ```php
 it('sends the registration form back with errors', function (): void {
-    $this->http->post('/register', ['name' => '', 'email' => 'not-an-email', 'password' => 'short'])
+    $this->http->get('/register');
+
+    $this->http->post('/register', [
+        '_token' => $this->http->cookies()['XSRF-TOKEN'],
+        'name' => '',
+        'email' => 'not-an-email',
+        'password' => 'short',
+    ])
         ->assertRedirect()
         ->assertSessionHasErrors(['name', 'email', 'password' => 'at least 12'])
         ->assertSessionHasInput('email', 'not-an-email')
@@ -140,11 +147,11 @@ it('sends the registration form back with errors', function (): void {
 
 `ValidationErrorResponder` is an [HTTP exception responder](/docs/packages/routing/#http-exception-responders): the routing pipeline asks it before rendering an HTTP exception. When a controller or middleware throws `ValidationException`, it:
 
-1. Passes (returns `null`) if the request wants JSON (`Request::wantsJson()`) or sends a JSON body (`Request::isJson()`), so API clients get the `422` JSON response.
+1. Passes (returns `null`) if the request wants JSON ([`Request::wantsJson()`](/docs/packages/routing/#json-or-html)) or sends a JSON body (`Request::isJson()`), so API clients get the `422` JSON response.
 2. Flashes the errors and `$request->post()` for the next request, leaving out the `_token` CSRF field, uploaded files and every `never_flash` field.
 3. Redirects with `303 See Other` to the `Referer` --- only when its host, read as a browser reads it, has the request's host and port --- and otherwise to `fallback_redirect`. A redirect to the Referer is always a local path: only the Referer's path and query are used.
 
-The scheme is not compared, so a site behind a TLS-terminating proxy (the app sees `http`, the browser sends an `https` Referer) still redirects back. A Referer from another host, another port, or with a non-HTTP scheme goes to the fallback.
+The request's host is `Request::host()`: behind a proxy listed in `routing.trusted_proxies`, the visitor's host, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy). The scheme is not compared, so a site behind a TLS-terminating proxy (the app sees `http`, the browser sends an `https` Referer) still redirects back. A Referer from another host, another port, or with a non-HTTP scheme goes to the fallback.
 
 It also passes on a route without a session (one that excludes `SessionMiddleware`), so a stateless route keeps the `422` response, and on every other HTTP exception. The redirect is built at the depth the exception was thrown, so it still flows back out through every middleware: `SessionMiddleware` saves the flashed state, and headers added by outer middleware are kept.
 

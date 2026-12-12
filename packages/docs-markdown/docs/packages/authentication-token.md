@@ -11,6 +11,8 @@ Stateless API token authentication --- issue personal access tokens with scoped 
 composer require marko/authentication-token
 ```
 
+An API that only uses token guards needs no session driver.
+
 ## Configuration
 
 Override defaults in `config/authentication-token.php`:
@@ -53,6 +55,7 @@ Inject `TokenManager` and call `createToken()`. Capture `plainTextToken` immedia
 use DateTimeImmutable;
 use Marko\AuthenticationToken\Service\TokenManager;
 use Marko\Authentication\AuthenticatableInterface;
+use Marko\Routing\Http\Response;
 
 class ApiTokenController
 {
@@ -70,7 +73,7 @@ class ApiTokenController
         );
 
         // plainTextToken is ONLY available here — store it immediately
-        return new Response([
+        return Response::json([
             'token' => $newToken->plainTextToken,
         ]);
     }
@@ -85,7 +88,7 @@ class ApiTokenController
             expiresAt: new DateTimeImmutable('+30 days'),
         );
 
-        return new Response([
+        return Response::json([
             'token' => $newToken->plainTextToken,
         ]);
     }
@@ -120,7 +123,11 @@ return [
 
 Bind your `TokenRepositoryInterface` implementation (backed by the `personal_access_tokens` table) in your app's `module.php`. The guard resolves it the first time a token guard is built, so commands and requests that never touch a token guard do not need it.
 
-The package also registers `TokenRequestMiddleware` as global middleware. It hands each inbound request to the guard (through the `CurrentRequest` singleton) and clears it when the request ends, so a long-running worker never reuses an earlier request's token. It is sequenced before `marko/authorization`, so `#[Can]` sees the token. Outside an HTTP request (CLI, queue jobs), the token guard has no request and treats the caller as a guest. `TokenRequestMiddleware` is not marked `#[RunsOnUnmatched]`, so it does not run for 404, 405 or automatic OPTIONS responses: no route means nothing authenticates the token (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)).
+The package also registers `TokenRequestMiddleware` as global middleware. It hands each inbound request to the guard (through the `CurrentRequest` singleton) and clears it when the request ends, so a long-running worker never reuses an earlier request's token. It is sequenced before `marko/authorization`, so `#[Can]` sees the token. `TokenRequestMiddleware` is not marked `#[RunsOnUnmatched]`, so it does not run for 404, 405 or automatic OPTIONS responses (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)).
+
+Inside a request the guard never throws. It reads the request `TokenRequestMiddleware` passed on, else the one the router received ([`ActiveRequest`](/docs/packages/routing/#activerequest)). So it finds the token's user in a global middleware ordered before `TokenRequestMiddleware`, after it, on a route that excludes it, on a 404 or 405 page and while a streamed response is sent. A missing or bad token is a guest. A bad token dispatches at most one `TokenAuthenticationFailedEvent` per request.
+
+Outside an HTTP request (CLI, queue jobs, boot code), no request is known: `user()` and `id()` throw an `AuthException`, `check()` returns `false` and `guest()` returns `true`. Pass the user's id to the job, or ask `check()` first. See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-jobs).
 
 ### Bearer Token Authentication Flow
 
@@ -137,6 +144,7 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
 
 class ApiController
 {
@@ -231,7 +239,7 @@ $this->tokenManager->revokeAllTokens(
 
 ## Events
 
-The package dispatches token lifecycle [events](/docs/packages/events/) through core's `EventDispatcherInterface`. It never fires the session `LoginEvent`/`LogoutEvent`, since a token guard has no login. No event carries the token value, plain-text or hashed, so every event is safe to log.
+The package dispatches token lifecycle [events](/docs/concepts/events/) through core's `EventDispatcherInterface`. It never fires the session `LoginEvent`/`LogoutEvent`, since a token guard has no login. No event carries the token value, plain-text or hashed, so every event is safe to log.
 
 | Event | Dispatched by | Properties |
 |---|---|---|
@@ -286,9 +294,9 @@ The package uses the `personal_access_tokens` table. Columns:
 | `name` | string | Human-readable token name |
 | `token_hash` | string(64) | SHA-256 hash of the plain-text token |
 | `abilities` | text | JSON-encoded array of ability strings |
-| `last_used_at` | datetime | Last usage timestamp |
-| `expires_at` | datetime | Expiry timestamp in the database timezone, set by `TokenManager` from `expiresAt` or `token_expiration_days` (null = never) |
-| `created_at` | datetime | Creation timestamp, set by `TokenManager` from the clock |
+| `last_used_at` | string | Reserved for a last usage timestamp. The package never writes it, so it stays `NULL` unless your app sets it |
+| `expires_at` | string | Expiry timestamp in the database timezone, set by `TokenManager` from `expiresAt` or `token_expiration_days` (null = never) |
+| `created_at` | string | Creation timestamp, set by `TokenManager` from the clock |
 
 ## API Reference
 
@@ -301,6 +309,7 @@ use Marko\AuthenticationToken\Config\TokenConfig;
 use Marko\AuthenticationToken\Contracts\NewAccessToken;
 use Marko\AuthenticationToken\Contracts\TokenRepositoryInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Psr\Clock\ClockInterface;
 
 public function __construct(
@@ -348,11 +357,12 @@ public function __construct(
     UserProviderInterface $provider,
     string $name = 'token',
     ?EventDispatcherInterface $eventDispatcher = null,
+    ?ActiveRequest $activeRequest = null,
 );
-public function check(): bool;
-public function guest(): bool;
-public function user(): ?AuthenticatableInterface;
-public function id(): int|string|null;
+public function check(): bool; // false outside a request
+public function guest(): bool; // true outside a request
+public function user(): ?AuthenticatableInterface; // throws AuthException outside a request
+public function id(): int|string|null; // throws AuthException outside a request
 public function hasAbility(string $ability): bool; // [] / NULL / '*' grant every ability; false without a valid token
 public function extractToken(): ?string;
 public function getName(): string;
@@ -369,18 +379,20 @@ public function reset(): void;
 
 ### TokenGuardFactory
 
-Builds the guard for the `token` driver:
+Builds the guard for the `token` driver. The container builds the guard, so a `#[Preference]` on `TokenGuard` applies:
 
 ```php
 public function create(
     string $name,
     UserProviderInterface $provider,
-): TokenGuard;
+): GuardInterface;
 ```
+
+A class that replaces `TokenGuard` must keep every constructor parameter shown under [TokenGuard](#tokenguard) if it has its own constructor, and pass `activeRequest` to the parent. `TokenGuardFactory` takes `ActiveRequest` as a required constructor parameter. A subclass of it with its own constructor must pass it on.
 
 ### CurrentRequest
 
-Singleton holding the request being handled, set by `TokenRequestMiddleware`. Implements `ResettableInterface`:
+Singleton holding the request as `TokenRequestMiddleware` received it. It is empty before that middleware runs and after it finishes, so the guard falls back to the router's [`ActiveRequest`](/docs/packages/routing/#activerequest) there. Implements `ResettableInterface`:
 
 ```php
 public function set(Request $request): void;

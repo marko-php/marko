@@ -11,7 +11,7 @@ Send and receive webhooks with HMAC-SHA256 signature verification, automatic ret
 composer require marko/webhook
 ```
 
-Requires [marko/http](/docs/packages/http/) for the HTTP client, [marko/queue](/docs/packages/queue/) for async dispatch, and [marko/encryption](/docs/packages/encryption/) to encrypt signing secrets in queued jobs. To queue webhooks, also install an encryption driver such as `marko/encryption-openssl` and set `encryption.key`. To reject replayed deliveries, install [marko/cache](/docs/packages/cache/) with a driver shared by all your web servers and turn on `replay_protection`.
+Requires [marko/http](/docs/packages/http/) for the HTTP client, [marko/queue](/docs/packages/queue/) for async dispatch, and [marko/encryption](/docs/packages/encryption/) to encrypt signing secrets in queued jobs. To send webhooks, install an HTTP client driver such as [`marko/http-guzzle`](/docs/packages/http-guzzle/). To queue webhooks, also install a queue driver, a database driver for the delivery log and an encryption driver such as `marko/encryption-openssl` and set `encryption.key`. To reject replayed deliveries, install [marko/cache](/docs/packages/cache/) with a driver shared by all your web servers and turn on `replay_protection`.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ return [
 ];
 ```
 
-With the defaults, a job that fails on every attempt retries at 120 s, 240 s, and 480 s.
+With the defaults, a webhook that fails on every attempt is sent three times: the first retry waits 120 s and the second 240 s.
 
 `WebhookDispatcher` passes `timeout` to the HTTP client on every delivery, so a receiver that accepts the connection and never answers fails the attempt after that many seconds instead of blocking the queue worker. The timed-out attempt is recorded as a failure and retried like any other transport error. `timeout` must be a positive integer: `0` would mean "wait forever" to the HTTP client, so `WebhookConfig` throws a `ConfigException` naming `webhook.timeout` for `0` or a negative value. That check runs wherever `WebhookConfig` is resolved, so a bad value fails loudly both when sending and when receiving webhooks. A missing `timeout` throws `ConfigNotFoundException`.
 
@@ -184,7 +184,7 @@ The job decides what to do from the outcome of each attempt:
 | URL rejected by the [URL policy](#outgoing-url-policy) (nothing is sent) | Failure: the `UnsafeWebhookUrlException` message | No. The URL would be rejected again |
 | `data` cannot be encoded as JSON (nothing is sent) | Failure: the `InvalidWebhookPayloadException` message | No. The data would fail again |
 
-Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. The doubled delay is capped at 24 hours (86400 seconds), so an endpoint that stays down is retried about once a day. A `retry_delay` above 24 hours is used as it is, without doubling. A negative `retry_delay` gives an error naming `webhook.retry_delay`. Webhook jobs queued before an upgrade still run, because the job keeps its integer attempt number and reads `retry_delay` from config when it fails. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. When `max_retries` or `retry_delay` is missing from config, the attempt is still recorded but not retried. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
+Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay until `max_retries` attempts have been made. The doubled delay is capped at 24 hours (86400 seconds), so an endpoint that stays down is retried about once a day. A `retry_delay` above 24 hours is used as it is, without doubling. A negative `retry_delay` gives an error naming `webhook.retry_delay`. Webhook jobs queued before an upgrade still run, because the job keeps its integer attempt number and reads `retry_delay` from config when it fails. Each retry carries the same sealed payload, so it is sent with the same `X-Webhook-Id`. A missing `max_retries` or `retry_delay` throws `ConfigNotFoundException` when the job resolves `WebhookDispatcher`, before anything is sent. Only the send is retried: if recording a delivered webhook fails (for example, the database is down), the exception propagates instead of sending the webhook again.
 
 ### Receiving Webhooks
 
@@ -294,15 +294,25 @@ Upgrade note: `WebhookReplayGuardInterface::claim()` takes a `Time\Duration`, so
 
 Every attempt is saved to the `webhook_attempts` table via `WebhookDeliveryService`. Successful attempts store the HTTP status code and response body. Attempts the receiver rejected with a non-2xx status store the status code, the response body and an error message. Attempts that never reached the receiver, or got no answer within `timeout` seconds, store only the error message.
 
-Every recorded response body, successful or rejected, is trimmed and capped at 500 bytes. A longer body is cut at a UTF-8 character boundary and ends with `... [truncated N bytes]`, so a receiver that returns a large page cannot overflow the `response_body` column after the webhook was already delivered. Use `WebhookAttemptRepositoryInterface` to query the records:
+Every recorded response body, successful or rejected, is trimmed and capped at 500 bytes. A longer body is cut at a UTF-8 character boundary and ends with `... [truncated N bytes]`, so a receiver that returns a large page cannot overflow the `response_body` column after the webhook was already delivered. Use `WebhookAttemptRepositoryInterface` to query the records. It needs no binding in your app. It has every method of `Marko\Database\Repository\RepositoryInterface`, such as `find()`, `findAll()`, `findBy()` and `findOneBy()`:
 
 ```php
+use Marko\Database\Entity\EntityCollection;
 use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 
 public function __construct(
     private readonly WebhookAttemptRepositoryInterface $webhookAttemptRepository,
 ) {}
+
+public function attemptsFor(string $event): EntityCollection
+{
+    return $this->webhookAttemptRepository->findBy(['event' => $event]);
+}
 ```
+
+`findBy()` returns an `EntityCollection` of `WebhookAttempt` entities. The default `WebhookAttemptRepository` can be replaced with a [Preference](/docs/concepts/preferences/).
+
+`marko db:migrate` creates the `webhook_attempts` table. In development it generates the migration from the `WebhookAttempt` entity. In other environments it applies the committed migration.
 
 ## API Reference
 
@@ -564,10 +574,16 @@ public function __construct(
     SealedWebhookPayload $payload,
     int $attemptNumber = 1,
 );
-public function handle(): void;
+public function handle(
+    EncryptorInterface $encryptor,
+    WebhookDispatcherInterface $dispatcher,
+    WebhookDeliveryService $deliveryService,
+    ConfigRepositoryInterface $config,
+    QueueInterface $queue,
+): void;
 ```
 
-Implements `ContainerAwareJobInterface` from [`marko/queue`](/docs/packages/queue/). Create it with `WebhookQueue::push()`. The job stores only the `SealedWebhookPayload` value object (signing secret encrypted) and the attempt number; services (`EncryptorInterface`, `WebhookDispatcherInterface`, `WebhookDeliveryService`, `QueueInterface`, config) are resolved from the container at `handle()` time by the queue `Worker`, which releases the container (`releaseContainer()`) once `handle()` returns or throws, so a job that fails for the last time can still be serialized into the failed-job store. Do not inject services via the constructor.
+Extends `Job` from [`marko/queue`](/docs/packages/queue/). Create it with `WebhookQueue::push()`. The job stores only the `SealedWebhookPayload` value object (signing secret encrypted) and the attempt number. The services are parameters of `handle()`: the container resolves them for each run and never stores them on the job, so a job that fails for the last time can still be serialized into the failed-job store. Do not inject services via the constructor.
 
 ### WebhookDeliveryService
 
@@ -599,7 +615,7 @@ public function recordFailure(
 | Column           | Type   | Description                        |
 |------------------|--------|------------------------------------|
 | `id`             | int    | Auto-increment primary key         |
-| `webhook_url`    | string | Destination URL                    |
+| `webhook_url`    | string | Destination URL (`TEXT` column)    |
 | `event`          | string | Event name                         |
 | `attempt_number` | int    | Which attempt this record covers   |
 | `status_code`    | int    | HTTP status code (null when the receiver was unreachable) |
@@ -618,6 +634,7 @@ public int $maxRetries;               // from webhook.max_retries; ConfigExcepti
 public Duration $retryDelay;          // from webhook.retry_delay (whole seconds); ConfigException when negative
 public Duration $timestampTolerance;  // from webhook.timestamp_tolerance (whole seconds); ConfigException when 0 or less
 public int $maxBodyBytes;        // from webhook.max_body_bytes; ConfigException when 0 or less
+public int $maxResponseBytes;    // from webhook.max_response_bytes; ConfigException when 0 or less
 public bool $replayProtection;   // from webhook.replay_protection
 ```
 
@@ -696,8 +713,9 @@ interface WebhookDispatcherInterface {
 use Marko\Webhook\Contracts\WebhookUrlPolicyInterface;
 
 interface WebhookUrlPolicyInterface {
+    // Returns the approved IP address to connect to
     // @throws UnsafeWebhookUrlException
-    public function validate(string $url): void;
+    public function validate(string $url): string;
 }
 ```
 
@@ -736,10 +754,13 @@ interface WebhookReplayGuardInterface {
 ```
 
 ```php
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
+use Marko\Database\Repository\RepositoryInterface;
 use Marko\Webhook\Entity\WebhookAttempt;
 
-interface WebhookAttemptRepositoryInterface {
-    public function save(WebhookAttempt $attempt): WebhookAttempt;
-}
+/**
+ * @extends RepositoryInterface<WebhookAttempt>
+ */
+interface WebhookAttemptRepositoryInterface extends RepositoryInterface {}
 ```
+
+The interface declares no methods of its own. `Marko\Webhook\Repository\WebhookAttemptRepository` implements it and is bound in `module.php`.
