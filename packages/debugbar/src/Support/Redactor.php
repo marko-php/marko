@@ -37,13 +37,7 @@ class Redactor
     ): bool {
         $key = strtolower($key);
 
-        foreach (self::SENSITIVE_FRAGMENTS as $fragment) {
-            if (str_contains($key, $fragment)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::SENSITIVE_FRAGMENTS, fn (string $fragment): bool => str_contains($key, $fragment));
     }
 
     /**

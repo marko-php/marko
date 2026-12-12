@@ -254,13 +254,10 @@ class AccessGate
     private function hasForwardingHeaders(
         array $server,
     ): bool {
-        foreach (self::FORWARDING_HEADERS as $header) {
-            if (array_key_exists($header, $server)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            self::FORWARDING_HEADERS,
+            fn (string $header): bool => array_key_exists($header, $server),
+        );
     }
 
     /**
@@ -351,13 +348,7 @@ class AccessGate
     ): bool {
         $normalized = $this->normalize($ip);
 
-        foreach ($addresses as $address) {
-            if ($this->normalize($address) === $normalized) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($addresses, fn (string $address): bool => $this->normalize($address) === $normalized);
     }
 
     private function normalize(

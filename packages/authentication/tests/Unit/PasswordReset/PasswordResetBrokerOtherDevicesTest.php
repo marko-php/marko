@@ -202,7 +202,7 @@ class ResetSessionsWorld
     ): string {
         $broker->sendResetLink(['email' => 'ada@example.com']);
 
-        return $this->notifier->sent[array_key_last($this->notifier->sent)]['token'];
+        return array_last($this->notifier->sent)['token'];
     }
 }
 

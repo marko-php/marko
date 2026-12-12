@@ -287,7 +287,7 @@ it('dispatches EntityCreating before insert when dispatcher provided', function 
 
     $creating = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreating);
     expect(count($creating))->toBe(1);
-    $creatingEvent = array_values($creating)[0];
+    $creatingEvent = array_first($creating);
     expect($creatingEvent->entity)->toBe($item)
         ->and($creatingEvent->entityClass)->toBe(LifecycleTestItem::class);
 });
@@ -307,7 +307,7 @@ it('dispatches EntityCreated after insert when dispatcher provided', function ()
 
     $created = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityCreated);
     expect(count($created))->toBe(1);
-    $createdEvent = array_values($created)[0];
+    $createdEvent = array_first($created);
     expect($createdEvent->entity)->toBe($item)
         ->and($createdEvent->entityClass)->toBe(LifecycleTestItem::class);
 });
@@ -327,7 +327,7 @@ it('dispatches EntityUpdating before update when dispatcher provided', function 
 
     $updating = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityUpdating);
     expect(count($updating))->toBe(1);
-    $updatingEvent = array_values($updating)[0];
+    $updatingEvent = array_first($updating);
     expect($updatingEvent->entity)->toBe($item)
         ->and($updatingEvent->entityClass)->toBe(LifecycleTestItem::class);
 });
@@ -347,7 +347,7 @@ it('dispatches EntityUpdated after update when dispatcher provided', function ()
 
     $updated = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityUpdated);
     expect(count($updated))->toBe(1);
-    $updatedEvent = array_values($updated)[0];
+    $updatedEvent = array_first($updated);
     expect($updatedEvent->entity)->toBe($item)
         ->and($updatedEvent->entityClass)->toBe(LifecycleTestItem::class);
 });
@@ -384,7 +384,7 @@ it('dispatches EntityDeleting before delete when dispatcher provided', function 
 
     $deleting = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityDeleting);
     expect(count($deleting))->toBe(1);
-    $deletingEvent = array_values($deleting)[0];
+    $deletingEvent = array_first($deleting);
     expect($deletingEvent->entity)->toBe($item)
         ->and($deletingEvent->entityClass)->toBe(LifecycleTestItem::class);
 });
@@ -402,7 +402,7 @@ it('dispatches EntityDeleted after delete when dispatcher provided', function ()
 
     $deleted = array_filter($dispatcher->dispatched, fn ($e) => $e instanceof EntityDeleted);
     expect(count($deleted))->toBe(1);
-    $deletedEvent = array_values($deleted)[0];
+    $deletedEvent = array_first($deleted);
     expect($deletedEvent->entity)->toBe($item)
         ->and($deletedEvent->entityClass)->toBe(LifecycleTestItem::class);
 });

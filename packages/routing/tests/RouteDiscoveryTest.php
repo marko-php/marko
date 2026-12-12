@@ -129,10 +129,10 @@ it('combines class-level middleware with method-level middleware', function () {
 
     $routes = $this->discovery->discoverFromClass(MiddlewareController::class);
 
-    $withMiddlewareRoute = array_values(array_filter(
+    $withMiddlewareRoute = array_first(array_filter(
         $routes,
         fn ($r) => $r->action === 'withMiddleware',
-    ))[0];
+    ));
 
     expect($withMiddlewareRoute->middleware)->toContain('ClassMiddleware')
         ->and($withMiddlewareRoute->middleware)->toContain('MethodMiddleware');
@@ -143,10 +143,10 @@ it('applies class middleware before method middleware', function () {
 
     $routes = $this->discovery->discoverFromClass(MiddlewareController::class);
 
-    $withMiddlewareRoute = array_values(array_filter(
+    $withMiddlewareRoute = array_first(array_filter(
         $routes,
         fn ($r) => $r->action === 'withMiddleware',
-    ))[0];
+    ));
 
     expect($withMiddlewareRoute->middleware)->toBe(['ClassMiddleware', 'MethodMiddleware']);
 });
@@ -183,10 +183,10 @@ it('includes middleware from route attribute inline parameter', function () {
 
     $routes = $this->discovery->discoverFromClass(InlineMiddlewareController::class);
 
-    $inlineRoute = array_values(array_filter(
+    $inlineRoute = array_first(array_filter(
         $routes,
         fn ($r) => $r->action === 'inlineOnly',
-    ))[0];
+    ));
 
     expect($inlineRoute->middleware)->toContain('ClassMiddleware')
         ->and($inlineRoute->middleware)->toContain('InlineMiddleware');
@@ -197,10 +197,10 @@ it('orders class middleware before inline before method middleware', function ()
 
     $routes = $this->discovery->discoverFromClass(InlineMiddlewareController::class);
 
-    $combinedRoute = array_values(array_filter(
+    $combinedRoute = array_first(array_filter(
         $routes,
         fn ($r) => $r->action === 'combinedAll',
-    ))[0];
+    ));
 
     expect($combinedRoute->middleware)->toBe(['ClassMiddleware', 'InlineMiddleware', 'MethodMiddleware']);
 });

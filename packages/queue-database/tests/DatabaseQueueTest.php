@@ -541,8 +541,8 @@ test('DatabaseQueue uses transactions for pop', function () {
     $queryCall = array_filter($transactionCalls, fn ($c) => ($c['operation'] ?? '') === 'query');
     $executeCall = array_filter($transactionCalls, fn ($c) => ($c['operation'] ?? '') === 'execute');
 
-    expect(array_values($queryCall)[0]['inTransaction'])->toBeTrue('Query should happen inside transaction')
-        ->and(array_values($executeCall)[0]['inTransaction'])->toBeTrue('Execute should happen inside transaction');
+    expect(array_first($queryCall)['inTransaction'])->toBeTrue('Query should happen inside transaction')
+        ->and(array_first($executeCall)['inTransaction'])->toBeTrue('Execute should happen inside transaction');
 });
 
 test('DatabaseQueue respects available_at for delayed jobs', function () {

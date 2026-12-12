@@ -60,9 +60,9 @@ it('records absolute file path for each template', function () use ($fixtures): 
     );
 
     $entries = $scanner->scan($module);
-    $indexEntry = array_values(
+    $indexEntry = array_first(
         array_filter($entries, fn (TemplateEntry $e): bool => $e->templateName === 'index'),
-    )[0];
+    );
 
     expect($indexEntry->absolutePath)->toBe($fixtures . '/module-a/resources/views/index.latte');
 });

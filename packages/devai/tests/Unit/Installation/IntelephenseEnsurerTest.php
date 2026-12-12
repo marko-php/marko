@@ -80,7 +80,7 @@ it('npm installs the pinned intelephense globally when it is missing', function 
 
     $npmCalls = array_filter($runner->calls, fn ($call) => $call[0] === 'npm');
     expect(array_values($npmCalls))->not->toBeEmpty()
-        ->and($npmCalls[array_key_first($npmCalls)][1])->toBe(['install', '-g', IntelephenseEnsurer::PACKAGE])
+        ->and(array_first($npmCalls)[1])->toBe(['install', '-g', IntelephenseEnsurer::PACKAGE])
         ->and(IntelephenseEnsurer::PACKAGE)->toBe('intelephense@' . IntelephenseEnsurer::VERSION);
 });
 

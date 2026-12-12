@@ -377,13 +377,11 @@ CLAUDE;
         if (!is_array($plugins)) {
             return false;
         }
-        foreach (array_keys($plugins) as $key) {
-            if (str_ends_with((string) $key, '@marko')) {
-                return true;
-            }
-        }
 
-        return false;
+        return array_any(
+            array_keys($plugins),
+            fn (string|int $key): bool => str_ends_with((string) $key, '@marko'),
+        );
     }
 
     /**

@@ -855,7 +855,7 @@ it(
         $traceLines = array_filter($headerLines, fn (string $line) => str_starts_with($line, 'X-Trace:'));
 
         expect(count($traceLines))->toBe(1)
-            ->and(array_values($traceLines)[0])->toBe('X-Trace: abc123');
+            ->and(array_first($traceLines))->toBe('X-Trace: abc123');
     },
 );
 
