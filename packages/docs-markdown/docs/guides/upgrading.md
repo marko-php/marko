@@ -209,6 +209,7 @@ A closure under `bindings` in an app module still works, except for the guards, 
 - The guards from `AuthManager::guard()`, the disks from `FilesystemManager::disk()`, the hashers inside `HashManager`, and the Redis connections, database connections and query builders that a factory makes.
 - The `readwrite` connection. `marko/debugbar` now records its queries.
 - Readonly classes, which threw before.
+- An object that a closure binding returns under another name. With `SomeInterface::class => fn () => new Service()`, the plugins on `Service`, or on its one interface with plugins, were skipped. `get()` now returns a wrapper, or a subclass that holds a copy of the object's state, so let the closure build the object instead of returning one that is shared elsewhere.
 
 Two kinds of plugin now run twice for one call: one on `FilesystemInterface` when you use the injected default filesystem, and one on `ConnectionInterface` with the `readwrite` driver. Make sure a plugin that rewrites a path or counts queries allows for that. Two others ran twice and now run once: a plugin on an interface that is bound to a closure, and a plugin on `ComponentCollectorInterface` in `marko/layout`.
 
@@ -216,12 +217,15 @@ Two kinds of plugin now run twice for one call: one on `FilesystemInterface` whe
 
 | Plugin | What to do |
 |---|---|
-| Plugins on two interfaces of one object, such as `ConnectionInterface` and `TransactionInterface`, also when a closure binding returns the object | Put them on one interface. If the container builds the object from a class binding, you can also put them on the class |
-| A plugin on one interface of a `final` class, when code asks for another interface that the plugin wrapper cannot implement | Remove `final` |
+| Plugins on two interfaces of one object, such as `ConnectionInterface` and `TransactionInterface`, also when a closure binding returns the object | Put them on one interface, or on the class if it is not `final` |
+| A plugin on one interface of a `final` class, when code asks for another interface that the plugin wrapper cannot implement, or when a closure binding returns the class under another name | Remove `final`, or ask for the interface that has the plugin |
+| A plugin on a class or interface with a method named like one that Marko's plugin code uses, such as `getPluginTarget()` | Rename the method |
 | A plugin whose target is replaced by a class that does not extend or implement it | Extend or implement the target, or move the plugin to the replacement |
 | A plugin on a replaced class whose replacement is `final`, or overrides the hooked method as `final` | Remove `final` |
 | A plugin on the replaced class and one on the replacement, for the same method with the same sort order | Change one sort order |
 | A hook on a method that takes a parameter by reference or returns by reference | Hook another method, or use a Preference |
+
+A `final` class whose interface has a plugin can also give a plain `TypeError`. This happens when code asks for the class by its own name, for example as a constructor parameter, because the plugin wrapper is not an instance of the class. Remove `final`, or ask for the interface. See [Constraints](/docs/concepts/plugins/#constraints).
 
 **Container changes:**
 
