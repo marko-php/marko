@@ -13,6 +13,8 @@ use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Exceptions\EntityRowMissingException;
+use Marko\Database\Exceptions\RepositoryException;
 use SensitiveParameter;
 
 readonly class AdminUserProvider implements UserProviderInterface
@@ -148,6 +150,9 @@ readonly class AdminUserProvider implements UserProviderInterface
         return $user;
     }
 
+    /**
+     * @throws EntityException|EntityRowMissingException|RepositoryException
+     */
     public function updateRememberToken(
         AuthenticatableInterface $user,
         ?string $token,
@@ -160,7 +165,14 @@ readonly class AdminUserProvider implements UserProviderInterface
         $user->setRememberToken($token);
         $user->setRememberTokenExpiresAt($expiresAt);
 
-        $this->userRepository->save($user);
+        try {
+            $this->userRepository->save($user);
+        } catch (EntityRowMissingException $exception) {
+            // A deleted admin has no token left to clear, but a new token for it could never work
+            if ($token !== null) {
+                throw $exception;
+            }
+        }
     }
 
     /**
