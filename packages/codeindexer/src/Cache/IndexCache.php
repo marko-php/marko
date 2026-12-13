@@ -23,6 +23,7 @@ use Marko\CodeIndexer\ValueObject\RouteEntry;
 use Marko\CodeIndexer\ValueObject\TemplateEntry;
 use Marko\CodeIndexer\ValueObject\TranslationEntry;
 use Marko\CodeIndexer\Views\TemplateScanner;
+use Marko\CodeIndexer\Views\ViewExtension;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Core\Support\StreamContext;
@@ -51,7 +52,7 @@ class IndexCache implements IndexCacheInterface
      * or loses data, or when a scanner records more or less than before, so an
      * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 4;
+    private const int FORMAT = 5;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
@@ -67,6 +68,7 @@ class IndexCache implements IndexCacheInterface
         private readonly TranslationScanner $translationScanner,
         private readonly ModuleOrder $moduleOrder = new ModuleOrder(),
         private readonly TranslationMerger $translationMerger = new TranslationMerger(),
+        private readonly ViewExtension $viewExtension = new ViewExtension(),
     ) {
         $this->rootPath = $paths->base;
     }
@@ -123,6 +125,13 @@ class IndexCache implements IndexCacheInterface
         array_push(
             $configFiles,
             ...$this->configScanner->scanFilesInDirectory($this->rootPath . '/config', self::ROOT_CONFIG_MODULE),
+        );
+
+        // The root config is the strongest source of view.extension, so the templates can be marked only now.
+        $viewExtension = $this->viewExtension->find($strongestFirst, $configKeys);
+        $templates = array_map(
+            fn (TemplateEntry $template): TemplateEntry => $template->markedForExtension($viewExtension),
+            $templates,
         );
 
         $trackedPaths = $this->collectTrackedPaths();

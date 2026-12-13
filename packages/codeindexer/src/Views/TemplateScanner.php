@@ -17,7 +17,7 @@ class TemplateScanner
         private readonly array $extensions = ['latte', 'twig'],
     ) {}
 
-    /** @return list<TemplateEntry> */
+    /** @return list<TemplateEntry> The templates of the module, sorted by path */
     public function scan(
         ModuleInfo $module,
     ): array {
@@ -57,6 +57,12 @@ class TemplateScanner
                 source: $module->source,
             );
         }
+
+        // The directory order depends on the file system; sort so the index does not.
+        usort(
+            $entries,
+            fn (TemplateEntry $a, TemplateEntry $b): int => strcmp($a->absolutePath, $b->absolutePath),
+        );
 
         return $entries;
     }

@@ -15,7 +15,9 @@ readonly class TemplateLookup
     ) {}
 
     /**
-     * The templates a name refers to, the one the renderer picks first.
+     * The templates a name refers to, the one the renderer picks first. A file of
+     * the engine the app renders comes before one of another engine; the other
+     * engine's file is still returned when it is the only one.
      *
      * @param list<TemplateEntry> $templates In the order of IndexCache::getTemplates(), strongest module first
      * @return list<TemplateEntry>
@@ -40,17 +42,19 @@ readonly class TemplateLookup
     }
 
     /**
-     * Higher is stronger: the module a full name (vendor/package) names exactly,
-     * then the source tier, then a match by module name before one only through
-     * templates_for.
+     * Higher is stronger: the engine of the app (the renderer fixes the extension
+     * before it looks at any module), then the module a full name (vendor/package)
+     * names exactly, then the source tier, then a match by module name before one
+     * only through templates_for.
      *
-     * @return array{bool, int, bool}
+     * @return array{bool, bool, int, bool}
      */
     private function rank(
         TemplateEntry $entry,
         string $module,
     ): array {
         return [
+            $entry->usesAppEngine,
             str_contains($module, '/')
                 && $entry->moduleName === $module,
             $this->tier($entry),

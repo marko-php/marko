@@ -18,25 +18,38 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Path\ProjectPaths;
 use Marko\View\Exceptions\TemplateNotFoundException;
+use Marko\View\Latte\LatteTemplatePrecompiler;
+use Marko\View\Latte\LatteView;
+use Marko\View\TemplatePrecompilerInterface;
 use Marko\View\TemplateResolverInterface;
+use Marko\View\ViewInterface;
 
 /**
  * Build a project whose vendor/marko/* link to this monorepo (the packages
  * needed to boot and render with Latte), plus the given modules.
  *
  * @param array<string, array{name: string, files?: list<string>, require?: list<string>, templatesFor?: string, module?: array<string, mixed>}> $modules
- *   Keyed by the module directory below the project root. `files` lists template names.
+ *   Keyed by the module directory below the project root. `files` lists template names;
+ *   `.latte` is appended unless the name already ends in `.latte` or `.twig`.
+ * @param list<string> $drivers The view driver packages to link
+ * @param ?string $viewConfig The contents of the root config/view.php, written before the boot
  */
 function tlParityProject(
     array $modules,
+    array $drivers = ['view-latte'],
+    ?string $viewConfig = null,
 ): string {
     $base = sys_get_temp_dir() . '/marko-template-parity-' . bin2hex(random_bytes(8));
 
     mkdir("$base/vendor/marko", 0755, true);
     mkdir("$base/config", 0755, true);
 
-    foreach (['clock', 'config', 'core', 'routing', 'view', 'view-latte'] as $package) {
+    foreach (['clock', 'config', 'core', 'routing', 'view', ...$drivers] as $package) {
         symlink(dirname(__DIR__) . "/packages/$package", "$base/vendor/marko/$package");
+    }
+
+    if ($viewConfig !== null) {
+        file_put_contents("$base/config/view.php", $viewConfig);
     }
 
     foreach ($modules as $directory => $module) {
@@ -63,7 +76,8 @@ function tlParityProject(
         }
 
         foreach ($module['files'] ?? [] as $template) {
-            $path = "$base/$directory/resources/views/$template.latte";
+            $file = preg_match('/\.(latte|twig)$/', $template) === 1 ? $template : "$template.latte";
+            $path = "$base/$directory/resources/views/$file";
 
             if (!is_dir(dirname($path))) {
                 mkdir(dirname($path), 0755, true);
@@ -261,3 +275,81 @@ it(
         }
     },
 )->with(tlParityCases());
+
+/**
+ * The first file the lookup finds for each name equals the file the resolver renders.
+ *
+ * @param list<string> $names
+ */
+function tlParityExpectSamePick(
+    string $base,
+    array $names,
+): void {
+    $resolver = Application::boot($base)->container->get(TemplateResolverInterface::class);
+    $templates = tlParityIndex($base)->getTemplates();
+
+    foreach ($names as $name) {
+        $found = new TemplateLookup()->find($templates, $name);
+
+        expect($found)->not->toBeEmpty()
+            ->and($found[0]->absolutePath)->toBe($resolver->resolve($name));
+    }
+}
+
+it(
+    'picks the file of the installed driver when the app has the template only for the other engine',
+    function (): void {
+        $base = $this->projects[] = tlParityProject([
+            'app/web' => ['name' => 'app/web', 'files' => ['page.twig']],
+            'vendor/acme/web' => ['name' => 'acme/web', 'files' => ['page.latte']],
+        ]);
+
+        tlParityExpectSamePick($base, ['web::page', 'page']);
+
+        $found = new TemplateLookup()->find(tlParityIndex($base)->getTemplates(), 'app/web::page');
+
+        expect($found)->toHaveCount(1)
+            ->and($found[0]->extension)->toBe('twig');
+    },
+);
+
+it('prefers the engine of the app over the module with the exact full name', function (): void {
+    $base = $this->projects[] = tlParityProject([
+        'vendor/acme/panel' => ['name' => 'acme/panel', 'files' => ['page.twig']],
+        'vendor/acme/panel-latte' => [
+            'name' => 'acme/panel-latte',
+            'templatesFor' => 'acme/panel',
+            'files' => ['page.latte'],
+        ],
+    ]);
+
+    tlParityExpectSamePick($base, ['acme/panel::page']);
+});
+
+it('picks the same file as the resolver when both drivers are installed', function (?string $extension): void {
+    $driverModule = [
+        'name' => 'app/driver',
+        'module' => [
+            'bindings' => [
+                ViewInterface::class => LatteView::class,
+                TemplatePrecompilerInterface::class => LatteTemplatePrecompiler::class,
+            ],
+        ],
+    ];
+
+    $base = $this->projects[] = tlParityProject(
+        [
+            'app/driver' => $driverModule,
+            'app/web' => ['name' => 'app/web', 'files' => ['one.twig', 'two.latte']],
+            'vendor/acme/web' => ['name' => 'acme/web', 'files' => ['one.latte', 'two.twig']],
+        ],
+        ['view-latte', 'view-twig'],
+        $extension === null ? null : "<?php return ['extension' => '$extension'];",
+    );
+
+    tlParityExpectSamePick($base, ['web::one', 'web::two']);
+})->with([
+    'no root config' => [null],
+    'root config with .latte' => ['.latte'],
+    'root config with .twig' => ['.twig'],
+]);

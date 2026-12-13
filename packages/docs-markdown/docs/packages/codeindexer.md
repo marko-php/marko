@@ -84,6 +84,8 @@ class TemplatePath
 }
 ```
 
+The files of the engine the app renders come first. The engine is the config key `view.extension`: the root `config/view.php` is read first, then the strongest enabled module that sets it (each view driver package does). With both drivers installed the same rule applies. When no value is known, no engine is preferred, and a value that is not a literal string is skipped. Within an engine, a file in `app/` comes before one in `modules/`, and that before one in `vendor/`. A template that exists only for the other engine is still found. Each `TemplateEntry` has a `usesAppEngine` property that tells whether it belongs to the app's engine.
+
 ### Rebuilding the index
 
 The running MCP/LSP server re-checks staleness on **every read** — there is no TTL window. Any addition, edit, or deletion under `app/`, `modules/`, or the project-root `config/` and `lang/`, and any `composer require`, `update`, or `remove`, is visible to tooling on the very next tool call, with no server restart or manual rebuild. You can also force a clean rebuild from the CLI:
