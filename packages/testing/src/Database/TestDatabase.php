@@ -39,7 +39,9 @@ use RuntimeException;
  * Application::boot() that TestClient::boot() uses) and runs the committed
  * migrations once with Migrator::migrate(). Later calls for the same path
  * return the same instance, so a suite pays for boot and migrations once,
- * not once per test. Pair it with RefreshDatabase (a rolled-back transaction
+ * not once per test. It applies only the schema migrations in
+ * database/migrations/, not data migrations, so a test that needs such rows
+ * inserts them itself. Pair it with RefreshDatabase (a rolled-back transaction
  * per test) or TruncateDatabase (empty the entity tables).
  *
  * It refuses to run in production (an unset APP_ENV counts as production),
@@ -73,9 +75,10 @@ class TestDatabase
     /**
      * Boot and migrate the application at $basePath, once per process.
      *
-     * With $fresh, every migration is rolled back and re-run on the first boot
-     * (db:rebuild), which deletes all data; this runs only in a testing
-     * environment (testing, test).
+     * With $fresh, every migration, data migrations included, is rolled back on
+     * the first boot and only the schema migrations run again, so unlike
+     * db:rebuild the rows of data migrations are not restored. This deletes all
+     * data and runs only in a testing environment (testing, test).
      *
      * @throws DatabaseTestException|MigrationException|ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException
      */

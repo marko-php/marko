@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteDiscovery;
 use Test\DiscoveryModule\DeleteController;
@@ -22,16 +21,8 @@ beforeEach(function () {
     $this->fixturesPath = __DIR__ . '/Fixtures/DiscoveryModule';
 });
 
-it('discovers routes in module src directories', function () {
-    $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
-        path: $this->fixturesPath,
-    );
-
-    $routes = $this->discovery->discoverInModule($manifest);
-
-    expect($routes)->toBeArray();
+it('offers no module-level discovery that would always find nothing', function () {
+    expect(method_exists(RouteDiscovery::class, 'discoverInModule'))->toBeFalse();
 });
 
 it('finds methods with Get attribute', function () {
