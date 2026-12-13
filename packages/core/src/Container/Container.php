@@ -173,12 +173,23 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         return $instance;
     }
 
+    /**
+     * Whether get() would find an entry: a registered instance, or the Preference of the id (if any)
+     * with a binding or an existing class.
+     *
+     * @throws PreferenceConflictException
+     */
     public function has(
         string $id,
     ): bool {
-        return isset($this->instances[$id])
-            || isset($this->bindings[$id])
-            || class_exists($id);
+        if (isset($this->instances[$id])) {
+            return true;
+        }
+
+        $target = $this->preferenceRegistry?->getPreference($id) ?? $id;
+
+        return isset($this->bindings[$target])
+            || class_exists($target);
     }
 
     public function singleton(

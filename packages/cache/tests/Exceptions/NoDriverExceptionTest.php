@@ -45,6 +45,13 @@ describe('NoDriverException', function (): void {
             ->and($exception->getSuggestion())->toContain('Only marko/cache-redis excludes across hosts');
     });
 
+    it('suggests a binding in module.php for an own lock store', function (): void {
+        $suggestion = NoDriverException::noDriverInstalled(LockStoreInterface::class)->getSuggestion();
+
+        expect($suggestion)->toContain("'bindings' in your module.php")
+            ->and($suggestion)->not->toContain('Preference');
+    });
+
     it('keeps the cache driver message for any other cache interface', function (): void {
         expect(NoDriverException::noDriverInstalled(CacheInterface::class)->getMessage())
             ->toBe('No cache driver installed.');

@@ -346,6 +346,33 @@ describe('Preference through a binding', function (): void {
         expect($app->container->get($project['ns'] . '\\I')::class)->toBe($project['ns'] . '\\P');
     });
 
+    it(
+        'reports an interface that only a Preference provides from has()',
+        function (bool $fromCache): void {
+            $project = preferenceThroughBindingProject(
+                '[]',
+                ['I', 'P'],
+                [
+                    'P' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: I::class)]\nclass P implements I {}",
+                ],
+            );
+            $this->base = $project['base'];
+
+            if ($fromCache) {
+                preferenceThroughBindingCompile($project['base']);
+            }
+
+            $app = Application::boot($project['base']);
+
+            expect($app->container->get(CachedDiscovery::class)->isCached())->toBe($fromCache)
+                ->and($app->container->has($project['ns'] . '\\I'))->toBeTrue()
+                ->and($app->container->get($project['ns'] . '\\I')::class)->toBe($project['ns'] . '\\P');
+        },
+    )->with([
+        'live discovery' => [false],
+        'discovery cache' => [true],
+    ]);
+
     it('ignores a closure binding on the bound class when that class has no Preference', function (): void {
         $project = preferenceThroughBindingProject(
             "[
