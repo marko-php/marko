@@ -9,7 +9,6 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\MarkoException;
-use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\DisableRoute;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Route;
@@ -29,17 +28,6 @@ class RouteDiscovery
         private readonly ?ContainerInterface $container = null,
         private readonly RouteAttributeReader $attributeReader = new RouteAttributeReader(),
     ) {}
-
-    /**
-     * Discover routes in a module's src directory.
-     *
-     * @return array<RouteDefinition>
-     */
-    public function discoverInModule(
-        ModuleManifest $manifest,
-    ): array {
-        return [];
-    }
 
     /**
      * Discover routes from a specific class.

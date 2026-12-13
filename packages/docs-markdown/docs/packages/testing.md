@@ -811,7 +811,7 @@ Database tests need `marko/database` and a driver. `marko/testing` only suggests
 composer require --dev marko/database-pgsql   # or marko/database-mysql
 ```
 
-`TestDatabase::boot($basePath)` boots your application once per process (the same `Application::boot()` that `TestClient::boot()` uses) and applies the committed migrations once with `Migrator::migrate()`. Every later call for the same base path returns the same instance, so a suite pays for boot and migrations once, not once per test. The application is [shut down](#shutdown-after-each-test) after the test that first booted it, which removes its global error handlers; it stays usable, so later tests keep sharing it. Pair it with one of two isolation strategies:
+`TestDatabase::boot($basePath)` boots your application once per process (the same `Application::boot()` that `TestClient::boot()` uses) and applies the committed migrations once with `Migrator::migrate()`. That runs only the schema migrations in `database/migrations/`. Unlike `db:migrate`, it does not run [data migrations](/docs/packages/database/#data-migration-location), so a test that needs such rows inserts them itself. Every later call for the same base path returns the same instance, so a suite pays for boot and migrations once, not once per test. The application is [shut down](#shutdown-after-each-test) after the test that first booted it, which removes its global error handlers; it stays usable, so later tests keep sharing it. Pair it with one of two isolation strategies:
 
 | Strategy | Per test | Use it for |
 |----------|----------|------------|
