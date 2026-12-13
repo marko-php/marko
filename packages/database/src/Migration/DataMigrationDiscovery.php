@@ -52,16 +52,47 @@ readonly class DataMigrationDiscovery
      */
     public function discover(): array
     {
-        $migrations = [
-            ...$this->discoverFromPackages($this->vendorPath . '/*/*', 'vendor'),
-            ...$this->discoverFromPackages($this->modulesPath . '/*/*', 'modules'),
-            ...$this->discoverFromPackages($this->appPath . '/*', 'app'),
-        ];
+        $migrations = [];
+
+        foreach ($this->packagePatterns() as $source => $pattern) {
+            $migrations = [...$migrations, ...$this->discoverFromPackages($pattern, $source)];
+        }
 
         // Sort by filename to ensure consistent order
         usort($migrations, fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
         return $migrations;
+    }
+
+    /**
+     * The places discover() scans, for messages that tell where a data migration was looked for.
+     *
+     * @return array<string>
+     */
+    public function searchedLocations(): array
+    {
+        $locations = [];
+
+        foreach ($this->packagePatterns() as $pattern) {
+            $locations[] = "$pattern/Data";
+            $locations[] = "$pattern/src/Data (Marko modules only)";
+        }
+
+        return $locations;
+    }
+
+    /**
+     * The glob pattern of the package folders in each source.
+     *
+     * @return array<string, string>
+     */
+    private function packagePatterns(): array
+    {
+        return [
+            'vendor' => $this->vendorPath . '/*/*',
+            'modules' => $this->modulesPath . '/*/*',
+            'app' => $this->appPath . '/*',
+        ];
     }
 
     /**

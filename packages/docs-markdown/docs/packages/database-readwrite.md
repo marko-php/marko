@@ -75,7 +75,7 @@ Each connection config inside `write` and `read[]` follows the same structure as
 
 The `db:migrate`, `db:diff`, `db:status`, `db:rollback`, `db:reset` and `db:rebuild` commands work with this configuration. They take the driver and connection settings from `connections.write`, and schema changes run on the write connection. A missing or invalid `connections.write` throws a `ConfigurationException` that names `connections.write`.
 
-A command starts with a fresh connection, so reads go to a replica until the command writes. `db:diff` writes nothing, so it reads the current schema from a replica. `db:status` reads the applied migrations from a replica first, then creates the migrations table if needed, and every read after that goes to the primary. Right after a migration, a lagging replica can still show the old schema, so `db:diff` or the first read of `db:status` may be briefly out of date. Run them again once the replicas have caught up.
+A command starts with a fresh connection, so reads go to a replica until the command writes. `db:diff` writes nothing, so it reads the current schema from a replica. `db:status` writes nothing and reads the applied migrations from the primary, so a lagging replica never makes it out of date. Right after a migration, a lagging replica can still show the old schema, so `db:diff` may be briefly out of date. Run it again once the replicas have caught up.
 
 ## Replica Strategies
 

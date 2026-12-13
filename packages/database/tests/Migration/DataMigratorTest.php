@@ -104,4 +104,22 @@ describe('DataMigrator', function (): void {
                 );
         });
     });
+
+    it('lists the data migration names without creating the migrations table', function (): void {
+        file_put_contents(
+            $this->dataPath . '/002_second.php',
+            Helpers::getStatementMigrationContent('INSERT INTO a', dataMigration: true),
+        );
+        file_put_contents(
+            $this->dataPath . '/001_first.php',
+            Helpers::getStatementMigrationContent('INSERT INTO a', dataMigration: true),
+        );
+        $connection = new TransactionalConnectionFake();
+
+        $names = ($this->dataMigrator)($connection)->getMigrationNames();
+
+        expect($names)->toBe(['001_first', '002_second'])
+            ->and($connection->committed)->toBeEmpty()
+            ->and($connection->transactions)->toBeEmpty();
+    });
 });

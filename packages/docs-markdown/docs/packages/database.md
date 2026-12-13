@@ -1907,7 +1907,15 @@ For isolating database tests (`RefreshDatabase`, `TruncateDatabase`), see [Datab
 | `marko db:rebuild` | Reset + re-run all migrations; see [Environment Behaviour](#environment-behaviour) |
 | `marko db:seed` | Run seeders (`--class=name` for one); see [Environment Behaviour](#environment-behaviour) |
 
-`db:rollback` and `db:reset` read migration names from the `migrations` table, but only run files that a scan of `database/migrations/` finds. Before any migration is reverted, each name is checked: one containing `/`, `\`, `..` or a NUL byte throws `MigrationException::invalidMigrationName()`, and one with no matching file throws `MigrationException::migrationNotFound()`. Either error stops the command before anything is rolled back.
+`db:status` lists each recorded migration once, as a schema migration or a data migration. A recorded migration whose file no longer exists is listed under "Applied Migrations Without a File". Before the first migration, everything is pending. The command never creates the `migrations` table and writes nothing; on a read/write connection it reads the applied migrations from the primary.
+
+`db:rollback` and `db:reset` read migration names from the `migrations` table. They only run files that a scan finds: `database/migrations/` first, then the places described under [Data Migration Location](#data-migration-location). Before any migration is reverted, each name is checked:
+
+- A name containing `/`, `\`, `..` or a NUL byte throws `MigrationException::invalidMigrationName()`.
+- A name found nowhere throws `MigrationException::migrationNotFound()`. The message lists every place that was searched.
+- A data migration name found in two modules throws a `MigrationException` that names both files.
+
+`db:reset` checks every name before it reverts anything. `db:rollback` checks a whole batch before it reverts that batch, so with `--step=2` an error in the second batch leaves the first one reverted.
 
 ### Data Migration Location
 
@@ -1950,6 +1958,8 @@ return new class () extends DataMigration
 ```
 
 `marko db:migrate` runs it once and records it in the `migrations` table. Pending files in `database/migrations/` run first, then the data migrations of all modules in order of file name. In development, migrations for entity changes are generated after that, so create the table with `db:migrate` before you add the data migration that fills it.
+
+The data migrations of one `db:migrate` get their own batch, after the schema batch. So `db:rollback` reverts only the data migrations. Undoing a whole `db:migrate` that ran both kinds takes `db:rollback --step=2`, and one more step when it also generated a migration for entity changes, which is a batch of its own. `db:reset` reverts the newest batch first, and within a batch by name, newest first. `db:rebuild` runs the schema migrations and then the data migrations again, so their rows come back.
 
 ### Migration Transactions
 

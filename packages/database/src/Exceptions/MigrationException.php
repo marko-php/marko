@@ -244,13 +244,25 @@ class MigrationException extends MarkoException
         );
     }
 
+    /**
+     * @param array<string> $searchedLocations Every place the file was looked for; empty when only database/migrations/ was
+     */
     public static function migrationNotFound(
         string $migrationName,
+        array $searchedLocations = [],
     ): self {
+        if ($searchedLocations === []) {
+            return new self(
+                message: "Migration file for '$migrationName' not found",
+                context: "While looking for migration '$migrationName'",
+                suggestion: 'Ensure the migration file exists in the database/migrations/ directory.',
+            );
+        }
+
         return new self(
-            message: "Migration file for '$migrationName' not found",
+            message: "Migration file for '$migrationName' not found. Searched: " . implode(', ', $searchedLocations),
             context: "While looking for migration '$migrationName'",
-            suggestion: 'Ensure the migration file exists in the database/migrations/ directory.',
+            suggestion: 'Restore the migration file, or reinstall the module that shipped it.',
         );
     }
 
@@ -285,6 +297,38 @@ class MigrationException extends MarkoException
             context: 'While discovering data migrations in the Data and src/Data folders of one module',
             suggestion: 'Only one of them could be recorded under this name. Rename or remove one of the files, and '
                 . 'keep the one that is already recorded under its name.',
+        );
+    }
+
+    /**
+     * @param array<string> $paths Every file that holds a data migration with this name
+     */
+    public static function ambiguousDataMigration(
+        string $migrationName,
+        array $paths,
+    ): self {
+        return new self(
+            message: "Data migration '$migrationName' exists in more than one module: " . implode(', ', $paths),
+            context: "While resolving the recorded data migration '$migrationName'",
+            suggestion: 'It is unknown which of them ran, so none is rolled back. Rename or remove the files you '
+                . 'did not run, and keep the one that is recorded under this name.',
+        );
+    }
+
+    /**
+     * @param array<string> $names The recorded data migrations
+     */
+    public static function dataMigrationsWithoutDataMigrator(
+        array $names,
+    ): self {
+        $list = implode(', ', $names);
+
+        return new self(
+            message: "Cannot rebuild: the data migrations $list are recorded, but the command was built without a "
+                . 'DataMigrator, so it could not run them again after the reset',
+            context: 'While preparing db:rebuild',
+            suggestion: 'Let the container build the command so it receives a DataMigrator, or pass one as the '
+                . 'third constructor argument',
         );
     }
 

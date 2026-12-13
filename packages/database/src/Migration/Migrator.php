@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Migration;
 
 use Closure;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\MigrationException;
@@ -19,13 +20,17 @@ class Migrator
 
     private readonly string $migrationsPath;
 
+    private readonly DataMigrationDiscovery $dataMigrationDiscovery;
+
     public function __construct(
         private readonly ConnectionInterface $connection,
         private readonly MigrationRepository $repository,
         ProjectPaths $paths,
         private readonly MigrationTransaction $migrationTransaction = new MigrationTransaction(),
+        ?DataMigrationDiscovery $dataMigrationDiscovery = null,
     ) {
         $this->migrationsPath = $paths->database . '/migrations';
+        $this->dataMigrationDiscovery = $dataMigrationDiscovery ?? new DataMigrationDiscovery($paths);
     }
 
     /**
@@ -49,7 +54,7 @@ class Migrator
 
         foreach ($pending as $name) {
             $this->runMigration(
-                $name,
+                ['name' => $name, 'path' => $this->migrationsPath . '/' . $name . '.php', 'data' => false],
                 'up',
                 fn () => $this->repository->record($this->connection, $name, $batch),
             );
@@ -63,23 +68,23 @@ class Migrator
      * Rollback the last batch of migrations.
      *
      * @return array<string> List of rolled back migration names
-     * @throws MigrationException If a rollback fails
+     * @throws MigrationException|ModuleException If a rollback fails
      */
     public function rollback(): array
     {
         $this->ensureTable();
 
         $migrations = $this->repository->getLastBatchMigrations($this->connection);
-        $this->assertKnownMigrations($migrations);
+        $resolved = $this->resolveMigrations($migrations);
         $rolledBack = [];
 
-        foreach ($migrations as $name) {
+        foreach ($resolved as $migration) {
             $this->runMigration(
-                $name,
+                $migration,
                 'down',
-                fn () => $this->repository->delete($this->connection, $name),
+                fn () => $this->repository->delete($this->connection, $migration['name']),
             );
-            $rolledBack[] = $name;
+            $rolledBack[] = $migration['name'];
         }
 
         return $rolledBack;
@@ -89,26 +94,28 @@ class Migrator
      * Reset the database by rolling back all migrations.
      *
      * @return array<string> List of rolled back migration names
-     * @throws MigrationException If a rollback fails
+     * @throws MigrationException|ModuleException If a rollback fails
      */
     public function reset(): array
     {
         $this->ensureTable();
 
-        $applied = $this->repository->getApplied($this->connection);
+        $applied = array_reverse($this->repository->getAppliedWithBatch($this->connection));
         $rolledBack = [];
 
-        // Roll back in reverse order
-        $migrations = array_reverse($applied);
-        $this->assertKnownMigrations($migrations);
+        // Newest batch first; usort is stable, so names stay descending within a batch
+        usort($applied, fn (array $a, array $b): int => (int) $b['batch'] <=> (int) $a['batch']);
 
-        foreach ($migrations as $name) {
+        $migrations = array_column($applied, 'name');
+        $resolved = $this->resolveMigrations($migrations);
+
+        foreach ($resolved as $migration) {
             $this->runMigration(
-                $name,
+                $migration,
                 'down',
-                fn () => $this->repository->delete($this->connection, $name),
+                fn () => $this->repository->delete($this->connection, $migration['name']),
             );
-            $rolledBack[] = $name;
+            $rolledBack[] = $migration['name'];
         }
 
         return $rolledBack;
@@ -139,42 +146,11 @@ class Migrator
     }
 
     /**
-     * Ensure the migrations table exists.
-     */
-    private function ensureTable(): void
-    {
-        if ($this->tableCreated) {
-            return;
-        }
-
-        $this->repository->createTable($this->connection);
-        $this->tableCreated = true;
-    }
-
-    /**
-     * Internal method to get pending migrations (assumes table exists).
-     *
-     * @return array<string>
-     */
-    private function getPendingInternal(): array
-    {
-        $applied = $this->repository->getApplied($this->connection);
-        $all = $this->getMigrationFiles();
-
-        $pending = array_diff($all, $applied);
-
-        // Sort to ensure order
-        sort($pending);
-
-        return array_values($pending);
-    }
-
-    /**
      * Get all migration file names from the migrations directory.
      *
      * @return array<string>
      */
-    private function getMigrationFiles(): array
+    public function getMigrationNames(): array
     {
         if (!is_dir($this->migrationsPath)) {
             return [];
@@ -197,19 +173,53 @@ class Migrator
     }
 
     /**
-     * Ensure every name read from the migrations table is a migration file in the migrations directory.
+     * Ensure the migrations table exists.
+     */
+    private function ensureTable(): void
+    {
+        if ($this->tableCreated) {
+            return;
+        }
+
+        $this->repository->createTable($this->connection);
+        $this->tableCreated = true;
+    }
+
+    /**
+     * Internal method to get pending migrations (assumes table exists).
      *
-     * Names come from the database, so they are never trusted to build a path: each must be a plain file name
-     * that the directory scan found. All names are checked before any migration runs, so a bad row aborts the
-     * whole rollback instead of leaving it half done.
+     * @return array<string>
+     */
+    private function getPendingInternal(): array
+    {
+        $applied = $this->repository->getApplied($this->connection);
+        $all = $this->getMigrationNames();
+
+        $pending = array_diff($all, $applied);
+
+        // Sort to ensure order
+        sort($pending);
+
+        return array_values($pending);
+    }
+
+    /**
+     * Resolve every name read from the migrations table to a migration file.
+     *
+     * Names come from the database, so they are never trusted to build a path: each path comes from a directory
+     * scan, of the migrations directory or of the data migrations. All names are resolved before any migration
+     * runs, so a bad row aborts the whole rollback instead of leaving it half done.
      *
      * @param array<string> $names
-     * @throws MigrationException If a name is not a plain file name, or no such migration file exists
+     * @return list<array{name: string, path: string, data: bool}>
+     * @throws MigrationException|ModuleException If a name is not a plain file name, or no such migration file exists
      */
-    private function assertKnownMigrations(
+    private function resolveMigrations(
         array $names,
-    ): void {
-        $known = $this->getMigrationFiles();
+    ): array {
+        $known = $this->getMigrationNames();
+        $resolved = [];
+        $discovered = null;
 
         foreach ($names as $name) {
             if (
@@ -221,27 +231,51 @@ class Migrator
                 throw MigrationException::invalidMigrationName($name);
             }
 
-            if (!in_array($name, $known, true)) {
-                throw MigrationException::migrationNotFound($name);
+            if (in_array($name, $known, true)) {
+                $resolved[] = ['name' => $name, 'path' => $this->migrationsPath . '/' . $name . '.php', 'data' => false];
+
+                continue;
             }
+
+            $discovered ??= $this->dataMigrationDiscovery->discover();
+            $matches = array_values(array_filter(
+                $discovered,
+                fn (array $data): bool => $data['name'] === $name,
+            ));
+
+            if ($matches === []) {
+                throw MigrationException::migrationNotFound($name, [
+                    $this->migrationsPath,
+                    ...$this->dataMigrationDiscovery->searchedLocations(),
+                ]);
+            }
+
+            if (count($matches) > 1) {
+                throw MigrationException::ambiguousDataMigration($name, array_column($matches, 'path'));
+            }
+
+            $resolved[] = ['name' => $name, 'path' => $matches[0]['path'], 'data' => true];
         }
+
+        return $resolved;
     }
 
     /**
      * Run a single migration.
      *
+     * @param array{name: string, path: string, data: bool} $migrationFile
      * @param Closure(): void $bookkeeping Runs after the migration, in the same transaction when there is one
      * @throws MigrationException If migration fails
      */
     private function runMigration(
-        string $name,
+        array $migrationFile,
         string $direction,
         Closure $bookkeeping,
     ): void {
-        $migration = $this->loadMigration($name);
+        $migration = $this->loadMigration($migrationFile);
 
         $this->migrationTransaction->run(
-            $name,
+            $migrationFile['name'],
             $migration,
             $this->connection,
             function () use ($migration, $direction, $bookkeeping): void {
@@ -259,12 +293,13 @@ class Migrator
     /**
      * Require the migration file and check it returns a migration.
      *
+     * @param array{name: string, path: string, data: bool} $migrationFile
      * @throws MigrationException If the file is missing, fails to load or returns something else
      */
     private function loadMigration(
-        string $name,
+        array $migrationFile,
     ): Migration {
-        $path = $this->migrationsPath . '/' . $name . '.php';
+        ['name' => $name, 'path' => $path] = $migrationFile;
 
         if (!file_exists($path)) {
             throw MigrationException::migrationNotFound($name);
@@ -276,7 +311,9 @@ class Migrator
             throw MigrationException::migrationFailed($name, $e->getMessage(), $e);
         }
 
-        if (!$migration instanceof Migration) {
+        $expected = $migrationFile['data'] ? DataMigration::class : Migration::class;
+
+        if (!$migration instanceof $expected) {
             throw MigrationException::invalidMigration($name);
         }
 
