@@ -35,6 +35,8 @@ readonly class PluginInterceptor
         string $resolvedId,
         object $target,
     ): object {
+        $this->assertNoAmbiguousObject($originalId, $resolvedId, $target);
+
         // --- 1. Determine whether any plugins apply --------------------------
 
         $originalSameAsResolved = $originalId === $resolvedId;
@@ -109,9 +111,19 @@ readonly class PluginInterceptor
             if (
                 !is_a($className, $originalId, true)
                 && $target instanceof $originalId
-                && $this->generator->canExtend($target::class, $effectiveTarget, $this->registry)
             ) {
-                return $this->createSubclass($target::class, $effectiveTarget, $target);
+                if ($this->generator->canExtend($target::class, $effectiveTarget, $this->registry)) {
+                    return $this->createSubclass($target::class, $effectiveTarget, $target);
+                }
+
+                // An interface that the wrapper cannot implement, on a class that cannot be extended
+                // instead: the wrapper would be handed to code that asks for it and fail there.
+                if (
+                    interface_exists($originalId)
+                    && new ReflectionClass($target)->isFinal()
+                ) {
+                    throw PluginException::finalClassLosesInterface($target::class, $originalId, $effectiveTarget);
+                }
             }
 
             /** @var PluginInterceptedInterface&object $instance */
@@ -123,6 +135,46 @@ readonly class PluginInterceptor
 
         // Concrete subclass strategy.
         return $this->createSubclass($resolvedId, $resolvedId, $target);
+    }
+
+    /**
+     * Refuse an object that a closure binding returns under a name that is not its class, when
+     * its class implements two interfaces with plugins: no plugins would run, or only some. The
+     * result of the registry is not used, so no plugins start to apply to objects that get none
+     * today.
+     *
+     * The object is the real one: an interceptor is followed to its target. An interceptor that
+     * has its plugins on a class already runs the plugins of that class, so the object behind it
+     * is not ambiguous.
+     *
+     * @throws PluginException
+     */
+    private function assertNoAmbiguousObject(
+        string $originalId,
+        string $resolvedId,
+        object $target,
+    ): void {
+        if (
+            (
+                interface_exists($originalId)
+                && $this->registry->hasPluginsFor($originalId)
+            )
+            || $this->registry->hasPluginsFor($resolvedId)
+        ) {
+            return;
+        }
+
+        while ($target instanceof PluginInterceptedInterface) {
+            if (class_exists($target->getPluginTargetClass())) {
+                return;
+            }
+
+            $target = $target->getPluginTarget();
+        }
+
+        if ($target::class !== $resolvedId) {
+            $this->registry->getEffectiveTargetClass($target::class);
+        }
     }
 
     /**
