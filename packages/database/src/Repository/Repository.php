@@ -9,6 +9,7 @@ use DateTimeZone;
 use Marko\Clock\SystemClock;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
@@ -26,6 +27,7 @@ use Marko\Database\Events\EntityUpdating;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
+use Marko\Database\Exceptions\EntityRowMissingException;
 use Marko\Database\Exceptions\MissingPrimaryKeyException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
@@ -291,13 +293,18 @@ abstract class Repository implements RepositoryInterface
     /**
      * Save an entity (insert or update).
      *
-     * @throws EntityException|RepositoryException
+     * An update throws when the entity's primary key differs from the one it was loaded or saved
+     * with, before any event and any statement, and when the row it updates does not exist. Saving
+     * a loaded entity without changes runs no query and never throws.
+     *
+     * @throws EntityException|EntityRowMissingException|RepositoryException
      */
     public function save(
         Entity $entity,
     ): void {
         $this->validateEntityType($entity);
         $this->assertPersistedEntityHasPrimaryKey($entity);
+        $this->assertPrimaryKeyUnchanged($entity);
 
         if ($this->hydrator->isNew($entity, $this->metadata)) {
             $this->eventDispatcher?->dispatch(new EntityCreating($entity, static::ENTITY_CLASS));
@@ -333,6 +340,22 @@ abstract class Repository implements RepositoryInterface
         }
 
         throw RepositoryException::persistedWithoutPrimaryKey(static::ENTITY_CLASS, $this->metadata->primaryKey);
+    }
+
+    /**
+     * The UPDATE binds the entity's current key in its WHERE: a changed key would write to another
+     * entity's row.
+     *
+     * @throws EntityException|RepositoryException
+     */
+    private function assertPrimaryKeyUnchanged(
+        Entity $entity,
+    ): void {
+        if (!$this->hydrator->isPropertyDirty($entity, $this->metadata, $this->metadata->primaryKey)) {
+            return;
+        }
+
+        throw RepositoryException::primaryKeyChanged(static::ENTITY_CLASS, $this->metadata->primaryKey);
     }
 
     /**
@@ -1159,7 +1182,11 @@ abstract class Repository implements RepositoryInterface
      * Dirty fields from attached companions are merged into the same UPDATE statement.
      * A companion attached after loading has no snapshot: all its initialised properties are written.
      *
-     * @throws EntityException
+     * Throws when an EntityUpdating observer changed the primary key, and when no row has the key:
+     * an UPDATE that reports no affected row is followed by a lookup on the primary. An entity
+     * without a snapshot and nothing to write gets the same lookup.
+     *
+     * @throws EntityException|EntityRowMissingException|RepositoryException
      */
     protected function update(
         Entity $entity,
@@ -1169,6 +1196,11 @@ abstract class Repository implements RepositoryInterface
 
         // Get the dirty properties for the parent
         $dirtyProperties = $this->hydrator->getDirtyProperties($entity, $this->metadata);
+
+        // An EntityUpdating observer may have changed the key after save() checked it.
+        if (in_array($this->metadata->primaryKey, $dirtyProperties, true)) {
+            throw RepositoryException::primaryKeyChanged(static::ENTITY_CLASS, $this->metadata->primaryKey);
+        }
 
         // Extract only the dirty field values for the parent
         $reflection = new ReflectionClass($entity);
@@ -1215,8 +1247,16 @@ abstract class Repository implements RepositoryInterface
             $participatingCompanions[] = [$companion, $companionMetadata];
         }
 
-        // If no fields are dirty (parent + companions), skip the update
+        // Get the primary key value for the WHERE clause
+        $id = $reflection->getProperty($this->metadata->primaryKey)->getValue($entity);
+
+        // If no fields are dirty (parent + companions), skip the update. An entity without a
+        // snapshot was never loaded or saved: its key was set by hand, so the row may not exist.
         if ($data === []) {
+            if (!$this->hydrator->hasOriginalValues($entity)) {
+                $this->assertRowExists($id);
+            }
+
             return;
         }
 
@@ -1231,11 +1271,6 @@ abstract class Repository implements RepositoryInterface
             $updatedAtMetadata = $this->metadata->properties[$updatedAt];
             $data[$updatedAtMetadata->columnName] = $this->hydrator->toDatabaseValue($now, $updatedAtMetadata);
         }
-
-        // Get the primary key value for the WHERE clause
-        $pkPropertyName = $this->metadata->primaryKey;
-        $pkProperty = $reflection->getProperty($pkPropertyName);
-        $id = $pkProperty->getValue($entity);
 
         $setClauses = array_map(
             fn (string $column): string => $this->quote($column) . ' = ?',
@@ -1252,7 +1287,9 @@ abstract class Repository implements RepositoryInterface
         $bindings = array_values($data);
         $bindings[] = $id;
 
-        $this->connection->execute($sql, $bindings);
+        if ($this->connection->execute($sql, $bindings) === 0) {
+            $this->assertRowExists($id);
+        }
 
         $this->hydrator->registerOriginalValues($entity, $this->metadata);
 
@@ -1260,6 +1297,60 @@ abstract class Repository implements RepositoryInterface
         foreach ($participatingCompanions as [$companion, $companionMetadata]) {
             $this->hydrator->registerOriginalValues($companion, $companionMetadata);
         }
+    }
+
+    /**
+     * An UPDATE that changes no row also reports 0 when the values were already stored (MySQL), so the
+     * row is looked up. It is read from the primary: a replica may not have the row yet.
+     *
+     * @throws EntityException|EntityRowMissingException
+     */
+    private function assertRowExists(
+        mixed $id,
+    ): void {
+        $sql = sprintf(
+            'SELECT 1 FROM %s WHERE %s = ?',
+            $this->quote($this->metadata->tableName),
+            $this->quote($this->metadata->getPrimaryKeyProperty()->columnName),
+        );
+
+        // On MySQL and MariaDB a plain SELECT reads the transaction's REPEATABLE READ snapshot, while the
+        // UPDATE read current data: a row deleted since would still be found. A locking read sees current data.
+        if ($this->connection->driverName() === 'mysql') {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $rows = $this->connection instanceof PrimaryReadInterface
+            ? $this->connection->onPrimary(fn (): array => $this->connection->query($sql, [$id]))
+            : $this->connection->query($sql, [$id]);
+
+        if ($rows !== []) {
+            return;
+        }
+
+        throw RepositoryException::rowMissing(static::ENTITY_CLASS, $this->describeKey($id));
+    }
+
+    /**
+     * A key with a cast is reported by its database value, or by its type when that is no int or string.
+     *
+     * @throws EntityException
+     */
+    private function describeKey(
+        mixed $id,
+    ): int|string {
+        if (
+            is_int($id)
+            || is_string($id)
+        ) {
+            return $id;
+        }
+
+        $databaseValue = $this->hydrator->toDatabaseValue($id, $this->metadata->getPrimaryKeyProperty());
+
+        return (is_int($databaseValue) || is_string($databaseValue))
+            ? $databaseValue
+            : get_debug_type($id);
     }
 
     /**

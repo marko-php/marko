@@ -20,13 +20,16 @@ use Marko\Core\Application;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Exceptions\EntityRowMissingException;
 use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Testing\Fake\FakeEncryptor;
+use RuntimeException;
 
 /**
  * Build a project whose vendor/marko/* link to this monorepo and whose app/ links to the
@@ -473,5 +476,177 @@ describe('Repository save safety', function (): void {
         expect($exception)->toBeInstanceOf(EntityException::class)
             ->and($exception->getMessage())->toContain(Secret::class)->toContain('value')
             ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_secrets'))->toBe([['n' => 0]]);
+    });
+
+    it('throws when the primary key of a loaded entity was changed', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $connection->execute('INSERT INTO save_safety_posts (title, status) VALUES (\'Second\', \'draft\')');
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->find(1);
+        $post->id = 2;
+        $post->title = 'Changed';
+
+        $exception = null;
+
+        try {
+            $repository->save($post);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(RepositoryException::class)
+            ->and($exception->getMessage())->toContain(Post::class)->toContain('id')
+            ->and($connection->query('SELECT id, title FROM save_safety_posts ORDER BY id'))->toBe(
+                [['id' => 1, 'title' => 'Original'], ['id' => 2, 'title' => 'Second']],
+            );
+    });
+
+    it('throws when the row of a loaded entity was deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->find(1);
+        $connection->execute('DELETE FROM save_safety_posts WHERE id = 1');
+        $post->title = 'Changed';
+
+        $exception = null;
+
+        try {
+            $repository->save($post);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(EntityRowMissingException::class)
+            ->and($exception->entityClass)->toBe(Post::class)
+            ->and($exception->id)->toBe(1)
+            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 0]]);
+    });
+
+    it('throws when an entity with a made-up key is saved', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $posts = $this->app->container->get(PostRepository::class);
+        $users = $this->app->container->get(UserRepository::class);
+
+        $post = new Post();
+        $post->id = 999;
+        $post->title = 'Made up';
+
+        $postException = null;
+
+        try {
+            $posts->save($post);
+        } catch (RepositoryException $caught) {
+            $postException = $caught;
+        }
+
+        $user = new User();
+        $user->id = 999;
+
+        $userException = null;
+
+        try {
+            $users->save($user);
+        } catch (RepositoryException $caught) {
+            $userException = $caught;
+        }
+
+        expect($postException)->toBeInstanceOf(EntityRowMissingException::class)
+            ->and($postException->id)->toBe(999)
+            ->and($userException)->toBeInstanceOf(EntityRowMissingException::class)
+            ->and($userException->entityClass)->toBe(User::class)
+            ->and($userException->id)->toBe(999)
+            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 1]])
+            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_users'))->toBe([['n' => 1]]);
+    });
+
+    it('updates an existing row through an entity built by hand with its key', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        $post = new Post();
+        $post->id = 1;
+        $post->title = 'Built by hand';
+        $repository->save($post);
+
+        expect($connection->query('SELECT id, title FROM save_safety_posts'))->toBe(
+            [['id' => 1, 'title' => 'Built by hand']],
+        );
+    });
+
+    it('throws when only a companion changed and the row was deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(UserRepository::class);
+
+        /** @var User $user */
+        $user = $repository->find(1);
+
+        /** @var UserSettings $settings */
+        $settings = $user->companion(UserSettings::class);
+        $settings->theme = 'dark';
+        $connection->execute('DELETE FROM save_safety_users WHERE id = 1');
+
+        $exception = null;
+
+        try {
+            $repository->save($user);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(EntityRowMissingException::class)
+            ->and($exception->entityClass)->toBe(User::class)
+            ->and($exception->id)->toBe(1);
+    });
+
+    it('throws when an entity whose insert was rolled back is changed and saved again', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+        $transaction = $this->app->container->get(TransactionInterface::class);
+
+        $post = new Post();
+        $post->title = 'Rolled back';
+
+        try {
+            $transaction->transaction(function () use ($repository, $post): void {
+                $repository->save($post);
+
+                throw new RuntimeException('roll back');
+            });
+        } catch (RuntimeException) {
+        }
+
+        // The insert took the snapshot, so saving it unchanged runs no statement.
+        $repository->save($post);
+        $post->title = 'Changed after rollback';
+
+        $exception = null;
+
+        try {
+            $repository->save($post);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(EntityRowMissingException::class)
+            ->and($exception->entityClass)->toBe(Post::class)
+            ->and($exception->id)->toBe($post->id)
+            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 1]]);
+    });
+
+    it('does not throw when a loaded entity without changes is saved after its row was deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->find(1);
+        $connection->execute('DELETE FROM save_safety_posts WHERE id = 1');
+
+        $repository->save($post);
+
+        expect($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 0]]);
     });
 });

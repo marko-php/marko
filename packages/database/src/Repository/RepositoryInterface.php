@@ -9,6 +9,7 @@ use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
+use Marko\Database\Exceptions\EntityRowMissingException;
 use Marko\Database\Exceptions\RepositoryException;
 
 /**
@@ -81,8 +82,13 @@ interface RepositoryInterface
     /**
      * Save an entity (insert or update).
      *
+     * An update throws when the entity's primary key differs from the one it was loaded or saved
+     * with (RepositoryException), and when the row it updates does not exist
+     * (EntityRowMissingException). The row check also covers an entity with a key set by hand and
+     * nothing else changed. Saving a loaded entity without changes runs no query and never throws.
+     *
      * @param Entity $entity The entity to save
-     * @throws EntityException|RepositoryException
+     * @throws EntityException|EntityRowMissingException|RepositoryException
      */
     public function save(Entity $entity): void;
 
