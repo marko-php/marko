@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
@@ -89,6 +90,19 @@ describe('NoDriverException', function (): void {
         'reset link notifier' => [ResetLinkNotifierInterface::class],
         'verification notifier' => [VerificationNotifierInterface::class],
     ]);
+
+    it('suggests marko/authentication-database when no remember token storage is bound', function (): void {
+        $exception = NoDriverException::noDriverInstalled(RememberTokenStorageInterface::class);
+
+        expect($exception->getMessage())
+            ->toContain(RememberTokenStorageInterface::class)
+            ->toContain('no binding')
+            ->and($exception->getSuggestion())
+            ->toContain('composer require marko/authentication-database')
+            ->toContain('marko db:migrate')
+            ->toContain('module.php')
+            ->toContain('bind your own implementation of RememberTokenStorageInterface');
+    });
 
     it('names any other interface and says it has no binding', function (): void {
         $exception = NoDriverException::noDriverInstalled(GuardInterface::class);
