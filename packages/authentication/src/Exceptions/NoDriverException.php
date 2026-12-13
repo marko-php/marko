@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Exceptions;
 
+use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
@@ -56,6 +57,10 @@ class NoDriverException extends MarkoException
 
         if ($interface === UserProviderInterface::class) {
             $suggestion .= ". A provider can also be named with the 'class' key of its entry in authentication.providers.";
+        }
+
+        if ($interface === RememberTokenStorageInterface::class) {
+            $suggestion = "Install the database storage: composer require marko/authentication-database, then run marko db:migrate. Or bind your own implementation of $shortName under 'bindings' in your module.php";
         }
 
         return new self(
