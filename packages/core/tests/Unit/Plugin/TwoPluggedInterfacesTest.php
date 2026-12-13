@@ -51,14 +51,14 @@ class TPI_Plugin
  * Declare the fixture interfaces and class of one test row.
  *
  * @param 'unrelated'|'secondExtendsFirst'|'firstExtendsSecond' $relation
- * @param bool $secondHasProperty Second declares a property, so a wrapper that is not built for it
- *     leaves it out
+ * @param bool $secondHasStaticMethod Second declares a static method, so a wrapper that is not built
+ *     for it leaves it out
  * @param bool $final The class is final
  */
 function tpiDeclare(
     string $name,
     string $relation = 'unrelated',
-    bool $secondHasProperty = false,
+    bool $secondHasStaticMethod = false,
     bool $final = false,
 ): void {
     if (interface_exists("TPI_{$name}_First")) {
@@ -71,8 +71,8 @@ function tpiDeclare(
     $second = $relation === 'secondExtendsFirst'
         ? "interface TPI_{$name}_Second extends TPI_{$name}_First"
         : "interface TPI_{$name}_Second";
-    $secondProperty = $secondHasProperty ? 'public string $tag { get; }' : '';
-    $classProperty = $secondHasProperty ? 'public string $tag = "t";' : '';
+    $secondStatic = $secondHasStaticMethod ? 'public static function make(): string;' : '';
+    $classStatic = $secondHasStaticMethod ? 'public static function make(): string { return "m"; }' : '';
     $implements = match ($relation) {
         'secondExtendsFirst' => "TPI_{$name}_Second",
         'firstExtendsSecond' => "TPI_{$name}_First",
@@ -82,8 +82,8 @@ function tpiDeclare(
 
     // Second is declared before First when First extends it
     $declarations = $relation === 'firstExtendsSecond'
-        ? "$second { $secondProperty public function second(): string; } $first { public function first(): string; }"
-        : "$first { public function first(): string; } $second { $secondProperty public function second(): string; }";
+        ? "$second { $secondStatic public function second(): string; } $first { public function first(): string; }"
+        : "$first { public function first(): string; } $second { $secondStatic public function second(): string; }";
 
     eval(<<<PHP
         $declarations
@@ -91,7 +91,7 @@ function tpiDeclare(
         interface TPI_{$name}_Fourth { public function fourth(): string; }
         {$modifier}class TPI_{$name}_Impl implements $implements, TPI_{$name}_Third, TPI_{$name}_Fourth
         {
-            $classProperty
+            $classStatic
             public function first(): string { return 'f'; }
             public function second(): string { return 's'; }
             public function third(): string { return 't'; }
@@ -163,12 +163,42 @@ function tpiInterceptorOver(
     return $container->get($interface);
 }
 
+/**
+ * Declare the classes a closure binding is put under, for a name that tpiDeclare() has declared:
+ * Bound (no interfaces), Implementing (implements First only), Parent (first()), Child (extends
+ * Parent, implements First and Second) and Alias (no interfaces).
+ */
+function tpiDeclareBound(
+    string $name,
+): void {
+    if (class_exists("TPI_{$name}_Bound")) {
+        return;
+    }
+
+    eval(<<<PHP
+        class TPI_{$name}_Bound {}
+        class TPI_{$name}_Alias {}
+        class TPI_{$name}_Implementing implements TPI_{$name}_First
+        {
+            public function first(): string { return 'f'; }
+        }
+        class TPI_{$name}_Parent
+        {
+            public function first(): string { return 'f'; }
+        }
+        class TPI_{$name}_Child extends TPI_{$name}_Parent implements TPI_{$name}_First, TPI_{$name}_Second
+        {
+            public function second(): string { return 's'; }
+        }
+        PHP);
+}
+
 describe('An object that implements two interfaces with plugins', function (): void {
     it('throws when an object behind a plugged interface implements another plugged interface', function (
         string $variant,
     ): void {
         $name = 'Wrapped' . md5($variant);
-        tpiDeclare($name, secondHasProperty: true);
+        tpiDeclare($name, secondHasStaticMethod: true);
         $impl = "TPI_{$name}_Impl";
         $first = "TPI_{$name}_First";
 
@@ -199,7 +229,7 @@ describe('An object that implements two interfaces with plugins', function (): v
         $message = tpiThrownMessage($container, $first);
 
         expect($message)->not->toBeNull()
-            ->and($message)->toContain($impl)
+            ->toContain($impl)
             ->toContain($first)
             ->toContain("TPI_{$name}_Second");
     })->with([
@@ -227,7 +257,7 @@ describe('An object that implements two interfaces with plugins', function (): v
         $message = tpiThrownMessage($container, $first);
 
         expect($message)->not->toBeNull()
-            ->and($message)->toContain($impl)
+            ->toContain($impl)
             ->toContain($first)
             ->toContain($second);
     })->with([
@@ -257,7 +287,7 @@ describe('An object that implements two interfaces with plugins', function (): v
         $message = tpiThrownMessage($container, $first);
 
         expect($message)->not->toBeNull()
-            ->and($message)->toContain($impl)
+            ->toContain($impl)
             ->toContain($first)
             ->toContain("TPI_{$name}_Second");
     })->with([
@@ -265,6 +295,131 @@ describe('An object that implements two interfaces with plugins', function (): v
         'a class with plugins of its own',
         'a final class',
     ]);
+
+    it(
+        'throws when a closure bound under a class returns an object of another class with two plugged interfaces',
+        function (
+            string $variant,
+        ): void {
+            $name = 'Another' . md5($variant);
+            tpiDeclare($name, final: $variant === 'a final class');
+            tpiDeclareBound($name);
+            $impl = "TPI_{$name}_Impl";
+            $container = tpiContainer(tpiRegistry(["TPI_{$name}_First" => 'first', "TPI_{$name}_Second" => 'second']));
+            $bound = $variant === 'a class that implements one of the two'
+                ? "TPI_{$name}_Implementing"
+                : "TPI_{$name}_Bound";
+            $container->bind($bound, $variant === 'an interceptor'
+                ? fn (): object => tpiInterceptorOver($name, "TPI_{$name}_Third", 'third')
+                : fn (): object => new $impl());
+
+            $message = tpiThrownMessage($container, $bound);
+
+            expect($message)->not->toBeNull()
+                ->toContain($impl)
+                ->toContain("TPI_{$name}_First")
+                ->toContain("TPI_{$name}_Second");
+        },
+    )->with([
+        'a class',
+        'a class that implements one of the two',
+        'a final class',
+        'an interceptor',
+    ]);
+
+    it('throws when a closure bound under an interface without plugins returns such an object', function (): void {
+        $name = 'UnpluggedInterface';
+        tpiDeclare($name);
+        $impl = "TPI_{$name}_Impl";
+        $third = "TPI_{$name}_Third";
+        $container = tpiContainer(tpiRegistry(["TPI_{$name}_First" => 'first', "TPI_{$name}_Second" => 'second']));
+        $container->bind($third, fn (): object => new $impl());
+
+        $message = tpiThrownMessage($container, $third);
+
+        expect($message)->not->toBeNull()
+            ->toContain($impl)
+            ->toContain("TPI_{$name}_First")
+            ->toContain("TPI_{$name}_Second");
+    });
+
+    it('keeps using the plugins of the bound class when that class has plugins of its own', function (): void {
+        $name = 'BoundHasPlugins';
+        tpiDeclare($name);
+        tpiDeclareBound($name);
+        $parent = "TPI_{$name}_Parent";
+        $child = "TPI_{$name}_Child";
+        $container = tpiContainer(tpiRegistry([
+            $parent => 'first',
+            "TPI_{$name}_First" => 'first',
+            "TPI_{$name}_Second" => 'second',
+        ]));
+        $container->bind($parent, fn (): object => new $child());
+
+        $service = $container->get($parent);
+
+        expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($service->first())->toBe('f!');
+    });
+
+    it('returns an object of another class when at most one of its interfaces has plugins', function (
+        array $plugged,
+    ): void {
+        $name = 'AtMostOne' . md5(implode(',', $plugged));
+        tpiDeclare($name);
+        tpiDeclareBound($name);
+        $impl = "TPI_{$name}_Impl";
+        $bound = "TPI_{$name}_Bound";
+        $container = tpiContainer(tpiRegistry(array_combine(
+            array_map(fn (string $interface): string => "TPI_{$name}_$interface", $plugged),
+            array_map(strtolower(?), $plugged),
+        )));
+        $object = new $impl();
+        $container->bind($bound, fn (): object => $object);
+
+        expect($container->get($bound))->toBe($object);
+    })->with([
+        'no interface' => [[]],
+        'one interface' => [['First']],
+    ]);
+
+    it('returns an object whose own class has plugins from a closure bound under another class', function (): void {
+        $name = 'ObjectHasPlugins';
+        tpiDeclare($name);
+        tpiDeclareBound($name);
+        $impl = "TPI_{$name}_Impl";
+        $bound = "TPI_{$name}_Bound";
+        $container = tpiContainer(tpiRegistry([
+            "TPI_{$name}_First" => 'first',
+            "TPI_{$name}_Second" => 'second',
+            $impl => 'first',
+        ]));
+        $object = new $impl();
+        $container->bind($bound, fn (): object => $object);
+
+        expect($container->get($bound))->toBe($object);
+    });
+
+    it('returns an interceptor that already runs the plugins of a class', function (): void {
+        $name = 'ClassInterceptor';
+        tpiDeclare($name);
+        tpiDeclareBound($name);
+        $parent = "TPI_{$name}_Parent";
+        $child = "TPI_{$name}_Child";
+        $alias = "TPI_{$name}_Alias";
+        $container = tpiContainer(tpiRegistry([
+            $parent => 'first',
+            "TPI_{$name}_First" => 'first',
+            "TPI_{$name}_Second" => 'second',
+        ]));
+        $container->bind($parent, fn (): object => new $child());
+        $container->bind($alias, fn (Container $container): object => $container->get($parent));
+
+        $service = $container->get($alias);
+
+        expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($service->first())->toBe('f!');
+    });
 
     it('still runs the interface\'s plugins when the class behind it has plugins too', function (): void {
         $name = 'OwnPlugins';

@@ -391,3 +391,198 @@ it('leaves out another interface that asks for a hook the plugged interface does
         ->not->toBeInstanceOf(IPT_ReadWriteChildInterface::class)
         ->and($service->label)->toBe('start');
 });
+
+// ---------------------------------------------------------------------------
+// Property names the interceptor uses itself
+// ---------------------------------------------------------------------------
+
+interface IPT_CollideTargetInterface
+{
+    public string $pluginTarget { get; set; }
+
+    public function describe(): string;
+}
+
+class IPT_CollideTargetTarget implements IPT_CollideTargetInterface
+{
+    public string $pluginTarget = 'start';
+
+    public function describe(): string
+    {
+        return $this->pluginTarget;
+    }
+}
+
+interface IPT_CollideTargetClassInterface
+{
+    public string $pluginTargetClass { get; set; }
+
+    public function describe(): string;
+}
+
+class IPT_CollideTargetClassTarget implements IPT_CollideTargetClassInterface
+{
+    public string $pluginTargetClass = 'start';
+
+    public function describe(): string
+    {
+        return $this->pluginTargetClass;
+    }
+}
+
+interface IPT_CollideContainerInterface
+{
+    public string $pluginContainer { get; set; }
+
+    public function describe(): string;
+}
+
+class IPT_CollideContainerTarget implements IPT_CollideContainerInterface
+{
+    public string $pluginContainer = 'start';
+
+    public function describe(): string
+    {
+        return $this->pluginContainer;
+    }
+}
+
+interface IPT_CollideRegistryInterface
+{
+    public string $pluginRegistry { get; set; }
+
+    public function describe(): string;
+}
+
+class IPT_CollideRegistryTarget implements IPT_CollideRegistryInterface
+{
+    public string $pluginRegistry = 'start';
+
+    public function describe(): string
+    {
+        return $this->pluginRegistry;
+    }
+}
+
+it(
+    'wraps an interface whose property has a name the interceptor uses itself',
+    function (string $interface, string $concrete, string $property): void {
+        $service = iptService($interface, $concrete);
+        $before = $service->$property;
+        $service->$property = 'written';
+
+        expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->and($before)->toBe('start')
+            ->and($service->$property)->toBe('written')
+            ->and($service->getPluginTarget()->$property)->toBe('written')
+            ->and($service->describe())->toBe('written!')
+            ->and($service->getPluginTarget())->toBeInstanceOf($concrete)
+            ->and($service->getPluginTargetClass())->toBe($interface);
+    },
+)->with([
+    'pluginTarget' => [IPT_CollideTargetInterface::class, IPT_CollideTargetTarget::class, 'pluginTarget'],
+    'pluginTargetClass' => [
+        IPT_CollideTargetClassInterface::class,
+        IPT_CollideTargetClassTarget::class,
+        'pluginTargetClass',
+    ],
+    'pluginContainer' => [IPT_CollideContainerInterface::class, IPT_CollideContainerTarget::class, 'pluginContainer'],
+    'pluginRegistry' => [IPT_CollideRegistryInterface::class, IPT_CollideRegistryTarget::class, 'pluginRegistry'],
+]);
+
+// ---------------------------------------------------------------------------
+// Copies of the target made by a fluent method
+// ---------------------------------------------------------------------------
+
+interface IPT_FluentInterface
+{
+    public string $pluginTarget { get; }
+
+    public function withValue(string $value): static;
+
+    public function describe(): string;
+}
+
+class IPT_FluentTarget implements IPT_FluentInterface
+{
+    public string $pluginTarget = 'first';
+
+    public function withValue(
+        string $value,
+    ): static {
+        $copy = clone $this;
+        $copy->pluginTarget = $value;
+
+        return $copy;
+    }
+
+    public function describe(): string
+    {
+        return $this->pluginTarget;
+    }
+}
+
+it(
+    'keeps the property of a copy apart when the interface has a fluent method and a property named pluginTarget',
+    function (): void {
+        $first = iptService(IPT_FluentInterface::class, IPT_FluentTarget::class);
+        $copy = $first->withValue('second');
+
+        expect($copy)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->not->toBe($first)
+            ->and($copy->pluginTarget)->toBe('second')
+            ->and($copy->describe())->toBe('second!')
+            ->and($first->pluginTarget)->toBe('first')
+            ->and($first->describe())->toBe('first!');
+    },
+);
+
+// ---------------------------------------------------------------------------
+// Another kind of interceptor returned by a static method
+// ---------------------------------------------------------------------------
+
+interface IPT_KindInterface
+{
+    public function other(): static|IPT_KindInterface;
+
+    public function describe(): string;
+}
+
+interface IPT_KindChildInterface extends IPT_KindInterface {}
+
+class IPT_KindChildTarget implements IPT_KindChildInterface
+{
+    public function other(): static
+    {
+        return $this;
+    }
+
+    public function describe(): string
+    {
+        return 'child';
+    }
+}
+
+class IPT_KindTarget implements IPT_KindInterface
+{
+    public function other(): static|IPT_KindInterface
+    {
+        return iptService(IPT_KindChildInterface::class, IPT_KindChildTarget::class);
+    }
+
+    public function describe(): string
+    {
+        return 'plugged';
+    }
+}
+
+it('wraps another kind of interceptor that a static method returns', function (): void {
+    $service = iptService(IPT_KindInterface::class, IPT_KindTarget::class);
+    $result = $service->other();
+
+    expect($result)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->toBeInstanceOf(IPT_KindInterface::class)
+        ->not->toBe($service)
+        ->and($result->getPluginTargetClass())->toBe(IPT_KindInterface::class)
+        ->and($result->describe())->toBe('child!!');
+});
