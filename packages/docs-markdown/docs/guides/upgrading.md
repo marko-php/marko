@@ -26,7 +26,7 @@ This page lists what to change in an existing application when you move to a new
 | [Time values are `Time\Duration`](#time-values-are-durations) | You set cache ttls, queue delays, rate limits, cookie ages, locks or timeouts in code |
 | [Sort directions are `SortDirection`](#sort-directions-are-an-enum) | You pass a direction to `orderBy()`, `orderByRaw()`, `sortBy()` or `withSort()` |
 | [`#[Cacheable(ttl:)]` is renamed](#cacheable-takes-ttlseconds) | You use `marko/page-cache` |
-| [Column types, queries and migrations](#database-and-entities) | You use `marko/database` |
+| [Column types, queries, transactions and migrations](#database-and-entities) | You use `marko/database` |
 | [Login, sessions and the admin area](#login-sessions-and-the-admin-area) | You use `marko/authentication`, `marko/authorization`, `marko/session` or the admin packages |
 | [Mail and notifications](#mail-and-notifications) | You send mail or notifications |
 | [Queues, webhooks and scheduled tasks](#queues-webhooks-and-scheduled-tasks) | You use RabbitMQ, webhooks or cron expressions |
@@ -588,6 +588,30 @@ See [Saving a Missing Row or a Changed Key](/docs/packages/database/#saving-a-mi
 | Change a property that was not selected, or attach a companion to a loaded entity | Ignored | Saved. The companion's columns must exist |
 | Save an entity you built by hand with the auto-increment key of an existing row | Wrote nothing | Updates that row |
 | Save an entity with an unset property | PHP `Error` | Uses the column default, or throws an `EntityException` when there is none |
+
+#### Failed statements in a PostgreSQL transaction
+
+Committing a transaction in which a statement failed now throws. Before, when a statement inside a transaction failed and the app caught the exception and carried on, `transaction()` returned normally and `commit()` did not throw. But PostgreSQL had aborted the transaction, so nothing was stored, and `afterCommit()` callbacks ran anyway.
+
+Now the commit throws `Marko\Database\Exceptions\TransactionException` ("A statement failed inside this transaction, so the database aborted it and nothing was committed"), with the server's `25P02` error as the previous exception. The transaction counts as rolled back: entities saved in it are put back, `afterRollback()` callbacks run, and `afterCommit()` callbacks do not. `transaction(attempts: n)` does not retry it.
+
+A nested `transaction()` whose callback swallowed a failure throws the same exception when it ends. Its savepoint is rolled back, so the outer transaction can go on.
+
+When a statement in a transaction fails, let the exception end the transaction, or roll back. To let one statement fail and keep the rest of the work, run it in a nested `transaction()`, which is a savepoint, and catch the exception outside that call:
+
+```php
+use Marko\Database\Exceptions\QueryException;
+
+$connection->transaction(function () use ($connection): void {
+    $this->orderRepository->save($order);
+
+    try {
+        $connection->transaction(fn () => $this->auditLog->record($order));
+    } catch (QueryException $e) {
+        // The audit entry is lost, the order is still saved
+    }
+});
+```
 
 #### Queries
 
