@@ -51,6 +51,43 @@ class JsonConfigFile
         return $contents;
     }
 
+    /**
+     * Whether a file that is not valid JSON has the key quoted, followed by a colon,
+     * outside a comment (`// ...` or `/* ... *\/`). One pattern matches strings and
+     * comments as tokens, so a `//` inside a string is not a comment. This is a text
+     * check only: it does not look at which object holds the key, at the entry's
+     * content, or whether the rest of the file is sound. A file that is missing,
+     * cannot be read or is valid JSON has no such key here.
+     */
+    public static function invalidJsonHasKey(
+        string $projectRoot,
+        string $relativePath,
+        string $key,
+    ): bool {
+        $path = $projectRoot . '/' . $relativePath;
+
+        if (!is_file($path)) {
+            return false;
+        }
+
+        $contents = file_get_contents($path, context: StreamContext::silent());
+
+        if (
+            $contents === false
+            || json_validate($contents)
+        ) {
+            return false;
+        }
+
+        $withoutComments = (string) preg_replace_callback(
+            '~"(?:[^"\\\\]|\\\\.)*"|//[^\n]*|/\*.*?\*/~s',
+            fn (array $token): string => str_starts_with($token[0], '"') ? $token[0] : ' ',
+            $contents,
+        );
+
+        return preg_match('/"' . preg_quote($key, '/') . '"\s*:/', $withoutComments) === 1;
+    }
+
     private static function describe(
         mixed $decoded,
     ): string {

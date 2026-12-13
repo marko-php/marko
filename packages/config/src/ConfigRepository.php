@@ -117,17 +117,7 @@ readonly class ConfigRepository implements ConfigRepositoryInterface
         string $key,
         ?string $scope = null,
     ): string {
-        $value = $this->get($key, $scope);
-
-        if (!is_scalar($value)) {
-            throw new ConfigException(
-                sprintf('Configuration key "%s" is not a string', $key),
-                sprintf('Expected string, got %s', get_debug_type($value)),
-                'Ensure your config file returns a string for this key.',
-            );
-        }
-
-        return (string) $value;
+        return ConfigValue::toString($key, $this->get($key, $scope));
     }
 
     /**
@@ -157,17 +147,7 @@ readonly class ConfigRepository implements ConfigRepositoryInterface
         string $key,
         ?string $scope = null,
     ): float {
-        $value = $this->get($key, $scope);
-
-        if (!is_numeric($value)) {
-            throw new ConfigException(
-                sprintf('Configuration key "%s" is not a float', $key),
-                sprintf('Expected float, got %s', get_debug_type($value)),
-                'Ensure your config file returns a float for this key.',
-            );
-        }
-
-        return (float) $value;
+        return ConfigValue::toFloat($key, $this->get($key, $scope));
     }
 
     /**
@@ -177,17 +157,7 @@ readonly class ConfigRepository implements ConfigRepositoryInterface
         string $key,
         ?string $scope = null,
     ): array {
-        $value = $this->get($key, $scope);
-
-        if (!is_array($value)) {
-            throw new ConfigException(
-                sprintf('Configuration key "%s" is not an array', $key),
-                sprintf('Expected array, got %s', get_debug_type($value)),
-                'Ensure your config file returns an array for this key.',
-            );
-        }
-
-        return $value;
+        return ConfigValue::toArray($key, $this->get($key, $scope));
     }
 
     public function all(

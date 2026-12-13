@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Authentication\Contracts;
 
+use Marko\Authentication\Exceptions\InvalidPasswordException;
 use SensitiveParameter;
 
 interface PasswordHasherInterface
 {
+    /**
+     * @throws InvalidPasswordException When the hashing algorithm cannot hash the password in full
+     */
     public function hash(
         #[SensitiveParameter] string $password,
     ): string;

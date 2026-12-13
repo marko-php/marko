@@ -55,7 +55,14 @@ cd my-app
 cp .env.example .env
 ```
 
-Register your first module in `app/hello/composer.json`:
+Start the dev server:
+
+```bash
+composer global require marko/cli
+marko up
+```
+
+Visit [http://localhost:8000](http://localhost:8000) to see `Hello from Marko!`. It comes from the starter module the skeleton ships, `app/hello`. A module is a folder with a `composer.json`:
 
 ```json
 {
@@ -73,7 +80,7 @@ Register your first module in `app/hello/composer.json`:
 }
 ```
 
-Create a controller at `app/hello/src/Controller/HelloController.php`:
+Its controller, `app/hello/src/Controller/HelloController.php`, declares the route:
 
 ```php
 <?php
@@ -95,14 +102,7 @@ class HelloController
 }
 ```
 
-Start the dev server:
-
-```bash
-composer global require marko/cli
-marko up
-```
-
-Visit [http://localhost:8000](http://localhost:8000) to see your response.
+Edit the response and reload the page, or follow [Your First Application](https://marko.build/docs/getting-started/first-application/) to add your own module.
 
 ## Module System
 
@@ -324,7 +324,7 @@ Marko ships as composable packages — require only what you need. Packages with
 | Package | Description |
 |---------|-------------|
 | [authentication](packages/authentication/README.md) | Guard-based authentication |
-| [authentication-database](packages/authentication-database/README.md) | Database-backed password reset tokens |
+| [authentication-database](packages/authentication-database/README.md) | Database-backed password reset tokens and per-device remember-me tokens |
 | [authentication-passkey](packages/authentication-passkey/README.md) | Passkey (WebAuthn) sign-in and management |
 | [authentication-token](packages/authentication-token/README.md) | Token/API authentication |
 | [authentication-two-factor](packages/authentication-two-factor/README.md) | Two-factor authentication (TOTP + recovery codes) |

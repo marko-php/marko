@@ -4,7 +4,7 @@
 **Pest PHP 5** - Modern, expressive testing framework built on PHPUnit 13.
 
 ### Requirements
-- PHP 8.3+ (Marko requires PHP 8.6.0+)
+- PHP 8.4+ (Marko requires PHP 8.6.0+)
 - PHPUnit 13 (bundled with Pest 5)
 
 ### Installation
@@ -210,7 +210,7 @@ vendor/bin/rr get-binary --no-config --no-interaction
 ./vendor/bin/pest -c phpunit.xml packages/roadrunner/tests/Integration
 ```
 
-The `database-mysql` driver tests also run against MariaDB, together with the other MySQL suites: `packages/admin-auth/tests/Integration/MySql`, `packages/queue-database/tests/Integration/MySqlRoundTripTest.php`, `packages/session-database/tests/Integration/MySql`, `packages/search/tests/Integration/MySql`, `packages/validation-database/tests/Integration/MySql`, `packages/notification-database/tests/Integration/MySql` and `tests/Integration/App/QueueSessionTablesMySqlTest.php`. CI runs them again against MariaDB 11.8 on port 3307 and MariaDB 10.11 on port 3308, with `MARKO_TEST_MYSQL_SERVER=mariadb`; tests whose expectations differ between the servers branch on `IntegrationDatabase::isMariaDb()`, and the MariaDB-only `1020` snapshot-conflict tests skip on MySQL. Locally (port 3308 for 10.11):
+The `database-mysql` driver tests also run against MariaDB, together with the other MySQL suites: `packages/admin-auth/tests/Integration/MySql`, `packages/queue-database/tests/Integration/MySqlRoundTripTest.php`, `packages/session-database/tests/Integration/MySql`, `packages/search/tests/Integration/MySql`, `packages/validation-database/tests/Integration/MySql`, `packages/notification-database/tests/Integration/MySql`, `packages/authentication-database/tests/Integration/MySql` and `tests/Integration/App/QueueSessionTablesMySqlTest.php`. CI runs them again against MariaDB 11.8 on port 3307 and MariaDB 10.11 on port 3308, with `MARKO_TEST_MYSQL_SERVER=mariadb`; tests whose expectations differ between the servers branch on `IntegrationDatabase::isMariaDb()`, and the MariaDB-only `1020` snapshot-conflict tests skip on MySQL. Locally (port 3308 for 10.11):
 
 ```bash
 docker compose -f tests/Integration/compose.yml --profile mariadb up -d --wait
@@ -235,7 +235,7 @@ The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisorie
 
 The required checks on `develop` are `Tests`, `Lint` and `Static analysis`. Whether `Integration` becomes a required check is a maintainer decision, tracked in #226.
 
-The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit (`imagick-Imagick/imagick@<sha>` in the setup-php `extensions` list, with `IMAGICK_LINUX_LIBS: libmagickwand-dev`), because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Switch to the tagged release once it ships. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
+The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit in its own "Build imagick" step, because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Once a release does, replace the step with `imagick` in the setup-php `extensions` list. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
 
 ### Adding a case
 
@@ -947,12 +947,20 @@ PhpStorm flags these as "Property is only written but never read" because it doe
 ### Testing Exceptions
 ```php
 it('throws BindingConflictException when multiple bindings exist', function () {
-    $container = new Container();
-    $container->bind(CacheInterface::class, FileCacheDriver::class);
-    $container->bind(CacheInterface::class, RedisCacheDriver::class);
+    $registry = new BindingRegistry(new Container());
+    $registry->registerModule(new ModuleManifest(
+        name: 'acme/cache-file',
+        version: '1.0.0',
+        bindings: [CacheInterface::class => FileCacheDriver::class],
+        source: 'vendor',
+    ));
 
-    expect(fn() => $container->resolve(CacheInterface::class))
-        ->toThrow(BindingConflictException::class);
+    expect(fn () => $registry->registerModule(new ModuleManifest(
+        name: 'acme/cache-redis',
+        version: '1.0.0',
+        bindings: [CacheInterface::class => RedisCacheDriver::class],
+        source: 'vendor',
+    )))->toThrow(BindingConflictException::class);
 });
 ```
 

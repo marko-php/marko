@@ -14,7 +14,7 @@ use Marko\Core\Module\ModuleManifest;
 function createTempModuleDir(
     array $require,
 ): string {
-    $tmpDir = sys_get_temp_dir() . '/marko-test-manifest-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko-test-manifest-' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', json_encode([
         'name' => 'vendor/test-module',

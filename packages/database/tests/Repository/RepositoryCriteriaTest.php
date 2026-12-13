@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Tests\Repository;
 
+use DateTimeImmutable;
 use LogicException;
 use Marko\Core\Container\Container;
 use Marko\Database\Attributes\Cast;
@@ -13,6 +14,7 @@ use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Cast\CastInterface;
 use Marko\Database\Entity\Cast\CastResolver;
 use Marko\Database\Entity\Entity;
+use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\PropertyMetadata;
@@ -68,6 +70,15 @@ class CriteriaProbe extends Entity
     #[Column]
     #[Encrypted]
     public ?string $secret = null;
+
+    /** @noinspection PhpUnused - Entity property accessed via reflection */
+    #[Column]
+    #[Encrypted]
+    public ?string $apiToken = null;
+
+    /** @noinspection PhpUnused - Entity property accessed via reflection */
+    #[Column]
+    public ?DateTimeImmutable $publishedAt = null;
 }
 
 /**
@@ -78,12 +89,37 @@ class CriteriaProbeRepository extends Repository
     protected const string ENTITY_CLASS = CriteriaProbe::class;
 }
 
+#[Table('criteria_swaps')]
+class CriteriaSwap extends Entity
+{
+    /** @noinspection PhpUnused - Entity property accessed via reflection */
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
+    /** @noinspection PhpUnused - Entity property accessed via reflection */
+    #[Column(name: 'title')]
+    #[Encrypted]
+    public string $label = '';
+
+    /** @noinspection PhpUnused - Entity property accessed via reflection */
+    #[Column(name: 'heading')]
+    public string $title = '';
+}
+
+/**
+ * @extends Repository<CriteriaSwap>
+ */
+class CriteriaSwapRepository extends Repository
+{
+    protected const string ENTITY_CLASS = CriteriaSwap::class;
+}
+
 function criteriaProbeConnection(): RecordingSqliteConnection
 {
     $connection = new RecordingSqliteConnection();
     $connection->createTable(
         'CREATE TABLE criteria_probes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, note TEXT, '
-        . 'reset_token TEXT, code TEXT, secret TEXT)',
+        . 'reset_token TEXT, code TEXT, secret TEXT, api_token TEXT, published_at TEXT)',
     );
 
     foreach (['First', 'Second', 'Third'] as $title) {
@@ -120,6 +156,26 @@ function criteriaFailure(
     }
 
     throw new LogicException("$method() did not throw");
+}
+
+/**
+ * Count the rows a criteria method finds, whatever it returns.
+ *
+ * @param Repository<Entity> $repository
+ * @param array<string|int, mixed> $criteria
+ */
+function criteriaHits(
+    Repository $repository,
+    string $method,
+    array $criteria,
+): int {
+    $result = $repository->{$method}($criteria);
+
+    return match (true) {
+        $result instanceof EntityCollection => count($result),
+        is_bool($result) => (int) $result,
+        default => $result === null ? 0 : 1,
+    };
 }
 
 it('throws and names the property when a findBy criterion is null', function (string $method): void {
@@ -179,4 +235,51 @@ it('still rejects an encrypted property', function (string $method): void {
         ->toThrow(EntityException::class)
         ->and(fn () => $repository->{$method}(['secret' => null]))
         ->toThrow(EntityException::class);
+})->with(['findBy', 'findOneBy', 'existsBy']);
+
+it('refuses an encrypted property named by its column', function (string $method): void {
+    $repository = criteriaProbeRepository();
+    $probe = new CriteriaProbe();
+    $probe->title = 'Tokened';
+    $probe->apiToken = 'token-1';
+    $repository->save($probe);
+
+    expect(fn () => $repository->{$method}(['api_token' => 'token-1']))
+        ->toThrow(EntityException::class, 'apiToken');
+})->with(['findBy', 'findOneBy', 'existsBy']);
+
+it('casts a criterion named by its column', function (string $method): void {
+    $repository = criteriaProbeRepository();
+    $probe = new CriteriaProbe();
+    $probe->title = 'Dated';
+    $probe->publishedAt = new DateTimeImmutable('2026-01-02 03:04:05');
+    $repository->save($probe);
+    $date = new DateTimeImmutable('2026-01-02 03:04:05');
+
+    expect(criteriaHits($repository, $method, ['publishedAt' => $date]))->toBe(1)
+        ->and(criteriaHits($repository, $method, ['published_at' => $date]))->toBe(1)
+        ->and(criteriaHits($repository, $method, ['published_at' => new DateTimeImmutable('2025-05-05 05:05:05')]))
+        ->toBe(0);
+})->with(['findBy', 'findOneBy', 'existsBy']);
+
+it('prefers a property name over a column name', function (string $method): void {
+    $connection = new RecordingSqliteConnection();
+    $connection->createTable(
+        'CREATE TABLE criteria_swaps (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, heading TEXT)',
+    );
+    $encryptor = new FakeEncryptor();
+    $connection->execute(
+        "INSERT INTO criteria_swaps (title, heading) VALUES (?, 'Shown')",
+        [$encryptor->encrypt('hidden', 'criteria_swaps.title')],
+    );
+    $container = new Container();
+    $container->instance(EncryptorInterface::class, $encryptor);
+    $metadataFactory = new EntityMetadataFactory($container);
+    $repository = new CriteriaSwapRepository(
+        $connection,
+        $metadataFactory,
+        new EntityHydrator($metadataFactory, new CastResolver($container)),
+    );
+
+    expect(criteriaHits($repository, $method, ['title' => 'Shown']))->toBe(1);
 })->with(['findBy', 'findOneBy', 'existsBy']);

@@ -346,6 +346,50 @@ describe('route discovery cache', function (): void {
         },
     );
 
+    it('hydrates routes with composed attributes identical to live discovery', function (): void {
+        $namespace = $this->project['namespace'];
+        routeCacheWriteComposedAttributes($this->project);
+
+        $live = routeCacheApplication($this->project['base']);
+        $live->initialize(false);
+        $liveRoutes = $live->container->get(RouteCollection::class);
+
+        runDiscoveryCacheCommand($live);
+
+        $cached = routeCacheApplication($this->project['base']);
+        $cached->initialize();
+        $cachedRoutes = $cached->container->get(RouteCollection::class);
+        $things = $cachedRoutes->named('api.things');
+        $paths = array_map(fn (RouteDefinition $r): string => $r->path, $cachedRoutes->all());
+        $keep = array_values(array_filter(
+            $cachedRoutes->all(),
+            fn (RouteDefinition $r): bool => $r->path === '/keep',
+        ));
+
+        expect(routeCacheDescribe($cachedRoutes))->toBe(routeCacheDescribe($liveRoutes))
+            ->and($things?->path)->toBe('/api/things')
+            ->and($things?->middleware)->toBe(["$namespace\\AuditHeader"])
+            ->and($things?->withoutMiddleware)->toBe(["$namespace\\GlobalHeader"])
+            ->and($paths)->toContain('/stay')
+            ->not->toContain('/drop')
+            ->and($keep)->toHaveCount(1)
+            ->and($keep[0]->controller)->toBe("$namespace\\ComposedChildController");
+    });
+
+    it('fails the boot when a controller uses a class-level attribute without importing it', function (): void {
+        $namespace = $this->project['namespace'];
+        routeCacheWriteControllerMissingUse($this->project);
+        $app = routeCacheApplication($this->project['base']);
+
+        try {
+            expect(fn () => $app->initialize(false))
+                ->toThrow(RouteException::class, "$namespace\\SignedIn");
+        } finally {
+            // A failed boot leaves the bootstrap error handler installed for the uncaught exception
+            $app->bootstrapErrorHandler->unregister();
+        }
+    });
+
     it('caches routes inherited through a Preference', function (): void {
         $namespace = $this->project['namespace'];
         $live = routeCacheApplication($this->project['base']);
@@ -491,6 +535,131 @@ describe('route discovery cache', function (): void {
         $cached->bootstrapErrorHandler->unregister();
     });
 });
+
+/**
+ * Write a subclass of each of the five routing attributes and the controllers that use them into
+ * the project's app/shop module. Call it before the project's first boot.
+ *
+ * @param array{base: string, namespace: string} $project
+ */
+function routeCacheWriteComposedAttributes(
+    array $project,
+): void {
+    $src = "{$project['base']}/app/shop/src";
+    $header = "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$project['namespace']};\n\n";
+
+    $files = [
+        'AuditHeader' => "use Marko\\Routing\\Http\\Request;\nuse Marko\\Routing\\Http\\Response;\n"
+            . "use Marko\\Routing\\Middleware\\MiddlewareInterface;\n\n" . <<<'PHP'
+            class AuditHeader implements MiddlewareInterface
+            {
+                public function handle(
+                    Request $request,
+                    callable $next,
+                ): Response {
+                    return $next($request);
+                }
+            }
+            PHP,
+        'SignedIn' => "use Attribute;\nuse Marko\\Routing\\Attributes\\Middleware;\n\n" . <<<'PHP'
+            #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
+            readonly class SignedIn extends Middleware
+            {
+                public function __construct()
+                {
+                    parent::__construct([AuditHeader::class]);
+                }
+            }
+            PHP,
+        'NoGlobalHeader' => "use Attribute;\nuse Marko\\Routing\\Attributes\\WithoutMiddleware;\n\n" . <<<'PHP'
+            #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
+            readonly class NoGlobalHeader extends WithoutMiddleware
+            {
+                public function __construct()
+                {
+                    parent::__construct(GlobalHeader::class);
+                }
+            }
+            PHP,
+        'ApiPrefix' => "use Attribute;\nuse Marko\\Routing\\Attributes\\RoutePrefix;\n\n" . <<<'PHP'
+            #[Attribute(Attribute::TARGET_CLASS)]
+            readonly class ApiPrefix extends RoutePrefix
+            {
+                public function __construct()
+                {
+                    parent::__construct('/api', 'api.');
+                }
+            }
+            PHP,
+        'Hidden' => "use Attribute;\nuse Marko\\Routing\\Attributes\\DisableRoute;\n\n" . <<<'PHP'
+            #[Attribute(Attribute::TARGET_METHOD)]
+            readonly class Hidden extends DisableRoute {}
+            PHP,
+        'KeepRoute' => "use Attribute;\nuse Marko\\Routing\\Attributes\\InheritRoute;\n\n" . <<<'PHP'
+            #[Attribute(Attribute::TARGET_METHOD)]
+            class KeepRoute extends InheritRoute {}
+            PHP,
+        'ComposedController' => "use Marko\\Routing\\Attributes\\Get;\nuse Marko\\Routing\\Http\\Response;\n\n" . <<<'PHP'
+            #[ApiPrefix]
+            #[SignedIn]
+            class ComposedController
+            {
+                #[Get('/things', name: 'things')]
+                #[NoGlobalHeader]
+                public function index(): Response { return new Response('things'); }
+            }
+            PHP,
+        'ComposedParentController' => "use Marko\\Routing\\Attributes\\Get;\nuse Marko\\Routing\\Http\\Response;\n\n" . <<<'PHP'
+            class ComposedParentController
+            {
+                #[Get('/drop')]
+                public function drop(): Response { return new Response('parent drop'); }
+
+                #[Get('/keep')]
+                public function keep(): Response { return new Response('parent keep'); }
+
+                #[Get('/stay')]
+                public function stay(): Response { return new Response('parent stay'); }
+            }
+            PHP,
+        'ComposedChildController' => "use Marko\\Core\\Attributes\\Preference;\nuse Marko\\Routing\\Http\\Response;\n\n" . <<<'PHP'
+            #[Preference(replaces: ComposedParentController::class)]
+            class ComposedChildController extends ComposedParentController
+            {
+                #[Hidden]
+                public function drop(): Response { return new Response('child drop'); }
+
+                #[KeepRoute]
+                public function keep(): Response { return new Response('child keep'); }
+            }
+            PHP,
+    ];
+
+    foreach ($files as $class => $code) {
+        file_put_contents("$src/$class.php", $header . $code . "\n");
+    }
+}
+
+/**
+ * Write a controller that uses #[SignedIn] without importing it into the project's app/shop module.
+ *
+ * @param array{base: string, namespace: string} $project
+ */
+function routeCacheWriteControllerMissingUse(
+    array $project,
+): void {
+    $header = "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$project['namespace']};\n\n"
+        . "use Marko\\Routing\\Attributes\\Get;\nuse Marko\\Routing\\Http\\Response;\n\n";
+
+    file_put_contents("{$project['base']}/app/shop/src/MissingUseController.php", $header . <<<'PHP'
+        #[SignedIn]
+        class MissingUseController
+        {
+            #[Get('/missing-use')]
+            public function index(): Response { return new Response('missing'); }
+        }
+        PHP . "\n");
+}
 
 function runDiscoveryCacheCommand(
     Application $app,

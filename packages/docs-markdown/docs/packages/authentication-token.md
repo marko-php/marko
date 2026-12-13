@@ -204,7 +204,7 @@ public function update(
 }
 ```
 
-`hasAbility()` returns `false` when the request carries no valid token.
+`hasAbility()` returns `false` when the request carries no valid token, and also when the token's user no longer exists.
 
 ### Revoking Tokens
 
@@ -346,7 +346,7 @@ public function expirationDays(): ?int; // positive int or null; anything else t
 
 ### TokenGuard
 
-Implements `StatelessGuardInterface`, `AbilityScopedGuardInterface` and `ResettableInterface`. `AuthManager::reset()` resets it between worker requests, which forgets the token it resolved last:
+Implements `StatelessGuardInterface`, `AbilityScopedGuardInterface` and `ResettableInterface`. `AuthManager::reset()` resets it between worker requests, which forgets the token and the user it resolved last:
 
 ```php
 public function __construct(
@@ -363,7 +363,7 @@ public function check(): bool; // false outside a request
 public function guest(): bool; // true outside a request
 public function user(): ?AuthenticatableInterface; // throws AuthException outside a request
 public function id(): int|string|null; // throws AuthException outside a request
-public function hasAbility(string $ability): bool; // [] / NULL / '*' grant every ability; false without a valid token
+public function hasAbility(string $ability): bool; // [] / NULL / '*' grant every ability; false without a valid token or its user
 public function extractToken(): ?string;
 public function getName(): string;
 public function getChallenge(): string; // 'Bearer'

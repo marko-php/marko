@@ -43,7 +43,7 @@ function composerStateRemoveDir(
 
 function composerStateProject(): string
 {
-    $root = sys_get_temp_dir() . '/codeindexer-composer-state-' . uniqid();
+    $root = sys_get_temp_dir() . '/codeindexer-composer-state-' . bin2hex(random_bytes(6));
     mkdir($root . '/vendor/composer', 0755, true);
     file_put_contents($root . '/vendor/composer/installed.json', '{"packages":[]}');
 

@@ -94,14 +94,14 @@ Names resolve the way the renderer resolves them: `web::page`, the full `app/web
 
 ### TranslationFeature
 
-Indexes every translation key from `resources/translations/` across installed packages.
+Reads translation keys from the `lang/` folder of every enabled module and of the project. A module's key is offered in two forms: `group.key` and `module::group.key`, where `module` is the module's short name (`blog` for `app/blog`). For `group.key` the project's file wins over a module's, the way `marko/translation-file` merges them.
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Inside the quotes of a translator call (`->get('`, `->choice('`), suggest known translation keys from the `en` locale |
-| Definition | Jump to the translation file containing the key |
+| Completion | Inside the quotes of a translator call (`->get('`, `->choice('`), suggest known translation keys from the `en` locale, each in its plain and its namespaced form |
+| Definition | Jump to the translation file whose value is used. This is the `en` file when it has the key, else the first other locale that does |
 | Hover | Markdown popup listing every locale that defines the key, with its file and line |
-| Diagnostic | Flag references to translation keys that don't exist in the `en` locale. `choice` is checked on any object. `get` is checked only on a variable or `$this->` property typed as `TranslatorInterface` or `Translator` in the same file. Only plain string keys are checked |
+| Diagnostic | Flag references to translation keys that don't exist in the `en` locale. `choice` is checked on any object. `get` is checked only on a variable or `$this->` property typed as `TranslatorInterface` or `Translator` in the same file. Only plain string keys are checked. A key with a namespace that no module has is not reported, because `addNamespace()` may register it at runtime |
 
 ### AttributeFeature
 

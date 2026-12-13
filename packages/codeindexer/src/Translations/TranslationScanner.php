@@ -10,6 +10,7 @@ use Marko\Core\Support\StreamContext;
 use PhpParser\Error;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayItem;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Parser;
@@ -24,21 +25,53 @@ class TranslationScanner
         $this->parser = (new ParserFactory())->createForHostVersion();
     }
 
-    /** @return list<TranslationEntry> */
+    /**
+     * Every key of the module's `lang/` folder twice: plain, and under the
+     * module's short name (`blog::posts.title`).
+     *
+     * @return list<TranslationEntry>
+     */
     public function scan(
         ModuleInfo $module,
     ): array {
-        $translationsDir = $module->path . '/resources/translations';
-        if (!is_dir($translationsDir)) {
+        $plain = $this->scanDirectory($module->path . '/lang', $module->name);
+
+        return [
+            ...$plain,
+            ...array_map(
+                fn (TranslationEntry $entry): TranslationEntry => new TranslationEntry(
+                    key: $entry->key,
+                    group: $entry->group,
+                    locale: $entry->locale,
+                    namespace: $module->shortName(),
+                    file: $entry->file,
+                    line: $entry->line,
+                    module: $entry->module,
+                ),
+                $plain,
+            ),
+        ];
+    }
+
+    /**
+     * The entries of a `lang/` folder (`{locale}/{group}.php`), without a namespace.
+     *
+     * @return list<TranslationEntry>
+     */
+    public function scanDirectory(
+        string $langDir,
+        string $moduleName,
+    ): array {
+        if (!is_dir($langDir)) {
             return [];
         }
 
         $entries = [];
-        foreach (glob($translationsDir . '/*', GLOB_ONLYDIR) ?: [] as $localeDir) {
+        foreach (glob($langDir . '/*', GLOB_ONLYDIR) ?: [] as $localeDir) {
             $locale = basename($localeDir);
             foreach (glob($localeDir . '/*.php') ?: [] as $file) {
                 $group = basename($file, '.php');
-                $entries = [...$entries, ...$this->scanFile($file, $group, $locale, $module->name)];
+                $entries = [...$entries, ...$this->scanFile($file, $group, $locale, $moduleName)];
             }
         }
 
@@ -92,6 +125,8 @@ class TranslationScanner
         string $file,
     ): array {
         $entries = [];
+        $nextIndex = 0;
+        $indexKnown = true;
 
         foreach ($array->items as $item) {
             if (!$item instanceof ArrayItem) {
@@ -99,11 +134,40 @@ class TranslationScanner
             }
 
             $keyNode = $item->key;
-            if (!$keyNode instanceof String_) {
+
+            if ($item->unpack) {
+                $indexKnown = false;
+
                 continue;
             }
 
-            $keyStr = $keyNode->value;
+            if ($keyNode === null) {
+                if (!$indexKnown) {
+                    continue;
+                }
+
+                $keyStr = (string) $nextIndex++;
+            } elseif ($keyNode instanceof Int_) {
+                $keyStr = (string) $keyNode->value;
+                $nextIndex = max($nextIndex, $keyNode->value + 1);
+            } elseif ($keyNode instanceof String_) {
+                // The translator splits keys on dots, so it never finds this one.
+                if (str_contains($keyNode->value, '.')) {
+                    continue;
+                }
+
+                $keyStr = $keyNode->value;
+
+                // PHP stores a decimal string such as '5' as the integer 5.
+                if ((string) (int) $keyStr === $keyStr) {
+                    $nextIndex = max($nextIndex, (int) $keyStr + 1);
+                }
+            } else {
+                $indexKnown = false;
+
+                continue;
+            }
+
             $fullKey = $prefix === '' ? $keyStr : $prefix . '.' . $keyStr;
 
             if ($item->value instanceof Array_) {
@@ -120,7 +184,7 @@ class TranslationScanner
                     key: $group . '.' . $fullKey,
                     group: $group,
                     locale: $locale,
-                    namespace: $moduleName,
+                    namespace: null,
                     file: $file,
                     line: $item->getStartLine(),
                     module: $moduleName,

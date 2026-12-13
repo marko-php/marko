@@ -8,7 +8,6 @@ use Marko\AdminAuth\AdminUserProvider;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\AdminUserRole;
 use Marko\AdminAuth\Entity\Permission;
-use Marko\AdminAuth\Entity\RememberToken;
 use Marko\AdminAuth\Entity\Role;
 use Marko\AdminAuth\Entity\RolePermission;
 use Marko\AdminAuth\Repository\AdminUserRepository;
@@ -46,15 +45,18 @@ use Marko\Testing\Fake\FakeConfirmationPrompter;
  * Builds the admin-auth tables on a real server for the PostgreSQL and MySQL/MariaDB integration tests, and the
  * repositories that use them.
  *
- * All six tables are created from their entities, the only source of the admin-auth schema: create() runs the
- * driver's generator over each entity in foreign-key order, and migrate() runs the real db:migrate command in a
- * temporary project that has marko/admin-auth installed, as a fresh install would.
+ * The five tables admin-auth owns are created from their entities, the only source of its schema: create() runs
+ * the driver's generator over each entity in foreign-key order. migrate() runs the real db:migrate command in a
+ * temporary project that has marko/admin-auth and the marko/authentication-database it requires installed, as a
+ * fresh install would, and creates seven tables: the two from marko/authentication-database are
+ * password_reset_tokens and remember_tokens.
  */
 class AdminAuthSchema
 {
-    /** @var list<string> Tables in reverse dependency order, the order they are dropped in */
+    /** @var list<string> The seven tables of a fresh install, in reverse dependency order, the order they are dropped in */
     public const array TABLES = [
         'remember_tokens',
+        'password_reset_tokens',
         'admin_user_roles',
         'role_permissions',
         'admin_users',
@@ -62,14 +64,13 @@ class AdminAuthSchema
         'permissions',
     ];
 
-    /** @var list<class-string> Entities in foreign-key order, the order they are created in */
+    /** @var list<class-string> The admin-auth entities in foreign-key order, the order they are created in */
     private const array ENTITIES = [
         Role::class,
         Permission::class,
         RolePermission::class,
         AdminUser::class,
         AdminUserRole::class,
-        RememberToken::class,
     ];
 
     public static function drop(
@@ -97,25 +98,28 @@ class AdminAuthSchema
     }
 
     /**
-     * A temporary project with marko/admin-auth installed: vendor/marko/admin-auth links to this package, so
-     * db:migrate discovers its entities in vendor/<vendor>/<package>/src/Entity exactly as in an application.
+     * A temporary project with marko/admin-auth and marko/authentication-database installed: the vendor links
+     * point to the two packages, so db:migrate discovers their entities in vendor/<vendor>/<package>/src/Entity
+     * exactly as in an application.
      */
     public static function project(): string
     {
         $project = sys_get_temp_dir() . '/marko-admin-auth-migrate-' . bin2hex(random_bytes(6));
         mkdir($project . '/vendor/marko', 0777, true);
         symlink(dirname(__DIR__, 2), $project . '/vendor/marko/admin-auth');
+        symlink(dirname(__DIR__, 3) . '/authentication-database', $project . '/vendor/marko/authentication-database');
 
         return $project;
     }
 
     /**
-     * Remove a project made by project(), without following the vendor link into the package.
+     * Remove a project made by project(), without following the vendor links into the packages.
      */
     public static function removeProject(
         string $project,
     ): void {
         unlink($project . '/vendor/marko/admin-auth');
+        unlink($project . '/vendor/marko/authentication-database');
 
         foreach (glob($project . '/database/migrations/*.php') ?: [] as $migration) {
             unlink($migration);

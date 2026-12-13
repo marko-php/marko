@@ -205,8 +205,8 @@ it('both drivers AND-combine the raw where expression with the regular where con
     $mysqlSql = $mysqlConnection->lastSql ?? '';
     $pgsqlSql = $pgsqlConnection->lastSql ?? '';
 
-    expect(str_contains($mysqlSql, 'AND price > ?'))->toBeTrue()
-        ->and(str_contains($pgsqlSql, 'AND price > ?'))->toBeTrue();
+    expect(str_contains($mysqlSql, 'AND (price > ?)'))->toBeTrue()
+        ->and(str_contains($pgsqlSql, 'AND (price > ?)'))->toBeTrue();
 });
 
 it(

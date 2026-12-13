@@ -24,7 +24,7 @@ use Marko\Core\Path\ProjectPaths;
 
 function makeTempDir(): string
 {
-    $dir = sys_get_temp_dir() . '/codeindexer-test-' . uniqid();
+    $dir = sys_get_temp_dir() . '/codeindexer-test-' . bin2hex(random_bytes(6));
     mkdir($dir, 0755, true);
 
     return $dir;

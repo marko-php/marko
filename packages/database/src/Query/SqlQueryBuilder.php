@@ -76,9 +76,9 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     private array $groups = [];
 
     /**
-     * @var array{expression: string, bindings: array}|null
+     * @var list<array{expression: string, bindings: array<int, mixed>}>
      */
-    private ?array $havingClause = null;
+    private array $havingClauses = [];
 
     /**
      * @var array<array{column: string, direction: SortDirection, raw: bool}>
@@ -468,7 +468,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     ): static {
         IdentifierValidator::assertNoDangerousPatterns($expression, $this->hashStartsComment());
 
-        $this->havingClause = [
+        $this->havingClauses[] = [
             'expression' => $expression,
             'bindings' => $bindings,
         ];
@@ -1181,13 +1181,19 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
     private function buildHavingClause(): string
     {
-        if ($this->havingClause === null) {
+        if ($this->havingClauses === []) {
             return '';
         }
 
-        $this->bindings = array_merge($this->bindings, $this->havingClause['bindings']);
+        $expressions = [];
+        $wrap = count($this->havingClauses) > 1;
 
-        return ' HAVING ' . $this->havingClause['expression'];
+        foreach ($this->havingClauses as $having) {
+            $expressions[] = $wrap ? '(' . $having['expression'] . ')' : $having['expression'];
+            $this->bindings = array_merge($this->bindings, $having['bindings']);
+        }
+
+        return ' HAVING ' . implode(' AND ', $expressions);
     }
 
     private function buildJoinClause(): string
@@ -1240,6 +1246,10 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      * whereRaw) are present, the where()/orWhere() list is wrapped in parentheses, so the OR branch
      * cannot escape the conditions ANDed after it. Without an OR, or without other condition types,
      * the list is emitted unwrapped.
+     *
+     * Raw rule: each whereRaw() expression is wrapped in parentheses when the clause holds any other
+     * condition, including another whereRaw(), so an OR inside it cannot escape the AND-combination.
+     * A single raw expression that is the whole clause is emitted as written.
      */
     private function buildWhereClause(): string
     {
@@ -1390,11 +1400,18 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         }
 
         // Raw WHERE conditions
+        $groupRaw = $conditions !== []
+            || count($this->rawWheres) > 1;
+
         foreach ($this->rawWheres as $rawWhere) {
+            $expression = $groupRaw
+                ? '(' . $rawWhere['expression'] . ')'
+                : $rawWhere['expression'];
+
             if (empty($conditions)) {
-                $conditions[] = $rawWhere['expression'];
+                $conditions[] = $expression;
             } else {
-                $conditions[] = 'AND ' . $rawWhere['expression'];
+                $conditions[] = 'AND ' . $expression;
             }
 
             foreach ($rawWhere['bindings'] as $binding) {
@@ -1550,7 +1567,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $clause = match (true) {
             $this->distinct => 'distinct()',
             $this->groups !== [] => 'groupBy()',
-            $this->havingClause !== null => 'having()',
+            $this->havingClauses !== [] => 'having()',
             $this->limitValue !== null => 'limit()',
             $this->offsetValue !== null => 'offset()',
             $this->unions !== [] => $this->unions[0]['type'] === 'UNION' ? 'union()' : 'unionAll()',

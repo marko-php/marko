@@ -41,6 +41,16 @@ class PageCacheException extends MarkoException
         );
     }
 
+    public static function tagPlaceholder(
+        string $tag,
+    ): self {
+        return new self(
+            message: "Invalid #[Cacheable] tag '$tag': route placeholders in tags are not filled in.",
+            context: 'While constructing a #[Cacheable] attribute on a controller action.',
+            suggestion: 'Tags are literal. Return the tag from a class that implements ' . CacheTagProviderInterface::class . " and name that class in provider, e.g. #[Cacheable(ttlSeconds: 3600, provider: ProductTagProvider::class)]. If the braces in '$tag' were meant literally, remove them.",
+        );
+    }
+
     public static function negativeMaxVariantsPerPath(
         int $max,
     ): self {

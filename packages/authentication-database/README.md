@@ -1,6 +1,6 @@
 # marko/authentication-database
 
-Database-backed password reset token storage --- reset tokens survive cache flushes and `auth:clear-reset-tokens` deletes expired rows.
+Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and `auth:clear-reset-tokens` and `auth:clear-tokens` delete expired rows.
 
 ## Installation
 
@@ -8,7 +8,7 @@ Database-backed password reset token storage --- reset tokens survive cache flus
 composer require marko/authentication-database
 ```
 
-Requires `marko/database` and one of its drivers. Then run `marko db:migrate` to create the `password_reset_tokens` table from the entity the package ships.
+Requires `marko/database` and one of its drivers. Then run `marko db:migrate` to create the `password_reset_tokens` and `remember_tokens` tables from the entities the package ships.
 
 ## Quick Example
 
@@ -25,7 +25,7 @@ public function forgotPassword(string $email): void
 }
 ```
 
-Installing this package replaces the cache-backed `PasswordResetTokenRepositoryInterface` default of `marko/authentication`, so the broker stores tokens in the table. Schedule `marko auth:clear-reset-tokens` to delete expired ones.
+Installing this package replaces the cache-backed `PasswordResetTokenRepositoryInterface` default of `marko/authentication`, so the broker stores tokens in the table. Schedule `marko auth:clear-reset-tokens` to delete expired ones. It also binds `RememberTokenStorageInterface`, so every session guard keeps one remember-me token per device in `remember_tokens`. Schedule `marko auth:clear-tokens` to delete expired ones.
 
 ## Documentation
 

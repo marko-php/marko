@@ -160,7 +160,7 @@ describe('MySqlQueryBuilder whereExists', function (): void {
 
         expect($connection->lastQuerySql)->toBe(
             'SELECT * FROM `users` WHERE `active` = ? AND `role` NOT IN (?) AND EXISTS (SELECT * FROM `posts` AS `p` '
-            . 'WHERE `p`.`title` = ? AND `p`.`user_id` = `users`.`id`) AND LOWER(email) = ?',
+            . 'WHERE `p`.`title` = ? AND `p`.`user_id` = `users`.`id`) AND (LOWER(email) = ?)',
         )->and($connection->lastQueryBindings)->toBe(['outer', 'banned', 'sub', 'raw']);
     });
 

@@ -15,4 +15,12 @@ readonly class TranslationEntry
         public int $line,
         public string $module,
     ) {}
+
+    /**
+     * The key as written in code: `posts.title`, or `blog::posts.title` with a namespace.
+     */
+    public function reference(): string
+    {
+        return $this->namespace === null ? $this->key : $this->namespace . '::' . $this->key;
+    }
 }

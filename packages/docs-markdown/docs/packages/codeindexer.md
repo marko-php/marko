@@ -5,7 +5,7 @@ description: Static analysis library that indexes Marko modules into a cached sy
 
 Static analysis library that indexes Marko modules — attributes, configs, templates, and translations — into a cached symbol table. `codeindexer` is the shared foundation that powers Marko's AI development tooling: `marko/mcp` (the MCP server) and `marko/lsp` (the language server) both build on its index rather than re-parsing the project themselves.
 
-It walks every module discovered under `vendor/`, `modules/`, and `app/`, parses their PHP attributes (`#[Observer]`, `#[Plugin]`, `#[Preference]`, `#[Command]`, route attributes) plus config/template/translation files, adds the config keys defined in the project-root `config/` directory, and writes the result to a single on-disk cache. The cache is lazy-loaded and auto-rebuilt when stale, so reads are cheap.
+It walks every module discovered under `vendor/`, `modules/`, and `app/`, parses their PHP attributes (`#[Observer]`, `#[Plugin]`, `#[Preference]`, `#[Command]`, route attributes) plus config/template/translation files, adds the config keys defined in the project-root `config/` directory and the translations in the project-root `lang/` directory, and writes the result to a single on-disk cache. The cache is lazy-loaded and auto-rebuilt when stale, so reads are cheap.
 
 It discovers modules with the same rules core uses to load them. A package is indexed only when its `composer.json` sets `extra.marko.module` to `true`, whether it lives in `vendor/`, `modules/`, or `app/`. Other Composer packages (an SDK, a utility library) are skipped, so large generated files inside them are never parsed.
 
@@ -86,7 +86,7 @@ class TemplatePath
 
 ### Rebuilding the index
 
-The running MCP/LSP server re-checks staleness on **every read** — there is no TTL window. Any addition, edit, or deletion under `app/`, `modules/`, or the project-root `config/`, and any `composer require`, `update`, or `remove`, is visible to tooling on the very next tool call, with no server restart or manual rebuild. You can also force a clean rebuild from the CLI:
+The running MCP/LSP server re-checks staleness on **every read** — there is no TTL window. Any addition, edit, or deletion under `app/`, `modules/`, or the project-root `config/` and `lang/`, and any `composer require`, `update`, or `remove`, is visible to tooling on the very next tool call, with no server restart or manual rebuild. You can also force a clean rebuild from the CLI:
 
 ```bash
 marko indexer:rebuild
@@ -95,13 +95,13 @@ marko indexer:rebuild
 This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, preferences, commands, routes, config keys, templates, and translations indexed.
 
 :::note[What the on-read staleness check covers]
-- **`app/`, `modules/`, and the project-root `config/`**: every file is tracked. A file newer than the cache, or a file added or deleted since the last build, marks the index stale.
+- **`app/`, `modules/`, and the project-root `config/` and `lang/`**: every file is tracked. A file newer than the cache, or a file added or deleted since the last build, marks the index stale.
 - **Composer packages in `vendor/`**: tracked through Composer's own state file. The cache records the mtime and size of `vendor/composer/installed.json` (falling back to `composer.lock` when it is missing), which Composer rewrites on every `composer require`, `update`, and `remove`. A change marks the index stale, so new packages appear and removed ones disappear on the next read.
 
 Hand edits to individual files inside `vendor/` are not tracked. Use `marko indexer:rebuild` for those, to force a clean rebuild, or to warm a cold cache (e.g. after a fresh clone or a `devai:install`). It is not needed for routine development or after Composer commands.
 :::
 
-Config keys from the project-root `config/` directory are recorded with the module name `project` (`IndexCache::ROOT_CONFIG_MODULE`), so tooling such as `marko-lsp` recognizes app-level keys and overrides.
+Config keys from the project-root `config/` directory are recorded with the module name `project` (`IndexCache::ROOT_CONFIG_MODULE`), so tooling such as `marko-lsp` recognizes app-level keys and overrides. Translations from the project-root `lang/` directory are recorded with the same module name. They override the plain keys (`posts.title`) of every module, not the namespaced ones (`blog::posts.title`).
 
 Array sections are indexed as keys of type `array`, next to the keys inside them. Their default value is not recorded.
 
@@ -125,7 +125,7 @@ The concrete indexer. Holds both the raw key/value cache and the high-level symb
 | `getConfigKeys()` | `list<ConfigKeyEntry>` | All config keys |
 | `getConfigFiles()` | `list<ConfigFileEntry>` | Every config file, with the prefixes below which not every key can be listed |
 | `getTemplates()` | `list<TemplateEntry>` | Latte and Twig templates of enabled modules, strongest module first |
-| `getTranslationKeys()` | `list<TranslationEntry>` | All translation keys |
+| `getTranslationKeys()` | `list<TranslationEntry>` | The winning entry for each key and locale, from the `lang/` folders of enabled modules and of the project. A module's key is listed twice: plain, and with the module's short name as `namespace` (`blog::posts.title`) |
 | `findObserversForEvent(string $eventClass)` | `list<ObserverEntry>` | Observers listening to a given event |
 | `findPluginsForTarget(string $targetClass)` | `list<PluginEntry>` | Plugins targeting a given class |
 

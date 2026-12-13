@@ -43,7 +43,7 @@ The codeindexer is the shared data layer. It walks every installed module and sc
 - PHP source files for attributes (observers, plugins, preferences, commands, routes)
 - `config/` directories for config key definitions
 - `resources/views/` for template entries
-- `resources/translations/` for translation keys
+- `lang/` for translation keys
 - Module metadata (`module.php`, `composer.json` files)
 
 It serializes the result to a file cache at `.marko/index.cache` in the project root.

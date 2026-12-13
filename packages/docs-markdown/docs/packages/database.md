@@ -593,7 +593,7 @@ composer require marko/encryption-openssl
 - **Any PHP type.** The property is converted by its normal cast first (an `array` becomes JSON, an enum its backing value, a datetime its database-timezone string), then the string is encrypted. Reads decrypt first, then convert. `#[Encrypted]` cannot be combined with `#[Cast]` on the same property (`EntityException`). If a decrypted value is not valid JSON when it is hydrated into an `array` property, the `EntityException` (`invalidJsonFromDatabase()`) never shows the value, because it may be the plaintext of an encrypted column. It reports the value's type and, for strings, its byte length.
 - **Schema.** The column is always `text`, whatever the PHP type. Declaring any other `type:` throws `EntityException`.
 - **Loud setup errors.** `#[Encrypted]` without `marko/encryption` installed, or without an `EncryptorInterface` binding, throws `EntityException` when the entity metadata is parsed --- not on the first save.
-- **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
+- **Not queryable.** Ciphertext changes on every write, so encrypted columns cannot be searched, indexed or unique. `findBy()`/`findOneBy()`/`existsBy()` on an encrypted property throws `EntityException`, whether you use the property name or its column name, as does marking an encrypted column as a primary key, `unique: true`, or including it in an `#[Index]` (thrown when the entity metadata is parsed).
 - **Bound to its column.** Each value is encrypted with `table.column` as associated data, so ciphertext copied into another encrypted column or table fails to decrypt. Renaming the table or column changes the associated data, so existing values stop decrypting: decrypt them under the old name and re-encrypt them under the new one as part of the rename. Values written before this binding existed carry empty associated data and still decrypt while `encryption.aad_fallback` is `true`; re-save them, then turn the fallback off. See [Binding Ciphertext with Associated Data](/docs/packages/encryption/#binding-ciphertext-with-associated-data).
 - **Always set.** An unset `#[Encrypted]` property throws `EntityException` on save, also when its column has a default. The database would store the default as plain text, and the next load could not decrypt it. See [Column Defaults](#column-defaults).
 - **`NULL` is not encrypted.** A nullable encrypted column reveals whether a value is set.
@@ -750,9 +750,11 @@ The base `Repository` provides three ways to query, each suited to a different u
 
 | Method                              | When to use                                                                 |
 |-------------------------------------|-----------------------------------------------------------------------------|
-| `findBy(array $criteria)`           | Simple equality matches on columns                                          |
+| `findBy(array $criteria)`           | Simple equality matches on properties or columns                            |
 | `matching(QuerySpecification ...)`  | Reusable, composable query fragments shared across repositories             |
 | `query()`                           | One-off custom queries --- joins, raw conditions, ordering, limits, offsets |
+
+A key in `findBy()`, `findOneBy()` and `existsBy()` may be a property name (`createdAt`) or its column name (`created_at`). Both give the same result. The value is always the PHP value, so it goes through the property's cast. If one property's name is another property's column name, the property name wins.
 
 `findBy()`, `findOneBy()` and `existsBy()` throw a `RepositoryException` in two cases:
 
@@ -895,7 +897,7 @@ $rows = $this->query()
     ->get();
 ```
 
-`whereRaw` conditions are AND-combined with all other `where*` conditions and are also honoured by aggregate methods (`count`, `min`, `max`, `sum`, `avg`).
+`whereRaw` conditions are AND-combined with all other `where*` conditions. Each expression is grouped in parentheses, so an `OR` inside it stays inside it. A single `whereRaw` that is the whole clause stays as written. Aggregate methods (`count`, `min`, `max`, `sum`, `avg`) also honour `whereRaw`.
 
 #### Aggregate functions
 
@@ -939,6 +941,8 @@ $this->query()
     ->having('COUNT(*) > ?', [5])
     ->get();
 ```
+
+Repeated `having()` calls are combined with `AND`, each expression in parentheses, with bindings in call order. A single `having()` stays as written.
 
 #### DISTINCT and UNION
 
@@ -1914,6 +1918,38 @@ A data migration is a PHP file that returns an anonymous class. It lives in a `D
 - A file in `src/Data/` that declares a named class, interface, trait or enum is an ordinary class. It is skipped: it is read, never run.
 - Every other file in `src/Data/` is a data migration. One that returns something else fails `db:migrate` with `Migration '...' is invalid`.
 - The same file name in `Data/` and `src/Data/` of one module throws a `MigrationException` that names both paths. Rename or remove one of the files.
+
+The class extends `DataMigration`, whose `insert()`, `update()` and `delete()` helpers quote the table and column names:
+
+```php title="app/blog/Data/001_post_statuses.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Migration\DataMigration;
+
+return new class () extends DataMigration
+{
+    public function up(
+        ConnectionInterface $connection,
+    ): void {
+        $this->insert($connection, 'post_statuses', [
+            ['code' => 'draft', 'label' => 'Draft'],
+            ['code' => 'published', 'label' => 'Published'],
+        ]);
+    }
+
+    public function down(
+        ConnectionInterface $connection,
+    ): void {
+        $this->delete($connection, 'post_statuses', ['code' => 'draft']);
+        $this->delete($connection, 'post_statuses', ['code' => 'published']);
+    }
+};
+```
+
+`marko db:migrate` runs it once and records it in the `migrations` table. Pending files in `database/migrations/` run first, then the data migrations of all modules in order of file name. In development, migrations for entity changes are generated after that, so create the table with `db:migrate` before you add the data migration that fills it.
 
 ### Migration Transactions
 

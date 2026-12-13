@@ -22,6 +22,9 @@ class RecordingQueryConnection implements ConnectionInterface, TransactionInterf
 
     public string $lastExecuteSql = '';
 
+    /** @var array<mixed> */
+    public array $lastExecuteBindings = [];
+
     public function __construct(
         public bool $open = true,
         /** @var array<array<string, mixed>> Rows returned by query() */
@@ -52,6 +55,7 @@ class RecordingQueryConnection implements ConnectionInterface, TransactionInterf
         array $bindings = [],
     ): int {
         $this->lastExecuteSql = $sql;
+        $this->lastExecuteBindings = $bindings;
 
         return 1;
     }

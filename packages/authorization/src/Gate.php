@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Authorization;
 
+use Closure;
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authorization\Contracts\GateInterface;
 use Marko\Authorization\Contracts\PolicyBeforeInterface;
 use Marko\Authorization\Event\AbilityCheckedEvent;
@@ -17,8 +20,8 @@ use Marko\Core\Event\EventDispatcherInterface;
 /**
  * Decides abilities in a fixed order:
  *
- * 1. When the guard is an AbilityScopedGuardInterface (the token guard), an
- *    authenticated user's credential must grant the ability: a token scoped
+ * 1. When the guard is an AbilityScopedGuardInterface (the token guard), the
+ *    credential of any signed-in user must grant the ability: a token scoped
  *    to ['posts:read'] is denied 'posts:delete' whatever else would allow it.
  *    Guests are not affected, so closures and policies that allow guests keep
  *    working.
@@ -29,14 +32,20 @@ use Marko\Core\Event\EventDispatcherInterface;
  * 5. Anything undefined is denied.
  *
  * Every decision is announced with an AbilityCheckedEvent.
+ *
+ * The guard is asked for at every check, so a guard replaced after the Gate
+ * was built is the one used from the next check on.
  */
 class Gate implements GateInterface
 {
     /** @var array<string, callable> */
     private array $abilities = [];
 
+    /**
+     * @param Closure(): GuardInterface $guard Called at every check
+     */
     public function __construct(
-        private readonly GuardInterface $guard,
+        private readonly Closure $guard,
         private readonly PolicyRegistry $policyRegistry,
         private readonly GateHookRegistry $gateHookRegistry,
         private readonly EventDispatcherInterface $eventDispatcher,
@@ -50,19 +59,21 @@ class Gate implements GateInterface
     }
 
     /**
-     * @throws PolicyException
+     * @throws AuthException|PolicyException
      */
     public function allows(
         string $ability,
         mixed ...$arguments,
     ): bool {
-        $user = $this->resolveUser();
+        $guard = ($this->guard)();
+        $guardUser = $guard->user();
+        $user = $this->resolveUser($guardUser);
 
-        // A scoped credential (an API token) can only narrow the user's authority
+        // A scoped credential (an API token) can only narrow the authority of any signed-in user
         if (
-            $user !== null
-            && $this->guard instanceof AbilityScopedGuardInterface
-            && !$this->guard->hasAbility($ability)
+            $guardUser !== null
+            && $guard instanceof AbilityScopedGuardInterface
+            && !$guard->hasAbility($ability)
         ) {
             return $this->decide($user, $ability, $arguments, false, AbilityDecisionSource::TokenScope);
         }
@@ -98,7 +109,7 @@ class Gate implements GateInterface
     }
 
     /**
-     * @throws PolicyException
+     * @throws AuthException|PolicyException
      */
     public function denies(
         string $ability,
@@ -108,7 +119,7 @@ class Gate implements GateInterface
     }
 
     /**
-     * @throws AuthorizationException|PolicyException
+     * @throws AuthException|AuthorizationException|PolicyException
      */
     public function authorize(
         string $ability,
@@ -134,10 +145,9 @@ class Gate implements GateInterface
         $this->policyRegistry->register($entityClass, $policyClass);
     }
 
-    private function resolveUser(): ?AuthorizableInterface
-    {
-        $user = $this->guard->user();
-
+    private function resolveUser(
+        ?AuthenticatableInterface $user,
+    ): ?AuthorizableInterface {
         if ($user instanceof AuthorizableInterface) {
             return $user;
         }

@@ -184,7 +184,7 @@ function makeIndexCacheWithConfigKey(
     };
 
     // Use a unique temp dir so IndexCache can build its cache file
-    $tmpDir = sys_get_temp_dir() . '/lsp-test-index-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/lsp-test-index-' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
 
     $cache = new IndexCache(

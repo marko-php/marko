@@ -5,7 +5,7 @@ description: Mail contracts and message building — compose emails with a fluen
 
 Mail contracts and message building --- compose emails with a fluent API and send them through any mail driver. This package provides the `MailerInterface`, the fluent `Message` builder, and the `Address` and `Attachment` value objects. It contains no transport implementation; install a driver like `marko/mail-smtp` or `marko/mail-log` for actual delivery. Includes a `mail:test` CLI command for verifying configuration.
 
-**This package defines contracts only.** Install a driver for implementation:
+**This package does not deliver mail.** Install a driver for that:
 
 - `marko/mail-smtp` --- SMTP transport
 - `marko/mail-log` --- Log-based transport (development/testing)
@@ -16,7 +16,7 @@ Mail contracts and message building --- compose emails with a fluent API and sen
 composer require marko/mail
 ```
 
-Note: You also need an implementation package such as `marko/mail-smtp` or `marko/mail-log`.
+Note: You also need an implementation package such as `marko/mail-smtp` or `marko/mail-log`. To build messages from templates with [`view()`](#template-based-emails), also install `marko/view` and a view engine (`marko/view-twig` or `marko/view-latte`).
 
 ## Usage
 

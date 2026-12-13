@@ -175,7 +175,8 @@ it('fails the cached boot naming APP_ENV when the cache was built in another env
     } catch (ConfigCacheException $exception) {
         $thrown = $exception;
     } finally {
-        // The failed boot leaves its bootstrap exception handler installed; hand control back to PHPUnit
+        // The failed boot leaves the error and exception handlers of errors-simple installed; hand control back to PHPUnit
+        restore_error_handler();
         restore_exception_handler();
     }
 

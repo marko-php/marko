@@ -304,7 +304,7 @@ public function logout(): Response
 }
 ```
 
-`logout()` removes the user from the session, clears the remember token (with [per-device tokens](#per-device-tokens), only the current device's), and regenerates the session ID (deleting the old session), so the logged-out session ID cannot be reused on a shared machine. Other session data (for example, another guard's login) is kept; call `$session->destroy()` yourself if you want to discard everything. With [marko/security](/docs/packages/security/) installed, the CSRF token is also rotated on every login and logout.
+`logout()` removes the user from the session, clears the remember token (with [per-device tokens](#per-device-tokens), only the current device's, plus a token in the old column when this device's cookie holds it), and regenerates the session ID (deleting the old session), so the logged-out session ID cannot be reused on a shared machine. Other session data (for example, another guard's login) is kept; call `$session->destroy()` yourself if you want to discard everything. With [marko/security](/docs/packages/security/) installed, the CSRF token is also rotated on every login and logout.
 
 ### Logging Out Other Devices
 
@@ -319,7 +319,7 @@ $this->authManager->logoutOtherDevices($user, 'admin'); // a named guard
 
 Outside a request (a command or queue job), there is no current device to keep, so it ends every session and remembered device of the given user.
 
-**Remember-me devices** are always ended. With [per-device tokens](#per-device-tokens), every token the guard issued to the user is deleted except the current device's (`RememberTokenStorageInterface::deleteAllForUser()`). Without them, the user's single column token is rotated when the current device holds it (keeping its expiry), or cleared otherwise, so no other device's cookie matches it again.
+**Remember-me devices** are always ended. With [per-device tokens](#per-device-tokens), every token the guard issued to the user is deleted except the current device's (`RememberTokenStorageInterface::deleteAllForUser()`). A column token left over from before you bound the storage is ended too: if the current device holds it, it moves to its own device row with the same expiry, and the column is cleared either way. Without per-device tokens, the user's single column token is rotated when the current device holds it (keeping its expiry), or cleared otherwise, so no other device's cookie matches it again.
 
 **Sessions** are ended only when the user entity implements `HasSessionVersionInterface`. Session handlers have no per-user index, so the guard versions sessions instead: it copies the user's session version into the session at login (`auth_{guard}_session_version`) and logs out a session whose copy no longer matches, on that session's next request. `logoutOtherDevices()` stores a random new version on the user, saves it through the [user persister](#saving-changed-users) of the guard's provider, and moves the current session to it. This works with every session driver:
 
@@ -720,7 +720,7 @@ class LoginController
 
 ### Per-Device Tokens
 
-When a `RememberTokenStorageInterface` implementation is bound, every session guard issues **one token per device** instead of a single token on the user. [marko/admin-auth](/docs/packages/admin-auth/#remember-me-tokens) binds one backed by a `remember_tokens` table, which serves the admin guard and your app's own session guards alike.
+When a `RememberTokenStorageInterface` implementation is bound, every session guard issues **one token per device** instead of a single token on the user. [marko/authentication-database](/docs/packages/authentication-database/#remember-me-tokens) binds one backed by a `remember_tokens` table, which serves every session guard in the app, the admin guard included. [marko/admin-auth](/docs/packages/admin-auth/#remember-me-tokens) installs it.
 
 - `login($user, remember: true)` stores a new row (guard, user ID, a random selector, the SHA-256 hash of a random validator, the expiry, and the browser's `User-Agent`) and sends a `remember_{guard}` cookie holding `{selector}:{validator}`.
 - A later request looks the row up by guard and selector and compares the validator's hash with `hash_equals()`. An unknown selector clears the cookie; a wrong validator (a tampered cookie) is rejected and the row is left alone.
@@ -728,7 +728,7 @@ When a `RememberTokenStorageInterface` implementation is bound, every session gu
 - An expired row, or one whose user no longer exists, is deleted along with the cookie.
 - `logout()` deletes only the current device's row. The user's other devices stay remembered, and a remember-me login on one device never rotates another device's token. To end them too, use [`logoutOtherDevices()`](#logging-out-other-devices).
 
-Without a binding, guards fall back to the single-column token described below. A cookie issued by that path (`{user id}|{token}`) is still honored after you install per-device storage: on its next use the column token is cleared and the device moves to its own row, so remembered users are not logged out by the upgrade.
+Without a binding, guards fall back to the single-column token described below. A cookie issued by that path (`{user id}|{token}`) is still honored after you install per-device storage: on its next use the column token is cleared and the device moves to its own row, so remembered users are not logged out by the upgrade. Until then, `logout()` clears the column token only when this device's cookie holds it, so another device holding it stays remembered.
 
 #### Clearing Expired Tokens
 
@@ -739,7 +739,7 @@ marko auth:clear-tokens          # delete expired remember tokens
 marko auth:clear-tokens --force  # delete every remember token (logs every remembered device out)
 ```
 
-The command calls `RememberTokenStorageInterface::clearExpiredTokens()` (or `clearAllTokens()` with `--force`), so it needs a storage binding such as marko/admin-auth's.
+The command calls `RememberTokenStorageInterface::clearExpiredTokens()` (or `clearAllTokens()` with `--force`), so it needs a storage binding such as marko/authentication-database's. Without one it throws a `NoDriverException`.
 
 ### How It Works
 
@@ -876,7 +876,7 @@ Tokens are keyed by the user's auth identifier, not their email, so changing an 
 1. Implement `CanResetPasswordInterface` on your user entity. It extends `AuthenticatableInterface` with `setAuthPassword()` and `getEmailForPasswordReset()`.
 2. Bind a [`UserPersisterInterface`](#saving-changed-users) that saves the entity.
 3. Bind a `ResetLinkNotifierInterface` that delivers the link.
-4. Install a persistent cache driver, such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/). Both the default token repository, `CachePasswordResetTokenRepository`, and the throttle keep their data in the cache. To keep reset tokens in a database table instead, so they survive cache flushes, install [marko/authentication-database](/docs/packages/authentication-database/).
+4. Install a persistent cache driver, such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/). Both the default token repository, `CachePasswordResetTokenRepository`, and the throttle keep their data in the cache. To keep reset tokens in a database table instead, so they survive cache flushes, install [marko/authentication-database](/docs/packages/authentication-database/). It also switches on [per-device remember-me tokens](#per-device-tokens).
 
 ```php title="app/web/src/Entity/User.php"
 use Marko\Authentication\CanResetPasswordInterface;
@@ -2239,7 +2239,7 @@ public function isExpired(DateTimeImmutable $createdAt): bool;
 
 ### RememberTokenStorageInterface
 
-Per-device remember-me tokens. Bound by [marko/admin-auth](/docs/packages/admin-auth/#remember-me-tokens) (`RememberTokenRepository`); bind your own implementation to store them elsewhere. See [Per-Device Tokens](#per-device-tokens).
+Per-device remember-me tokens. Bound by [marko/authentication-database](/docs/packages/authentication-database/#remember-me-tokens) (`Marko\Authentication\Database\Repository\RememberTokenRepository`); bind your own implementation to store them elsewhere. See [Per-Device Tokens](#per-device-tokens).
 
 ```php
 public function store(RememberTokenRecord $token): void;

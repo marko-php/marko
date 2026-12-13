@@ -18,6 +18,7 @@ use Marko\AdminAuth\PermissionRegistry;
 use Marko\AdminAuth\RegisteredPermission;
 use Marko\AdminAuth\Tests\Fixtures\FixedAdminGuardResolver;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
@@ -113,6 +114,10 @@ it('binds PermissionRegistryInterface to PermissionRegistry as a singleton in mo
 
     expect($module['singletons'][PermissionRegistryInterface::class] ?? null)->toBe(PermissionRegistry::class)
         ->and($module['bindings'])->not->toHaveKey(PermissionRegistryInterface::class);
+});
+
+it('leaves the remember token storage binding to marko/authentication-database', function (): void {
+    expect(adminAuthModule()['bindings'])->not->toHaveKey(RememberTokenStorageInterface::class);
 });
 
 it('resolves the same PermissionRegistry instance each time from the module bindings', function (): void {

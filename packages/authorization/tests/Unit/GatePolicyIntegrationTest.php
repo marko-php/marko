@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authorization\Tests\Unit;
 
 use DateTimeImmutable;
+use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Exceptions\AuthorizationException;
 use Marko\Authorization\Exceptions\PolicyException;
@@ -105,8 +106,10 @@ function createIntegrationGate(
     ?FakeGuard $guard = null,
     ?PolicyRegistry $registry = null,
 ): Gate {
+    $defaultGuard = $guard ?? new FakeGuard(name: 'integration-test', attemptResult: false);
+
     return new Gate(
-        guard: $guard ?? new FakeGuard(name: 'integration-test', attemptResult: false),
+        guard: fn (): GuardInterface => $defaultGuard,
         policyRegistry: $registry ?? new PolicyRegistry(),
         gateHookRegistry: GateHooks::registry(),
         eventDispatcher: new FakeEventDispatcher(),

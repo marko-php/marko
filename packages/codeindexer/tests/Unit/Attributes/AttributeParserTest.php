@@ -28,7 +28,7 @@ it('parses class-level Observer attributes with event class reference', function
 
 it('records syntax-error files as diagnostics without aborting the scan', function (): void {
     // Create a module that includes a broken file alongside valid ones
-    $tmpDir = sys_get_temp_dir() . '/marko-diag-test-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko-diag-test-' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0777, true);
 
     file_put_contents($tmpDir . '/src/GoodObserver.php', <<<'PHP'
@@ -71,7 +71,7 @@ it(
     'does not require target classes to be autoloadable (pure AST traversal, no class loading)',
     function (): void {
         // Create a temporary module pointing to a file that references non-autoloadable classes
-        $tmpDir = sys_get_temp_dir() . '/marko-ast-test-' . uniqid();
+        $tmpDir = sys_get_temp_dir() . '/marko-ast-test-' . bin2hex(random_bytes(6));
         mkdir($tmpDir . '/src', 0777, true);
 
         file_put_contents($tmpDir . '/src/NonAutoloadableObserver.php', <<<'PHP'
@@ -119,7 +119,7 @@ it(
 it('returns empty entries for modules with no attributes', function (): void {
     $emptyModule = new ModuleInfo(
         name: 'empty/module',
-        path: sys_get_temp_dir() . '/marko-test-empty-' . uniqid(),
+        path: sys_get_temp_dir() . '/marko-test-empty-' . bin2hex(random_bytes(6)),
         namespace: 'Empty\Module',
     );
     $parser = new AttributeParser();
@@ -271,7 +271,7 @@ it('parses method-level Before attributes with sortOrder and target method', fun
 });
 
 it('records a diagnostic and continues when a source file cannot be read', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/marko-unreadable-test-' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/marko-unreadable-test-' . bin2hex(random_bytes(6));
     mkdir($tmpDir . '/src', 0777, true);
 
     file_put_contents($tmpDir . '/src/GoodObserver.php', <<<'PHP'
@@ -316,6 +316,7 @@ it('records a diagnostic and continues when a source file cannot be read', funct
  */
 function attributeParserTestPlugins(
     string $attributes,
+    string $target = "'Sort\\\\Module\\\\Target'",
 ): array {
     $tmpDir = sys_get_temp_dir() . '/marko-plugin-sort-order-test-' . bin2hex(random_bytes(8));
     mkdir($tmpDir . '/src', 0777, true);
@@ -328,7 +329,7 @@ function attributeParserTestPlugins(
         use Marko\\Core\\Attributes\\After;
         use Marko\\Core\\Attributes\\Before;
         use Marko\\Core\\Attributes\\Plugin;
-        #[Plugin(target: 'Sort\\Module\\Target')]
+        #[Plugin(target: $target)]
         class SortOrderPlugin
         {
             public const int SORT_ORDER = 100;
@@ -372,6 +373,28 @@ it('marks a plugin sort order it cannot read as unknown', function (): void {
         ->and($plugins[1]->sortOrder)->toBe(0)
         ->and($plugins[1]->sortOrderKnown)->toBeFalse();
 });
+
+it('stores a plugin target written as a class constant as unreadable', function (string $target): void {
+    $plugins = attributeParserTestPlugins('#[Before]', $target);
+
+    expect($plugins)->toHaveCount(1)
+        ->and($plugins[0]->target)->toBe('')
+        ->and($plugins[0]->method)->toBe('hook');
+})->with([
+    'self constant' => ['self::TARGET'],
+    'constant of another class' => ['Targets::SERVICE'],
+]);
+
+it('reads a plugin target written as ::class or as a string', function (string $target): void {
+    $plugins = attributeParserTestPlugins('#[Before]', $target);
+
+    expect($plugins)->toHaveCount(1)
+        ->and($plugins[0]->target)->toBe('Sort\\Module\\Target');
+})->with([
+    'class constant' => ['Target::class'],
+    'fully qualified class constant' => ['\\Sort\\Module\\Target::class'],
+    'string' => ["'Sort\\\\Module\\\\Target'"],
+]);
 
 it('knows the sort order of a plugin that does not set one', function (): void {
     $plugins = attributeParserTestPlugins("#[Before]\n    #[After]");

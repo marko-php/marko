@@ -244,7 +244,7 @@ readonly class TrackPageViewMiddleware implements MiddlewareInterface
 
 Visit any page of your application and a row appears in `page_views`.
 
-To record the user too, inject `AuthManager` from [`marko/authentication`](/docs/packages/authentication/) and pass its `id()`, cast to a string, as `userId`. Every application that installs the module then needs a session driver and a `UserProviderInterface` binding, so add `marko/authentication` to the module's `require` as well.
+To record the user too, inject `AuthManager` from [`marko/authentication`](/docs/packages/authentication/) and pass its `id()`, cast to a string, as `userId`. Add `marko/authentication` to the module's `require` as well. `id()` asks the application's default guard, so every application that installs the module then needs a user provider (a `UserProviderInterface` binding, or a class named in `authentication.providers`) and whatever its default guard needs. A session guard, the default, needs a session driver; a token guard does not.
 
 ## Step 8: Write Tests
 

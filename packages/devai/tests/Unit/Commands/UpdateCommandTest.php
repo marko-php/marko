@@ -140,7 +140,7 @@ function readUpdateTestStream(
 }
 
 beforeEach(function (): void {
-    $this->tempRoot = sys_get_temp_dir() . '/devai-update-test-' . uniqid();
+    $this->tempRoot = sys_get_temp_dir() . '/devai-update-test-' . bin2hex(random_bytes(6));
     mkdir($this->tempRoot, 0755, true);
     $this->originalCwd = getcwd();
     chdir($this->tempRoot);
@@ -214,7 +214,7 @@ it('detects and reports newly contributed guidelines from new packages', functio
     $orchestrator = makeUpdateTestOrchestrator();
 
     // Build aggregator that returns marko/core + marko/authentication (the "new" one)
-    $tempBase = sys_get_temp_dir() . '/devai-aggregator-' . uniqid();
+    $tempBase = sys_get_temp_dir() . '/devai-aggregator-' . bin2hex(random_bytes(6));
     mkdir($tempBase . '/resources/ai/guidelines', 0755, true);
     file_put_contents($tempBase . '/resources/ai/guidelines/core.md', 'core guidelines');
     $authPkgDir = $tempBase . '/packages/marko-authentication';
@@ -505,4 +505,80 @@ it('configures the failed agent on the next update once its mcp.json is fixed', 
         ->and(readUpdateTestStream($stream))->toContain('[cursor] configured')
         ->and($servers->mine->command)->toBe('x')
         ->and($servers->{'marko-mcp'}->type)->toBe('stdio');
+});
+
+function writeUpdateTestMcpJson(
+    string $root,
+    string $agent,
+    string $relativePath,
+    string $contents,
+): void {
+    mkdir($root . '/.marko', 0755, true);
+    file_put_contents($root . '/.marko/devai.json', json_encode([
+        'agents' => [$agent],
+        'installedAt' => '2020-01-01T00:00:00+00:00',
+    ]));
+    mkdir(dirname($root . '/' . $relativePath), 0755, true);
+    file_put_contents($root . '/' . $relativePath, $contents);
+}
+
+it('accepts an mcp.json with comments that already has the marko server', function (
+    string $agent,
+    string $relativePath,
+    string $serversKey,
+): void {
+    $contents = "{\n  // my servers\n  \"$serversKey\": {\n    \"marko-mcp\": {\"command\": \"x\"}\n  }\n}\n";
+    writeUpdateTestMcpJson($this->tempRoot, $agent, $relativePath, $contents);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    $printed = readUpdateTestStream($stream);
+    expect($exitCode)->toBe(0)
+        ->and(file_get_contents($this->tempRoot . '/' . $relativePath))->toBe($contents)
+        ->and($printed)->toContain($relativePath . ' is not valid JSON')
+        ->toContain('already has marko-mcp')
+        ->not->toContain('Error:');
+})->with([
+    'cursor' => ['cursor', '.cursor/mcp.json', 'mcpServers'],
+    'copilot' => ['copilot', '.vscode/mcp.json', 'servers'],
+]);
+
+it('still fails when the marko server is only mentioned in a comment', function (string $contents): void {
+    writeUpdateTestMcpJson($this->tempRoot, 'cursor', '.cursor/mcp.json', $contents);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    expect($exitCode)->toBe(1)
+        ->and(file_get_contents($this->tempRoot . '/.cursor/mcp.json'))->toBe($contents)
+        ->and(readUpdateTestStream($stream))->toContain('Error: [cursor] Cannot read .cursor/mcp.json');
+})->with([
+    'line comment' => ["{\n  // \"marko-mcp\": {}\n  \"mcpServers\": {}\n}\n"],
+    'block comment' => ["{\n  /* \"marko-mcp\": {} */\n  \"mcpServers\": {}\n}\n"],
+    'string value' => ["{\n  // my servers\n  \"note\": \"marko-mcp\"\n}\n"],
+]);
+
+it('finds the marko server after a string that holds two slashes', function (): void {
+    $contents = "{\n  // my servers\n  \"mcpServers\": {\"docs\": {\"url\": \"https://x\"}, "
+        . "\"marko-mcp\": {\"command\": \"x\"}}\n}\n";
+    writeUpdateTestMcpJson($this->tempRoot, 'cursor', '.cursor/mcp.json', $contents);
+    ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    expect($exitCode)->toBe(0)
+        ->and(file_get_contents($this->tempRoot . '/.cursor/mcp.json'))->toBe($contents);
+});
+
+it('still fails when a valid mcp.json that is not an object holds the marko server', function (): void {
+    $contents = '[{"marko-mcp": {}}]';
+    writeUpdateTestMcpJson($this->tempRoot, 'cursor', '.cursor/mcp.json', $contents);
+    ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput(['--skip-lsp-deps']);
+
+    $exitCode = makeRealUpdateTestCommand()->execute($input, $output);
+
+    expect($exitCode)->toBe(1)
+        ->and(file_get_contents($this->tempRoot . '/.cursor/mcp.json'))->toBe($contents)
+        ->and(readUpdateTestStream($stream))->toContain('Error: [cursor] Cannot read .cursor/mcp.json');
 });

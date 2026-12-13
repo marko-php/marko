@@ -74,7 +74,7 @@ it('registers validate_module tool', function (): void {
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('flags missing composer.json in target module', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     // Intentionally do NOT create composer.json
 
@@ -95,7 +95,7 @@ it('flags missing composer.json in target module', function (): void {
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('flags duplicate Before plugin sortOrders targeting the same method', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
@@ -135,7 +135,7 @@ it('flags duplicate Before plugin sortOrders targeting the same method', functio
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('flags Preferences pointing to non-existent classes', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
@@ -164,7 +164,7 @@ it('flags Preferences pointing to non-existent classes', function (): void {
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('returns empty diagnostics for a valid module', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
@@ -186,7 +186,7 @@ it('returns empty diagnostics for a valid module', function (): void {
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('includes file and line for every finding', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     // No composer.json → triggers a finding
 
@@ -208,7 +208,7 @@ it('includes file and line for every finding', function (): void {
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('suggests a fix for each diagnostic', function (): void {
-    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . uniqid();
+    $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     // No composer.json → triggers a finding
 

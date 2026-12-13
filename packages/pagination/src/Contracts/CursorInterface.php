@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Pagination\Contracts;
 
+use JsonException;
 use Marko\Pagination\Exceptions\PaginationException;
 
 interface CursorInterface
@@ -22,6 +23,8 @@ interface CursorInterface
 
     /**
      * Encode the cursor to a URL-safe string.
+     *
+     * @throws JsonException
      */
     public function encode(): string;
 

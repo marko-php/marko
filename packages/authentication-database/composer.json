@@ -1,6 +1,6 @@
 {
     "name": "marko/authentication-database",
-    "description": "Database-backed password reset token storage for Marko Framework",
+    "description": "Database-backed password reset token and per-device remember-me token storage for Marko Framework",
     "type": "marko-module",
     "license": "MIT",
     "require": {

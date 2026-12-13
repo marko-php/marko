@@ -8,6 +8,7 @@ use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 use Marko\Admin\Discovery\AdminSectionDefinition;
 use Marko\Admin\Exceptions\AdminException;
+use Marko\Admin\Exceptions\AdminSectionNotFoundException;
 use Marko\Core\Container\ContainerInterface;
 use Throwable;
 
@@ -91,7 +92,10 @@ class AdminSectionRegistry implements AdminSectionRegistryInterface
     }
 
     /**
-     * @throws AdminException
+     * Throws AdminSectionNotFoundException for an unknown id, and a plain
+     * AdminException when the section cannot be built.
+     *
+     * @throws AdminSectionNotFoundException|AdminException
      */
     public function get(
         string $id,

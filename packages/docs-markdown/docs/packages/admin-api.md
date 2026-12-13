@@ -3,7 +3,7 @@ title: marko/admin-api
 description: Authenticated JSON endpoints for the admin panel --- exposes sections, menu items, and current user data for headless or SPA-based admin clients.
 ---
 
-Authenticated JSON endpoints for the admin panel --- exposes admin sections, menu items, and current user data for headless or SPA-based admin clients. Successful responses use a `{data, meta}` envelope; every error, whichever layer raises it, is a `{"message": ...}` body rendered by the routing [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions). Sections are filtered by user permissions, section detail includes nested menu items, and the current user endpoint returns roles and permissions. Routes are protected by `AdminAuthMiddleware`.
+Authenticated JSON endpoints for the admin panel --- exposes admin sections, menu items, and current user data for headless or SPA-based admin clients. Successful responses use a `{data, meta}` envelope; every error, whichever layer raises it, is a `{"message": ...}` body rendered by the routing [`ExceptionRenderer`](/docs/packages/routing/#errors-and-http-exceptions). Sections are filtered by user permissions, section detail includes nested menu items, filtered the same way, and the current user endpoint returns roles and permissions. Routes are protected by `AdminAuthMiddleware`.
 
 ## Installation
 
@@ -104,7 +104,9 @@ Response:
 }
 ```
 
-Returns 404 if the section ID does not exist or if the authenticated user does not have access to any menu item in that section (same visibility rules as the list endpoint).
+Only the menu items the authenticated user can use are listed: items without a permission, and items covered by the user's permissions, wildcards included.
+
+Returns 404 if the section ID does not exist or if the authenticated user does not have access to any menu item in that section (same visibility rules as the list endpoint). A section that fails to build is a server error, not a 404: the `AdminException` reaches the error handler, as it does for the section list.
 
 ### Current User
 

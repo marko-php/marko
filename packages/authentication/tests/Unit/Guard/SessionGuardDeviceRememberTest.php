@@ -187,6 +187,38 @@ describe('SessionGuard per-device remember tokens', function (): void {
         expect($world->storage->findBySelector('web', cookieSelector($victim)))->not->toBeNull();
     });
 
+    it(
+        'rejects an old single-column cookie after the device that holds it logs out with device storage',
+        function (): void {
+            $world = new DeviceRememberWorld();
+            $laptop = new FakeCookieJar();
+            $guard = $world->deviceGuard($laptop);
+            $guard->login($world->user);
+            $world->user->setRememberToken($world->tokenManager->hash('old-token'));
+            $world->user->setRememberTokenExpiresAt($world->clock->now()->modify('+30 minutes'));
+            $laptop->set('remember_web', '42|old-token');
+            $copy = new FakeCookieJar();
+            $copy->set('remember_web', '42|old-token');
+
+            $guard->logout();
+
+            expect($world->deviceGuard($copy)->user())->toBeNull();
+        },
+    );
+
+    it('keeps another device\'s column token when this device logs out', function (): void {
+        $world = new DeviceRememberWorld();
+        $laptop = $world->rememberedDevice();
+        $world->user->setRememberToken($world->tokenManager->hash('old-token'));
+        $world->user->setRememberTokenExpiresAt($world->clock->now()->modify('+30 minutes'));
+        $phone = new FakeCookieJar();
+        $phone->set('remember_web', '42|old-token');
+
+        $world->deviceGuard($laptop)->logout();
+
+        expect($world->deviceGuard($phone)->user())->toBe($world->user);
+    });
+
     it('rejects a tampered validator and keeps the device token', function (): void {
         $world = new DeviceRememberWorld();
         $cookieJar = $world->rememberedDevice();

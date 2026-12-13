@@ -89,7 +89,7 @@ return new PackageCase(
                     private ProductRepository $productRepository,
                 ) {}
 
-                // The tag is fixed: placeholders in tags are not replaced.
+                // The tag is fixed: a placeholder in a tag throws.
                 #[Get('/product')]
                 #[Cacheable(ttlSeconds: 60, tags: ['product-1'])]
                 public function show(): Response

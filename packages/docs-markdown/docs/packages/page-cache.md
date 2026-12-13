@@ -42,7 +42,7 @@ class ProductController
 }
 ```
 
-`tags` are stored exactly as written; route placeholders such as `{id}` are not replaced. For a per-product tag, use a [tag provider](#dynamic-tags-from-the-request).
+`tags` are literal. A tag with a route placeholder, such as `product-{id}`, throws `PageCacheException::tagPlaceholder()` when routes are discovered at boot. For a per-product tag, use a [tag provider](#dynamic-tags-from-the-request). Tags returned by a provider are not checked.
 
 `PageCacheMiddleware` is automatically registered as global middleware. On the first request the response is served from the controller and stored. Subsequent requests return the stored response without executing the controller.
 
@@ -411,6 +411,7 @@ public function authMiddlewarePatterns(): array;
 | `NoDriverException` | Thrown when no driver is bound to `PageCacheInterface` |
 | `PageCacheException::negativeTtl()` | Thrown when a `#[Cacheable]` attribute declares a negative `ttlSeconds` (at route discovery) |
 | `PageCacheException::invalidQueryParam()` | Thrown when a `#[Cacheable]` `query` entry is not a non-empty string (at route discovery) |
+| `PageCacheException::tagPlaceholder()` | Thrown when a `#[Cacheable]` `tags` entry contains a route placeholder such as `product-{id}` (at route discovery) |
 | `PageCacheException::negativeMaxVariantsPerPath()` | Thrown when `page-cache.max_variants_per_path` is negative |
 | `PageCacheException::negativeDefaultTtl()` | Thrown when `page-cache.default_ttl` (`PAGE_CACHE_TTL`) is negative |
 | `PageCacheException::invalidTagProvider()` | Thrown when the class named in `provider` does not implement `CacheTagProviderInterface` |

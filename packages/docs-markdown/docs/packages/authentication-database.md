@@ -1,11 +1,11 @@
 ---
 title: marko/authentication-database
-description: Database-backed password reset token storage --- reset tokens survive cache flushes and auth:clear-reset-tokens deletes expired rows.
+description: Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and auth:clear-reset-tokens and auth:clear-tokens delete expired rows.
 ---
 
-Database-backed password reset token storage --- reset tokens survive cache flushes and `auth:clear-reset-tokens` deletes expired rows. Installing the package replaces `CachePasswordResetTokenRepository`, the cache default of [`marko/authentication`](/docs/packages/authentication/#password-reset), with `DatabasePasswordResetTokenRepository`, which keeps one hashed token per user in a `password_reset_tokens` table.
+Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and `auth:clear-reset-tokens` and `auth:clear-tokens` delete expired rows. Installing the package replaces `CachePasswordResetTokenRepository`, the cache default of [`marko/authentication`](/docs/packages/authentication/#password-reset), with `DatabasePasswordResetTokenRepository`, which keeps one hashed token per user in a `password_reset_tokens` table. It also binds `RememberTokenStorageInterface` to `RememberTokenRepository`, which keeps one remember-me token per device in a `remember_tokens` table.
 
-Implements `PasswordResetTokenRepositoryInterface` from [`marko/authentication`](/docs/packages/authentication/) and requires [`marko/database`](/docs/packages/database/) for the database connection.
+Implements `PasswordResetTokenRepositoryInterface` and `RememberTokenStorageInterface` from [`marko/authentication`](/docs/packages/authentication/) and requires [`marko/database`](/docs/packages/database/) for the database connection.
 
 ## Installation
 
@@ -30,15 +30,31 @@ The package has no config file of its own. It reads two keys of `config/authenti
 
 Installing the package is all that is required. `PasswordResetBrokerInterface` keeps working unchanged: it now stores and redeems tokens through the table instead of the cache. An app module that binds `PasswordResetTokenRepositoryInterface` itself still overrides both repositories.
 
-### Creating the Table
+### Remember-Me Tokens
 
-The package ships a `PasswordResetToken` entity (`Marko\Authentication\Database\Entity\PasswordResetToken`) that owns the `password_reset_tokens` table schema. Create the table with [`marko db:migrate`](/docs/packages/database/):
+Installing the package switches on one remember-me token per device for every session guard, with nothing to configure. Logging in with "remember me" on a second browser does not log the first one out, and logging out deletes only that browser's row. The `guard` column keeps the tokens of each guard apart. See [Per-Device Tokens](/docs/packages/authentication/#per-device-tokens) for how the cookie is checked and rotated.
+
+An app module that binds `RememberTokenStorageInterface` itself still wins. Without a binding, guards keep the single token in the user's own column.
+
+:::note
+Run `marko db:migrate` to create the `remember_tokens` table before you deploy the new code. Remember-me logins, returning remembered visitors and password resets use the tables, and fail with a `QueryException` without them. Users remembered through the old column stay signed in: their next visit moves them onto a device row and clears the column.
+:::
+
+Schedule `marko auth:clear-tokens` next to `auth:clear-reset-tokens` to delete rows that expired on devices that never came back. Add `--force` to delete every row, which logs every remembered device out.
+
+### Creating the Tables
+
+The package ships two entities, `PasswordResetToken` and `RememberToken` (both in `Marko\Authentication\Database\Entity`), that own the `password_reset_tokens` and `remember_tokens` table schemas. Create the tables with [`marko db:migrate`](/docs/packages/database/):
 
 ```bash
 marko db:migrate
 ```
 
-In development, `db:migrate` generates a migration for the table in `database/migrations/` and applies it. Commit that migration; `db:migrate` on staging and production applies it. The table has these columns on MySQL, MariaDB and PostgreSQL:
+In development, `db:migrate` generates a migration for the tables in `database/migrations/` and applies it. Commit that migration; `db:migrate` on staging and production applies it.
+
+If your app already has a table named `remember_tokens`, `db:migrate` compares it with the `RememberToken` entity and may generate changes to it. Review the generated migration. An app entity for the same table collides with this one. Rename your table or use this one.
+
+The `password_reset_tokens` table has these columns on MySQL, MariaDB and PostgreSQL:
 
 | Column | Type | Notes |
 |---|---|---|
@@ -53,6 +69,19 @@ A unique index on `(provider, user_id)` keeps one token per user: issuing a new 
 The table stores no expiry. The broker rejects a token once it is `expire_seconds` old, measured from `created_at`, so changing `expire_seconds` applies to tokens already issued.
 
 The entity only owns the schema: `DatabasePasswordResetTokenRepository` reads and writes the table with its own SQL. Because the table belongs to an entity, `db:diff` reports drift in it and [`TruncateDatabase`](/docs/packages/testing/#truncatedatabase) empties it between tests.
+
+The `remember_tokens` table has one row per remembered device:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | Integer | Auto-increment primary key |
+| `guard` | `VARCHAR(100)` | The guard the token was issued on |
+| `user_id` | `VARCHAR(100)` | The user's auth identifier as a string |
+| `selector` | `VARCHAR(64)` | Unique lookup key, kept in the cookie |
+| `validator_hash` | `VARCHAR(64)` | SHA-256 hash of the validator; the validator itself is never stored |
+| `expires_at` | `DATETIME` | When the token stops being accepted, in the database timezone; indexed |
+| `user_agent` | `VARCHAR(255)` | The browser's `User-Agent`, when sent |
+| `created_at` | `DATETIME` | When the row was stored |
 
 ### Clearing Expired Tokens
 
@@ -101,6 +130,24 @@ Implements `PrimaryReadScopeInterface`. Takes the `ConnectionInterface`.
 ### PasswordResetToken
 
 The entity that owns the `password_reset_tokens` schema. It is not used to read or write rows.
+
+### RememberTokenRepository
+
+`Marko\Authentication\Database\Repository\RememberTokenRepository` extends the `marko/database` `Repository` and implements `RememberTokenStorageInterface`. The module binds the interface to it. Methods come from `RememberTokenStorageInterface`; see [RememberTokenStorageInterface](/docs/packages/authentication/#remembertokenstorageinterface).
+
+| Method | Description |
+|---|---|
+| `store(RememberTokenRecord $token): void` | Insert one row for a device. |
+| `findBySelector(string $guard, string $selector): ?RememberTokenRecord` | The device's token, or `null`. |
+| `rotateValidator(string $guard, string $selector, string $currentValidatorHash, string $newValidatorHash): bool` | Replace the validator hash only when the current one still matches. Returns `false` when another request rotated it first. |
+| `deleteBySelector(string $guard, string $selector): void` | Delete one device's row. |
+| `deleteAllForUser(string $guard, int\|string $userId, ?string $exceptSelector = null): int` | Delete the user's rows on the guard, except `$exceptSelector`. Returns the number deleted. |
+| `clearExpiredTokens(): int` | Delete rows whose `expires_at` has passed, of every guard. Returns the number deleted. |
+| `clearAllTokens(): int` | Delete every row. Returns the number deleted. |
+
+### RememberToken
+
+The entity that owns the `remember_tokens` schema. `toRecord()` returns the row as a `RememberTokenRecord`.
 
 ## Related Packages
 
