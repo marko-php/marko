@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Plugin\AbstractInterfaceInterceptor;
 use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginInterceptedInterface;
+use Marko\Core\Plugin\PluginInterception;
 use Marko\Core\Plugin\PluginRegistry;
 
 // Test interfaces and classes
@@ -297,7 +299,8 @@ it('generates a class initialized via initInterception rather than a generated c
 
     // No generated constructor — PluginInterceptor calls initInterception() post-construction
     expect($code)->not->toContain('public function __construct')
-        ->and($code)->toContain('PluginInterception');
+        ->toContain('extends \\Marko\\Core\\Plugin\\AbstractInterfaceInterceptor')
+        ->and(class_uses(AbstractInterfaceInterceptor::class))->toContain(PluginInterception::class);
 });
 
 it('generates method bodies that delegate to interceptCall', function (): void {
@@ -507,7 +510,8 @@ it('generates classes with the PluginInterception trait', function (): void {
 
     $code = $generator->generateInterfaceWrapperCode(SampleInterface::class, $registry);
 
-    expect($code)->toContain('PluginInterception');
+    expect($code)->toContain('extends \\Marko\\Core\\Plugin\\AbstractInterfaceInterceptor')
+        ->and(class_uses(AbstractInterfaceInterceptor::class))->toContain(PluginInterception::class);
 });
 
 it('generates valid PHP that passes eval without errors', function (): void {
@@ -1135,6 +1139,11 @@ interface WrapSigReservedNameInterface
     public function getPluginTarget(): object;
 }
 
+interface WrapSigReservedCaseInterface
+{
+    public function GETPLUGINTARGET(): object;
+}
+
 abstract class WrapSigBaseConcrete implements WrapPluggedInterface
 {
     public function plugged(
@@ -1188,6 +1197,14 @@ class WrapSigReservedNameConcrete extends WrapSigBaseConcrete implements WrapSig
     }
 }
 
+class WrapSigReservedCaseConcrete extends WrapSigBaseConcrete implements WrapSigReservedCaseInterface
+{
+    public function GETPLUGINTARGET(): object
+    {
+        return $this;
+    }
+}
+
 it('leaves out another interface whose methods it cannot reproduce', function (string $concrete): void {
     $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
         WrapPluggedInterface::class,
@@ -1203,6 +1220,7 @@ it('leaves out another interface whose methods it cannot reproduce', function (s
     'return by reference' => [WrapSigReferenceReturnConcrete::class],
     'object default' => [WrapSigObjectDefaultConcrete::class],
     'reserved method name' => [WrapSigReservedNameConcrete::class],
+    'reserved method name in other case' => [WrapSigReservedCaseConcrete::class],
 ]);
 
 interface WrapSigClashInterface
@@ -1294,26 +1312,55 @@ it('leaves out another interface that declares a plugged method with a different
         ->toBe([WrapPluggedInterface::class, PluginInterceptedInterface::class]);
 });
 
+interface WrapPropReadInterface
+{
+    public string $label { get; }
+}
+
+interface WrapPropWriteInterface
+{
+    public string $note { set; }
+}
+
+interface WrapPropBothInterface
+{
+    public string $title { get; set; }
+}
+
+class WrapPropAccessConcrete extends WrapSigBaseConcrete implements
+    WrapPropReadInterface,
+    WrapPropWriteInterface,
+    WrapPropBothInterface
+{
+    public string $label = 'read';
+
+    public string $note = 'start';
+
+    public string $title = 'both';
+}
+
+it('keeps another interface that declares a property', function (): void {
+    $target = new WrapPropAccessConcrete();
+    $wrapper = wrapSigWrapper($target, $this->createStub(ContainerInterface::class));
+
+    /** @var WrapPropReadInterface&WrapPropWriteInterface&WrapPropBothInterface $wrapper */
+    $wrapper->note = 'written';
+    $wrapper->title = 'retitled';
+
+    expect($wrapper)
+        ->toBeInstanceOf(WrapPropReadInterface::class)
+        ->toBeInstanceOf(WrapPropWriteInterface::class)
+        ->toBeInstanceOf(WrapPropBothInterface::class)
+        ->and($wrapper->label)->toBe('read')
+        ->and($wrapper->title)->toBe('retitled')
+        ->and($target->note)->toBe('written')
+        ->and($target->title)->toBe('retitled');
+});
+
 interface WrapPropNamedInterface
 {
     public string $name { get; }
 }
-
-class WrapPropNamedConcrete extends WrapSigBaseConcrete implements WrapPropNamedInterface
-{
-    public string $name = 'named';
-}
-
-it('leaves out another interface that declares a property', function (): void {
-    $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
-        WrapPluggedInterface::class,
-        new PluginRegistry(),
-        WrapPropNamedConcrete::class,
-    );
-
-    expect(array_values(new ReflectionClass($className)->getInterfaceNames()))
-        ->toBe([WrapPluggedInterface::class, PluginInterceptedInterface::class]);
-});
 
 interface WrapPropChildInterface extends WrapPropNamedInterface
 {
@@ -1330,9 +1377,12 @@ class WrapPropChildConcrete extends WrapSigBaseConcrete implements WrapPropChild
     }
 }
 
-class WrapPropMixedConcrete extends WrapSigBaseConcrete implements WrapOtherInterface, WrapPropNamedInterface
+class WrapLeftOutMixedConcrete extends WrapSigBaseConcrete implements WrapOtherInterface, WrapSigStaticMethodInterface
 {
-    public string $name = 'mixed';
+    public static function make(): string
+    {
+        return 'made';
+    }
 
     public function other(
         string $value,
@@ -1349,20 +1399,413 @@ it('still keeps the other interfaces of the same class that it can reproduce', f
     $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
         WrapPluggedInterface::class,
         new PluginRegistry(),
-        WrapPropMixedConcrete::class,
+        WrapLeftOutMixedConcrete::class,
     );
 
     expect(array_values(new ReflectionClass($className)->getInterfaceNames()))
         ->toBe([WrapPluggedInterface::class, WrapOtherInterface::class, PluginInterceptedInterface::class]);
 });
 
-it('leaves out another interface that inherits a property from a parent interface', function (): void {
+it('keeps another interface that inherits a property from a parent interface', function (): void {
+    $wrapper = wrapSigWrapper(new WrapPropChildConcrete(), $this->createStub(ContainerInterface::class));
+
+    /** @var WrapPropChildInterface $wrapper */
+    expect($wrapper)
+        ->toBeInstanceOf(WrapPropChildInterface::class)
+        ->toBeInstanceOf(WrapPropNamedInterface::class)
+        ->and($wrapper->name)->toBe('child')
+        ->and($wrapper->describe())->toBe('child');
+});
+
+interface WrapPropPluggedInterface
+{
+    public string $name { get; }
+
+    public function plugged(
+        string $value,
+    ): string;
+}
+
+class WrapPropSharedConcrete implements WrapPropPluggedInterface, WrapPropNamedInterface
+{
+    public string $name = 'shared';
+
+    public function plugged(
+        string $value,
+    ): string {
+        return $value;
+    }
+}
+
+it(
+    'declares a property once when the plugged interface and another interface declare it the same way',
+    function (): void {
+        $generator = new InterceptorClassGenerator();
+        $code = $generator->generateInterfaceWrapperCode(
+            WrapPropPluggedInterface::class,
+            new PluginRegistry(),
+            WrapPropSharedConcrete::class,
+        );
+        $className = $generator->generateInterfaceWrapper(
+            WrapPropPluggedInterface::class,
+            new PluginRegistry(),
+            WrapPropSharedConcrete::class,
+        );
+        $wrapper = wrapInstance(
+            $className,
+            new WrapPropSharedConcrete(),
+            new PluginRegistry(),
+            $this->createStub(ContainerInterface::class),
+        );
+
+        /** @var WrapPropNamedInterface $wrapper */
+        expect(substr_count($code, 'string $name {'))->toBe(1)
+            ->and($wrapper)->toBeInstanceOf(WrapPropNamedInterface::class)
+            ->and($wrapper->name)->toBe('shared');
+    },
+);
+
+interface WrapPropWideInterface
+{
+    public string|int $name { get; }
+}
+
+interface WrapPropSettableInterface
+{
+    public string $name { get; set; }
+}
+
+class WrapPropWideConcrete implements WrapPropPluggedInterface, WrapPropWideInterface
+{
+    public string $name = 'wide';
+
+    public function plugged(
+        string $value,
+    ): string {
+        return $value;
+    }
+}
+
+class WrapPropSettableConcrete implements WrapPropPluggedInterface, WrapPropSettableInterface
+{
+    public string $name = 'settable';
+
+    public function plugged(
+        string $value,
+    ): string {
+        return $value;
+    }
+}
+
+interface WrapPropFirstInterface
+{
+    public string $tag { get; }
+}
+
+interface WrapPropSecondInterface
+{
+    public string|int $tag { get; }
+}
+
+class WrapPropClashingConcrete extends WrapSigBaseConcrete implements WrapPropFirstInterface, WrapPropSecondInterface
+{
+    public string $tag = 'tag';
+}
+
+interface WrapPropGetParentInterface
+{
+    public string $mix { get; }
+}
+
+interface WrapPropSetParentInterface
+{
+    public string $mix { set; }
+}
+
+interface WrapPropMergedInterface extends WrapPropGetParentInterface, WrapPropSetParentInterface {}
+
+class WrapPropMergedConcrete extends WrapSigBaseConcrete implements WrapPropMergedInterface
+{
+    public string $mix = 'mix';
+}
+
+it(
+    'leaves out another interface whose property clashes',
+    function (string $plugged, string $concrete, array $kept): void {
+        $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
+            $plugged,
+            new PluginRegistry(),
+            $concrete,
+        );
+
+        expect(array_values(new ReflectionClass($className)->getInterfaceNames()))
+            ->toBe([$plugged, ...$kept, PluginInterceptedInterface::class]);
+    },
+)->with([
+    'other type' => [WrapPropPluggedInterface::class, WrapPropWideConcrete::class, []],
+    'other hooks' => [WrapPropPluggedInterface::class, WrapPropSettableConcrete::class, []],
+    'interface kept before it' => [
+        WrapPluggedInterface::class,
+        WrapPropClashingConcrete::class,
+        [WrapPropFirstInterface::class],
+    ],
+    'parents with different hooks' => [
+        WrapPluggedInterface::class,
+        WrapPropMergedConcrete::class,
+        [WrapPropGetParentInterface::class],
+    ],
+]);
+
+interface WrapOrderFlagMethodInterface
+{
+    public string $flag { get; }
+
+    public function shared(
+        string $value,
+    ): string;
+}
+
+interface WrapOrderPlainMethodInterface
+{
+    public function shared(
+        int $value,
+    ): string;
+}
+
+class WrapOrderMethodConcrete extends WrapSigBaseConcrete implements
+    WrapOrderFlagMethodInterface,
+    WrapOrderPlainMethodInterface
+{
+    public string $flag = 'flag';
+
+    public function shared(
+        int|string $value,
+    ): string {
+        return 'shared:' . $value;
+    }
+}
+
+interface WrapOrderFlagConstantInterface
+{
+    public const string LABEL = 'label';
+
+    public string $flag { get; }
+}
+
+interface WrapOrderPlainConstantInterface
+{
+    public const string LABEL = 'label';
+}
+
+class WrapOrderConstantConcrete extends WrapSigBaseConcrete implements
+    WrapOrderFlagConstantInterface,
+    WrapOrderPlainConstantInterface
+{
+    public const string LABEL = 'label';
+
+    public string $flag = 'flag';
+}
+
+it(
+    'still keeps an interface without properties when one with a property clashes with it',
+    function (string $concrete, string $kept): void {
+        $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
+            WrapPluggedInterface::class,
+            new PluginRegistry(),
+            $concrete,
+        );
+
+        expect(array_values(new ReflectionClass($className)->getInterfaceNames()))
+            ->toBe([WrapPluggedInterface::class, $kept, PluginInterceptedInterface::class]);
+    },
+)->with([
+    'same method' => [WrapOrderMethodConcrete::class, WrapOrderPlainMethodInterface::class],
+    'same constant' => [WrapOrderConstantConcrete::class, WrapOrderPlainConstantInterface::class],
+]);
+
+interface WrapCaseUpperInterface
+{
+    public function getID(): int;
+}
+
+interface WrapCaseLowerInterface
+{
+    public string $caption { get; }
+
+    public function getId(): int;
+}
+
+class WrapCaseConcrete extends WrapSigBaseConcrete implements WrapCaseUpperInterface, WrapCaseLowerInterface
+{
+    public string $caption = 'case';
+
+    public function getId(): int
+    {
+        return 7;
+    }
+}
+
+it('keeps two interfaces whose method names differ only in case', function (): void {
+    $wrapper = wrapSigWrapper(new WrapCaseConcrete(), $this->createStub(ContainerInterface::class));
+
+    /** @var WrapCaseUpperInterface&WrapCaseLowerInterface $wrapper */
+    expect($wrapper)
+        ->toBeInstanceOf(WrapCaseUpperInterface::class)
+        ->toBeInstanceOf(WrapCaseLowerInterface::class)
+        ->and($wrapper->getID())->toBe(7)
+        ->and($wrapper->caption)->toBe('case');
+});
+
+interface WrapNarrowBaseInterface
+{
+    public string|int $value { get; }
+}
+
+interface WrapNarrowPluggedInterface extends WrapNarrowBaseInterface
+{
+    public string $value { get; }
+
+    public function plugged(
+        string $value,
+    ): string;
+}
+
+interface WrapNarrowOtherInterface extends WrapNarrowBaseInterface
+{
+    public function extra(): string;
+}
+
+class WrapNarrowConcrete implements WrapNarrowPluggedInterface, WrapNarrowOtherInterface
+{
+    public string $value = 'narrow';
+
+    public function plugged(
+        string $value,
+    ): string {
+        return $value;
+    }
+
+    public function extra(): string
+    {
+        return 'extra';
+    }
+}
+
+it(
+    'keeps another interface that inherits a property the plugged interface declares again with a narrower type',
+    function (): void {
+        $generator = new InterceptorClassGenerator();
+        $className = $generator->generateInterfaceWrapper(
+            WrapNarrowPluggedInterface::class,
+            new PluginRegistry(),
+            WrapNarrowConcrete::class,
+        );
+        $wrapper = wrapInstance(
+            $className,
+            new WrapNarrowConcrete(),
+            new PluginRegistry(),
+            $this->createStub(ContainerInterface::class),
+        );
+
+        /** @var WrapNarrowOtherInterface $wrapper */
+        expect($wrapper)->toBeInstanceOf(WrapNarrowOtherInterface::class)
+            ->and($wrapper->value)->toBe('narrow')
+            ->and($wrapper->extra())->toBe('extra');
+    },
+);
+
+interface WrapSelfPropInterface
+{
+    public ?self $parent { get; }
+}
+
+class WrapSelfPropConcrete extends WrapSigBaseConcrete implements WrapSelfPropInterface
+{
+    public function __construct(
+        public ?WrapSelfPropInterface $parent = null,
+    ) {}
+}
+
+it('keeps another interface with a property typed self', function (): void {
+    $parent = new WrapSelfPropConcrete();
+    $wrapper = wrapSigWrapper(new WrapSelfPropConcrete($parent), $this->createStub(ContainerInterface::class));
+
+    /** @var WrapSelfPropInterface $wrapper */
+    expect($wrapper)->toBeInstanceOf(WrapSelfPropInterface::class)
+        ->and($wrapper->parent)->toBe($parent);
+});
+
+interface WrapReservedPropInterface
+{
+    public string $pluginTarget { get; }
+}
+
+class WrapReservedPropConcrete extends WrapSigBaseConcrete implements WrapReservedPropInterface
+{
+    public string $pluginTarget = 'mine';
+}
+
+it('keeps another interface whose property has a name the interceptor uses itself', function (): void {
+    $target = new WrapReservedPropConcrete();
+    $wrapper = wrapSigWrapper($target, $this->createStub(ContainerInterface::class));
+
+    /** @var WrapReservedPropInterface&PluginInterceptedInterface $wrapper */
+    expect($wrapper)->toBeInstanceOf(WrapReservedPropInterface::class)
+        ->and($wrapper->pluginTarget)->toBe('mine')
+        ->and($wrapper->getPluginTarget())->toBe($target);
+});
+
+interface WrapPropOwnPluginInterface
+{
+    public string $own { get; }
+
+    public function ping(): string;
+}
+
+class WrapPropOwnPluginConcrete extends WrapSigBaseConcrete implements WrapPropOwnPluginInterface
+{
+    public string $own = 'own';
+
+    public function ping(): string
+    {
+        return 'pong';
+    }
+}
+
+it('still leaves out another interface with a property when it has plugins of its own', function (): void {
+    $registry = wrapRegistryShortCircuiting(WrapPropOwnPluginInterface::class, 'ping');
+
     $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
         WrapPluggedInterface::class,
-        new PluginRegistry(),
-        WrapPropChildConcrete::class,
+        $registry,
+        WrapPropOwnPluginConcrete::class,
     );
 
     expect(array_values(new ReflectionClass($className)->getInterfaceNames()))
         ->toBe([WrapPluggedInterface::class, PluginInterceptedInterface::class]);
+});
+
+interface WrapAlphaPropInterface
+{
+    public string $alpha { get; }
+}
+
+class WrapAlphaPropConcrete extends WrapConcrete implements WrapAlphaPropInterface
+{
+    public string $alpha = 'alpha';
+}
+
+it('lists the kept interfaces by name, whether or not they declare a property', function (): void {
+    $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
+        WrapPluggedInterface::class,
+        new PluginRegistry(),
+        WrapAlphaPropConcrete::class,
+    );
+
+    expect(array_values(new ReflectionClass($className)->getInterfaceNames()))->toBe([
+        WrapPluggedInterface::class,
+        WrapAlphaPropInterface::class,
+        WrapOtherInterface::class,
+        PluginInterceptedInterface::class,
+    ]);
 });

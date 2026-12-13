@@ -30,6 +30,25 @@ describe('final targets', function (): void {
     });
 });
 
+describe('finalClassLosesInterface', function (): void {
+    it('names the class, the requested interface and the plugged interface', function (): void {
+        $exception = PluginException::finalClassLosesInterface(
+            'Vendor\\Foo',
+            'App\\Contracts\\Counted',
+            'App\\Contracts\\Priced',
+        );
+
+        expect($exception)->toBeInstanceOf(PluginException::class)
+            ->and($exception->getMessage())
+            ->toContain('Vendor\\Foo')
+            ->toContain('App\\Contracts\\Counted')
+            ->toContain('App\\Contracts\\Priced')
+            ->and($exception->getContext())->toContain('App\\Contracts\\Counted')
+            ->and($exception->getSuggestion())->toContain('final')
+            ->toContain('Vendor\\Foo');
+    });
+});
+
 describe('replacementNotSubtype', function (): void {
     it(
         'names the plugin, the replaced class and the replacement when a replacement is not a subtype',

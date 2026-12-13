@@ -325,23 +325,23 @@ For a class target, boot also fails when:
 
 The object the container returns for an interface plugin also implements the other interfaces of the concrete class behind it. Say a plugin targets `ConnectionInterface` (as `marko/debugbar` does) and the real connection also implements `TransactionInterface`. Code that checks `$connection instanceof TransactionInterface`, or injects `TransactionInterface`, still works.
 
-Only methods of the plugged interface go through the plugin chain. Methods of the other interfaces are passed straight to the real object.
+Only methods of the plugged interface go through the plugin chain. Methods of the other interfaces are passed straight to the real object. So are reads and writes of their properties, and plugins do not run for properties.
 
 An interface is left out, and the wrapper then does not implement it, when any of these hold:
 
 - it is a PHP built-in interface, or extends one
-- it has a property that the plugged interface (and its parents) does not have
+- it has a property that clashes with a different declaration of the same property on an interface the wrapper already implements, or between two parents of that interface
 - it declares a static method, a method that returns by reference, a method that returns `static`, a method whose name the interceptor reserves for itself, or a parameter whose default is an object
 - its methods or constants clash with those of another interface the wrapper implements
 
-An interface that is left out can still be injected. Asking for it, or for the concrete class by name, gets a subclass of the real object's class instead of the wrapper. See [What gets generated](#what-gets-generated).
+An interface that is left out can still be injected. Asking for it, or for the concrete class by name, gets a subclass of the real object's class instead of the wrapper. If the class is `final`, asking for an interface that is left out throws a `PluginException` that says to remove `final`. Asking for the plugged interface, or for the final class by name, still gives the wrapper. See [What gets generated](#what-gets-generated).
 
 ### Constraints
 
 - **Final classes and final methods cannot be targeted directly.** `final` forbids extending the class or overriding the method, which is how a concrete-class interceptor works. Marko refuses the plugin when it registers it, at boot, and names the plugin, class and method. Target an interface the class implements instead: the interface interceptor wraps the instance rather than extending it, so a final class is fine there, as long as it is injected by that interface. See the next constraint.
-- **Some classes cannot be injected by name while their interface has a plugin.** Injecting the class by name needs a subclass, so a class that cannot be extended still resolves, but as a wrapper, and the wrapper is not an instance of the class. This holds for a final class, a class with a final hooked method, an anonymous class, and a class that extends a PHP built-in class. It also holds for a class whose own hooked method has an object default, returns by reference, takes a parameter by reference or returns `never`, and for a class that uses a method or property name the interceptor reserves. Inject such a class by its interface.
+- **Some classes cannot be injected by name while their interface has a plugin.** Injecting the class by name needs a subclass, so a class that cannot be extended still resolves, but as a wrapper, and the wrapper is not an instance of the class. This holds for a final class, a class with a final hooked method, an anonymous class, and a class that extends a PHP built-in class. It also holds for a class whose own hooked method has an object default, returns by reference, takes a parameter by reference or returns `never`, and for a class that uses a method or property name the interceptor reserves. Inject such a class by its interface. A class that cannot be extended for any other reason still gives the wrapper without an exception. A final class throws a `PluginException` that says to remove `final` when code asks for an interface the wrapper leaves out.
 - **Methods with by-reference parameters or a by-reference return cannot be hooked.** Plugins get arguments by value, so the caller's variable would silently not change. Marko refuses the plugin when it registers it, at boot, with a `PluginException`. Other methods of the same class or interface can be hooked, and the by-reference method still works. Hook another method, or replace the class with a [Preference](/docs/concepts/preferences/).
-- **Plugins on one interface only.** If the object behind a plugged interface implements another interface that also has plugins, requesting the interface throws a `PluginException`. This holds when one interface extends the other, and when a closure binding returns the object. Put the plugins on one of the interfaces. Targeting the class works only when the container builds it from a class binding (not a closure) and the class is not final. Plugins on an interface and on the class behind it are still allowed.
+- **Plugins on one interface only.** If the object behind a plugged interface implements another interface that also has plugins, requesting the interface throws a `PluginException`. This holds when one interface extends the other, and when a closure binding returns the object, also when the binding is under another class name or under an interface without plugins. It does not throw when the plugins of a class already apply: the bound class, the object's own class, or the class an interceptor returned by the closure has its plugins on. Put the plugins on one of the interfaces. Targeting the class works only when the container builds it from a class binding (not a closure) and the class is not final. Plugins on an interface and on the class behind it are still allowed.
 - **Intercepted methods cannot use object defaults.** The interceptor re-declares each intercepted method with the same default values, so a caller who omits an argument gets exactly the default you wrote. Scalars, arrays, enum cases and constants are all supported. A `new Foo()` default cannot be reproduced, so Marko throws a `PluginException` when it generates the interceptor. Use a nullable parameter instead: `?Foo $foo = null`, then `$foo ??= new Foo()` in the method body.
 
 ## How Plugins Work
@@ -387,7 +387,7 @@ An interface plugin gives one of two objects, depending on what is requested:
 
 A method of the plugged interface that returns `static` gives back an interceptor, so plugins keep running in a fluent chain. If the target returns a copy of itself, the copy is wrapped too.
 
-The wrapper declares the properties of the plugged interface and passes reads and writes to the real object. Plugins do not run for properties.
+The wrapper declares the properties of the plugged interface and of the other interfaces it implements, and passes reads and writes to the real object. Plugins do not run for properties.
 
 A subclass also intercepts the calls the object makes to its own hooked methods, as a plugin on the class does. A wrapper does not, because the real object calls itself. A plugin runs once per service in both cases. Where a class cannot be extended, it gets a wrapper (see Constraints).
 

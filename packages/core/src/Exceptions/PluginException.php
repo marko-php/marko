@@ -163,6 +163,18 @@ class PluginException extends MarkoException
         );
     }
 
+    public static function finalClassLosesInterface(
+        string $concreteClass,
+        string $requestedInterface,
+        string $pluggedInterface,
+    ): self {
+        return new self(
+            message: "Cannot give '$concreteClass' to code that asks for '$requestedInterface': the plugin interceptor for '$pluggedInterface' cannot implement '$requestedInterface', and '$concreteClass' is final so it cannot be extended instead",
+            context: "While creating plugin interceptor for '$requestedInterface' (plugins on '$pluggedInterface') around '$concreteClass'",
+            suggestion: "Remove final from '$concreteClass'. The interceptor can then extend it and is also a '$requestedInterface'",
+        );
+    }
+
     public static function cannotTargetFinalClass(
         string $pluginClass,
         string $targetClass,
