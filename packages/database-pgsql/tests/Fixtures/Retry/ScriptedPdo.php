@@ -48,6 +48,13 @@ class ScriptedPdo extends PDO
             return 0;
         }
 
+        // PgSqlConnection sends its outermost COMMIT as this probe, through exec().
+        if ($statement === 'SELECT 1; COMMIT') {
+            $this->commit();
+
+            return 0;
+        }
+
         if (preg_match('/^(SAVEPOINT|RELEASE|ROLLBACK)/', $statement) === 1) {
             $this->statements[] = $statement;
         }
