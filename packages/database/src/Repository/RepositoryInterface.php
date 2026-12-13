@@ -95,8 +95,11 @@ interface RepositoryInterface
     /**
      * Delete an entity.
      *
+     * Throws when the entity's primary key differs from the one it was loaded or saved with, or
+     * when a loaded entity has no key. Deleting an entity whose row is already gone does not throw.
+     *
      * @param Entity $entity The entity to delete
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function delete(Entity $entity): void;
 

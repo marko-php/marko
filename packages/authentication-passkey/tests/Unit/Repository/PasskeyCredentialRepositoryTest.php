@@ -9,6 +9,7 @@ use Marko\AuthenticationPasskey\Tests\Fixtures\PasskeyHarness;
 use Marko\AuthenticationPasskey\Tests\Fixtures\ReplicaPasskeyConnection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Exceptions\RepositoryException;
 use Marko\Testing\Fake\FakeClock;
 
 function passkeyEntity(
@@ -144,4 +145,26 @@ it('reports a counter-less passkey use as recorded even when no row changed', fu
 
     expect($this->repository->recordUse($passkey, 7))->toBeTrue()
         ->and($this->harness->connection->rows()[0]['last_used_at'])->toBeNull();
+});
+
+it('throws when the key of a passkey was changed before its use is recorded', function (): void {
+    $passkey = passkeyEntity('abc');
+    $other = passkeyEntity('other');
+    $this->repository->save($passkey);
+    $this->repository->save($other);
+    $loaded = $this->repository->findByCredentialId('abc');
+    $loaded->id = $other->id;
+    $loaded->signCount = 4;
+
+    $exception = null;
+
+    try {
+        $this->repository->recordUse($loaded, 3);
+    } catch (RepositoryException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(RepositoryException::class)
+        ->and($exception->getMessage())->toContain(PasskeyCredential::class)->toContain('id')
+        ->and(array_column($this->harness->connection->rows(), 'sign_count'))->toBe([3, 3]);
 });

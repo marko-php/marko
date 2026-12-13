@@ -343,12 +343,13 @@ abstract class Repository implements RepositoryInterface
     }
 
     /**
-     * The UPDATE binds the entity's current key in its WHERE: a changed key would write to another
-     * entity's row.
+     * An UPDATE or DELETE binds the entity's current key in its WHERE: a changed key would write to
+     * another entity's row. For repositories that write by key with their own SQL, which call it
+     * before the statement.
      *
      * @throws EntityException|RepositoryException
      */
-    private function assertPrimaryKeyUnchanged(
+    protected function assertPrimaryKeyUnchanged(
         Entity $entity,
     ): void {
         if (!$this->hydrator->isPropertyDirty($entity, $this->metadata, $this->metadata->primaryKey)) {
@@ -795,12 +796,18 @@ abstract class Repository implements RepositoryInterface
     /**
      * Delete an entity.
      *
-     * @throws RepositoryException
+     * Throws when the entity's primary key differs from the one it was loaded or saved with, or
+     * when a loaded entity has no key, before any event and any statement. An entity built by hand
+     * with its key is deleted. Deleting an entity whose row is already gone does not throw.
+     *
+     * @throws EntityException|RepositoryException
      */
     public function delete(
         Entity $entity,
     ): void {
         $this->validateEntityType($entity);
+        $this->assertPersistedEntityHasPrimaryKey($entity);
+        $this->assertPrimaryKeyUnchanged($entity);
 
         $columnName = $this->metadata->getPrimaryKeyProperty()->columnName;
 
