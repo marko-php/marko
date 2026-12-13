@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Entity;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Marko\Database\Entity\Cast\CastInterface;
@@ -40,6 +41,16 @@ class EntityHydrator
      */
     private WeakMap $originalDatabaseValues;
 
+    /**
+     * Stores the version of each snapshot taken by registerOriginalValues(), so a state captured
+     * before a save never overwrites a newer snapshot. A hydrated snapshot has none, which counts as 0.
+     *
+     * @var WeakMap<Entity, int>
+     */
+    private WeakMap $versions;
+
+    private int $lastVersion = 0;
+
     private CastResolver $castResolver;
 
     public function __construct(
@@ -48,6 +59,7 @@ class EntityHydrator
     ) {
         $this->originalValues = new WeakMap();
         $this->originalDatabaseValues = new WeakMap();
+        $this->versions = new WeakMap();
         $this->castResolver = $castResolver ?? new CastResolver();
     }
 
@@ -309,6 +321,118 @@ class EntityHydrator
 
         $this->originalValues[$entity] = $values;
         $this->originalDatabaseValues[$entity] = $databaseValues;
+        $this->versions[$entity] = ++$this->lastVersion;
+    }
+
+    /**
+     * Capture the given properties of an entity, to restore them after a rollback.
+     *
+     * @param list<string> $propertyNames
+     */
+    public function captureState(
+        Entity $entity,
+        array $propertyNames,
+    ): EntityState {
+        $properties = [];
+
+        foreach ($propertyNames as $name) {
+            $property = new ReflectionProperty($entity, $name);
+            $properties[$name] = $property->isInitialized($entity)
+                ? [true, $property->getValue($entity)]
+                : [false, null];
+        }
+
+        return new EntityState(
+            $this->versions[$entity] ?? 0,
+            $this->originalValues[$entity] ?? null,
+            $this->originalDatabaseValues[$entity] ?? [],
+            $properties,
+        );
+    }
+
+    /**
+     * Put an entity back in the state it had before a save that was rolled back.
+     *
+     * A property that no longer holds exactly what the save left in it was changed by the
+     * application since, and stays.
+     */
+    public function restoreState(
+        Entity $entity,
+        EntityState $before,
+        EntityState $after,
+    ): void {
+        if ($before->version < ($this->versions[$entity] ?? 0)) {
+            $this->restoreSnapshot($entity, $before);
+        }
+
+        foreach ($before->properties as $name => [$wasSet, $value]) {
+            $property = new ReflectionProperty($entity, $name);
+
+            if (
+                $before->properties[$name] === $after->properties[$name]
+                || !$property->isInitialized($entity)
+                || $property->getValue($entity) !== $after->properties[$name][1]
+                || !$this->canReset($property, $wasSet)
+            ) {
+                continue;
+            }
+
+            if ($wasSet) {
+                $property->setValue($entity, $value);
+            } else {
+                $this->unsetProperty($entity, $property);
+            }
+        }
+    }
+
+    private function restoreSnapshot(
+        Entity $entity,
+        EntityState $before,
+    ): void {
+        if ($before->values === null) {
+            unset($this->originalValues[$entity], $this->originalDatabaseValues[$entity], $this->versions[$entity]);
+
+            return;
+        }
+
+        $this->originalValues[$entity] = $before->values;
+        $this->originalDatabaseValues[$entity] = $before->databaseValues;
+        $this->versions[$entity] = $before->version;
+    }
+
+    /**
+     * Whether a property can be put back. A readonly one cannot be written or unset once it holds
+     * a value, and a hooked one that had no value cannot be unset. Restoring must never throw, or
+     * the entities after it would stay unrestored.
+     */
+    private function canReset(
+        ReflectionProperty $property,
+        bool $wasSet,
+    ): bool {
+        return !$property->isReadOnly()
+            && (
+                $wasSet
+                || !$property->hasHooks()
+            );
+    }
+
+    /**
+     * Make a typed property uninitialised again. It may be private or protected, so it is
+     * unset from the scope of the class that declares it.
+     */
+    private function unsetProperty(
+        Entity $entity,
+        ReflectionProperty $property,
+    ): void {
+        $name = $property->getName();
+
+        Closure::bind(
+            function () use ($name): void {
+                unset($this->$name);
+            },
+            $entity,
+            $property->getDeclaringClass()->getName(),
+        )();
     }
 
     /**

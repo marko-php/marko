@@ -602,7 +602,7 @@ describe('Repository save safety', function (): void {
             ->and($exception->id)->toBe(1);
     });
 
-    it('throws when an entity whose insert was rolled back is changed and saved again', function (): void {
+    it('inserts an entity whose insert was rolled back when it is changed and saved again', function (): void {
         $connection = saveSafetyTables($this->app);
         $repository = $this->app->container->get(PostRepository::class);
         $transaction = $this->app->container->get(TransactionInterface::class);
@@ -619,22 +619,13 @@ describe('Repository save safety', function (): void {
         } catch (RuntimeException) {
         }
 
-        // The insert took the snapshot, so saving it unchanged runs no statement.
-        $repository->save($post);
         $post->title = 'Changed after rollback';
+        $repository->save($post);
 
-        $exception = null;
-
-        try {
-            $repository->save($post);
-        } catch (RepositoryException $caught) {
-            $exception = $caught;
-        }
-
-        expect($exception)->toBeInstanceOf(EntityRowMissingException::class)
-            ->and($exception->entityClass)->toBe(Post::class)
-            ->and($exception->id)->toBe($post->id)
-            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 1]]);
+        expect($connection->query('SELECT id, title FROM save_safety_posts ORDER BY id'))->toBe(
+            [['id' => 1, 'title' => 'Original'], ['id' => $post->id, 'title' => 'Changed after rollback']],
+        )
+            ->and($post->id)->toBe(2);
     });
 
     it('does not throw when a loaded entity without changes is saved after its row was deleted', function (): void {

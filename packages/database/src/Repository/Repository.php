@@ -16,6 +16,7 @@ use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Entity\EntityState;
 use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Entity\RelationshipLoader;
 use Marko\Database\Events\EntityCreated;
@@ -64,6 +65,8 @@ abstract class Repository implements RepositoryInterface
      */
     private array $pendingRelationships = [];
 
+    private readonly RollbackTracker $rollbackTracker;
+
     /**
      * @param ConnectionInterface $connection Database connection
      * @param EntityMetadataFactory $metadataFactory Factory for entity metadata
@@ -85,6 +88,7 @@ abstract class Repository implements RepositoryInterface
         protected readonly ClockInterface $clock = new SystemClock(),
     ) {
         $this->validateEntityClass();
+        $this->rollbackTracker = new RollbackTracker($connection, $hydrator);
         $this->metadata = $this->metadataFactory->parse(static::ENTITY_CLASS);
 
         if ($this->metadata->isExtender()) {
@@ -388,6 +392,17 @@ abstract class Repository implements RepositoryInterface
             $this->eventDispatcher?->dispatch(new EntityCreating($entity, static::ENTITY_CLASS));
         }
 
+        // The batch opens its own transaction below, so it is captured before one is known to be open.
+        $assigned = $this->assignedProperties();
+        $before = array_map(
+            fn (Entity $entity): ?EntityState => $this->rollbackTracker->before(
+                $entity,
+                $assigned,
+                opensTransaction: true,
+            ),
+            $entities,
+        );
+
         foreach ($entities as $entity) {
             $this->applyInsertTimestamps($entity);
         }
@@ -419,7 +434,7 @@ abstract class Repository implements RepositoryInterface
             }
         }
 
-        $write = function () use ($entities, $sql, $bindings, $columns, $readsGeneratedKeys): void {
+        $write = function () use ($entities, $sql, $bindings, $columns, $readsGeneratedKeys, $before, $assigned): void {
             $pkProperty = $this->metadata->getPrimaryKeyProperty();
             $isAutoIncrement = $pkProperty?->isAutoIncrement === true;
 
@@ -486,8 +501,9 @@ abstract class Repository implements RepositoryInterface
             }
 
             // Register original values for dirty tracking
-            foreach ($entities as $entity) {
+            foreach ($entities as $offset => $entity) {
                 $this->hydrator->registerOriginalValues($entity, $this->metadata);
+                $this->rollbackTracker->record($entity, $before[$offset], $assigned);
             }
         };
 
@@ -1122,6 +1138,9 @@ abstract class Repository implements RepositoryInterface
     protected function insert(
         Entity $entity,
     ): void {
+        $assigned = $this->assignedProperties();
+        $before = $this->rollbackTracker->before($entity, $assigned);
+
         $this->applyInsertTimestamps($entity);
 
         $data = $this->withoutDatabaseFilledKey($this->hydrator->extractAll($entity, $this->metadata));
@@ -1176,9 +1195,47 @@ abstract class Repository implements RepositoryInterface
 
         // Register original values for each freshly-attached companion so that
         // subsequent update() calls can dirty-track them correctly.
-        foreach ($entity->companions() as $companion) {
-            $companionMetadata = $this->metadataFactory->parse($companion::class);
+        $this->registerCompanionSnapshots(array_map(
+            fn (Entity $companion): array => [$companion, $this->metadataFactory->parse($companion::class)],
+            $entity->companions(),
+        ));
+
+        $this->rollbackTracker->record($entity, $before, $assigned);
+    }
+
+    /**
+     * The properties a save assigns on its own: the key and the #[Timestamps] ones.
+     *
+     * @return list<string>
+     */
+    private function assignedProperties(): array
+    {
+        return array_values(array_filter([
+            $this->metadata->primaryKey,
+            $this->metadata->createdAtProperty,
+            $this->metadata->updatedAtProperty,
+        ]));
+    }
+
+    /**
+     * Take the dirty-checking snapshot of each companion, and log its previous state so a rollback
+     * puts it back.
+     *
+     * @param array<array{Entity, EntityMetadata}> $companions
+     * @throws EntityException
+     */
+    private function registerCompanionSnapshots(
+        array $companions,
+    ): void {
+        $states = [];
+
+        foreach ($companions as [$companion, $companionMetadata]) {
+            $states[] = [$companion, $this->rollbackTracker->before($companion, [])];
             $this->hydrator->registerOriginalValues($companion, $companionMetadata);
+        }
+
+        foreach ($states as [$companion, $before]) {
+            $this->rollbackTracker->record($companion, $before, []);
         }
     }
 
@@ -1198,6 +1255,9 @@ abstract class Repository implements RepositoryInterface
     protected function update(
         Entity $entity,
     ): void {
+        $assigned = $this->assignedProperties();
+        $before = $this->rollbackTracker->before($entity, $assigned);
+
         $pkColumn = $this->metadata->getPrimaryKeyProperty()->columnName;
         $propertyToColumn = $this->metadata->getPropertyToColumnMap();
 
@@ -1301,9 +1361,9 @@ abstract class Repository implements RepositoryInterface
         $this->hydrator->registerOriginalValues($entity, $this->metadata);
 
         // Refresh original values snapshots for participating companions
-        foreach ($participatingCompanions as [$companion, $companionMetadata]) {
-            $this->hydrator->registerOriginalValues($companion, $companionMetadata);
-        }
+        $this->registerCompanionSnapshots($participatingCompanions);
+
+        $this->rollbackTracker->record($entity, $before, $assigned);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Database\Connection;
 
+use Marko\Database\Entity\EntityRollbackLog;
+
 /**
  * Tracks transaction nesting depth and the after-commit/after-rollback
  * callbacks registered at each level.
@@ -21,6 +23,12 @@ namespace Marko\Database\Connection;
  * a new transaction starts from a clean state. An exception thrown by a
  * callback propagates and the remaining callbacks for that level do not run.
  *
+ * Each level also holds a log of the entities saved in it (see EntityRollbackInterface). A level
+ * that ends without committing puts its entities back: rollback() before it runs the callbacks, so
+ * a callback sees the entities as they were before the save and one that throws does not stop the
+ * restore, and discard() and clear() without running any callback. A level that commits or is
+ * discarded inside an enclosing one hands its log to that level; the outermost commit drops it.
+ *
  * A lost marker records that the connection under the open transaction was
  * lost. It is only set while a level is open and clears itself once the last
  * level is closed (commit, rollback, discard or clear), so the caller must
@@ -29,7 +37,7 @@ namespace Marko\Database\Connection;
 class TransactionState
 {
     /**
-     * @var list<array{commit: list<callable>, rollback: list<callable>}>
+     * @var list<array{commit: list<callable>, rollback: list<callable>, entities: ?EntityRollbackLog}>
      */
     private array $levels = [];
 
@@ -59,7 +67,19 @@ class TransactionState
 
     public function begin(): void
     {
-        $this->levels[] = ['commit' => [], 'rollback' => []];
+        $this->levels[] = ['commit' => [], 'rollback' => [], 'entities' => null];
+    }
+
+    /**
+     * The log of the entities saved in the innermost open level, or null outside a transaction.
+     */
+    public function entityRollbackLog(): ?EntityRollbackLog
+    {
+        if ($this->levels === []) {
+            return null;
+        }
+
+        return $this->levels[array_key_last($this->levels)]['entities'] ??= new EntityRollbackLog();
     }
 
     /**
@@ -109,6 +129,7 @@ class TransactionState
             $parent = array_key_last($this->levels);
             $this->levels[$parent]['commit'] = [...$this->levels[$parent]['commit'], ...$closed['commit']];
             $this->levels[$parent]['rollback'] = [...$this->levels[$parent]['rollback'], ...$closed['rollback']];
+            $this->handUpEntities($closed['entities']);
 
             return;
         }
@@ -119,7 +140,8 @@ class TransactionState
     }
 
     /**
-     * Close the current level after a successful ROLLBACK or ROLLBACK TO SAVEPOINT.
+     * Close the current level after a successful ROLLBACK or ROLLBACK TO SAVEPOINT. The entities
+     * saved in the level are restored first, then its after-rollback callbacks run.
      */
     public function rollback(): void
     {
@@ -129,6 +151,8 @@ class TransactionState
         if ($closed === null) {
             return;
         }
+
+        $closed['entities']?->restore();
 
         foreach ($closed['rollback'] as $callback) {
             $callback();
@@ -164,21 +188,51 @@ class TransactionState
 
     /**
      * Drop the current level without running any of its callbacks. Used when
-     * the statement that would close the level failed.
+     * the statement that would close the level failed. Its entities go to the enclosing level, or
+     * are restored when it was the outermost one.
      */
     public function discard(): void
     {
-        array_pop($this->levels);
+        $closed = array_pop($this->levels);
         $this->clearLostWhenIdle();
+
+        if ($closed === null) {
+            return;
+        }
+
+        if ($this->levels === []) {
+            $closed['entities']?->restore();
+
+            return;
+        }
+
+        $this->handUpEntities($closed['entities']);
     }
 
     /**
-     * Drop every level without running callbacks.
+     * Drop every level without running callbacks. The entities saved in them are restored,
+     * innermost level first.
      */
     public function clear(): void
     {
+        $levels = array_reverse($this->levels);
         $this->levels = [];
         $this->lost = false;
+
+        foreach ($levels as $level) {
+            $level['entities']?->restore();
+        }
+    }
+
+    /**
+     * Give the enclosing level the log of a level that did not roll back.
+     */
+    private function handUpEntities(
+        ?EntityRollbackLog $closed,
+    ): void {
+        if ($closed !== null) {
+            $this->entityRollbackLog()?->absorb($closed);
+        }
     }
 
     private function clearLostWhenIdle(): void
