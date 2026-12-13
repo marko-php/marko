@@ -37,7 +37,7 @@ Installing the package switches on one remember-me token per device for every se
 An app module that binds `RememberTokenStorageInterface` itself still wins. Without a binding, guards keep the single token in the user's own column.
 
 :::note
-Run `marko db:migrate` to create the `remember_tokens` table before you deploy the new code. Remember-me logins, returning remembered visitors and password resets use the tables, and fail with a `QueryException` without them. Users remembered through the old column stay signed in: their next visit moves them onto a device row and clears the column.
+Run `marko db:migrate` to create the `remember_tokens` table before you deploy the new code. Remember-me logins, returning remembered visitors and password resets use the tables, and fail with a `QueryException` without them. Users remembered through the old column stay signed in: their next visit moves them onto a device row and clears the column. Coming from 0.16? See [Login, Sessions and the Admin Area](/docs/guides/upgrading/#login-sessions-and-the-admin-area) in the upgrade guide.
 :::
 
 Schedule `marko auth:clear-tokens` next to `auth:clear-reset-tokens` to delete rows that expired on devices that never came back. Add `--force` to delete every row, which logs every remembered device out.

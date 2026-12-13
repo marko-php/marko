@@ -21,11 +21,12 @@ This page lists what to change in an existing application when you move to a new
 | [One rule decides who gets JSON](#one-rule-decides-who-gets-json) | Clients send JSON without an `Accept` header |
 | [Trusted proxies have one setting](#trusted-proxies-have-one-setting) | Your app runs behind a proxy or load balancer |
 | [`user()` throws outside a request](#user-throws-outside-a-request) | A job, command or boot callback asks for the current user |
+| [Controllers, routes and forms](#controllers-routes-and-forms) | You extend a routing attribute, accept uploads, or use `old` input in a template |
 | [Time values are `Time\Duration`](#time-values-are-durations) | You set cache ttls, queue delays, rate limits, cookie ages, locks or timeouts in code |
 | [Sort directions are `SortDirection`](#sort-directions-are-an-enum) | You pass a direction to `orderBy()`, `orderByRaw()`, `sortBy()` or `withSort()` |
 | [`#[Cacheable(ttl:)]` is renamed](#cacheable-takes-ttlseconds) | You use `marko/page-cache` |
-| [Entities and queries are stricter](#database-and-entities) | You use `marko/database` |
-| [Login, sessions and the admin area](#login-sessions-and-the-admin-area) | You use `marko/authentication`, `marko/session` or the admin packages |
+| [Entities and queries](#database-and-entities) | You use `marko/database` |
+| [Login, sessions and the admin area](#login-sessions-and-the-admin-area) | You use `marko/authentication`, `marko/authorization`, `marko/session` or the admin packages |
 | [Mail and notifications](#mail-and-notifications) | You send mail or notifications |
 | [Queues, webhooks and scheduled tasks](#queues-webhooks-and-scheduled-tasks) | You use RabbitMQ, webhooks or cron expressions |
 | [Failed file operations throw](#failed-file-operations-throw) | You check the return value of local filesystem calls |
@@ -49,14 +50,18 @@ This page lists what to change in an existing application when you move to a new
 
 **Discovery cache.** If you use the [discovery cache](/docs/packages/core/#discovery-cache), run `marko discovery:cache` as part of the deploy. A cache built by the old release is stale, and a stale cache stops the boot.
 
-**Migrations.** Run `marko db:migrate` in development, review the generated migration, then commit and deploy it. These tables change:
+**Migrations.** Run `marko db:migrate` in development, review the generated migration and commit it. In production, run `marko db:migrate` before the new code takes requests. These tables change:
 
 | Package or entity | Change |
 |---|---|
+| `marko/authentication-database` | A new `remember_tokens` table, unless `marko/admin-auth` already created it |
+| `marko/admin-auth` | A new `password_reset_tokens` table, unless you already use `marko/authentication-database` |
 | `marko/notification-database` | An index on `notifications`, and a new `notification_claims` table |
 | `marko/webhook` | `webhook_attempts.webhook_url` becomes `TEXT` |
 | `marko/media` | The default of `media_attachments.attachable_id` becomes the string `'0'` |
 | Your own entities | Date and integer enum columns without a `type:`. See [Column types](#column-types) |
+
+Without the first two tables, remember-me logins, returning remembered users and password resets fail with a `QueryException`. See [Remember-me and reset tokens](#login-sessions-and-the-admin-area).
 
 `db:migrate` and `db:seed` also run files in [`src/Data` and `src/Seed`](#seeders-and-data-migrations) that they ignored before. Check those folders first.
 
@@ -102,7 +107,7 @@ Run your static analysis next, if you have it. PHPStan reports most of the type 
 ### What Stays the Same
 
 - **Time settings** in config files and environment variables keep their names, units and integer values. `cache.default_ttl` is still seconds and `session.lifetime` is still minutes.
-- **Stored data** still loads: cache entries, locks, sessions, remember-me tokens, broadcasting tokens, failed jobs, cached pages and password hashes. For queued jobs, see [Before You Deploy](#before-you-deploy).
+- **Stored data** still loads: cache entries, locks, sessions, remember-me tokens, broadcasting tokens, failed jobs, cached pages and password hashes. The exceptions are some [queued jobs](#before-you-deploy), and the [password reset links](#login-sessions-and-the-admin-area) of an admin app.
 - **A job's own `$timeout` and `$backoff` properties** are still integer seconds. Do not change them to a `Duration`.
 - **CLI options** such as `queue:work --sleep=5` are still whole seconds.
 - **`#[RateLimit(decaySeconds: 60)]`** is unchanged, because an attribute argument cannot be a `Duration`.
@@ -165,6 +170,7 @@ Many Preferences and plugins were ignored without an error. They now work. Searc
 | `log` | `Logger` | `$handlers`, `$channel`, `$minimumLevel` |
 | | `LineFormatter` | `$format`, `$dateFormat`, `$escapeNewlines`, `$redactKeys` |
 | | `JsonFormatter` | `$redactKeys` |
+| `log-file` | `SizeRotation` | `$maxSize` |
 | `log-stream` | `StreamLogHandler` | `$stream`, `$name` |
 | `mail-smtp` | `SmtpMailer` | `$transport` |
 | | `SmtpTransport` | None |
@@ -200,7 +206,7 @@ A closure under `bindings` in an app module still works, except for the guards, 
 - The `readwrite` connection. `marko/debugbar` now records its queries.
 - Readonly classes, which threw before.
 
-Two kinds of plugin now run twice for one call: one on `FilesystemInterface` when you use the injected default filesystem, and one on `ConnectionInterface` with the `readwrite` driver. Make sure a plugin that rewrites a path or counts queries allows for that. A plugin on an interface that ran twice through a closure binding now runs once.
+Two kinds of plugin now run twice for one call: one on `FilesystemInterface` when you use the injected default filesystem, and one on `ConnectionInterface` with the `readwrite` driver. Make sure a plugin that rewrites a path or counts queries allows for that. Two others ran twice and now run once: a plugin on an interface that is bound to a closure, and a plugin on `ComponentCollectorInterface` in `marko/layout`.
 
 **These plugins now throw a `PluginException`:**
 
@@ -284,7 +290,12 @@ class SendReport extends Job
     public function handle(
         MailerInterface $mailer,
     ): void {
-        $mailer->send(Message::create()->to($this->email)->subject('Your report'));
+        $mailer->send(
+            Message::create()
+                ->to($this->email)
+                ->subject('Your report')
+                ->text('Your report is ready.'),
+        );
     }
 }
 ```
@@ -350,6 +361,18 @@ Both guards now give the same answers in a command, a queue job or boot code:
 In tests, call `$session->start()` on a `FakeSession` before you ask a `SessionGuard` for the user. After a `TestClient` request, the token guard keeps that request's user until you call `$client->resetRequestState()`.
 
 See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-jobs).
+
+### Controllers, Routes and Forms
+
+**Your own routing attributes.** A subclass of `#[Middleware]`, `#[WithoutMiddleware]`, `#[RoutePrefix]`, `#[DisableRoute]` or `#[InheritRoute]` now works like the attribute itself. Before, it was ignored. Check the controllers that use one, and remove it where you do not want its effect. See [Your Own Attributes](/docs/packages/routing/#your-own-attributes).
+
+**Missing attribute classes.** An attribute on a controller class whose own class cannot be found now throws a `RouteException` at boot. The usual cause is a missing `use` line. An attribute from a Marko package that is not installed is still ignored.
+
+**Results that cannot be sent.** An action that returns an object such as a paginator, or a resource, throws a `RouteException` that names the action. A resource was sent as the text `Resource id #...` before. Return its content, for example `stream_get_contents($stream)`, or a `Response`.
+
+**Oversized form posts.** When a request is larger than `post_max_size`, `post()`, `input()`, `files()`, `file()` and `hasFile()` throw a `RequestBodyTooLargeException`, which renders as a `413`. Before, the form was empty and the CSRF check usually answered `419`. Move your "upload too large" message to the `413`, and do not read the form in the code that renders it.
+
+**Old input.** `isset($old['email'])` and Twig's `old.email is defined` are now always true, so that a template can print a missing field. Compare with `null`, or use `??`, to check whether a field was submitted.
 
 ### Time Values Are Durations
 
@@ -492,6 +515,8 @@ The attribute argument in `marko/page-cache` now names its unit. The value is st
 
 The old name throws an `Error` when the attribute is read.
 
+A route placeholder in a tag, such as `tags: ['product-{id}']`, now throws a `PageCacheException` at boot. It was stored as that literal text, so purging `product-7` never found the page. Use a tag provider instead. See [Tagging Controller Actions](/docs/packages/page-cache-entity/#tagging-controller-actions).
+
 ### Database and Entities
 
 #### Column types
@@ -514,6 +539,20 @@ The old name throws an `Error` when the attribute is read.
 #### Queries
 
 - **`findBy()`, `findOneBy()` and `existsBy()`** throw a `RepositoryException` for a `null` value or an empty array. Use `query()->whereNull('column')` for rows without a value, and `findAll()` or `count()` for all rows.
+- **A column name in `findBy()`, `findOneBy()` and `existsBy()`**, such as `created_at`, now works like its property name. The value goes through the property's cast, so pass the PHP value, not an encoded JSON string. An encrypted column throws an `EntityException`, because it cannot be searched. Before, the lookup found nothing.
+- **`whereRaw()` with an `OR`** is now wrapped in parentheses when the query has other conditions, so every condition applies to it. Such a query now returns, updates or deletes fewer rows:
+
+  ```sql
+  -- Before
+  WHERE tenant_id = ? AND title = ? OR title = ?
+
+  -- After
+  WHERE tenant_id = ? AND (title = ? OR title = ?)
+  ```
+
+  Review queries that relied on the old result. For a real alternative, put the whole condition in one `whereRaw()`.
+- **Repeated `having()` calls** are combined with `AND`. Before, the last call replaced the earlier ones. If you relied on that, build the query with only the last one.
+- **Each raw expression must be a complete condition.** In a query with other conditions, `a = 1 ORDER BY b`, or a parenthesis that another call closes, is now a SQL error. Use `orderByRaw()`, or put the whole condition in one call.
 - **`count()` and the other aggregates** now include joins, so a joined query can return another number. They throw an `InvalidAggregateException` after `distinct()`, `groupBy()`, `having()`, `limit()`, `offset()` or `union()`, which were ignored. Count before you set the limit and offset.
 - **`min()` and `max()`** can return a string, for text and dates. Widen the type that receives the result.
 - **`first()`** no longer leaves `limit(1)` on the builder for a later `get()`.
@@ -526,6 +565,7 @@ The old name throws an `Error` when the attribute is read.
 - `db:seed` now runs `#[Seeder]` classes in `src/Seed` of every package and module. Remove the attribute from a class that must not run.
 - `db:migrate` now runs the data migrations in `src/Data` of every module. A file there that returns something else, such as an array, makes it fail. Move those files to another folder. Files that declare a named class, interface, trait or enum are skipped.
 - The same file name in `Data/` and `src/Data/` of one module throws a `MigrationException`. Keep the one that is already recorded.
+- `db:rollback` now also works after a data migration has run. Data migrations have their own batch, so undoing a whole `db:migrate` that ran both kinds takes `marko db:rollback --step=2`.
 
 ### Login, Sessions and the Admin Area
 
@@ -540,7 +580,35 @@ The old name throws an `Error` when the attribute is read.
 
 **Guards.** Do not make a replacement for a guard `final`. With a plugin on `ResettableInterface` it throws a `TypeError`. A plugin on `GuardInterface` must not change the result of `getName()`.
 
-**Oversized form posts.** When a request is larger than `post_max_size`, `post()`, `input()`, `files()`, `file()` and `hasFile()` throw a `RequestBodyTooLargeException`, which renders as a `413`. Before, the form was empty and the CSRF check usually answered `419`. Move your "upload too large" message to the `413`, and do not read the form in the code that renders it.
+**Remember-me and reset tokens.** `marko/authentication-database` now keeps one remember-me token per device, in `remember_tokens`. `marko/admin-auth` requires the package, so an admin app now keeps its password reset tokens in `password_reset_tokens` instead of the cache.
+
+- Users who are remembered now stay signed in. Logging out also ends their old token, if it belongs to that device.
+- In an admin app that did not use `marko/authentication-database`, reset links sent before the upgrade stop working. Users request a new one.
+- Schedule `marko auth:clear-tokens` and `marko auth:clear-reset-tokens` to delete expired rows.
+- `RememberToken` and `RememberTokenRepository` moved. See [Removed and moved](#removed-and-moved).
+- If your app has its own `remember_tokens` table, `db:migrate` may generate changes to it. An entity of your own for that table collides with Marko's. Rename your table, or use Marko's.
+- A package in `vendor/` that binds `RememberTokenStorageInterface` stops the boot. Bind your own storage in an app module.
+
+**API token abilities.** With a token guard, the Gate now requires the token to grant the ability for every signed-in user. Before, it did not check this when the user class does not implement `AuthorizableInterface`. Issue tokens with the abilities they need. `TokenGuard::hasAbility()` is now `false` when the guard has no user.
+
+**Your own `Gate`.** The Gate now takes a closure that returns the guard, and asks for the guard at every check. This matters if you build a `Gate` yourself, replace it with a class that has its own constructor, or set its `guard` argument in `module.php`:
+
+```php title="module.php"
+use Marko\Authentication\AuthManager;
+use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authorization\Gate;
+use Marko\Core\Container\ContainerInterface;
+
+return [
+    'arguments' => [
+        Gate::class => [
+            'guard' => fn (ContainerInterface $container): Closure => fn (): GuardInterface => $container
+                ->get(AuthManager::class)
+                ->guard('api'),
+        ],
+    ],
+];
+```
 
 **Admin prefix.** `admin.route_prefix` now moves the whole admin area, including the panel and API routes. If you use another prefix than `/admin`:
 
@@ -553,6 +621,8 @@ The prefix must start with `/` and cannot be `/` itself, or the boot fails. A su
 **Admin dashboard.** A widget now declares its id, label and sort order in `#[DashboardWidget]`, and the dashboard shows it. Remove `getId()`, `getLabel()` and `getSortOrder()`, and a heading that the widget prints itself. An overridden dashboard template must loop over `widgets` and print each `label` and the unescaped `html`. The sidebar now receives its menu items. See [Creating Dashboard Widgets](/docs/packages/admin/#creating-dashboard-widgets).
 
 **Admin permissions.** `hasPermission('catalog.products.view')` is now `true` for a role that holds `catalog.*`, as it already was on routes. Make the same change in your own `AdminUserInterface` class, for example with `PermissionPattern::matches()`. If you replaced the permission registry with a stricter `matches()`, override `hasPermission()` too.
+
+**Admin API.** `GET /admin/api/v1/sections/{id}` now lists only the menu items the user has permission for. Your own `AdminSectionRegistryInterface` must throw `AdminException::sectionNotFound()` for an unknown id. Any other exception is a server error, not a 404.
 
 ### Mail and Notifications
 
@@ -698,6 +768,7 @@ Keep catching Predis exceptions for a command that fails after the connection is
 
 - **`marko up` starts the pub/sub listener** when the app has a driver, a message handler and a channel. Remove your own `pubsub` entry from `dev.processes`, or set `'pubsub' => false` in `config/dev.php`. Otherwise two listeners handle each message twice.
 - **`devai:install` and `devai:update` exit with 1** when there is no agent to install for or a name is unknown. In CI, pass `--agents=...` or skip the command. To repair a wrong list in `.marko/devai.json`, run `marko devai:install --agents=<name,name> --force`.
+- **`devai` no longer overwrites a config file it cannot read**, such as an `mcp.json` with comments. It exits with 1 and shows the entry to add by hand. Once the `marko-mcp` entry is there, it leaves the file alone and only prints a notice.
 - **Junie's files moved** from `junie/` to `.junie/`. Run `marko devai:update`, move your own text and skills, and delete `junie/`.
 - **Package skills** are now copied for Claude Code, Cursor and Copilot too, so `marko devai:update` adds new folders to your project.
 - **The MCP server refuses `auth:clear-reset-tokens`** unless `MCP_ALLOW_DESTRUCTIVE=true`. That setting applies to every destructive command in your allowlist.
@@ -709,6 +780,8 @@ Keep catching Predis exceptions for a command that fails after the connection is
 - **Inject `SearchDriverFactoryInterface` instead of `SearchInterface`**, and call `create('posts', new Post())`. `marko/search` no longer binds `SearchInterface`, which never resolved. Your own binding still works.
 - **Pagination cursors are URL-safe base64.** Old cursors still work. Code that decodes a cursor without `Cursor::decode()` must accept `-` and `_`. During a rolling deploy, a 0.16 server throws for a new cursor with one of these characters.
 - **`HashManager::verify()` uses the bcrypt hasher for a bcrypt hash**, whatever `HASH_DRIVER` is. A value over 72 bytes never matches such a hash.
+- **`LOG_MAX_FILE_SIZE` now works.** `SizeRotation` starts a new file at that size, in bytes. Before, it always did so at 10 MB, which is still the default. A value of `0` is refused.
+- **`FakeConfigRepository` is as strict as the real one.** `getString()`, `getFloat()` and `getArray()` throw a `ConfigException` for a value such as `null`. Give the fake the value your code needs.
 - **All services share one filesystem manager.** A disk replaced with `useDisk()` is now replaced for every service that injects `FilesystemManagerInterface`.
 - **`marko/errors-advanced` works without a binding.** You can remove your own binding of `ErrorHandlerInterface` to `AdvancedErrorHandler`.
 - **Migrations work with the `readwrite` driver.** They use `connections.write`, so you can remove connection settings that you repeated at the top level. `DatabaseConfig::$driver` is now the real driver, such as `pgsql`.
@@ -765,7 +838,6 @@ If you implement or extend one of these, change its signature to match. PHP stop
 - **HTTP client drivers** (`HttpClientInterface`) receive a float such as `30.0` as the `timeout` option from the webhook, Mercure and Pusher packages. It was an integer.
 - **Query builders and search drivers** can turn the enum into `ASC` or `DESC` with `SortDirectionConverter::toSql()` from `marko/database`.
 - **Subclasses of `AmphpSseServer`** return a `Duration` from `idleConnectionTimeout()` and `streamTimeout()`. **Subclasses of `Worker`** take a `Duration` in `pause()`.
-
 - **Subclasses of `ValidationErrors`** add `?string $rule = null` to `add()`. **Subclasses of `NotificationManager`** add `bool $batch = false` to `register()`.
 
 In tests, `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
@@ -777,7 +849,9 @@ These matter only if you build the class with `new`, or extend it with your own 
 | Class | Constructor now |
 |---|---|
 | `AuthManager` | `$objectFactory` is new, after `$rememberTokenManager`. An optional `$activeRequest` is last |
-| `SessionGuard`, `TokenGuard`, `Router` | An optional `$activeRequest` is last |
+| `SessionGuard`, `TokenGuard` | An optional `$activeRequest` is last |
+| `Router` | Optional `$activeRequest` and `$trustedProxies` are new, at the end |
+| `Gate` | `$guard` is a closure that returns the guard |
 | `TokenGuardFactory` | `$objectFactory` and `$activeRequest` are new, at the end. `create()` returns `GuardInterface` |
 | `MySqlConnectionFactory`, `PgSqlConnectionFactory` | `$objectFactory` is new, before `$charset` |
 | `SqliteConnectionFactory` | `($objectFactory)` |
@@ -804,6 +878,9 @@ A connection class that calls `ConnectionFactoryInterface::make()` in its own co
 
 | Before | After |
 |---|---|
+| `Marko\AdminAuth\Entity\RememberToken` | `Marko\Authentication\Database\Entity\RememberToken` |
+| `Marko\AdminAuth\Repository\RememberTokenRepository` | `Marko\Authentication\Database\Repository\RememberTokenRepository` |
+| `ComponentCollector` bound to `ComponentCollectorInterface` | Bind `DiscoveringComponentCollector`. `ComponentCollector` no longer implements the interface |
 | `SmtpMailerFactory::create()` | Inject `MailerInterface` |
 | `LoggerFactory::create()`, `StreamLogHandlerFactory::create()` | Inject `LoggerInterface` or `StreamLogHandler` |
 | `Marko\RateLimiter\Support\IpAddress` | `Marko\Routing\Http\IpAddress` |
