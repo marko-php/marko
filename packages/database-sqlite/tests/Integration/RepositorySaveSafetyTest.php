@@ -649,4 +649,72 @@ describe('Repository save safety', function (): void {
 
         expect($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 0]]);
     });
+
+    it('throws when an entity whose primary key was changed is deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $connection->execute('INSERT INTO save_safety_posts (title, status) VALUES (\'Second\', \'draft\')');
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->find(1);
+        $post->id = 2;
+
+        $exception = null;
+
+        try {
+            $repository->delete($post);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(RepositoryException::class)
+            ->and($exception->getMessage())->toContain(Post::class)->toContain('id')
+            ->and($connection->query('SELECT id, title FROM save_safety_posts ORDER BY id'))->toBe(
+                [['id' => 1, 'title' => 'Original'], ['id' => 2, 'title' => 'Second']],
+            );
+    });
+
+    it('throws when an entity loaded without its primary key is deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->query()->select('title', 'status')->where('id', '=', 1)->firstEntity();
+
+        $exception = null;
+
+        try {
+            $repository->delete($post);
+        } catch (RepositoryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(RepositoryException::class)
+            ->and($exception->getMessage())->toContain(Post::class)->toContain('id')
+            ->and($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 1]]);
+    });
+
+    it('deletes an entity built by hand with its key', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        $post = new Post();
+        $post->id = 1;
+        $repository->delete($post);
+
+        expect($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 0]]);
+    });
+
+    it('does not throw when an entity whose row is already gone is deleted', function (): void {
+        $connection = saveSafetyTables($this->app);
+        $repository = $this->app->container->get(PostRepository::class);
+
+        /** @var Post $post */
+        $post = $repository->find(1);
+        $connection->execute('DELETE FROM save_safety_posts WHERE id = 1');
+
+        $repository->delete($post);
+
+        expect($connection->query('SELECT COUNT(*) AS n FROM save_safety_posts'))->toBe([['n' => 0]]);
+    });
 });
