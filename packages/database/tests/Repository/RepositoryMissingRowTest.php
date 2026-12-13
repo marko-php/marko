@@ -493,7 +493,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
                 ->and($exception->entityClass)->toBe(MissingRowItem::class)
                 ->and($exception->id)->toBe(5)
                 ->and($exception->getMessage())->toContain(MissingRowItem::class)->toContain('5')
-                ->and($exception->getSuggestion())->toContain('deleted')->toContain('transaction');
+                ->and($exception->getSuggestion())->toContain('deleted')->not->toContain('rolled back');
         },
     );
 

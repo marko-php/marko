@@ -307,7 +307,7 @@ class DatabaseInfo
 
 ### Transactions
 
-`MySqlConnection` also implements `TransactionInterface`, `PendingAfterCommitInterface` and `ResettableInterface`. The driver module registers one shared instance per request (per worker under a long-running runtime), and `TransactionInterface` resolves to that same instance. See [Transactions](/docs/packages/database/#transactions).
+`MySqlConnection` also implements `TransactionInterface`, `PendingAfterCommitInterface`, `EntityRollbackInterface` and `ResettableInterface`. The driver module registers one shared instance per request (per worker under a long-running runtime), and `TransactionInterface` resolves to that same instance. See [Transactions](/docs/packages/database/#transactions).
 
 | Method | Description |
 |---|---|
@@ -320,9 +320,10 @@ class DatabaseInfo
 | `afterCommit(callable $callback): void` | Run the callback after the outermost commit (immediately outside a transaction) |
 | `afterRollback(callable $callback): void` | Run the callback if its level rolls back |
 | `runPendingAfterCommitCallbacks(): void` | Run the queued `afterCommit()` callbacks without committing (`PendingAfterCommitInterface`); for test helpers such as `RefreshDatabase`, not production code |
+| `entityRollbackLog(): ?EntityRollbackLog` | The log of the entities saved in the innermost open level, or `null` outside a transaction (`EntityRollbackInterface`); the repository uses it to restore them on rollback |
 | `reset(): void` | Roll back every level left open by a failed request and drop pending callbacks; never opens a connection, and does not throw when the server is gone |
 
-See [Nested Transactions](/docs/packages/database/#nested-transactions) and [After-Commit Callbacks](/docs/packages/database/#after-commit-callbacks).
+See [Nested Transactions](/docs/packages/database/#nested-transactions), [After-Commit Callbacks](/docs/packages/database/#after-commit-callbacks) and [Entities After a Rollback](/docs/packages/database/#entities-after-a-rollback).
 
 On a deadlock (`1213`), InnoDB rolls back the whole transaction on the server, savepoints included. A nested level that sees the deadlock closes without sending `ROLLBACK TO SAVEPOINT`, and the `DeadlockException` reaches the outermost `transaction()`, which retries when given `attempts`. A lock wait timeout (`1205`) only fails the statement; the transaction stays open. See [Concurrency Errors and Retries](/docs/packages/database/#concurrency-errors-and-retries).
 

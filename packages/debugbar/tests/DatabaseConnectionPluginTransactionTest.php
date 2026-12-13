@@ -12,15 +12,37 @@ use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptedInterface;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\Entity\Entity;
+use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Database\Repository\Repository;
 use Marko\Database\Sqlite\Connection\SqliteConnection;
 use Marko\Debugbar\Access\AccessGate;
 use Marko\Debugbar\Data\QueryRecord;
 use Marko\Debugbar\Debugbar;
 use Marko\Debugbar\Plugins\DatabaseConnectionPlugin;
 use Marko\Debugbar\Storage\DebugbarStorage;
+
+#[Table('debugbar_rollback_notes')]
+class DebugbarRollbackNote extends Entity
+{
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
+    #[Column]
+    public string $body = '';
+}
+
+class DebugbarRollbackNoteRepository extends Repository
+{
+    protected const string ENTITY_CLASS = DebugbarRollbackNote::class;
+}
 
 beforeEach(function (): void {
     Debugbar::forgetCurrent();
@@ -147,6 +169,32 @@ it('records in the debugbar the queries a transaction runs through the proxied c
 
     expect($sql)->toContain('INSERT INTO notes (body) VALUES (?)')
         ->toContain('SELECT body FROM notes');
+
+    removeDebugbarTransactionDirectory($basePath);
+});
+
+it('restores an entity after a rollback when the connection is wrapped by a plugin', function (): void {
+    ['container' => $container, 'basePath' => $basePath] = makeDebugbarTransactionContainer();
+    $connection = $container->get(ConnectionInterface::class);
+    $connection->execute('CREATE TABLE debugbar_rollback_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)');
+    $repository = new DebugbarRollbackNoteRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
+    $note = new DebugbarRollbackNote();
+    $note->body = 'Kept';
+
+    $connection->beginTransaction();
+    $repository->save($note);
+    $logInTransaction = $connection->entityRollbackLog();
+    $connection->rollback();
+    $keyAfterRollback = $note->id;
+
+    $repository->save($note);
+
+    expect($connection)->toBeInstanceOf(PluginInterceptedInterface::class)
+        ->toBeInstanceOf(EntityRollbackInterface::class)
+        ->and($logInTransaction)->not->toBeNull()
+        ->and($keyAfterRollback)->toBeNull()
+        ->and($note->id)->not->toBeNull()
+        ->and($connection->query('SELECT body FROM debugbar_rollback_notes'))->toBe([['body' => 'Kept']]);
 
     removeDebugbarTransactionDirectory($basePath);
 });

@@ -335,7 +335,7 @@ On PostgreSQL a foreign key depends on the unique index it references. Renaming 
 
 ### PgSqlConnection
 
-Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInterface`, `TransactionalDdlInterface` and `ResettableInterface`. Connects lazily on first query. The driver module registers one shared instance per request (per worker under a long-running runtime), and `TransactionInterface` resolves to that same instance. See [Transactions](/docs/packages/database/#transactions).
+Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInterface`, `EntityRollbackInterface`, `TransactionalDdlInterface` and `ResettableInterface`. Connects lazily on first query. The driver module registers one shared instance per request (per worker under a long-running runtime), and `TransactionInterface` resolves to that same instance. See [Transactions](/docs/packages/database/#transactions).
 
 | Method | Description |
 |---|---|
@@ -358,6 +358,7 @@ Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInt
 | `afterCommit(callable $callback): void` | Run the callback after the outermost commit (immediately outside a transaction) |
 | `afterRollback(callable $callback): void` | Run the callback if its level rolls back |
 | `runPendingAfterCommitCallbacks(): void` | Run the queued `afterCommit()` callbacks without committing (`PendingAfterCommitInterface`); for test helpers such as `RefreshDatabase`, not production code |
+| `entityRollbackLog(): ?EntityRollbackLog` | The log of the entities saved in the innermost open level, or `null` outside a transaction (`EntityRollbackInterface`); the repository uses it to restore them on rollback. See [Entities After a Rollback](/docs/packages/database/#entities-after-a-rollback) |
 | `reset(): void` | Roll back every level left open by a failed request and drop pending callbacks; never opens a connection, and does not throw when the server is gone |
 
 ### PgSqlStatement

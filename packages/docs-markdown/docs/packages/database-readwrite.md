@@ -300,7 +300,7 @@ To register your own connection instead, do it from a [`boot` callback](/docs/co
 
 ### ReadWriteConnection
 
-Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInterface`, `PrimaryReadInterface`, `TransactionalDdlInterface`, and `ResettableInterface`. Routes reads to replicas and writes to the primary.
+Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInterface`, `PrimaryReadInterface`, `EntityRollbackInterface`, `TransactionalDdlInterface`, and `ResettableInterface`. Routes reads to replicas and writes to the primary.
 
 | Method | Routes To | Description |
 |--------|-----------|-------------|
@@ -320,6 +320,7 @@ Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInt
 | `onPrimary(callable $callback): mixed` | Write (sets sticky; kept if the callback wrote) | `PrimaryReadInterface` method: run the callback with every read on the primary and return its result, for reads that must not see replica lag |
 | `afterCommit(callable $callback): void` | Write | Run the callback after the write connection's outermost commit |
 | `afterRollback(callable $callback): void` | Write | Run the callback if its transaction level rolls back |
+| `entityRollbackLog(): ?EntityRollbackLog` | Write (delegates) | `EntityRollbackInterface` method: the write connection's log of the entities saved in its innermost open level, so a rollback restores them. See [Entities After a Rollback](/docs/packages/database/#entities-after-a-rollback) |
 | `runPendingAfterCommitCallbacks(): void` | Write | Run the write connection's queued `afterCommit()` callbacks without committing (for test helpers such as `RefreshDatabase`); throws `TransactionException` when the write connection does not implement `PendingAfterCommitInterface` |
 | `driverName(): string` | Write (delegates) | Return the write connection's driver name (e.g. `'mysql'`, `'pgsql'`) |
 | `supportsReturning(): bool` | Write (delegates) | Whether the write connection supports `INSERT ... RETURNING` |

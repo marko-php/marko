@@ -9,6 +9,7 @@ use JsonException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\LostConnectionRecovery;
 use Marko\Database\Connection\PendingAfterCommitInterface;
 use Marko\Database\Connection\StatementInterface;
@@ -16,6 +17,7 @@ use Marko\Database\Connection\TransactionalDdlInterface;
 use Marko\Database\Connection\TransactionBackoff;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Connection\TransactionState;
+use Marko\Database\Entity\EntityRollbackLog;
 use Marko\Database\Exceptions\LostConnectionException;
 use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\TransactionConflictException;
@@ -29,7 +31,7 @@ use PDOStatement;
 use SensitiveParameter;
 use Throwable;
 
-class PgSqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, TransactionalDdlInterface, ResettableInterface
+class PgSqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, EntityRollbackInterface, TransactionalDdlInterface, ResettableInterface
 {
     private ?PDO $pdo = null;
 
@@ -661,6 +663,11 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
         callable $callback,
     ): void {
         $this->transactionState->afterRollback($callback);
+    }
+
+    public function entityRollbackLog(): ?EntityRollbackLog
+    {
+        return $this->transactionState->entityRollbackLog();
     }
 
     public function runPendingAfterCommitCallbacks(): void

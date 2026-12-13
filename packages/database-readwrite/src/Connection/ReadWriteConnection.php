@@ -8,11 +8,13 @@ use Closure;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\PendingAfterCommitInterface;
 use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Connection\TransactionalDdlInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\Entity\EntityRollbackLog;
 use Marko\Database\Exceptions\TransactionConflictException;
 use Marko\Database\Exceptions\TransactionException;
 use Marko\Database\ReadWrite\Exceptions\ReadException;
@@ -24,6 +26,7 @@ class ReadWriteConnection implements
     ConnectionInterface,
     TransactionInterface,
     PendingAfterCommitInterface,
+    EntityRollbackInterface,
     PrimaryReadInterface,
     TransactionalDdlInterface,
     ResettableInterface
@@ -229,6 +232,16 @@ class ReadWriteConnection implements
         callable $callback,
     ): void {
         $this->write->afterRollback($callback);
+    }
+
+    /**
+     * The log of the write connection, or null when it keeps none.
+     */
+    public function entityRollbackLog(): ?EntityRollbackLog
+    {
+        return $this->write instanceof EntityRollbackInterface
+            ? $this->write->entityRollbackLog()
+            : null;
     }
 
     /**
