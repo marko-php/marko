@@ -888,7 +888,7 @@ interface ContainerInterface extends PsrContainerInterface
 
 `call()` invokes a closure. A parameter named in `$arguments` gets that value as it is, and the container resolves the others from their types. A nullable class type is `null` when the container does not have it, a builtin type uses its default, and a builtin with no default or a name in `$arguments` that is not a parameter throws a `BindingException`. The queue [calls a job's `handle()` this way](/docs/packages/queue/#jobs-that-need-container-services).
 
-`has()` returns `true` for existing classes, interface bindings and instances registered with `instance()`, so it works for an interface that only has a pre-built instance and no binding.
+`has()` tells whether `get()` would find an entry: a registered instance, a binding or an existing class, after Preferences are applied. So it is also `true` for an interface that only has a pre-built instance, or that only a Preference provides.
 
 `resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 

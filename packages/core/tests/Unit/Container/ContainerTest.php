@@ -83,6 +83,16 @@ readonly class ClassWithNestedDependencies
 
 interface UnboundInterface {}
 
+interface HasPreferenceInterface {}
+
+interface HasPreferenceBoundInterface {}
+
+interface HasPreferenceDeadEndInterface {}
+
+class HasPreferenceFirst implements HasPreferenceInterface, HasPreferenceBoundInterface {}
+
+class HasPreferenceSecond extends HasPreferenceFirst {}
+
 readonly class ClassWithInterfaceDependency
 {
     public function __construct(
@@ -325,6 +335,65 @@ it('reports instances registered via instance() from has()', function (): void {
     $container->instance(UnboundInterface::class, new class () implements UnboundInterface {});
 
     expect($container->has(UnboundInterface::class))->toBeTrue();
+});
+
+it('returns true from has() for an interface that only a Preference provides', function (): void {
+    $registry = new PreferenceRegistry();
+    $registry->register(HasPreferenceInterface::class, HasPreferenceFirst::class);
+    $container = new Container($registry);
+
+    expect($container->get(HasPreferenceInterface::class))->toBeInstanceOf(HasPreferenceFirst::class)
+        ->and($container->has(HasPreferenceInterface::class))->toBeTrue();
+});
+
+it('follows a Preference chain in has()', function (): void {
+    $registry = new PreferenceRegistry();
+    $registry->register(HasPreferenceInterface::class, HasPreferenceFirst::class);
+    $registry->register(HasPreferenceFirst::class, HasPreferenceSecond::class);
+    $container = new Container($registry);
+
+    expect($container->has(HasPreferenceInterface::class))->toBeTrue();
+});
+
+it('returns true from has() when a Preference leads to a bound interface', function (): void {
+    $registry = new PreferenceRegistry();
+    $registry->register(HasPreferenceInterface::class, HasPreferenceBoundInterface::class);
+    $container = new Container($registry);
+    $container->bind(HasPreferenceBoundInterface::class, HasPreferenceFirst::class);
+
+    expect($container->has(HasPreferenceInterface::class))->toBeTrue();
+});
+
+it(
+    'returns false from has() when a Preference leads to an interface nothing provides',
+    function (): void {
+        $registry = new PreferenceRegistry();
+        $registry->register(HasPreferenceInterface::class, HasPreferenceDeadEndInterface::class);
+        $container = new Container($registry);
+        $container->bind(HasPreferenceInterface::class, HasPreferenceFirst::class);
+
+        expect($container->has(HasPreferenceInterface::class))->toBeFalse()
+            ->and(fn () => $container->get(HasPreferenceInterface::class))->toThrow(BindingException::class);
+    },
+);
+
+it('passes the Preference of an interface to a nullable parameter of call()', function (): void {
+    $registry = new PreferenceRegistry();
+    $registry->register(HasPreferenceInterface::class, HasPreferenceFirst::class);
+    $container = new Container($registry);
+
+    $result = $container->call(fn (?HasPreferenceInterface $dependency) => $dependency);
+
+    expect($result)->toBeInstanceOf(HasPreferenceFirst::class);
+});
+
+it('returns true from has() for a registered instance whatever its Preference is', function (): void {
+    $registry = new PreferenceRegistry();
+    $registry->register(HasPreferenceInterface::class, HasPreferenceDeadEndInterface::class);
+    $container = new Container($registry);
+    $container->instance(HasPreferenceInterface::class, new HasPreferenceFirst());
+
+    expect($container->has(HasPreferenceInterface::class))->toBeTrue();
 });
 
 it('resolves closure bindings by calling the closure with container', function (): void {
