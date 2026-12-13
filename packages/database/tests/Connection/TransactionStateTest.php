@@ -3,6 +3,26 @@
 declare(strict_types=1);
 
 use Marko\Database\Connection\TransactionState;
+use Marko\Database\Entity\Entity;
+use Marko\Database\Entity\EntityHydrator;
+
+class TransactionStateEntity extends Entity
+{
+    public ?int $id = null;
+}
+
+/**
+ * Give the entity a key the way a save does, and log it in the innermost level of the state.
+ */
+function transactionStateSave(
+    TransactionState $state,
+    EntityHydrator $hydrator,
+    TransactionStateEntity $entity,
+): void {
+    $before = $hydrator->captureState($entity, ['id']);
+    $entity->id = 5;
+    $state->entityRollbackLog()->record($hydrator, $entity, $before, $hydrator->captureState($entity, ['id']));
+}
 
 describe('TransactionState', function (): void {
     it('starts at level zero', function (): void {
@@ -342,5 +362,91 @@ describe('TransactionState', function (): void {
 
         expect($cleared)->toBe([false, false, false])
             ->and($state->isLost())->toBeFalse();
+    });
+
+    it('hands the entities of a discarded level to the enclosing one', function (): void {
+        $state = new TransactionState();
+        $hydrator = new EntityHydrator();
+        $entity = new TransactionStateEntity();
+
+        $state->begin();
+        $state->begin();
+        transactionStateSave($state, $hydrator, $entity);
+        $state->discard();
+        $afterDiscard = $entity->id;
+        $state->rollback();
+
+        $outermost = new TransactionStateEntity();
+        $state->begin();
+        transactionStateSave($state, $hydrator, $outermost);
+        $state->discard();
+
+        expect($afterDiscard)->toBe(5)
+            ->and($entity->id)->toBeNull()
+            ->and($outermost->id)->toBeNull();
+    });
+
+    it('restores the entities of a level that is rolled back', function (): void {
+        $state = new TransactionState();
+        $hydrator = new EntityHydrator();
+        $entity = new TransactionStateEntity();
+
+        $state->begin();
+        transactionStateSave($state, $hydrator, $entity);
+        $beforeRollback = $entity->id;
+        $state->rollback();
+
+        expect($beforeRollback)->toBe(5)
+            ->and($entity->id)->toBeNull();
+    });
+
+    it('hands the entities of a released level to the enclosing one', function (): void {
+        $state = new TransactionState();
+        $hydrator = new EntityHydrator();
+        $entity = new TransactionStateEntity();
+
+        $state->begin();
+        $state->begin();
+        transactionStateSave($state, $hydrator, $entity);
+        $state->commit();
+        $afterRelease = $entity->id;
+        $state->rollback();
+
+        expect($afterRelease)->toBe(5)
+            ->and($entity->id)->toBeNull();
+    });
+
+    it('restores the entities of every level when it is cleared', function (): void {
+        $state = new TransactionState();
+        $hydrator = new EntityHydrator();
+        $outer = new TransactionStateEntity();
+        $inner = new TransactionStateEntity();
+        $callbackRan = false;
+
+        $state->begin();
+        $state->afterRollback(function () use (&$callbackRan): void {
+            $callbackRan = true;
+        });
+        transactionStateSave($state, $hydrator, $outer);
+        $state->begin();
+        transactionStateSave($state, $hydrator, $inner);
+        $state->clear();
+
+        expect($outer->id)->toBeNull()
+            ->and($inner->id)->toBeNull()
+            ->and($callbackRan)->toBeFalse();
+    });
+
+    it('has no entity log outside a transaction', function (): void {
+        $state = new TransactionState();
+        $outside = $state->entityRollbackLog();
+
+        $state->begin();
+        $inside = $state->entityRollbackLog();
+        $state->commit();
+
+        expect($outside)->toBeNull()
+            ->and($inside)->not->toBeNull()
+            ->and($state->entityRollbackLog())->toBeNull();
     });
 });

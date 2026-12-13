@@ -6,7 +6,9 @@ namespace Marko\Database\MySql\Tests\Connection;
 
 use ArrayObject;
 use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\PendingAfterCommitInterface;
+use Marko\Database\Entity\EntityRollbackLog;
 use Marko\Database\Exceptions\TransactionException;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use PDO;
@@ -354,5 +356,28 @@ describe('MySqlConnection savepoints', function (): void {
         expect($log)->toBe(['ran'])
             ->and($connection)->toBeInstanceOf(PendingAfterCommitInterface::class)
             ->and($connection->transactionLevel())->toBe(0);
+    });
+
+    it('returns the entity log of the innermost open level', function (): void {
+        $connection = makeSavepointMySqlConnection();
+
+        $outside = $connection instanceof EntityRollbackInterface
+            ? $connection->entityRollbackLog()
+            : 'no interface';
+
+        $connection->beginTransaction();
+        $outer = $connection->entityRollbackLog();
+        $connection->beginTransaction();
+        $inner = $connection->entityRollbackLog();
+        $connection->commit();
+        $afterRelease = $connection->entityRollbackLog();
+        $connection->rollback();
+
+        expect($connection)->toBeInstanceOf(EntityRollbackInterface::class)
+            ->and($outside)->toBeNull()
+            ->and($outer)->toBeInstanceOf(EntityRollbackLog::class)
+            ->and($inner)->toBeInstanceOf(EntityRollbackLog::class)
+            ->and($inner)->not->toBe($outer)
+            ->and($afterRelease)->toBe($outer);
     });
 });

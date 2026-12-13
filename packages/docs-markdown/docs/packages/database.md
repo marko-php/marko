@@ -765,7 +765,6 @@ Some cases do not throw:
 - Deleting an entity built by hand with its key set.
 - An update that matches a row but changes nothing. MySQL and MariaDB report 0 affected rows for it, so after a count of 0 `save()` runs one extra query on the primary to check that the row exists. When the count is above 0 there is no extra query.
 - A loaded entity without changes. `save()` runs no statement, even when its row is gone.
-- An unchanged entity whose insert was rolled back. `save()` runs no statement, so the entity is not inserted. When it was changed since, `save()` throws `EntityRowMissingException`. See [Retrying a Transaction](#retrying-a-transaction).
 
 ### Why Data Mapper?
 
@@ -1417,6 +1416,41 @@ $this->transaction->transaction(function () use ($invoice): void {
 A test that wraps each case in a transaction that is rolled back afterwards (`RefreshDatabase` in `marko/testing`, or `DatabaseTestHelper`) never commits, so after-commit callbacks registered inside it never run on their own. Call `RefreshDatabase::runAfterCommitCallbacks()` to run the queued callbacks without committing (see [Database Tests](/docs/packages/testing/#after-commit-callbacks)), or use `TruncateDatabase` and let a real transaction commit. Drivers support this through `PendingAfterCommitInterface`, which the PostgreSQL, MySQL, SQLite and read/write connections implement.
 :::
 
+### Entities After a Rollback
+
+When the transaction or savepoint an entity was saved in is rolled back, the entity goes back to the state it had before the save:
+
+- An inserted entity is new again. Its generated key and the created-at and updated-at values `save()` filled are unset. A key you set in PHP stays.
+- An updated entity has its changes pending again, and an updated-at value `save()` filled goes back to the one before it.
+- Nothing else is touched. A value you set yourself is kept, including a foreign key copied from a rolled-back entity (`$comment->postId = $post->id`). A change you made after the save is written by the next `save()`.
+
+The next `save()` then writes the entity, also in the next attempt of `transaction(attempts: n)`. A rolled-back savepoint restores only what was saved in it. A released savepoint belongs to the enclosing level. `insertBatch()` entities are restored too. Outside a transaction nothing is recorded, and nothing is kept alive: entities that go out of scope are still garbage collected.
+
+Entities are restored before the `afterRollback()` callbacks run. A callback that needs the key of the rolled-back row must copy it when it registers the callback:
+
+```php title="app/media/src/Service/MediaService.php"
+$this->transaction->transaction(function () use ($media): void {
+    $this->mediaRepository->save($media);
+
+    $id = $media->id;
+    $this->transaction->afterRollback(
+        fn () => $this->files->delete("media/$id"),
+    );
+});
+```
+
+Reading `$media->id` inside the callback would find it unset.
+
+Some cases are not caught:
+
+- `ROLLBACK` or `BEGIN` sent as SQL through `execute()`. The connection does not know about it.
+- A `COMMIT` that fails because the connection was lost. Whether the server committed is unknown, so the entity is restored. Saving it again after the server did commit inserts a second row. The caller gets a `LostConnectionException` either way.
+- A MySQL transaction that the server ended early. DDL commits what was saved before it. After a deadlock that you catch inside the transaction, what is saved next commits on its own. The entities are restored when the transaction fails later, although their rows are stored, so saving one again inserts a second row.
+- A failed statement that you catch inside a PostgreSQL transaction. The server turns the `COMMIT` into a `ROLLBACK` without an error, so nothing is stored and the entities are not restored. Let the exception leave the `transaction()` callback, or put the statement in a nested `transaction()`.
+- An entity whose auto-increment key is `readonly`. The key cannot be reset, so build a new entity.
+
+A connection of your own that implements `TransactionInterface` should also implement `EntityRollbackInterface`, which has one method, `entityRollbackLog(): ?EntityRollbackLog`. A connection that uses `TransactionState` returns `$this->transactionState->entityRollbackLog()`. One that wraps another connection returns that connection's log. Without the interface, entities are restored through `afterRollback()`, which keeps a small callback per save until the transaction ends. They are not restored when the connection is reset or disconnected, or when an earlier `afterRollback()` callback throws, and after two saves in one level updated-at may keep the time of the rolled-back attempt.
+
 ### Row Locks
 
 Read-modify-write sequences, such as counters, inventory or state machines, need the rows they read to stay put until they write. Lock them from the query builder inside a transaction:
@@ -1663,7 +1697,9 @@ public function reserve(
 - **Backoff between attempts.** Before each retry the connection waits, so transactions that conflicted with each other don't collide again at the same instant. See [Backoff](#backoff) below.
 - **Callbacks.** The `afterCommit()` callbacks a failed attempt registered are discarded, and its `afterRollback()` callbacks run. Only the attempt that commits runs its after-commit callbacks. The callback itself runs once per attempt, so keep side effects that must happen once in `afterCommit()`.
 - **After commit, no retry.** An exception thrown by an after-commit callback is never retried, even when it is a conflict from the callback's own query, because the data is already committed.
-- **Build new entities inside the callback.** An entity built outside it keeps the key and snapshot of the rolled-back attempt, so the next attempt's `save()` does not insert it.
+- **Entities are restored.** An entity saved in a failed attempt goes back to the state it had, so one built or loaded outside the callback is written by the next attempt. See [Entities After a Rollback](#entities-after-a-rollback).
+- **Values the callback set are kept.** A callback that does `$stock->available -= 1` on an entity loaded outside it subtracts twice. Load such an entity inside the callback.
+- **Assign foreign keys inside the callback**, after the parent is saved. A key copied from a rolled-back entity is not reset.
 - **Only the outermost level retries.** A nested `transaction()` (a savepoint) ignores `attempts` and `backoff`, and never waits: the conflict propagates to the outermost `transaction()`, which owns the retry. Retrying only the savepoint would not help: the outer transaction still holds the locks and snapshot that caused the conflict, and on a deadlock MySQL has already rolled the whole transaction back. Put `attempts` on the outermost call.
 
 #### Backoff

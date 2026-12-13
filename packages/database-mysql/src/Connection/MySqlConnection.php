@@ -9,12 +9,14 @@ use JsonException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\LostConnectionRecovery;
 use Marko\Database\Connection\PendingAfterCommitInterface;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Connection\TransactionBackoff;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Connection\TransactionState;
+use Marko\Database\Entity\EntityRollbackLog;
 use Marko\Database\Exceptions\LostConnectionException;
 use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\TransactionConflictException;
@@ -29,7 +31,7 @@ use PDOStatement;
 use SensitiveParameter;
 use Throwable;
 
-class MySqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, ResettableInterface
+class MySqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, EntityRollbackInterface, ResettableInterface
 {
     /** ER_UNKNOWN_TIME_ZONE: the server has no time zone tables, or none for this zone. */
     private const int ERROR_UNKNOWN_TIME_ZONE = 1298;
@@ -666,6 +668,11 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
         callable $callback,
     ): void {
         $this->transactionState->afterRollback($callback);
+    }
+
+    public function entityRollbackLog(): ?EntityRollbackLog
+    {
+        return $this->transactionState->entityRollbackLog();
     }
 
     public function runPendingAfterCommitCallbacks(): void

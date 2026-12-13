@@ -66,7 +66,7 @@ class RepositoryException extends MarkoException
             id: $id,
             message: "The row of entity '$entityClass' with key $id does not exist, so the update was lost",
             context: 'Attempting to update an entity whose row is gone',
-            suggestion: 'The row was deleted, the key was set by hand (leave an auto-increment key null to insert), or the insert was rolled back (build the entity inside the transaction callback)',
+            suggestion: 'The row was deleted, or the key was set by hand (leave an auto-increment key null to insert)',
         );
     }
 

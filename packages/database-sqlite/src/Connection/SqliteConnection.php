@@ -10,11 +10,13 @@ use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Support\StreamContext;
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\PendingAfterCommitInterface;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Connection\TransactionBackoff;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Connection\TransactionState;
+use Marko\Database\Entity\EntityRollbackLog;
 use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\TransactionConflictException;
 use Marko\Database\Exceptions\TransactionException;
@@ -32,7 +34,7 @@ use Throwable;
  * Datetimes are stored as written: Marko writes them in `database.timezone`, because SQLite has no
  * session time zone. SQLite's own CURRENT_TIMESTAMP is always UTC.
  */
-class SqliteConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, ResettableInterface
+class SqliteConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, EntityRollbackInterface, ResettableInterface
 {
     private const string MEMORY = ':memory:';
 
@@ -493,6 +495,11 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
         callable $callback,
     ): void {
         $this->transactionState->afterRollback($callback);
+    }
+
+    public function entityRollbackLog(): ?EntityRollbackLog
+    {
+        return $this->transactionState->entityRollbackLog();
     }
 
     public function runPendingAfterCommitCallbacks(): void
