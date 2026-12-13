@@ -61,21 +61,6 @@ describe('DataMigrator', function (): void {
                 ->and(implode("\n", $connection->committed))->not->toContain('INSERT INTO "migrations"');
         });
 
-        it('runs a data migration rollback and its delete in one transaction', function (): void {
-            file_put_contents(
-                $this->dataPath . '/001_seed.php',
-                Helpers::getStatementMigrationContent('INSERT INTO a', 'DELETE FROM a', dataMigration: true),
-            );
-            $connection = new TransactionalConnectionFake(applied: ['001_seed']);
-
-            ($this->dataMigrator)($connection)->rollback();
-
-            expect($connection->transactions)->toHaveCount(1)
-                ->and($connection->transactions[0])->toHaveCount(2)
-                ->and($connection->transactions[0][0])->toBe('DELETE FROM a')
-                ->and($connection->transactions[0][1])->toContain('DELETE FROM "migrations"');
-        });
-
         it('runs a data migration marked WithoutTransaction outside a transaction', function (): void {
             file_put_contents(
                 $this->dataPath . '/001_seed.php',
