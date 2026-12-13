@@ -965,26 +965,46 @@ it('throws BindingConflictException when multiple bindings exist', function () {
 ```
 
 ### Testing with Mocks
+There is no `mock()` helper: Mockery is not installed. Use PHPUnit's `createMock()` when the test checks a call, and `createStub()` otherwise (see [Clean Runs](#6-clean-runs-no-notices-deprecations-risky-tests-or-warnings)). Prefer a fake from `marko/testing` when there is one.
+
 ```php
-it('dispatches event to all observers', function () {
-    $observer1 = mock(ObserverInterface::class);
-    $observer2 = mock(ObserverInterface::class);
+it('resolves an observer from the container when its event is dispatched', function (): void {
+    $container = $this->createMock(ContainerInterface::class);
+    $container->expects($this->once())
+        ->method('get')
+        ->with(FirstObserver::class)
+        ->willReturn(new FirstObserver());
 
-    $observer1->shouldReceive('handle')->once();
-    $observer2->shouldReceive('handle')->once();
+    $registry = new ObserverRegistry();
+    $registry->register(new ObserverDefinition(
+        observerClass: FirstObserver::class,
+        eventClass: DispatcherTestEvent::class,
+    ));
 
-    $dispatcher = new EventDispatcher([$observer1, $observer2]);
-    $dispatcher->dispatch(new UserCreated($user));
+    $event = new DispatcherTestEvent();
+    new EventDispatcher($container, $registry)->dispatch($event);
+
+    expect($event->handledBy)->toBe(['first']);
 });
 ```
 
 ### Testing Attributes
-```php
-it('discovers Plugin attribute on class', function () {
-    $reflector = new AttributeReflector();
-    $plugins = $reflector->findClassesWithAttribute(Plugin::class);
+Test the discovery class that reads the attribute, on a small class that carries it:
 
-    expect($plugins)->toContain(PriceModifierPlugin::class);
+```php
+#[Plugin(target: PriceCalculator::class)]
+class PriceModifierPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(sortOrder: 10)]
+    public function calculate(): void {}
+}
+
+it('reads the target and the before methods from a plugin class', function (): void {
+    $definition = new PluginDiscovery()->parsePluginClass(PriceModifierPlugin::class);
+
+    expect($definition->targetClass)->toBe(PriceCalculator::class)
+        ->and($definition->beforeMethods)->toHaveKey('calculate');
 });
 ```
 

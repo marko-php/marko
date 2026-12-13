@@ -9,6 +9,7 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * Resolves the guard the admin area authenticates with: the guard named by
@@ -25,7 +26,7 @@ readonly class AdminGuardResolver
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function guard(): GuardInterface
     {

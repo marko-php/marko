@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Authorization\Contracts;
 
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Exceptions\AuthorizationException;
 use Marko\Authorization\Exceptions\PolicyException;
@@ -23,7 +24,7 @@ interface GateInterface
     /**
      * Check if the given ability is allowed.
      *
-     * @throws PolicyException When the matching policy has no method for the ability
+     * @throws AuthException|PolicyException When the matching policy has no method for the ability
      */
     public function allows(
         string $ability,
@@ -33,7 +34,7 @@ interface GateInterface
     /**
      * Check if the given ability is denied.
      *
-     * @throws PolicyException When the matching policy has no method for the ability
+     * @throws AuthException|PolicyException When the matching policy has no method for the ability
      */
     public function denies(
         string $ability,
@@ -46,7 +47,7 @@ interface GateInterface
      * The thrown AuthorizationException implements HttpExceptionInterface,
      * so an uncaught denial in a controller renders as a 403.
      *
-     * @throws AuthorizationException|PolicyException
+     * @throws AuthException|AuthorizationException|PolicyException
      */
     public function authorize(
         string $ability,

@@ -23,6 +23,7 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
 use SensitiveParameter;
@@ -127,7 +128,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
     }
 
     /**
-     * @throws AuthException|UserPersisterException|ConfigNotFoundException|InvalidDurationException
+     * @throws AuthException|UserPersisterException|ConfigNotFoundException|InvalidDurationException|NoDriverException
      */
     public function reset(
         #[SensitiveParameter] array $credentials,

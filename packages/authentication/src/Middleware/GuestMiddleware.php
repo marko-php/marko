@@ -6,9 +6,11 @@ namespace Marko\Authentication\Middleware;
 
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Exceptions\AuthException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * Lets guests through and redirects a signed-in user to `redirectTo`.
@@ -25,7 +27,7 @@ readonly class GuestMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws AuthException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function handle(
         Request $request,
