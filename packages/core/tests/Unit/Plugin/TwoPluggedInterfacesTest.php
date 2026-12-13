@@ -362,28 +362,20 @@ describe('An object that implements two interfaces with plugins', function (): v
             ->and($service->first())->toBe('f!');
     });
 
-    it('returns an object of another class when at most one of its interfaces has plugins', function (
-        array $plugged,
-    ): void {
-        $name = 'AtMostOne' . md5(implode(',', $plugged));
+    it('returns an object of another class when none of its interfaces has plugins', function (): void {
+        $name = 'NoneHasPlugins';
         tpiDeclare($name);
         tpiDeclareBound($name);
         $impl = "TPI_{$name}_Impl";
         $bound = "TPI_{$name}_Bound";
-        $container = tpiContainer(tpiRegistry(array_combine(
-            array_map(fn (string $interface): string => "TPI_{$name}_$interface", $plugged),
-            array_map(strtolower(?), $plugged),
-        )));
+        $container = tpiContainer(tpiRegistry([]));
         $object = new $impl();
         $container->bind($bound, fn (): object => $object);
 
         expect($container->get($bound))->toBe($object);
-    })->with([
-        'no interface' => [[]],
-        'one interface' => [['First']],
-    ]);
+    });
 
-    it('returns an object whose own class has plugins from a closure bound under another class', function (): void {
+    it('runs the plugin of the class of an object from a closure bound under another class', function (): void {
         $name = 'ObjectHasPlugins';
         tpiDeclare($name);
         tpiDeclareBound($name);
@@ -394,10 +386,13 @@ describe('An object that implements two interfaces with plugins', function (): v
             "TPI_{$name}_Second" => 'second',
             $impl => 'first',
         ]));
-        $object = new $impl();
-        $container->bind($bound, fn (): object => $object);
+        $container->bind($bound, fn (): object => new $impl());
 
-        expect($container->get($bound))->toBe($object);
+        $service = $container->get($bound);
+
+        expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+            ->toBeInstanceOf($impl)
+            ->and($service->first())->toBe('f!');
     });
 
     it('returns an interceptor that already runs the plugins of a class', function (): void {
