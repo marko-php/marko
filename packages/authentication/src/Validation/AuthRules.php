@@ -9,6 +9,7 @@ use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\PasswordVerifierInterface;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * Builds the validation rules that need authentication services. Inject it where
@@ -25,6 +26,8 @@ readonly class AuthRules
     /**
      * A rule that passes when the value is the password of the named guard's
      * authenticated user, or the default guard's when $guard is null.
+     *
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function currentPassword(
         ?string $guard = null,

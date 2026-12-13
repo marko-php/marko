@@ -8,6 +8,7 @@ use Marko\AuthenticationPasskey\Contracts\PasskeyCredentialRepositoryInterface;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Repository\Repository;
 
 /**
@@ -32,12 +33,14 @@ class PasskeyCredentialRepository extends Repository implements PasskeyCredentia
     }
 
     /**
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function recordUse(
         PasskeyCredential $credential,
         int $previousSignCount,
     ): bool {
+        $this->assertPrimaryKeyUnchanged($credential);
+
         $quote = $this->connection->quoteIdentifier(...);
         $signCount = $quote($this->metadata->properties['signCount']->columnName);
         $affected = $this->connection->execute(

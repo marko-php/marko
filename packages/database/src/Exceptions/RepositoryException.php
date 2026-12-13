@@ -49,8 +49,8 @@ class RepositoryException extends MarkoException
     ): self {
         return new self(
             message: "The primary key '$property' of a saved '$entityClass' was changed",
-            context: 'Attempting to save an entity whose primary key differs from the one it was loaded with',
-            suggestion: "To change a key, run the UPDATE with the query builder. To insert a copy, save a clone with '$property' set to null (or to the new key when PHP sets the keys) and attach clones of its companions, because a clone has none",
+            context: 'Attempting to save or delete an entity whose primary key differs from the one it was loaded with',
+            suggestion: "To change a key, run the UPDATE with the query builder. To delete the row, delete the entity with its loaded key, or use the query builder. To insert a copy, save a clone with '$property' set to null (or to the new key when PHP sets the keys) and attach clones of its companions, because a clone has none",
         );
     }
 
@@ -263,8 +263,8 @@ class RepositoryException extends MarkoException
     ): self {
         return new self(
             message: "Entity '$entityClass' was loaded or saved before, but its primary key '$property' is not set",
-            context: "Saving an existing '$entityClass'",
-            suggestion: "Include the key column in select() when the entity will be saved. To insert a copy, save a clone with '$property' set to null, and attach clones of its companions, because a clone has none",
+            context: "Saving or deleting an existing '$entityClass'",
+            suggestion: "Include the key column in select() when the entity will be saved or deleted. To insert a copy, save a clone with '$property' set to null, and attach clones of its companions, because a clone has none",
         );
     }
 

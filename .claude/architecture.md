@@ -177,6 +177,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 | `marko/cache` | Interface | `CacheInterface`, cache items |
 | `marko/cache-file` | Driver | File-based caching |
 | `marko/cache-array` | Driver | In-memory caching; one cache per application, for as long as the PHP process runs |
+| `marko/cache-redis` | Driver | Redis caching with signed values and atomic locks that hold across hosts |
 
 ### Mail
 
@@ -193,6 +194,8 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 | `marko/queue` | Interface | `QueueInterface`, job dispatching |
 | `marko/queue-sync` | Driver | Synchronous (immediate) execution |
 | `marko/queue-database` | Driver | Database-backed queue |
+| `marko/queue-redis` | Driver | Redis-backed queue |
+| `marko/queue-rabbitmq` | Driver | RabbitMQ (AMQP) queue |
 
 ### View/Templates
 
@@ -200,6 +203,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 |---------|------|-------------|
 | `marko/view` | Interface | `ViewInterface`, template rendering |
 | `marko/view-latte` | Driver | Latte template engine |
+| `marko/view-twig` | Driver | Twig template engine |
 
 ### Filesystem
 
@@ -207,6 +211,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 |---------|------|-------------|
 | `marko/filesystem` | Interface | `FilesystemInterface`, file operations |
 | `marko/filesystem-local` | Driver | Local disk operations |
+| `marko/filesystem-s3` | Driver | Amazon S3 and S3-compatible storage |
 
 ### Session
 
@@ -214,6 +219,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 |---------|------|-------------|
 | `marko/session` | Interface | `SessionInterface`, session management |
 | `marko/session-file` | Driver | File-based sessions |
+| `marko/session-database` | Driver | Sessions in a database table, shared by several servers |
 
 ### Error Handling
 
@@ -232,15 +238,122 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 | `marko/broadcasting-mercure` | Driver | Publishes to a Mercure hub (FrankenPHP built-in hub supported); subscriber JWTs and cookie |
 | `marko/broadcasting-pusher` | Driver | Pusher HTTP API (Pusher, Soketi, Laravel Reverb) and the `/broadcasting/auth` endpoint; the only driver with presence channels |
 
+### HTTP
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/http` | Interface | `HttpClientInterface`, for outgoing requests |
+| `marko/http-guzzle` | Driver | Guzzle HTTP client |
+| `marko/cors` | Feature | CORS middleware |
+| `marko/security` | Feature | CSRF protection and security headers middleware |
+| `marko/ratelimiter` | Feature | `RateLimiterInterface` on top of `marko/cache`, `#[RateLimit]` middleware |
+| `marko/sse` | Feature | Server-Sent Events responses |
+| `marko/api` | Feature | JSON API resources and collections |
+| `marko/webhook` | Feature | Sending and receiving signed webhooks |
+| `marko/health` | Feature | `/health` endpoint with configurable checks |
+
+### Page Cache
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/page-cache` | Interface | `PageCacheInterface`, full-page cache middleware and attributes |
+| `marko/page-cache-file` | Driver | File-based page cache |
+| `marko/page-cache-entity` | Bridge | Purges page cache tags when an entity is saved or deleted |
+
+### Authentication and Authorization
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/authentication` | Feature | Guards, user providers, login, password reset, email verification |
+| `marko/authentication-database` | Driver | Database storage for password reset and remember-me tokens |
+| `marko/authentication-token` | Feature | Token guard with personal access tokens |
+| `marko/authentication-two-factor` | Feature | TOTP codes, recovery codes and the login challenge |
+| `marko/authentication-passkey` | Feature | Passkey (WebAuthn) sign-in and passkey management |
+| `marko/authorization` | Feature | `GateInterface`, policies and the `#[Can]` attribute |
+
+### Encryption
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/encryption` | Interface | `EncryptorInterface` |
+| `marko/encryption-openssl` | Driver | OpenSSL (AES-256-GCM) encryption |
+
+### Admin
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/admin` | Interface | Admin sections, menu items and dashboard widgets that modules contribute |
+| `marko/admin-auth` | Feature | Admin users, roles, permissions and the admin guard |
+| `marko/admin-api` | Feature | JSON endpoints for the admin area |
+| `marko/admin-panel` | Feature | Server-rendered admin UI; needs one of the template packages |
+| `marko/admin-panel-latte` | Templates | Latte templates for `marko/admin-panel` |
+| `marko/admin-panel-twig` | Templates | Twig templates for `marko/admin-panel` |
+
+### Frontend and Forms
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/vite` | Feature | Vite manifest and dev server tags |
+| `marko/inertia` | Feature | Inertia.js protocol, shared props and server-side rendering |
+| `marko/inertia-react` | Companion | React defaults for `marko/inertia` |
+| `marko/inertia-svelte` | Companion | Svelte defaults for `marko/inertia` |
+| `marko/inertia-vue` | Companion | Vue defaults for `marko/inertia` |
+| `marko/layout` | Feature | Pages composed from `#[Component]` classes and slots |
+| `marko/forms` | Feature | Form round trips: flashed validation errors, old input and template helpers |
+
+### Media
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/media` | Interface | Uploads, `Media` entity, attachments and `ImageProcessorInterface` |
+| `marko/media-gd` | Driver | GD image processing |
+| `marko/media-imagick` | Driver | ImageMagick image processing |
+
+### Notifications
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/notification` | Feature | Notifications and their channels |
+| `marko/notification-database` | Driver | Database storage for notifications |
+
+### Pub/Sub
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/pubsub` | Interface | `PublisherInterface`, `SubscriberInterface` |
+| `marko/pubsub-redis` | Driver | Redis pub/sub |
+| `marko/pubsub-pgsql` | Driver | PostgreSQL `LISTEN`/`NOTIFY` |
+| `marko/amphp` | Support | Event loop runner and the `pubsub:listen` command |
+
+### Translation
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/translation` | Interface | `TranslatorInterface`, `TranslationLoaderInterface` |
+| `marko/translation-file` | Driver | Translations from PHP files in `lang/` |
+
 ### Other Packages
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/authentication` | Feature | Authentication services |
 | `marko/clock` | Feature | PSR-20 `SystemClock` bound to `Psr\Clock\ClockInterface`; `FakeClock` lives in `marko/testing` |
 | `marko/hashing` | Feature | Password hashing |
 | `marko/validation` | Feature | Input validation |
+| `marko/validation-database` | Driver | Database lookups for the `Exists` and `Unique` validation rules |
+| `marko/pagination` | Feature | Offset and cursor pagination |
+| `marko/search` | Feature | Entity search with a database driver included; other engines plug in as drivers |
+| `marko/scheduler` | Feature | Scheduled tasks run from one cron entry |
+| `marko/redis` | Support | Named Redis connections, used by `marko/cache-redis` and `marko/queue-redis` |
 | `marko/framework` | Metapackage | Bundles common packages |
+| `marko/skeleton` | Template | Application template for `composer create-project` |
+
+### Development and Testing
+
+| Package | Type | Description |
+|---------|------|-------------|
+| `marko/testing` | Tool | Fakes, expectations, `TestClient` and `TestDatabase` |
+| `marko/devserver` | Tool | `marko up`: PHP server, Docker services and frontend build together |
+| `marko/debugbar` | Tool | Debug toolbar and request profiler |
 
 ### AI Development Tooling
 

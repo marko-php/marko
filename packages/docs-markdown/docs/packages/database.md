@@ -757,8 +757,12 @@ try {
 
 **The primary key was changed.** Changing the key of a loaded (or already saved) entity and saving it throws a `RepositoryException` before any event is dispatched, and nothing is written. To change a key, run the UPDATE with the query builder. To insert a copy, save a `clone` with its key set to `null` (or to the new key when you set keys in PHP), with clones of its companions attached.
 
+`delete()` throws the same exception, before any event and any statement. It binds the entity's current key in its `DELETE`, so a changed key would delete another entity's row. A repository that writes by key with its own SQL can call the protected `assertPrimaryKeyUnchanged($entity)` before its statement.
+
 Some cases do not throw:
 
+- Deleting an entity whose row is already gone. `delete()` runs its statement and matches nothing.
+- Deleting an entity built by hand with its key set.
 - An update that matches a row but changes nothing. MySQL and MariaDB report 0 affected rows for it, so after a count of 0 `save()` runs one extra query on the primary to check that the row exists. When the count is above 0 there is no extra query.
 - A loaded entity without changes. `save()` runs no statement, even when its row is gone.
 - An unchanged entity whose insert was rolled back. `save()` runs no statement, so the entity is not inserted. When it was changed since, `save()` throws `EntityRowMissingException`. See [Retrying a Transaction](#retrying-a-transaction).
@@ -842,7 +846,7 @@ Use `getEntities()` / `firstEntity()` for typed domain objects. Drop to `get()` 
 
 When you use `select()` with `getEntities()` or `firstEntity()`, keep in mind how `save()` treats the result:
 
-- An entity loaded without its key can't be saved. `save()` throws a `RepositoryException`, because it can't tell which row the entity is. Include the key column in `select()`. To insert a copy, save a clone with its key set to `null`, and attach clones of the companions, because a clone has none.
+- An entity loaded without its key can't be saved or deleted. `save()` and `delete()` throw a `RepositoryException`, because they can't tell which row the entity is. Include the key column in `select()`. To insert a copy, save a clone with its key set to `null`, and attach clones of the companions, because a clone has none.
 - A property that was not selected is written when it differs from its declared initial value. Setting it to exactly that value is not seen as a change.
 
 #### Available filters

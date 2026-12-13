@@ -11,6 +11,7 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Exceptions\AuthException;
 use Marko\Clock\SystemClock;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Application;
@@ -34,6 +35,7 @@ use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Http\UploadedFile;
+use Marko\Session\Exceptions\NoDriverException;
 use Marko\Testing\BootedApplications;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Exceptions\TestClientException;
@@ -334,7 +336,7 @@ class TestClient
      * cookie points to; after actingAs() the FakeGuard's user is reported. A stateless
      * guard throws TestClientException: assert on a response instead.
      *
-     * @throws AssertionFailedException|TestClientException|ContainerExceptionInterface|ConfigNotFoundException
+     * @throws AssertionFailedException|TestClientException|AuthException|ConfigNotFoundException|ContainerExceptionInterface|NoDriverException
      */
     public function assertAuthenticated(
         ?string $guard = null,
@@ -356,7 +358,7 @@ class TestClient
     /**
      * Asserts the guard named $guard (the default guard when null) would see no user on the next request.
      *
-     * @throws AssertionFailedException|TestClientException|ContainerExceptionInterface|ConfigNotFoundException
+     * @throws AssertionFailedException|TestClientException|AuthException|ConfigNotFoundException|ContainerExceptionInterface|NoDriverException
      */
     public function assertGuest(
         ?string $guard = null,
@@ -380,7 +382,7 @@ class TestClient
      * Asserts the guard named $guard (the default guard when null) would see $user on the next
      * request, compared by getAuthIdentifier(), not by object identity.
      *
-     * @throws AssertionFailedException|TestClientException|ContainerExceptionInterface|ConfigNotFoundException
+     * @throws AssertionFailedException|TestClientException|AuthException|ConfigNotFoundException|ContainerExceptionInterface|NoDriverException
      */
     public function assertAuthenticatedAs(
         AuthenticatableInterface $user,

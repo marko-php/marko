@@ -17,6 +17,7 @@ use Marko\AuthenticationPasskey\Config\PasskeyConfig;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
 use Marko\AuthenticationPasskey\Exceptions\PasskeyConfigurationException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * The guard passkeys work with (authentication-passkey.guard) and the user
@@ -33,7 +34,7 @@ readonly class PasskeyGuard
     ) {}
 
     /**
-     * @throws PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws PasskeyConfigurationException|AuthException|ConfigNotFoundException|NoDriverException
      */
     public function guard(): GuardInterface
     {
@@ -80,7 +81,7 @@ readonly class PasskeyGuard
     /**
      * The signed-in user.
      *
-     * @throws UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException
+     * @throws UnauthenticatedException|PasskeyConfigurationException|AuthException|ConfigNotFoundException|NoDriverException
      */
     public function user(): AuthenticatableInterface
     {

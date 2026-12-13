@@ -25,7 +25,7 @@ class RememberTokenRepository extends Repository implements RememberTokenStorage
     protected const string ENTITY_CLASS = RememberToken::class;
 
     /**
-     * @throws RepositoryException
+     * @throws EntityException|RepositoryException
      */
     public function store(
         RememberTokenRecord $token,
@@ -43,7 +43,7 @@ class RememberTokenRepository extends Repository implements RememberTokenStorage
     }
 
     /**
-     * @throws EntityException
+     * @throws EntityException|RepositoryException
      */
     public function findBySelector(
         string $guard,
@@ -110,6 +110,9 @@ class RememberTokenRepository extends Repository implements RememberTokenStorage
         return $this->connection->execute($sql, $bindings);
     }
 
+    /**
+     * @throws EntityException
+     */
     public function clearExpiredTokens(): int
     {
         $now = $this->hydrator->toDatabaseValue($this->now(), $this->metadata->properties['expiresAt']);

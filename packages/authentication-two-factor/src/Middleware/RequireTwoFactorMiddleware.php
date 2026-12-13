@@ -16,6 +16,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * Lets through only users who have confirmed two-factor authentication, for
@@ -35,7 +36,7 @@ readonly class RequireTwoFactorMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException|TwoFactorException|TwoFactorRequiredException|UnauthenticatedException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException|TwoFactorException|TwoFactorRequiredException|UnauthenticatedException
      */
     public function handle(
         Request $request,

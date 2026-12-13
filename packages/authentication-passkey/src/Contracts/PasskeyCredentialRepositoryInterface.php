@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\AuthenticationPasskey\Contracts;
 
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
+use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Exceptions\RepositoryException;
 
 /**
  * Stores registered passkeys. The default binding, PasskeyCredentialRepository,
@@ -25,7 +27,11 @@ interface PasskeyCredentialRepositoryInterface
     /**
      * Store the credential's signCount and lastUsedAt only if the stored sign
      * count still equals $previousSignCount. False when another sign-in changed
-     * it first (or the passkey was deleted).
+     * it first (or the passkey was deleted). Throws when the credential's key
+     * differs from the one it was loaded with, because the update would write to
+     * another passkey's row.
+     *
+     * @throws EntityException|RepositoryException
      */
     public function recordUse(
         PasskeyCredential $credential,
@@ -49,6 +55,11 @@ interface PasskeyCredentialRepositoryInterface
         PasskeyCredential $credential,
     ): void;
 
+    /**
+     * Throws when the credential's key differs from the one it was loaded with.
+     *
+     * @throws EntityException|RepositoryException
+     */
     public function delete(
         PasskeyCredential $credential,
     ): void;

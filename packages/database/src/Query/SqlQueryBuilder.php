@@ -677,7 +677,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function update(
         array $data,
@@ -705,6 +705,9 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         return $this->connection->execute($sql, $this->bindings);
     }
 
+    /**
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
     public function delete(): int
     {
         $this->bindings = [];
@@ -720,7 +723,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidAggregateException|InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function count(
         ?string $column = null,
@@ -740,7 +743,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidAggregateException|InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function min(
         string $column,
@@ -756,7 +759,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidAggregateException|InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function max(
         string $column,
@@ -772,7 +775,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidAggregateException|InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function sum(
         string $column,
@@ -788,7 +791,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidAggregateException|InvalidColumnException|LockException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function avg(
         string $column,
@@ -986,6 +989,8 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      * Execute an aggregate query and return the value as the database sent it, or null.
      *
      * Includes the joins and the WHERE conditions of the query.
+     *
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     private function runAggregate(
         string $aggregateExpr,
@@ -1250,6 +1255,8 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
      * Raw rule: each whereRaw() expression is wrapped in parentheses when the clause holds any other
      * condition, including another whereRaw(), so an OR inside it cannot escape the AND-combination.
      * A single raw expression that is the whole clause is emitted as written.
+     *
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     private function buildWhereClause(): string
     {
