@@ -221,7 +221,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException|NoDriverException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function check(): bool
     {
@@ -229,7 +229,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException|NoDriverException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function user(): ?AuthenticatableInterface
     {
@@ -237,7 +237,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException|NoDriverException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function id(): int|string|null
     {
@@ -249,7 +249,7 @@ class AuthManager implements ResettableInterface
      *
      * @param array<string, mixed> $credentials
      * @param bool $remember Keep the user signed in with a remember-me cookie once logged in
-     * @throws AuthException|NoDriverException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function attempt(
         #[SensitiveParameter] array $credentials,
@@ -259,7 +259,7 @@ class AuthManager implements ResettableInterface
     }
 
     /**
-     * @throws AuthException|NoDriverException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
      */
     public function logout(): void
     {

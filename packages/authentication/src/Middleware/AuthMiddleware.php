@@ -13,6 +13,7 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Session\Exceptions\NoDriverException;
 
 /**
  * Lets authenticated requests through.
@@ -40,7 +41,7 @@ readonly class AuthMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws AuthException|ConfigNotFoundException|UnauthenticatedException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException|UnauthenticatedException
      */
     public function handle(
         Request $request,

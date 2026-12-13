@@ -164,8 +164,33 @@ Connections use the database role's default `search_path` (normally `public`). T
 
 - A table name is looked up in the first schema on the path that holds it. With several schemas on the path, tables from all of them are seen, each name once.
 - `db:migrate` creates new tables in the first schema on the path that exists, and changes existing tables where they are.
+- `db:migrate` keeps its `migrations` table in the first schema on the path that exists. It creates the table there when that schema has none, even when a later schema on the path has one.
 - A schema on the path that does not exist is skipped. If none of them exists, no tables are found and `db:migrate` fails with PostgreSQL's error `no schema has been selected to create in`.
 - A setting changed with `ALTER ROLE` or `ALTER DATABASE` applies to new connections only.
+
+The `migrations` table in the first schema is what makes a schema per tenant work. With a `search_path` of `tenant_a, public`, each tenant's schema gets its own `migrations` table and its own tables, also when `public` was migrated before.
+
+:::caution
+Putting a new schema in front of the one an existing app uses makes the next `db:migrate` run every migration again in the new schema, data migrations included. Until then `db:status` still reads the old `migrations` table and shows every migration as applied, so it does not warn you.
+:::
+
+To move an existing app to a new schema, do this before the first `db:migrate` on the new path. Create the schema, then move every table of the app, `migrations` included, in one transaction. Then set the role's `search_path`:
+
+```sql
+CREATE SCHEMA app AUTHORIZATION app_user;
+
+BEGIN;
+ALTER TABLE public.migrations SET SCHEMA app;
+ALTER TABLE public.posts SET SCHEMA app;
+-- one line for every other table of the app
+COMMIT;
+
+ALTER ROLE app_user SET search_path TO app, public;
+```
+
+Rows, indexes, foreign keys and the sequences of auto-increment columns move with their tables. `db:migrate` then says `Nothing to migrate.`, and later migrations create their tables in the new schema.
+
+The app cannot find the moved tables until its connections use the new path, so do this in a maintenance window.
 
 ### Session Time Zone
 
