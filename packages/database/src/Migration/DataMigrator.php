@@ -49,50 +49,12 @@ class DataMigrator
         foreach ($pending as $migration) {
             $this->runMigration(
                 $migration,
-                'up',
                 fn () => $this->repository->record($this->connection, $migration['name'], $batch),
             );
             $applied[] = $migration['name'];
         }
 
         return $applied;
-    }
-
-    /**
-     * Rollback the last batch of migrations.
-     *
-     * @return array<string> List of rolled back migration names
-     * @throws MigrationException|ModuleException If a rollback fails
-     */
-    public function rollback(): array
-    {
-        $this->ensureTable();
-
-        $migrationNames = $this->repository->getLastBatchMigrations($this->connection);
-        $rolledBack = [];
-
-        // Get all discovered migrations for path lookup
-        $discovered = $this->discovery->discover();
-        $migrationsByName = [];
-
-        foreach ($discovered as $migration) {
-            $migrationsByName[$migration['name']] = $migration;
-        }
-
-        foreach ($migrationNames as $name) {
-            if (!isset($migrationsByName[$name])) {
-                throw MigrationException::migrationNotFound($name);
-            }
-
-            $this->runMigration(
-                $migrationsByName[$name],
-                'down',
-                fn () => $this->repository->delete($this->connection, $name),
-            );
-            $rolledBack[] = $name;
-        }
-
-        return $rolledBack;
     }
 
     /**
@@ -172,7 +134,6 @@ class DataMigrator
      */
     private function runMigration(
         array $migration,
-        string $direction,
         Closure $bookkeeping,
     ): void {
         $name = $migration['name'];
@@ -182,12 +143,8 @@ class DataMigrator
             $name,
             $instance,
             $this->connection,
-            function () use ($instance, $direction, $bookkeeping): void {
-                if ($direction === 'up') {
-                    $instance->up($this->connection);
-                } else {
-                    $instance->down($this->connection);
-                }
+            function () use ($instance, $bookkeeping): void {
+                $instance->up($this->connection);
 
                 $bookkeeping();
             },
