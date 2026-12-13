@@ -1160,12 +1160,14 @@ The `pest.php` file in each package configures Pest:
 
 declare(strict_types=1);
 
+use Marko\Core\Module\ModuleManifest;
+
 uses(TestCase::class)->in('Unit', 'Feature');
 
 // Custom expectation for Marko modules
 expect()->extend('toBeValidModule', function () {
-    return $this->toBeInstanceOf(ModuleInterface::class)
-        ->and($this->value->getName())->not->toBeEmpty();
+    return $this->toBeInstanceOf(ModuleManifest::class)
+        ->and($this->value->name)->not->toBeEmpty();
 });
 
 // Custom expectation for bindings
