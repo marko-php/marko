@@ -8,6 +8,188 @@ Entries from `0.4.0` onward are generated automatically by `bin/release.sh` from
 
 <!-- new-entries-below — do not remove this marker; bin/release.sh inserts new versions directly below it -->
 
+## [0.17.0] - 2026-12-13
+
+### Breaking Changes
+* feat!: require guzzle 8 in marko/http-guzzle by @markshust in https://github.com/marko-php/marko/pull/796
+* feat!: require php 8.6 by @markshust in https://github.com/marko-php/marko/pull/821
+* feat!: use the SortDirection enum instead of sort direction strings by @markshust in https://github.com/marko-php/marko/pull/824
+* feat!: use the php 8.6 stream errors api instead of suppressed stream calls by @markshust in https://github.com/marko-php/marko/pull/826
+* feat!: parse and build urls with the uri extension instead of parse_url() by @markshust in https://github.com/marko-php/marko/pull/828
+* feat!: use Time\Duration for cache ttls and lock lifetimes by @markshust in https://github.com/marko-php/marko/pull/829
+* feat!: use Time\Duration for smtp, ssr and presigned url timeouts by @markshust in https://github.com/marko-php/marko/pull/830
+* feat!: use Time\Duration for rate limits, cookie max age and retry-after by @markshust in https://github.com/marko-php/marko/pull/831
+* feat!: use Time\Duration for session and authentication lifetimes by @markshust in https://github.com/marko-php/marko/pull/832
+* feat!: use Time\Duration for queue delays, timeouts and backoff by @markshust in https://github.com/marko-php/marko/pull/833
+* feat!: use Time\Duration in scheduler, webhooks, page cache and broadcasting by @markshust in https://github.com/marko-php/marko/pull/835
+* fix: report module setup mistakes instead of ignoring them by @markshust in https://github.com/marko-php/marko/pull/967
+* fix: search templates by source so an app template wins by @markshust in https://github.com/marko-php/marko/pull/969
+* fix: apply a preference when its class is injected through an interface by @markshust in https://github.com/marko-php/marko/pull/970
+* fix: give array initial values no database default by @markshust in https://github.com/marko-php/marko/pull/972
+* fix: notification channels survive boot and the queue is optional by @markshust in https://github.com/marko-php/marko/pull/973
+* fix: honour wildcard permissions in admin user hasPermission() by @markshust in https://github.com/marko-php/marko/pull/975
+* fix: inject the application's container for every container type hint by @markshust in https://github.com/marko-php/marko/pull/977
+* fix: apply preferences for SmtpMailer and SmtpTransport by @markshust in https://github.com/marko-php/marko/pull/981
+* fix: run registered and configured health checks by @markshust in https://github.com/marko-php/marko/pull/982
+* fix: honour joins in aggregates and reject what they cannot honour by @markshust in https://github.com/marko-php/marko/pull/984
+* fix: return an instance of the requested type when an interface has a plugin by @markshust in https://github.com/marko-php/marko/pull/985
+* fix: infer datetime and enum column types and reject a contradicting nullable by @markshust in https://github.com/marko-php/marko/pull/987
+* fix: render Message::view() templates before a mailer sends them by @markshust in https://github.com/marko-php/marko/pull/988
+* feat: let any module add an admin dashboard widget by @markshust in https://github.com/marko-php/marko/pull/994
+* fix: let the highest-priority module win whatever the load order by @markshust in https://github.com/marko-php/marko/pull/997
+* fix: use one mail exception hierarchy and apply mail.from as the default sender by @markshust in https://github.com/marko-php/marko/pull/999
+* fix: use preferences for the read/write connection and its replica selectors by @markshust in https://github.com/marko-php/marko/pull/1000
+* fix: exit with status 255 after an uncaught exception on the command line by @markshust in https://github.com/marko-php/marko/pull/1001
+* fix: let plugins wrap interfaces with by-reference, static and property members by @markshust in https://github.com/marko-php/marko/pull/1002
+* fix: move the whole admin area with admin.route_prefix by @markshust in https://github.com/marko-php/marko/pull/1003
+* fix: sort by a json path and allow mixing -> with ->> in one path by @markshust in https://github.com/marko-php/marko/pull/1004
+* fix: make repository save() write every change to the right row or throw by @markshust in https://github.com/marko-php/marko/pull/1005
+* fix: apply preferences to the guards, login throttle, password hasher and authorization middleware by @markshust in https://github.com/marko-php/marko/pull/1006
+* fix: apply a Preference on RedisConnection by @markshust in https://github.com/marko-php/marko/pull/1008
+* fix: apply a Preference on a driver's connection or query builder everywhere by @markshust in https://github.com/marko-php/marko/pull/1010
+* fix: throw RedisConnectionException when Redis cannot be reached by @markshust in https://github.com/marko-php/marko/pull/1011
+* fix: wire the file translation loader, read module lang folders and share the locale by @markshust in https://github.com/marko-php/marko/pull/1012
+* fix: bind the media services and ship their repositories by @markshust in https://github.com/marko-php/marko/pull/1014
+* fix: apply preferences to the log formatters, logger and stream handler by @markshust in https://github.com/marko-php/marko/pull/1015
+* fix: answer an oversized form post with 413 instead of 419 by @markshust in https://github.com/marko-php/marko/pull/1017
+* fix: run short rabbitmq delays on time and queue commands on a fresh broker by @markshust in https://github.com/marko-php/marko/pull/1018
+* fix: decide whether a request wants json with one rule by @markshust in https://github.com/marko-php/marko/pull/1020
+* fix: send queued webhooks and store their attempts without an app binding by @markshust in https://github.com/marko-php/marko/pull/1022
+* fix: remove the unread authentication.password.driver setting by @markshust in https://github.com/marko-php/marko/pull/1023
+* fix: give guards one clear answer outside a request by @markshust in https://github.com/marko-php/marko/pull/1024
+* fix: renew the session cookie of an active user by @markshust in https://github.com/marko-php/marko/pull/1026
+* fix: keep idle pub/sub sse streams alive and end them on time by @markshust in https://github.com/marko-php/marko/pull/1027
+* feat: one trusted-proxies setting for the whole framework by @markshust in https://github.com/marko-php/marko/pull/1028
+* feat!: resolve job handle() and failed() parameters from the container by @markshust in https://github.com/marko-php/marko/pull/1029
+* feat: return visitors to the page they asked for after login by @markshust in https://github.com/marko-php/marko/pull/1030
+* fix: inject a search driver through a factory by @markshust in https://github.com/marko-php/marko/pull/1031
+* fix: use whole regex and date rule parameters and reject invalid rules by @markshust in https://github.com/marko-php/marko/pull/1032
+* fix: read the vite manifest when no environment is set by @markshust in https://github.com/marko-php/marko/pull/1033
+* fix: make inertia server-side rendering work with the default url by @markshust in https://github.com/marko-php/marko/pull/1034
+* fix: give a replaced connection or GD processor the app's config by @markshust in https://github.com/marko-php/marko/pull/1035
+* fix: share one array cache between all services by @markshust in https://github.com/marko-php/marko/pull/1036
+* feat: paginate, filter and index database notifications by @markshust in https://github.com/marko-php/marko/pull/1037
+* fix: apply preferences on LocalFilesystem and S3Filesystem by @markshust in https://github.com/marko-php/marko/pull/1038
+* fix: name the server when a pub/sub driver cannot connect by @markshust in https://github.com/marko-php/marko/pull/1039
+* feat: rename vite and inertia config keys to snake_case by @markshust in https://github.com/marko-php/marko/pull/1042
+* fix: report the real file visibility in info() on s3 by @markshust in https://github.com/marko-php/marko/pull/1044
+* fix: build the hashers through the container by @markshust in https://github.com/marko-php/marko/pull/1045
+* fix: keep the proportions in imagick thumbnails by @markshust in https://github.com/marko-php/marko/pull/1046
+* fix: mark auth:clear-reset-tokens as destructive by @markshust in https://github.com/marko-php/marko/pull/1049
+* fix: retry a failed notification channel alone by @markshust in https://github.com/marko-php/marko/pull/1052
+* feat: add custom validation messages and failed rule names by @markshust in https://github.com/marko-php/marko/pull/1053
+* fix: detect the pub/sub listener in marko up by @markshust in https://github.com/marko-php/marko/pull/1054
+* fix: match the right days and reject invalid values in cron expressions by @markshust in https://github.com/marko-php/marko/pull/1056
+* fix: remove the unused queue.connection config key by @markshust in https://github.com/marko-php/marko/pull/1061
+* fix: discover seeders in src/Seed and data migrations in src/Data by @markshust in https://github.com/marko-php/marko/pull/1063
+* fix: write junie files to .junie instead of junie by @markshust in https://github.com/marko-php/marko/pull/1065
+* fix: fail devai:install when there is nothing to install by @markshust in https://github.com/marko-php/marko/pull/1069
+* feat: stop encrypting csrf tokens by @markshust in https://github.com/marko-php/marko/pull/1074
+* fix: reject null and empty criteria in findBy(), findOneBy() and existsBy() by @markshust in https://github.com/marko-php/marko/pull/1075
+* fix: let the roadrunner worker ask AppEnvironment about error details by @markshust in https://github.com/marko-php/marko/pull/1077
+* fix: honour subclasses of the routing attributes by @markshust in https://github.com/marko-php/marko/pull/1080
+* fix: rotate log files at the size set by LOG_MAX_FILE_SIZE by @markshust in https://github.com/marko-php/marko/pull/1081
+* fix: run a plugin on ComponentCollectorInterface once per page by @markshust in https://github.com/marko-php/marko/pull/1082
+* fix: name the controller when its result cannot be sent by @markshust in https://github.com/marko-php/marko/pull/1084
+* fix: let twig read a missing old field by @markshust in https://github.com/marko-php/marko/pull/1085
+* fix: treat a column name in repository criteria like its property by @markshust in https://github.com/marko-php/marko/pull/1088
+* fix: throw on a route placeholder in a cacheable tag by @markshust in https://github.com/marko-php/marko/pull/1089
+* fix: refuse the same config values in the fake as in the real repository by @markshust in https://github.com/marko-php/marko/pull/1090
+* fix: group raw where conditions and combine having calls by @markshust in https://github.com/marko-php/marko/pull/1092
+* fix: resolve the gate's guard at every check by @markshust in https://github.com/marko-php/marko/pull/1093
+* feat: store remember-me tokens in authentication-database by @markshust in https://github.com/marko-php/marko/pull/1101
+* fix: let a plugin wrap every interface of a class or say why it cannot by @markshust in https://github.com/marko-php/marko/pull/1107
+* fix: report a composer.json list, greet smtp without a host name and drop a dead routing method by @markshust in https://github.com/marko-php/marko/pull/1108
+* fix: make save() throw for a changed primary key and a missing row by @markshust in https://github.com/marko-php/marko/pull/1109
+* fix: document the migrations table on the search_path and remove DataMigrator::rollback() by @markshust in https://github.com/marko-php/marko/pull/1110
+* fix: make delete() throw for a changed primary key by @markshust in https://github.com/marko-php/marko/pull/1112
+* fix: let the container's has() follow preferences like get() by @markshust in https://github.com/marko-php/marko/pull/1113
+* fix: run the plugins of an object a closure returns and refuse reserved names by @markshust in https://github.com/marko-php/marko/pull/1114
+* fix: save an entity again after its transaction was rolled back by @markshust in https://github.com/marko-php/marko/pull/1116
+* fix: throw when committing an aborted postgresql transaction by @markshust in https://github.com/marko-php/marko/pull/1117
+### New Features
+* feat: let #[RoutePrefix] take its prefix from config by @markshust in https://github.com/marko-php/marko/pull/974
+* feat: ship a starter module in marko/skeleton by @markshust in https://github.com/marko-php/marko/pull/980
+* feat: build a class with runtime values through the container by @markshust in https://github.com/marko-php/marko/pull/989
+* feat: show the context and suggestion of a boot error in development by @markshust in https://github.com/marko-php/marko/pull/1009
+### Bug Fixes
+* fix: require predis 3.7.1+ so composer can install again by @markshust in https://github.com/marko-php/marko/pull/791
+* fix(devserver): pick test ports from per-worker slices by @markshust in https://github.com/marko-php/marko/pull/793
+* fix: require dependency releases without known security advisories by @markshust in https://github.com/marko-php/marko/pull/794
+* fix: run the sse connection cap tests on php 8.6 and warn about the open-file limit by @markshust in https://github.com/marko-php/marko/pull/823
+* fix: refuse to pin a request to a host curl would resolve itself by @markshust in https://github.com/marko-php/marko/pull/825
+* fix: cap the built-in queue backoff at 24 hours by @markshust in https://github.com/marko-php/marko/pull/834
+* fix: always show file and line on the basic error page by @markshust in https://github.com/marko-php/marko/pull/837
+* fix: load with() relationships on repository queries by @markshust in https://github.com/marko-php/marko/pull/968
+* fix: run token-only apps without a session driver by @markshust in https://github.com/marko-php/marko/pull/971
+* fix: show the menu items in the admin dashboard sidebar by @markshust in https://github.com/marko-php/marko/pull/976
+* fix: recognise module::template names in the language server and mcp by @markshust in https://github.com/marko-php/marko/pull/992
+* fix: let apps with marko/errors-advanced boot by @markshust in https://github.com/marko-php/marko/pull/996
+* fix: group and sort entity collections by enums and dates by @markshust in https://github.com/marko-php/marko/pull/1007
+* fix: run migrations with the read/write database configuration by @markshust in https://github.com/marko-php/marko/pull/1016
+* fix: stop marko/lsp from reporting errors on valid code by @markshust in https://github.com/marko-php/marko/pull/1019
+* fix: report plugin sort order conflicts in validate_module by @markshust in https://github.com/marko-php/marko/pull/1021
+* fix: allow unset user, password and database in pubsub-pgsql by @markshust in https://github.com/marko-php/marko/pull/1025
+* fix: share one filesystem manager between services by @markshust in https://github.com/marko-php/marko/pull/1040
+* fix: verify bcrypt hashes with the bcrypt hasher by @markshust in https://github.com/marko-php/marko/pull/1041
+* fix: check the password reset throttle before the user lookup by @markshust in https://github.com/marko-php/marko/pull/1047
+* fix: finish the current message before pubsub:listen stops by @markshust in https://github.com/marko-php/marko/pull/1051
+* fix: run the marko command without the posix extension by @markshust in https://github.com/marko-php/marko/pull/1055
+* fix: detect the bun.lock file in marko up by @markshust in https://github.com/marko-php/marko/pull/1057
+* fix: name every failed job and retry past a bad one by @markshust in https://github.com/marko-php/marko/pull/1058
+* fix: copy package skills for claude code, cursor and copilot by @markshust in https://github.com/marko-php/marko/pull/1059
+* fix: ship the tests folder and a composer test script with the skeleton by @markshust in https://github.com/marko-php/marko/pull/1060
+* fix: let a notification be sent only once by @markshust in https://github.com/marko-php/marko/pull/1062
+* fix: accept a long password against an argon2 hash when bcrypt is the default by @markshust in https://github.com/marko-php/marko/pull/1064
+* fix: name the missing user provider binding in the error by @markshust in https://github.com/marko-php/marko/pull/1066
+* fix: make pagination cursors URL-safe by @markshust in https://github.com/marko-php/marko/pull/1067
+* fix: find a preference or plugin attribute in every valid spelling by @markshust in https://github.com/marko-php/marko/pull/1068
+* fix: report a broken module in every test, not only the first by @markshust in https://github.com/marko-php/marko/pull/1076
+* fix: type the entity collection list methods as lists by @markshust in https://github.com/marko-php/marko/pull/1078
+* fix: keep config files devai cannot read by @markshust in https://github.com/marko-php/marko/pull/1079
+* fix: accept a long password against its argon2 hash without marko/hashing by @markshust in https://github.com/marko-php/marko/pull/1083
+* fix: keep the rest of an agent config file as it is by @markshust in https://github.com/marko-php/marko/pull/1086
+* fix: index translations from the lang folders by @markshust in https://github.com/marko-php/marko/pull/1087
+* fix: check the token's user in hasAbility() by @markshust in https://github.com/marko-php/marko/pull/1096
+* fix: list only the user's menu items in admin section detail by @markshust in https://github.com/marko-php/marko/pull/1097
+* fix: end the old remember token when device tokens are used by @markshust in https://github.com/marko-php/marko/pull/1098
+* fix: roll back data migrations with db:rollback, db:reset and db:rebuild by @markshust in https://github.com/marko-php/marko/pull/1100
+* fix: name authentication-database when remember token storage is unbound by @markshust in https://github.com/marko-php/marko/pull/1102
+* fix: read the postgresql schema along the search_path by @markshust in https://github.com/marko-php/marko/pull/1104
+* fix: open the template of the app's view engine in marko/lsp and resolve_template by @markshust in https://github.com/marko-php/marko/pull/1105
+* fix: read the schema for db:diff from the primary by @markshust in https://github.com/marko-php/marko/pull/1106
+### Documentation
+* docs: declare ConfigException on the guzzle client's verb methods by @markshust in https://github.com/marko-php/marko/pull/798
+* docs: add an upgrade guide for 0.17 by @markshust in https://github.com/marko-php/marko/pull/838
+* docs: correct the docs, tutorials and READMEs against the source by @markshust in https://github.com/marko-php/marko/pull/937
+* docs(release): publish fixed security advisories after a release by @markshust in https://github.com/marko-php/marko/pull/956
+* docs: correct docblocks and pages after the 0.17 fixes by @markshust in https://github.com/marko-php/marko/pull/1091
+* docs: complete the package inventory, testing examples and throws tags by @markshust in https://github.com/marko-php/marko/pull/1111
+* docs: add the last merged changes to the 0.17 upgrade guide by @markshust in https://github.com/marko-php/marko/pull/1115
+### Refactoring
+* refactor: remove phpdoc tags that repeat native types and enforce it in php-cs-fixer by @TomasVotruba in https://github.com/marko-php/marko/pull/788
+* refactor: remove dead code by @TomasVotruba in https://github.com/marko-php/marko/pull/804
+* refactor: use array_first(), array_last() and array_any() by @TomasVotruba in https://github.com/marko-php/marko/pull/805
+* refactor: use clamp() instead of nested max(min()) by @markshust in https://github.com/marko-php/marko/pull/822
+* refactor: use partial application for pass-through callbacks by @markshust in https://github.com/marko-php/marko/pull/836
+### Testing
+* test: stop the oversize password test from failing at random by @markshust in https://github.com/marko-php/marko/pull/983
+* test: boot a real app with every package by @markshust in https://github.com/marko-php/marko/pull/990
+* test: give parallel test runs their own temp paths and safe timings by @markshust in https://github.com/marko-php/marko/pull/993
+* test: give tests unique names and safe waits by @markshust in https://github.com/marko-php/marko/pull/1095
+* test: run the mysql queue round trip with a fixed clock by @markshust in https://github.com/marko-php/marko/pull/1099
+### CI
+* ci: check dependencies for advisories and new major versions every night by @markshust in https://github.com/marko-php/marko/pull/799
+### Maintenance
+* chore(rector): add rules that remove useless param, return and var tags by @TomasVotruba in https://github.com/marko-php/marko/pull/792
+* chore: ignore ext-imagick when provisioning a worktree by @markshust in https://github.com/marko-php/marko/pull/795
+* chore: update the docs site's npm dependencies by @markshust in https://github.com/marko-php/marko/pull/797
+* chore(deps): bump actions/setup-python from 6 to 7 by @dependabot[bot] in https://github.com/marko-php/marko/pull/800
+
+## New Contributors
+* @dependabot[bot] made their first contribution in https://github.com/marko-php/marko/pull/800
+
+
 ## [0.16.1] - 2026-12-11
 
 ### Bug Fixes
