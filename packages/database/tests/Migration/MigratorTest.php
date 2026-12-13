@@ -778,6 +778,22 @@ PHP;
                 ->and($connection->transactions[0][1])->toContain('DELETE FROM "migrations"');
         });
 
+        it('runs a data migration rollback and its delete in one transaction', function (): void {
+            mkdir($this->basePath . '/app/blog/Data', 0777, true);
+            file_put_contents(
+                $this->basePath . '/app/blog/Data/001_seed.php',
+                Helpers::getStatementMigrationContent('INSERT INTO a', 'DELETE FROM a', dataMigration: true),
+            );
+            $connection = new TransactionalConnectionFake(applied: ['001_seed']);
+
+            new Migrator($connection, new MigrationRepository(), $this->paths)->rollback();
+
+            expect($connection->transactions)->toHaveCount(1)
+                ->and($connection->transactions[0])->toHaveCount(2)
+                ->and($connection->transactions[0][0])->toBe('DELETE FROM a')
+                ->and($connection->transactions[0][1])->toContain('DELETE FROM "migrations"');
+        });
+
         it('runs a reset one transaction per migration', function (): void {
             file_put_contents(
                 $this->migrationsPath . '/2024_01_01_000000_first.php',
