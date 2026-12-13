@@ -586,3 +586,75 @@ it('wraps another kind of interceptor that a static method returns', function ()
         ->and($result->getPluginTargetClass())->toBe(IPT_KindInterface::class)
         ->and($result->describe())->toBe('child!!');
 });
+
+// ---------------------------------------------------------------------------
+// Parents that declare one property with different types for reading and writing
+// ---------------------------------------------------------------------------
+
+interface IPT_NullableReadParent
+{
+    public ?string $text { get; }
+}
+
+interface IPT_StringWriteParent
+{
+    public string $text { set; }
+}
+
+interface IPT_ReadThenWriteInterface extends IPT_NullableReadParent, IPT_StringWriteParent
+{
+    public function describe(): string;
+}
+
+class IPT_ReadThenWriteTarget implements IPT_ReadThenWriteInterface
+{
+    public ?string $text = null;
+
+    public function describe(): string
+    {
+        return (string) $this->text;
+    }
+}
+
+interface IPT_OtherNullableReadParent
+{
+    public ?string $text { get; }
+}
+
+interface IPT_OtherStringWriteParent
+{
+    public string $text { set; }
+}
+
+interface IPT_WriteThenReadInterface extends IPT_OtherStringWriteParent, IPT_OtherNullableReadParent
+{
+    public function describe(): string;
+}
+
+class IPT_WriteThenReadTarget implements IPT_WriteThenReadInterface
+{
+    public string $text = 'start';
+
+    public function describe(): string
+    {
+        return $this->text;
+    }
+}
+
+it('wraps an interface whose parents declare a property with different types for reading and writing', function (
+    string $interface,
+    string $target,
+    ?string $start,
+): void {
+    $service = iptService($interface, $target);
+
+    expect($service->text)->toBe($start);
+
+    $service->text = 'written';
+
+    expect($service->getPluginTarget()->text)->toBe('written')
+        ->and($service->text)->toBe('written');
+})->with([
+    'nullable read parent first' => [IPT_ReadThenWriteInterface::class, IPT_ReadThenWriteTarget::class, null],
+    'write parent first' => [IPT_WriteThenReadInterface::class, IPT_WriteThenReadTarget::class, 'start'],
+]);

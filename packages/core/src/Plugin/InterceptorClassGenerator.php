@@ -51,33 +51,19 @@ use UnitEnum;
 class InterceptorClassGenerator
 {
     /**
-     * Method names the interception trait and marker interface already define on the wrapper.
-     */
-    private const array RESERVED_METHOD_NAMES = [
-        'initInterception',
-        'getPluginTarget',
-        'getPluginTargetClass',
-        'interceptCall',
-        'interceptParentCall',
-        'keepInterceptor',
-        'runBeforePlugins',
-        'runAfterPlugins',
-    ];
-
-    /**
-     * Properties the interception trait declares on a generated class.
-     */
-    private const array RESERVED_PROPERTY_NAMES = [
-        'pluginTarget',
-        'pluginTargetClass',
-        'pluginContainer',
-        'pluginRegistry',
-    ];
-
-    /**
      * @var array<string, string> Cache of target class => generated class name
      */
     private array $cache = [];
+
+    /**
+     * @var array<string>|null Cache of reservedWrapperMethods()
+     */
+    private ?array $reservedWrapperMethods = null;
+
+    /**
+     * @var array<string>|null Cache of reservedSubclassMethods()
+     */
+    private ?array $reservedSubclassMethods = null;
 
     /**
      * Generate and eval an interface wrapper class, returning the generated class name.
@@ -124,6 +110,7 @@ class InterceptorClassGenerator
         ?string $concreteClass = null,
     ): string {
         $reflection = new ReflectionClass($interfaceName);
+        $this->assertWrappable($reflection);
         $otherInterfaces = $this->collectOtherInterfaces($reflection, $concreteClass, $pluginRegistry);
         $className = $this->buildClassName($interfaceName);
 
@@ -161,6 +148,62 @@ class InterceptorClassGenerator
         $memberCode
         }
         PHP;
+    }
+
+    /**
+     * Refuse a plugged interface with a method the wrapper cannot declare: the generated class
+     * would be a fatal error in eval(), which cannot be caught.
+     *
+     * @param ReflectionClass<object> $interface
+     * @throws PluginException
+     */
+    private function assertWrappable(
+        ReflectionClass $interface,
+    ): void {
+        foreach ($interface->getMethods() as $method) {
+            $reason = $this->wrapperRefusalReason($method);
+
+            if ($reason !== null) {
+                throw PluginException::cannotWrapInterfaceMethod($interface->getName(), $method->getName(), $reason);
+            }
+        }
+    }
+
+    /**
+     * Why a method of a plugged interface cannot be declared on its wrapper, or null when it can.
+     */
+    private function wrapperRefusalReason(
+        ReflectionMethod $method,
+    ): ?string {
+        $name = strtolower($method->getName());
+
+        return match (true) {
+            in_array($name, $this->reservedWrapperMethods(), true) => 'has a name the interceptor uses itself',
+            $method->isStatic() => 'is static, so there is no target object to call it on',
+            $name === '__construct' => 'is a constructor, and the interceptor is built without arguments',
+            default => null,
+        };
+    }
+
+    /**
+     * The method names an interface wrapper already has: every method of its parent class that is not
+     * private, and every method of the marker interface. A private method of the parent class does not
+     * collide with a public method of the wrapper.
+     *
+     * @return array<string> In lower case, as PHP compares method names
+     */
+    private function reservedWrapperMethods(): array
+    {
+        return $this->reservedWrapperMethods ??= array_values(array_unique(array_map(
+            fn (ReflectionMethod $method) => strtolower($method->getName()),
+            [
+                ...array_filter(
+                    new ReflectionClass(AbstractInterfaceInterceptor::class)->getMethods(),
+                    fn (ReflectionMethod $method) => !$method->isPrivate(),
+                ),
+                ...new ReflectionClass(PluginInterceptedInterface::class)->getMethods(),
+            ],
+        )));
     }
 
     /**
@@ -216,6 +259,12 @@ class InterceptorClassGenerator
             throw PluginException::cannotInterceptFinal($targetClass);
         }
 
+        $reservedMember = $this->findReservedMember($reflection);
+
+        if ($reservedMember !== null) {
+            throw PluginException::reservedMemberName($targetClass, $reservedMember);
+        }
+
         $pluggedMethods = $this->resolvePluggedMethods($pluginTarget ?? $targetClass, $pluginRegistry);
         sort($pluggedMethods);
         $methodsHash = substr(md5(implode(',', $pluggedMethods)), 0, 8);
@@ -265,7 +314,7 @@ class InterceptorClassGenerator
             && !$reflection->isAnonymous()
             && !$reflection->implementsInterface(PluginInterceptedInterface::class)
             && !$this->extendsInternalClass($reflection)
-            && !$this->usesReservedName($reflection)
+            && $this->findReservedMember($reflection) === null
             && !array_any(
                 $this->hookedMethods($reflection, $this->resolvePluggedMethods($pluginTarget, $pluginRegistry)),
                 $this->cannotBeOverridden(?),
@@ -310,25 +359,58 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Check if the class has a non-private method or property that the interception trait also declares.
+     * The name of a non-private method or property of the class that the interception trait also
+     * declares, or null when there is none.
      *
      * @param ReflectionClass<object> $reflection
      */
-    private function usesReservedName(
+    private function findReservedMember(
         ReflectionClass $reflection,
-    ): bool {
-        $reservedMethods = array_map(strtolower(?), self::RESERVED_METHOD_NAMES);
-
-        return array_any(
+    ): ?string {
+        $reservedMethods = $this->reservedSubclassMethods();
+        $method = array_find(
             $reflection->getMethods(),
             fn (ReflectionMethod $m) => !$m->isPrivate()
                 && in_array(strtolower($m->getName()), $reservedMethods, true),
-        )
-            || array_any(
-                $reflection->getProperties(),
-                fn (ReflectionProperty $p) => !$p->isPrivate()
-                    && in_array($p->getName(), self::RESERVED_PROPERTY_NAMES, true),
-            );
+        );
+
+        if ($method !== null) {
+            return $method->getName();
+        }
+
+        $property = array_find(
+            $reflection->getProperties(),
+            fn (ReflectionProperty $p) => !$p->isPrivate()
+                && in_array($p->getName(), $this->reservedSubclassProperties(), true),
+        );
+
+        return $property?->getName();
+    }
+
+    /**
+     * The property names a subclass gets from the interception trait, private ones too, as written.
+     *
+     * @return array<string>
+     */
+    private function reservedSubclassProperties(): array
+    {
+        return array_map(
+            fn (ReflectionProperty $property) => $property->getName(),
+            new ReflectionClass(PluginInterception::class)->getProperties(),
+        );
+    }
+
+    /**
+     * The method names a subclass gets from the interception trait, private ones too, in lower case.
+     *
+     * @return array<string>
+     */
+    private function reservedSubclassMethods(): array
+    {
+        return $this->reservedSubclassMethods ??= array_map(
+            fn (ReflectionMethod $method) => strtolower($method->getName()),
+            new ReflectionClass(PluginInterception::class)->getMethods(),
+        );
     }
 
     /**
@@ -650,10 +732,17 @@ class InterceptorClassGenerator
             return false;
         }
 
+        $reflection = new ReflectionClass($interface);
+
+        // An inherited constructor of an interface is no constructor to reflection, so look by name
         return !array_any(
-            $this->collectInterfaceMethods(new ReflectionClass($interface)),
-            $this->isUnreproducible(?),
-        );
+            $reflection->getMethods(),
+            fn (ReflectionMethod $method) => strtolower($method->getName()) === '__construct',
+        )
+            && !array_any(
+                $this->collectInterfaceMethods($reflection),
+                $this->isUnreproducible(?),
+            );
     }
 
     /**
@@ -670,7 +759,7 @@ class InterceptorClassGenerator
     ): bool {
         return $method->isStatic()
             || $method->returnsReference()
-            || in_array(strtolower($method->getName()), array_map(strtolower(?), self::RESERVED_METHOD_NAMES), true)
+            || in_array(strtolower($method->getName()), $this->reservedWrapperMethods(), true)
             || $this->containsStaticType($method->getReturnType())
             || array_any($method->getParameters(), $this->hasObjectDefault(?));
     }
@@ -774,6 +863,7 @@ class InterceptorClassGenerator
         ReflectionProperty $property,
         ?ReflectionMethod $getHook,
         ?ReflectionMethod $setHook,
+        bool $setAcceptsMixed = false,
     ): string {
         $name = $property->getName();
         $type = $property->hasType()
@@ -788,7 +878,10 @@ class InterceptorClassGenerator
 
         if ($setHook !== null) {
             $parameter = $setHook->getParameters()[0];
-            $hooks[] = 'set(' . $this->renderParameter($parameter) . ') { $this->getPluginTarget()->' . $name
+            $renderedParameter = $setAcceptsMixed
+                ? 'mixed $' . $parameter->getName()
+                : $this->renderParameter($parameter);
+            $hooks[] = 'set(' . $renderedParameter . ') { $this->getPluginTarget()->' . $name
                 . ' = $' . $parameter->getName() . '; }';
         }
 
@@ -849,11 +942,34 @@ class InterceptorClassGenerator
             fn (?ReflectionMethod $found) => $found !== null,
         );
 
+        $emitted = array_first($declarations);
+        $setHook = $hook(PropertyHookType::Set);
+
         return $this->generateWrapperProperty(
-            array_first($declarations),
+            $emitted,
             $hook(PropertyHookType::Get),
-            $hook(PropertyHookType::Set),
+            $setHook,
+            $setHook !== null
+                && $this->declaresOtherType($setHook, $emitted),
         );
+    }
+
+    /**
+     * Check if the interface that declares a set hook declares the property with another type than
+     * the emitted property has, which another interface gives. The hook parameter then cannot take
+     * the type of the hook, since it has to accept the type of the property.
+     *
+     * @throws ReflectionException
+     */
+    private function declaresOtherType(
+        ReflectionMethod $setHook,
+        ReflectionProperty $emitted,
+    ): bool {
+        $hookOwner = $setHook->getDeclaringClass();
+
+        return $hookOwner->getName() !== $emitted->getDeclaringClass()->getName()
+            && $this->renderType($hookOwner->getProperty($emitted->getName())->getType())
+                !== $this->renderType($emitted->getType());
     }
 
     /**
