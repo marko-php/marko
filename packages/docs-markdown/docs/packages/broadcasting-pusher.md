@@ -265,7 +265,7 @@ $config = new PusherConfig(
 );
 ```
 
-Upgrade note: `new PusherConfig(timeout: 10)` now fails with a `TypeError`. Pass `Duration::fromSeconds(10)`, and read `$config->timeout` as a `Duration`. A negative `Duration` throws `InvalidDurationException` when a publish request is built.
+A negative `Duration` throws `InvalidDurationException` when a publish request is built. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

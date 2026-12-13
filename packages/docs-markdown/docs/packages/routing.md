@@ -730,7 +730,7 @@ $response = $response->withCookie(new Cookie(name: 'remember', path: '/', maxAge
 
 `maxAge` emits only `Max-Age=`, in whole seconds rounded up; no `Expires` is derived from it. Pass `expires` as well if you need to support clients that predate `Max-Age`. A zero or negative `maxAge` is sent as `Max-Age=0`, which deletes the cookie. `expires` is still a Unix timestamp.
 
-Upgrade note: `maxAge: 2592000` now fails with a `TypeError`. Pass `Duration::fromHours(24 * 30)`.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
 
 Read cookies sent by the client with `Request::cookie()`, which mirrors `query()` and `post()`:
 

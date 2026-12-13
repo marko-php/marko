@@ -93,12 +93,7 @@ Following Marko's loud-errors principle, configuration and manifest issues throw
 - `vite.entry` is empty and no entry argument is passed to `headTags()`.
 - `vite.dev_server_url` is empty and `use_dev_server` is true.
 - A required config key is missing or has the wrong type.
-- The config still has a key renamed in 0.17. Rename it:
-  - `vite.buildDirectory` to `vite.build_directory`
-  - `vite.manifestFilename` to `vite.manifest_filename`
-  - `vite.devServerUrl` to `vite.dev_server_url`
-  - `vite.devServerStylesheets` to `vite.dev_server_stylesheets`
-  - `vite.useDevServer` to `vite.use_dev_server`
+- The config still has a key renamed in 0.17. See [Config Keys Are Renamed or Removed](/docs/guides/upgrading/#config-keys-are-renamed-or-removed) in the upgrade guide.
 
 `Marko\Vite\Exceptions\ViteManifestException` is thrown in production mode when:
 

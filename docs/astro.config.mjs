@@ -147,6 +147,7 @@ export default defineConfig({
 						{ label: 'Validation', slug: 'guides/validation' },
 						{ label: 'Error Handling', slug: 'guides/error-handling' },
 						{ label: 'Testing', slug: 'guides/testing' },
+						{ label: 'Upgrading', slug: 'guides/upgrading' },
 						{ label: 'Coming From Magento', slug: 'guides/coming-from-magento' },
 						{ label: 'Coming From Laravel', slug: 'guides/coming-from-laravel' },
 					],
