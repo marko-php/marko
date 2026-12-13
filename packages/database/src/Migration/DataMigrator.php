@@ -121,6 +121,17 @@ class DataMigrator
     }
 
     /**
+     * Get the names of all discovered data migrations, without touching the database.
+     *
+     * @return array<string>
+     * @throws MigrationException|ModuleException
+     */
+    public function getMigrationNames(): array
+    {
+        return array_column($this->discovery->discover(), 'name');
+    }
+
+    /**
      * Ensure the migrations table exists.
      */
     private function ensureTable(): void

@@ -471,10 +471,10 @@ PHP;
 
         $repository = $this->createStub(MigrationRepository::class);
         $repository->method('createTable');
-        $repository->method('getApplied')->willReturn([
-            '2024_01_01_000000_first',
-            '2024_01_02_000000_second',
-            '2024_01_03_000000_third',
+        $repository->method('getAppliedWithBatch')->willReturn([
+            ['name' => '2024_01_01_000000_first', 'batch' => 1],
+            ['name' => '2024_01_02_000000_second', 'batch' => 1],
+            ['name' => '2024_01_03_000000_third', 'batch' => 1],
         ]);
         $repository->method('delete')
             ->willReturnCallback(function ($conn, $name) use (&$rolledBackOrder): void {
@@ -539,9 +539,9 @@ PHP;
         $deleted = [];
         $repository = $this->createStub(MigrationRepository::class);
         $repository->method('createTable');
-        $repository->method('getApplied')->willReturn([
-            '2024_01_01_000000_first',
-            '../../storage/uploads/shell',
+        $repository->method('getAppliedWithBatch')->willReturn([
+            ['name' => '2024_01_01_000000_first', 'batch' => 1],
+            ['name' => '../../storage/uploads/shell', 'batch' => 1],
         ]);
         $repository->method('delete')
             ->willReturnCallback(function ($conn, $name) use (&$deleted): void {
@@ -597,6 +597,129 @@ PHP;
         expect(fn () => $migrator->rollback())
             ->toThrow(MigrationException::class, "Migration file for '.hidden' not found")
             ->and(file_exists($marker))->toBeFalse();
+    });
+
+    it('resets the newest batch first and by name within a batch', function (): void {
+        foreach (['001_data', '2024_01_01_000000_first', '2024_01_02_000000_second'] as $name) {
+            file_put_contents($this->migrationsPath . "/$name.php", Helpers::getEmptyMigrationContent());
+        }
+
+        $connection = $this->createStub(ConnectionInterface::class);
+
+        $deleted = [];
+        $repository = $this->createStub(MigrationRepository::class);
+        $repository->method('createTable');
+        // The database lists names ascending; the batch comes back as the driver returns it, a string
+        $repository->method('getAppliedWithBatch')->willReturn([
+            ['name' => '001_data', 'batch' => '10'],
+            ['name' => '2024_01_01_000000_first', 'batch' => '9'],
+            ['name' => '2024_01_02_000000_second', 'batch' => '9'],
+        ]);
+        $repository->method('delete')
+            ->willReturnCallback(function ($conn, $name) use (&$deleted): void {
+                $deleted[] = $name;
+            });
+
+        (new Migrator($connection, $repository, $this->paths))->reset();
+
+        expect($deleted)->toBe([
+            '001_data',
+            '2024_01_02_000000_second',
+            '2024_01_01_000000_first',
+        ]);
+    });
+
+    it('refuses to roll back a data migration whose name exists in two modules', function (): void {
+        mkdir($this->basePath . '/app/blog/Data', 0777, true);
+        mkdir($this->basePath . '/app/shop/Data', 0777, true);
+        $content = Helpers::getStatementMigrationContent('SELECT 1', 'DELETE FROM statuses', dataMigration: true);
+        file_put_contents($this->basePath . '/app/blog/Data/001_statuses.php', $content);
+        file_put_contents($this->basePath . '/app/shop/Data/001_statuses.php', $content);
+        file_put_contents($this->migrationsPath . '/2024_01_01_000000_first.php', $content);
+
+        $connection = $this->createMock(ConnectionInterface::class);
+        $connection->expects($this->never())->method('execute');
+
+        $repository = $this->createMock(MigrationRepository::class);
+        $repository->method('createTable');
+        $repository->method('getLastBatchMigrations')->willReturn(['2024_01_01_000000_first', '001_statuses']);
+        $repository->expects($this->never())->method('delete');
+
+        $migrator = new Migrator($connection, $repository, $this->paths);
+
+        expect(fn () => $migrator->rollback())
+            ->toThrow(MigrationException::class, "'001_statuses'")
+            ->toThrow(MigrationException::class, $this->basePath . '/app/blog/Data/001_statuses.php')
+            ->toThrow(MigrationException::class, $this->basePath . '/app/shop/Data/001_statuses.php');
+    });
+
+    it('rolls back a schema migration without discovering data migrations', function (): void {
+        // The same file name in Data/ and src/Data/ of one module makes discovery throw
+        mkdir($this->basePath . '/app/blog/Data', 0777, true);
+        mkdir($this->basePath . '/app/blog/src/Data', 0777, true);
+        file_put_contents(
+            $this->basePath . '/app/blog/composer.json',
+            json_encode(['name' => 'app/blog', 'extra' => ['marko' => ['module' => true]]], JSON_THROW_ON_ERROR),
+        );
+        file_put_contents($this->basePath . '/app/blog/Data/001_statuses.php', '<?php return null;');
+        file_put_contents($this->basePath . '/app/blog/src/Data/001_statuses.php', '<?php return null;');
+        file_put_contents(
+            $this->migrationsPath . '/2024_01_01_000000_first.php',
+            Helpers::getEmptyMigrationContent(),
+        );
+
+        $connection = $this->createStub(ConnectionInterface::class);
+
+        $repository = $this->createStub(MigrationRepository::class);
+        $repository->method('createTable');
+        $repository->method('getLastBatchMigrations')->willReturn(['2024_01_01_000000_first']);
+
+        $migrator = new Migrator($connection, $repository, $this->paths);
+
+        expect($migrator->rollback())->toBe(['2024_01_01_000000_first']);
+    });
+
+    it('refuses to roll back a data migration file that returns something else', function (): void {
+        mkdir($this->basePath . '/app/blog/Data', 0777, true);
+        file_put_contents(
+            $this->basePath . '/app/blog/Data/001_statuses.php',
+            Helpers::getStatementMigrationContent('SELECT 1', 'DELETE FROM statuses'),
+        );
+
+        $connection = $this->createMock(ConnectionInterface::class);
+        $connection->expects($this->never())->method('execute');
+
+        $repository = $this->createMock(MigrationRepository::class);
+        $repository->method('createTable');
+        $repository->method('getLastBatchMigrations')->willReturn(['001_statuses']);
+        $repository->expects($this->never())->method('delete');
+
+        $migrator = new Migrator($connection, $repository, $this->paths);
+
+        expect(fn () => $migrator->rollback())
+            ->toThrow(MigrationException::class, "Migration '001_statuses' is invalid");
+    });
+
+    it('lists the schema migration names without creating the migrations table', function (): void {
+        file_put_contents(
+            $this->migrationsPath . '/2024_01_02_000000_second.php',
+            Helpers::getEmptyMigrationContent(),
+        );
+        file_put_contents($this->migrationsPath . '/2024_01_01_000000_first.php', Helpers::getEmptyMigrationContent());
+
+        $connection = $this->createMock(ConnectionInterface::class);
+        $connection->expects($this->never())->method('execute');
+        $connection->expects($this->never())->method('query');
+
+        $repository = $this->createMock(MigrationRepository::class);
+        $repository->expects($this->never())->method('createTable');
+
+        $migrator = new Migrator($connection, $repository, $this->paths);
+
+        expect($migrator->getMigrationNames())->toBe([
+            '2024_01_01_000000_first',
+            '2024_01_02_000000_second',
+        ]);
     });
 
     describe('transactions', function (): void {

@@ -18,7 +18,9 @@ use Marko\Database\Diff\ExpressionDefaultCanonicalizer;
 use Marko\Database\Entity\EntityDiscovery;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\SchemaBuilder;
+use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Introspection\IntrospectorInterface;
+use Marko\Database\Migration\DataMigrator;
 use Marko\Database\Migration\Migrator;
 use Marko\Database\Schema\SchemaRegistry;
 use Marko\Database\Schema\Table;
@@ -298,19 +300,44 @@ final class Helpers
     /**
      * Create a Migrator stub that records reset() and migrate() calls.
      *
+     * @param array<string> $migrated The names migrate() reports as applied
+     * @param array<string> $applied The names getApplied() reports as recorded
+     * @param array<string> $migrationNames The names getMigrationNames() lists as schema migrations
      * @return Migrator&object{resetCalled: bool, migrateCalled: bool}
      */
-    public static function createResettingMigrator(): Migrator
-    {
+    public static function createResettingMigrator(
+        array $migrated = ['2024_01_01_000000_create_posts'],
+        array $applied = [],
+        array $migrationNames = [],
+    ): Migrator {
         /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
-        return new class () extends Migrator
+        return new class ($migrated, $applied, $migrationNames) extends Migrator
         {
             public bool $resetCalled = false;
 
             public bool $migrateCalled = false;
 
-            /** @noinspection PhpMissingParentConstructorInspection */
-            public function __construct() {}
+            /**
+             * @param array<string> $migrated
+             * @param array<string> $applied
+             * @param array<string> $migrationNames
+             * @noinspection PhpMissingParentConstructorInspection
+             */
+            public function __construct(
+                private readonly array $migrated,
+                private readonly array $applied,
+                private readonly array $migrationNames,
+            ) {}
+
+            public function getApplied(): array
+            {
+                return $this->applied;
+            }
+
+            public function getMigrationNames(): array
+            {
+                return $this->migrationNames;
+            }
 
             public function reset(): array
             {
@@ -323,7 +350,45 @@ final class Helpers
             {
                 $this->migrateCalled = true;
 
-                return ['2024_01_01_000000_create_posts'];
+                return $this->migrated;
+            }
+        };
+    }
+
+    /**
+     * Create a DataMigrator stub that records its migrate() call.
+     *
+     * @param array<string> $migrated The names migrate() reports as applied
+     * @param ?MigrationException $failure Thrown by migrate() after the call is recorded
+     * @return DataMigrator&object{migrateCalled: bool}
+     */
+    public static function createRecordingDataMigrator(
+        array $migrated = [],
+        ?MigrationException $failure = null,
+    ): DataMigrator {
+        /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
+        return new class ($migrated, $failure) extends DataMigrator
+        {
+            public bool $migrateCalled = false;
+
+            /**
+             * @param array<string> $migrated
+             * @noinspection PhpMissingParentConstructorInspection
+             */
+            public function __construct(
+                private readonly array $migrated,
+                private readonly ?MigrationException $failure,
+            ) {}
+
+            public function migrate(): array
+            {
+                $this->migrateCalled = true;
+
+                if ($this->failure !== null) {
+                    throw $this->failure;
+                }
+
+                return $this->migrated;
             }
         };
     }

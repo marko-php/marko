@@ -924,11 +924,13 @@ beforeEach(function () {
 
 ### Fresh schema
 
-`TestDatabase::boot($basePath, fresh: true)` rolls back every migration and runs them again on the first boot of the process, like `db:rebuild`. Use it when the schema has drifted, for example from an environment flag in `tests/Pest.php`:
+`TestDatabase::boot($basePath, fresh: true)` rolls back every migration, data migrations included, on the first boot of the process, and then runs the schema migrations again. Use it when the schema has drifted, for example from an environment flag in `tests/Pest.php`:
 
 ```php
 TestDatabase::boot(dirname(__DIR__), fresh: getenv('DB_FRESH') === '1');
 ```
+
+Unlike `db:rebuild`, `fresh: true` does not restore the rows of data migrations, because `TestDatabase` never runs data migrations. A test that needs such rows inserts them itself. To undo a `db:migrate` that ran data migrations without rebuilding everything, run `marko db:rollback --step=2`: the data migrations are a batch of their own, after the schema batch.
 
 Pass the same `fresh` value on every call; a different value for a base path that is already booted throws. Because it deletes all data, `fresh: true` runs only in a testing environment (see [Test environment](#test-environment)).
 

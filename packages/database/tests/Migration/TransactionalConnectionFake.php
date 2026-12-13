@@ -108,7 +108,7 @@ class TransactionalConnectionFake implements ConnectionInterface, TransactionInt
         }
 
         return array_map(
-            fn (string $name): array => ['name' => $name],
+            fn (string $name): array => ['name' => $name, 'batch' => 1],
             $this->applied,
         );
     }

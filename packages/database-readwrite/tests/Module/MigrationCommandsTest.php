@@ -80,6 +80,67 @@ function migrationCommandsProject(
 }
 
 /**
+ * Build a SQLite project with a readwrite connection (storage/write.sqlite and storage/read.sqlite)
+ * and a schema migration that creates the statuses table.
+ *
+ * @return string The project path
+ */
+function migrationCommandsStatusesProject(): string
+{
+    $project = createIntegrationProject([
+        'core',
+        'cli',
+        'clock',
+        'config',
+        'routing',
+        'database',
+        'database-sqlite',
+        'database-readwrite',
+    ]);
+
+    makeIntegrationDirectory("$project/config");
+    makeIntegrationDirectory("$project/database/migrations");
+    file_put_contents(
+        "$project/config/database.php",
+        "<?php\n\ndeclare(strict_types=1);\n\nreturn " . var_export([
+            'driver' => 'readwrite',
+            'connections' => [
+                'write' => ['driver' => 'sqlite', 'database' => "$project/storage/write.sqlite"],
+                'read' => [['driver' => 'sqlite', 'database' => "$project/storage/read.sqlite"]],
+            ],
+        ], true) . ";\n",
+    );
+    file_put_contents(
+        "$project/database/migrations/20260101000000_create_statuses.php",
+        <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Marko\Database\Connection\ConnectionInterface;
+            use Marko\Database\Migration\Migration;
+
+            return new class () extends Migration
+            {
+                public function up(
+                    ConnectionInterface $connection,
+                ): void {
+                    $connection->execute('CREATE TABLE statuses (name TEXT NOT NULL)');
+                }
+
+                public function down(
+                    ConnectionInterface $connection,
+                ): void {
+                    $connection->execute('DROP TABLE statuses');
+                }
+            };
+            PHP,
+    );
+
+    return $project;
+}
+
+/**
  * Register the Input and Output that only exist while a command runs, so a command class can be resolved.
  */
 function migrationCommandsRegisterIo(
@@ -270,5 +331,89 @@ describe('migration commands with the readwrite driver', function (): void {
         $pdo = new PDO('sqlite:' . $read);
 
         expect($pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")->fetchColumn())->toBe(0);
+    });
+
+    it('rolls back and resets data migrations on the write connection', function (): void {
+        $this->project = migrationCommandsStatusesProject();
+        $write = $this->project . '/storage/write.sqlite';
+        $read = $this->project . '/storage/read.sqlite';
+
+        makeIntegrationDirectory($this->project . '/app/shop/Data');
+        file_put_contents(
+            $this->project . '/app/shop/Data/001_statuses.php',
+            <<<'PHP'
+                <?php
+
+                declare(strict_types=1);
+
+                use Marko\Database\Connection\ConnectionInterface;
+                use Marko\Database\Migration\DataMigration;
+
+                return new class () extends DataMigration
+                {
+                    public function up(
+                        ConnectionInterface $connection,
+                    ): void {
+                        $this->insert($connection, 'statuses', ['name' => 'draft']);
+                    }
+
+                    public function down(
+                        ConnectionInterface $connection,
+                    ): void {
+                        $connection->execute("DELETE FROM statuses WHERE name = 'draft'");
+                    }
+                };
+                PHP,
+        );
+
+        $this->app = Application::boot($this->project);
+
+        $count = static function (string $file, string $sql): int {
+            return (int) (new PDO('sqlite:' . $file))->query($sql)->fetchColumn();
+        };
+
+        $steps = [
+            ['db:migrate', [], 1, 2],
+            ['db:rollback', ['--force'], 0, 1],
+            ['db:migrate', [], 1, 2],
+            ['db:reset', ['--force'], null, 0],
+        ];
+
+        foreach ($steps as [$command, $arguments, $rows, $records]) {
+            $result = withIntegrationAppEnv(
+                'testing',
+                fn (): array => runIntegrationCommand($this->app, $command, $arguments),
+            );
+
+            expect($result['exitCode'])->toBe(0, $command . ":\n" . $result['output'])
+                ->and($count($write, 'SELECT COUNT(*) FROM migrations'))->toBe($records);
+
+            if ($rows !== null) {
+                expect($count($write, 'SELECT COUNT(*) FROM statuses'))->toBe($rows);
+            }
+        }
+
+        expect($count($read, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"))->toBe(0);
+    });
+
+    it('reads the migration status from the write connection', function (): void {
+        $this->project = migrationCommandsStatusesProject();
+        $read = $this->project . '/storage/read.sqlite';
+
+        $first = Application::boot($this->project);
+        $migrate = withIntegrationAppEnv('testing', fn (): array => runIntegrationCommand($first, 'db:migrate'));
+        $first->shutdown();
+
+        $this->app = Application::boot($this->project);
+        $status = withIntegrationAppEnv('testing', fn (): array => runIntegrationCommand($this->app, 'db:status'));
+        $replicaTables = (new PDO('sqlite:' . $read))
+            ->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")
+            ->fetchColumn();
+
+        expect($migrate['exitCode'])->toBe(0, $migrate['output'])
+            ->and($status['exitCode'])->toBe(0, $status['output'])
+            ->and($status['output'])->toContain("Applied Schema Migrations:\n  [1] 20260101000000_create_statuses")
+            ->toContain('Schema: 1 applied, 0 pending')
+            ->and($replicaTables)->toBe(0);
     });
 });
