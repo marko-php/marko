@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * db:status against real Postgres (#1094): the migrations table follows the
- * role's search_path, which the PostgreSQL introspector does not look at.
+ * role's search_path.
  */
 
 pest()->group('integration-services');
