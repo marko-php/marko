@@ -49,6 +49,26 @@ describe('finalClassLosesInterface', function (): void {
     });
 });
 
+describe('cannotInterceptReturnedObject', function (): void {
+    it('names the class, the requested name and the plugged type', function (): void {
+        $exception = PluginException::cannotInterceptReturnedObject(
+            'Vendor\\Foo',
+            'App\\Contracts\\Counted',
+            'App\\Contracts\\Priced',
+        );
+
+        expect($exception)->toBeInstanceOf(PluginException::class)
+            ->and($exception->getMessage())
+            ->toContain('Vendor\\Foo')
+            ->toContain('App\\Contracts\\Counted')
+            ->toContain('App\\Contracts\\Priced')
+            ->and($exception->getContext())->toContain('App\\Contracts\\Counted')
+            ->and($exception->getSuggestion())->toContain('final')
+            ->toContain('Vendor\\Foo')
+            ->toContain('App\\Contracts\\Priced');
+    });
+});
+
 describe('replacementNotSubtype', function (): void {
     it(
         'names the plugin, the replaced class and the replacement when a replacement is not a subtype',
@@ -88,6 +108,17 @@ describe('ambiguousInterfacePlugins', function (): void {
         );
 
         expect($exception->getSuggestion())->toContain('App\Models\User');
+    });
+
+    it('suggests a plugin on the class for a closure binding too', function (): void {
+        $exception = PluginException::ambiguousInterfacePlugins(
+            'App\Models\User',
+            ['App\Contracts\UserInterface', 'App\Contracts\AuthInterface'],
+        );
+
+        expect($exception->getSuggestion())->not->toContain('not a closure')
+            ->toContain('closure')
+            ->toContain('final');
     });
 
     it('creates ambiguousInterfacePlugins exception that is instance of PluginException', function (): void {

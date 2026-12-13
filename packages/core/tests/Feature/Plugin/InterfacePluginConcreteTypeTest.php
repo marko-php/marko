@@ -373,6 +373,25 @@ describe('A plugin on an interface', function (): void {
         'by the replaced class name' => ['Base'],
     ]);
 
+    it(
+        'runs an interface plugin on the object of a closure bound under another interface',
+        function (): void {
+            $project = interfacePluginConcreteProject(
+                "['bindings' => [\\{ns}\\Counted::class => fn () => new \\{ns}\\Base()]]",
+                ['P', 'Counted', 'CountedBase', 'PPlugin', 'CountedConsumer'],
+            );
+            $this->base = $project['base'];
+
+            $app = Application::boot($project['base']);
+            $consumer = $app->container->get($project['ns'] . '\\CountedConsumer');
+
+            expect($consumer->counted)->toBeInstanceOf($project['ns'] . '\\Counted')
+                ->toBeInstanceOf($project['ns'] . '\\Base')
+                ->and(count($consumer->counted))->toBe(3)
+                ->and($consumer->counted->price())->toBe(90);
+        },
+    );
+
     it('still returns a subclass when the class is not final', function (): void {
         $project = interfacePluginConcreteProject(
             "['bindings' => [\\{ns}\\Counted::class => \\{ns}\\Base::class]]",
