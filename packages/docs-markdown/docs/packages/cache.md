@@ -274,7 +274,7 @@ Stores keep the expiry at different precision: `RedisLockStore` keeps millisecon
 
 **Only `marko/cache-redis` gives cross-host exclusion.** With the file store, workers on two servers each get the lock. Code that needs cross-host exclusion checks `$locks->scope() === LockScope::Distributed` and throws otherwise, so it never quietly runs on every host.
 
-Locks live alongside the cache entries, so `marko cache:clear` also frees every held lock. An app that installs no cache driver can still bind its own `LockStoreInterface` with a [Preference](/docs/concepts/preferences/). Without any store, resolving `LockFactoryInterface` throws `NoDriverException` with a list of the driver packages.
+Locks live alongside the cache entries, so `marko cache:clear` also frees every held lock. An app that installs no cache driver can still bind its own `LockStoreInterface` under `bindings` in its `module.php`, see [Bindings](/docs/concepts/dependency-injection/#bindings). Without any store, resolving `LockFactoryInterface` throws `NoDriverException` with a list of the driver packages.
 
 ## CLI Commands
 

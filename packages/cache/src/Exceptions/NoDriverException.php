@@ -23,7 +23,7 @@ class NoDriverException extends MarkoException
                 message: 'No cache lock store installed.',
                 context: 'Attempted to resolve LockStoreInterface (needed by LockFactoryInterface) but no implementation is bound.',
                 suggestion: "Each cache driver ships a lock store. Install one of these drivers:\n$packageList\n"
-                    . 'Only marko/cache-redis excludes across hosts. Or bind your own LockStoreInterface implementation with a Preference.',
+                    . 'Only marko/cache-redis excludes across hosts. Or bind your own LockStoreInterface implementation under \'bindings\' in your module.php.',
             );
         }
 
