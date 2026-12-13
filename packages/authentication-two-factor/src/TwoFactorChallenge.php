@@ -22,6 +22,7 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
+use Marko\Session\Exceptions\NoDriverException;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 
@@ -56,7 +57,7 @@ readonly class TwoFactorChallenge
     /**
      * Whether a user on $guard is waiting to enter a two-factor code.
      *
-     * @throws AuthException|ConfigNotFoundException|TwoFactorException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException|TwoFactorException
      */
     public function isPending(
         ?string $guard = null,
@@ -72,7 +73,7 @@ readonly class TwoFactorChallenge
      *
      * @param bool|null $remember Issue a remember-me cookie when the login completes;
      *                            null keeps the flag the login was attempted with
-     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|TooManyTwoFactorAttemptsException|TwoFactorException
+     * @throws AuthException|CacheException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|NoDriverException|TooManyTwoFactorAttemptsException|TwoFactorException
      */
     public function verify(
         string $code,
@@ -213,7 +214,7 @@ readonly class TwoFactorChallenge
     /**
      * Abandon the pending login, e.g. from a "cancel" link on the code form.
      *
-     * @throws AuthException|ConfigNotFoundException|TwoFactorException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException|TwoFactorException
      */
     public function cancel(
         ?string $guard = null,
@@ -222,7 +223,7 @@ readonly class TwoFactorChallenge
     }
 
     /**
-     * @throws AuthException|ConfigNotFoundException|TwoFactorException
+     * @throws AuthException|ConfigNotFoundException|NoDriverException|TwoFactorException
      */
     private function guard(
         ?string $guard,

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Database\Query;
 
+use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Exceptions\InvalidAggregateException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\InvalidJsonPathException;
+use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
+use Marko\Database\Exceptions\UpsertException;
 use SortDirection;
 
 /**
@@ -90,6 +93,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param mixed $value The value to compare against
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function where(
         string $column,
@@ -103,6 +107,7 @@ interface QueryBuilderInterface
      * @param string $column The column name
      * @param array $values The values to match against
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function whereIn(
         string $column,
@@ -179,6 +184,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function whereNull(string $column): static;
 
@@ -187,6 +193,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function whereNotNull(string $column): static;
 
@@ -196,7 +203,7 @@ interface QueryBuilderInterface
      * @param string $path   Column name or JSON path expression (e.g. "tags" or "data->roles")
      * @param mixed  $value  The value to search for (will be JSON-encoded as a binding)
      * @return static For fluent chaining
-     * @throws InvalidJsonPathException When the path expression is invalid
+     * @throws InvalidJsonPathException|UnsupportedFeatureException When the path expression is invalid, or the driver cannot search for this value (SQLite: an object or nested array)
      */
     public function whereJsonContains(
         string $path,
@@ -232,6 +239,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param mixed $value The value to compare against
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function orWhere(
         string $column,
@@ -277,6 +285,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param string $second The second column
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function join(
         string $table,
@@ -293,6 +302,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param string $second The second column
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function leftJoin(
         string $table,
@@ -309,6 +319,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param string $second The second column
      * @return static For fluent chaining
+     * @throws InvalidColumnException
      */
     public function rightJoin(
         string $table,
@@ -354,6 +365,7 @@ interface QueryBuilderInterface
      * @param string $column The column to order by
      * @param SortDirection $direction The sort direction
      * @return static For fluent chaining
+     * @throws InvalidColumnException|InvalidJsonPathException
      */
     public function orderBy(
         string $column,
@@ -439,6 +451,7 @@ interface QueryBuilderInterface
      *
      * @param array &$bindings Bindings array to append into
      * @return string The compiled SQL for this side of the union
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function compileSubquery(array &$bindings): string;
 
@@ -446,6 +459,7 @@ interface QueryBuilderInterface
      * Execute the query and return all rows.
      *
      * @return array<array<string, mixed>> The result rows
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function get(): array;
 
@@ -453,6 +467,7 @@ interface QueryBuilderInterface
      * Execute the query and return the first row or null.
      *
      * @return array<string, mixed>|null The first row or null
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function first(): ?array;
 
@@ -462,6 +477,7 @@ interface QueryBuilderInterface
      * @param array<string, mixed> $data Column-value pairs to insert
      * @param string|null $primaryKey The name of the primary key column (defaults to 'id' when null)
      * @return int The generated primary key value
+     * @throws InvalidColumnException
      */
     public function insert(
         array $data,
@@ -473,6 +489,7 @@ interface QueryBuilderInterface
      *
      * @param array<string, mixed> $data Column-value pairs to update
      * @return int Number of affected rows
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function update(array $data): int;
 
@@ -480,6 +497,7 @@ interface QueryBuilderInterface
      * Delete rows from the table.
      *
      * @return int Number of affected rows
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function delete(): int;
 
@@ -495,7 +513,7 @@ interface QueryBuilderInterface
      *
      * @param string|null $column Optional column name; null counts all rows
      * @return int The count
-     * @throws InvalidAggregateException|InvalidColumnException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function count(?string $column = null): int;
 
@@ -511,7 +529,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return int|float|string|null The minimum value, or null if the result set is empty
-     * @throws InvalidAggregateException|InvalidColumnException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function min(string $column): int|float|string|null;
 
@@ -527,7 +545,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return int|float|string|null The maximum value, or null if the result set is empty
-     * @throws InvalidAggregateException|InvalidColumnException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function max(string $column): int|float|string|null;
 
@@ -540,7 +558,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return int|float|null The sum, or null if the result set is empty
-     * @throws InvalidAggregateException|InvalidColumnException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function sum(string $column): int|float|null;
 
@@ -553,7 +571,7 @@ interface QueryBuilderInterface
      *
      * @param string $column The column name
      * @return int|float|null The average, or null if the result set is empty
-     * @throws InvalidAggregateException|InvalidColumnException
+     * @throws InvalidAggregateException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function avg(string $column): int|float|null;
 
@@ -624,6 +642,7 @@ interface QueryBuilderInterface
      * @param array<int, string> $uniqueBy Columns of the unique index identifying an existing row
      * @param array<int, string>|null $update Columns to update on conflict (null = all but $uniqueBy)
      * @return int Affected-row count as reported by the driver (MySQL counts an updated row as 2)
+     * @throws InvalidColumnException|UpsertException
      */
     public function upsert(
         array $rows,

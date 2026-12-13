@@ -8,9 +8,12 @@ use Closure;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
+use Marko\Authentication\Exceptions\AuthException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Exceptions\InvalidSessionIdException;
+use Marko\Session\Exceptions\NoDriverException;
 use Marko\Testing\Exceptions\TestClientException;
 use Marko\Validation\Contracts\FlashedFormStateInterface;
 use Psr\Container\ContainerExceptionInterface;
@@ -84,7 +87,7 @@ class SessionProbe
     /**
      * The user the guard named $guard (the default guard when null) would see on the next request.
      *
-     * @throws TestClientException|ContainerExceptionInterface
+     * @throws TestClientException|AuthException|ConfigNotFoundException|ContainerExceptionInterface|NoDriverException
      */
     public function user(
         ?string $guard = null,
