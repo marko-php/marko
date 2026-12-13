@@ -12,6 +12,7 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Exceptions\MigrationException;
+use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Database\Migration\DataMigrator;
 use Marko\Database\Migration\MigrationRepository;
@@ -30,7 +31,7 @@ readonly class StatusCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws MigrationException|ModuleException
+     * @throws MigrationException|ModuleException|QueryException
      */
     public function execute(
         Input $input,
@@ -154,16 +155,29 @@ readonly class StatusCommand implements CommandInterface
     /**
      * Read the recorded migrations without creating the migrations table.
      *
+     * The rows are read before the introspector is asked: the PostgreSQL introspector only knows the `public`
+     * schema, while the migrations table follows the role's search_path, so it can report a table that exists
+     * as missing. Only when the read fails does the introspector decide whether the table is missing.
+     *
      * On a read/write connection the reads run on the primary: the command writes nothing, so a lagging
      * replica without the table would otherwise show every migration as pending.
      *
      * @return array<array{name: string, batch: int}>
+     * @throws QueryException
      */
     private function readRecorded(): array
     {
-        $read = fn (): array => $this->tableMissing()
-            ? []
-            : $this->repository->getAppliedWithBatch($this->connection);
+        $read = function (): array {
+            try {
+                return $this->repository->getAppliedWithBatch($this->connection);
+            } catch (QueryException $exception) {
+                if ($this->tableMissing()) {
+                    return [];
+                }
+
+                throw $exception;
+            }
+        };
 
         return $this->connection instanceof PrimaryReadInterface
             ? $this->connection->onPrimary($read)

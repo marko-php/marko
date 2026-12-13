@@ -7,6 +7,8 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Command\StatusCommand;
+use Marko\Database\Exceptions\QueryException;
+use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Database\Migration\DataMigrator;
 use Marko\Database\Migration\MigrationRepository;
 use Marko\Database\Migration\Migrator;
@@ -121,6 +123,7 @@ function createStatusDataMigratorStub(
  * @param MigrationRepository&Stub $repository The stub repository
  * @param array<array{name: string, path: string, source: string}> $dataPending Pending data migrations
  * @param array<string> $dataApplied Applied data migrations
+ * @param IntrospectorInterface|null $introspector Asked about the migrations table when the rows cannot be read
  */
 function setupStatusTest(
     array $migrationFiles,
@@ -128,6 +131,7 @@ function setupStatusTest(
     MigrationRepository&Stub $repository,
     array $dataPending = [],
     array $dataApplied = [],
+    ?IntrospectorInterface $introspector = null,
 ): StatusTestContext {
     $basePath = sys_get_temp_dir() . '/marko_status_test_' . bin2hex(random_bytes(8));
     $migrationsPath = $basePath . '/database/migrations';
@@ -153,7 +157,7 @@ function setupStatusTest(
     $paths = new ProjectPaths($basePath);
     $migrator = new Migrator($connection, $repository, $paths);
     $dataMigrator = createStatusDataMigratorStub($dataPending, $dataApplied);
-    $command = new StatusCommand($migrator, $dataMigrator, $repository, $connection);
+    $command = new StatusCommand($migrator, $dataMigrator, $repository, $connection, $introspector);
 
     return new StatusTestContext($migrationsPath, $command);
 }
@@ -437,6 +441,52 @@ it('does not show "No migrations found" when only a recorded migration has no fi
 
     expect($output)->not->toContain('No migrations found')
         ->toContain('[1] 2024_01_02_000000_deleted_table');
+
+    $ctx->cleanup();
+});
+
+it('lists applied migrations when the introspector does not find the migrations table', function (): void {
+    $introspector = $this->createStub(IntrospectorInterface::class);
+    $introspector->method('tableExists')->willReturn(false);
+    $ctx = setupStatusTest(
+        migrationFiles: ['2024_01_01_000000_create_users_table'],
+        appliedWithBatch: [
+            ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
+        ],
+        repository: $this->createStub(MigrationRepository::class),
+        introspector: $introspector,
+    );
+
+    ['output' => $output] = $ctx->execute();
+
+    expect(statusCommandSection($output, 'Applied Schema Migrations:'))
+        ->toBe(['[1] 2024_01_01_000000_create_users_table'])
+        ->and(statusCommandSection($output, 'Pending Schema Migrations:'))->toBeEmpty();
+
+    $ctx->cleanup();
+});
+
+it('fails when the recorded migrations cannot be read although the table exists', function (): void {
+    $exception = new QueryException('permission denied for table migrations');
+    $repository = $this->createStub(MigrationRepository::class);
+    $repository->method('getAppliedWithBatch')->willThrowException($exception);
+    $introspector = $this->createStub(IntrospectorInterface::class);
+    $introspector->method('tableExists')->willReturn(true);
+    $ctx = setupStatusTest(
+        migrationFiles: ['2024_01_01_000000_create_users_table'],
+        appliedWithBatch: [],
+        repository: $repository,
+        introspector: $introspector,
+    );
+
+    try {
+        $ctx->execute();
+        $thrown = null;
+    } catch (QueryException $caught) {
+        $thrown = $caught;
+    }
+
+    expect($thrown)->toBe($exception);
 
     $ctx->cleanup();
 });
