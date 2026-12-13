@@ -22,8 +22,6 @@ use Marko\Database\Schema\Table;
 
 readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDefaultMatcherInterface
 {
-    private const string DEFAULT_SCHEMA = 'public';
-
     /** pg_constraint.confdeltype and confupdtype codes mapped to the rule names SQL uses */
     private const array FOREIGN_KEY_RULES = [
         'a' => 'NO ACTION',
@@ -80,22 +78,28 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         'bytea' => 'blob',
     ];
 
+    /**
+     * @param string|null $schema Reads this schema only; null follows the connection's search_path, as an
+     *                            unqualified table name in a query does
+     */
     public function __construct(
         private ConnectionInterface $connection,
-        private string $schema = self::DEFAULT_SCHEMA,
+        private ?string $schema = null,
     ) {}
 
     public function getTables(): array
     {
-        $sql = <<<'SQL'
-            SELECT table_name
-            FROM information_schema.tables
-            WHERE table_schema = ?
-              AND table_type = 'BASE TABLE'
-            ORDER BY table_name
+        $schema = $this->resolvedSchemaSql('t.table_name');
+        $sql = <<<SQL
+            SELECT t.table_name
+            FROM information_schema.tables t
+            WHERE t.table_type = 'BASE TABLE'
+              AND (CAST(? AS text) IS NOT NULL OR t.table_schema = ANY (current_schemas(false)))
+              AND t.table_schema = $schema
+            ORDER BY t.table_name
             SQL;
 
-        $rows = $this->connection->query($sql, [$this->schema]);
+        $rows = $this->connection->query($sql, [$this->schema, $this->schema]);
 
         return array_column($rows, 'table_name');
     }
@@ -123,16 +127,17 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     public function tableExists(
         string $name,
     ): bool {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT table_name
             FROM information_schema.tables
             WHERE table_name = ?
-              AND table_schema = ?
+              AND table_schema = $schema
               AND table_type = 'BASE TABLE'
             LIMIT 1
             SQL;
 
-        $rows = $this->connection->query($sql, [$name, $this->schema]);
+        $rows = $this->connection->query($sql, [$name, $this->schema, $name]);
 
         return count($rows) > 0;
     }
@@ -140,7 +145,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     public function getColumns(
         string $table,
     ): array {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT
                 column_name,
                 data_type,
@@ -151,11 +157,11 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
                 identity_generation
             FROM information_schema.columns
             WHERE table_name = ?
-              AND table_schema = ?
+              AND table_schema = $schema
             ORDER BY ordinal_position
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         $primaryKeyColumns = $this->getPrimaryKeyColumnsSet($table);
         $uniqueColumns = $this->getUniqueConstraintColumnsSet($table);
@@ -205,7 +211,12 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         string $column,
         Expression $expression,
     ): bool {
-        $relation = $this->quoteIdentifier($this->schema) . '.' . $this->quoteIdentifier($table);
+        $relation = $this->quoteIdentifier($table);
+
+        if ($this->schema !== null) {
+            $relation = $this->quoteIdentifier($this->schema) . '.' . $relation;
+        }
+
         $stored = $this->rawColumnDefault($relation, $column);
 
         if (
@@ -266,7 +277,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
      * A column's type as PostgreSQL spells it (`character varying(255)`) and its default as
      * information_schema.columns reports it, with every cast; null when the relation has no such column.
      *
-     * @param string $relation The table, schema-qualified and quoted (`"public"."events"`, `pg_temp.probe`)
+     * @param string $relation The table, quoted, and schema-qualified when the schema is pinned (`"public"."events"`,
+     *                         `"events"` along the search_path, `pg_temp.probe`)
      * @return array{column_type: string, column_default: string|null}|null
      */
     private function rawColumnDefault(
@@ -310,7 +322,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         $pkIndexNames = $this->getPrimaryKeyIndexNames($table);
 
         // is_constraint: the index backs a UNIQUE constraint (inline UNIQUE), which only DROP CONSTRAINT removes
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT
                 i.indexname,
                 i.indexdef,
@@ -325,11 +338,11 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
                 ) AS is_constraint
             FROM pg_indexes i
             WHERE i.tablename = ?
-              AND i.schemaname = ?
+              AND i.schemaname = $schema
             ORDER BY i.indexname
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         $indexes = [];
         foreach ($rows as $row) {
@@ -360,7 +373,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     public function getForeignKeys(
         string $table,
     ): array {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT
                 con.conname AS constraint_name,
                 local_att.attname AS column_name,
@@ -381,11 +395,11 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
                 AND referenced_att.attnum = cols.referenced_num
             WHERE con.contype = 'f'
               AND local_class.relname = ?
-              AND n.nspname = ?
+              AND n.nspname = $schema
             ORDER BY con.conname, cols.ord
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         // Group by constraint name for multi-column foreign keys
         $grouped = [];
@@ -422,7 +436,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     public function getPrimaryKey(
         string $table,
     ): array {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT a.attname AS column_name
             FROM pg_index i
             JOIN pg_class c ON c.oid = i.indrelid
@@ -431,11 +446,11 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
             JOIN pg_constraint con ON con.conindid = i.indexrelid
             WHERE con.contype = 'p'
               AND c.relname = ?
-              AND n.nspname = ?
+              AND n.nspname = $schema
             ORDER BY array_position(i.indkey, a.attnum)
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         return array_column($rows, 'column_name');
     }
@@ -448,7 +463,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     private function getPrimaryKeyIndexNames(
         string $table,
     ): array {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT ic.relname AS index_name
             FROM pg_constraint con
             JOIN pg_class c ON c.oid = con.conrelid
@@ -456,10 +472,10 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE con.contype = 'p'
               AND c.relname = ?
-              AND n.nspname = ?
+              AND n.nspname = $schema
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         return array_fill_keys(array_column($rows, 'index_name'), true);
     }
@@ -485,7 +501,8 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
     private function getUniqueConstraintColumnsSet(
         string $table,
     ): array {
-        $sql = <<<'SQL'
+        $schema = $this->resolvedSchemaSql('?');
+        $sql = <<<SQL
             SELECT a.attname AS column_name
             FROM pg_index i
             JOIN pg_class c ON c.oid = i.indrelid
@@ -494,12 +511,34 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
             JOIN pg_constraint con ON con.conindid = i.indexrelid
             WHERE con.contype = 'u'
               AND c.relname = ?
-              AND n.nspname = ?
+              AND n.nspname = $schema
             SQL;
 
-        $rows = $this->connection->query($sql, [$table, $this->schema]);
+        $rows = $this->connection->query($sql, [$table, $this->schema, $table]);
 
         return array_fill_keys(array_column($rows, 'column_name'), true);
+    }
+
+    /**
+     * SQL for the schema a table name means: the pinned schema, or else the first schema on the search_path that
+     * holds a relation of that name (any kind, as PostgreSQL resolves an unqualified name). Resolved inside the
+     * statement, so a search_path changed on the open connection is followed. Binds the pinned schema (or null),
+     * then the table name when $tableName is `?`.
+     */
+    private function resolvedSchemaSql(
+        string $tableName,
+    ): string {
+        return <<<SQL
+            COALESCE(CAST(? AS text), (
+                SELECT path_n.nspname
+                FROM pg_class path_c
+                JOIN pg_namespace path_n ON path_n.oid = path_c.relnamespace
+                WHERE path_c.relname = $tableName
+                  AND path_n.nspname = ANY (current_schemas(false))
+                ORDER BY array_position(current_schemas(false), path_n.nspname)
+                LIMIT 1
+            ))
+            SQL;
     }
 
     private function mapType(
