@@ -149,7 +149,7 @@ class PluginException extends MarkoException
         return new self(
             message: "Cannot determine which interface to intercept for '$concreteClass': multiple interfaces have plugins registered ($interfaceList)",
             context: "While resolving plugin interceptor for '$concreteClass'",
-            suggestion: "Put all the plugins on one of these interfaces, the one that declares the methods they hook. Or target the class with #[Plugin(target: $concreteClass::class)]: that works only when the container builds it from a class binding (not a closure) and the class is not final",
+            suggestion: "Put all the plugins on one of these interfaces, the one that declares the methods they hook. Or target the class with #[Plugin(target: $concreteClass::class)]: that works for a class binding and for a closure binding that returns it, as long as the class is not final",
         );
     }
 
@@ -172,6 +172,18 @@ class PluginException extends MarkoException
             message: "Cannot give '$concreteClass' to code that asks for '$requestedInterface': the plugin interceptor for '$pluggedInterface' cannot implement '$requestedInterface', and '$concreteClass' is final so it cannot be extended instead",
             context: "While creating plugin interceptor for '$requestedInterface' (plugins on '$pluggedInterface') around '$concreteClass'",
             suggestion: "Remove final from '$concreteClass'. The interceptor can then extend it and is also a '$requestedInterface'",
+        );
+    }
+
+    public static function cannotInterceptReturnedObject(
+        string $concreteClass,
+        string $requestedId,
+        string $pluginTarget,
+    ): self {
+        return new self(
+            message: "Cannot run the plugins of '$pluginTarget' on the '$concreteClass' that is returned for '$requestedId': the plugin interceptor could not be used where '$requestedId' is asked for, and '$concreteClass' cannot be extended instead",
+            context: "While creating plugin interceptor for '$requestedId' (plugins on '$pluginTarget') around '$concreteClass'",
+            suggestion: "Make '$concreteClass' a class that can be extended (remove final, and rename any member the interceptor uses itself), or ask for '$pluginTarget' instead of '$requestedId'",
         );
     }
 
@@ -239,6 +251,29 @@ class PluginException extends MarkoException
             message: "Cannot create interceptor for '$method()': parameter \$$parameter has an object default value ($objectClass) that cannot be reproduced in the generated interceptor",
             context: "While generating plugin interceptor method '$method()'",
             suggestion: "Make the parameter nullable with a null default and create the object in the method body instead, e.g. ?$objectClass \$$parameter = null, then \$$parameter ??= new $objectClass()",
+        );
+    }
+
+    public static function cannotWrapInterfaceMethod(
+        string $interface,
+        string $method,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Cannot create interceptor for '$interface': its method $method() $reason",
+            context: "While generating the plugin interceptor for '$interface'",
+            suggestion: "Rename $method() in '$interface', or put the plugins on another interface or class that does not declare it",
+        );
+    }
+
+    public static function reservedMemberName(
+        string $targetClass,
+        string $member,
+    ): self {
+        return new self(
+            message: "Cannot create interceptor for '$targetClass': its member '$member' has a name the interceptor uses itself",
+            context: "While creating plugin interceptor for '$targetClass'",
+            suggestion: "Rename '$member' in '$targetClass', or put the plugins on an interface of '$targetClass' that does not declare it",
         );
     }
 

@@ -229,6 +229,14 @@ class PluginRegistry
     public function getPluggedInterfaces(
         string $class,
     ): array {
+        // A closure binding can be put under a name that is no class or interface, such as 'prices'
+        if (
+            !class_exists($class)
+            && !interface_exists($class)
+        ) {
+            return [];
+        }
+
         $pluggedInterfaces = array_values(array_filter(
             class_implements($class) ?: [],
             $this->hasPluginsFor(?),
