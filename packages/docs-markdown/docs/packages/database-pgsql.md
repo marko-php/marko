@@ -133,6 +133,24 @@ $connection->transaction(function () use ($connection): void {
 
 Transactions nest: a `beginTransaction()` (or `transaction()`) inside an open transaction issues `SAVEPOINT marko_sp_N`, and the matching `commit()` / `rollback()` issues `RELEASE SAVEPOINT` / `ROLLBACK TO SAVEPOINT`. Rolling back to a savepoint also clears PostgreSQL's "current transaction is aborted" state, so the outer transaction can carry on after a failed statement in a nested one. See [Nested Transactions](/docs/packages/database/#nested-transactions) and [After-Commit Callbacks](/docs/packages/database/#after-commit-callbacks).
 
+When a statement fails inside a transaction and your code catches the exception and carries on, PostgreSQL aborts the transaction: every later statement fails and nothing can be stored. Rather than let `commit()` look like it worked, the commit throws `TransactionException` ("A statement failed inside this transaction, so the database aborted it and nothing was committed"), with the server's `25P02` error as its previous exception. The transaction counts as rolled back: entities saved in it are put back, `afterRollback()` callbacks run, and `afterCommit()` callbacks do not. A nested `transaction()` whose callback swallowed a failure throws the same exception when it ends, after rolling back its savepoint, so the outer transaction can go on. `transaction(attempts: n)` does not retry it.
+
+To let one statement fail and keep the rest, run it in a nested `transaction()` (a savepoint) and catch the exception outside that call:
+
+```php
+$connection->transaction(function () use ($connection): void {
+    $connection->execute('INSERT INTO accounts (name) VALUES (?)', ['Acme']);
+
+    try {
+        $connection->transaction(function () use ($connection): void {
+            $connection->execute('INSERT INTO ledger (account, amount) VALUES (?, ?)', ['Acme', 100]);
+        });
+    } catch (\Throwable) {
+        // Only the ledger insert is undone; the account is still saved.
+    }
+});
+```
+
 Pass `attempts` to retry the outermost transaction on a deadlock (`40P01`) or serialization failure (`40001`), for example under `SERIALIZABLE` isolation. Set the isolation level as the first statement of the callback, so every attempt gets it:
 
 ```php
@@ -350,7 +368,7 @@ Implements `ConnectionInterface`, `TransactionInterface`, `PendingAfterCommitInt
 | `supportsTransactionalDdl(): bool` | Always `true`: PostgreSQL rolls back schema changes, so each migration runs in one transaction. See [Migration Transactions](/docs/packages/database/#migration-transactions) |
 | `quoteIdentifier(string $identifier): string` | Quote a table or column name with double quotes through `PgSqlIdentifier` (`group` becomes `"group"`, and `displayName` keeps its case); needs no live connection |
 | `beginTransaction(): void` | Start a transaction, or a savepoint when one is open |
-| `commit(): void` | Commit the innermost level (`RELEASE SAVEPOINT` when nested); throws `TransactionException` when none is open |
+| `commit(): void` | Commit the innermost level (`RELEASE SAVEPOINT` when nested); throws `TransactionException` when none is open, or when a failed statement left the transaction aborted |
 | `rollback(): void` | Roll back the innermost level (`ROLLBACK TO SAVEPOINT` when nested); throws `TransactionException` when none is open |
 | `inTransaction(): bool` | Check if a transaction is active |
 | `transactionLevel(): int` | Number of open levels (0 outside a transaction) |

@@ -6,6 +6,7 @@ namespace Marko\Database\Exceptions;
 
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\UnsupportedFeature;
+use Throwable;
 
 /**
  * Exception thrown for transaction-related errors.
@@ -71,6 +72,23 @@ class TransactionException extends MarkoException
             message: "The transaction backoff closure returned $given",
             context: 'Waiting between transaction() retry attempts with a Closure backoff',
             suggestion: 'Return a number of milliseconds of 0 or more from the backoff Closure',
+        );
+    }
+
+    /**
+     * @param Throwable $previous The error the database raised for the commit of the aborted transaction
+     */
+    public static function statementFailedInTransaction(
+        Throwable $previous,
+    ): self {
+        return new self(
+            message: 'A statement failed inside this transaction, so the database aborted it and nothing was committed',
+            context: 'Committing a transaction (or ending a nested transaction()) after a statement in it failed '
+                . 'and its exception was caught',
+            suggestion: 'Roll the transaction back when a statement in it fails. To let one statement fail and keep '
+                . 'the rest of the work, run it in a nested transaction() (a savepoint) and catch the exception '
+                . 'outside that call',
+            previous: $previous,
         );
     }
 

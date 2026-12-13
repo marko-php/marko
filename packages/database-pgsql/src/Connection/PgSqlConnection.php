@@ -33,6 +33,16 @@ use Throwable;
 
 class PgSqlConnection implements ConnectionInterface, TransactionInterface, PendingAfterCommitInterface, EntityRollbackInterface, TransactionalDdlInterface, ResettableInterface
 {
+    /**
+     * The outermost commit, sent as one simple query. PDO gives no access to the transaction status, and
+     * PDO::commit() returns true for a COMMIT the server turned into a rollback because a statement in the
+     * transaction had failed. In an aborted transaction the SELECT fails with SQLSTATE 25P02 before the COMMIT
+     * runs and the transaction stays open; in a healthy one the COMMIT runs with no extra round trip.
+     */
+    private const string COMMIT_PROBE = 'SELECT 1; COMMIT';
+
+    private const string ABORTED_TRANSACTION_SQLSTATE = '25P02';
+
     private ?PDO $pdo = null;
 
     private TransactionState $transactionState;
@@ -407,6 +417,11 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * error is rethrown, translated like any other statement error (so a
      * conflict detected at COMMIT is a TransactionConflictException).
      *
+     * When a statement failed inside the transaction and its exception was
+     * caught, the database has aborted the transaction and nothing can be
+     * committed: the level is rolled back (the outermost transaction, or the
+     * savepoint of a nested level) and a TransactionException is thrown.
+     *
      * When the connection was lost, the level is closed without touching the
      * dead connection and LostConnectionException is thrown: the outcome of a
      * COMMIT that was in flight is unknown.
@@ -499,6 +514,11 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * A failed COMMIT is never followed by a second rollback attempt
      * (commitStatement() already cleans up after itself).
      *
+     * A statement that failed inside the transaction aborts it in PostgreSQL.
+     * When the callback caught that exception and returned, the commit throws
+     * a TransactionException, which is never retried: the callback ran its
+     * statements against an aborted transaction, not against a conflict.
+     *
      * @throws ConnectionException|TransactionException|QueryException|Throwable
      */
     public function transaction(
@@ -561,6 +581,12 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * level, running its after-rollback callbacks) and the translated error
      * is thrown.
      *
+     * A commit that fails with SQLSTATE 25P02 (a statement failed earlier in
+     * the transaction, so the server aborted it) rolls the level back, at the
+     * outermost level with ROLLBACK and for a nested level with ROLLBACK TO
+     * SAVEPOINT (the outer transaction stays usable), and throws
+     * TransactionException::statementFailedInTransaction().
+     *
      * @throws ConnectionException|TransactionException|QueryException|Throwable
      */
     private function commitStatement(): void
@@ -586,7 +612,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
 
                     try {
                         if ($level === 1) {
-                            $this->pdo->commit();
+                            $this->pdo->exec(self::COMMIT_PROBE);
                         } else {
                             $this->pdo->exec($statement);
                         }
@@ -602,17 +628,99 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
 
             throw $e;
         } catch (Throwable $e) {
-            if (
-                $level === 1
-                && $this->pdo?->inTransaction()
-            ) {
-                $this->pdo->rollBack();
+            throw $this->failedCommit($level, $e);
+        }
+    }
+
+    /**
+     * Close the level whose COMMIT or RELEASE SAVEPOINT failed and return what to throw: the
+     * error itself, or TransactionException::statementFailedInTransaction() when the error says the
+     * transaction was aborted (a failed rollback is returned instead of it, when the rollback failed
+     * for a reason other than a lost connection).
+     */
+    private function failedCommit(
+        int $level,
+        Throwable $error,
+    ): Throwable {
+        $aborted = $error instanceof QueryException
+            && $error->sqlState() === self::ABORTED_TRANSACTION_SQLSTATE;
+
+        if ($level > 1) {
+            if (!$aborted) {
+                $this->transactionState->discard();
+
+                return $error;
             }
 
-            $this->closeLevelAfterFailedCommit($level);
+            $rollbackError = $this->rollBackToSavepoint($level);
 
-            throw $e;
+            if ($rollbackError !== null) {
+                $this->transactionState->discard();
+
+                return $rollbackError;
+            }
+
+            $this->transactionState->rollback();
+
+            return TransactionException::statementFailedInTransaction($error);
         }
+
+        $rollbackError = $this->rollBackPdo();
+        $this->closeLevelAfterFailedCommit($level);
+
+        if (!$aborted) {
+            return $error;
+        }
+
+        return $rollbackError ?? TransactionException::statementFailedInTransaction($error);
+    }
+
+    /**
+     * Roll the PDO back after a failed outermost COMMIT, when the server left the transaction open.
+     * A lost connection is not an error: the server rolled the work back with the session.
+     *
+     * @return ?Throwable The translated rollback error, null when the rollback succeeded or the connection was lost
+     */
+    private function rollBackPdo(): ?Throwable
+    {
+        if (!$this->pdo?->inTransaction()) {
+            return null;
+        }
+
+        try {
+            $this->pdo->rollBack();
+        } catch (PDOException $e) {
+            $translated = $this->exceptionTranslator->translate($e, 'ROLLBACK', []);
+
+            if ($translated instanceof LostConnectionException) {
+                $this->lostConnectionRecovery->connectionLost($this->dropPdo(...), $this->transactionState);
+
+                return null;
+            }
+
+            return $translated;
+        }
+
+        return null;
+    }
+
+    /**
+     * Undo the work of the nested level whose RELEASE SAVEPOINT failed, which leaves the outer level usable.
+     *
+     * @return ?Throwable The translated error when the ROLLBACK TO SAVEPOINT failed, null when it succeeded
+     */
+    private function rollBackToSavepoint(
+        int $level,
+    ): ?Throwable {
+        $statement = 'ROLLBACK TO SAVEPOINT ' . $this->savepointName($level - 1);
+
+        try {
+            $this->pdo?->exec($statement);
+        } catch (PDOException $e) {
+            return $this->exceptionTranslator->translate($e, $statement, []);
+        }
+
+        return null;
     }
 
     /**

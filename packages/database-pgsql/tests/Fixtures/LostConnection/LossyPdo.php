@@ -97,6 +97,16 @@ class LossyPdo extends ScriptedPdo
         return self::failure('HY000', 'General error', 7, 'no connection to the server');
     }
 
+    public static function abortedTransaction(): PDOException
+    {
+        return self::failure(
+            '25P02',
+            'In failed sql transaction',
+            7,
+            'current transaction is aborted, commands ignored until end of transaction block',
+        );
+    }
+
     public static function syntaxError(): PDOException
     {
         return self::failure('42601', 'Syntax error', 7, 'syntax error at or near "SELEC"');
