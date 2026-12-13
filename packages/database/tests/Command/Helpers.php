@@ -248,12 +248,14 @@ final class Helpers
      * @param array<string, Table> $tables Tables for introspector
      * @param array<class-string>  $entities Entity classes for discovery
      * @param IntrospectorInterface|null $introspector Replaces the stub built from $tables
+     * @param ConnectionInterface|null $connection The connection the command reads on
      */
     public static function createDiffCommand(
         ?DiffCalculator $diffCalculator = null,
         array $tables = [],
         array $entities = [],
         ?IntrospectorInterface $introspector = null,
+        ?ConnectionInterface $connection = null,
     ): DiffCommand {
         $introspector ??= self::createStubIntrospector($tables);
 
@@ -264,6 +266,7 @@ final class Helpers
             diffCalculator: $diffCalculator ?? new DiffCalculator(),
             paths: new ProjectPaths('/test'),
             expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer($introspector),
+            connection: $connection,
         );
     }
 
