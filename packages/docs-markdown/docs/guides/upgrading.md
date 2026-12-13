@@ -14,6 +14,7 @@ This page lists what to change in an existing application when you move to a new
 | [PHP 8.6 is required](#requirements) | Always |
 | [Module setup mistakes stop the boot](#module-setup-mistakes-stop-the-boot) | An `app/` folder is not registered as a module, or a `module.php` has a misspelled key |
 | [Preferences and plugins take effect](#preferences-and-plugins-take-effect) | You have a Preference or plugin on a Marko class |
+| [`save()` and `delete()` throw](#saving-and-deleting-entities) instead of writing to the wrong row or to none | You change a primary key, set one by hand, or save rows that others delete |
 | [App templates win](#app-templates-win) | A template in `app/` or `modules/` has the same name as a package's template |
 | [Invalid validation rules throw](#invalid-validation-rules-throw) | You use `marko/validation` |
 | [Config keys are renamed or removed](#config-keys-are-renamed-or-removed) | You ship your own config for vite, inertia, the rate limiter, the debugbar, authentication, queue or mail |
@@ -25,7 +26,7 @@ This page lists what to change in an existing application when you move to a new
 | [Time values are `Time\Duration`](#time-values-are-durations) | You set cache ttls, queue delays, rate limits, cookie ages, locks or timeouts in code |
 | [Sort directions are `SortDirection`](#sort-directions-are-an-enum) | You pass a direction to `orderBy()`, `orderByRaw()`, `sortBy()` or `withSort()` |
 | [`#[Cacheable(ttl:)]` is renamed](#cacheable-takes-ttlseconds) | You use `marko/page-cache` |
-| [Entities and queries](#database-and-entities) | You use `marko/database` |
+| [Column types, queries and migrations](#database-and-entities) | You use `marko/database` |
 | [Login, sessions and the admin area](#login-sessions-and-the-admin-area) | You use `marko/authentication`, `marko/authorization`, `marko/session` or the admin packages |
 | [Mail and notifications](#mail-and-notifications) | You send mail or notifications |
 | [Queues, webhooks and scheduled tasks](#queues-webhooks-and-scheduled-tasks) | You use RabbitMQ, webhooks or cron expressions |
@@ -62,6 +63,8 @@ This page lists what to change in an existing application when you move to a new
 | Your own entities | Date and integer enum columns without a `type:`. See [Column types](#column-types) |
 
 Without the first two tables, remember-me logins, returning remembered users and password resets fail with a `QueryException`. See [Remember-me and reset tokens](#login-sessions-and-the-admin-area).
+
+On PostgreSQL, `db:diff` and `db:migrate` now look for tables along the connection's `search_path`, not only in `public`. PostgreSQL's default path starts with a schema named after the database role. If your database has such a schema, its tables now come before the ones in `public`. Run `marko db:diff` first and check that it reports what you expect. See [Schema](/docs/packages/database-pgsql/#schema).
 
 `db:migrate` and `db:seed` also run files in [`src/Data` and `src/Seed`](#seeders-and-data-migrations) that they ignored before. Check those folders first.
 
@@ -122,6 +125,7 @@ These mistakes were ignored. They now throw a `ModuleException` that names the f
 | A `preferences` key in `module.php` | Move interfaces to `bindings`. To replace a class, put `#[Preference]` on the replacement |
 | A folder in `app/` with a `src/` directory or a `module.php`, but no module flag | Add the flag below. If it is not a module, set the flag to `false` or move the folder out of `app/` |
 | Invalid JSON in a `composer.json` under `app/` or `modules/` | Fix the JSON. The usual cause is a single backslash in a namespace: write `"App\\Blog\\"` |
+| A `composer.json` there that holds a JSON list, such as `[]` | Write a JSON object |
 
 ```json title="app/blog/composer.json"
 {
@@ -212,7 +216,8 @@ Two kinds of plugin now run twice for one call: one on `FilesystemInterface` whe
 
 | Plugin | What to do |
 |---|---|
-| Plugins on two interfaces of one object, such as `ConnectionInterface` and `TransactionInterface` | Put them on one interface, or on the class |
+| Plugins on two interfaces of one object, such as `ConnectionInterface` and `TransactionInterface`, also when a closure binding returns the object | Put them on one interface. If the container builds the object from a class binding, you can also put them on the class |
+| A plugin on one interface of a `final` class, when code asks for another interface that the plugin wrapper cannot implement | Remove `final` |
 | A plugin whose target is replaced by a class that does not extend or implement it | Extend or implement the target, or move the plugin to the replacement |
 | A plugin on a replaced class whose replacement is `final`, or overrides the hooked method as `final` | Remove `final` |
 | A plugin on the replaced class and one on the replacement, for the same method with the same sort order | Change one sort order |
@@ -223,6 +228,8 @@ Two kinds of plugin now run twice for one call: one on `FilesystemInterface` whe
 - A type hint on `Marko\Core\Container\Container` now gives the application's container, not a new empty one. Use `new Container()` if you want a private one. A binding or Preference that replaces the container has no effect any more.
 - When both a class and its interface have plugins, requesting the class runs the class's plugins.
 - A class whose interface has a plugin is now a generated subclass when you request it by class name. Calls it makes to its own hooked methods go through the plugin too.
+- For a class behind an interface with a plugin, asking for another of its interfaces that declares a property now returns the plugin wrapper. It implements that interface, but it is not an instance of the class. Use the interface, or ask for the class by name.
+- `has()` is now `true` for an interface that only a class with `#[Preference]` provides, as `get()` already returned it. Nullable parameters of controller actions, and packages that look for an optional cache, logger, mailer, queue or session, now use that class. Remove the `#[Preference]` if you do not want that.
 - A replacement that loses to a higher-priority Preference no longer receives the `arguments` of the replaced class. Set its own if you build it directly.
 
 ### App Templates Win
@@ -526,14 +533,45 @@ A route placeholder in a tag, such as `tags: ['product-{id}']`, now throws a `Pa
 - **`nullable:` must agree with the property type.** `#[Column(nullable: true)] public string $note` throws an `EntityException`. Before, the argument was ignored.
 - **Defaults that never worked throw.** Replace an array in `#[Column(default: ...)]` with an initial value on the property, `public array $tags = [];`. Replace an enum case with its stored value, such as `default: 'draft'`.
 
-#### Saving entities
+#### Saving and deleting entities
+
+`save()` and `delete()` now throw when they cannot write to the row the entity came from. The exceptions are `RepositoryException` and its subclass `EntityRowMissingException`.
+
+**A changed primary key.** When you load row 1, set `$post->id = 2` and call `save()` or `delete()`, nothing is written and a `RepositoryException` is thrown. Before, row 2 was updated or deleted.
+
+- To change a key, run the `UPDATE` with the query builder.
+- To insert a copy, save a `clone` with its key set to `null`, or to the new key when you set keys in PHP. Attach clones of its companions.
+- To delete another row, load it and delete that entity.
+
+**A row that does not exist.** When the `UPDATE` finds no row, `save()` throws an `EntityRowMissingException`, and `EntityUpdated` is not dispatched. Before, it returned as if it had worked. This happens when the row was deleted in the meantime, when you set an auto-increment key by hand, also in an `EntityFactory` state, and when you change and save an entity again after its insert was rolled back.
+
+- To insert an entity, leave its auto-increment key `null`. For a fixed key, use `insertBatch([$entity])`.
+- Where a deleted row is fine, catch the exception:
+
+```php
+use Marko\Database\Exceptions\EntityRowMissingException;
+
+try {
+    $this->postRepository->save($post);
+} catch (EntityRowMissingException $e) {
+    // Someone deleted the post in the meantime
+}
+```
+
+- Create entities inside the `transaction()` callback when it can be retried, so that every attempt starts with new ones.
+- If your app deletes the current user and then calls `logout()`, log out first. Or ignore the exception in your user provider's `updateRememberToken()` when the token is `null`. See [User Provider Requirements](/docs/packages/authentication/#user-provider-requirements).
+
+`delete()` still does not throw when the row is already gone. See [Saving a Missing Row or a Changed Key](/docs/packages/database/#saving-a-missing-row-or-a-changed-key).
+
+**Other changes:**
 
 | What you do | Before | Now |
 |---|---|---|
 | Create a repository for an entity with two primary key columns | `save()` and `delete()` used only the last key column | Throws a `RepositoryException`. Use one auto-increment key and a unique index, or the query builder |
-| Save an entity that was loaded without its key, or whose key you set to `null` | Inserted a new row | Throws a `RepositoryException`. To copy a row, set the key of a `clone` to `null` |
+| Save an entity that was loaded without its key, or whose key you set to `null` | Inserted a new row | Throws a `RepositoryException`. Include the key column in `select()` |
+| Delete an entity that was loaded without its key | Deleted nothing, or failed with a PHP `Error` | Throws a `RepositoryException`. Include the key column in `select()` |
 | Change a property that was not selected, or attach a companion to a loaded entity | Ignored | Saved. The companion's columns must exist |
-| Save an entity you built by hand with an existing auto-increment key | Wrote nothing | Updates that row |
+| Save an entity you built by hand with the auto-increment key of an existing row | Wrote nothing | Updates that row |
 | Save an entity with an unset property | PHP `Error` | Uses the column default, or throws an `EntityException` when there is none |
 
 #### Queries
@@ -578,7 +616,7 @@ A route placeholder in a tag, such as `tags: ['product-{id}']`, now throws a `Pa
 
 **Sessions.** The session cookie is sent again once more than half of `session.lifetime` has passed. A proxy or CDN that caches pages for visitors with a session skips those responses. `SessionInterface::all()` also returns the time of the last cookie under `_cookie_sent_at`, so ignore that key when you compare or export session data. Nothing changes with `expire_on_close` on.
 
-**Guards.** Do not make a replacement for a guard `final`. With a plugin on `ResettableInterface` it throws a `TypeError`. A plugin on `GuardInterface` must not change the result of `getName()`.
+**Guards.** A plugin on `GuardInterface` must not change the result of `getName()`.
 
 **Remember-me and reset tokens.** `marko/authentication-database` now keeps one remember-me token per device, in `remember_tokens`. `marko/admin-auth` requires the package, so an admin app now keeps its password reset tokens in `password_reset_tokens` instead of the cache.
 
@@ -784,7 +822,7 @@ Keep catching Predis exceptions for a command that fails after the connection is
 - **`FakeConfigRepository` is as strict as the real one.** `getString()`, `getFloat()` and `getArray()` throw a `ConfigException` for a value such as `null`. Give the fake the value your code needs.
 - **All services share one filesystem manager.** A disk replaced with `useDisk()` is now replaced for every service that injects `FilesystemManagerInterface`.
 - **`marko/errors-advanced` works without a binding.** You can remove your own binding of `ErrorHandlerInterface` to `AdvancedErrorHandler`.
-- **Migrations work with the `readwrite` driver.** They use `connections.write`, so you can remove connection settings that you repeated at the top level. `DatabaseConfig::$driver` is now the real driver, such as `pgsql`.
+- **Migrations work with the `readwrite` driver.** They use `connections.write`, so you can remove connection settings that you repeated at the top level. `DatabaseConfig::$driver` is now the real driver, such as `pgsql`. `db:diff` reads the schema from the primary, so a replica that lags behind no longer causes false changes.
 - **An exception in a shutdown function** stops the shutdown functions after it, as in plain PHP. `get_exception_handler()` returns a closure now.
 - **Guzzle options are checked more strictly.** An option value that Guzzle 8 rejects, such as a header value that is not a string, throws `InvalidRequestOptionException`. Custom HTTP methods are sent in upper case.
 - **Queue retries wait at most 24 hours** when neither the job nor `queue.backoff` sets a backoff. This affects jobs that reach 14 attempts or more. Webhook retries have the same cap, unless `webhook.retry_delay` is longer.
@@ -840,7 +878,7 @@ If you implement or extend one of these, change its signature to match. PHP stop
 - **Subclasses of `AmphpSseServer`** return a `Duration` from `idleConnectionTimeout()` and `streamTimeout()`. **Subclasses of `Worker`** take a `Duration` in `pause()`.
 - **Subclasses of `ValidationErrors`** add `?string $rule = null` to `add()`. **Subclasses of `NotificationManager`** add `bool $batch = false` to `register()`.
 
-In tests, `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
+In tests, a double of `ConnectionInterface` whose `execute()` returns 0 for an `UPDATE` makes `save()` throw. Return 1, or return a row from `query()`. `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
 
 #### Changed constructors
 
@@ -886,6 +924,8 @@ A connection class that calls `ConnectionFactoryInterface::make()` in its own co
 | `Marko\RateLimiter\Support\IpAddress` | `Marko\Routing\Http\IpAddress` |
 | `ClientIpException::invalidTrustedProxy()` | `Marko\Routing\Exceptions\TrustedProxyException` |
 | `CacheKey::schemeFromRequest()` | `Request::scheme()` |
+| `RouteDiscovery::discoverInModule()` | None. It always returned an empty array. Use `discoverFromClass($className)` for the routes of a controller |
+| `DataMigrator::rollback()` | `Migrator::rollback()`, or `marko db:rollback`. Both undo schema and data migrations |
 | `EntityException::jsonColumnNullableMismatch()` | `EntityException::columnNullableMismatch()` |
 | `PluginException::cannotInterceptReadonly()` | None. Plugins work on readonly classes |
 | `Marko\Filesystem\Exceptions\FileNotFoundException` from `MediaManager::retrieve()` | `Marko\Media\Exceptions\FileNotFoundException` |
