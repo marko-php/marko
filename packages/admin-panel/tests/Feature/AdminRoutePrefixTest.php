@@ -30,6 +30,7 @@ const PREFIX_BASE_PACKAGES = [
     'admin-auth',
     'admin-panel',
     'authentication',
+    'authentication-database',
     'cache',
     'cache-array',
     'clock',

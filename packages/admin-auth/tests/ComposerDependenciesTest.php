@@ -31,6 +31,13 @@ describe('AdminAuth Package Composer Dependencies', function (): void {
             ->and($composer['require']['marko/routing'])->toBe('self.version');
     });
 
+    it('requires marko/authentication-database in composer.json', function (): void {
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['require'])->toHaveKey('marko/authentication-database')
+            ->and($composer['require']['marko/authentication-database'])->toBe('self.version');
+    });
+
     it('has no path repositories (uses self.version for Packagist publishing)', function (): void {
         $composerPath = dirname(__DIR__) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);

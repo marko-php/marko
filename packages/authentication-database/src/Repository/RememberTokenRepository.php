@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Marko\AdminAuth\Repository;
+namespace Marko\Authentication\Database\Repository;
 
-use Marko\AdminAuth\Entity\RememberToken;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
+use Marko\Authentication\Database\Entity\RememberToken;
 use Marko\Authentication\Token\RememberTokenRecord;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\RepositoryException;

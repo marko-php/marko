@@ -130,8 +130,8 @@ return [
                 ? $container->get(RateLimitKeyResolverInterface::class)
                 : null,
         ],
-        // Per-device remember-me tokens are used when a module (e.g. marko/admin-auth) binds
-        // RememberTokenStorageInterface; without one, session guards fall back to the user
+        // Per-device remember-me tokens are used when a module (e.g. marko/authentication-database)
+        // binds RememberTokenStorageInterface; without one, session guards fall back to the user
         // provider's single remember_token column. The session is optional because only session
         // guards need it; an API with token guards only runs without a session driver.
         AuthManager::class => [

@@ -324,7 +324,7 @@ Marko ships as composable packages — require only what you need. Packages with
 | Package | Description |
 |---------|-------------|
 | [authentication](packages/authentication/README.md) | Guard-based authentication |
-| [authentication-database](packages/authentication-database/README.md) | Database-backed password reset tokens |
+| [authentication-database](packages/authentication-database/README.md) | Database-backed password reset tokens and per-device remember-me tokens |
 | [authentication-passkey](packages/authentication-passkey/README.md) | Passkey (WebAuthn) sign-in and management |
 | [authentication-token](packages/authentication-token/README.md) | Token/API authentication |
 | [authentication-two-factor](packages/authentication-two-factor/README.md) | Two-factor authentication (TOTP + recovery codes) |

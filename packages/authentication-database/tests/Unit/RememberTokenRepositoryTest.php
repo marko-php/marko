@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Marko\AdminAuth\Repository\RememberTokenRepository;
-use Marko\AdminAuth\Tests\Fixtures\SqliteRememberTokenConnection;
 use Marko\Authentication\Command\ClearTokensCommand;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
+use Marko\Authentication\Database\Repository\RememberTokenRepository;
+use Marko\Authentication\Database\Tests\Fixtures\SqliteRememberTokenConnection;
 use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\Token\RememberTokenRecord;
@@ -57,7 +57,7 @@ beforeEach(function (): void {
 });
 
 it('is bound as the remember token storage by the module', function (): void {
-    $module = require dirname(__DIR__, 3) . '/module.php';
+    $module = require dirname(__DIR__, 2) . '/module.php';
 
     expect($module['bindings'][RememberTokenStorageInterface::class])->toBe(RememberTokenRepository::class)
         ->and($this->repository)->toBeInstanceOf(RememberTokenStorageInterface::class);
@@ -164,7 +164,7 @@ it('clears every row with clearAllTokens', function (): void {
     $this->repository->store(rememberTokenRecord('two', $this->clock->now()->modify('+1 day'), guard: 'session'));
 
     expect($this->repository->clearAllTokens())->toBe(2)
-        ->and($this->connection->rows())->toBe([]);
+        ->and($this->connection->rows())->toBeEmpty();
 });
 
 describe('SessionGuard over the remember_tokens table', function (): void {
@@ -221,7 +221,7 @@ describe('SessionGuard over the remember_tokens table', function (): void {
         $this->clock->travel('+61 minutes');
 
         expect(($this->guardFor)($cookieJar)->user())->toBeNull()
-            ->and($this->connection->rows())->toBe([])
+            ->and($this->connection->rows())->toBeEmpty()
             ->and($this->repository->clearExpiredTokens())->toBe(0);
     });
 });

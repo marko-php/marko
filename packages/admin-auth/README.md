@@ -9,7 +9,7 @@ composer require marko/admin-auth
 marko db:migrate
 ```
 
-`db:migrate` creates the admin-auth tables from the package's entities. You also need a database driver, a session driver and, for login throttling, a cache driver.
+`db:migrate` creates the admin-auth tables from the package's entities, and the token tables of `marko/authentication-database`, which this package requires. You also need a database driver, a session driver and, for login throttling, a cache driver.
 
 ## Quick Example
 

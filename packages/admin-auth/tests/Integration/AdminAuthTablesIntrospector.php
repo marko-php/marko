@@ -8,11 +8,12 @@ use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Database\Schema\Table;
 
 /**
- * A driver introspector that lists only the admin-auth tables (and the migrations table).
+ * A driver introspector that lists only the tables a fresh install of marko/admin-auth creates (and the migrations
+ * table): its own five and the two of marko/authentication-database.
  *
  * The integration tests share marko_test with the database-mysql and database-pgsql suites. db:migrate diffs the
  * entities against every table it can see, so a table another suite left behind would show up as a table to drop.
- * Listing only the admin-auth tables keeps the diff to what admin-auth owns; everything else is the real driver.
+ * Listing only those tables keeps the diff to what the install owns; everything else is the real driver.
  */
 readonly class AdminAuthTablesIntrospector implements IntrospectorInterface
 {

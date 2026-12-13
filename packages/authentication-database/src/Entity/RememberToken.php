@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Marko\AdminAuth\Entity;
+namespace Marko\Authentication\Database\Entity;
 
 use DateTimeImmutable;
 use Marko\Authentication\Token\RememberTokenRecord;

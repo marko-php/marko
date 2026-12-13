@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Marko\AdminAuth\Tests\Fixtures;
+namespace Marko\Authentication\Database\Tests\Fixtures;
 
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\StatementInterface;
