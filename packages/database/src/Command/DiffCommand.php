@@ -9,12 +9,15 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Connection\PrimaryReadInterface;
 use Marko\Database\Diff\DiffCalculator;
 use Marko\Database\Diff\ExpressionDefaultCanonicalizer;
 use Marko\Database\Diff\SchemaDiff;
 use Marko\Database\Diff\TableDiff;
 use Marko\Database\Entity\EntityDiscovery;
 use Marko\Database\Exceptions\EntityException;
+use Marko\Database\Exceptions\ExpressionDefaultProbeException;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Database\Schema\SchemaRegistry;
@@ -31,6 +34,7 @@ readonly class DiffCommand implements CommandInterface
         private DiffCalculator $diffCalculator,
         private ProjectPaths $paths,
         private ExpressionDefaultCanonicalizer $expressionDefaultCanonicalizer,
+        private ?ConnectionInterface $connection = null,
     ) {}
 
     /**
@@ -50,14 +54,12 @@ readonly class DiffCommand implements CommandInterface
         // Build entity schema
         $entitySchema = $this->buildEntitySchema($entityClasses);
 
-        // Get database schema
-        $databaseSchema = $this->getDatabaseSchema();
-
-        // Settle expression defaults the database stores in its own spelling, then calculate the diff
-        $diff = $this->diffCalculator->calculate(
-            $this->expressionDefaultCanonicalizer->canonicalize($entitySchema, $databaseSchema),
-            $databaseSchema,
+        // Read the database on the primary: a lagging replica may not have the latest migration yet
+        [$entitySchema, $databaseSchema] = $this->onPrimary(
+            fn (): array => $this->readDatabase($entitySchema),
         );
+
+        $diff = $this->diffCalculator->calculate($entitySchema, $databaseSchema);
 
         // Display results
         if ($diff->isEmpty()) {
@@ -85,6 +87,37 @@ readonly class DiffCommand implements CommandInterface
         $this->schemaRegistry->registerEntities($entityClasses);
 
         return $this->schemaRegistry->getTables();
+    }
+
+    /**
+     * Get the database schema, and settle the expression defaults the database stores in its own spelling.
+     *
+     * @param array<string, Table> $entitySchema
+     * @return array{array<string, Table>, array<string, Table>} The settled entity schema and the database schema
+     * @throws ExpressionDefaultProbeException
+     */
+    private function readDatabase(
+        array $entitySchema,
+    ): array {
+        $databaseSchema = $this->getDatabaseSchema();
+
+        return [
+            $this->expressionDefaultCanonicalizer->canonicalize($entitySchema, $databaseSchema),
+            $databaseSchema,
+        ];
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $read
+     * @return T
+     */
+    private function onPrimary(
+        callable $read,
+    ): mixed {
+        return $this->connection instanceof PrimaryReadInterface
+            ? $this->connection->onPrimary($read)
+            : $read();
     }
 
     /**

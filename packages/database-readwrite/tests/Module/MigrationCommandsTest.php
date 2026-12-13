@@ -141,6 +141,74 @@ function migrationCommandsStatusesProject(): string
 }
 
 /**
+ * Build a SQLite project with a readwrite connection (storage/write.sqlite and storage/read.sqlite)
+ * and an app module with a Note entity for the notes table.
+ *
+ * @return string The project path
+ */
+function migrationCommandsNotesProject(): string
+{
+    $project = createIntegrationProject([
+        'core',
+        'cli',
+        'clock',
+        'config',
+        'routing',
+        'database',
+        'database-sqlite',
+        'database-readwrite',
+    ]);
+    $namespace = 'MigrationNotes' . bin2hex(random_bytes(6));
+
+    makeIntegrationDirectory("$project/config");
+    makeIntegrationDirectory("$project/app/shop/src/Entity");
+    file_put_contents(
+        "$project/config/database.php",
+        "<?php\n\ndeclare(strict_types=1);\n\nreturn " . var_export([
+            'driver' => 'readwrite',
+            'connections' => [
+                'write' => ['driver' => 'sqlite', 'database' => "$project/storage/write.sqlite"],
+                'read' => [['driver' => 'sqlite', 'database' => "$project/storage/read.sqlite"]],
+            ],
+        ], true) . ";\n",
+    );
+    file_put_contents(
+        "$project/app/shop/composer.json",
+        json_encode([
+            'name' => 'app/shop',
+            'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+            'extra' => ['marko' => ['module' => true]],
+        ], JSON_THROW_ON_ERROR),
+    );
+    file_put_contents(
+        "$project/app/shop/src/Entity/Note.php",
+        <<<PHP
+            <?php
+
+            declare(strict_types=1);
+
+            namespace $namespace\\Entity;
+
+            use Marko\\Database\\Attributes\\Column;
+            use Marko\\Database\\Attributes\\Table;
+            use Marko\\Database\\Entity\\Entity;
+
+            #[Table('notes')]
+            class Note extends Entity
+            {
+                #[Column(primaryKey: true, autoIncrement: true)]
+                public ?int \$id = null;
+
+                #[Column(length: 255)]
+                public string \$title = '';
+            }
+            PHP,
+    );
+
+    return $project;
+}
+
+/**
  * Register the Input and Output that only exist while a command runs, so a command class can be resolved.
  */
 function migrationCommandsRegisterIo(
@@ -240,64 +308,9 @@ describe('migration commands with the readwrite driver', function (): void {
     });
 
     it('runs schema changes on the write connection', function (): void {
-        $this->project = createIntegrationProject([
-            'core',
-            'cli',
-            'clock',
-            'config',
-            'routing',
-            'database',
-            'database-sqlite',
-            'database-readwrite',
-        ]);
+        $this->project = migrationCommandsNotesProject();
         $write = $this->project . '/storage/write.sqlite';
         $read = $this->project . '/storage/read.sqlite';
-        $namespace = 'MigrationNotes' . bin2hex(random_bytes(6));
-
-        makeIntegrationDirectory($this->project . '/config');
-        makeIntegrationDirectory($this->project . '/app/shop/src/Entity');
-        file_put_contents(
-            $this->project . '/config/database.php',
-            "<?php\n\ndeclare(strict_types=1);\n\nreturn " . var_export([
-                'driver' => 'readwrite',
-                'connections' => [
-                    'write' => ['driver' => 'sqlite', 'database' => $write],
-                    'read' => [['driver' => 'sqlite', 'database' => $read]],
-                ],
-            ], true) . ";\n",
-        );
-        file_put_contents(
-            $this->project . '/app/shop/composer.json',
-            json_encode([
-                'name' => 'app/shop',
-                'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
-                'extra' => ['marko' => ['module' => true]],
-            ], JSON_THROW_ON_ERROR),
-        );
-        file_put_contents(
-            $this->project . '/app/shop/src/Entity/Note.php',
-            <<<PHP
-                <?php
-
-                declare(strict_types=1);
-
-                namespace $namespace\\Entity;
-
-                use Marko\\Database\\Attributes\\Column;
-                use Marko\\Database\\Attributes\\Table;
-                use Marko\\Database\\Entity\\Entity;
-
-                #[Table('notes')]
-                class Note extends Entity
-                {
-                    #[Column(primaryKey: true, autoIncrement: true)]
-                    public ?int \$id = null;
-
-                    #[Column(length: 255)]
-                    public string \$title = '';
-                }
-                PHP,
-        );
 
         $this->app = Application::boot($this->project);
 
@@ -331,6 +344,29 @@ describe('migration commands with the readwrite driver', function (): void {
         $pdo = new PDO('sqlite:' . $read);
 
         expect($pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")->fetchColumn())->toBe(0);
+    });
+
+    it('reads the schema for db:diff from the write connection', function (): void {
+        $this->project = migrationCommandsNotesProject();
+        $read = $this->project . '/storage/read.sqlite';
+
+        $first = Application::boot($this->project);
+        $migrate = withIntegrationAppEnv(
+            'testing',
+            fn (): array => runIntegrationCommand($first, 'db:migrate', ['--generate']),
+        );
+        $first->shutdown();
+
+        $this->app = Application::boot($this->project);
+        $diff = withIntegrationAppEnv('testing', fn (): array => runIntegrationCommand($this->app, 'db:diff'));
+        $replicaTables = (new PDO('sqlite:' . $read))
+            ->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")
+            ->fetchColumn();
+
+        expect($migrate['exitCode'])->toBe(0, $migrate['output'])
+            ->and($diff['exitCode'])->toBe(0, $diff['output'])
+            ->and($diff['output'])->toContain('No changes detected.')
+            ->and($replicaTables)->toBe(0);
     });
 
     it('rolls back and resets data migrations on the write connection', function (): void {

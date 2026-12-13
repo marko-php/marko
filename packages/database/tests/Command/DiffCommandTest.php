@@ -18,6 +18,8 @@ use Marko\Database\Schema\IndexType;
 use Marko\Database\Schema\SchemaRegistry;
 use Marko\Database\Schema\Table;
 use Marko\Database\Tests\Command\Fixtures\ExpiringTokenEntity;
+use Marko\Database\Tests\Command\Fixtures\PrimaryReadStubConnection;
+use Marko\Database\Tests\Command\Fixtures\PrimaryTrackingIntrospector;
 use Marko\Database\Tests\Command\Helpers;
 use Marko\Database\Tests\Diff\Fixtures\CountingMatcherIntrospector;
 use Marko\Database\Tests\Entity\Fixtures\ExtenderFactory\BasicExtenderEntity;
@@ -445,3 +447,49 @@ it(
             );
     },
 );
+
+it('reads the schema and probes expression defaults inside onPrimary()', function (): void {
+    $connection = new PrimaryReadStubConnection();
+    $introspector = new PrimaryTrackingIntrospector(
+        $connection,
+        fn (): bool => true,
+        ['tokens' => storedTokensTable(new Expression("(now() + '1 day'::interval)"))],
+    );
+
+    $command = Helpers::createDiffCommand(
+        entities: [ExpiringTokenEntity::class],
+        introspector: $introspector,
+        connection: $connection,
+    );
+    ['output' => $output, 'exitCode' => $exitCode] = Helpers::executeDiffCommand($command);
+
+    expect($output)->toContain('No changes detected.')
+        ->and($exitCode)->toBe(0)
+        ->and(array_column($introspector->reads, 'call'))
+        ->toBe(['getTables', 'getTable', 'matchesStoredDefault'])
+        ->and(array_column($introspector->reads, 'onPrimary'))->toBe([true, true, true]);
+});
+
+it('reports the changes of the primary and exits with 1', function (): void {
+    $connection = new PrimaryReadStubConnection();
+    $command = Helpers::createDiffCommand(
+        entities: [ExpiringTokenEntity::class],
+        connection: $connection,
+    );
+    ['output' => $output, 'exitCode' => $exitCode] = Helpers::executeDiffCommand($command);
+
+    expect($output)->toContain('Create table: tokens')
+        ->and($exitCode)->toBe(1)
+        ->and($connection->primaryCalls)->toBe(1);
+});
+
+it('runs directly on a connection without replicas', function (): void {
+    $command = Helpers::createDiffCommand(
+        entities: [ExpiringTokenEntity::class],
+        connection: Helpers::createStubConnection(),
+    );
+    ['output' => $output, 'exitCode' => $exitCode] = Helpers::executeDiffCommand($command);
+
+    expect($output)->toContain('Create table: tokens')
+        ->and($exitCode)->toBe(1);
+});
