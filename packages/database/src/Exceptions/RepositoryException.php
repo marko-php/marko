@@ -41,6 +41,36 @@ class RepositoryException extends MarkoException
     }
 
     /**
+     * @param class-string $entityClass
+     */
+    public static function primaryKeyChanged(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "The primary key '$property' of a saved '$entityClass' was changed",
+            context: 'Attempting to save an entity whose primary key differs from the one it was loaded with',
+            suggestion: "To change a key, run the UPDATE with the query builder. To insert a copy, save a clone with '$property' set to null (or to the new key when PHP sets the keys) and attach clones of its companions, because a clone has none",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function rowMissing(
+        string $entityClass,
+        int|string $id,
+    ): EntityRowMissingException {
+        return new EntityRowMissingException(
+            entityClass: $entityClass,
+            id: $id,
+            message: "The row of entity '$entityClass' with key $id does not exist, so the update was lost",
+            context: 'Attempting to update an entity whose row is gone',
+            suggestion: 'The row was deleted, the key was set by hand (leave an auto-increment key null to insert), or the insert was rolled back (build the entity inside the transaction callback)',
+        );
+    }
+
+    /**
      * @param class-string $repositoryClass
      * @param class-string $expectedClass
      * @param class-string $actualClass

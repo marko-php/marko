@@ -374,44 +374,66 @@ class EntityHydrator
         Entity $entity,
         EntityMetadata $metadata,
     ): array {
-        $originalValues = $this->originalValues[$entity] ?? [];
-        $originalDatabaseValues = $this->originalDatabaseValues[$entity] ?? [];
         $reflection = new ReflectionClass($entity);
         $dirty = [];
 
         foreach ($metadata->properties as $propName => $propMeta) {
-            $property = $reflection->getProperty($propName);
-
-            if (!$property->isInitialized($entity)) {
-                continue;
-            }
-
-            if (!array_key_exists($propName, $originalValues)) {
-                if ($this->changedWithoutSnapshot($property, $propMeta, $entity)) {
-                    $dirty[] = $propName;
-                }
-
-                continue;
-            }
-
-            $currentValue = $property->getValue($entity);
-            $originalValue = $originalValues[$propName];
-
-            $changed = array_key_exists($propName, $originalDatabaseValues)
-                ? !$this->trackedValueUnchanged(
-                    $propMeta,
-                    $currentValue,
-                    $originalValue,
-                    $originalDatabaseValues[$propName],
-                )
-                : !$this->valuesEqual($propMeta, $currentValue, $originalValue);
-
-            if ($changed) {
+            if ($this->propertyChanged($entity, $reflection->getProperty($propName), $propMeta)) {
                 $dirty[] = $propName;
             }
         }
 
         return $dirty;
+    }
+
+    /**
+     * Whether one property has changed, by the rules of getDirtyProperties().
+     *
+     * @throws EntityException
+     */
+    public function isPropertyDirty(
+        Entity $entity,
+        EntityMetadata $metadata,
+        string $propertyName,
+    ): bool {
+        return $this->propertyChanged(
+            $entity,
+            new ReflectionProperty($entity, $propertyName),
+            $metadata->properties[$propertyName],
+        );
+    }
+
+    /**
+     * @throws EntityException
+     */
+    private function propertyChanged(
+        Entity $entity,
+        ReflectionProperty $property,
+        PropertyMetadata $propMeta,
+    ): bool {
+        if (!$property->isInitialized($entity)) {
+            return false;
+        }
+
+        $originalValues = $this->originalValues[$entity] ?? [];
+        $originalDatabaseValues = $this->originalDatabaseValues[$entity] ?? [];
+        $propName = $propMeta->name;
+
+        if (!array_key_exists($propName, $originalValues)) {
+            return $this->changedWithoutSnapshot($property, $propMeta, $entity);
+        }
+
+        $currentValue = $property->getValue($entity);
+        $originalValue = $originalValues[$propName];
+
+        return array_key_exists($propName, $originalDatabaseValues)
+            ? !$this->trackedValueUnchanged(
+                $propMeta,
+                $currentValue,
+                $originalValue,
+                $originalDatabaseValues[$propName],
+            )
+            : !$this->valuesEqual($propMeta, $currentValue, $originalValue);
     }
 
     /**

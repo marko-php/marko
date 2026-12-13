@@ -241,7 +241,10 @@ readonly class ModuleDiscovery
 
         $problem = match (true) {
             json_last_error() !== JSON_ERROR_NONE => json_last_error_msg(),
-            !is_array($data) => 'the file must hold a JSON object',
+            (
+                !is_array($data)
+                || !str_starts_with(ltrim($contents), '{')
+            ) => 'the file must hold a JSON object',
             default => null,
         };
 

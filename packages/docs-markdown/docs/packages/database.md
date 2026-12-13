@@ -737,6 +737,32 @@ public function show(int $id): Response
 }
 ```
 
+### Saving a Missing Row or a Changed Key
+
+`save()` updates the row an entity was loaded from. It throws when it can't do that, in two cases.
+
+**The row is gone.** When the update finds no row, `save()` throws `EntityRowMissingException`. It extends `RepositoryException` and carries `$e->entityClass` and `$e->id`. `EntityUpdated` is not dispatched. Unlike `EntityNotFoundException`, it is not an HTTP exception: a write that hits a deleted row is a server-side fault, so it surfaces as a `500`, not a `404`.
+
+This also covers an entity with a key you set by hand (one that was never loaded or saved) whose row does not exist, even when it has nothing else to write. To insert an entity, leave its auto-increment key `null`. To insert a row with a fixed auto-increment key, use `insertBatch([$entity])`. Where a deleted row is fine, catch the exception:
+
+```php
+use Marko\Database\Exceptions\EntityRowMissingException;
+
+try {
+    $this->postRepository->save($post);
+} catch (EntityRowMissingException $e) {
+    // Someone deleted the post while it was open
+}
+```
+
+**The primary key was changed.** Changing the key of a loaded (or already saved) entity and saving it throws a `RepositoryException` before any event is dispatched, and nothing is written. To change a key, run the UPDATE with the query builder. To insert a copy, save a `clone` with its key set to `null` (or to the new key when you set keys in PHP), with clones of its companions attached.
+
+Some cases do not throw:
+
+- An update that matches a row but changes nothing. MySQL and MariaDB report 0 affected rows for it, so after a count of 0 `save()` runs one extra query on the primary to check that the row exists. When the count is above 0 there is no extra query.
+- A loaded entity without changes. `save()` runs no statement, even when its row is gone.
+- An unchanged entity whose insert was rolled back. `save()` runs no statement, so the entity is not inserted. When it was changed since, `save()` throws `EntityRowMissingException`. See [Retrying a Transaction](#retrying-a-transaction).
+
 ### Why Data Mapper?
 
 - **Testability**: Entities are plain objects, easy to construct in tests
@@ -1633,6 +1659,7 @@ public function reserve(
 - **Backoff between attempts.** Before each retry the connection waits, so transactions that conflicted with each other don't collide again at the same instant. See [Backoff](#backoff) below.
 - **Callbacks.** The `afterCommit()` callbacks a failed attempt registered are discarded, and its `afterRollback()` callbacks run. Only the attempt that commits runs its after-commit callbacks. The callback itself runs once per attempt, so keep side effects that must happen once in `afterCommit()`.
 - **After commit, no retry.** An exception thrown by an after-commit callback is never retried, even when it is a conflict from the callback's own query, because the data is already committed.
+- **Build new entities inside the callback.** An entity built outside it keeps the key and snapshot of the rolled-back attempt, so the next attempt's `save()` does not insert it.
 - **Only the outermost level retries.** A nested `transaction()` (a savepoint) ignores `attempts` and `backoff`, and never waits: the conflict propagates to the outermost `transaction()`, which owns the retry. Retrying only the savepoint would not help: the outer transaction still holds the locks and snapshot that caused the conflict, and on a deadlock MySQL has already rolled the whole transaction back. Put `attempts` on the outermost call.
 
 #### Backoff

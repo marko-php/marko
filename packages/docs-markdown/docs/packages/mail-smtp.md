@@ -54,7 +54,7 @@ return [
 
 The two encryption modes match the two ways mail servers offer TLS, so pick the one your provider documents for the port you use:
 
-- **`tls`** (STARTTLS, usually port `587`) opens a plain TCP connection, sends `EHLO`, upgrades the connection with `STARTTLS`, then sends `EHLO` again before authenticating. Nothing is sent in plain text after the upgrade.
+- **`tls`** (STARTTLS, usually port `587`) opens a plain TCP connection, sends `EHLO`, upgrades the connection with `STARTTLS`, then sends `EHLO` again before authenticating. Nothing is sent in plain text after the upgrade. The `EHLO` greeting names this machine's host name, or `[127.0.0.1]` when the machine has none.
 - **`ssl`** (implicit TLS, usually port `465`) negotiates TLS as soon as the connection opens, before the server's greeting. No `STARTTLS` is sent.
 
 Using `ssl` against a STARTTLS port, or `tls` against an implicit-TLS port, fails with a [`TransportException`](#connection-and-tls-errors) whose reason names the handshake error.

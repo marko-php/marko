@@ -759,7 +759,11 @@ Remember-me stores tokens through your user provider, so the provider and user m
 - `updateRememberToken()` must call `$user->setRememberToken($token)` and `$user->setRememberTokenExpiresAt($expiresAt)` and save both (typically nullable `remember_token` and `remember_token_expires_at` columns). If the user's `getRememberToken()` and `getRememberTokenExpiresAt()` do not return the new hash and expiry afterwards, `login(..., remember: true)` throws an `AuthException` rather than issuing a cookie that can never be honored.
 - `retrieveByRememberToken()` receives the stored hash. Compare it to the stored value with `hash_equals()`.
 
+`logout()` clears the token even when the account was just deleted. `save()` then throws `EntityRowMissingException`, so ignore it when `$token` is `null`: a deleted user has no token left to clear. A new token for a deleted user could never work, so rethrow it then.
+
 ```php title="UserProvider.php"
+use Marko\Database\Exceptions\EntityRowMissingException;
+
 public function retrieveByRememberToken(
     int|string $identifier,
     string $token,
@@ -784,7 +788,14 @@ public function updateRememberToken(
 ): void {
     $user->setRememberToken($token);
     $user->setRememberTokenExpiresAt($expiresAt);
-    $this->userRepository->save($user);
+
+    try {
+        $this->userRepository->save($user);
+    } catch (EntityRowMissingException $exception) {
+        if ($token !== null) {
+            throw $exception;
+        }
+    }
 }
 ```
 

@@ -2234,9 +2234,9 @@ describe('companion insert and update', function (): void {
         // A loaded account without a companion (the extension columns were not in the row)
         $account = new RepositoryTestAccount();
         $account->username = 'ivan';
-        $hydrator->registerOriginalValues($account, $metadataFactory->parse(RepositoryTestAccount::class));
         $reflection = new ReflectionClass($account);
         $reflection->getProperty('id')->setValue($account, 5);
+        $hydrator->registerOriginalValues($account, $metadataFactory->parse(RepositoryTestAccount::class));
 
         $sqlLog = [];
 

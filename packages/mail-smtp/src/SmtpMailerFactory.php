@@ -23,7 +23,7 @@ readonly class SmtpMailerFactory
         $host = $this->smtpConfig->host();
         $port = $this->smtpConfig->port();
         $encryption = $this->smtpConfig->encryption();
-        $hostname = gethostname();
+        $hostname = gethostname() ?: '[127.0.0.1]';
 
         $this->transport->connect($host, $port, $encryption, $this->smtpConfig->timeout());
         $this->transport->ehlo($hostname);
