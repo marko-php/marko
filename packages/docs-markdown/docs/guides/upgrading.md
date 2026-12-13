@@ -14,7 +14,7 @@ This page lists what to change in an existing application when you move to a new
 | [PHP 8.6 is required](#requirements) | Always |
 | [Module setup mistakes stop the boot](#module-setup-mistakes-stop-the-boot) | An `app/` folder is not registered as a module, or a `module.php` has a misspelled key |
 | [Preferences and plugins take effect](#preferences-and-plugins-take-effect) | You have a Preference or plugin on a Marko class |
-| [`save()` and `delete()` throw](#saving-and-deleting-entities) instead of writing to the wrong row or to none | You change a primary key, set one by hand, or save rows that others delete |
+| [`save()` and `delete()` throw](#saving-and-deleting-entities) instead of writing to the wrong row or to none | You change a primary key, set one by hand, save rows that others delete, or save again after a rollback |
 | [App templates win](#app-templates-win) | A template in `app/` or `modules/` has the same name as a package's template |
 | [Invalid validation rules throw](#invalid-validation-rules-throw) | You use `marko/validation` |
 | [Config keys are renamed or removed](#config-keys-are-renamed-or-removed) | You ship your own config for vite, inertia, the rate limiter, the debugbar, authentication, queue or mail |
@@ -539,17 +539,20 @@ A route placeholder in a tag, such as `tags: ['product-{id}']`, now throws a `Pa
 
 #### Saving and deleting entities
 
-`save()` and `delete()` now throw when they cannot write to the row the entity came from. The exceptions are `RepositoryException` and its subclass `EntityRowMissingException`.
+`save()` and `delete()` now throw when they cannot write to the row the entity came from, and a rollback now takes back what `save()` did to the entity.
 
-**A changed primary key.** When you load row 1, set `$post->id = 2` and call `save()` or `delete()`, nothing is written and a `RepositoryException` is thrown. Before, row 2 was updated or deleted.
+**A changed primary key throws.** When you load row 1, set `$post->id = 2` and call `save()` or `delete()`, both throw a `RepositoryException` before any event, and nothing is written. Before, row 2 was updated or deleted.
 
 - To change a key, run the `UPDATE` with the query builder.
+- To delete another row, load that entity.
 - To insert a copy, save a `clone` with its key set to `null`, or to the new key when you set keys in PHP. Attach clones of its companions.
-- To delete another row, load it and delete that entity.
+- A repository that writes by key with its own SQL can call the protected `assertPrimaryKeyUnchanged($entity)` first.
 
-**A row that does not exist.** When the `UPDATE` finds no row, `save()` throws an `EntityRowMissingException`, and `EntityUpdated` is not dispatched. Before, it returned as if it had worked. This happens when the row was deleted in the meantime, when you set an auto-increment key by hand, also in an `EntityFactory` state, and when you change and save an entity again after its insert was rolled back.
+**Deleting an entity loaded without its key throws** a `RepositoryException`. Before, `delete()` ran with a `NULL` key, deleted nothing and dispatched `EntityDeleted`, or failed with a PHP `Error`. Include the key column in `select()`.
 
-- To insert an entity, leave its auto-increment key `null`. For a fixed key, use `insertBatch([$entity])`.
+**Saving an entity whose row does not exist throws** an `EntityRowMissingException`, a `RepositoryException`, and `EntityUpdated` is not dispatched. Before, when the `UPDATE` matched no row, `save()` returned as if it had worked and dispatched `EntityUpdated`. This covers a row deleted in the meantime, and an auto-increment key set by hand, also in an `EntityFactory` state. An update that matches a row but changes nothing does not throw. MySQL and MariaDB run one extra query for it.
+
+- To insert, leave an auto-increment key `null`. For a fixed key, use `insertBatch([$entity])`.
 - Where a deleted row is fine, catch the exception:
 
 ```php
@@ -562,10 +565,19 @@ try {
 }
 ```
 
-- Create entities inside the `transaction()` callback when it can be retried, so that every attempt starts with new ones.
-- If your app deletes the current user and then calls `logout()`, log out first. Or ignore the exception in your user provider's `updateRememberToken()` when the token is `null`. See [User Provider Requirements](/docs/packages/authentication/#user-provider-requirements).
+- If your app deletes the current user and then calls `logout()`, log out first. Or ignore `EntityRowMissingException` in your user provider's `updateRememberToken()` when the token is `null`. See [User Provider Requirements](/docs/packages/authentication/#user-provider-requirements).
+- A test double whose `execute()` returns 0 for an `UPDATE` must return 1, or return a row from `query()`.
 
-`delete()` still does not throw when the row is already gone. See [Saving a Missing Row or a Changed Key](/docs/packages/database/#saving-a-missing-row-or-a-changed-key).
+**A rollback also takes back what `save()` did to the entity.** Before, after a rollback, an inserted entity kept the key of the row that was gone, and a saved entity counted as saved. Saving it again did nothing, also in the next attempt of `transaction(attempts: n)`, and the transaction committed without the row or the change. Now, when the transaction or savepoint it was saved in is rolled back:
+
+- An inserted entity is new again. Its generated key and the timestamps `save()` filled are unset.
+- An updated entity has its changes pending again.
+- The next `save()` writes it.
+- Entities are restored before `afterRollback()` callbacks run.
+
+To keep the key of a rolled-back row, copy it to a variable first. In an `afterRollback()` callback, copy `$entity->id` when you register it. Code that rebuilt entities to save them again after a rollback can go. A connection of your own that implements `TransactionInterface` should also implement `EntityRollbackInterface`: return `$this->transactionState->entityRollbackLog()`, or the log of the connection it wraps.
+
+See [Saving a Missing Row or a Changed Key](/docs/packages/database/#saving-a-missing-row-or-a-changed-key).
 
 **Other changes:**
 
@@ -573,7 +585,6 @@ try {
 |---|---|---|
 | Create a repository for an entity with two primary key columns | `save()` and `delete()` used only the last key column | Throws a `RepositoryException`. Use one auto-increment key and a unique index, or the query builder |
 | Save an entity that was loaded without its key, or whose key you set to `null` | Inserted a new row | Throws a `RepositoryException`. Include the key column in `select()` |
-| Delete an entity that was loaded without its key | Deleted nothing, or failed with a PHP `Error` | Throws a `RepositoryException`. Include the key column in `select()` |
 | Change a property that was not selected, or attach a companion to a loaded entity | Ignored | Saved. The companion's columns must exist |
 | Save an entity you built by hand with the auto-increment key of an existing row | Wrote nothing | Updates that row |
 | Save an entity with an unset property | PHP `Error` | Uses the column default, or throws an `EntityException` when there is none |
@@ -882,7 +893,7 @@ If you implement or extend one of these, change its signature to match. PHP stop
 - **Subclasses of `AmphpSseServer`** return a `Duration` from `idleConnectionTimeout()` and `streamTimeout()`. **Subclasses of `Worker`** take a `Duration` in `pause()`.
 - **Subclasses of `ValidationErrors`** add `?string $rule = null` to `add()`. **Subclasses of `NotificationManager`** add `bool $batch = false` to `register()`.
 
-In tests, a double of `ConnectionInterface` whose `execute()` returns 0 for an `UPDATE` makes `save()` throw. Return 1, or return a row from `query()`. `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
+In tests, `FakeQueue` records each delay as a `Duration`, and `FakeCookieJar::set()` takes one. A test that registers the `module.php` of `marko/authentication` or `marko/admin-auth` by hand must also pass its `arguments`.
 
 #### Changed constructors
 
