@@ -6,6 +6,9 @@ namespace Marko\CodeIndexer\ValueObject;
 
 readonly class TemplateEntry
 {
+    /**
+     * @param bool $usesAppEngine Whether the file is of the engine the app renders; false on every entry when the app's engine is not known
+     */
     public function __construct(
         public string $moduleName,
         public string $templateName,
@@ -13,7 +16,22 @@ readonly class TemplateEntry
         public string $extension,
         public ?string $templatesFor = null,
         public string $source = '',
+        public bool $usesAppEngine = false,
     ) {}
+
+    /**
+     * This entry marked for the extension the app renders (".latte"), or this
+     * very entry when the mark does not change.
+     */
+    public function markedForExtension(
+        ?string $viewExtension,
+    ): self {
+        $usesAppEngine = '.' . $this->extension === $viewExtension;
+
+        return $usesAppEngine === $this->usesAppEngine
+            ? $this
+            : clone($this, ['usesAppEngine' => $usesAppEngine]);
+    }
 
     /**
      * Whether a template name as written in code ("module::path") refers to this entry.

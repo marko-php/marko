@@ -48,6 +48,8 @@ The server advertises the following on `initialize`:
 | `codeLensProvider` | Counts above each class: how many observers listen for it and how many plugins target it |
 | `hoverProvider` | Hover details for config keys, templates, and translation keys |
 
+For templates, go-to-definition, hover, and completion use the file of the engine the app renders.
+
 Feature coverage is implemented by focused feature classes — config keys, templates, translations, attributes, and code lenses — each wired into the protocol dispatch.
 
 ## Related Packages

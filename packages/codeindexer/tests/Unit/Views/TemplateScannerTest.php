@@ -92,7 +92,7 @@ it('returns empty when a module has no resources/views directory', function () u
 
     $entries = $scanner->scan($module);
 
-    expect($entries)->toBe([]);
+    expect($entries)->toBeEmpty();
 });
 
 it('indexes twig templates', function () use ($fixtures): void {
@@ -108,4 +108,40 @@ it('indexes twig templates', function () use ($fixtures): void {
     expect($entries)->toHaveCount(1)
         ->and($entries[0]->extension)->toBe('twig')
         ->and($entries[0]->templateName)->toBe('page');
+});
+
+it('lists the templates of a module in path order', function (): void {
+    $module = sys_get_temp_dir() . '/marko-template-scanner-' . bin2hex(random_bytes(8));
+    $names = [];
+
+    foreach (range(1, 40) as $number) {
+        $names[] = "page-$number";
+        $names[] = "nested/page-$number";
+    }
+
+    shuffle($names);
+    mkdir("$module/resources/views/nested", 0755, true);
+
+    foreach ($names as $name) {
+        file_put_contents("$module/resources/views/$name.latte", '');
+    }
+
+    $paths = array_map(
+        fn (TemplateEntry $entry): string => $entry->absolutePath,
+        new TemplateScanner()->scan(new ModuleInfo(name: 'acme/web', path: $module, namespace: 'Acme\Web')),
+    );
+    $expected = $paths;
+    sort($expected);
+
+    foreach ($names as $name) {
+        unlink("$module/resources/views/$name.latte");
+    }
+
+    rmdir("$module/resources/views/nested");
+    rmdir("$module/resources/views");
+    rmdir($module . '/resources');
+    rmdir($module);
+
+    expect($paths)->toHaveCount(80)
+        ->and($paths)->toBe($expected);
 });

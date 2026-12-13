@@ -73,6 +73,7 @@ trait PluginInterception
      * Calls $this->pluginTarget->$method(...$arguments) as the target invocation.
      * When the method returns `static`, the result is turned into an interceptor first.
      *
+     * @param array<mixed> $arguments
      * @throws PluginArgumentCountException|ContainerExceptionInterface|ReflectionException
      */
     protected function interceptCall(
@@ -99,6 +100,7 @@ trait PluginInterception
      * Execute the plugin chain for a method call using the subclass strategy.
      * Calls $parentCall(...$arguments) as the target invocation.
      *
+     * @param array<mixed> $arguments
      * @throws PluginArgumentCountException|ContainerExceptionInterface|ReflectionException
      */
     protected function interceptParentCall(
@@ -120,16 +122,17 @@ trait PluginInterception
     /**
      * Turn what a `static`-returning method of the target returned into an interceptor.
      * The target itself becomes this interceptor, a copy of the target gets an interceptor
-     * of its own, and anything else (null, a scalar, an interceptor) is returned as it is.
+     * of its own, and anything else (null, a scalar, an interceptor of this generated class)
+     * is returned as it is. An interceptor of another generated class is wrapped like a copy.
      */
-    private function keepInterceptor(
+    protected function keepInterceptor(
         mixed $result,
     ): mixed {
         if ($result === $this->pluginTarget) {
             return $this;
         }
 
-        if ($result instanceof self) {
+        if ($result instanceof static) {
             return $result;
         }
 
@@ -144,6 +147,8 @@ trait PluginInterception
      * Run before plugins and return (potentially modified) arguments.
      * Sets $shortCircuit to the early return value when a before plugin short-circuits.
      *
+     * @param array<mixed> $arguments
+     * @return array<mixed>
      * @throws PluginArgumentCountException|ContainerExceptionInterface|ReflectionException
      */
     private function runBeforePlugins(
@@ -185,6 +190,7 @@ trait PluginInterception
     /**
      * Run after plugins and return the final result.
      *
+     * @param array<mixed> $arguments
      * @throws ContainerExceptionInterface
      */
     private function runAfterPlugins(

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Plugin\PluginInterceptedInterface;
 
 /**
@@ -35,6 +36,17 @@ function interfacePluginConcreteSources(): array
             . "    {\n        return \$result - 10;\n    }\n}",
         'Consumer' => "class Consumer\n{\n    public function __construct(\n        public Base \$base,\n    ) {}\n}",
         'OtherConsumer' => "class OtherConsumer\n{\n    public function __construct(\n        public Base \$base,\n    ) {}\n}",
+        'Named' => "interface Named\n{\n    public string \$name { get; }\n}",
+        'NamedBase' => "class Base implements P, Named\n{\n    public string \$name = 'base';\n\n"
+            . "    public function price(): int\n    {\n        return 100;\n    }\n}",
+        'FinalNamedM' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: Base::class)]\n"
+            . "final class M extends Base\n{\n    public string \$name = 'replacement';\n\n"
+            . "    public function price(): int\n    {\n        return 200;\n    }\n}",
+        'NamedConsumer' => "class NamedConsumer\n{\n    public function __construct(\n        public Named \$named,\n    ) {}\n}",
+        'FinalCountedBase' => "final class Base implements P, Counted\n{\n    public function price(): int\n    {\n        return 100;\n    }\n\n"
+            . "    public function count(): int\n    {\n        return 3;\n    }\n}",
+        'FinalCountedM' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: Base::class)]\n"
+            . "final class M extends Base\n{\n    public function price(): int\n    {\n        return 200;\n    }\n}",
         'CountedConsumer' => "class CountedConsumer\n{\n    public function __construct(\n        public Counted \$counted,\n    ) {}\n}",
     ];
 }
@@ -69,8 +81,12 @@ function interfacePluginConcreteProject(
     );
 
     foreach ($classes as $class) {
-        $file = in_array($class, ['CountedBase', 'ReadonlyBase'], true) ? 'Base' : $class;
-        $file = $class === 'ReadonlyM' ? 'M' : $file;
+        $file = in_array(
+            $class,
+            ['CountedBase', 'FinalCountedBase', 'ReadonlyBase', 'NamedBase'],
+            true,
+        ) ? 'Base' : $class;
+        $file = in_array($class, ['ReadonlyM', 'FinalNamedM', 'FinalCountedM'], true) ? 'M' : $file;
         file_put_contents(
             "$base/app/shop/src/$file.php",
             "<?php\n\ndeclare(strict_types=1);\n\nnamespace $ns;\n\n" . $sources[$class] . "\n",
@@ -283,5 +299,93 @@ describe('A plugin on an interface', function (): void {
 
         expect($service)->toBeInstanceOf($project['ns'] . '\\P')
             ->and($service->price())->toBe(90);
+    });
+
+    it(
+        'gives a final replacement to code that declares another interface with a property',
+        function (): void {
+            $project = interfacePluginConcreteProject(
+                "['bindings' => [\\{ns}\\Named::class => \\{ns}\\Base::class]]",
+                ['P', 'Named', 'NamedBase', 'FinalNamedM', 'PPlugin', 'NamedConsumer'],
+            );
+            $this->base = $project['base'];
+
+            $app = Application::boot($project['base']);
+            $consumer = $app->container->get($project['ns'] . '\\NamedConsumer');
+            $replaced = $app->container->get($project['ns'] . '\\Base');
+
+            expect($consumer->named)->toBeInstanceOf($project['ns'] . '\\Named')
+                ->toBeInstanceOf(PluginInterceptedInterface::class)
+                ->and($consumer->named->name)->toBe('replacement')
+                ->and($consumer->named->price())->toBe(190)
+                ->and($replaced)->toBeInstanceOf($project['ns'] . '\\Named');
+        },
+    );
+
+    it(
+        'throws when a final class is requested by an interface the wrapper cannot implement',
+        function (array $classes, string $class): void {
+            $project = interfacePluginConcreteProject(
+                "['bindings' => [\\{ns}\\Counted::class => \\{ns}\\Base::class]]",
+                ['P', 'Counted', ...$classes, 'PPlugin', 'CountedConsumer'],
+            );
+            $this->base = $project['base'];
+
+            $app = Application::boot($project['base']);
+            $exception = null;
+
+            try {
+                $app->container->get($project['ns'] . '\\CountedConsumer');
+            } catch (PluginException $caught) {
+                $exception = $caught;
+            }
+
+            expect($exception)->toBeInstanceOf(PluginException::class)
+                ->and($exception->getMessage())
+                ->toContain($project['ns'] . '\\' . $class)
+                ->toContain($project['ns'] . '\\Counted')
+                ->toContain($project['ns'] . '\\P')
+                ->and($exception->getSuggestion())->toContain('final');
+        },
+    )->with([
+        'final replacement' => [['CountedBase', 'FinalCountedM'], 'M'],
+        'bound final class' => [['FinalCountedBase'], 'Base'],
+    ]);
+
+    it(
+        'still returns a working wrapper when only the plugged interface of that final class is requested',
+        function (string $requested): void {
+            $project = interfacePluginConcreteProject(
+                "['bindings' => [\\{ns}\\P::class => \\{ns}\\Base::class]]",
+                ['P', 'Counted', 'CountedBase', 'FinalCountedM', 'PPlugin'],
+            );
+            $this->base = $project['base'];
+
+            $app = Application::boot($project['base']);
+            $service = $app->container->get($project['ns'] . '\\' . $requested);
+
+            expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
+                ->toBeInstanceOf($project['ns'] . '\\P')
+                ->and($service->price())->toBe(190);
+        },
+    )->with([
+        'by the interface' => ['P'],
+        'by the replaced class name' => ['Base'],
+    ]);
+
+    it('still returns a subclass when the class is not final', function (): void {
+        $project = interfacePluginConcreteProject(
+            "['bindings' => [\\{ns}\\Counted::class => \\{ns}\\Base::class]]",
+            ['P', 'Counted', 'CountedBase', 'M', 'PPlugin', 'CountedConsumer'],
+        );
+        $this->base = $project['base'];
+
+        $app = Application::boot($project['base']);
+        $consumer = $app->container->get($project['ns'] . '\\CountedConsumer');
+
+        expect($consumer->counted)->toBeInstanceOf($project['ns'] . '\\M')
+            ->toBeInstanceOf($project['ns'] . '\\Counted')
+            ->and(count($consumer->counted))->toBe(3)
+            ->and($consumer->counted->price())->toBe(190);
     });
 });

@@ -9,12 +9,15 @@ parameters:
         analyseAndScan:
             - packages/roadrunner/tests/Fixtures
     ignoreErrors:
-        # Every runtime consumer of PluginInterception is an eval-generated interceptor class,
-        # so no source-visible `use` exists for PHPStan to find and it reports the trait as
-        # unused. The trait is genuinely used; this is a limitation of analysing generated code,
-        # not a defect. Tracked for removal in favour of a collaborator object — see the
-        # "No traits" note in the trait's own docblock.
+        # PluginInterception is used by AbstractInterfaceInterceptor and by eval-generated
+        # subclasses. Its readonly properties are assigned once in initInterception(), which the
+        # interceptor factory calls after construction, because generated classes have no
+        # constructor of their own. PHPStan only accepts readonly assignments in a constructor.
         -
-            identifier: trait.unused
+            identifier: property.readOnlyAssignNotInConstructor
             path: packages/core/src/Plugin/PluginInterception.php
+        # The same properties are set by initInterception(), not by a constructor.
+        -
+            identifier: property.uninitializedReadonly
+            path: packages/core/src/Plugin/AbstractInterfaceInterceptor.php
     tmpDir: .phpstan-cache

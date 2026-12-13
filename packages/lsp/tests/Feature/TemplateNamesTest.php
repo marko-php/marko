@@ -12,27 +12,63 @@ use Marko\Lsp\Server\LspServer;
 
 const TEMPLATE_NAMES_DOC_URI = 'file:///project/Page.php';
 
+/** One app module, app/web, with the template page.latte. */
+const TEMPLATE_NAMES_DEFAULT_MODULES = ['app/web' => ['name' => 'app/web', 'templates' => ['page.latte' => '<p>page</p>']]];
+
 /** @var list<string> $templateNamesFolders */
 $templateNamesFolders = [];
 
 /**
- * A project with one app module, app/web, and the template page.latte.
+ * A project with the given modules, by default one app module, app/web, with the template page.latte.
+ *
+ * @param array<string, array{name: string, templates: array<string, string>, view_config?: string}> $modules
+ *        Keyed by the folder under the project; templates are file names under resources/views, with their contents
  */
-function templateNamesProject(): string
-{
+function templateNamesProject(
+    array $modules = TEMPLATE_NAMES_DEFAULT_MODULES,
+): string {
     global $templateNamesFolders;
 
     $root = sys_get_temp_dir() . '/lsp-template-names-' . bin2hex(random_bytes(8));
     $templateNamesFolders[] = $root;
 
-    mkdir($root . '/app/web/resources/views', 0755, true);
-    file_put_contents(
-        $root . '/app/web/composer.json',
-        json_encode(['name' => 'app/web', 'extra' => ['marko' => ['module' => true]]]),
-    );
-    file_put_contents($root . '/app/web/resources/views/page.latte', '<p>page</p>');
+    foreach ($modules as $folder => $module) {
+        mkdir($root . '/' . $folder . '/resources/views', 0755, true);
+        file_put_contents(
+            $root . '/' . $folder . '/composer.json',
+            json_encode(['name' => $module['name'], 'extra' => ['marko' => ['module' => true]]]),
+        );
+
+        foreach ($module['templates'] as $file => $contents) {
+            file_put_contents($root . '/' . $folder . '/resources/views/' . $file, $contents);
+        }
+
+        if (isset($module['view_config'])) {
+            mkdir($root . '/' . $folder . '/config', 0755, true);
+            file_put_contents($root . '/' . $folder . '/config/view.php', $module['view_config']);
+        }
+    }
 
     return $root;
+}
+
+/**
+ * The weak-module layout: the file of the wanted engine is only in the weak vendor module,
+ * the file of the other engine only in the strong app module. The view driver sets the wanted engine.
+ *
+ * @return array<string, array{name: string, templates: array<string, string>, view_config?: string}>
+ */
+function templateNamesWeakLayout(): array
+{
+    return [
+        'vendor/marko/view-latte' => [
+            'name' => 'marko/view-latte',
+            'templates' => [],
+            'view_config' => "<?php return ['extension' => '.latte'];",
+        ],
+        'vendor/acme/web' => ['name' => 'acme/web', 'templates' => ['page.latte' => '<p>latte</p>']],
+        'app/web' => ['name' => 'app/web', 'templates' => ['page.twig' => '<p>twig</p>']],
+    ];
 }
 
 function templateNamesRemove(
@@ -138,8 +174,9 @@ function templateNamesFrames(
  */
 function templateNamesDiagnosticMessages(
     string $documentText,
+    array $modules = TEMPLATE_NAMES_DEFAULT_MODULES,
 ): array {
-    $server = templateNamesServer(templateNamesProject());
+    $server = templateNamesServer(templateNamesProject($modules));
     $frame = templateNamesRequest($server, $documentText, 'textDocument/diagnostic');
 
     return array_column($frame['result']['items'], 'message');
@@ -150,8 +187,9 @@ function templateNamesDiagnosticMessages(
  */
 function templateNamesCompletionItems(
     string $lineText,
+    array $modules = TEMPLATE_NAMES_DEFAULT_MODULES,
 ): array {
-    $server = templateNamesServer(templateNamesProject());
+    $server = templateNamesServer(templateNamesProject($modules));
     $frame = templateNamesRequest(
         $server,
         $lineText,
@@ -208,4 +246,42 @@ it('completes template names inside renderToString through LspServer', function 
     $items = templateNamesCompletionItems('<?php $html = $view->renderToString("web::');
 
     expect(array_column($items, 'label'))->toBe(['web::page']);
+});
+
+it('goes to the template of the installed view engine', function (): void {
+    $root = templateNamesProject(templateNamesWeakLayout());
+    $server = templateNamesServer($root);
+    $documentText = '<?php $view->render(\'web::page\');';
+
+    $frame = templateNamesRequest(
+        $server,
+        $documentText,
+        'textDocument/definition',
+        ['position' => ['line' => 0, 'character' => strpos($documentText, 'web::') + 2]],
+    );
+
+    expect($frame['result']['uri'])->toBe('file://' . $root . '/vendor/acme/web/resources/views/page.latte');
+});
+
+it('completes a template name once when it exists for two engines', function (): void {
+    $items = templateNamesCompletionItems('<?php $view->render(\'web::', templateNamesWeakLayout());
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['label'])->toBe('web::page')
+        ->and($items[0]['detail'])->toEndWith('/vendor/acme/web/resources/views/page.latte');
+});
+
+it('reports no diagnostic for a template that exists only for the other engine', function (): void {
+    $modules = [
+        'vendor/marko/view-latte' => [
+            'name' => 'marko/view-latte',
+            'templates' => [],
+            'view_config' => "<?php return ['extension' => '.latte'];",
+        ],
+        'app/web' => ['name' => 'app/web', 'templates' => ['page.twig' => '<p>twig</p>']],
+    ];
+
+    $messages = templateNamesDiagnosticMessages('<?php $view->render(\'web::page\');', $modules);
+
+    expect($messages)->toBeEmpty();
 });

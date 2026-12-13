@@ -155,9 +155,9 @@ readonly class StatusCommand implements CommandInterface
     /**
      * Read the recorded migrations without creating the migrations table.
      *
-     * The rows are read before the introspector is asked: the PostgreSQL introspector only knows the `public`
-     * schema, while the migrations table follows the role's search_path, so it can report a table that exists
-     * as missing. Only when the read fails does the introspector decide whether the table is missing.
+     * The rows are read before the introspector is asked: that takes one query when the table exists, and an
+     * introspector that does not see the table never hides rows that are recorded. Only when the read fails does
+     * the introspector decide whether the table is missing.
      *
      * On a read/write connection the reads run on the primary: the command writes nothing, so a lagging
      * replica without the table would otherwise show every migration as pending.

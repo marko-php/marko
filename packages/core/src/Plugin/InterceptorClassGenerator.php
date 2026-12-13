@@ -29,22 +29,24 @@ use UnitEnum;
  * passed straight to the target, keeping its `&`. Plugins work on values, so the registry refuses
  * a hook on such a method.
  *
- * The wrapper declares the properties of the plugged interface, with the hooks the interface asks
- * for, and passes reads and writes on to the target. Plugins do not run for properties.
+ * The wrapper declares the properties of the plugged interface and of the other interfaces it keeps,
+ * with the hooks the interfaces ask for, and passes reads and writes on to the target. Plugins do not
+ * run for properties.
  *
  * PluginInterceptor refuses to build a wrapper when the object implements another interface that
  * has plugins. A caller that uses the generator directly can still reach that case: the other
  * interface is then left out, and its plugins do not run.
  *
  * An other interface is left out when it, or a parent the plugged interface does not cover, is
- * internal to PHP or has plugins of its own; when it has a property that the plugged interface
- * and its parents do not declare; when one of its methods is static, returns by reference, uses a
- * reserved name, returns static or has an object default; or when a method signature or constant
- * clashes with one already emitted (plugged interface first, then the other interfaces by name).
- * An interface that only inherits the properties of the plugged interface is kept. Leaving one out
- * keeps the behaviour from before other interfaces were kept. A declaration the wrapper cannot
- * reproduce would be a fatal error in eval(), so each interface is checked by reflection before
- * any code is generated.
+ * internal to PHP or has plugins of its own; when one of its methods is static, returns by reference,
+ * uses a reserved name, returns static or has an object default; or when a method signature, a
+ * constant or a property declaration clashes with one already emitted (plugged interface first, then
+ * the other interfaces by name; an interface without a property of its own is checked before those
+ * with one, so that no interface kept before properties were supported is pushed out by one that is
+ * kept since). Method names are compared in lower case, as PHP does. Leaving an interface out keeps
+ * the behaviour from before other interfaces were kept. A declaration the wrapper cannot reproduce
+ * would be a fatal error in eval(), so each interface is checked by reflection before any code is
+ * generated.
  */
 class InterceptorClassGenerator
 {
@@ -137,27 +139,25 @@ class InterceptorClassGenerator
         $methods = [];
 
         foreach ($this->collectInterfaceMethods($reflection) as $method) {
-            $methods[$method->getName()] = $this->hasReference($method)
+            $methods[strtolower($method->getName())] = $this->hasReference($method)
                 ? $this->generateDelegatedMethod($method)
                 : $this->generateWrapperMethod($method);
         }
 
         foreach ($otherInterfaces as $otherInterface) {
             foreach ($this->collectInterfaceMethods(new ReflectionClass($otherInterface)) as $method) {
-                $methods[$method->getName()] ??= $this->generateDelegatedMethod($method);
+                $methods[strtolower($method->getName())] ??= $this->generateDelegatedMethod($method);
             }
         }
 
         $memberCode = implode("\n\n", [
-            ...array_map($this->generateWrapperProperty(?), $reflection->getProperties()),
+            ...$this->collectWrapperProperties($reflection, $otherInterfaces),
             ...$methods,
         ]);
 
         return <<<PHP
-        class $className implements $implements, \\Marko\\Core\\Plugin\\PluginInterceptedInterface
+        class $className extends \\Marko\\Core\\Plugin\\AbstractInterfaceInterceptor implements $implements, \\Marko\\Core\\Plugin\\PluginInterceptedInterface
         {
-            use \\Marko\\Core\\Plugin\\PluginInterception;
-
         $memberCode
         }
         PHP;
@@ -409,26 +409,24 @@ class InterceptorClassGenerator
             return [];
         }
 
-        $excluded = [
-            ...$pluggedInterface->getInterfaceNames(),
-            $pluggedInterface->getName(),
-            PluginInterceptedInterface::class,
-        ];
+        $excluded = $this->coveredInterfaces($pluggedInterface);
         $others = array_values(array_filter(
             array_diff(class_implements($concreteClass), $excluded),
             $this->canKeepInterface(?, $excluded, $pluginRegistry),
         ));
         sort($others);
 
-        return $this->dropClashingInterfaces($pluggedInterface, $others);
+        return $this->dropClashingInterfaces($pluggedInterface, $others, $excluded);
     }
 
     /**
      * Drop each interface that declares a method already emitted with a different signature,
-     * or a constant already declared by a different emitted interface.
+     * a constant already declared by a different emitted interface, or a property already
+     * emitted with a different declaration.
      *
      * @param ReflectionClass<object> $pluggedInterface
      * @param array<class-string> $candidates Sorted by name
+     * @param array<class-string> $coveredInterfaces The plugged interface, its parents and the marker interface
      *
      * @return array<class-string>
      * @throws PluginException|ReflectionException
@@ -436,15 +434,29 @@ class InterceptorClassGenerator
     private function dropClashingInterfaces(
         ReflectionClass $pluggedInterface,
         array $candidates,
+        array $coveredInterfaces,
     ): array {
         $signatures = $this->collectSignatures($pluggedInterface);
         $constantOwners = $this->collectConstantOwners($pluggedInterface);
-        $kept = [];
+        $emittedProperties = $this->collectDeclaredProperties($pluggedInterface, []);
+        $declaredProperties = [];
 
         foreach ($candidates as $candidate) {
+            $declaredProperties[$candidate] = $this->collectDeclaredProperties(
+                new ReflectionClass($candidate),
+                $coveredInterfaces,
+            );
+        }
+
+        // An interface that is kept without a property of its own must stay kept: check those first
+        $withoutProperties = array_filter($candidates, fn (string $name) => $declaredProperties[$name] === []);
+        $kept = [];
+
+        foreach ([...$withoutProperties, ...array_diff($candidates, $withoutProperties)] as $candidate) {
             $candidateReflection = new ReflectionClass($candidate);
             $candidateSignatures = $this->collectSignatures($candidateReflection);
             $candidateOwners = $this->collectConstantOwners($candidateReflection);
+            $candidateProperties = $declaredProperties[$candidate];
 
             if (
                 array_any(
@@ -457,16 +469,116 @@ class InterceptorClassGenerator
                     fn (string $owner, string $name) => isset($constantOwners[$name])
                         && $constantOwners[$name] !== $owner,
                 )
+                || array_any(
+                    $candidateProperties,
+                    fn (array $declarations, string $name) => count($declarations) > 1
+                        || (
+                            isset($emittedProperties[$name])
+                            && !isset($emittedProperties[$name][array_key_first($declarations)])
+                        ),
+                )
             ) {
                 continue;
             }
 
             $signatures += $candidateSignatures;
             $constantOwners += $candidateOwners;
+            $emittedProperties += $candidateProperties;
             $kept[] = $candidate;
         }
 
+        sort($kept);
+
         return $kept;
+    }
+
+    /**
+     * The plugged interface, its parents and the marker interface: what the wrapper implements
+     * before any other interface is added.
+     *
+     * @param ReflectionClass<object> $pluggedInterface
+     *
+     * @return array<class-string>
+     */
+    private function coveredInterfaces(
+        ReflectionClass $pluggedInterface,
+    ): array {
+        return [
+            ...$pluggedInterface->getInterfaceNames(),
+            $pluggedInterface->getName(),
+            PluginInterceptedInterface::class,
+        ];
+    }
+
+    /**
+     * The generated properties of the wrapper: those of the plugged interface and its parents
+     * first, then those the kept interfaces add, by name. A property that several interfaces
+     * declare is emitted once, with the hooks all of them ask for.
+     *
+     * @param ReflectionClass<object> $pluggedInterface
+     * @param array<class-string> $otherInterfaces
+     *
+     * @return array<string>
+     * @throws PluginException|ReflectionException
+     */
+    private function collectWrapperProperties(
+        ReflectionClass $pluggedInterface,
+        array $otherInterfaces,
+    ): array {
+        $declarations = [];
+
+        foreach ($pluggedInterface->getProperties() as $property) {
+            $declarations[$property->getName()][] = $property;
+        }
+
+        $added = [];
+
+        foreach ($otherInterfaces as $otherInterface) {
+            foreach (new ReflectionClass($otherInterface)->getProperties() as $property) {
+                $added[$property->getName()][] = $property;
+            }
+        }
+
+        ksort($added);
+
+        foreach ($added as $name => $properties) {
+            $declarations[$name] = [...($declarations[$name] ?? []), ...$properties];
+        }
+
+        return array_values(array_map($this->renderEmitted(?), $declarations));
+    }
+
+    /**
+     * Map each property name that an interface or a parent not covered declares to its rendered
+     * declarations: more than one means that two parents declare it differently.
+     *
+     * A declaration counts with the hooks its own interface declares.
+     *
+     * @param ReflectionClass<object> $interface
+     * @param array<class-string> $coveredInterfaces
+     *
+     * @return array<string, array<string, true>>
+     * @throws PluginException|ReflectionException
+     */
+    private function collectDeclaredProperties(
+        ReflectionClass $interface,
+        array $coveredInterfaces,
+    ): array {
+        $declared = [];
+
+        foreach ([$interface->getName(), ...array_values(class_implements($interface->getName()))] as $name) {
+            if (in_array($name, $coveredInterfaces, true)) {
+                continue;
+            }
+
+            foreach (new ReflectionClass($name)->getProperties() as $property) {
+                if ($property->getDeclaringClass()->getName() === $name) {
+                    $declared[$property->getName()][$this->renderDeclaration($property)] = true;
+                }
+            }
+        }
+
+        return $declared;
     }
 
     /**
@@ -502,7 +614,7 @@ class InterceptorClassGenerator
         $signatures = [];
 
         foreach ($this->collectInterfaceMethods($interface) as $method) {
-            $signatures[$method->getName()] = $this->renderParameters($method)
+            $signatures[strtolower($method->getName())] = $this->renderParameters($method)
                 . $this->renderReturnType($method);
         }
 
@@ -513,10 +625,8 @@ class InterceptorClassGenerator
      * Decide whether the wrapper can safely implement another interface of the concrete class.
      *
      * Refused when the interface or any parent is internal to PHP, when it or an uncovered parent
-     * has plugins of its own (delegating would skip them), when it or an uncovered parent has a
-     * property that the covered interfaces do not declare (the wrapper declares only the properties
-     * of the plugged interface and its parents), or when any of its methods is unreproducible.
-     * Deciding here, by reflection, avoids a fatal error in eval().
+     * has plugins of its own (delegating would skip them), or when any of its methods is
+     * unreproducible. Deciding here, by reflection, avoids a fatal error in eval().
      *
      * @param class-string $interface
      * @param array<class-string> $coveredInterfaces The plugged interface, its parents and the marker interface
@@ -540,40 +650,9 @@ class InterceptorClassGenerator
             return false;
         }
 
-        if (array_any(
-            array_diff($hierarchy, $coveredInterfaces),
-            fn (string $name) => $this->hasPropertyOutside($name, $coveredInterfaces),
-        )) {
-            return false;
-        }
-
         return !array_any(
             $this->collectInterfaceMethods(new ReflectionClass($interface)),
             $this->isUnreproducible(?),
-        );
-    }
-
-    /**
-     * Check if an interface has a property that none of the covered interfaces declares.
-     *
-     * The wrapper declares the properties of the plugged interface and its parents, so those are
-     * fine. Any other property would be left abstract.
-     *
-     * @param class-string $interface
-     * @param array<class-string> $coveredInterfaces
-     * @throws ReflectionException
-     */
-    private function hasPropertyOutside(
-        string $interface,
-        array $coveredInterfaces,
-    ): bool {
-        return array_any(
-            new ReflectionClass($interface)->getProperties(),
-            fn (ReflectionProperty $property) => !in_array(
-                $property->getDeclaringClass()->getName(),
-                $coveredInterfaces,
-                true,
-            ),
         );
     }
 
@@ -591,7 +670,7 @@ class InterceptorClassGenerator
     ): bool {
         return $method->isStatic()
             || $method->returnsReference()
-            || in_array($method->getName(), self::RESERVED_METHOD_NAMES, true)
+            || in_array(strtolower($method->getName()), array_map(strtolower(?), self::RESERVED_METHOD_NAMES), true)
             || $this->containsStaticType($method->getReturnType())
             || array_any($method->getParameters(), $this->hasObjectDefault(?));
     }
@@ -686,31 +765,30 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Generate a property of the plugged interface, with the hooks the interface asks for.
-     *
-     * Reads and writes go to the target. Plugins do not run for properties.
+     * Generate a property with the given hooks. Reads and writes go to the target. Plugins do not
+     * run for properties.
      *
      * @throws PluginException|ReflectionException
      */
     private function generateWrapperProperty(
         ReflectionProperty $property,
+        ?ReflectionMethod $getHook,
+        ?ReflectionMethod $setHook,
     ): string {
         $name = $property->getName();
         $type = $property->hasType()
             ? $this->renderType($property->getType()) . ' '
             : '';
         $hooks = [];
-        $getHook = $property->getHook(PropertyHookType::Get);
-        $setHook = $property->getHook(PropertyHookType::Set);
 
         if ($getHook !== null) {
             $reference = $getHook->returnsReference() ? '&' : '';
-            $hooks[] = "{$reference}get { return \$this->pluginTarget->$name; }";
+            $hooks[] = "{$reference}get { return \$this->getPluginTarget()->$name; }";
         }
 
         if ($setHook !== null) {
             $parameter = $setHook->getParameters()[0];
-            $hooks[] = 'set(' . $this->renderParameter($parameter) . ') { $this->pluginTarget->' . $name
+            $hooks[] = 'set(' . $this->renderParameter($parameter) . ') { $this->getPluginTarget()->' . $name
                 . ' = $' . $parameter->getName() . '; }';
         }
 
@@ -721,6 +799,61 @@ class InterceptorClassGenerator
                     $hookCode
                 }
         PHP;
+    }
+
+    /**
+     * Render a property with the hooks its own interface declares, to compare declarations.
+     *
+     * PHP also shows a hook of another interface on the property of a parent once an interface that
+     * extends both is loaded, and that hook says nothing about what the parent asks for.
+     *
+     * @throws PluginException|ReflectionException
+     */
+    private function renderDeclaration(
+        ReflectionProperty $property,
+    ): string {
+        return $this->generateWrapperProperty(
+            $property,
+            $this->ownHook($property, PropertyHookType::Get),
+            $this->ownHook($property, PropertyHookType::Set),
+        );
+    }
+
+    /**
+     * A hook of a property, or null when the property has none or another interface declares it.
+     */
+    private function ownHook(
+        ReflectionProperty $property,
+        PropertyHookType $type,
+    ): ?ReflectionMethod {
+        $hook = $property->getHook($type);
+
+        return $hook?->getDeclaringClass()->getName() === $property->getDeclaringClass()->getName()
+            ? $hook
+            : null;
+    }
+
+    /**
+     * Render the property that satisfies every one of the given declarations of it: the type of the
+     * first one, and each hook that any of them has, as PHP shows them.
+     *
+     * @param non-empty-array<ReflectionProperty> $declarations
+     *
+     * @throws PluginException|ReflectionException
+     */
+    private function renderEmitted(
+        array $declarations,
+    ): string {
+        $hook = fn (PropertyHookType $type): ?ReflectionMethod => array_find(
+            array_map(fn (ReflectionProperty $p) => $p->getHook($type), $declarations),
+            fn (?ReflectionMethod $found) => $found !== null,
+        );
+
+        return $this->generateWrapperProperty(
+            array_first($declarations),
+            $hook(PropertyHookType::Get),
+            $hook(PropertyHookType::Set),
+        );
     }
 
     /**
@@ -739,7 +872,7 @@ class InterceptorClassGenerator
             fn (ReflectionParameter $p) => ($p->isVariadic() ? '...' : '') . '$' . $p->getName(),
             $method->getParameters(),
         ));
-        $call = "\$this->pluginTarget->$name($args)";
+        $call = "\$this->getPluginTarget()->$name($args)";
         $body = match (true) {
             $this->returnsNothing($method) => "$call;",
             $this->containsStaticType(

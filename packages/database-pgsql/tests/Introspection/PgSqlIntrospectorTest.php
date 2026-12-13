@@ -51,7 +51,7 @@ describe('PgSqlIntrospector', function (): void {
             ->and($queriedSql)->toContain('information_schema.tables')
             ->and($queriedSql)->toContain('table_schema')
             ->and($queriedSql)->toContain("table_type = 'BASE TABLE'")
-            ->and($queriedBindings)->toBe(['public']);
+            ->and($queriedBindings)->toBe([null, null]);
     });
 
     it('reads column definitions from information_schema.columns', function (): void {
@@ -104,8 +104,7 @@ describe('PgSqlIntrospector', function (): void {
         expect($columnQuery)->not->toBeEmpty();
 
         $firstColumnQuery = array_first($columnQuery);
-        expect($firstColumnQuery['bindings'])->toContain('users')
-            ->and($firstColumnQuery['bindings'])->toContain('public')
+        expect($firstColumnQuery['bindings'])->toBe(['users', null, 'users'])
             // Verify results
             ->and($columns)->toHaveCount(2)
             ->and($columns[0])->toBeInstanceOf(Column::class)
@@ -351,7 +350,7 @@ describe('PgSqlIntrospector', function (): void {
 
         expect($queriedSql)->toContain('pg_indexes')
             ->and($queriedSql)->toContain('tablename')
-            ->and($queriedBindings)->toBe(['users', 'public'])
+            ->and($queriedBindings)->toBe(['users', null, 'users'])
             ->and($indexes)->toHaveCount(2)
             ->and($indexes[0])->toBeInstanceOf(Index::class)
             ->and($indexes[0]->name)->toBe('users_email_idx')
@@ -528,7 +527,7 @@ describe('PgSqlIntrospector', function (): void {
         $foreignKeys = $introspector->getForeignKeys('posts');
 
         expect($queriedSql)->toContain('pg_constraint')
-            ->and($queriedBindings)->toBe(['posts', 'public'])
+            ->and($queriedBindings)->toBe(['posts', null, 'posts'])
             ->and($foreignKeys)->toHaveCount(1)
             ->and($foreignKeys[0])->toBeInstanceOf(ForeignKey::class)
             ->and($foreignKeys[0]->name)->toBe('posts_user_id_fkey')
@@ -560,7 +559,24 @@ describe('PgSqlIntrospector', function (): void {
             ->and($foreignKeys[2]->onUpdate)->toBe('NO ACTION');
     });
 
-    it('filters to public schema by default', function (): void {
+    it('follows the search_path when no schema is passed', function (): void {
+        $queriedBindings = [];
+
+        $connection = createTestConnection(function (string $sql, array $bindings) use (&$queriedBindings): array {
+            $queriedBindings[] = $bindings;
+
+            return [];
+        });
+
+        $introspector = new PgSqlIntrospector($connection);
+        $introspector->getTables();
+        $introspector->tableExists('users');
+        $introspector->getTable('users');
+
+        expect(array_merge(...$queriedBindings))->not->toContain('public');
+    });
+
+    it('filters to the schema passed to the constructor', function (): void {
         $queriedBindings = null;
 
         $connection = createTestConnection(function (string $sql, array $bindings) use (&$queriedBindings): array {
@@ -573,10 +589,10 @@ describe('PgSqlIntrospector', function (): void {
             return [];
         });
 
-        $introspector = new PgSqlIntrospector($connection);
+        $introspector = new PgSqlIntrospector($connection, 'public');
         $tables = $introspector->getTables();
 
-        expect($queriedBindings)->toBe(['public'])
+        expect($queriedBindings)->toBe(['public', 'public'])
             ->and($tables)->toBe(['users']);
     });
 
@@ -620,7 +636,7 @@ describe('PgSqlIntrospector', function (): void {
 
         expect($queriedSql)->toContain('pg_constraint')
             ->and($queriedSql)->toContain("contype = 'p'")
-            ->and($queriedBindings)->toBe(['users', 'public'])
+            ->and($queriedBindings)->toBe(['users', null, 'users'])
             ->and($primaryKey)->toBe(['id']);
     });
 

@@ -160,6 +160,13 @@ This driver supports PostgreSQL 14+. Older versions may work but are not tested.
 
 Connections use the database role's default `search_path` (normally `public`). There is no `schema` configuration key; to work in a different schema, set the role's `search_path` in PostgreSQL (for example, `ALTER ROLE app SET search_path TO my_schema;`).
 
+`db:diff`, `db:migrate` and `TruncateDatabase` follow the `search_path`, the way PostgreSQL resolves an unqualified table name:
+
+- A table name is looked up in the first schema on the path that holds it. With several schemas on the path, tables from all of them are seen, each name once.
+- `db:migrate` creates new tables in the first schema on the path that exists, and changes existing tables where they are.
+- A schema on the path that does not exist is skipped. If none of them exists, no tables are found and `db:migrate` fails with PostgreSQL's error `no schema has been selected to create in`.
+- A setting changed with `ALTER ROLE` or `ALTER DATABASE` applies to new connections only.
+
 ### Session Time Zone
 
 After `SET NAMES`, every connection runs `SET TIME ZONE`, so the session follows [`database.timezone`](/docs/packages/database/#the-database-session-time-zone) whatever the server's or the role's `TimeZone` is, and a reconnect is pinned again:
@@ -414,7 +421,7 @@ Implements `IntrospectorInterface` and `ExpressionDefaultMatcherInterface`. Read
 
 | Method | Description |
 |---|---|
-| `getTables(): array` | List all table names in the configured schema |
+| `getTables(): array` | List all table names in the schemas on the connection's `search_path`, or in the one schema passed as the optional `$schema` constructor argument |
 | `getTable(string $name): ?Table` | Get full table metadata (columns, indexes, foreign keys) |
 | `tableExists(string $name): bool` | Check if a table exists |
 | `getColumns(string $table): array` | Get column definitions for a table. A default that isn't a literal is returned as an `Expression`, and a string literal that reads like a function (`'now()'`) as a `Literal` |
