@@ -91,15 +91,18 @@ class ApiController
     #[Get('/api/hello/{name}')]
     public function greet(string $name): Response
     {
-        return Response::json(['message' => "Hello, {$name}!", 'framework' => 'Marko']);
+        return Response::json([
+            'message' => "Hello, {$name}!",
+            'framework' => 'Marko',
+        ]);
     }
 }
 ```
 
-Open `http://localhost:8000/api/hello/World` and you'll see:
+Open `http://localhost:8000/api/hello/world` and you'll see:
 
 ```json
-{"message":"Hello, World!","framework":"Marko"}
+{"message":"Hello, world!","framework":"Marko"}
 ```
 
 ## What You've Learned
