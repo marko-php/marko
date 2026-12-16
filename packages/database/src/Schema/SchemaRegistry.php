@@ -64,6 +64,7 @@ class SchemaRegistry
             );
         }
 
+        $this->assertTableNameAvailable($metadata->tableName, $entityClass);
         $table = $this->schemaBuilder->build($metadata);
 
         $this->claimNames(
@@ -130,6 +131,7 @@ class SchemaRegistry
         // Pass 2: build each parent table, merge extenders
         foreach ($parentClasses as $parentClass) {
             $parentMetadata = $allMetadata[$parentClass];
+            $this->assertTableNameAvailable($parentMetadata->tableName, $parentClass);
             $table = $this->schemaBuilder->build($parentMetadata);
 
             $extenderClasses = $parentToExtenders[$parentClass] ?? [];
@@ -286,6 +288,25 @@ class SchemaRegistry
             $this->tables[$parentMetadata->tableName] = $table;
             $this->entityClasses[$parentMetadata->tableName] = $parentClass;
             $this->metadata[$parentMetadata->tableName] = $parentMetadata;
+        }
+    }
+
+    /**
+     * @param class-string $entityClass
+     *
+     * @throws EntityException
+     */
+    private function assertTableNameAvailable(
+        string $tableName,
+        string $entityClass,
+    ): void {
+        $owner = $this->entityClasses[$tableName] ?? null;
+
+        if (
+            $owner !== null
+            && $owner !== $entityClass
+        ) {
+            throw EntityException::duplicateTableName($tableName, $owner, $entityClass);
         }
     }
 

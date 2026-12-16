@@ -156,6 +156,14 @@ class UniqHost extends Entity
     public int $id;
 }
 
+#[Table('uniq_host')]
+class UniqOtherHost extends Entity
+{
+    /** @noinspection PhpUnused - Entity property for structural definition */
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public int $id;
+}
+
 #[Table(extends: UniqHost::class)]
 #[Index(['code'], name: 'idx_shared')]
 class UniqHostIndexExtender extends Entity
@@ -195,6 +203,35 @@ beforeEach(function (): void {
 });
 
 describe('SchemaRegistry name uniqueness', function (): void {
+    it('names the table and both entities when two entities declare the same table', function (): void {
+        try {
+            $this->registry->registerEntities([UniqHost::class, UniqOtherHost::class]);
+            $this->fail('Expected EntityException');
+        } catch (EntityException $exception) {
+            expect($exception->getMessage())
+                ->toContain("Table 'uniq_host'")
+                ->toContain(UniqHost::class)
+                ->toContain(UniqOtherHost::class)
+                ->and($exception->getSuggestion())->toContain('#[Table(extends:');
+        }
+    });
+
+    it('keeps the original entity when registerEntity rejects a duplicate table name', function (): void {
+        $this->registry->registerEntity(UniqHost::class);
+
+        expect(fn () => $this->registry->registerEntity(UniqOtherHost::class))
+            ->toThrow(EntityException::class, "Table 'uniq_host'");
+
+        expect($this->registry->getEntityClass('uniq_host'))->toBe(UniqHost::class);
+    });
+
+    it('rejects a batch that claims a table already registered by another entity', function (): void {
+        $this->registry->registerEntity(UniqHost::class);
+
+        expect(fn () => $this->registry->registerEntities([UniqOtherHost::class]))
+            ->toThrow(EntityException::class, "Table 'uniq_host'");
+    });
+
     it('throws when two tables declare the same index name', function (): void {
         expect(fn () => $this->registry->registerEntities([UniqIndexA::class, UniqIndexB::class]))
             ->toThrow(EntityException::class, "Index 'idx_shared'");
