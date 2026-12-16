@@ -8,6 +8,7 @@ use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\SchemaBuilder;
 use Marko\Database\Exceptions\EntityException;
+use ReflectionClass;
 
 /**
  * Registry of all discovered entity schemas.
@@ -305,6 +306,7 @@ class SchemaRegistry
         if (
             $owner !== null
             && $owner !== $entityClass
+            && new ReflectionClass($owner)->getName() !== new ReflectionClass($entityClass)->getName()
         ) {
             throw EntityException::duplicateTableName($tableName, $owner, $entityClass);
         }

@@ -321,6 +321,25 @@ describe('SchemaRegistry name uniqueness', function (): void {
             ->toThrow(EntityException::class, "Index 'uniq_order_items_id_index'");
     });
 
+    it('allows the same entity to be registered under another spelling', function (string $class): void {
+        $this->registry->registerEntity(UniqHost::class);
+        $this->registry->registerEntity($class);
+
+        expect($this->registry->getTableNames())->toBe(['uniq_host']);
+    })->with([
+        'leading backslash' => ['\\' . UniqHost::class],
+        'different case' => [strtolower(UniqHost::class)],
+    ]);
+
+    it('allows a class alias and the original entity in the same batch', function (): void {
+        $alias = __NAMESPACE__ . '\\UniqHostAlias';
+        class_alias(UniqHost::class, $alias);
+
+        $this->registry->registerEntities([$alias, UniqHost::class]);
+
+        expect($this->registry->getTableNames())->toBe(['uniq_host']);
+    });
+
     it('does not report a table re-registered under the same name as a duplicate', function (): void {
         $this->registry->registerEntity(UniqIndexA::class);
         $this->registry->registerEntity(UniqIndexA::class);
