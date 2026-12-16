@@ -80,7 +80,7 @@ afterEach(function (): void {
     }
 });
 
-describe('PostgreSQL committing an aborted transaction', function (): void {
+describe('PostgreSQL aborted transactions', function (): void {
     it('throws when transaction() commits after a statement in it failed', function (): void {
         $exception = null;
 
@@ -107,6 +107,21 @@ describe('PostgreSQL committing an aborted transaction', function (): void {
 
         expect(fn () => $this->connection->commit())->toThrow(TransactionException::class)
             ->and(pgsqlAbortedNames($this->contender))->toBeEmpty();
+    });
+
+    it('keeps the 25P02 error when starting a savepoint in an aborted transaction', function (): void {
+        $this->connection->beginTransaction();
+        pgsqlAbortedSwallowFailure($this->connection);
+
+        expect(fn () => $this->connection->transaction(fn () => null))
+            ->toThrow(function (TransactionException $exception): void {
+                $previous = $exception->getPrevious();
+
+                expect($previous)->toBeInstanceOf(QueryException::class)
+                    ->and($previous->sqlState())->toBe('25P02')
+                    ->and($previous->sql())->toBe('SAVEPOINT marko_sp_1');
+            })
+            ->and($this->connection->transactionLevel())->toBe(1);
     });
 
     it('keeps the 25P02 error as the previous exception', function (): void {

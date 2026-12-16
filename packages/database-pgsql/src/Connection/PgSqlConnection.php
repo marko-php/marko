@@ -379,7 +379,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * marked lost) throws LostConnectionException and no statement reaches a
      * new connection until the caller rolls the transaction back.
      *
-     * @throws ConnectionException|QueryException|LostConnectionException
+     * @throws ConnectionException|QueryException|LostConnectionException|TransactionException
      */
     public function beginTransaction(): void
     {
@@ -397,7 +397,11 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
                         $this->pdo->exec($statement);
                     }
                 } catch (PDOException $e) {
-                    throw $this->exceptionTranslator->translate($e, $statement, []);
+                    $error = $this->exceptionTranslator->translate($e, $statement, []);
+
+                    throw ($level > 0 && $error->sqlState() === self::ABORTED_TRANSACTION_SQLSTATE)
+                        ? TransactionException::statementFailedInTransaction($error)
+                        : $error;
                 }
 
                 $this->transactionState->begin();

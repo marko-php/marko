@@ -76,15 +76,15 @@ class TransactionException extends MarkoException
     }
 
     /**
-     * @param Throwable $previous The error the database raised for the commit of the aborted transaction
+     * @param Throwable $previous The error the database raised for the commit or savepoint operation
      */
     public static function statementFailedInTransaction(
         Throwable $previous,
     ): self {
         return new self(
             message: 'A statement failed inside this transaction, so the database aborted it and nothing was committed',
-            context: 'Committing a transaction (or ending a nested transaction()) after a statement in it failed '
-                . 'and its exception was caught',
+            context: 'Creating a savepoint, releasing a savepoint or committing a transaction after a statement '
+                . 'failed and its exception was caught',
             suggestion: 'Roll the transaction back when a statement in it fails. To let one statement fail and keep '
                 . 'the rest of the work, run it in a nested transaction() (a savepoint) and catch the exception '
                 . 'outside that call',

@@ -21,7 +21,7 @@ describe('TransactionException', function (): void {
             'A statement failed inside this transaction, so the database aborted it and nothing was committed',
         )
             ->and($exception->getContext())->toBe(
-                'Committing a transaction (or ending a nested transaction()) after a statement in it failed and its exception was caught',
+                'Creating a savepoint, releasing a savepoint or committing a transaction after a statement failed and its exception was caught',
             )
             ->and($exception->getSuggestion())->toBe(
                 'Roll the transaction back when a statement in it fails. To let one statement fail and keep the rest of the work, run it in a nested transaction() (a savepoint) and catch the exception outside that call',
