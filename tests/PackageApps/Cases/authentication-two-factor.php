@@ -6,6 +6,7 @@ use Marko\Core\Application;
 use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 use OTPHP\TOTP;
+use Psr\Clock\ClockInterface;
 
 return new PackageCase(
     with: ['session-file', 'cache-array', 'hashing'],
@@ -390,7 +391,7 @@ return new PackageCase(
         $secret = (string) $setup->json('secret');
         $recoveryCodes = (array) $setup->json('recovery_codes');
         $wrongConfirmation = $client->post('/two-factor/confirm', ['code' => '000000']);
-        $code = TOTP::createFromSecret($secret)->now();
+        $code = TOTP::createFromSecret($secret, $app->container->get(ClockInterface::class))->now();
         $confirmation = $client->post('/two-factor/confirm', ['code' => $code]);
         $client->post('/logout');
 

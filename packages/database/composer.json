@@ -15,7 +15,8 @@
         "pestphp/pest": "^5.3"
     },
     "suggest": {
-        "marko/encryption": "Required for #[Encrypted] columns (install a driver such as marko/encryption-openssl)"
+        "marko/encryption": "Required for #[Encrypted] columns (install a driver such as marko/encryption-openssl)",
+        "marko/routing": "Required for #[BindEntity], which gives a controller action the entity of a route parameter"
     },
     "autoload": {
         "psr-4": {

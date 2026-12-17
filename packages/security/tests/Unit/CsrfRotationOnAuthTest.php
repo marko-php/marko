@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Authentication\Event\ImpersonationStartedEvent;
 use Marko\Authentication\Event\LoginEvent;
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Authentication\Guard\SessionGuard;
@@ -20,6 +21,7 @@ use Marko\Routing\Router;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\Security\CsrfTokenManager;
 use Marko\Security\Middleware\CsrfMiddleware;
+use Marko\Security\Observer\RotateCsrfTokenOnImpersonationStarted;
 use Marko\Security\Observer\RotateCsrfTokenOnLogin;
 use Marko\Security\Observer\RotateCsrfTokenOnLogout;
 use Marko\Security\Tests\Helpers;
@@ -169,5 +171,48 @@ describe('CSRF token rotation on login and logout', function (): void {
 
         expect($csrf->validate($loggedInToken))->toBeFalse()
             ->and($csrf->get())->not->toBe($loggedInToken);
+    });
+});
+
+/**
+ * A SessionGuard whose impersonation events reach the security package's CSRF observers.
+ */
+function csrfImpersonatingGuard(
+    FakeSession $session,
+    CsrfTokenManager $csrf,
+): SessionGuard {
+    $container = new Container();
+    $container->instance(CsrfTokenManagerInterface::class, $csrf);
+
+    $registry = new ObserverRegistry();
+    $registry->register(new ObserverDefinition(
+        observerClass: RotateCsrfTokenOnImpersonationStarted::class,
+        eventClass: ImpersonationStartedEvent::class,
+    ));
+
+    return new SessionGuard(
+        session: $session,
+        provider: new FakeUserProvider([
+            42 => new FakeAuthenticatable(id: 42),
+            43 => new FakeAuthenticatable(id: 43),
+        ]),
+        name: 'web',
+        eventDispatcher: new EventDispatcher($container, $registry),
+    );
+}
+
+describe('CSRF token rotation on impersonation', function (): void {
+    it('rotates the CSRF token when impersonation starts', function (): void {
+        $session = new FakeSession();
+        $session->start();
+        $csrf = csrfRotationManager($session);
+        $guard = csrfImpersonatingGuard($session, $csrf);
+        $guard->login(new FakeAuthenticatable(id: 42));
+        $administratorToken = $csrf->get();
+
+        $guard->impersonate(new FakeAuthenticatable(id: 43));
+
+        expect($csrf->validate($administratorToken))->toBeFalse()
+            ->and($csrf->get())->not->toBe($administratorToken);
     });
 });

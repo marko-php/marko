@@ -17,7 +17,7 @@
         "marko/testing": "self.version"
     },
     "suggest": {
-        "marko/authentication": "Rotates the CSRF token on login and logout"
+        "marko/authentication": "Rotates the CSRF token on login, logout and impersonation"
     },
     "autoload": {
         "psr-4": {

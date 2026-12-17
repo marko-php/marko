@@ -141,7 +141,7 @@ A value that is not a case, or does not fit the backing type, is a `400` that li
 
 ### Parameter Attributes
 
-An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user.
+An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user. `#[BindEntity]` in [marko/database](/docs/packages/database/#entities-from-route-parameters) is another: it hands the action the entity that a route parameter names.
 
 ```php
 use Attribute;
@@ -196,6 +196,8 @@ public function dashboard(#[Tenant] TenantContext $tenant): Response
 Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it.
 
 PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
+
+Forgetting the attribute throws a `RouteException` when routes are discovered. The check compares parameters by position, so an override may rename them. It looks at every parent class that declares the action, but not at private methods. A parameter that carries another attribute that implements `ResolvesParameterInterface` passes: that is a choice to take the value from somewhere else. `#[FromQuery]`, `#[FromBody]` and `#[FromInput]` do not count.
 
 ### Available Methods
 
@@ -1153,6 +1155,8 @@ class MyPostController extends PostController
 ```
 
 Inherited routes keep everything the parent declared: path, `#[RoutePrefix]`, name, class-level `#[Middleware]` and `#[WithoutMiddleware]`. They dispatch to your class.
+
+An override must repeat the parameter attributes of the action it replaces, such as `#[CurrentUser]`. PHP does not inherit them, and route discovery throws when one is missing (see [Parameter Attributes](#parameter-attributes)).
 
 An override that declares its own route attribute keeps the middleware the same action had in every ancestor class: `#[Middleware]`, the route attribute's `middleware:` argument and `#[WithoutMiddleware]` exclusions. Overriding an admin action does not drop its `AdminAuthMiddleware`, and overriding a login action does not drop its rate-limit or CSRF middleware. The stack is built in this order, with duplicates dropped (first occurrence wins):
 

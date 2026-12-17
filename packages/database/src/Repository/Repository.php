@@ -296,6 +296,29 @@ abstract class Repository implements RepositoryInterface
     }
 
     /**
+     * Find a single entity matching the given criteria or throw an exception.
+     *
+     * @param array<string, mixed> $criteria Pairs to match, as for findOneBy()
+     * @return TEntity
+     *
+     * @throws EntityException|EntityNotFoundException|RepositoryException
+     */
+    public function findOneByOrFail(
+        array $criteria,
+    ): Entity {
+        $entity = $this->findOneBy($criteria);
+
+        if ($entity === null) {
+            throw RepositoryException::entityNotFoundBy(
+                static::ENTITY_CLASS,
+                array_map(strval(?), array_keys($criteria)),
+            );
+        }
+
+        return $entity;
+    }
+
+    /**
      * Save an entity (insert or update).
      *
      * An update throws when the entity's primary key differs from the one it was loaded or saved
