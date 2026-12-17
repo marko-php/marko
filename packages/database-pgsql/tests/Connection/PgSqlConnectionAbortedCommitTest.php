@@ -100,7 +100,7 @@ function makeRawRecordingPgSqlConnection(
     };
 }
 
-describe('PgSqlConnection committing an aborted transaction', function (): void {
+describe('PgSqlConnection aborted transactions', function (): void {
     it('sends the outermost commit with a probe that fails on an aborted transaction', function (): void {
         $statements = [];
         $connection = makeRawRecordingPgSqlConnection($statements);
@@ -199,6 +199,32 @@ describe('PgSqlConnection committing an aborted transaction', function (): void 
             ]);
 
         $connection->commit();
+
+        expect($connection->transactionLevel())->toBe(0);
+    });
+
+    it('throws the aborted transaction exception when starting a savepoint fails with 25P02', function (): void {
+        $connection = makeAbortedCommitConnection([
+            fn (LossyPdo $pdo) => $pdo->execFailures = ['SAVEPOINT' => LossyPdo::abortedTransaction()],
+        ]);
+        $connection->beginTransaction();
+
+        $exception = null;
+
+        try {
+            $connection->beginTransaction();
+        } catch (TransactionException $e) {
+            $exception = $e;
+        }
+
+        $previous = $exception?->getPrevious();
+
+        expect($exception)->toBeInstanceOf(TransactionException::class)
+            ->and($previous)->toBeInstanceOf(QueryException::class)
+            ->and($previous?->sqlState())->toBe('25P02')
+            ->and($connection->transactionLevel())->toBe(1);
+
+        $connection->rollback();
 
         expect($connection->transactionLevel())->toBe(0);
     });
