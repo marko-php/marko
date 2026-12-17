@@ -197,6 +197,8 @@ class HomeController
 
 **Wrong class.** If the signed-in user is not an instance of the declared type, the action does not run. An `AuthException` names the declared class, the class of the user and the guard. This also applies to a nullable parameter: a user of the wrong class is not a guest. Declare the type the guard's provider returns, or set `guard:` to the guard that signs in that class.
 
+**Overriding an action.** PHP does not inherit parameter attributes. An action that overrides a parent action must repeat `#[CurrentUser]` on its own parameter, or route discovery throws a `RouteException`. See [Overriding Vendor Routes](/docs/packages/routing/#overriding-vendor-routes).
+
 ### Commands and Queue Jobs
 
 A guard knows its user only while an HTTP request is being handled. In a command, a queue job or boot code, `user()` and `id()` throw an `AuthException`, `check()` returns `false` and `guest()` returns `true`. The session is not touched. Pass the user's id to the job and load the user from it, or ask `check()` first in code that runs both inside and outside a request:

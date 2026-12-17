@@ -12,6 +12,7 @@ use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Routing\Attributes\ResolvesParameterInterface;
 use Marko\Routing\Attributes\Route;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
@@ -19,6 +20,7 @@ use Psr\Container\ContainerExceptionInterface;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
+use ReflectionParameter;
 
 /**
  * Live route discovery: scans every module's src/ directory for controllers
@@ -92,11 +94,55 @@ readonly class RouteCollector
     private function checkParameterAttributes(
         RouteDefinition $route,
     ): void {
-        foreach (new ReflectionMethod($route->controller, $route->action)->getParameters() as $parameter) {
+        $method = new ReflectionMethod($route->controller, $route->action);
+
+        foreach ($method->getParameters() as $parameter) {
             $this->attributeReader->assertParameterAttributesExist($parameter, $route->controller);
-            $this->attributeReader
-                ->parameterResolver($parameter, $route->controller, $route->action)
-                ?->validate($parameter, $route);
+            $resolver = $this->attributeReader->parameterResolver($parameter, $route->controller, $route->action);
+
+            if ($resolver === null) {
+                $this->assertResolverNotDropped($method, $parameter, $route);
+
+                continue;
+            }
+
+            $resolver->validate($parameter, $route);
+        }
+    }
+
+    /**
+     * PHP does not inherit parameter attributes: a parameter without a resolver attribute must not
+     * have one on the same parameter of the action it overrides.
+     *
+     * @throws RouteException|ReflectionException
+     */
+    private function assertResolverNotDropped(
+        ReflectionMethod $method,
+        ReflectionParameter $parameter,
+        RouteDefinition $route,
+    ): void {
+        $parentClass = $method->getDeclaringClass()->getParentClass();
+
+        while (
+            $parentClass !== false
+            && $parentClass->hasMethod($method->getName())
+        ) {
+            $parentMethod = $parentClass->getMethod($method->getName());
+            $parentParameter = $parentMethod->getParameters()[$parameter->getPosition()] ?? null;
+            $attributes = ($parentParameter === null || $parentMethod->isPrivate())
+                ? []
+                : $this->attributeReader->matching($parentParameter, ResolvesParameterInterface::class);
+
+            if ($attributes !== []) {
+                throw RouteException::droppedParameterAttribute(
+                    parameter: $parameter,
+                    attribute: $attributes[0]->getName(),
+                    parentClass: $parentMethod->getDeclaringClass()->getName(),
+                    route: $route,
+                );
+            }
+
+            $parentClass = $parentMethod->getDeclaringClass()->getParentClass();
         }
     }
 

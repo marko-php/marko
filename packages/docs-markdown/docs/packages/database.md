@@ -850,6 +850,7 @@ Marko checks every `#[BindEntity]` when it collects the routes, and again when t
 - the `by` property does not exist, is not public, or has no `#[Column]`
 - the property has a `#[Cast]`, is `#[Encrypted]`, or has a type or column type that cannot be bound
 - the `scope` does not implement `RouteBindingScopeInterface`
+- an action overrides a parent action, and its parameter does not repeat `#[BindEntity]`. PHP does not inherit parameter attributes. See [Overriding Vendor Routes](/docs/packages/routing/#overriding-vendor-routes)
 
 #### Column Types It Can Bind
 

@@ -197,6 +197,8 @@ Two more checks run at the same time. A parameter that has more than one attribu
 
 PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
 
+Forgetting the attribute throws a `RouteException` when routes are discovered. The check compares parameters by position, so an override may rename them. It looks at every parent class that declares the action, but not at private methods. A parameter that carries another attribute that implements `ResolvesParameterInterface` passes: that is a choice to take the value from somewhere else. `#[FromQuery]`, `#[FromBody]` and `#[FromInput]` do not count.
+
 ### Available Methods
 
 ```php
@@ -1153,6 +1155,8 @@ class MyPostController extends PostController
 ```
 
 Inherited routes keep everything the parent declared: path, `#[RoutePrefix]`, name, class-level `#[Middleware]` and `#[WithoutMiddleware]`. They dispatch to your class.
+
+An override must repeat the parameter attributes of the action it replaces, such as `#[CurrentUser]`. PHP does not inherit them, and route discovery throws when one is missing (see [Parameter Attributes](#parameter-attributes)).
 
 An override that declares its own route attribute keeps the middleware the same action had in every ancestor class: `#[Middleware]`, the route attribute's `middleware:` argument and `#[WithoutMiddleware]` exclusions. Overriding an admin action does not drop its `AdminAuthMiddleware`, and overriding a login action does not drop its rate-limit or CSRF middleware. The stack is built in this order, with duplicates dropped (first occurrence wins):
 

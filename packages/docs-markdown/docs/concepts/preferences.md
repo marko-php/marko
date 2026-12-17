@@ -30,6 +30,8 @@ class CustomPostController extends PostController
 
 Now everywhere the system would create `PostController`, it creates `CustomPostController` instead. No configuration files, no binding overrides — the attribute declares the intent right on the class.
 
+When you override a routed action, repeat any parameter attribute such as `#[CurrentUser]` or `#[BindEntity]` on your parameter. PHP does not inherit it, and route discovery throws a `RouteException` if it is missing. See [Overriding Vendor Routes](/docs/packages/routing/#overriding-vendor-routes).
+
 ## When to Use Preferences
 
 Preferences are the right tool when you want to **replace a concrete class**:
