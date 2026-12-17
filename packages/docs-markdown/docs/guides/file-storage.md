@@ -404,7 +404,7 @@ readonly class AuditedLocalFilesystem extends LocalFilesystem
 }
 ```
 
-Override `writeStream()` as well as `write()`: the local driver's `writeStream()` does not call `write()`. A Preference or plugin that changes what `readStream()` returns must cover `readRange()` too.
+Override `writeStream()` as well as `write()`: the local driver's `writeStream()` does not call `write()`. A Preference or plugin that changes what `readStream()` returns also applies to range requests on a local disk, if the stream can seek. On S3 it must cover `readRange()` too. See the customization sections of the [local](/docs/packages/filesystem-local/#customization) and [S3](/docs/packages/filesystem-s3/#customization) drivers.
 
 ## Testing
 
