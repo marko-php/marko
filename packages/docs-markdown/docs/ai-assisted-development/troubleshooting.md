@@ -226,6 +226,10 @@ marko lsp:serve
 
 4. In PhpStorm: check **Settings > Languages & Frameworks > Language Servers** for connection status.
 
+### The language server stops with an out-of-memory message
+
+The project has a PHP file that is too large for PHP's `memory_limit`, often a generated one. With the Claude Code plugin, set `MARKO_LSP_MEMORY_LIMIT`, for example to `512M`, and restart Claude Code. In an editor config, start the server with `php -d memory_limit=512M vendor/bin/marko lsp:serve`. See [Memory limit](/docs/ai-assisted-development/lsp/#memory-limit).
+
 ### Completions appear but are stale or incorrect
 
 The running MCP and LSP servers re-check staleness on every read for `app/`, `modules/`, the project-root `config/`, and Composer installs, so completions self-heal without any manual step, including after `composer require` or `composer update`. If you hand-edited a file inside `vendor/`, or you want to force a clean rebuild for any other reason, run:
