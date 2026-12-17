@@ -207,7 +207,7 @@ In earlier releases, `SecurityHeadersMiddleware` only ran on routes that declare
 
 ### Token Rotation on Login and Logout
 
-When [marko/authentication](/docs/packages/authentication/) is installed, the token is regenerated on every `LoginEvent` and `LogoutEvent` (by the `RotateCsrfTokenOnLogin` and `RotateCsrfTokenOnLogout` observers). A token issued before login --- including one an attacker learned by planting a session from a sibling subdomain --- stops validating on every request after the one that logged the victim in, and the next person on a shared machine does not inherit the logged-out user's token. Forms rendered before the login or logout must be reloaded to pick up the new token. Without marko/authentication these events are never dispatched, so nothing changes.
+When [marko/authentication](/docs/packages/authentication/) is installed, the token is regenerated on every `LoginEvent` and `LogoutEvent` (by the `RotateCsrfTokenOnLogin` and `RotateCsrfTokenOnLogout` observers). A token issued before login --- including one an attacker learned by planting a session from a sibling subdomain --- stops validating on every request after the one that logged the victim in, and the next person on a shared machine does not inherit the logged-out user's token. The token is also regenerated when an [impersonation](/docs/packages/authentication/#impersonating-a-user) starts and stops (by the `RotateCsrfTokenOnImpersonationStarted` and `RotateCsrfTokenOnImpersonationStopped` observers). Forms rendered before any of these must be reloaded to pick up the new token. Without marko/authentication these events are never dispatched, so nothing changes.
 
 ### Using the CSRF Token Manager Directly
 

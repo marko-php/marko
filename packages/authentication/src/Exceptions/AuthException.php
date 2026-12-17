@@ -97,6 +97,85 @@ class AuthException extends Exception
         ));
     }
 
+    public static function impersonationUnsupported(
+        string $guard,
+        string $guardClass,
+    ): UnsupportedAuthFeatureException {
+        return new UnsupportedAuthFeatureException(new UnsupportedFeature(
+            feature: 'impersonation',
+            driver: $guardClass,
+            suggestion: 'Impersonate on a session guard, or pass the name of one to impersonationGuard()',
+            context: "$guardClass does not implement Marko\\Authentication\\Contracts\\ImpersonationGuardInterface. Stateless guards keep no session to switch between two users",
+            message: "Guard '$guard' cannot impersonate",
+        ));
+    }
+
+    public static function impersonationNeedsUser(
+        string $guard,
+    ): self {
+        return new self(
+            message: "Guard '$guard' has no signed-in user to impersonate from",
+            context: 'impersonate() was called, but nobody is signed in on this guard, so there is no administrator to return to',
+            suggestion: 'Sign the administrator in first, and check check() before offering impersonation',
+        );
+    }
+
+    public static function alreadyImpersonating(
+        string $guard,
+    ): self {
+        return new self(
+            message: "Guard '$guard' is already impersonating a user",
+            context: 'impersonate() was called while an impersonation is active, and the session keeps only one administrator to return to',
+            suggestion: 'Call stopImpersonating() first, then impersonate the other user',
+        );
+    }
+
+    public static function notImpersonating(
+        string $guard,
+    ): self {
+        return new self(
+            message: "Guard '$guard' is not impersonating a user",
+            context: 'stopImpersonating() was called, but there is no administrator to return to: no impersonation is active, or its session ended because it was no longer valid',
+            suggestion: 'Check isImpersonating() before calling stopImpersonating()',
+        );
+    }
+
+    public static function impersonationTargetNotFound(
+        string $guard,
+        int|string $id,
+        string $provider,
+    ): self {
+        return new self(
+            message: "Guard '$guard' cannot impersonate: its provider $provider does not know user '$id'",
+            context: "impersonate() looks the target up by id in the provider of guard '$guard' before it changes the session",
+            suggestion: 'Pass a user loaded from the same provider as the guard (the user may have been deleted meanwhile)',
+        );
+    }
+
+    public static function impersonationTargetFromAnotherProvider(
+        string $guard,
+        int|string $id,
+        string $givenClass,
+        string $storedClass,
+    ): self {
+        return new self(
+            message: "Guard '$guard' cannot impersonate this $givenClass: its id '$id' belongs to a $storedClass of the guard's provider",
+            context: 'The target comes from another provider than the one of the guard. The session keeps only the id, so the next request would load a different person under it',
+            suggestion: "Load the target from the provider of guard '$guard' (a $storedClass), or use the guard of the provider the target belongs to",
+        );
+    }
+
+    public static function impersonatingSelf(
+        string $guard,
+        int|string $id,
+    ): self {
+        return new self(
+            message: "Guard '$guard' cannot impersonate the user who is signed in (id $id)",
+            context: 'impersonate() was given the signed-in user itself (the provider resolves the target to the current user), which would end in an administrator impersonating themselves',
+            suggestion: 'Pass another user, and check the id of the target before calling impersonate()',
+        );
+    }
+
     public static function rememberTokenNotStored(
         string $guard,
         string $provider,

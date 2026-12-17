@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\ImpersonationGuardInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Event\LoginEvent;
@@ -944,6 +945,57 @@ describe('logoutOtherDevices', function (): void {
     it('throws for a guard that cannot log out other devices', function (): void {
         expect(fn () => $this->manager->logoutOtherDevices($this->user, 'api'))
             ->toThrow(AuthException::class, "Guard 'api' cannot log out other devices");
+    });
+});
+
+describe('impersonationGuard', function (): void {
+    beforeEach(function (): void {
+        $session = new FakeSession();
+        $session->start();
+        $this->manager = new AuthManager(
+            config: new AuthConfig(new FakeConfigRepository([
+                'authentication.remember.cookie.prefix' => 'remember_',
+                'authentication.default.guard' => 'web',
+                'authentication.guards' => [
+                    'web' => ['driver' => 'session'],
+                    'admin' => ['driver' => 'session'],
+                    'api' => ['driver' => 'token'],
+                ],
+            ])),
+            session: $session,
+            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
+            eventDispatcher: new FakeEventDispatcher(),
+            cookieJar: new FakeCookieJar(),
+            rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
+            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        );
+    });
+
+    it('returns the guard for impersonation', function (): void {
+        $default = $this->manager->impersonationGuard();
+        $named = $this->manager->impersonationGuard('admin');
+
+        expect($default)->toBeInstanceOf(ImpersonationGuardInterface::class)
+            ->and($default)->toBe($this->manager->guard())
+            ->and($named)->toBeInstanceOf(ImpersonationGuardInterface::class)
+            ->and($named->getName())->toBe('admin');
+    });
+
+    it('throws for a guard that cannot impersonate', function (): void {
+        $exception = null;
+
+        try {
+            $this->manager->impersonationGuard('api');
+        } catch (AuthException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(AuthException::class)
+            ->and($exception->getMessage())->toBe("Guard 'api' cannot impersonate")
+            ->and($exception->getContext())
+            ->toContain(StatelessFakeGuard::class)
+            ->toContain('ImpersonationGuardInterface');
     });
 });
 

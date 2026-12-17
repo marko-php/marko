@@ -8,6 +8,7 @@ use Marko\Authentication\Config\AuthConfig;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
 use Marko\Authentication\Contracts\CookieJarInterface;
 use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Contracts\ImpersonationGuardInterface;
 use Marko\Authentication\Contracts\LoginChallengeInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\OtherDeviceLogoutInterface;
@@ -294,6 +295,24 @@ class AuthManager implements ResettableInterface
         }
 
         $guardInstance->logoutOtherDevices($user);
+    }
+
+    /**
+     * A guard (default: the default guard) that can act as another user and return to the
+     * administrator's own account.
+     *
+     * @throws AuthException|ConfigNotFoundException|NoDriverException
+     */
+    public function impersonationGuard(
+        ?string $guard = null,
+    ): ImpersonationGuardInterface {
+        $guardInstance = $this->guard($guard);
+
+        if (!$guardInstance instanceof ImpersonationGuardInterface) {
+            throw AuthException::impersonationUnsupported($guardInstance->getName(), $guardInstance::class);
+        }
+
+        return $guardInstance;
     }
 
     /**
