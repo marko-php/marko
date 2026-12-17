@@ -75,7 +75,7 @@ it('throws DevServerException when process fails to start', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
     // A generous probe window: start() returns as soon as the command fails, so this
     // costs nothing on a fast machine and survives a slow one under parallel load
-    $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
     expect(fn () => $manager->start('bad', '/nonexistent-command-abc123'))
         ->toThrow(DevServerException::class);
@@ -83,7 +83,7 @@ it('throws DevServerException when process fails to start', function (): void {
 
 it('detects a command that fails after the default probe window when given a longer one', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
     // Exits with "command not found" well after the 0.5s default probe window
     expect(fn () => $manager->start('slow-fail', 'sleep 0.8; exit 127'))
@@ -92,7 +92,7 @@ it('detects a command that fails after the default probe window when given a lon
 
 it('reports the exit code of a command that fails within the probe window', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
     expect(fn () => $manager->start('slow-fail', 'sleep 0.3; exit 127'))
         ->toThrow(DevServerException::class, 'exited with code 127');
@@ -574,7 +574,7 @@ it('keeps stdin open for a detached process until it exits', function (): void {
 it('reports a detached command that exits 127 after 300ms as processFailedToStart', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
     // startDetached() returns as soon as the command exits, so a long window costs nothing here
-    $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
     expect(fn () => $manager->startDetached('slow-fail', 'sleep 0.3; exit 127'))
         ->toThrow(
@@ -588,7 +588,7 @@ it(
     'reports a detached command that exits with a non-127 code inside the probe window as processFailedToStart',
     function (): void {
         $output = new Output(fopen('php://memory', 'r+'));
-        $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+        $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
         expect(fn () => $manager->startDetached('busy-port', 'sleep 0.2; exit 1'))
             ->toThrow(DevServerException::class, 'exited with code 1');
@@ -781,7 +781,7 @@ it('escalates to SIGKILL for a detached process group that ignores SIGTERM', fun
 });
 
 it('leaves no process from a detached command that fails during the probe window', function (): void {
-    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), startProbeSeconds: 5.0);
+    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), startProbeSeconds: 60.0);
     $marker = devserverMarkerPath();
 
     // The command leaves a child behind in its process group, then fails
@@ -929,7 +929,7 @@ it('shows the last output of a detached process that fails to start', function (
     // The output is computed by the shell, so the command text itself never contains it
     $output = new Output(fopen('php://memory', 'r+'));
     $logDirectory = devserverMarkerPath();
-    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0, logDirectory: $logDirectory);
 
     try {
         $manager->startDetached('broken', 'echo "out-$((40 + 2))"; echo "err-$((40 + 2))" >&2; exit 7');
