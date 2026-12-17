@@ -98,7 +98,7 @@ readonly class HttpExceptionResponderDiscovery
     }
 
     /**
-     * @throws HttpExceptionResponderException
+     * @throws HttpExceptionResponderException|ModuleException
      */
     private function definitionFor(
         string $filePath,

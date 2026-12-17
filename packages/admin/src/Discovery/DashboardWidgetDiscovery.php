@@ -89,6 +89,9 @@ readonly class DashboardWidgetDiscovery
         return $widgetClasses;
     }
 
+    /**
+     * @throws ModuleException
+     */
     private function declaresDashboardWidget(
         string $filePath,
         string $className,

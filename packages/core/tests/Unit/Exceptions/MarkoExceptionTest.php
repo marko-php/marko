@@ -16,6 +16,19 @@ describe('inferBasePackageName', function (): void {
             ->toBe('marko/page-cache');
     });
 
+    it('infers the base package of a namespace whose package name has no hyphen', function (): void {
+        expect(MarkoException::inferBasePackageName('Marko\CodeIndexer\Indexer'))
+            ->toBe('marko/codeindexer')
+            ->and(MarkoException::inferBasePackageName('Marko\DevAi\Skill'))
+            ->toBe('marko/devai')
+            ->and(MarkoException::inferBasePackageName('Marko\DevServer\Server'))
+            ->toBe('marko/devserver')
+            ->and(MarkoException::inferBasePackageName('Marko\PubSub\Subscriber'))
+            ->toBe('marko/pubsub')
+            ->and(MarkoException::inferBasePackageName('Marko\RateLimiter\Limiter'))
+            ->toBe('marko/ratelimiter');
+    });
+
     it('returns null for non-Marko or too-short class names', function (): void {
         expect(MarkoException::inferBasePackageName('Acme\Widget\Widget'))->toBeNull()
             ->and(MarkoException::inferBasePackageName('Marko'))->toBeNull();

@@ -94,7 +94,7 @@ readonly class GateHookDiscovery
     }
 
     /**
-     * @throws GateHookException
+     * @throws GateHookException|ModuleException
      */
     private function definitionFor(
         string $filePath,
