@@ -49,6 +49,10 @@ marko up --detach
 
 Use `marko status` and `marko down` to manage background services.
 
+Each background service writes its stdout and stderr to `.marko/logs/<name>.log` in your project, for example `.marko/logs/php.log` or `.marko/logs/frontend.log`. Follow one with `tail -f .marko/logs/frontend.log`. The log is emptied each time `marko up` starts the service, and it is kept after `marko down`. When a service exits, its exit code is stored next to the log, so `marko status` can show it later. Characters in a service name that do not belong in a file name are URL-encoded (`queue worker` logs to `queue%20worker.log`).
+
+The skeleton ignores `.marko/` in Git. If your project does not, add `/.marko/logs/` to its `.gitignore`: logs can contain secrets.
+
 Detached mode needs the `posix` and `pcntl` PHP extensions. Without them, `marko up` throws a `DevServerException` that tells you to enable them or use `--foreground`.
 
 ### Startup Failures
@@ -59,7 +63,7 @@ Detached mode needs the `posix` and `pcntl` PHP extensions. Without them, `marko
 - **Missing command**: before spawning each service, the first word of its command is looked up (`command -v` for a bare name, or a file check for a path such as `./tailwindcss`). A command that does not exist or is not executable fails right away with a message such as `Failed to start process 'tailwind' with command: ./tailwindcss --watch ('./tailwindcss' does not exist)`. Leading `VAR=value` assignments, `env` and `exec` are skipped. Commands the shell has to interpret first, such as quoted words, `$(...)` or `if ...; fi`, are not looked up. They are caught by the startup probe below.
 - **Early exit**: each service is watched for a short probe window (0.5 seconds by default) after it starts:
   - **Foreground mode**: the service fails if it exits with code 126 (not executable) or 127 (command not found) during the window. `start()` returns as soon as a service exits, so the window only delays services that keep running. A service that exits with any other code is reported as `[name] exited with code N` while the environment runs.
-  - **Detached mode**: the service fails if it exits during the window for any reason, and the error includes its exit code, for example `(exited with code 127)`. Each detached service runs under a small PHP supervisor that leads the service's process group. The supervisor keeps the service's stdin open, waits for the service to exit, and records its exit code. On a busy machine the supervisor can take longer than the window to take over the process group, so the window ends only once it has. That way `marko status` and `marko down` find the group as soon as `marko up` returns. If the supervisor has not taken over the group 10 seconds after the window ends, the service fails with `(did not become a process group leader within 10 seconds)`.
+  - **Detached mode**: the service fails if it exits during the window for any reason, and the error includes its exit code, for example `(exited with code 127)`, and the last lines it printed. Each detached service runs under a small PHP supervisor that leads the service's process group. The supervisor keeps the service's stdin open, waits for the service to exit, and records its exit code. On a busy machine the supervisor can take longer than the window to take over the process group, so the window ends only once it has. That way `marko status` and `marko down` find the group as soon as `marko up` returns. If the supervisor has not taken over the group 10 seconds after the window ends, the service fails with `(did not become a process group leader within 10 seconds)`.
 
 In foreground mode, `marko up` also waits until the PHP server accepts connections before it starts streaming output. It returns as soon as the first connection succeeds. If the server exits first, `marko up` checks the port again:
 
@@ -87,7 +91,21 @@ If a service's process group survives `SIGKILL` during the rollback, `marko up` 
 marko status
 ```
 
-Shows the name, PID, status (running/stopped), port, and start time for each managed process.
+Shows the name, PID, status (running/stopped), port, and start time for each managed process, then the log file of each one. For a service that stopped, it also shows the exit code and the last log lines:
+
+```text
+NAME        PID     STATUS    PORT    STARTED
+------------------------------------------------------------
+frontend    48213   stopped   -       2026-12-17T10:02:11+00:00
+php         48220   running   8000    2026-12-17T10:02:12+00:00
+
+frontend: /srv/shop/.marko/logs/frontend.log (exited with code 1)
+    error when starting dev server:
+    Error: Port 5173 is already in use
+php: /srv/shop/.marko/logs/php.log
+```
+
+The exit code is unknown when the service was killed together with the process that watches it, for example by `kill -9` on the whole group or a reboot.
 
 ### Opening in Browser
 
@@ -324,6 +342,7 @@ $processManager->stop(string $name): void;
 $processManager->stopAll(): void;
 $processManager->getPid(string $name): ?int;
 $processManager->getPids(): array; // array<string, int>
+$processManager->getLogPath(string $name): ?string;
 $processManager->isRunning(string $name): bool;
 $processManager->getExitCode(string $name): ?int;
 $processManager->collectOutput(string $name): string;
@@ -344,17 +363,18 @@ $processManager = new ProcessManager(
     startProbeSeconds: 1.0, // how long start()/startDetached() watch a new process for an early exit
     statusDirectory: '/tmp', // where startDetached() keeps its short-lived exit status files
     serverReadyTimeoutSeconds: 30.0, // how long waitUntilAccepting() waits for a connection
+    logDirectory: '/path/to/project/.marko/logs', // where startDetached() writes the output of each process
 );
 ```
 
 `start()` and `startDetached()` first look up the command's executable and throw a `DevServerException` if it is missing or not executable. Nothing is spawned in that case. They then watch the new process for `startProbeSeconds` (default 0.5 seconds):
 
 - `start()` throws if the process exits with code 126 or 127 in that window, and returns as soon as the process exits.
-- `startDetached()` throws if the process exits for any reason in that window, and includes the exit code in the message. Before it throws, it stops anything the command left running in its process group. A process that keeps running is only reported once the full window has passed.
+- `startDetached()` throws if the process exits for any reason in that window, and includes the exit code and the last output in the message. Before it throws, it stops anything the command left running in its process group. A process that keeps running is only reported once the full window has passed.
 
 `getExitCode()` returns the exit code of a process started with `start()`, or `null` while it is still running or when the name is unknown. `collectOutput()` returns the stdout and stderr the process has written that `runForeground()` has not streamed yet. Call it before `stop()`, which closes the pipes.
 
-`statusDirectory` defaults to the system temp directory. `startDetached()` removes its status files when the probe window ends.
+The container sets `logDirectory` to `.marko/logs` in the project. `getLogPath()` returns the log file of a process that was started with `startDetached()`. A `ProcessManager` you build yourself without `logDirectory` discards the output of detached processes. Only then does it use `statusDirectory` (default: the system temp directory), and it removes its status files there when the probe window ends.
 
 `isPortAvailable()` returns false when something already accepts connections on the host and port, or when binding it fails with "address already in use". Wildcard hosts (`0.0.0.0`, `::`) are probed through loopback. `waitUntilAccepting()` returns true as soon as a connection to the host and port succeeds, and false if the named process exits first. If neither happens within `serverReadyTimeoutSeconds` (default 10 seconds), it throws a `DevServerException`.
 
@@ -394,11 +414,25 @@ readonly class ProcessEntry
         public int $port,
         public string $startedAt,
         public ?string $host = null,
+        public ?string $log = null,
     ) {}
 }
 ```
 
-`host` is set on the `php` entry (unbracketed for IPv6), and `dev:open` reads it. Entries from PID files written before the host was recorded read as `null`, and `dev:open` falls back to `localhost`.
+`log` is the path of the log file, or `null` for an entry written before logs existed. `host` is set on the `php` entry (unbracketed for IPv6), and `dev:open` reads it. Entries from PID files written before the host was recorded read as `null`, and `dev:open` falls back to `localhost`.
+
+### ProcessLog
+
+The log file of one detached process, with the exit code stored next to it.
+
+```php
+use Marko\DevServer\Process\ProcessLog;
+
+$processLog = ProcessLog::in('/path/to/project/.marko/logs', 'frontend');
+$processLog->path;       // '/path/to/project/.marko/logs/frontend.log'
+$processLog->tail(5);    // the last 5 lines, without control characters and escape sequences
+$processLog->exitCode(); // int, or null while the process runs or when it is unknown
+```
 
 ### ServerHost
 
@@ -419,7 +453,8 @@ ServerHost::formatForUri('::1'); // '[::1]'
 
 Extends `MarkoException` with contextual error messages and suggestions:
 
-- `processFailedToStart(string $name, string $command, ?string $reason = null)` --- thrown when a process fails to start. The reason (for example `Executable 'npx' was not found in PATH` or `exited with code 127`) is appended to the message. Suggests checking the command and running `marko status`.
+- `processFailedToStart(string $name, string $command, ?string $reason = null, array $output = [], ?string $logPath = null)` --- thrown when a process fails to start. The reason (for example `Executable 'npx' was not found in PATH` or `exited with code 127`) is appended to the message, followed by the last lines the process printed (`$output`). The context names the log file with the full output (`$logPath`). Suggests checking the command and running `marko status`.
+- `logNotPrepared(string $path, string $reason, Throwable $previous)` --- thrown by `startDetached()` when the log directory cannot be created or the log file cannot be emptied. Suggests checking that the directory exists or can be created, and is writable.
 - `processFailedToStop(string $name, int $pid)` --- thrown when a process group survives `SIGKILL`.
 - `portInUse(int $port)` --- thrown when the PHP server port is already in use. Suggests using `--port=XXXX` to pick a different port.
 - `serverNotReady(string $host, int $port, float $timeoutSeconds)` --- thrown when the PHP server neither accepts connections nor exits within the timeout.

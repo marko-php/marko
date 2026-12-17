@@ -277,3 +277,37 @@ it('sends process signals through the PidFile signal seam', function (): void {
         proc_close($proc);
     }
 });
+
+it('stores and reads the log path of a process', function (): void {
+    $tmpDir = sys_get_temp_dir() . '/pid-file-test-' . bin2hex(random_bytes(6));
+    mkdir($tmpDir, 0755, true);
+    $pidFile = new PidFile($tmpDir);
+
+    $pidFile->write([
+        new ProcessEntry(
+            'php',
+            1234,
+            'php -S localhost:8000',
+            8000,
+            '2026-02-25T12:30:00+00:00',
+            log: '/app/.marko/logs/php.log',
+        ),
+        new ProcessEntry('vite', 5678, 'npm run dev', 0, '2026-02-25T12:30:00+00:00'),
+    ]);
+    $entries = $pidFile->read();
+
+    expect($entries[0]->log)->toBe('/app/.marko/logs/php.log')
+        ->and($entries[1]->log)->toBeNull();
+
+    file_put_contents($tmpDir . '/.marko/dev.json', json_encode(['processes' => [[
+        'name' => 'php',
+        'pid' => 1234,
+        'command' => 'php -S localhost:8000',
+        'port' => 8000,
+        'startedAt' => '2026-02-25T12:30:00+00:00',
+    ]]]));
+
+    expect($pidFile->read()[0]->log)->toBeNull();
+
+    removeDir($tmpDir);
+});

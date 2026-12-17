@@ -9,6 +9,8 @@ use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\DevServer\Process\PidFile;
+use Marko\DevServer\Process\ProcessEntry;
+use Marko\DevServer\Process\ProcessLog;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'dev:status', description: 'Show development environment status', aliases: ['status'])]
@@ -47,6 +49,51 @@ readonly class DevStatusCommand implements CommandInterface
             );
         }
 
+        $this->writeLogs($entries, $output);
+
         return 0;
+    }
+
+    /**
+     * One block per process that has a log, after the table.
+     *
+     * @param array<ProcessEntry> $entries
+     */
+    private function writeLogs(
+        array $entries,
+        Output $output,
+    ): void {
+        $logged = array_filter($entries, fn (ProcessEntry $entry): bool => $entry->log !== null);
+
+        if ($logged !== []) {
+            $output->writeLine('');
+        }
+
+        foreach ($logged as $entry) {
+            $output->writeLine($entry->name . ': ' . $entry->log . $this->stoppedNote($entry));
+
+            if ($this->pidFile->isRunning($entry->pid)) {
+                continue;
+            }
+
+            foreach (new ProcessLog((string) $entry->log)->tail() as $line) {
+                $output->writeLine('    ' . $line);
+            }
+        }
+    }
+
+    /**
+     * How a stopped process ended, or nothing while it runs.
+     */
+    private function stoppedNote(
+        ProcessEntry $entry,
+    ): string {
+        if ($this->pidFile->isRunning($entry->pid)) {
+            return '';
+        }
+
+        $exitCode = new ProcessLog((string) $entry->log)->exitCode();
+
+        return $exitCode === null ? ' (exit code unknown)' : " (exited with code $exitCode)";
     }
 }

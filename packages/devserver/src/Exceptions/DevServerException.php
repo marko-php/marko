@@ -10,16 +10,37 @@ use Throwable;
 
 class DevServerException extends MarkoException
 {
+    /**
+     * @param list<string> $output The last lines the process printed, shown after the reason
+     * @param string|null $logPath The file holding everything the process printed
+     */
     public static function processFailedToStart(
         string $name,
         string $command,
         ?string $reason = null,
+        array $output = [],
+        ?string $logPath = null,
     ): self {
         return new self(
             message: "Failed to start process '$name' with command: $command"
-                . ($reason !== null ? " ($reason)" : ''),
-            context: 'While starting development services',
+                . ($reason !== null ? " ($reason)" : '')
+                . ($output !== [] ? "\nLast output:\n" . implode("\n", $output) : ''),
+            context: 'While starting development services'
+                . ($logPath !== null ? ". Full output: $logPath" : ''),
             suggestion: "Check that the command exists and is executable. Run 'marko dev:status' to see current state.",
+        );
+    }
+
+    public static function logNotPrepared(
+        string $path,
+        string $reason,
+        Throwable $previous,
+    ): self {
+        return new self(
+            message: "Cannot prepare the log file $path: $reason",
+            context: 'While starting development services in detached mode',
+            suggestion: 'Check that the directory exists or can be created, and is writable.',
+            previous: $previous,
         );
     }
 

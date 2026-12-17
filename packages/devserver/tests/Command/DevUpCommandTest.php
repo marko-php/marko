@@ -14,6 +14,7 @@ use Marko\DevServer\Detection\PubSubDetector;
 use Marko\DevServer\Exceptions\DevServerException;
 use Marko\DevServer\Process\PidFile;
 use Marko\DevServer\Process\ProcessEntry;
+use Marko\DevServer\Process\ProcessLog;
 use Marko\DevServer\Process\ProcessManager;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -52,6 +53,9 @@ class FakeProcessManager extends ProcessManager
     public array $survivors = [];
 
     public int $stopAllCalls = 0;
+
+    /** @var array<string, string> Log files of the processes started detached, as name => path */
+    public array $logs = [];
 
     /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     public function __construct() {}
@@ -130,7 +134,15 @@ class FakeProcessManager extends ProcessManager
         string $name,
         string $command,
     ): int {
+        $this->logs[$name] = "/logs/$name.log";
+
         return $this->record($name, $command);
+    }
+
+    public function getLogPath(
+        string $name,
+    ): ?string {
+        return $this->logs[$name] ?? null;
     }
 
     public function runForeground(): void
@@ -448,6 +460,29 @@ it('writes PID file when --detach flag is used', function (): void {
     expect($entries)->not->toBeEmpty()
         ->and($entries[0]->name)->toBe('php')
         ->and($entries[0]->pid)->toBe(12345);
+});
+
+it('records the log path of every detached service', function (): void {
+    ['command' => $command, 'pidFile' => $pidFile] = createDevUpCommand([
+        'dev.docker' => 'docker compose up',
+        'dev.frontend' => 'npm run dev',
+        'dev.processes' => ['queue' => 'php marko queue:work'],
+    ]);
+    ['output' => $output] = createMemoryOutput();
+
+    $command->execute(new Input(['marko', 'dev:up', '--detach']), $output);
+
+    $logs = [];
+    foreach ($pidFile->read() as $entry) {
+        $logs[$entry->name] = $entry->log;
+    }
+
+    expect($logs)->toBe([
+        'docker' => '/logs/docker.log',
+        'frontend' => '/logs/frontend.log',
+        'queue' => '/logs/queue.log',
+        'php' => '/logs/php.log',
+    ]);
 });
 
 it('outputs service summary on startup', function (): void {
@@ -1518,6 +1553,24 @@ describe('dev:up in a booted app', function (): void {
             if ($process !== false) {
                 putenv("$key=$process");
             }
+        }
+    });
+
+    it('logs detached processes of an app to .marko/logs', function (): void {
+        $this->base = devserverBootedPubSubProject([], withHandler: false);
+        $this->app = Application::boot($this->base);
+        $manager = $this->app->container->get(ProcessManager::class);
+        $log = ProcessLog::in($this->base . '/.marko/logs', 'app');
+
+        $pid = $manager->startDetached('app', 'echo from-app; sleep 30');
+
+        try {
+            expect($manager->getLogPath('app'))->toBe($log->path)
+                ->and(devserverWaitUntil(fn (): bool => $log->tail() === ['from-app'], 30.0))->toBeTrue(
+                    implode("\n", $log->tail()),
+                );
+        } finally {
+            devserverStopDetached($pid);
         }
     });
 

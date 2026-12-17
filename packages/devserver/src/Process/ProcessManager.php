@@ -37,11 +37,15 @@ class ProcessManager
     /** @var array<string, int> Processes started with startDetached(), which have no proc_open() resource */
     private array $detached = [];
 
+    /** @var array<string, string> The log file of each detached process started with a log directory */
+    private array $logPaths = [];
+
     /**
      * @param float $stopTimeoutSeconds Grace period stop() gives a process group to exit after SIGTERM before sending SIGKILL
      * @param float $startProbeSeconds How long start() and startDetached() watch a new process for an early exit
      * @param string|null $statusDirectory Where startDetached() keeps the short-lived exit status files (default: the system temp dir)
      * @param float $serverReadyTimeoutSeconds How long waitUntilAccepting() waits for a server to accept connections
+     * @param string|null $logDirectory Where startDetached() writes the output of each process (default: nowhere, the output is discarded)
      */
     public function __construct(
         private readonly Output $output,
@@ -49,6 +53,7 @@ class ProcessManager
         private readonly float $startProbeSeconds = 0.5,
         private readonly ?string $statusDirectory = null,
         private readonly float $serverReadyTimeoutSeconds = 10.0,
+        private readonly ?string $logDirectory = null,
     ) {}
 
     /**
@@ -338,12 +343,19 @@ class ProcessManager
 
         $this->assertExecutable($name, $command);
 
-        $statusDirectory = $this->createStatusDirectory();
-        $statusFile = $statusDirectory . '/status';
+        $log = $this->logDirectory !== null ? ProcessLog::in($this->logDirectory, $name) : null;
+        $log?->prepare();
+        $logPath = $log?->path ?? '/dev/null';
+
+        // With a log the exit status stays next to it for the life of the process; without one it is
+        // kept in a temp directory that is removed once the probe window is over
+        $statusDirectory = $log === null ? $this->createStatusDirectory() : null;
+        $statusFile = $log?->exitStatusPath() ?? $statusDirectory . '/status';
 
         try {
             $pid = (int) trim((string) shell_exec(
-                $this->supervisorCommand($command, $statusFile) . ' < /dev/null > /dev/null 2>&1 & echo $!',
+                $this->supervisorCommand($command, $statusFile, $logPath)
+                    . ' < /dev/null >> ' . escapeshellarg($logPath) . ' 2>&1 & echo $!',
             ));
 
             if ($pid <= 0) {
@@ -352,15 +364,27 @@ class ProcessManager
 
             $failure = $this->probeDetached($pid, $statusFile);
         } finally {
-            $this->removeStatusDirectory($statusDirectory, $statusFile);
+            if ($statusDirectory !== null) {
+                $this->removeStatusDirectory($statusDirectory, $statusFile);
+            }
         }
 
         $this->detached[$name] = $pid;
         $this->pids[$name] = $pid;
 
+        if ($log !== null) {
+            $this->logPaths[$name] = $log->path;
+        }
+
         if ($failure !== null) {
             $this->stopAfterFailedStart($name);
-            throw DevServerException::processFailedToStart($name, $command, $failure);
+            throw DevServerException::processFailedToStart(
+                $name,
+                $command,
+                $failure,
+                $log?->tail() ?? [],
+                $log?->path,
+            );
         }
 
         return $pid;
@@ -488,11 +512,14 @@ class ProcessManager
     private function supervisorCommand(
         string $command,
         string $statusFile,
+        string $logPath,
     ): string {
+        $output = '["file", base64_decode("' . base64_encode($logPath) . '"), "a"]';
+
         // Use double quotes inside the PHP code to avoid escapeshellarg single-quote conflicts
         $code = 'posix_setsid();'
             . '$process = proc_open(["/bin/sh", "-c", base64_decode("' . base64_encode($command) . '")],'
-            . ' [0 => ["pipe", "r"], 1 => ["file", "/dev/null", "w"], 2 => ["file", "/dev/null", "w"]], $pipes);'
+            . ' [0 => ["pipe", "r"], 1 => ' . $output . ', 2 => ' . $output . '], $pipes);'
             . 'if (!is_resource($process)) { exit(126); }'
             . 'pcntl_waitpid(proc_get_status($process)["pid"], $status);'
             . '$code = pcntl_wifexited($status) ? pcntl_wexitstatus($status) : 128 + (int) pcntl_wtermsig($status);'
@@ -588,7 +615,7 @@ class ProcessManager
                 proc_close($this->processes[$name]['resource']);
             }
 
-            unset($this->processes[$name], $this->detached[$name], $this->pids[$name]);
+            unset($this->processes[$name], $this->detached[$name], $this->pids[$name], $this->logPaths[$name]);
         }
 
         if ($remaining !== []) {
@@ -726,6 +753,15 @@ class ProcessManager
         string $name,
     ): ?int {
         return $this->pids[$name] ?? null;
+    }
+
+    /**
+     * Get the log file of a process this manager started detached with a log directory.
+     */
+    public function getLogPath(
+        string $name,
+    ): ?string {
+        return $this->logPaths[$name] ?? null;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Command\Output;
 use Marko\DevServer\Exceptions\DevServerException;
+use Marko\DevServer\Process\ProcessLog;
 use Marko\DevServer\Process\ProcessManager;
 
 it('starts a process with proc_open', function (): void {
@@ -825,4 +826,143 @@ it('collects the unread output of a process', function (): void {
         ->and($manager->collectOutput('unknown'))->toBe('');
 
     $manager->stopAll();
+});
+
+/**
+ * Remove a directory of plain files, so a test leaves nothing in the temp directory.
+ */
+function devserverRemoveLogDirectory(
+    string $directory,
+): void {
+    foreach (glob("$directory/*") ?: [] as $file) {
+        unlink($file);
+    }
+
+    if (is_dir($directory)) {
+        rmdir($directory);
+    }
+}
+
+it('writes stdout and stderr of a detached process to its log', function (): void {
+    $output = new Output(fopen('php://memory', 'r+'));
+    $logDirectory = devserverMarkerPath();
+    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $log = ProcessLog::in($logDirectory, 'app');
+
+    $pid = $manager->startDetached('app', 'echo to-stdout; echo to-stderr >&2; sleep 30');
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => count($log->tail()) === 2))->toBeTrue(implode("\n", $log->tail()))
+            ->and(array_values(array_unique($log->tail())))->toContain('to-stdout', 'to-stderr');
+    } finally {
+        devserverStopDetached($pid);
+        devserverRemoveLogDirectory($logDirectory);
+    }
+});
+
+it('logs to a directory whose path contains a space and a single quote', function (): void {
+    $output = new Output(fopen('php://memory', 'r+'));
+    $parent = devserverMarkerPath();
+    $logDirectory = "$parent/it's a log dir";
+    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $log = ProcessLog::in($logDirectory, 'app');
+
+    $pid = $manager->startDetached('app', 'echo quoted-path; sleep 30');
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => $log->tail() === ['quoted-path']))->toBeTrue(
+            implode("\n", $log->tail()),
+        );
+    } finally {
+        devserverStopDetached($pid);
+        devserverRemoveLogDirectory($logDirectory);
+        rmdir($parent);
+    }
+});
+
+it('keeps the exit code of a detached process that exits after the probe window', function (): void {
+    $output = new Output(fopen('php://memory', 'r+'));
+    $logDirectory = devserverMarkerPath();
+    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $log = ProcessLog::in($logDirectory, 'app');
+
+    $pid = $manager->startDetached('app', 'echo before-exit; sleep 1; exit 3');
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => $log->exitCode() === 3, 30.0))->toBeTrue()
+            ->and($log->tail())->toBe(['before-exit']);
+    } finally {
+        devserverStopDetached($pid);
+        devserverRemoveLogDirectory($logDirectory);
+    }
+});
+
+it('empties the log and forgets the exit code when the process starts again', function (): void {
+    $output = new Output(fopen('php://memory', 'r+'));
+    $logDirectory = devserverMarkerPath();
+    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $log = ProcessLog::in($logDirectory, 'app');
+    $first = $manager->startDetached('app', 'echo first-run; sleep 1; exit 3');
+    $second = null;
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => $log->exitCode() === 3, 30.0))->toBeTrue();
+
+        $second = $manager->startDetached('app', 'echo second-run; sleep 30');
+
+        expect($log->exitCode())->toBeNull()
+            ->and(devserverWaitUntil(fn (): bool => $log->tail() === ['second-run'], 30.0))->toBeTrue(
+                implode("\n", $log->tail()),
+            );
+    } finally {
+        devserverStopDetached($first);
+
+        if ($second !== null) {
+            devserverStopDetached($second);
+        }
+
+        devserverRemoveLogDirectory($logDirectory);
+    }
+});
+
+it('shows the last output of a detached process that fails to start', function (): void {
+    // The output is computed by the shell, so the command text itself never contains it
+    $output = new Output(fopen('php://memory', 'r+'));
+    $logDirectory = devserverMarkerPath();
+    $manager = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+
+    try {
+        $manager->startDetached('broken', 'echo "out-$((40 + 2))"; echo "err-$((40 + 2))" >&2; exit 7');
+        $thrown = null;
+    } catch (DevServerException $exception) {
+        $thrown = $exception;
+    } finally {
+        devserverRemoveLogDirectory($logDirectory);
+    }
+
+    expect($thrown)->toBeInstanceOf(DevServerException::class)
+        ->and($thrown->getMessage())->toContain('exited with code 7')
+        ->and($thrown->getMessage())->toContain('out-42')
+        ->and($thrown->getMessage())->toContain('err-42')
+        ->and($thrown->getContext())->toContain("$logDirectory/broken.log");
+});
+
+it('returns the log path of a process started detached with a log directory', function (): void {
+    $output = new Output(fopen('php://memory', 'r+'));
+    $logDirectory = devserverMarkerPath();
+    $logging = new ProcessManager($output, startProbeSeconds: 0.2, logDirectory: $logDirectory);
+    $plain = new ProcessManager($output, startProbeSeconds: 0.2);
+
+    $pid = $logging->startDetached('app', 'sleep 30');
+    $plainPid = $plain->startDetached('app', 'sleep 30');
+
+    try {
+        expect($logging->getLogPath('app'))->toBe("$logDirectory/app.log")
+            ->and($logging->getLogPath('unknown'))->toBeNull()
+            ->and($plain->getLogPath('app'))->toBeNull();
+    } finally {
+        devserverStopDetached($pid);
+        devserverStopDetached($plainPid);
+        devserverRemoveLogDirectory($logDirectory);
+    }
 });
