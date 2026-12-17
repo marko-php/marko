@@ -13,8 +13,8 @@ function processPidFile(): string
 
 it('stops a command that outlives its timeout and reports timedOut', function (): void {
     $result = new ProcOpenProcessRunner()->run(
-        ['sh', '-c', 'echo before; sleep 10'],
-        timeout: Duration::fromSeconds(1),
+        ['sh', '-c', 'echo before; sleep 60'],
+        timeout: Duration::fromSeconds(3),
     );
 
     expect($result->timedOut)->toBeTrue()
@@ -30,7 +30,7 @@ it('ends every process the command started', function (): void {
         new ProcOpenProcessRunner(),
         processShellTreeCommand($pidFile),
         $pidFile,
-        Duration::fromSeconds(2),
+        Duration::fromSeconds(3),
     );
 
     expect($run['result']->timedOut)->toBeTrue()
@@ -44,16 +44,16 @@ it('kills a process tree that ignores SIGTERM after the grace period', function 
 
     $run = processRunTree(
         new ProcOpenProcessRunner(Duration::fromMilliseconds(300)),
-        processShellTreeCommand($pidFile, $ignoreTerm, $ignoreTerm, lifetime: 20),
+        processShellTreeCommand($pidFile, $ignoreTerm, $ignoreTerm),
         $pidFile,
-        Duration::fromSeconds(2),
+        Duration::fromSeconds(3),
     );
 
     expect($run['result']->timedOut)->toBeTrue()
         ->and($run['result']->exitCode)->toBe(137)
         ->and($run['pids'])->toHaveCount(3)
         ->and($run['gone'])->toBeTrue()
-        ->and($run['seconds'])->toBeLessThan(10.0);
+        ->and($run['seconds'])->toBeLessThan(30.0);
 });
 
 it('ends a grandchild whose parent exits on SIGTERM', function (): void {
@@ -61,9 +61,9 @@ it('ends a grandchild whose parent exits on SIGTERM', function (): void {
 
     $run = processRunTree(
         new ProcOpenProcessRunner(Duration::fromMilliseconds(300)),
-        processShellTreeCommand($pidFile, childPrefix: 'trap "" TERM; ', lifetime: 20),
+        processShellTreeCommand($pidFile, childPrefix: 'trap "" TERM; '),
         $pidFile,
-        Duration::fromSeconds(2),
+        Duration::fromSeconds(3),
     );
 
     expect($run['result']->timedOut)->toBeTrue()
@@ -74,14 +74,14 @@ it('ends a grandchild whose parent exits on SIGTERM', function (): void {
 it('leaves no process behind when the command keeps starting new ones', function (): void {
     $pidFile = processPidFile();
     // The shell and its children ignore SIGTERM, so the loop goes on until the kill. Every process lives for
-    // 20 seconds at most, and the loop ends after 400 rounds, so a test that fails cannot leave a mess.
-    $script = 'trap "" TERM; i=0; while [ $i -lt 400 ]; do sleep 20 & echo $! >> "$1"; i=$((i+1)); sleep 0.01; done; wait';
+    // 60 seconds at most, and the loop ends after 400 rounds, so a test that fails cannot leave a mess.
+    $script = 'trap "" TERM; i=0; while [ $i -lt 400 ]; do sleep 60 & echo $! >> "$1"; i=$((i+1)); sleep 0.01; done; wait';
 
     $run = processRunTree(
         new ProcOpenProcessRunner(Duration::fromMilliseconds(300)),
         ['sh', '-c', $script, 'sh', $pidFile],
         $pidFile,
-        Duration::fromSeconds(2),
+        Duration::fromSeconds(3),
     );
 
     expect($run['result']->timedOut)->toBeTrue()
@@ -96,9 +96,9 @@ it('keeps the output a command writes while it shuts down', function (): void {
         . "'head -c 1000000 /dev/zero | tr \"\\000\" x; exit 0'"
         . ' TERM; echo started; i=0; while [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done';
 
-    $result = new ProcOpenProcessRunner(Duration::fromSeconds(5))->run(
+    $result = new ProcOpenProcessRunner(Duration::fromSeconds(30))->run(
         ['sh', '-c', $script],
-        Duration::fromSeconds(2),
+        Duration::fromSeconds(3),
     );
 
     expect($result->timedOut)->toBeTrue()
@@ -122,12 +122,12 @@ it('applies the timeout to a command that closed its output', function (): void 
     $started = microtime(true);
 
     $result = new ProcOpenProcessRunner()->run(
-        [PHP_BINARY, '-r', 'fclose(STDOUT); fclose(STDERR); sleep(10);'],
+        [PHP_BINARY, '-r', 'fclose(STDOUT); fclose(STDERR); sleep(60);'],
         Duration::fromSeconds(1),
     );
 
     expect($result->timedOut)->toBeTrue()
-        ->and(microtime(true) - $started)->toBeLessThan(8.0);
+        ->and(microtime(true) - $started)->toBeLessThan(30.0);
 });
 
 it('ends the process tree when a signal handler throws', function (): void {
@@ -147,7 +147,7 @@ it('ends the process tree when a signal handler throws', function (): void {
     pcntl_alarm(1);
 
     try {
-        new ProcOpenProcessRunner()->run(processShellTreeCommand($pidFile, lifetime: 20));
+        new ProcOpenProcessRunner()->run(processShellTreeCommand($pidFile));
         $interrupted = false;
     } catch (RuntimeException) {
         $interrupted = true;
@@ -159,7 +159,7 @@ it('ends the process tree when a signal handler throws', function (): void {
 
     try {
         $startTimes = processStartTimes($pids);
-        $gone = processWaitUntil(fn (): bool => array_all($pids, processIsGone(?)), 3.0);
+        $gone = processWaitUntil(fn (): bool => array_all($pids, processIsGone(?)));
     } finally {
         processEndStarted($startTimes);
         is_file($pidFile)

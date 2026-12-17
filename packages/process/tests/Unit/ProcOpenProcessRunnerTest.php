@@ -165,33 +165,38 @@ it('keeps reading when a signal interrupts the wait', function (): void {
 
 it('ends the command when an exception leaves the wait', function (): void {
     $pidFile = sys_get_temp_dir() . '/process-pid-' . bin2hex(random_bytes(8));
+    // Try again every second until the command has written its pid, then throw.
     pcntl_async_signals(true);
-    pcntl_signal(SIGALRM, function (): never {
+    pcntl_signal(SIGALRM, function () use ($pidFile): void {
+        if (processPidsIn($pidFile) === []) {
+            pcntl_alarm(1);
+
+            return;
+        }
+
         throw new RuntimeException('interrupted');
     });
     pcntl_alarm(1);
-    $pid = 0;
+    $interrupted = false;
 
     try {
         new ProcOpenProcessRunner()->run(
-            [PHP_BINARY, '-r', 'file_put_contents("' . $pidFile . '", getmypid()); sleep(30);'],
+            [PHP_BINARY, '-r', 'file_put_contents("' . $pidFile . '", getmypid() . "\n"); sleep(60);'],
         );
     } catch (RuntimeException) {
-        processWaitUntil(fn (): bool => is_file($pidFile)
-            && file_get_contents($pidFile) !== '');
-        $pid = (int) file_get_contents($pidFile);
+        $interrupted = true;
     } finally {
         pcntl_signal(SIGALRM, SIG_DFL);
     }
 
-    $gone = processWaitUntil(fn (): bool => processIsGone($pid));
+    $pids = processPidsIn($pidFile);
+    $startTimes = processStartTimes($pids);
+    $gone = processWaitUntil(fn (): bool => array_all($pids, processIsGone(?)));
+    processEndStarted($startTimes);
+    is_file($pidFile)
+        && unlink($pidFile);
 
-    if (!$gone) {
-        posix_kill($pid, 9);
-    }
-
-    unlink($pidFile);
-
-    expect($pid)->toBeGreaterThan(0)
+    expect($interrupted)->toBeTrue()
+        ->and($pids)->toHaveCount(1)
         ->and($gone)->toBeTrue();
 })->skip(!extension_loaded('pcntl'), 'Needs ext-pcntl to send a signal to the test itself');
