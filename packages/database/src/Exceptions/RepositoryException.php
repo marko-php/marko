@@ -42,6 +42,25 @@ class RepositoryException extends MarkoException
 
     /**
      * @param class-string $entityClass
+     * @param list<string> $properties
+     */
+    public static function entityNotFoundBy(
+        string $entityClass,
+        array $properties,
+    ): EntityNotFoundException {
+        $names = implode(', ', $properties);
+
+        return new EntityNotFoundException(
+            entityClass: $entityClass,
+            id: null,
+            message: "Entity '$entityClass' with the given $names not found",
+            context: 'Attempting to retrieve entity by other properties',
+            suggestion: 'Verify the entity exists before attempting to fetch it',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
      */
     public static function primaryKeyChanged(
         string $entityClass,

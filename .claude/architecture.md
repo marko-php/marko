@@ -1285,6 +1285,7 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware; subclasses count |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[CurrentUser]`          | Parameter    | Action receives the guard's user as its declared type |
+| `#[BindEntity]`           | Parameter    | Action receives the entity a route parameter names; none is a 404 |
 | `#[Command]`              | Class        | Registers CLI command                     |
 | `#[DashboardWidget]`      | Class        | Adds a widget to the admin dashboard      |
 

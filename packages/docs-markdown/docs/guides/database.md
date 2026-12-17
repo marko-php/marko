@@ -200,6 +200,8 @@ class PostRepository extends Repository
 
 When several processes may change the same row, `saveIf($entity, ['status' => 'queued'])` saves only if the row still holds the expected values and returns whether it did. To let the database compute a value, pass `Sql::expr('attempts + 1')` to `update()`, or use `increment()`. See [Guarded Updates](/docs/packages/database/#guarded-updates) and [Updating with expressions](/docs/packages/database/#updating-with-expressions).
 
+`findOrFail()` and `findOneByOrFail()` throw `EntityNotFoundException`, which is a `404`. To have a controller action receive the entity of a route parameter, use `#[BindEntity]`. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
 Use `with()` to eager-load relationships and avoid N+1 queries. Nested relationships use dot notation:
 
 ```php

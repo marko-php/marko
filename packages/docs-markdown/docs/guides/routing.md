@@ -76,6 +76,8 @@ public function show(
 
 The value is converted to the declared type. A backed enum works too: the value is matched against its cases, so `/orders/{status}` with `OrderStatus $status` gives `OrderStatus::Published` for `/orders/published`. A value that does not fit the type is answered with a `400`. For an enum, the response lists the allowed values. See [Routing](/docs/packages/routing/) for the conversion rules.
 
+To get an entity instead of its id, put `#[BindEntity]` on the parameter. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
 ## Middleware
 
 Apply middleware to routes using the `#[Middleware]` attribute:
