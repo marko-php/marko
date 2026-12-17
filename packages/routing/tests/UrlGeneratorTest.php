@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Routing\Exceptions\InvalidBaseUrlException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\RouteCollection;
@@ -52,6 +53,12 @@ function urlGenerator(
         routeCollection: urlGeneratorRoutes(),
         routingConfig: new RoutingConfig(new FakeConfigRepository(['routing.url' => $baseUrl])),
     );
+}
+
+function routingConfigWithUrl(
+    string $url,
+): RoutingConfig {
+    return new RoutingConfig(new FakeConfigRepository(['routing.url' => $url]));
 }
 
 /**
@@ -251,6 +258,60 @@ describe('RoutingConfig', function (): void {
     it('reads the base URL from routing.url', function (): void {
         expect((new RoutingConfig(new FakeConfigRepository(['routing.url' => 'https://example.com'])))->url())
             ->toBe('https://example.com');
+    });
+
+    it('throws when routing.url is not an http or https URL with a host', function (string $url): void {
+        routingConfigWithUrl($url)->url();
+    })->with([
+        'no scheme' => ['example.com'],
+        'host and port without scheme' => ['localhost:8000'],
+        'path only' => ['/app'],
+        'protocol-relative' => ['//example.com'],
+        'other scheme' => ['ftp://example.com'],
+        'no host' => ['https://'],
+        'single slash' => ['https:/example.com'],
+        'space in host' => ['https://exa mple.com'],
+    ])->throws(InvalidBaseUrlException::class);
+
+    it('throws when routing.url has a query or fragment', function (string $url): void {
+        routingConfigWithUrl($url)->url();
+    })->with([
+        'query' => ['https://example.com?x=1'],
+        'fragment' => ['https://example.com/#top'],
+    ])->throws(InvalidBaseUrlException::class);
+
+    it('names the setting and the expected form in the error', function (): void {
+        $config = routingConfigWithUrl('example.com');
+
+        try {
+            $config->url();
+            $error = null;
+        } catch (InvalidBaseUrlException $error) {
+        }
+
+        expect($error)->toBeInstanceOf(InvalidBaseUrlException::class)
+            ->and($error->getMessage())->toContain('routing.url')
+            ->toContain('example.com')
+            ->and($error->getContext())->toContain('APP_URL')
+            ->and($error->getSuggestion())->toContain('http://')
+            ->toContain('https://');
+    });
+
+    it('returns a valid base URL as configured', function (string $url): void {
+        expect(routingConfigWithUrl($url)->url())->toBe($url);
+    })->with([
+        'empty' => [''],
+        'local port' => ['http://localhost:8000'],
+        'trailing path' => ['https://example.com/app/'],
+        'upper case with port' => ['HTTPS://Example.com:8443'],
+        'IPv6' => ['http://[::1]:8000'],
+    ]);
+
+    it('throws for an absolute URL when routing.url is malformed', function (): void {
+        $generator = urlGenerator('example.com');
+
+        expect($generator->route('home'))->toBe('/')
+            ->and(fn () => $generator->route('home', absolute: true))->toThrow(InvalidBaseUrlException::class);
     });
 
     it('ships a routing config file that reads APP_URL', function (): void {

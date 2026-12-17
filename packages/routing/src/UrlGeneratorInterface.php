@@ -18,7 +18,7 @@ interface UrlGeneratorInterface
      * (`routing.url`, from APP_URL).
      *
      * @param array<string, mixed> $parameters Path values must be string, int, float or bool
-     * @throws UrlGenerationException|ConfigNotFoundException UrlGenerationException when the route is unknown, a parameter is missing or invalid, or no base URL is configured for an absolute URL
+     * @throws UrlGenerationException|ConfigNotFoundException UrlGenerationException when the route is unknown, a parameter is missing or invalid, no base URL is configured for an absolute URL, or `routing.url` is malformed (InvalidBaseUrlException)
      */
     public function route(
         string $name,

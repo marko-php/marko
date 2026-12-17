@@ -6,7 +6,9 @@ namespace Marko\Routing;
 
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Core\Support\UriReader;
 use Marko\Routing\Exceptions\FileResponseException;
+use Marko\Routing\Exceptions\InvalidBaseUrlException;
 use Marko\Routing\Http\FileOffload;
 
 readonly class RoutingConfig
@@ -18,11 +20,29 @@ readonly class RoutingConfig
     /**
      * Base URL for absolute URLs; empty when none is configured.
      *
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidBaseUrlException
      */
     public function url(): string
     {
-        return $this->config->getString('routing.url');
+        $url = $this->config->getString('routing.url');
+
+        if ($url === '') {
+            return $url;
+        }
+
+        $uri = UriReader::read($url);
+
+        if (
+            $uri === null
+            || !in_array($uri->getScheme(), ['http', 'https'], true)
+            || ($uri->getRawHost() ?? '') === ''
+            || $uri->getRawQuery() !== null
+            || $uri->getRawFragment() !== null
+        ) {
+            throw InvalidBaseUrlException::forUrl($url);
+        }
+
+        return $url;
     }
 
     /**

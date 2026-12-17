@@ -7,6 +7,7 @@ namespace Marko\Routing\Signing;
 use DateTimeImmutable;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Support\UriReader;
+use Marko\Routing\Exceptions\InvalidBaseUrlException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
@@ -68,7 +69,7 @@ readonly class HmacUrlSigner implements UrlSignerInterface
     }
 
     /**
-     * @throws UrlSigningException|ConfigNotFoundException
+     * @throws UrlSigningException|InvalidBaseUrlException|ConfigNotFoundException
      */
     public function sign(
         string $url,
@@ -278,22 +279,19 @@ readonly class HmacUrlSigner implements UrlSignerInterface
      * The scheme and host of `routing.url`, used to sign relative URLs.
      *
      * @return array{string, string}
-     * @throws UrlSigningException|ConfigNotFoundException
+     * @throws UrlSigningException|InvalidBaseUrlException|ConfigNotFoundException
      */
     private function baseOrigin(
         string $url,
     ): array {
-        $base = UriReader::read($this->routingConfig->url());
+        $baseUrl = $this->routingConfig->url();
+        $base = $baseUrl === '' ? null : UriReader::read($baseUrl);
 
-        if (
-            $base === null
-            || $base->getRawScheme() === null
-            || ($base->getRawHost() ?? '') === ''
-        ) {
+        if ($base === null) {
             throw UrlSigningException::missingBaseUrl($url);
         }
 
-        return [$base->getRawScheme(), $this->hostWithPort($base)];
+        return [$base->getRawScheme() ?? '', $this->hostWithPort($base)];
     }
 
     private function hostWithPort(
