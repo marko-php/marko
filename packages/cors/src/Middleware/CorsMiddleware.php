@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Cors\Middleware;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Cors\Config\CorsConfig;
 use Marko\Cors\Exceptions\CorsException;
 use Marko\Routing\Attributes\RunsOnUnmatched;
@@ -33,7 +32,7 @@ readonly class CorsMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|CorsException
+     * @throws CorsException
      */
     public function handle(
         Request $request,
@@ -50,8 +49,8 @@ readonly class CorsMiddleware implements MiddlewareInterface
         }
 
         if (
-            $this->corsConfig->supportsCredentials()
-            && in_array('*', $this->corsConfig->allowedOrigins(), true)
+            $this->corsConfig->supportsCredentials
+            && in_array('*', $this->corsConfig->allowedOrigins, true)
         ) {
             throw CorsException::wildcardWithCredentials();
         }
@@ -67,11 +66,11 @@ readonly class CorsMiddleware implements MiddlewareInterface
             'Vary' => $this->varyWithOrigin($response),
         ];
 
-        if ($this->corsConfig->supportsCredentials()) {
+        if ($this->corsConfig->supportsCredentials) {
             $corsHeaders['Access-Control-Allow-Credentials'] = 'true';
         }
 
-        $exposeHeaders = $this->corsConfig->exposeHeaders();
+        $exposeHeaders = $this->corsConfig->exposeHeaders;
 
         if ($exposeHeaders !== []) {
             $corsHeaders['Access-Control-Expose-Headers'] = implode(', ', $exposeHeaders);
@@ -87,25 +86,22 @@ readonly class CorsMiddleware implements MiddlewareInterface
             && $request->header('Access-Control-Request-Method') !== null;
     }
 
-    /**
-     * @throws ConfigNotFoundException
-     */
     private function preflightResponse(
         string $origin,
     ): Response {
         $headers = [
             'Access-Control-Allow-Origin' => $origin,
-            'Access-Control-Allow-Methods' => implode(', ', $this->corsConfig->allowedMethods()),
-            'Access-Control-Allow-Headers' => implode(', ', $this->corsConfig->allowedHeaders()),
+            'Access-Control-Allow-Methods' => implode(', ', $this->corsConfig->allowedMethods),
+            'Access-Control-Allow-Headers' => implode(', ', $this->corsConfig->allowedHeaders),
             'Vary' => 'Origin',
         ];
 
-        if ($this->corsConfig->supportsCredentials()) {
+        if ($this->corsConfig->supportsCredentials) {
             $headers['Access-Control-Allow-Credentials'] = 'true';
         }
 
-        if ($this->corsConfig->maxAge() > 0) {
-            $headers['Access-Control-Max-Age'] = (string) $this->corsConfig->maxAge();
+        if ($this->corsConfig->maxAge > 0) {
+            $headers['Access-Control-Max-Age'] = (string) $this->corsConfig->maxAge;
         }
 
         return new Response(
@@ -129,25 +125,16 @@ readonly class CorsMiddleware implements MiddlewareInterface
         return in_array('origin', array_map(strtolower(...), $values), true) ? $vary : "$vary, Origin";
     }
 
-    /**
-     * @throws ConfigNotFoundException
-     */
     private function isPathCovered(
         string $path,
     ): bool {
-        return array_any(
-            $this->corsConfig->paths(),
-            fn (string $pattern): bool => PathPattern::matches($pattern, $path),
-        );
+        return array_any($this->corsConfig->paths, PathPattern::matches(?, $path));
     }
 
-    /**
-     * @throws ConfigNotFoundException
-     */
     private function isOriginAllowed(
         string $origin,
     ): bool {
-        $allowedOrigins = $this->corsConfig->allowedOrigins();
+        $allowedOrigins = $this->corsConfig->allowedOrigins;
 
         if (in_array('*', $allowedOrigins, true)) {
             return true;

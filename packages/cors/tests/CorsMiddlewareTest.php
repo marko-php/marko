@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Cors\Config\CorsConfig;
 use Marko\Cors\Exceptions\CorsException;
 use Marko\Cors\Middleware\CorsMiddleware;
@@ -75,34 +77,38 @@ it('rejects requests from origins not in allowed list', function (): void {
     expect($response->headers())->not->toHaveKey('Access-Control-Allow-Origin');
 });
 
-it('reads CORS configuration from config/cors.php via CorsConfig', function (): void {
+it('hydrates CorsConfig from the shipped config file', function (): void {
     $configFile = require dirname(__DIR__) . '/config/cors.php';
+    $values = [];
 
-    expect($configFile)->toHaveKey('allowed_origins')
-        ->and($configFile)->toHaveKey('allowed_methods')
-        ->and($configFile)->toHaveKey('allowed_headers')
-        ->and($configFile)->toHaveKey('expose_headers')
-        ->and($configFile)->toHaveKey('supports_credentials')
-        ->and($configFile)->toHaveKey('max_age')
-        ->and($configFile)->toHaveKey('paths');
+    foreach ($configFile as $key => $value) {
+        $values["cors.$key"] = $value;
+    }
 
-    $config = new CorsConfig(new FakeConfigRepository([
-        'cors.allowed_origins' => $configFile['allowed_origins'],
-        'cors.allowed_methods' => $configFile['allowed_methods'],
-        'cors.allowed_headers' => $configFile['allowed_headers'],
-        'cors.expose_headers' => $configFile['expose_headers'],
-        'cors.supports_credentials' => $configFile['supports_credentials'],
-        'cors.max_age' => $configFile['max_age'],
-        'cors.paths' => $configFile['paths'],
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(CorsConfig::class);
+
+    expect($config->paths)->toBe($configFile['paths'])
+        ->and($config->allowedOrigins)->toBe($configFile['allowed_origins'])
+        ->and($config->allowedMethods)->toBe($configFile['allowed_methods'])
+        ->and($config->allowedHeaders)->toBe($configFile['allowed_headers'])
+        ->and($config->exposeHeaders)->toBe($configFile['expose_headers'])
+        ->and($config->supportsCredentials)->toBe($configFile['supports_credentials'])
+        ->and($config->maxAge)->toBe($configFile['max_age']);
+});
+
+it('names cors.allowed_origins.0 when an origin in the list is not a string', function (): void {
+    $hydrator = new ConfigHydrator(new FakeConfigRepository([
+        'cors.paths' => ['*'],
+        'cors.allowed_origins' => [['https://example.com']],
+        'cors.allowed_methods' => ['GET'],
+        'cors.allowed_headers' => ['Content-Type'],
+        'cors.expose_headers' => [],
+        'cors.supports_credentials' => false,
+        'cors.max_age' => 0,
     ]));
 
-    expect($config->allowedOrigins())->toBe($configFile['allowed_origins'])
-        ->and($config->allowedMethods())->toBe($configFile['allowed_methods'])
-        ->and($config->allowedHeaders())->toBe($configFile['allowed_headers'])
-        ->and($config->exposeHeaders())->toBe($configFile['expose_headers'])
-        ->and($config->supportsCredentials())->toBe($configFile['supports_credentials'])
-        ->and($config->maxAge())->toBe($configFile['max_age'])
-        ->and($config->paths())->toBe($configFile['paths']);
+    expect(fn () => $hydrator->hydrate(CorsConfig::class))
+        ->toThrow(ConfigException::class, 'cors.allowed_origins.0');
 });
 
 it('supports wildcard star origin matching', function (): void {

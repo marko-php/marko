@@ -68,6 +68,18 @@ class ArgumentException extends MarkoException implements ContainerExceptionInte
         );
     }
 
+    public static function builtByAttribute(
+        string $class,
+        string $attribute,
+    ): self {
+        return new self(
+            message: "Class '$class' is built by its attribute '$attribute', so its constructor never receives 'arguments' or the values passed to make()",
+            context: self::valuesContext($class),
+            suggestion: "Remove the 'arguments' entry or the values passed to make() for '$class'."
+                . " The attribute '$attribute' decides what the class is built from",
+        );
+    }
+
     public static function noConstructor(
         string $class,
     ): self {

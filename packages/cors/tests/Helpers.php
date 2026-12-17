@@ -6,7 +6,6 @@ namespace Marko\Cors\Tests;
 
 use Marko\Cors\Config\CorsConfig;
 use Marko\Routing\Http\Response;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * A `Response` subclass carrying extra state, used to prove that middleware
@@ -59,14 +58,14 @@ final class Helpers
         int $maxAge = 0,
         array $paths = ['*'],
     ): CorsConfig {
-        return new CorsConfig(new FakeConfigRepository([
-            'cors.paths' => $paths,
-            'cors.allowed_origins' => $allowedOrigins,
-            'cors.allowed_methods' => $allowedMethods,
-            'cors.allowed_headers' => $allowedHeaders,
-            'cors.expose_headers' => $exposeHeaders,
-            'cors.supports_credentials' => $supportsCredentials,
-            'cors.max_age' => $maxAge,
-        ]));
+        return new CorsConfig(
+            paths: $paths,
+            allowedOrigins: $allowedOrigins,
+            allowedMethods: $allowedMethods,
+            allowedHeaders: $allowedHeaders,
+            exposeHeaders: $exposeHeaders,
+            supportsCredentials: $supportsCredentials,
+            maxAge: $maxAge,
+        );
     }
 }

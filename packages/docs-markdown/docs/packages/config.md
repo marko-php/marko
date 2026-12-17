@@ -127,6 +127,8 @@ if ($config->has('feature.experimental')) {
 }
 ```
 
+To read a whole section with its types checked at boot, use a [typed config object](#typed-config-objects).
+
 ### Dot Notation
 
 Access nested configuration values using dot notation. The filename becomes the top-level key.
@@ -152,6 +154,225 @@ $driver = $config->get('mail.driver'); // 'smtp'
 $address = $config->get('mail.from.address'); // 'hello@example.com'
 $name = $config->get('mail.from.name'); // 'My App'
 ```
+
+### Typed Config Objects
+
+Instead of reading keys one by one, describe a whole section as a class. Mark it with `#[ConfigSection]` and give each constructor parameter the type its key must have:
+
+```php title="app/blog/src/Config/BlogConfig.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Config;
+
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Config\Attributes\ListOf;
+use Time\Duration;
+
+#[ConfigSection('blog')]
+readonly class BlogConfig
+{
+    public function __construct(
+        public string $siteName,
+        public int $postsPerPage,
+        #[ListOf('string')] public array $allowedTags,
+        #[ConfigKey('cache.ttl')] public Duration $cacheTtl,
+        public ?string $analyticsId,
+    ) {}
+}
+```
+
+```php title="config/blog.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
+return [
+    'site_name' => 'My Blog',
+    'posts_per_page' => Env::int('BLOG_POSTS_PER_PAGE', 10, min: 1),
+    'allowed_tags' => ['php', 'marko'],
+    'cache' => ['ttl' => 3600], // seconds
+    'analytics_id' => Env::nullableString('BLOG_ANALYTICS_ID'),
+];
+```
+
+Inject the class where you need it. The container builds it from the config repository, once, and gives everyone the same object:
+
+```php
+use App\Blog\Config\BlogConfig;
+
+readonly class PostList
+{
+    public function __construct(
+        private BlogConfig $blogConfig,
+    ) {}
+
+    public function pageSize(): int
+    {
+        return $this->blogConfig->postsPerPage;
+    }
+}
+```
+
+Each parameter reads the key with its name in snake_case (`$postsPerPage` reads `blog.posts_per_page`). `#[ConfigKey('cache.ttl')]` names another key, relative to the section. The section name can be a path too: `#[ConfigSection('mail.smtp')]`. Keys the class doesn't name are ignored, so several classes can read one section.
+
+`#[ConfigSection]` implements core's [`BuildsInstanceInterface`](/docs/packages/core/#buildsinstanceinterface), so the container builds the class with `Marko\Config\ConfigHydrator` instead of autowiring its constructor.
+
+#### Types
+
+| Parameter | Config value |
+|---|---|
+| `string`, `int`, `float`, `bool`, `array` | Same rules as [the typed accessors](#type-safe-accessors): `'8080'` is an `int`, `'yes'` is a `bool` |
+| `?string` and other nullable types | Also accepts `null`. The key must still exist |
+| `#[ListOf('string')] array` | A list whose entries all have that type: `string`, `int`, `float`, `bool` or a backed enum class |
+| A backed enum | The backing value, for example `'warning'` |
+| `Time\Duration` | A whole number of seconds, or of minutes with `#[ConfigKey(unit: DurationUnit::Minutes)]` |
+| A class with a nameless `#[ConfigSection]` | The keys below this one, see [nested sections](#nested-sections) |
+| `mixed` | Anything, unchecked |
+
+PHP has no type for the entries of an array, so a plain `array` accepts any array. Add `#[ListOf]` for a list; an array with keys is refused. For a map, check the entries in the constructor.
+
+A negative or too large number for a `Duration` throws core's `InvalidDurationException`, naming the full key. A key that is missing, with no default on the parameter, throws `ConfigNotFoundException` naming the key and the parameter that needs it.
+
+A parameter with a default value uses it when the key is missing. Avoid that: a default in the class is the hardcoded fallback that [Config File Conventions](#config-file-conventions) rule out, and it hides a key that should be in the config file. Put the value in the config file instead.
+
+A class can check more than types. Throw from the constructor when a value can't be right on any machine, such as a page size of 0:
+
+```php
+use Marko\Config\Exceptions\ConfigException;
+
+public function __construct(
+    public int $postsPerPage,
+) {
+    if ($postsPerPage < 1) {
+        throw new ConfigException(
+            message: 'Configuration key "blog.posts_per_page" must be at least 1',
+            context: "Got $postsPerPage",
+            suggestion: 'Set it to the number of posts on one page, e.g. 10',
+        );
+    }
+}
+```
+
+#### Nested sections
+
+Group keys in a class with `#[ConfigSection]` and no name. It only exists inside another section object:
+
+```php
+use Marko\Config\Attributes\ConfigSection;
+
+#[ConfigSection]
+readonly class CommentLimits
+{
+    public function __construct(
+        public int $maxLength,
+        public int $perHour,
+    ) {}
+}
+
+#[ConfigSection('blog')]
+readonly class BlogConfig
+{
+    public function __construct(
+        public CommentLimits $commentLimits, // blog.comment_limits.max_length, blog.comment_limits.per_hour
+    ) {}
+}
+```
+
+A section class with a name can't be nested: its keys would be ambiguous, and the class throws a `ConfigSectionException` that says so.
+
+#### Checked at boot
+
+Every class with a named `#[ConfigSection]` in an enabled module's `src/` is checked while the application boots: the container builds it from the config and drops the object. A missing key or a wrong type stops the boot with the full key, instead of failing on the first request that needs it:
+
+```text
+Configuration key "blog.posts_per_page" is not an integer
+Expected integer, got string 'ten'
+Ensure your config file returns an integer for this key. Read environment variables with Marko\Config\Env::int() so invalid values fail at boot.
+```
+
+The check covers the shape of the config, not whether a feature can work:
+
+- **An optional secret doesn't stop the boot.** An empty string is a valid `string`. Check "is it set?" where the value is used, as Marko does for `ENCRYPTION_KEY` and `URL_SIGNING_KEY`, so an app that never uses the feature still boots.
+- **The check loads every config file.** With at least one section class installed, an environment variable that `Env` can't parse stops every boot, console commands included.
+- **A boot from the discovery cache doesn't check again.** `marko discovery:cache` boots live, so the cached values passed the check. Run it on every deploy. If you change a section class and skip it, a missing key fails when the object is first used.
+- **An object you put into the container yourself isn't checked.** Neither is a class the container already built earlier in the boot.
+
+#### One object per application
+
+A section object is built once and never changes, also in a long-running worker. That has three consequences:
+
+- **No scopes.** Values that differ per tenant can't live in a shared object. Read those with `ConfigRepositoryInterface` and a [scope](#scoped-configuration-multi-tenant). A key that exists only under `default` throws, and the message says so.
+- **Tests set config before the object is built.** Build it yourself (`new BlogConfig(...)`), or put your own object into the container with `$container->instance()` in the `$configure` closure of `Application::initialize()`. Changing the repository later doesn't change an object that already exists. To build one from fake config, use the hydrator:
+
+  ```php
+  use App\Blog\Config\BlogConfig;
+  use Marko\Config\ConfigHydrator;
+  use Marko\Testing\Fake\FakeConfigRepository;
+
+  $blogConfig = new ConfigHydrator(new FakeConfigRepository([
+      'blog.site_name' => 'My Blog',
+      // ...
+  ]))->hydrate(BlogConfig::class);
+  ```
+- **Services don't belong in it.** A parameter of any other class type throws. Inject the service into the class that uses the config.
+
+#### Replacing a section class
+
+To extend a section class of a package, use a [Preference](/docs/concepts/preferences/) and repeat the attribute. PHP doesn't inherit class attributes, so without it the boot stops with a `ConfigSectionException`:
+
+```php
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Core\Attributes\Preference;
+use Marko\Cors\Config\CorsConfig;
+
+#[Preference(replaces: CorsConfig::class)]
+#[ConfigSection('cors')]
+readonly class AppCorsConfig extends CorsConfig {}
+```
+
+To compute a value instead of reading it, give the replacement its own constructor and leave the attribute out. It's then an ordinary class that the container autowires:
+
+```php
+use App\Cors\PartnerRepository;
+use Marko\Config\ConfigHydrator;
+use Marko\Core\Attributes\Preference;
+use Marko\Cors\Config\CorsConfig;
+
+#[Preference(replaces: CorsConfig::class)]
+readonly class PartnerCorsConfig extends CorsConfig
+{
+    public function __construct(
+        ConfigHydrator $configHydrator,
+        PartnerRepository $partnerRepository,
+    ) {
+        $config = $configHydrator->hydrate(CorsConfig::class);
+
+        parent::__construct(
+            paths: $config->paths,
+            allowedOrigins: $partnerRepository->origins(),
+            allowedMethods: $config->allowedMethods,
+            allowedHeaders: $config->allowedHeaders,
+            exposeHeaders: $config->exposeHeaders,
+            supportsCredentials: $config->supportsCredentials,
+            maxAge: $config->maxAge,
+        );
+    }
+}
+```
+
+What doesn't work on a section class:
+
+- **Plugins.** They intercept methods, and a section object is made of properties. A plugin for a method the class doesn't have never runs, and nothing reports it.
+- **A getter in a subclass.** Code reads the property, so a method you add isn't called.
+- **`arguments` in `module.php`.** They throw an `ArgumentException`, because the values come from config. So do values passed to `make()`.
+- **A Preference on a nested class.** Its section builds it, not the container.
+
+A closure in `bindings` for the section class works. The config section itself is still checked at boot.
 
 ### Environment Variables
 
@@ -247,7 +468,7 @@ The file is replaced in one step, so it is never half written, and it keeps its 
 
 ### Scoped Configuration (Multi-tenant)
 
-For multi-tenant applications, structure config with `default` and `scopes` keys.
+For multi-tenant applications, structure config with `default` and `scopes` keys. A [typed config object](#one-object-per-application) holds one value per key for the whole application, so read scoped values with the repository.
 
 ```php title="config/store.php"
 <?php
@@ -436,6 +657,8 @@ Environment variables changed since the discovery cache was built: DB_PASSWORD, 
 ```
 
 Run `marko discovery:cache` again after changing an environment variable. Config is never rebuilt silently and stale values are never used.
+
+A cached boot also skips the [boot check of typed config objects](#checked-at-boot), because `discovery:cache` boots live and ran it.
 
 - `.env` is still loaded on a cached boot: the boot gate reads `APP_ENV` and `DISCOVERY_CACHE_ENABLED` before the cache is loaded. What a cached boot skips is evaluating config files.
 - Reads through `Env`, `AppEnvironment` and `DiscoveryEnvironment` are tracked. A config file that reads `$_ENV[...]` or `getenv()` directly has its value fixed without any check, which is one more reason to [read environment variables with `Env`](#environment-variables).
@@ -675,10 +898,62 @@ When `$cachedDiscovery` comes from a boot that used the discovery cache, the rep
 
 `Marko\Config\Discovery\ConfigCacheContributor` implements `Marko\Core\Discovery\DiscoveryCacheContributorInterface` with the key `config` (`ConfigCacheContributor::KEY`). `compile()` runs `ConfigDiscovery::discover()` over the enabled modules and the root config directory while `Env` records the variables read. `Marko\Config\Discovery\ConfigCacheSection` builds the section from the result and reads it back on a cached boot, checking the recorded variables against the current environment.
 
+### ConfigSection
+
+```php
+use Marko\Config\Attributes\ConfigSection;
+
+#[ConfigSection(?string $name = null)]
+```
+
+A class attribute that marks the class as the typed object of the config section `$name`, a dotted prefix such as `cors` or `mail.smtp`. Without a name the class is a [nested section](#nested-sections). Implements `Marko\Core\Container\BuildsInstanceInterface`: its `build()` calls `ConfigHydrator::hydrate()` for the class.
+
+### ConfigKey
+
+```php
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\DurationUnit;
+
+#[ConfigKey(?string $key = null, ?DurationUnit $unit = null)]
+```
+
+A parameter attribute. `$key` names the key relative to the section and may contain dots; without it the key is the parameter name in snake_case. `$unit` applies to a `Time\Duration` parameter only and defaults to seconds; on any other type the class throws a `ConfigSectionException`.
+
+### ListOf
+
+```php
+use Marko\Config\Attributes\ListOf;
+
+#[ListOf(string $type)]
+```
+
+A parameter attribute for an `array` parameter. `$type` is `string`, `int`, `float`, `bool` or a backed enum class. Every entry is converted to it, and the config value must be a list.
+
+### DurationUnit
+
+```php
+enum DurationUnit
+{
+    case Seconds;
+    case Minutes;
+}
+```
+
+What a whole number in config means for a `Time\Duration` parameter.
+
+### ConfigHydrator
+
+```php
+public function hydrate(string $class): object
+```
+
+Builds `$class` from the config section its `#[ConfigSection]` names, and returns it. A class without the attribute, with a nameless section, or with a parameter type that can't be read from config throws a `ConfigSectionException`. A key that is missing throws `ConfigNotFoundException`, a value of the wrong type a `ConfigException`, and a negative or too large `Duration` core's `InvalidDurationException`. The container uses it for every `#[ConfigSection]` class. Take it from the container to build one object yourself, as in [Replacing a section class](#replacing-a-section-class). `Marko\Config\Observer\CheckConfigSectionsOnBoot` calls it for every named section class when the application boots.
+
 ### Exceptions
 
 - `ConfigException` — Base exception for configuration errors
 - `ConfigNotFoundException` — Thrown when a required key is not found
+- `ConfigSectionException`: a `ConfigException` thrown when a section class can't be built from config: no attribute, a nameless or nested named section, a parameter type that can't be read, a misplaced `#[ListOf]` or unit, a list with keys, an unknown enum value, a key that exists only under `default`, or a Preference that inherits the constructor without repeating the attribute
 - `ConfigLoadException` — Thrown when a config file cannot be loaded
 - `ConfigCacheException` — A `DiscoveryCacheException` thrown when a config value can't be cached (a closure or object) or when an environment variable read through `Env` changed after the cache was built
 - `EnvFileException` — A `ConfigException` thrown when `EnvFile` refuses a write, or when `--force` is used without `--write`. Its messages never contain a value

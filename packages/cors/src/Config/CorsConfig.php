@@ -4,75 +4,26 @@ declare(strict_types=1);
 
 namespace Marko\Cors\Config;
 
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Config\Attributes\ListOf;
 
+#[ConfigSection('cors')]
 readonly class CorsConfig
 {
+    /**
+     * @param array<string> $paths Path patterns (no leading slash) CORS applies to; `*` matches any characters
+     * @param array<string> $allowedOrigins
+     * @param array<string> $allowedMethods
+     * @param array<string> $allowedHeaders
+     * @param array<string> $exposeHeaders
+     */
     public function __construct(
-        private ConfigRepositoryInterface $config,
+        #[ListOf('string')] public array $paths,
+        #[ListOf('string')] public array $allowedOrigins,
+        #[ListOf('string')] public array $allowedMethods,
+        #[ListOf('string')] public array $allowedHeaders,
+        #[ListOf('string')] public array $exposeHeaders,
+        public bool $supportsCredentials,
+        public int $maxAge,
     ) {}
-
-    /**
-     * Path patterns (no leading slash) CORS applies to; `*` matches any characters.
-     *
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function paths(): array
-    {
-        return $this->config->getArray('cors.paths');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function allowedOrigins(): array
-    {
-        return $this->config->getArray('cors.allowed_origins');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function allowedMethods(): array
-    {
-        return $this->config->getArray('cors.allowed_methods');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function allowedHeaders(): array
-    {
-        return $this->config->getArray('cors.allowed_headers');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function exposeHeaders(): array
-    {
-        return $this->config->getArray('cors.expose_headers');
-    }
-
-    /**
-     * @throws ConfigNotFoundException
-     */
-    public function supportsCredentials(): bool
-    {
-        return $this->config->getBool('cors.supports_credentials');
-    }
-
-    /**
-     * @throws ConfigNotFoundException
-     */
-    public function maxAge(): int
-    {
-        return $this->config->getInt('cors.max_age');
-    }
 }

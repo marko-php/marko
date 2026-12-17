@@ -34,7 +34,7 @@ Bind an interface to its implementation under `bindings` in `module.php`; replac
 Inject all dependencies via constructor; never call `Container::get()` in app code (service locator anti-pattern).
 
 ## Config Is the Source of Truth
-Defaults live in `config/*.php`; config getters throw `ConfigNotFoundException` — no fallback parameter. Reference `$_ENV` only inside config files.
+Defaults live in `config/*.php`; config getters throw `ConfigNotFoundException` — no fallback parameter. Reference `$_ENV` only inside config files. For plain reads of one section, prefer a `#[ConfigSection('name')]` class with typed constructor parameters over key-by-key reads.
 
 ## Formatting and Linting
 The LSP and formatter enforce import ordering, PSR-12, multiline signatures, and similar rules automatically — you need not police them.

@@ -138,12 +138,12 @@ class RedisFailedJobRepository implements FailedJobRepositoryInterface
 
     private function hashKey(): string
     {
-        return $this->config->prefix() . 'failed_jobs';
+        return $this->config->prefix . 'failed_jobs';
     }
 
     private function indexKey(): string
     {
-        return $this->config->prefix() . 'failed_jobs:index';
+        return $this->config->prefix . 'failed_jobs:index';
     }
 
     /**
@@ -151,6 +151,6 @@ class RedisFailedJobRepository implements FailedJobRepositoryInterface
      */
     private function client(): ClientInterface
     {
-        return $this->connectionFactory->connection($this->config->connection())->client();
+        return $this->connectionFactory->connection($this->config->connection)->client();
     }
 }

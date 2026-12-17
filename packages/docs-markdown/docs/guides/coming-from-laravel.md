@@ -793,7 +793,7 @@ readonly class PostLimits
 }
 ```
 
-There is no default argument at the call site: the default lives in the module's config file, and a missing key throws `ConfigNotFoundException`. Application code never reads the environment directly. There is no `config:cache` or `route:cache`: in production, `marko discovery:cache` compiles config and routes along with the rest of discovery.
+There is no default argument at the call site: the default lives in the module's config file, and a missing key throws `ConfigNotFoundException`. Application code never reads the environment directly. To read a whole section, mark a class with `#[ConfigSection('blog')]` and inject it: its constructor parameters are the keys, typed, and a missing key stops the boot (see [typed config objects](/docs/packages/config/#typed-config-objects)). There is no `config:cache` or `route:cache`: in production, `marko discovery:cache` compiles config and routes along with the rest of discovery.
 
 `APP_ENV` works as in Laravel. Inject `Marko\Core\Environment\AppEnvironment` for `isProduction()`, `isDevelopment()` and `isTesting()`. An unset `APP_ENV` counts as production.
 

@@ -874,7 +874,8 @@ When resolving a dependency:
 3. Check for a binding (module bindings: app overrides modules overrides vendor). A closure binding ends the search
 4. Check for a fallback, which is registered as a binding in the container only when no module binds the interface
 5. If the binding or fallback names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
-6. Autowire
+6. If the class that is finally built has an attribute implementing `BuildsInstanceInterface` (such as `#[ConfigSection]`), the attribute builds it and the result is shared. Attributes of parent classes do not count
+7. Autowire
 
 Shared instances are keyed by the requested name, so an interface and its class are separate instances.
 
@@ -1190,6 +1191,26 @@ This centralizes environment handling and ensures all configurable values are do
 
 Read environment variables through `Marko\Config\Env` (`string`, `nullableString`, `int`, `nullableInt`, `float`, `bool`, `list`), never with casts or `filter_var()`. The global `env()` helper no longer exists (removed in 0.9.0), so calling it is a fatal `Call to undefined function env()`. `Env` throws `ConfigException` on a value it can't parse, naming the variable, so a typo fails the boot instead of becoming `0`, `false` or `true`. An unset or empty variable returns the default. `tests/ConfigEnvReadsTest.php` enforces this for every shipped `packages/*/config/*.php`.
 
+### Typed Config Objects
+
+A class marked `#[ConfigSection('name')]` is the typed object of one config section. Its constructor parameters are the keys (snake_case of the parameter name, or `#[ConfigKey('other.key')]`), typed `string`, `int`, `float`, `bool`, `array` (`#[ListOf('string')]` for a list), a backed enum, `Time\Duration` (seconds, or `#[ConfigKey(unit: DurationUnit::Minutes)]`) or a nested class with a nameless `#[ConfigSection]`. The container builds it through `Marko\Config\ConfigHydrator`, because `ConfigSection` implements core's `BuildsInstanceInterface`, and shares the result.
+
+```php
+#[ConfigSection('cors')]
+readonly class CorsConfig
+{
+    public function __construct(
+        #[ListOf('string')] public array $allowedOrigins,
+        public int $maxAge,
+    ) {}
+}
+```
+
+- Every named section class in a module's `src/` is built and dropped at boot (`CheckConfigSectionsOnBoot`), so a missing key or wrong type stops the boot naming the key. A cached boot skips the check.
+- The object is one value per key for the whole application: no scopes, no services as parameters.
+- PHP does not inherit class attributes: a Preference for a section class repeats `#[ConfigSection]`, or gives the replacement a constructor of its own.
+- `arguments` and `make()` values for a class built by its attribute throw an `ArgumentException`.
+
 ### Scoped Configuration (Multi-tenant)
 
 Configuration supports scoped access for multi-tenant applications. This is an **intentional exception** to the no-fallback rule.
@@ -1278,6 +1299,9 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[Subject]`              | Parameter    | Plugin method receives the intercepted instance |
 | `#[Observer]`             | Class        | Reacts to dispatched events               |
 | `#[Preference]`           | Class        | Replaces another class globally           |
+| `#[ConfigSection]`        | Class        | The class is built from a config section; the container shares it |
+| `#[ConfigKey]`            | Parameter    | Names the key (and a Duration unit) of a config section parameter |
+| `#[ListOf]`               | Parameter    | Entry type of an array parameter of a config section |
 | `#[Get]`, `#[Post]`, etc. | Method       | Defines HTTP route                        |
 | `#[Middleware]`           | Method/Class | Applies middleware; subclasses count      |
 | `#[InheritRoute]`         | Method       | Keeps the parent's route on an overriding method; subclasses count |

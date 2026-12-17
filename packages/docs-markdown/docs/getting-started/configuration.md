@@ -50,6 +50,29 @@ readonly class DatabaseService
 }
 ```
 
+### Typed Config Objects
+
+To read a whole section, describe it as a class. Each constructor parameter reads the key with its name in snake_case, and a missing key or a wrong type stops the boot:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Attributes\ConfigSection;
+
+#[ConfigSection('blog')]
+readonly class BlogConfig
+{
+    public function __construct(
+        public string $siteName,
+        public int $postsPerPage,
+    ) {}
+}
+```
+
+Inject `BlogConfig` where you need it and read `$this->blogConfig->postsPerPage`. See [typed config objects](/docs/packages/config/#typed-config-objects) for the types, nested sections and testing.
+
 ### Typed Accessors
 
 Never worry about type coercion. Every accessor enforces the return type:

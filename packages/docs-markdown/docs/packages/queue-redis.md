@@ -165,7 +165,8 @@ expect($queue->pop())->toBeInstanceOf(SendReport::class);
 
 | Exception | When |
 |---|---|
-| `RedisQueueException` | `queue-redis.block_for` is negative |
+| `InvalidDurationException` (marko/core) | `queue-redis.block_for` is negative or too large. Thrown at boot, with the key `queue-redis.block_for` in the message |
+| `ConfigException`, `ConfigNotFoundException` (marko/config) | A `queue-redis.*` key is missing or has the wrong type. Thrown at boot |
 | `RedisConnectionException` (marko/redis) | The configured connection name is unknown, or Redis can't be reached |
 | `SerializationException` (marko/queue) | The signing key is empty, or an entry in `encryption.previous_keys` is malformed. A stored payload whose signature doesn't verify with any listed key, for example after a key was removed, goes to the failed-job store instead (see [Bad Payloads and Key Rotation](#bad-payloads-and-key-rotation)) |
 
@@ -200,11 +201,15 @@ Implements `FailedJobRepositoryInterface`. Constructed with a `RedisConnectionFa
 
 ### RedisQueueConfig
 
-| Method | Description |
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `queue-redis.*` keys, marked `#[ConfigSection('queue-redis')]`. It is a `readonly` class with public properties:
+
+| Property | Description |
 |---|---|
-| `connection(): string` | `queue-redis.connection` |
-| `prefix(): string` | `queue-redis.prefix` |
-| `blockFor(): Duration` | `queue-redis.block_for` as a `Duration`; throws `RedisQueueException` when negative. The config key stays an int in seconds |
+| `string $connection` | `queue-redis.connection` |
+| `string $prefix` | `queue-redis.prefix` |
+| `Duration $blockFor` | `queue-redis.block_for` as a `Duration`. The config key stays an int in seconds |
+
+A missing key, a value of the wrong type, and a `block_for` that is negative or too large stop the boot, so a bad value never reaches the first `pop()`.
 
 ## Related Packages
 
