@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Routing\Exceptions\HttpException;
+use Marko\Routing\Exceptions\InvalidBaseUrlException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Exceptions\UrlSigningException;
@@ -382,6 +383,10 @@ describe('HmacUrlSigner', function (): void {
     it('throws when signing a relative URL without a base URL', function (): void {
         urlSigner(['routing.url' => ''])->sign('/a');
     })->throws(UrlSigningException::class, 'no base URL is configured');
+
+    it('throws InvalidBaseUrlException when it signs a relative URL with a malformed routing.url', function (): void {
+        urlSigner(['routing.url' => 'example.com'])->sign('/a');
+    })->throws(InvalidBaseUrlException::class, 'routing.url');
 
     it('produces the same signature as before for absolute, relative, encoded, IPv6 and credentialed URLs', function (
         string $url,

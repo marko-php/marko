@@ -43,6 +43,8 @@ ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
 
+`APP_URL` must start with `http://` or `https://`, followed by a host. A port and a path are allowed, a query or a `#fragment` is not. Any other value, such as `example.com` or `localhost:8000`, throws an `InvalidBaseUrlException` when Marko builds an absolute URL or signs a relative one. An empty value means that no base URL is configured.
+
 ## Usage
 
 ### Defining Routes
@@ -342,7 +344,7 @@ Each of these throws a `UrlGenerationException`:
 - a non-scalar parameter value
 - a value that fails the parameter's constraint
 - a value the router would not match back (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)): a `/`, `.`, `..` or NUL byte in a normal parameter, or a `.`/`..` segment or NUL byte in a catch-all
-- an absolute URL when no base URL is configured
+- an absolute URL when no base URL is configured, or when the [configured](#configuration) one is malformed (`InvalidBaseUrlException`, a subclass)
 - a route whose static path holds a character a browser rewrites (a space, a non-ASCII character, `"`, `<`, `>`, `^`, a backtick, `\` or `#`), or that starts with `//`. Start the path with a single slash and write those characters percent-encoded in the route attribute, for example `/caf%C3%A9` instead of `/café`.
 
 Templates get the same generator through `route()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/).
@@ -1489,6 +1491,7 @@ interface UrlSignerInterface
         ?DateTimeImmutable $expiresAt = null,
         bool $absolute = true,
     ): string;
+    /** @throws UrlSigningException|InvalidBaseUrlException */
     public function sign(
         string $url,
         ?DateTimeImmutable $expiresAt = null,
