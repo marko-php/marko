@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Marko\Routing\Tests\Http\UnhandledExceptionHandlerBoot;
 
 use Marko\Core\Application;
+use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\UnhandledExceptionHandlerInterface;
 use RuntimeException;
 
 /**
@@ -274,6 +276,83 @@ describe('the unhandled exception handler through the booted app', function (): 
             ]);
         },
     );
+
+    it(
+        'lets a vendor package bind its own handler',
+        function (string $sequenceKey): void {
+            ['base' => $this->base] = unhandledExceptionBootProject(['FirstReporter']);
+            $namespace = 'UnhandledExceptionVendor' . bin2hex(random_bytes(6));
+            $package = "$this->base/vendor/acme/handler";
+            mkdir("$package/src", 0755, true);
+            file_put_contents(
+                "$package/composer.json",
+                json_encode([
+                    'name' => 'acme/handler',
+                    'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+                    'extra' => ['marko' => ['module' => true]],
+                ], JSON_THROW_ON_ERROR),
+            );
+            file_put_contents(
+                "$package/module.php",
+                '<?php return ' . var_export([
+                    'bindings' => [
+                        UnhandledExceptionHandlerInterface::class => "$namespace\\VendorHandler",
+                    ],
+                    'sequence' => [$sequenceKey => ['marko/routing']],
+                ], true) . ';',
+            );
+            file_put_contents("$package/src/VendorHandler.php", <<<PHP
+                <?php
+
+                declare(strict_types=1);
+
+                namespace $namespace;
+
+                use Marko\\Routing\\Http\\Request;
+                use Marko\\Routing\\Http\\Response;
+                use Marko\\Routing\\Http\\UnhandledExceptionHandlerInterface;
+                use Throwable;
+
+                class VendorHandler implements UnhandledExceptionHandlerInterface
+                {
+                    public function report(
+                        Throwable \$exception,
+                        Request \$request,
+                    ): void {
+                        file_put_contents(
+                            dirname(__DIR__, 4) . '/reports.log',
+                            json_encode(['Vendor', \$exception->getMessage()]) . "\\n",
+                            FILE_APPEND,
+                        );
+                    }
+
+                    public function render(
+                        Throwable \$exception,
+                        Request \$request,
+                    ): ?Response {
+                        return new Response('vendor page', 500);
+                    }
+                }
+                PHP);
+            // Nothing autoloads the temporary vendor/
+            require_once "$package/src/VendorHandler.php";
+
+            $this->app = Application::boot($this->base);
+            $names = array_map(
+                static fn (ModuleManifest $module): string => $module->name,
+                $this->app->modules,
+            );
+            $routing = array_search('marko/routing', $names, true);
+            $vendor = array_search('acme/handler', $names, true);
+
+            $response = $this->app->router->handle(unhandledExceptionBootRequest('/boom'));
+
+            expect($sequenceKey === 'after' ? $vendor > $routing : $vendor < $routing)->toBeTrue()
+                ->and($response->statusCode())->toBe(500)
+                ->and($response->body())->toBe('vendor page')
+                ->and(unhandledExceptionBootReports($this->base))->toBe([['Vendor', 'boom']]);
+        },
+    )->with(['loads after marko/routing' => ['after'], 'loads before marko/routing' => ['before']]);
 
     it('lets the exception reach the global handler when no reporter is configured', function (): void {
         $this->base = unhandledExceptionBootProject()['base'];
