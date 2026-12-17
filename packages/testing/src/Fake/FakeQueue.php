@@ -24,9 +24,8 @@ use Time\Duration;
  * Pushes go through the same checks, in the same order, as on a QueueInterface the container resolves.
  * First, JobMethods refuses a job whose handle() or failed() method is missing or invalid.
  * Then UniqueJobPushPlugin skips a duplicate UniqueJobInterface job (recorded in $skipped).
- * Build it with withLockFactory() (for example LockFactory over marko/cache-array's ArrayLockStore)
- * to push unique jobs; without one, pushing a unique job throws, as it does in an app with no
- * lock driver. Jobs that are not unique never need it.
+ * Build it with withLockFactory(new FakeLockFactory()) to push unique jobs; without one, pushing
+ * a unique job throws, as it does in an app with no lock driver. Jobs that are not unique never need it.
  */
 class FakeQueue implements QueueInterface
 {

@@ -3,15 +3,12 @@
 declare(strict_types=1);
 
 use Marko\Cache\Contracts\LockFactoryInterface;
-use Marko\Cache\Lock\LockFactory;
-use Marko\Cache\Memory\Lock\ArrayLockStore;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
-use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
@@ -22,7 +19,7 @@ use Marko\Queue\Tests\Fixtures\InMemoryQueue;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Queue\UniqueUntil;
-use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeLockFactory;
 use Time\Duration;
 
 class JobMethodsPluginNoHandleJob extends Job {}
@@ -100,12 +97,11 @@ describe('JobMethodsPlugin', function (): void {
     });
 
     it('runs before the unique-job lock is taken', function (): void {
-        $clock = new FakeClock();
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);
         $container->instance(
             LockFactoryInterface::class,
-            new LockFactory(new ArrayLockStore($clock), $clock, new UsleepSleeper()),
+            new FakeLockFactory(),
         );
         $queue = createJobMethodsInterceptedQueue(
             $container,

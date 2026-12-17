@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Testing\Fake;
 
+use DateMalformedStringException;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
 
@@ -17,10 +18,35 @@ class FakeSleeper implements SleeperInterface
     /** @var list<int> Milliseconds, in the order requested */
     public array $sleeps = [];
 
+    public function __construct(
+        private readonly ?FakeClock $clock = null,
+    ) {}
+
+    /**
+     * Use this one for code that waits for a deadline on the clock, such as
+     * Lock::block(). With the plain sleeper such code never ends, because the
+     * clock stands still.
+     */
+    public static function advancing(
+        FakeClock $clock,
+    ): self {
+        return new self($clock);
+    }
+
+    /**
+     * @throws DateMalformedStringException
+     */
     public function sleep(
         int $milliseconds,
     ): void {
         $this->sleeps[] = $milliseconds;
+
+        if (
+            $this->clock !== null
+            && $milliseconds > 0
+        ) {
+            $this->clock->travel("+$milliseconds milliseconds");
+        }
     }
 
     public function clear(): void

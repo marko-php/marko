@@ -297,6 +297,155 @@ class AssertionFailedException extends MarkoException
     }
 
     /**
+     * @param list<string> $acquired
+     */
+    public static function expectedLockAcquired(
+        string $name,
+        array $acquired,
+    ): self {
+        return new self(
+            message: "Expected lock '$name' to be acquired but it was not.",
+            context: self::acquiredLocks($acquired),
+            suggestion: 'Ensure the code under test acquires this lock before asserting, and that the name is spelled the same.',
+        );
+    }
+
+    public static function unexpectedLockAcquired(
+        string $name,
+    ): self {
+        return new self(
+            message: "Expected lock '$name' NOT to be acquired but it was.",
+            context: "Lock: $name",
+            suggestion: 'Remove the acquire call or update your test expectation.',
+        );
+    }
+
+    /**
+     * @param list<string> $acquired
+     */
+    public static function expectedLockReleased(
+        string $name,
+        string $problem,
+        array $acquired,
+    ): self {
+        return new self(
+            message: "Expected lock '$name' to be released but it $problem.",
+            context: self::acquiredLocks($acquired),
+            suggestion: 'Ensure the code under test calls release() or forceRelease() on this lock; an expired lock does not count as released.',
+        );
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    public static function expectedCacheKey(
+        string $key,
+        array $keys,
+    ): self {
+        return new self(
+            message: "Expected the cache to hold '$key' but it does not.",
+            context: self::cacheKeys($keys),
+            suggestion: 'Ensure the code under test writes this key before asserting, and that the key is spelled the same.',
+        );
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    public static function unexpectedCacheKey(
+        string $key,
+        array $keys,
+    ): self {
+        return new self(
+            message: "Expected the cache NOT to hold '$key' but it does.",
+            context: self::cacheKeys($keys),
+            suggestion: 'Remove the write, or delete or expire the key before asserting.',
+        );
+    }
+
+    public static function unexpectedCacheValue(
+        string $key,
+        mixed $value,
+    ): self {
+        $dump = preg_replace('/\s+/', ' ', print_r($value, true));
+        $excerpt = mb_strlen($dump) > 200 ? mb_substr($dump, 0, 200) . '...' : $dump;
+
+        return new self(
+            message: "The cache holds '$key' but the callback did not accept its value.",
+            context: 'Value type: ' . get_debug_type($value) . ", value: $excerpt",
+            suggestion: 'Check what the code under test stores under this key, or update the callback.',
+        );
+    }
+
+    /**
+     * @param list<string> $attempted
+     */
+    public static function expectedRateLimitAttempt(
+        string $key,
+        ?int $expected,
+        int $actual,
+        array $attempted,
+    ): self {
+        $times = $expected === null
+            ? 'at least once'
+            : "$expected times";
+
+        return new self(
+            message: "Expected the rate limiter to be attempted for '$key' $times but it was attempted $actual times.",
+            context: self::attemptedKeys($attempted),
+            suggestion: 'Ensure the code under test calls attempt() with this key, and that the key is spelled the same.',
+        );
+    }
+
+    /**
+     * @param list<string> $attempted
+     */
+    public static function unexpectedRateLimitAttempt(
+        string $key,
+        int $actual,
+        array $attempted,
+    ): self {
+        return new self(
+            message: "Expected the rate limiter NOT to be attempted for '$key' but it was attempted $actual times.",
+            context: self::attemptedKeys($attempted),
+            suggestion: 'Remove the attempt() call or update your test expectation.',
+        );
+    }
+
+    /**
+     * @param list<string> $attempted
+     */
+    private static function attemptedKeys(
+        array $attempted,
+    ): string {
+        return $attempted === []
+            ? 'No key was attempted.'
+            : 'Keys attempted: ' . implode(', ', array_unique($attempted));
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    private static function cacheKeys(
+        array $keys,
+    ): string {
+        return $keys === []
+            ? 'The cache holds no keys.'
+            : 'The cache holds: ' . implode(', ', $keys);
+    }
+
+    /**
+     * @param list<string> $acquired
+     */
+    private static function acquiredLocks(
+        array $acquired,
+    ): string {
+        return $acquired === []
+            ? 'No lock was acquired.'
+            : 'Locks acquired: ' . implode(', ', array_unique($acquired));
+    }
+
+    /**
      * @param list<string> $command
      */
     private static function quoteCommand(

@@ -12,7 +12,6 @@
     },
     "require-dev": {
         "pestphp/pest": "^5.3",
-        "marko/cache-array": "self.version",
         "marko/testing": "self.version"
     },
     "conflict": {
