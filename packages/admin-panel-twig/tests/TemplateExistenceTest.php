@@ -65,18 +65,6 @@ describe('admin-panel-twig templates', function (): void {
             ->and($contents)->toContain('item.getLabel()');
     });
 
-    test('partials/flash.twig exists and renders success and error message states', function () use ($viewsDir): void {
-        $path = $viewsDir . '/partials/flash.twig';
-
-        expect(file_exists($path))->toBeTrue();
-
-        $contents = file_get_contents($path);
-
-        expect($contents)
-            ->toContain('flash-success')
-            ->and($contents)->toContain('flash-error');
-    });
-
     test('login.twig includes a CSRF hidden input with name _token', function () use ($viewsDir): void {
         $path = $viewsDir . '/auth/login.twig';
 

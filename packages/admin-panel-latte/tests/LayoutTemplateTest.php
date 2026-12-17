@@ -69,19 +69,6 @@ it('creates sidebar partial with menu items loop', function () use ($viewsPath):
         ->and($content)->toContain('<a');
 });
 
-it('creates flash message partial for success and error messages', function () use ($viewsPath): void {
-    $templatePath = $viewsPath . '/partials/flash.latte';
-
-    expect(file_exists($templatePath))->toBeTrue('Flash message partial should exist');
-
-    $content = file_get_contents($templatePath);
-
-    expect($content)->toContain('$flashMessages')
-        ->and($content)->toContain('success')
-        ->and($content)->toContain('error')
-        ->and($content)->toContain('role="alert"');
-});
-
 it('includes csrf-safe form structure in login template', function () use ($viewsPath): void {
     $templatePath = $viewsPath . '/auth/login.latte';
     $content = file_get_contents($templatePath);

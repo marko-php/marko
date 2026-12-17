@@ -29,6 +29,7 @@ use Marko\Routing\Http\Response;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeGuard;
+use Marko\Testing\Fake\FakeSession;
 use Marko\View\ViewInterface;
 use ReflectionMethod;
 
@@ -186,6 +187,7 @@ function createDashboardController(
     FakeGuard $guard,
     string $pageTitle = 'Marko Admin',
     ?DashboardWidgetRegistry $widgetRegistry = null,
+    ?FakeSession $session = null,
 ): DashboardController {
     $container = new Container();
 
@@ -201,6 +203,7 @@ function createDashboardController(
             new AppEnvironment(),
             $container,
         ),
+        session: $session ?? new FakeSession(),
     );
 }
 
@@ -396,4 +399,20 @@ it('passes no widgets for a user that is not an admin user', function (): void {
 
     expect($view->lastData)->toHaveKey('widgets')
         ->and($view->lastData['widgets'])->toBeEmpty();
+});
+
+it('passes the flash messages to the dashboard and clears them', function (): void {
+    $view = new StubView();
+    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $session = new FakeSession();
+
+    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $session->flash()->add('success', 'Saved.');
+    $session->flash()->add('info', 'Heads up.');
+
+    createDashboardController($view, new StubSectionRegistry(), $guard, session: $session)->index(new Request());
+
+    expect($view->lastData)->toHaveKey('flashMessages')
+        ->and($view->lastData['flashMessages'])->toBe(['success' => ['Saved.'], 'info' => ['Heads up.']])
+        ->and($session->flash()->all())->toBeEmpty();
 });

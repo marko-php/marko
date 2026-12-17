@@ -17,6 +17,7 @@ use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Session\Contracts\SessionInterface;
 use Marko\View\ViewInterface;
 use Throwable;
 
@@ -29,6 +30,7 @@ class DashboardController
         private readonly AdminGuardResolver $adminGuard,
         private readonly AdminPanelConfigInterface $config,
         private readonly DashboardWidgetRenderer $dashboardWidgetRenderer,
+        private readonly SessionInterface $session,
     ) {}
 
     /**
@@ -63,6 +65,7 @@ class DashboardController
             'menuItems' => $menuItems,
             'currentUser' => $user,
             'pageTitle' => $this->config->getPageTitle(),
+            'flashMessages' => $this->session->flash()->all(),
         ]);
     }
 }

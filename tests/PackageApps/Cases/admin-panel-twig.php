@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Marko\AdminAuth\Entity\AdminUser;
+use Marko\AdminAuth\Repository\AdminUserRepositoryInterface;
+use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Core\Application;
 use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
@@ -29,6 +32,34 @@ return new PackageCase(
 
             return ['driver' => 'sqlite', 'database' => 'storage/admin-panel-twig.sqlite'];
             PHP,
+        ...packageAppModule('PackageApps\\AdminPanelTwig\\'),
+        'app/package-app/src/FlashController.php' => <<<'CODE'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace PackageApps\AdminPanelTwig;
+
+            use Marko\Routing\Attributes\Get;
+            use Marko\Routing\Http\Response;
+            use Marko\Session\Contracts\SessionInterface;
+
+            readonly class FlashController
+            {
+                public function __construct(
+                    private SessionInterface $session,
+                ) {}
+
+                #[Get('/flash-then-dashboard')]
+                public function flash(): Response
+                {
+                    $this->session->flash()->add('success', 'Saved <b>it</b>.');
+                    $this->session->flash()->add('info', 'Heads up.');
+
+                    return Response::redirect('/admin');
+                }
+            }
+            CODE,
     ],
     use: function (Application $app): void {
         migratePackageApp($app);
@@ -76,5 +107,33 @@ return new PackageCase(
             ->and($expired->header('Location'))->toBe('/admin/login')
             ->and(substr_count($retry->body(), $message))->toBe(1)
             ->and($later->body())->not->toContain('login-error');
+
+        $admin = new AdminUser();
+        $admin->email = 'ada@example.com';
+        $admin->password = $app->container->get(PasswordHasherInterface::class)->hash('correct horse');
+        $admin->name = 'Ada';
+        $app->container->get(AdminUserRepositoryInterface::class)->save($admin);
+
+        $member = TestClient::forApplication($app);
+        preg_match('/name="_token" value="([^"]+)"/', $member->get('/admin/login')->body(), $found);
+        $member->post('/admin/login', [
+            '_token' => html_entity_decode($found[1] ?? ''),
+            'email' => 'ada@example.com',
+            'password' => 'correct horse',
+        ]);
+        $flashed = $member->get('/flash-then-dashboard');
+        $shown = $member->get('/admin');
+        $reloaded = $member->get('/admin');
+
+        expect($flashed->status())->toBe(302)
+            ->and($flashed->header('Location'))->toBe('/admin')
+            ->and($shown->status())->toBe(200)
+            ->and(substr_count($shown->body(), 'class="flash-message flash-'))->toBe(2)
+            ->and($shown->body())->toContain('class="flash-message flash-success" role="alert"')
+            ->and($shown->body())->toContain('Saved &lt;b&gt;it&lt;/b&gt;.')
+            ->and($shown->body())->toContain('class="flash-message flash-info" role="alert"')
+            ->and($shown->body())->toContain('Heads up.')
+            ->and($reloaded->status())->toBe(200)
+            ->and($reloaded->body())->not->toContain('flash-message');
     },
 );
