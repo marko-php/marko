@@ -73,3 +73,19 @@ it('handles files without date pattern', function () {
 
     expect($rotation->needsRotation('/var/log/app.log'))->toBeFalse();
 });
+
+it('owns only the daily files of its channel', function (string $channel, string $name, bool $owned) {
+    $rotation = new DailyRotation(new FakeClock());
+
+    expect($rotation->ownsFile('/var/log/' . $name, $channel))->toBe($owned);
+})->with([
+    'its own daily file' => ['app', 'app-2026-01-01.log', true],
+    'a channel that extends its name' => ['app', 'app-api-2026-01-01.log', false],
+    'the size file' => ['app', 'app.log', false],
+    'a numbered size file' => ['app', 'app.1.log', false],
+    'a compressed copy' => ['app', 'app-2026-01-01.log.gz', false],
+    'a trailing newline' => ['app', "app-2026-01-01.log\n", false],
+    'a longer prefix' => ['app', 'myapp-2026-01-01.log', false],
+    'a regex character in the channel' => ['a.b', 'axb-2026-01-01.log', false],
+    'a channel with a slash' => ['api/app', 'api/app-2026-01-01.log', true],
+]);

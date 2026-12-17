@@ -57,7 +57,7 @@ use Time\Duration;
  * unserialized. Once the reserving transaction has committed, pop() hands it to
  * FailedJobHandlerInterface::handleUndecodablePayload(), deletes it and goes on to the next row, so one bad row
  * cannot block the queue. When it cannot be stored, pop() throws the handler's FailedJobNotStoredException and
- * leaves the row reserved. An empty signing key is a configuration error: pop() throws SerializationException
+ * leaves the row reserved. An empty or malformed key is a configuration error: pop() throws SerializationException
  * before reserving anything.
  *
  * Reservation: pop() selects the next job with the query builder's
@@ -216,7 +216,7 @@ readonly class DatabaseQueue implements QueueInterface
     private function reserveNext(
         string $queueName,
     ): JobInterface|UndecodablePayload|null {
-        // An empty signing key is a configuration error: throw before reserving anything. After this probe, any
+        // An empty or malformed key is a configuration error: throw before reserving anything. After this probe, any
         // SerializationException from verifyAndUnwrap() is a problem with the payload itself.
         $this->jobEnvelope->wrap('');
 

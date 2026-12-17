@@ -60,7 +60,9 @@ final class SerializableWebhookJobTestHelpers
     public static function envelope(): JobEnvelope
     {
         return new JobEnvelope(
-            new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'webhook-test-key'])),
+            new EncryptionConfig(
+                new FakeConfigRepository(['encryption.key' => 'webhook-test-key', 'encryption.previous_keys' => []]),
+            ),
         );
     }
 
@@ -714,6 +716,7 @@ describe('DispatchWebhookJob stored before the upgrade', function (): void {
     it('loads a webhook job stored by 0.16 without a notice', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
         $serialized = $envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED);
 
@@ -726,6 +729,7 @@ describe('DispatchWebhookJob stored before the upgrade', function (): void {
     it('loads, runs and retries a webhook job stored before the upgrade', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
 
         /** @var DispatchWebhookJob $job */

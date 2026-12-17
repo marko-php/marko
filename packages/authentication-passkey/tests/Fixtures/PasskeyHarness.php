@@ -29,18 +29,15 @@ use Marko\AuthenticationPasskey\Service\PasskeyAuthentication;
 use Marko\AuthenticationPasskey\Service\PasskeyManager;
 use Marko\AuthenticationPasskey\Service\PasskeyRegistration;
 use Marko\AuthenticationPasskey\Verifier\LbuchsWebAuthnVerifier;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Container\Container;
 use Marko\Core\Event\Event;
-use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\RateLimiter;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
@@ -168,14 +165,7 @@ class PasskeyHarness
             clock: $this->clock,
         );
 
-        $cache = new ArrayCacheDriver(new CacheConfig(
-            new FakeConfigRepository([
-                'cache.path' => sys_get_temp_dir(),
-                'cache.default_ttl' => 3600,
-                'cache.driver' => 'array',
-            ]),
-            new ProjectPaths(),
-        ), $this->clock, new CacheOperations());
+        $cache = new FakeCache($this->clock);
         $this->rateLimiter = new RateLimiter($cache, $this->clock);
         $this->passwordConfirmation = new PasswordConfirmation(
             passwordVerifier: new PasswordVerifier(new BcryptPasswordHasher(cost: 4)),

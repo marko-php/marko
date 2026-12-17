@@ -22,10 +22,18 @@ beforeEach(function (): void {
     StoredAsyncObserver::$handled = [];
 });
 
+/**
+ * @param list<string> $previousKeys
+ */
 function createAsyncObserverJobEnvelope(
     string $key = 'test-key-for-async-observer',
+    array $previousKeys = [],
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
+        ),
+    );
 }
 
 class AsyncObserverJobFailingObserver
@@ -82,6 +90,40 @@ describe('AsyncObserverJob', function (): void {
         expect($capture->event)->toEqual($event);
     });
 
+    it('runs an async observer whose event was signed with a previous key', function (): void {
+        $oldKey = base64_encode(str_repeat('o', 32));
+        $newKey = base64_encode(str_repeat('n', 32));
+        $capture = (object) ['event' => null];
+
+        $observer = new readonly class ($capture)
+        {
+            public function __construct(
+                private object $capture,
+            ) {}
+
+            /** @noinspection PhpUnused - Invoked via reflection */
+            public function handle(
+                object $event,
+            ): void {
+                $this->capture->event = $event;
+            }
+        };
+
+        $event = new stdClass();
+        $event->value = 'dispatched before the rotation';
+        $job = new AsyncObserverJob(
+            observerClass: $observer::class,
+            eventData: createAsyncObserverJobEnvelope($oldKey)->wrap(serialize($event)),
+        );
+        $rotated = createAsyncObserverJobEnvelope($newKey, [$oldKey]);
+
+        // As after a release or a retry: the stored job is read with the new key, so is the event data inside it
+        $stored = unserialize($rotated->verifyAndUnwrap($rotated->wrap($job->serialize())));
+        $stored->handle(createAsyncObserverJobContainer($observer, $rotated), $rotated);
+
+        expect($capture->event)->toEqual($event);
+    });
+
     it('refuses event data that is not signed', function (): void {
         $envelope = createAsyncObserverJobEnvelope();
         $capture = (object) ['called' => false];
@@ -130,6 +172,7 @@ describe('AsyncObserverJob', function (): void {
     it('loads and runs an async observer job stored by 0.16 without a notice', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredAsyncObserverJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);

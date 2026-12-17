@@ -9,11 +9,10 @@ use Marko\Admin\Exceptions\AdminException;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Log\LogLevel;
+use Marko\Testing\Console\TestConsole;
 use Marko\Testing\Fake\FakeLogger;
 use Marko\Testing\Http\TestClient;
 use RuntimeException;
@@ -274,24 +273,12 @@ function widgetsCompileDiscoveryCache(
     string $base,
 ): void {
     $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
-    $stream = fopen('php://memory', 'w+');
 
     try {
         $app->initialize(false);
-        $exitCode = $app->commandRunner->run(
-            'discovery:cache',
-            new Input(['marko', 'discovery:cache']),
-            new Output($stream),
-        );
-        rewind($stream);
-        $output = (string) stream_get_contents($stream);
+        TestConsole::forApplication($app)->run('discovery:cache')->assertSuccessful();
     } finally {
-        fclose($stream);
         $app->shutdown();
-    }
-
-    if ($exitCode !== 0) {
-        throw new RuntimeException("discovery:cache failed:\n$output");
     }
 }
 

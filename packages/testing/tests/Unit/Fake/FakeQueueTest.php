@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use Marko\Cache\Lock\LockFactory;
-use Marko\Cache\Memory\Lock\ArrayLockStore;
-use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Job;
 use Marko\Queue\PushResult;
@@ -12,7 +9,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
 use Marko\Testing\Exceptions\AssertionFailedException;
-use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeLockFactory;
 use Marko\Testing\Fake\FakeQueue;
 use Time\Duration;
 
@@ -300,15 +297,8 @@ class FakeQueueUniqueJob extends Job implements UniqueJobInterface
     }
 }
 
-function fakeQueueWithArrayLocks(): FakeQueue
-{
-    $clock = new FakeClock();
-
-    return FakeQueue::withLockFactory(new LockFactory(new ArrayLockStore($clock), $clock, new UsleepSleeper()));
-}
-
 it('skips a duplicate unique job through the unique-job push plugin', function () {
-    $queue = fakeQueueWithArrayLocks();
+    $queue = FakeQueue::withLockFactory(new FakeLockFactory());
 
     $first = $queue->push(new FakeQueueUniqueJob());
     $second = $queue->push(new FakeQueueUniqueJob());
@@ -341,7 +331,7 @@ it('pushes jobs that are not unique without a lock factory', function () {
 });
 
 it('asserts a job class was pushed exactly once', function () {
-    $queue = fakeQueueWithArrayLocks();
+    $queue = FakeQueue::withLockFactory(new FakeLockFactory());
     $queue->push(new FakeQueueUniqueJob());
     $queue->push(new FakeQueueUniqueJob());
 
@@ -357,12 +347,12 @@ it('asserts a job class was pushed exactly once', function () {
 });
 
 it('fails assertPushedOnce when the job class was never pushed', function () {
-    expect(fn () => fakeQueueWithArrayLocks()->assertPushedOnce(FakeQueueUniqueJob::class))
+    expect(fn () => FakeQueue::withLockFactory(new FakeLockFactory())->assertPushedOnce(FakeQueueUniqueJob::class))
         ->toThrow(AssertionFailedException::class);
 });
 
 it('asserts a job class was skipped', function () {
-    $queue = fakeQueueWithArrayLocks();
+    $queue = FakeQueue::withLockFactory(new FakeLockFactory());
     $queue->push(new FakeQueueUniqueJob());
 
     expect(fn () => $queue->assertSkipped(FakeQueueUniqueJob::class))

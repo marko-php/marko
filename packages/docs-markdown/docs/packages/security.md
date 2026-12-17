@@ -207,7 +207,7 @@ In earlier releases, `SecurityHeadersMiddleware` only ran on routes that declare
 
 ### Token Rotation on Login and Logout
 
-When [marko/authentication](/docs/packages/authentication/) is installed, the token is regenerated on every `LoginEvent` and `LogoutEvent` (by the `RotateCsrfTokenOnLogin` and `RotateCsrfTokenOnLogout` observers). A token issued before login --- including one an attacker learned by planting a session from a sibling subdomain --- stops validating on every request after the one that logged the victim in, and the next person on a shared machine does not inherit the logged-out user's token. Forms rendered before the login or logout must be reloaded to pick up the new token. Without marko/authentication these events are never dispatched, so nothing changes.
+When [marko/authentication](/docs/packages/authentication/) is installed, the token is regenerated on every `LoginEvent` and `LogoutEvent` (by the `RotateCsrfTokenOnLogin` and `RotateCsrfTokenOnLogout` observers). A token issued before login --- including one an attacker learned by planting a session from a sibling subdomain --- stops validating on every request after the one that logged the victim in, and the next person on a shared machine does not inherit the logged-out user's token. The token is also regenerated when an [impersonation](/docs/packages/authentication/#impersonating-a-user) starts and stops (by the `RotateCsrfTokenOnImpersonationStarted` and `RotateCsrfTokenOnImpersonationStopped` observers). Forms rendered before any of these must be reloaded to pick up the new token. Without marko/authentication these events are never dispatched, so nothing changes.
 
 ### Using the CSRF Token Manager Directly
 
@@ -226,6 +226,24 @@ if (!$this->csrfTokenManager->validate($submittedToken)) {
 ```
 
 A token is 32 random bytes written in hexadecimal (64 characters) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
+
+### Testing
+
+With `TestClient` from [marko/testing](/docs/packages/testing/#csrf-protection), request a page that uses the token, then call `withCsrfToken()`. The client sends the `XSRF-TOKEN` cookie back as the `X-XSRF-TOKEN` header on every POST, PUT, PATCH and DELETE:
+
+```php
+use Marko\Testing\Http\TestClient;
+
+$client = TestClient::boot(dirname(__DIR__, 2));
+
+$client->get('/register'); // a page with a form: sets the XSRF-TOKEN cookie
+
+$client->withCsrfToken()
+    ->post('/register', ['email' => 'a@b.c'])
+    ->assertRedirect('/welcome');
+```
+
+Without `withCsrfToken()`, the same POST gets the CSRF error response.
 
 ## Customization
 

@@ -6,6 +6,7 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Encryption\Config\EncryptionConfig;
+use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 function createCacheValueSigner(
@@ -13,6 +14,20 @@ function createCacheValueSigner(
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => $key,
+        'encryption.previous_keys' => [],
+    ])));
+}
+
+/**
+ * @param list<string> $previousKeys
+ */
+function createRotatedCacheValueSigner(
+    string $key,
+    array $previousKeys,
+): CacheValueSigner {
+    return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
+        'encryption.key' => $key,
+        'encryption.previous_keys' => $previousKeys,
     ])));
 }
 
@@ -110,6 +125,83 @@ it('names the command that generates the key in the empty key suggestion', funct
     expect(TamperedCacheValueException::emptySigningKey()->getSuggestion())
         ->toContain('ENCRYPTION_KEY')
         ->toContain('marko encryption:key --write');
+});
+
+it('unwraps a value signed with a previous key', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $envelope = createCacheValueSigner($oldKey)->wrap('payload', 'key');
+    $signer = createRotatedCacheValueSigner($newKey, [$oldKey]);
+
+    expect($signer->unwrap($envelope, 'key'))->toBe('payload')
+        ->and($signer->verifyAndUnwrap($envelope, 'key'))->toBe('payload');
+});
+
+it('wraps with the current key while previous keys are set', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $envelope = createRotatedCacheValueSigner($newKey, [$oldKey])->wrap('payload', 'key');
+
+    expect(createCacheValueSigner($newKey)->unwrap($envelope, 'key'))->toBe('payload')
+        ->and(createCacheValueSigner($oldKey)->unwrap($envelope, 'key'))->toBeNull();
+});
+
+it('refuses a value signed with a key that is no longer listed', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $envelope = createCacheValueSigner($oldKey)->wrap('payload', 'key');
+    $signer = createRotatedCacheValueSigner($newKey, []);
+
+    expect($signer->unwrap($envelope, 'key'))->toBeNull()
+        ->and(fn () => $signer->verifyAndUnwrap($envelope, 'key'))
+        ->toThrow(TamperedCacheValueException::class, 'HMAC signature does not match');
+});
+
+it('keeps the context bound for a previous key', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $envelope = createCacheValueSigner($oldKey)->wrap('payload', 'marko:cache:role:alice');
+    $signer = createRotatedCacheValueSigner($newKey, [$oldKey]);
+
+    expect($signer->unwrap($envelope, 'marko:cache:role:bob'))->toBeNull()
+        ->and($signer->unwrap($envelope, 'marko:cache:role:alice'))->toBe('payload');
+});
+
+it('throws its own exception for a malformed previous key', function (): void {
+    $key = base64_encode(str_repeat('n', 32));
+    $validEnvelope = createCacheValueSigner($key)->wrap('payload', 'key');
+
+    foreach (['', 'not base64!!', base64_encode('short')] as $malformedKey) {
+        $signer = createRotatedCacheValueSigner($key, [base64_encode(str_repeat('o', 32)), $malformedKey]);
+
+        foreach ([$validEnvelope, 'not-an-envelope'] as $envelope) {
+            foreach ([
+                fn () => $signer->wrap('payload', 'key'),
+                fn () => $signer->unwrap($envelope, 'key'),
+                fn () => $signer->verifyAndUnwrap($envelope, 'key'),
+            ] as $call) {
+                try {
+                    $call();
+                    $thrown = null;
+                } catch (TamperedCacheValueException $exception) {
+                    $thrown = $exception;
+                }
+
+                expect($thrown)->toBeInstanceOf(TamperedCacheValueException::class)
+                    ->and($thrown->getMessage())->toContain('Malformed previous encryption key at index 1')
+                    ->and($thrown->getMessage())->not->toContain('HMAC signature does not match')
+                    ->and($thrown->getContext())->toContain('encryption.previous_keys')
+                    ->and($thrown->getSuggestion())->toContain('Remove the entry')
+                    ->and($thrown->getPrevious())->toBeInstanceOf(EncryptionException::class);
+            }
+        }
+    }
+});
+
+it('names the previous keys setting in the signature mismatch suggestion', function (): void {
+    expect(TamperedCacheValueException::signatureMismatch()->getSuggestion())
+        ->toContain('same key')
+        ->toContain('ENCRYPTION_PREVIOUS_KEYS');
 });
 
 it('throws a CacheException subtype so callers can catch cache failures uniformly', function (): void {

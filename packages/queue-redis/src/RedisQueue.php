@@ -40,7 +40,7 @@ use Time\Duration;
  *
  * A reserved job whose payload fails signature verification, or verifies but is not a JobInterface, is never
  * unserialized: it is handed to FailedJobHandlerInterface::handleUndecodablePayload() and deleted, and the pop goes
- * on to the next job. An empty signing key is a configuration error: pop() throws SerializationException before
+ * on to the next job. An empty or malformed key is a configuration error: pop() throws SerializationException before
  * reserving anything.
  *
  * Blocking pop: when the caller can block (the Worker passes true only for a single queue) and
@@ -262,7 +262,7 @@ class RedisQueue implements QueueInterface
         string $queueName,
     ): ?JobInterface {
         while (true) {
-            // An empty signing key is a configuration error: throw before reserving anything. After this probe,
+            // An empty or malformed key is a configuration error: throw before reserving anything. After this probe,
             // any SerializationException from verifyAndUnwrap() is a problem with the payload itself.
             $this->jobEnvelope->wrap('');
 

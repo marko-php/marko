@@ -26,17 +26,19 @@
         "ext-fileinfo": "*"
     },
     "require-dev": {
-        "marko/cache-array": "self.version",
         "marko/database": "self.version",
         "marko/database-readwrite": "self.version",
         "marko/database-sqlite": "self.version",
         "marko/filesystem-local": "self.version",
         "marko/forms": "self.version",
+        "marko/ratelimiter": "self.version",
+        "marko/security": "self.version",
         "pestphp/pest": "^5.3"
     },
     "suggest": {
         "marko/database": "Required for TestDatabase, RefreshDatabase and TruncateDatabase (install a driver such as marko/database-pgsql)",
         "marko/forms": "Required for the flashed form state assertions (assertSessionHasErrors, assertSessionHasInput, ...)",
+        "marko/ratelimiter": "Required for FakeRateLimiter",
         "pestphp/pest": "Required for the Pest expectations (toHavePushed, toHaveSent, ...); the fakes and their assert*() methods work without it"
     },
     "conflict": {
@@ -63,6 +65,7 @@
         },
         "pest": {
             "plugins": [
+                "Marko\\Testing\\Pest\\AutoloadModulesPlugin",
                 "Marko\\Testing\\Pest\\ExpectationsPlugin",
                 "Marko\\Testing\\Pest\\ShutdownApplicationsPlugin"
             ]

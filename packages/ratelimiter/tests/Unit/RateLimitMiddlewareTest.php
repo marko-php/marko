@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\ClientIpKeyResolver;
 use Marko\RateLimiter\ClientIpResolver;
@@ -26,6 +22,7 @@ use Marko\RateLimiter\Tests\TaggedResponse;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
@@ -132,14 +129,7 @@ function createRealRateLimiter(): RateLimiter
 {
     $clock = new FakeClock();
 
-    return new RateLimiter(new ArrayCacheDriver(new CacheConfig(
-        new FakeConfigRepository([
-            'cache.path' => '/tmp/cache',
-            'cache.default_ttl' => 3600,
-            'cache.driver' => 'array',
-        ]),
-        new ProjectPaths(),
-    ), $clock, new CacheOperations()), $clock);
+    return new RateLimiter(new FakeCache($clock), $clock);
 }
 
 function createRoutedRequest(

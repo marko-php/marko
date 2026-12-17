@@ -199,7 +199,7 @@ views/
 
 `slot()` reads the reserved `markoSlotNonce` variable that layout rendering passes in. In a partial included with `only` (or `include(..., {}, false)`), pass it explicitly, or sub-slots in that partial are not filled: `{% include 'blog::partials/card' with {markoSlotNonce: markoSlotNonce} only %}`.
 
-Functions from every other discovered `#[TemplateFunctions]` provider are available the same way.
+Functions from every other discovered `#[TemplateFunctions]` provider are available the same way, such as `vite()`, `vite_asset()` and `vite_preload()` from [marko/vite](/docs/packages/vite/#in-templates).
 
 ### Configuration Options
 

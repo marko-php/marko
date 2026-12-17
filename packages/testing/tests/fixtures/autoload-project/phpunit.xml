@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Fixture Pest project for AutoloadModulesTest. The parent test links this directory's app/
+    and modules/ into a temporary project with a vendor/ directory and runs Pest there, against
+    the monorepo's own Composer install. Spec files use the Spec.php suffix so the monorepo
+    suite (*Test.php) never collects them.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../../../../vendor/phpunit/phpunit/phpunit.xsd"
+         colors="false"
+         failOnRisky="true"
+>
+    <testsuites>
+        <testsuite name="Fixture">
+            <directory suffix="Spec.php">tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

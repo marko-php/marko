@@ -15,11 +15,7 @@ use Marko\Authentication\Exceptions\UnauthenticatedException;
 use Marko\Authentication\Tests\Fixtures\RecordingVerificationNotifier;
 use Marko\Authentication\Tests\Fixtures\VerifiableUser;
 use Marko\Authentication\UserPersisterResolver;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Container\Container;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\RateLimiter;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Http\Request;
@@ -29,6 +25,7 @@ use Marko\Routing\RoutingConfig;
 use Marko\Routing\Signing\HmacUrlSigner;
 use Marko\Routing\UrlGenerator;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -87,14 +84,7 @@ class EmailVerifierHarness
         ));
         $container = new Container();
         $container->instance(UserPersisterInterface::class, $this->persister);
-        $cache = new ArrayCacheDriver(new CacheConfig(
-            new FakeConfigRepository([
-                'cache.path' => sys_get_temp_dir(),
-                'cache.default_ttl' => 3600,
-                'cache.driver' => 'array',
-            ]),
-            new ProjectPaths(),
-        ), $this->clock, new CacheOperations());
+        $cache = new FakeCache($this->clock);
 
         $this->verifier = new EmailVerifier(
             authConfig: $authConfig,

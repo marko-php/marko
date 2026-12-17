@@ -204,7 +204,9 @@ function createNotStoredWorker(
 ): array {
     $logger = new FakeLogger();
     $envelope = new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'worker-not-stored-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'worker-not-stored-key', 'encryption.previous_keys' => []]),
+        ),
     );
     $config = new QueueConfig(new FakeConfigRepository([
         'queue.queue' => 'default',

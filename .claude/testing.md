@@ -242,7 +242,7 @@ The required `Tests` job runs `composer test` on PHP 8.6, with imagick built fro
 
 1. If the case needs new behaviour from the fixture, add it to `Fixture/app/integration` (a route, job, observer or entity) or to `Fixture/config`. If the case needs a package outside `INTEGRATION_MODULES`, add the package there. Don't add a second driver for an interface that is already bound: two drivers fail boot with a binding conflict.
 2. Start the file with `pest()->group('integration-services');`, then add `beforeEach(fn () => setUpIntegrationTest($this));` and `afterEach(fn () => tearDownIntegrationTest($this));`. This gives the test `$this->app` (migrated) and `$this->project` (the temp project path). Pass `migrate: false` to `setUpIntegrationTest()` for a test that must start from an empty schema.
-3. Send requests with `$this->app->router->handle(integrationRequest('GET', '/path'))`. Run console commands with `runIntegrationCommand($this->app, 'queue:work', ['--once'])`. Both go through the real router and the real `CommandRunner`.
+3. Send requests with `$this->app->router->handle(integrationRequest('GET', '/path'))`. Run console commands with `runIntegrationCommand($this->app, 'queue:work', ['--once'])`, which runs through `TestConsole` and always passes `--no-interaction`. Both go through the real router and the real `CommandRunner`.
 4. Don't hand-construct services. Resolve them from `$this->app->container`.
 5. Tag the case `->issue(N)` with the ticket whose behaviour it proves. `HarnessTest` checks that every ticket in the #187 hand-off table is still referenced.
 6. Redis is shared by every run and never flushed. Use unique keys (and unique client addresses for rate limits), or a rerun inside a TTL starts from the previous run's state.

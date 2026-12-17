@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use Marko\Cache\Exceptions\LockTimeoutException;
+use Marko\Cache\Lock\InMemoryLockStore;
 use Marko\Cache\Lock\LockFactory;
-use Marko\Cache\Memory\Lock\ArrayLockStore;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Database\Connection\TransactionBackoff;
 use Marko\Database\Exceptions\DeadlockException;
@@ -19,7 +20,10 @@ it('implements the core sleeper interface', function (): void {
 it('serves as the sleeper for both cache locks and transaction backoff', function (): void {
     $sleeper = new FakeSleeper();
     $clock = new FakeClock();
-    $lock = new LockFactory(new ArrayLockStore($clock), $clock, $sleeper)->create('report', Duration::fromSeconds(10));
+    $lock = new LockFactory(new InMemoryLockStore($clock), $clock, $sleeper)->create(
+        'report',
+        Duration::fromSeconds(10),
+    );
     $conflict = DeadlockException::fromDriverError(
         new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
         'UPDATE items SET name = ?',
@@ -42,6 +46,50 @@ it('records each sleep in milliseconds without sleeping', function (): void {
 
     expect($sleeper->sleeps)->toBe([60_000, 0])
         ->and((hrtime(true) - $started) / 1_000_000)->toBeLessThan(30_000.0);
+});
+
+it('moves the clock forward by each sleep', function (): void {
+    $clock = new FakeClock('2026-01-01 00:00:00');
+    $sleeper = FakeSleeper::advancing($clock);
+
+    $sleeper->sleep(250);
+    $sleeper->sleep(1_500);
+
+    expect($clock->now()->format('Y-m-d H:i:s.v'))->toBe('2026-01-01 00:00:01.750');
+});
+
+it('records the sleeps while it moves the clock', function (): void {
+    $clock = new FakeClock('2026-01-01 00:00:00');
+    $sleeper = FakeSleeper::advancing($clock);
+
+    $sleeper->sleep(250);
+    $sleeper->sleep(1_500);
+
+    $sleeper->assertSlept(250, 1_500);
+    expect($sleeper->sleeps)->toBe([250, 1_500]);
+});
+
+it('leaves the clock alone for zero or negative milliseconds', function (): void {
+    $clock = new FakeClock('2026-01-01 00:00:00');
+    $sleeper = FakeSleeper::advancing($clock);
+
+    $sleeper->sleep(0);
+    $sleeper->sleep(-500);
+
+    expect($clock->now()->format('Y-m-d H:i:s.v'))->toBe('2026-01-01 00:00:00.000')
+        ->and($sleeper->sleeps)->toBe([0, -500]);
+});
+
+it('lets Lock::block() time out after the wait', function (): void {
+    $clock = new FakeClock('2026-01-01 00:00:00');
+    $factory = new LockFactory(new InMemoryLockStore($clock), $clock, FakeSleeper::advancing($clock));
+    $factory->create('report', Duration::fromSeconds(30))->acquire();
+    $waiter = $factory->create('report', Duration::fromSeconds(30));
+
+    expect(fn () => $waiter->block(Duration::fromSeconds(2)))
+        ->toThrow(LockTimeoutException::class)
+        ->and($clock->now()->getTimestamp() - new DateTimeImmutable('2026-01-01 00:00:00')->getTimestamp())
+        ->toBeGreaterThanOrEqual(2);
 });
 
 it('passes assertSlept when the recorded delays match', function (): void {

@@ -7,10 +7,13 @@ use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\File\Handler\FileLogHandler;
 use Marko\Log\File\Rotation\DailyRotation;
+use Marko\Log\File\Rotation\RotationStrategyInterface;
+use Marko\Log\File\Rotation\SizeRotation;
 use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\Logger;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
+use Marko\Log\LogRetention;
 use Marko\Testing\Fake\FakeClock;
 
 /**
@@ -593,3 +596,270 @@ it('keeps the StreamException as previous when the log directory cannot be creat
         ->and($caught->getPrevious())->toBeInstanceOf(StreamException::class)
         ->and($raised)->toBeEmpty();
 });
+
+/**
+ * A file of the given age (in days, on the clock) with the given content.
+ */
+function seedLogFile(
+    string $dir,
+    string $name,
+    FakeClock $clock,
+    int $daysOld,
+    string $content = 'old',
+): void {
+    $file = $dir . '/' . $name;
+    file_put_contents($file, $content);
+    touch($file, $clock->now()->getTimestamp() - $daysOld * 86400);
+}
+
+function logRecord(
+    FakeClock $clock,
+    string $channel = 'app',
+): LogRecord {
+    return new LogRecord(
+        level: LogLevel::Info,
+        message: 'Started',
+        context: [],
+        datetime: $clock->now(),
+        channel: $channel,
+    );
+}
+
+/**
+ * @return list<string> the base names left in the directory, sorted
+ */
+function logDirContents(
+    string $dir,
+): array {
+    $names = array_values(array_diff(scandir($dir), ['.', '..']));
+    sort($names);
+
+    return $names;
+}
+
+it('deletes expired files of its channel when it starts a new file', function (
+    Closure $rotation,
+    array $seeded,
+    array $remaining,
+) {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2026-06-01 12:00:00');
+
+    foreach ($seeded as $name => $daysOld) {
+        seedLogFile($dir, $name, $clock, $daysOld, 'full file content');
+    }
+
+    $handler = new FileLogHandler(
+        path: $dir,
+        formatter: new LineFormatter(),
+        rotation: $rotation($clock),
+        retention: new LogRetention(30, $clock),
+    );
+
+    $handler->handle(logRecord($clock));
+    $left = logDirContents($dir);
+
+    cleanupLogDir($dir);
+
+    expect($left)->toBe($remaining);
+})->with([
+    'daily' => [
+        fn (FakeClock $clock): RotationStrategyInterface => new DailyRotation($clock),
+        [
+            'app-2026-01-01.log' => 100,
+            'app-2026-04-01.log' => 40,
+            'app-2026-05-20.log' => 12,
+            'other-2026-01-01.log' => 100,
+            'app.log' => 100,
+            'app.1.log' => 100,
+            'notes.txt' => 100,
+        ],
+        [
+            'app-2026-05-20.log',
+            'app-2026-06-01.log',
+            'app.1.log',
+            'app.log',
+            'notes.txt',
+            'other-2026-01-01.log',
+        ],
+    ],
+    'size' => [
+        fn (): RotationStrategyInterface => new SizeRotation(maxSize: 10),
+        [
+            'app.log' => 40,
+            'app.1.log' => 5,
+            'app.2.log' => 40,
+            'other.log' => 100,
+            'other.1.log' => 100,
+            'app-2026-01-01.log' => 100,
+            'notes.txt' => 100,
+        ],
+        [
+            'app-2026-01-01.log',
+            'app.1.log',
+            'app.3.log',
+            'notes.txt',
+            'other.1.log',
+            'other.log',
+        ],
+    ],
+]);
+
+it('deletes nothing while it appends to an existing file', function () {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2026-06-01 12:00:00');
+    seedLogFile($dir, 'app-2026-01-01.log', $clock, 100);
+    seedLogFile($dir, 'app-2026-06-01.log', $clock, 0, "first\n");
+    $handler = new FileLogHandler(
+        path: $dir,
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation($clock),
+        retention: new LogRetention(30, $clock),
+    );
+
+    $handler->handle(logRecord($clock));
+    $left = logDirContents($dir);
+
+    cleanupLogDir($dir);
+
+    expect($left)->toBe(['app-2026-01-01.log', 'app-2026-06-01.log']);
+});
+
+it('never deletes the file it has just started', function (string $suffix) {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2030-01-01 12:00:00');
+    $handler = new FileLogHandler(
+        path: $dir . $suffix,
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation($clock),
+        fileMode: 0640,
+        retention: new LogRetention(30, $clock),
+    );
+
+    $handler->handle(logRecord($clock));
+    $file = $dir . '/app-2030-01-01.log';
+    $content = is_file($file) ? file_get_contents($file) : null;
+    $mode = is_file($file) ? fileperms($file) & 0777 : null;
+
+    cleanupLogDir($dir);
+
+    expect($content)->toBe("[2030-01-01 12:00:00] app.INFO: Started\n")
+        ->and($mode)->toBe(0640);
+})->with([
+    'without a trailing slash' => [''],
+    'with a trailing slash' => ['/'],
+]);
+
+it('writes the record when an expired file cannot be deleted', function () {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2026-06-01 12:00:00');
+    $errorLog = createTempLogDir() . '/php-errors.log';
+    $blocker = $dir . '/app-2026-01-01.log';
+    mkdir($blocker);
+    touch($blocker, $clock->now()->getTimestamp() - 100 * 86400);
+    seedLogFile($dir, 'app-2026-01-02.log', $clock, 100);
+    $handler = new FileLogHandler(
+        path: $dir,
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation($clock),
+        retention: new LogRetention(30, $clock),
+    );
+    $raised = [];
+    $previousErrorLog = ini_set('error_log', $errorLog);
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+
+    try {
+        $handler->handle(logRecord($clock));
+        $reported = is_file($errorLog) ? file_get_contents($errorLog) : '';
+        rmdir($blocker);
+        $left = logDirContents($dir);
+    } finally {
+        restore_error_handler();
+        ini_set('error_log', $previousErrorLog);
+        cleanupLogDir($dir);
+        cleanupLogDir(dirname($errorLog));
+    }
+
+    expect($left)->toBe(['app-2026-06-01.log'])
+        ->and($reported)->toContain($blocker)
+        ->and($raised)->toBeEmpty();
+});
+
+it('does not report an expired file that another process deleted first', function () {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2026-06-01 12:00:00');
+    $errorLog = createTempLogDir() . '/php-errors.log';
+    seedLogFile($dir, 'app-2026-01-01.log', $clock, 100);
+    $racing = new readonly class (30, $clock) extends LogRetention
+    {
+        public function isExpired(
+            string $file,
+        ): bool {
+            $expired = parent::isExpired($file);
+            unlink($file);
+
+            return $expired;
+        }
+    };
+    $handler = new FileLogHandler(
+        path: $dir,
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation($clock),
+        retention: $racing,
+    );
+    $previousErrorLog = ini_set('error_log', $errorLog);
+
+    try {
+        $handler->handle(logRecord($clock));
+        $reported = is_file($errorLog) ? file_get_contents($errorLog) : '';
+        $left = logDirContents($dir);
+    } finally {
+        ini_set('error_log', $previousErrorLog);
+        cleanupLogDir($dir);
+        cleanupLogDir(dirname($errorLog));
+    }
+
+    expect($left)->toBe(['app-2026-06-01.log'])
+        ->and($reported)->toBe('');
+});
+
+it('writes the record when the log directory cannot be listed', function () {
+    $dir = createTempLogDir();
+    $clock = new FakeClock('2026-06-01 12:00:00');
+    $errorLog = createTempLogDir() . '/php-errors.log';
+    $handler = new FileLogHandler(
+        path: $dir,
+        formatter: new LineFormatter(),
+        rotation: new DailyRotation($clock),
+        retention: new LogRetention(30, $clock),
+    );
+    $raised = [];
+    $previousErrorLog = ini_set('error_log', $errorLog);
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+    chmod($dir, 0300);
+
+    try {
+        $handler->handle(logRecord($clock));
+        $content = file_get_contents($dir . '/app-2026-06-01.log');
+        $reported = is_file($errorLog) ? file_get_contents($errorLog) : '';
+    } finally {
+        chmod($dir, 0700);
+        restore_error_handler();
+        ini_set('error_log', $previousErrorLog);
+        cleanupLogDir($dir);
+        cleanupLogDir(dirname($errorLog));
+    }
+
+    expect($content)->toBe("[2026-06-01 12:00:00] app.INFO: Started\n")
+        ->and($reported)->toContain($dir)
+        ->and($raised)->toBeEmpty();
+})->skip(fn () => function_exists('posix_geteuid')
+    && posix_geteuid() === 0, 'root can list any directory');

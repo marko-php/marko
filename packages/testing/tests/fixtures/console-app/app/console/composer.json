@@ -1,0 +1,16 @@
+{
+    "name": "fixture/console",
+    "description": "Fixture app module with the commands the TestConsole tests run",
+    "type": "marko-module",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Marko\\Testing\\Tests\\ConsoleApp\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

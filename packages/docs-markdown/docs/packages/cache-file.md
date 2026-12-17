@@ -13,7 +13,7 @@ Implements `CacheInterface` from `marko/cache`.
 composer require marko/cache-file
 ```
 
-This automatically installs `marko/cache` and [`marko/encryption`](/docs/packages/encryption/). Every cache file is HMAC-signed with `encryption.key`, so a non-empty key is required. Without one, reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException`.
+This automatically installs `marko/cache` and [`marko/encryption`](/docs/packages/encryption/). Every cache file is HMAC-signed with `encryption.key`, so a non-empty key is required. Without one, reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException`. A malformed entry in `encryption.previous_keys` does the same.
 
 ```php title="config/encryption.php"
 use Marko\Config\Env;
@@ -110,7 +110,7 @@ Implements all methods from `CacheInterface`. See `marko/cache` for the full con
 - Each cache key is hashed with `xxh128` and stored as a `.cache` file in the configured path.
 - Each file holds an HMAC-SHA256 envelope (`{hmac}.{serialized-entry}`) signed by [`CacheValueSigner`](/docs/packages/cache/#cachevaluesigner). The HMAC is checked with `hash_equals()` before `unserialize()` runs, so a file planted in the cache directory can't inject objects.
 - The HMAC is bound to the cache key, so a file copied over another key's file does not verify.
-- A file that is unsigned, malformed, tampered with, copied from another key, or signed with a different key is treated as a miss and deleted; `increment()` restarts such a counter at `1`. Entries signed by an older release (before signing, or before HKDF subkeys and key binding) don't verify, so upgrading (or rotating `encryption.key`) empties the file cache.
+- A file that is unsigned, malformed, tampered with, copied from another key, or signed with a key that is not listed is treated as a miss and deleted; `increment()` restarts such a counter at `1`. Entries signed with the current key or a key in `ENCRYPTION_PREVIOUS_KEYS` are read, so rotating the key keeps the cache (see [Rotating the Key](/docs/packages/encryption/#rotating-the-key)). Entries signed by an older release (before signing, or before HKDF subkeys and key binding) don't verify, so upgrading empties the file cache.
 - Reads take a shared `flock()` on the entry's file, so a read never sees a counter that `increment()` is rewriting in place. An entry that fails verification is deleted only after it is re-read under an exclusive lock and still fails, so a read that overlaps a concurrent write can't delete a valid entry or reset a rate-limit counter.
 - Writes use a temp file with `LOCK_EX` followed by an atomic `rename()` to prevent corruption.
 - `increment()`, `add()` and `FileLockStore` share one read-modify-write path (`Marko\Cache\File\Storage\FileEntryStorage::mutateLocked()`): they hold an exclusive `flock()` on the entry's file from the read to the write, so concurrent processes run one after another and exactly one `add()` for a key succeeds. If the file was deleted or replaced while a process waited for the lock, it reopens the new file and locks again, so a write never lands in an unlinked file.
@@ -131,4 +131,4 @@ Implements all methods from `CacheInterface`. See `marko/cache` for the full con
 | `FileCacheException::lockFailed($path, $reason)` | `increment()`, `add()` or a `FileLockStore` call can't take an exclusive `flock()` on the entry's file |
 | `FileCacheException::deleteFailed($path, $reason)` | A lock release can't delete the lock's file |
 
-Every read and write path (`get()`, `has()`, `getItem()`, `getMultiple()`, `set()`, `setMultiple()`, `increment()`, `add()`) throws `Marko\Cache\Exceptions\TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty. A tampered entry never throws: it is a miss.
+Every read and write path (`get()`, `has()`, `getItem()`, `getMultiple()`, `set()`, `setMultiple()`, `increment()`, `add()`) throws `Marko\Cache\Exceptions\TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty, and `TamperedCacheValueException::invalidSigningKeys()` when a previous key is malformed. A tampered entry never throws: it is a miss.

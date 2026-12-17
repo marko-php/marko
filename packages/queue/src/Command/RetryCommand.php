@@ -65,7 +65,7 @@ readonly class RetryCommand implements CommandInterface
             return 0;
         }
 
-        // An empty signing key is a configuration error: it must stop the command, not mark every row as bad
+        // An empty or malformed key is a configuration error: it must stop the command, not mark every row as bad
         $this->jobEnvelope->wrap('');
 
         $count = 0;
@@ -200,8 +200,9 @@ readonly class RetryCommand implements CommandInterface
     private function unverifiedMessage(
         string $jobId,
     ): string {
-        return "Job $jobId cannot be retried: its payload could not be verified with the current encryption.key, "
-            . 'so it was not unserialized. The failed-job record is kept; retry it with the key it was stored under.';
+        return "Job $jobId cannot be retried: its payload could not be verified with encryption.key or a key in "
+            . 'encryption.previous_keys, so it was not unserialized. The failed-job record is kept. To retry it, list '
+            . 'the key it was stored under in ENCRYPTION_PREVIOUS_KEYS, unless that key leaked.';
     }
 
     private function unusableJobMessage(

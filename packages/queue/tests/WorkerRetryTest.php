@@ -170,7 +170,11 @@ function createWorkerRetryWorker(
 ): array {
     $failed = Helpers::createStubFailedJobRepository();
     $events = new FakeEventDispatcher();
-    $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'retry-key'])));
+    $envelope = new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'retry-key', 'encryption.previous_keys' => []]),
+        ),
+    );
     $config = new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default', 'queue.max_attempts' => 3]));
     $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 

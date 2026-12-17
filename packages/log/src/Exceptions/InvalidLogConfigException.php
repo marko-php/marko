@@ -19,6 +19,16 @@ class InvalidLogConfigException extends LogException
         );
     }
 
+    public static function negativeMaxFiles(
+        int $days,
+    ): self {
+        return new self(
+            message: "Invalid value $days for 'log.max_files'",
+            context: "Configured value: $days. 'log.max_files' is a number of days to keep log files, and a negative number would expire every file",
+            suggestion: "Set LOG_MAX_FILES (or 'log.max_files') to the days to keep log files, e.g. LOG_MAX_FILES=30, or to 0 to keep them forever (LOG_MAX_FILES=0)",
+        );
+    }
+
     public static function invalidRedactKey(
         mixed $key,
     ): self {

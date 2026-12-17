@@ -81,12 +81,16 @@ function mysqlQueue(
     return new DatabaseQueue(
         connection: $connection,
         jobEnvelope: new JobEnvelope(
-            new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'mysql-test-key'])),
+            new EncryptionConfig(
+                new FakeConfigRepository(['encryption.key' => 'mysql-test-key', 'encryption.previous_keys' => []]),
+            ),
         ),
         failedJobHandler: TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             new JobEnvelope(
-                new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'mysql-test-key'])),
+                new EncryptionConfig(
+                    new FakeConfigRepository(['encryption.key' => 'mysql-test-key', 'encryption.previous_keys' => []]),
+                ),
             ),
             $clock,
         ),

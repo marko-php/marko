@@ -8,13 +8,17 @@ use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
 use Marko\Authentication\Contracts\CookieJarInterface;
+use Marko\Authentication\Contracts\ImpersonationGuardInterface;
 use Marko\Authentication\Contracts\LoginChallengeInterface;
 use Marko\Authentication\Contracts\LoginThrottleInterface;
 use Marko\Authentication\Contracts\OtherDeviceLogoutInterface;
+use Marko\Authentication\Contracts\PasswordConfirmationInterface;
 use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Event\FailedLoginEvent;
+use Marko\Authentication\Event\ImpersonationStartedEvent;
+use Marko\Authentication\Event\ImpersonationStoppedEvent;
 use Marko\Authentication\Event\LoginEvent;
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Authentication\Event\OtherDevicesLoggedOutEvent;
@@ -38,11 +42,13 @@ use Override;
 use Random\RandomException;
 use SensitiveParameter;
 
-class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInterface, ResettableInterface
+class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInterface, OtherDeviceLogoutInterface, ResettableInterface
 {
     private ?AuthenticatableInterface $cachedUser = null;
 
     private ?AuthenticatableInterface $cachedChallengeUser = null;
+
+    private ?AuthenticatableInterface $cachedImpersonator = null;
 
     /**
      * @param list<LoginChallengeInterface> $challenges Checked in order after a successful password check
@@ -75,6 +81,18 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     public function check(): bool
     {
+        return $this->canAnswer()
+            && $this->user() !== null;
+    }
+
+    /**
+     * Whether the session can be asked at all. Outside a request there is no session, so
+     * nobody is signed in; inside one a session that is not available is an error.
+     *
+     * @throws AuthException
+     */
+    private function canAnswer(): bool
+    {
         if (
             $this->cachedUser === null
             && !$this->session->isAvailable()
@@ -86,7 +104,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return false;
         }
 
-        return $this->user() !== null;
+        return true;
     }
 
     /**
@@ -106,25 +124,23 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
             return $this->cachedUser;
         }
 
-        if (!$this->session->isAvailable()) {
-            throw $this->sessionUnavailable();
-        }
-
+        $this->assertSessionAvailable();
+        $this->cachedImpersonator = null;
         $id = $this->session->get($this->getSessionKey());
 
         if ($id !== null) {
             $user = $this->readFromPrimary(fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id));
+            $administrator = $this->loadImpersonator();
 
-            if (
-                $user === null
-                || !$this->hasStaleSessionVersion($user)
-            ) {
+            if (!$this->isStaleSession($user, $administrator)) {
                 $this->cachedUser = $user;
+                $this->cachedImpersonator = $administrator;
 
                 return $this->cachedUser;
             }
 
-            // The user logged out other devices since this session started
+            // Somebody logged out other devices since this session started, or, while
+            // impersonating, the administrator no longer exists
             $this->endStaleSession();
         }
 
@@ -132,6 +148,223 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $this->cachedUser = $this->authenticateViaRememberCookie();
 
         return $this->cachedUser;
+    }
+
+    /**
+     * Act as $target until stopImpersonating() is called.
+     *
+     * Every check runs before the first write, and the session ID is regenerated before the
+     * keys change, so a failure leaves the session as it was. The target is taken from the
+     * provider by id: the stored target, not the object passed in, goes into the session,
+     * the caches and the event.
+     *
+     * @throws AuthException|InvalidDurationException|RandomException
+     */
+    public function impersonate(
+        AuthenticatableInterface $target,
+    ): void {
+        $this->assertSessionAvailable();
+
+        if ($this->session->has($this->getImpersonatorKey())) {
+            throw AuthException::alreadyImpersonating($this->name);
+        }
+
+        $administrator = $this->user();
+
+        if ($administrator === null) {
+            throw AuthException::impersonationNeedsUser($this->name);
+        }
+
+        $storedTarget = $this->retrieveImpersonationTarget($target, $administrator);
+
+        $this->storeImpersonation($storedTarget);
+        $this->cachedUser = $storedTarget;
+        $this->cachedImpersonator = $administrator;
+        $this->session->remove(PasswordConfirmationInterface::SESSION_KEY);
+
+        $this->eventDispatcher?->dispatch(new ImpersonationStartedEvent(
+            impersonator: $administrator,
+            target: $storedTarget,
+            guard: $this->name,
+        ));
+    }
+
+    /**
+     * Return to the administrator's own account.
+     *
+     * user() validates both identities first, so an administrator whose session is no
+     * longer valid is never restored: that session has ended and this throws.
+     *
+     * @throws AuthException|InvalidDurationException|RandomException
+     */
+    public function stopImpersonating(): void
+    {
+        $target = $this->user();
+        $administrator = $this->cachedImpersonator;
+
+        if ($administrator === null) {
+            throw AuthException::notImpersonating($this->name);
+        }
+
+        $this->restoreAdministratorSession();
+        $this->cachedUser = $administrator;
+
+        $this->eventDispatcher?->dispatch(new ImpersonationStoppedEvent(
+            impersonator: $administrator,
+            target: $target,
+            guard: $this->name,
+        ));
+    }
+
+    /**
+     * Put the administrator's id and the session version captured when the impersonation
+     * started (never their current one) back into the user keys, under a fresh session ID.
+     * A missing version stays missing. A pending login challenge is cancelled.
+     */
+    private function restoreAdministratorSession(): void
+    {
+        $administratorId = $this->session->get($this->getImpersonatorKey());
+        $administratorVersion = $this->session->get($this->getImpersonatorVersionKey());
+
+        $this->session->regenerate(true);
+        $this->forgetImpersonation();
+        $this->session->set($this->getSessionKey(), $administratorId);
+
+        if ($administratorVersion === null) {
+            $this->session->remove($this->getSessionVersionKey());
+        } else {
+            $this->session->set($this->getSessionVersionKey(), $administratorVersion);
+        }
+
+        $this->cancelChallenge();
+    }
+
+    /**
+     * Remove everything that belongs to an impersonation: the impersonator keys, and the
+     * password confirmation, which was given by one of the two identities.
+     */
+    private function forgetImpersonation(): void
+    {
+        $this->session->remove($this->getImpersonatorKey());
+        $this->session->remove($this->getImpersonatorVersionKey());
+        $this->session->remove(PasswordConfirmationInterface::SESSION_KEY);
+        $this->cachedImpersonator = null;
+    }
+
+    /**
+     * The target as the guard's provider returns it, which must be the user the caller meant
+     * (same class) and somebody else than the administrator.
+     *
+     * @throws AuthException
+     */
+    private function retrieveImpersonationTarget(
+        AuthenticatableInterface $target,
+        AuthenticatableInterface $administrator,
+    ): AuthenticatableInterface {
+        $storedTarget = $this->readFromPrimary(
+            fn (): ?AuthenticatableInterface => $this->provider->retrieveById($target->getAuthIdentifier()),
+        );
+
+        if ($storedTarget === null) {
+            throw AuthException::impersonationTargetNotFound(
+                $this->name,
+                $target->getAuthIdentifier(),
+                $this->provider::class,
+            );
+        }
+
+        if ($storedTarget::class !== $target::class) {
+            throw AuthException::impersonationTargetFromAnotherProvider(
+                $this->name,
+                $target->getAuthIdentifier(),
+                $target::class,
+                $storedTarget::class,
+            );
+        }
+
+        if ((string) $storedTarget->getAuthIdentifier() === (string) $administrator->getAuthIdentifier()) {
+            throw AuthException::impersonatingSelf($this->name, $storedTarget->getAuthIdentifier());
+        }
+
+        return $storedTarget;
+    }
+
+    /**
+     * Move the administrator's id and session version to the impersonator keys and put the
+     * target in the user keys, under a fresh session ID. A pending login challenge is cancelled.
+     */
+    private function storeImpersonation(
+        AuthenticatableInterface $target,
+    ): void {
+        $administratorId = $this->session->get($this->getSessionKey());
+        $administratorVersion = $this->session->get($this->getSessionVersionKey());
+
+        $this->session->regenerate(true);
+        $this->session->set($this->getImpersonatorKey(), $administratorId);
+
+        if ($administratorVersion === null) {
+            $this->session->remove($this->getImpersonatorVersionKey());
+        } else {
+            $this->session->set($this->getImpersonatorVersionKey(), $administratorVersion);
+        }
+
+        $this->session->set($this->getSessionKey(), $target->getAuthIdentifier());
+        $this->storeSessionVersion($target);
+        $this->cancelChallenge();
+    }
+
+    /**
+     * The administrator behind the impersonated user, or null when nobody is impersonated.
+     *
+     * @throws AuthException|InvalidDurationException|RandomException
+     */
+    public function impersonator(): ?AuthenticatableInterface
+    {
+        $this->user();
+
+        return $this->cachedImpersonator;
+    }
+
+    /**
+     * @throws AuthException|InvalidDurationException|RandomException
+     */
+    public function isImpersonating(): bool
+    {
+        return $this->canAnswer()
+            && $this->impersonator() !== null;
+    }
+
+    /**
+     * Whether the session must end: the user's version changed, and while impersonating
+     * also when the administrator is gone or their version changed.
+     */
+    private function isStaleSession(
+        ?AuthenticatableInterface $user,
+        ?AuthenticatableInterface $administrator,
+    ): bool {
+        if (
+            $user !== null
+            && $this->hasStaleSessionVersion($user)
+        ) {
+            return true;
+        }
+
+        return $this->session->has($this->getImpersonatorKey())
+            && (
+                $administrator === null
+                || $this->hasStaleSessionVersion($administrator, $this->getImpersonatorVersionKey())
+            );
+    }
+
+    private function loadImpersonator(): ?AuthenticatableInterface
+    {
+        $id = $this->session->get($this->getImpersonatorKey());
+
+        if ($id === null) {
+            return null;
+        }
+
+        return $this->readFromPrimary(fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id));
     }
 
     /**
@@ -158,12 +391,13 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     private function hasStaleSessionVersion(
         AuthenticatableInterface $user,
+        ?string $versionKey = null,
     ): bool {
         if (!$user instanceof HasSessionVersionInterface) {
             return false;
         }
 
-        $sessionVersion = $this->session->get($this->getSessionVersionKey());
+        $sessionVersion = $this->session->get($versionKey ?? $this->getSessionVersionKey());
 
         return (is_string($sessionVersion) ? $sessionVersion : '') !== $user->getSessionVersion();
     }
@@ -175,6 +409,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     {
         $this->session->remove($this->getSessionKey());
         $this->session->remove($this->getSessionVersionKey());
+        $this->forgetImpersonation();
         $this->session->regenerate(true);
     }
 
@@ -553,6 +788,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         bool $remember,
     ): void {
         $this->ensureSessionAvailable();
+        $endedImpersonation = $this->endImpersonation();
         $this->session->remove($this->getSessionKey());
         $this->cachedUser = null;
         $this->session->set($this->getChallengeUserKey(), $user->getAuthIdentifier());
@@ -560,6 +796,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $this->session->set($this->getChallengeRememberKey(), $remember);
         $this->session->regenerate();
         $this->cachedChallengeUser = $user;
+        $this->dispatchImpersonationStoppedEvent($endedImpersonation);
     }
 
     /**
@@ -586,8 +823,9 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         AuthenticatableInterface $user,
         bool $remember = false,
     ): void {
-        $this->startSession($user);
+        $endedImpersonation = $this->startSession($user);
         $this->cachedUser = $user;
+        $this->dispatchImpersonationStoppedEvent($endedImpersonation);
 
         if ($remember) {
             $this->createRememberToken($user);
@@ -597,23 +835,85 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     }
 
     /**
-     * Store the user in the session under a fresh session ID (prevents fixation).
+     * Store the user in the session under a fresh session ID (prevents fixation). An
+     * impersonation in the session ends with it.
+     *
+     * @return ImpersonationStoppedEvent|null The event for the impersonation this ended, to be dispatched once the new user is cached
      *
      * @throws AuthException
      */
     private function startSession(
         AuthenticatableInterface $user,
-    ): void {
+    ): ?ImpersonationStoppedEvent {
         $this->ensureSessionAvailable();
+        $endedImpersonation = $this->endImpersonation();
         $this->session->set($this->getSessionKey(), $user->getAuthIdentifier());
+        $this->storeSessionVersion($user);
+        $this->session->regenerate();
 
+        return $endedImpersonation;
+    }
+
+    /**
+     * Forget the impersonation in the session, when there is one, and describe it in the
+     * event that reports its end. The two users come from the caches or the provider, never
+     * from user(): that could end a stale session and log the administrator in by remember
+     * cookie in the middle of somebody else's login. There is no event when the administrator
+     * no longer exists.
+     */
+    private function endImpersonation(): ?ImpersonationStoppedEvent
+    {
+        if (!$this->session->has($this->getImpersonatorKey())) {
+            return null;
+        }
+
+        $administrator = $this->cachedImpersonator ?? $this->loadImpersonator();
+        $target = $this->cachedImpersonator !== null ? $this->cachedUser : $this->loadSessionUser();
+
+        $this->forgetImpersonation();
+
+        if ($administrator === null) {
+            return null;
+        }
+
+        return new ImpersonationStoppedEvent(
+            impersonator: $administrator,
+            target: $target,
+            guard: $this->name,
+        );
+    }
+
+    private function loadSessionUser(): ?AuthenticatableInterface
+    {
+        $id = $this->session->get($this->getSessionKey());
+
+        if ($id === null) {
+            return null;
+        }
+
+        return $this->readFromPrimary(fn (): ?AuthenticatableInterface => $this->provider->retrieveById($id));
+    }
+
+    private function dispatchImpersonationStoppedEvent(
+        ?ImpersonationStoppedEvent $event,
+    ): void {
+        if ($event !== null) {
+            $this->eventDispatcher?->dispatch($event);
+        }
+    }
+
+    /**
+     * Copy the user's current session version into the session, or remove the stored
+     * version for a user without one.
+     */
+    private function storeSessionVersion(
+        AuthenticatableInterface $user,
+    ): void {
         if ($user instanceof HasSessionVersionInterface) {
             $this->session->set($this->getSessionVersionKey(), $user->getSessionVersion());
         } else {
             $this->session->remove($this->getSessionVersionKey());
         }
-
-        $this->session->regenerate();
     }
 
     private function dispatchLoginEvent(
@@ -729,6 +1029,16 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         return 'auth_' . $this->name . '_session_version';
     }
 
+    private function getImpersonatorKey(): string
+    {
+        return 'auth_' . $this->name . '_impersonator_id';
+    }
+
+    private function getImpersonatorVersionKey(): string
+    {
+        return 'auth_' . $this->name . '_impersonator_version';
+    }
+
     private function getChallengeUserKey(): string
     {
         return 'auth_' . $this->name . '_challenge_user_id';
@@ -757,6 +1067,16 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     {
         return $this->activeRequest?->isActive() === true
             || $this->currentRequest?->get() !== null;
+    }
+
+    /**
+     * @throws AuthException
+     */
+    private function assertSessionAvailable(): void
+    {
+        if (!$this->session->isAvailable()) {
+            throw $this->sessionUnavailable();
+        }
     }
 
     private function sessionUnavailable(): AuthException
@@ -803,25 +1123,38 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     public function logout(): void
     {
         $user = $this->user();
+        $administrator = $this->cachedImpersonator;
+        // The remember cookie belongs to the administrator while somebody is impersonated
+        $account = $administrator ?? $user;
 
         if (
-            $user !== null
+            $account !== null
             && $this->cookieJar !== null
             && $this->tokenManager !== null
         ) {
-            $this->forgetRememberToken($user, $this->cookieJar);
+            $this->forgetRememberToken($account, $this->cookieJar);
         }
 
         $this->session->remove($this->getSessionKey());
         $this->session->remove($this->getSessionVersionKey());
+        $this->forgetImpersonation();
         $this->cachedUser = null;
         $this->cancelChallenge();
 
-        if ($user !== null) {
+        if ($account !== null) {
             // A new session ID, with the old session deleted, so the logged-out ID
             // cannot be reused (shared machines, planted session cookies)
             $this->session->regenerate(true);
-            $this->dispatchLogoutEvent($user);
+
+            if ($administrator !== null) {
+                $this->eventDispatcher?->dispatch(new ImpersonationStoppedEvent(
+                    impersonator: $administrator,
+                    target: $user,
+                    guard: $this->name,
+                ));
+            }
+
+            $this->dispatchLogoutEvent($account);
         }
     }
 
@@ -919,11 +1252,14 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         AuthenticatableInterface $user,
     ): void {
         $currentUser = $this->check() ? $this->user() : null;
-        $isCurrentUser = $currentUser !== null
-            && (string) $currentUser->getAuthIdentifier() === (string) $user->getAuthIdentifier();
+        $sessionVersionKey = match (true) {
+            $this->isSameUser($currentUser, $user) => $this->getSessionVersionKey(),
+            $this->isSameUser($this->cachedImpersonator, $user) => $this->getImpersonatorVersionKey(),
+            default => null,
+        };
 
         if ($user instanceof HasSessionVersionInterface) {
-            $this->changeSessionVersion($user, $isCurrentUser);
+            $this->changeSessionVersion($user, $sessionVersionKey);
         }
 
         if ($this->rememberTokenStorage !== null) {
@@ -954,7 +1290,7 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
      */
     private function changeSessionVersion(
         HasSessionVersionInterface $user,
-        bool $isCurrentUser,
+        ?string $sessionVersionKey,
     ): void {
         if ($this->userPersisterResolver === null) {
             throw AuthException::sessionVersionUnpersistable($this->name);
@@ -966,9 +1302,17 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
         $user->setSessionVersion($version);
         $userPersister->persist($user);
 
-        if ($isCurrentUser) {
-            $this->session->set($this->getSessionVersionKey(), $version);
+        if ($sessionVersionKey !== null) {
+            $this->session->set($sessionVersionKey, $version);
         }
+    }
+
+    private function isSameUser(
+        ?AuthenticatableInterface $session,
+        AuthenticatableInterface $user,
+    ): bool {
+        return $session !== null
+            && (string) $session->getAuthIdentifier() === (string) $user->getAuthIdentifier();
     }
 
     /**
@@ -1050,5 +1394,6 @@ class SessionGuard implements ChallengeableGuardInterface, OtherDeviceLogoutInte
     {
         $this->cachedUser = null;
         $this->cachedChallengeUser = null;
+        $this->cachedImpersonator = null;
     }
 }

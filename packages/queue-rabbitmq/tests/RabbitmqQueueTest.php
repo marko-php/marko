@@ -253,7 +253,9 @@ function createMockChannel(
 function createRabbitmqTestEnvelope(
     string $key = 'test-hmac-key-for-queue-rabbitmq',
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+    );
 }
 
 function createTestableRabbitmqConnection(
@@ -1350,19 +1352,33 @@ describe('poison messages', function (): void {
     });
 
     it(
-        'requeues the message and throws when the signing key is empty, rather than dropping every job',
+        'throws before it takes a message when the signing key is empty, rather than dropping every job',
         function (): void {
             $channel = createMockChannel();
             $channel->basicGetMessages = [validRabbitmqMessage('kept', 2)];
             $queue = createPoisonTestQueue($channel, createRabbitmqTestEnvelope(''));
 
             expect(fn () => $queue->pop())->toThrow(SerializationException::class, 'encryption key is empty')
+                ->and(callsTo($channel, 'basic_get'))->toBeEmpty()
                 ->and(callsTo($channel, 'basic_reject'))->toBeEmpty()
-                ->and(callsTo($channel, 'basic_nack'))->toBe([
-                    ['method' => 'basic_nack', 'delivery_tag' => 2, 'multiple' => false, 'requeue' => true],
-                ]);
+                ->and(callsTo($channel, 'basic_nack'))->toBeEmpty();
         },
     );
+
+    it('keeps a waiting job when a previous key is malformed', function (): void {
+        $channel = createMockChannel();
+        $channel->basicGetMessages = [validRabbitmqMessage('kept', 2)];
+        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
+            'encryption.key' => base64_encode(str_repeat('n', 32)),
+            'encryption.previous_keys' => ['not*base64'],
+        ])));
+        $queue = createPoisonTestQueue($channel, $envelope);
+
+        expect(fn () => $queue->pop())->toThrow(SerializationException::class, 'Malformed previous encryption key')
+            ->and(callsTo($channel, 'basic_get'))->toBeEmpty()
+            ->and(callsTo($channel, 'basic_reject'))->toBeEmpty()
+            ->and(callsTo($channel, 'basic_nack'))->toBeEmpty();
+    });
 });
 
 describe('ack safety', function (): void {

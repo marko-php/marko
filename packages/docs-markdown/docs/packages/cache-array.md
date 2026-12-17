@@ -87,6 +87,12 @@ $store->currentOwner('video-pipeline:42'); // null: the lock expired
 
 `ArrayLockStore` keeps fractions of a second, so a lock taken with `Duration::fromMilliseconds(1500)` expires after 1.5 seconds.
 
+Both the cache driver and the lock store build on the in-memory base classes `Marko\Cache\AbstractInMemoryCache` and `Marko\Cache\Lock\InMemoryLockStore` from `marko/cache`.
+
+### Testing Without This Package
+
+You do not need this package to test code that uses the cache or locks. [`FakeCache`](/docs/packages/testing/#fakecache) and [`FakeLockFactory`](/docs/packages/testing/#fakelockfactory) from `marko/testing` need no wiring. An app that runs on `marko/cache-redis` or `marko/cache-file` cannot install `marko/cache-array` next to it, because both bind `CacheInterface`, so use the fakes there.
+
 ### Time and Expiry
 
 The driver reads the current time through the PSR-20 `ClockInterface` from [`marko/clock`](/docs/packages/clock/), which the container injects. In tests, construct it with a [`FakeClock`](/docs/packages/testing/#fakeclock) and call `travel()` to cross a TTL boundary exactly, without `sleep()`:

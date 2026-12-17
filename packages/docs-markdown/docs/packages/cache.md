@@ -211,6 +211,26 @@ it('expires a cached value after its ttl', function (): void {
 
 Redis enforces TTLs on the server, so with `marko/cache-redis` the clock only anchors the reported `expiresAt()`. Moving a `FakeClock` does not expire Redis keys.
 
+### Testing Code That Uses the Cache
+
+You do not need a cache driver to test code that takes `CacheInterface`. [`FakeCache`](/docs/packages/testing/#fakecache) from `marko/testing` is an in-memory cache that needs no config, with `assertPut()` and `assertMissing()`. This matters in an app that uses `marko/cache-redis` or `marko/cache-file`, because `marko/cache-array` cannot be installed next to them: each one binds `CacheInterface`.
+
+```php
+use Marko\Testing\Fake\FakeCache;
+
+$cache = new FakeCache();
+
+new PopularPosts($cache)->load();
+
+$cache->assertPut('posts.popular');
+```
+
+[`FakeLockFactory`](/docs/packages/testing/#fakelockfactory) does the same for locks.
+
+### In-Memory Base Classes
+
+A driver that keeps its data in the PHP process can extend `Marko\Cache\AbstractInMemoryCache`, and a lock store can extend `Marko\Cache\Lock\InMemoryLockStore`. [`marko/cache-array`](/docs/packages/cache-array/) and the fakes in `marko/testing` share them. The cache subclass only says which TTL a write without one gets, by implementing `defaultTtl(): Duration`.
+
 ### Atomic Locks
 
 An atomic lock is a mutex that worker processes share: only one owner holds a named lock at a time. A `has()` followed by `set()` is a race. A lock claims the name in one atomic step, so use one when work must never run twice at once, such as advancing one video's pipeline or approving a review that was double-clicked. Inject `LockFactoryInterface`; there is no facade:
@@ -437,7 +457,7 @@ public function owner(): string;
 public function name(): string;
 ```
 
-`block()` sleeps `Lock::RETRY_INTERVAL_MILLISECONDS` (250) between attempts through `Marko\Core\Sleep\SleeperInterface`, which `marko/core` binds to `Marko\Core\Sleep\UsleepSleeper`. Bind your own sleeper (or pass `FakeSleeper` from `marko/testing` to `LockFactory`) in tests so `block()` doesn't really wait.
+`block()` sleeps `Lock::RETRY_INTERVAL_MILLISECONDS` (250) between attempts through `Marko\Core\Sleep\SleeperInterface`, which `marko/core` binds to `Marko\Core\Sleep\UsleepSleeper`. Bind your own sleeper (or pass `FakeSleeper` from `marko/testing` to `LockFactory`) in tests so `block()` doesn't really wait. A frozen `FakeClock` never reaches the deadline of `block()`, so use `FakeSleeper::advancing($clock)`, or [`FakeLockFactory`](/docs/packages/testing/#fakelockfactory), which does it for you.
 
 ### LockStoreInterface
 
@@ -473,13 +493,14 @@ public function scope(): LockScope;                                       // Pro
 | `Marko\Core\Exceptions\InvalidDurationException` | Thrown when a cache TTL or `cache.default_ttl` is negative |
 | `LockTimeoutException` | Thrown by `LockInterface::block()` when the lock stays held for the whole wait (not the database row-lock exception of the same short name) |
 | `NoDriverException` | Thrown when a cache interface, or the `LockStoreInterface` behind `LockFactoryInterface`, has no driver bound |
-| `TamperedCacheValueException` | Thrown when `encryption.key` is empty, so cache values can't be signed or verified. The Redis driver also throws it when a stored value's HMAC does not verify |
+| `TamperedCacheValueException` | Thrown when `encryption.key` is empty or an entry in `encryption.previous_keys` is malformed, so cache values can't be signed or verified. The Redis driver also throws it when a stored value's HMAC does not verify |
 
 ### CacheValueSigner
 
 `Marko\Cache\Signer\CacheValueSigner` signs serialized cache payloads with HMAC-SHA256. Drivers that persist values outside the PHP process (`marko/cache-file`, `marko/cache-redis`) use it so `unserialize()` only ever sees bytes the application wrote itself. The envelope format is `{64-char-hex-hmac}.{serialized-payload}`.
 
 - **Derived key.** The HMAC key is a subkey derived from `encryption.key` ([`marko/encryption`](/docs/packages/encryption/)) with `hash_hkdf('sha256', $key, 32, 'marko-cache-signer')`. The key that encrypts data is never reused for signing, and the cache subkey differs from the [queue envelope's](/docs/packages/queue/#payload-envelope-format).
+- **Previous keys.** New entries are signed with the current key. An entry signed with a key in `ENCRYPTION_PREVIOUS_KEYS` is also accepted. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key).
 - **Bound to the storage key.** Every method takes a `$context` string, and the MAC covers it along with the payload. Drivers pass the key the entry is stored under (the prefixed Redis key, or the cache key for files), so a validly signed value copied to another key does not verify.
 
 ```php
@@ -499,6 +520,6 @@ public function verifyAndUnwrap(
 ): string;   // throws TamperedCacheValueException instead of returning null
 ```
 
-Every method throws `TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty.
+Every method throws `TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty, and `TamperedCacheValueException::invalidSigningKeys()` when a previous key is malformed.
 
 Entries signed by a release before HKDF subkeys and key binding no longer verify. The file driver treats them as misses and deletes them. The Redis driver throws `TamperedCacheValueException` for them, so run `marko cache:clear` when you deploy the upgrade.

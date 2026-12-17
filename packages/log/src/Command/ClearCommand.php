@@ -11,6 +11,8 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Log\Config\LogConfig;
 use Marko\Log\Exceptions\InsecureLogPathException;
+use Marko\Log\Exceptions\InvalidLogConfigException;
+use Marko\Log\LogRetention;
 use Psr\Clock\ClockInterface;
 
 /** @noinspection PhpUnused */
@@ -23,7 +25,7 @@ readonly class ClearCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|InsecureLogPathException
+     * @throws ConfigNotFoundException|InsecureLogPathException|InvalidLogConfigException
      */
     public function execute(
         Input $input,
@@ -38,7 +40,15 @@ readonly class ClearCommand implements CommandInterface
             return 0;
         }
 
-        $cutoff = $this->clock->now()->getTimestamp() - ($days * 24 * 60 * 60);
+        if ($days === 0) {
+            $output->writeLine(
+                'Nothing deleted: log.max_files is 0, which keeps every log file. Use --days=N to clear files older than N days once.',
+            );
+
+            return 0;
+        }
+
+        $retention = new LogRetention($days, $this->clock);
         $deletedCount = 0;
 
         $files = glob($logPath . '/*.log');
@@ -50,15 +60,11 @@ readonly class ClearCommand implements CommandInterface
         }
 
         foreach ($files as $file) {
-            $mtime = filemtime($file);
-
             if (
-                $mtime !== false
-                && $mtime < $cutoff
+                $retention->isExpired($file)
+                && unlink($file)
             ) {
-                if (unlink($file)) {
-                    $deletedCount++;
-                }
+                $deletedCount++;
             }
         }
 
@@ -68,7 +74,7 @@ readonly class ClearCommand implements CommandInterface
     }
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidLogConfigException
      */
     private function parseDaysOption(
         Input $input,

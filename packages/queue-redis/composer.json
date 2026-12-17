@@ -13,7 +13,6 @@
         "predis/predis": "^3.8.1"
     },
     "require-dev": {
-        "marko/cache-array": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },

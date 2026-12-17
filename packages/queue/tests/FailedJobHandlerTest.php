@@ -76,7 +76,11 @@ function failedJobTraceThrowMasked(
 
 function createFailedJobHandlerEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'failed-handler-key'])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'failed-handler-key', 'encryption.previous_keys' => []]),
+        ),
+    );
 }
 
 /**

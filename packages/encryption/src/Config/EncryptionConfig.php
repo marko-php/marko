@@ -24,7 +24,7 @@ readonly class EncryptionConfig
     }
 
     /**
-     * Retired base64-encoded keys, tried for decryption only (newest first).
+     * Retired base64-encoded keys (newest first), tried for decryption and for verifying signatures.
      *
      * @return list<string>
      *

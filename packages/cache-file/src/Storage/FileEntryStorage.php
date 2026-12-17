@@ -52,7 +52,7 @@ readonly class FileEntryStorage
      *
      * @return array{value: mixed, expires_at: ?int, created_at: int}|null
      *
-     * @throws TamperedCacheValueException when no signing key is configured
+     * @throws TamperedCacheValueException when no signing key is configured or a previous key is malformed
      */
     public function read(
         string $key,
@@ -96,7 +96,7 @@ readonly class FileEntryStorage
      *
      * @param resource $fh
      *
-     * @throws TamperedCacheValueException when no signing key is configured
+     * @throws TamperedCacheValueException when no signing key is configured or a previous key is malformed
      */
     private function readVerified(
         mixed $fh,
@@ -129,7 +129,7 @@ readonly class FileEntryStorage
     /**
      * @param resource $fh
      *
-     * @throws TamperedCacheValueException when no signing key is configured
+     * @throws TamperedCacheValueException when no signing key is configured or a previous key is malformed
      */
     private function unwrapContent(
         mixed $fh,

@@ -3,7 +3,7 @@ title: Coming From Laravel
 description: Map Laravel concepts --- facades, service providers, Eloquent, Blade, Artisan and more --- to their Marko equivalents.
 ---
 
-This page is for Laravel developers. Much of Marko will feel familiar: attribute routes, middleware, a fluent query builder, queued jobs, a scheduler, Pest tests and fakes. The difference is that Marko leaves out Laravel's implicit machinery. There are no facades, no global helpers, no magic properties and no auto-resolving model bindings. Every dependency is injected through a constructor, every class is found through an attribute or `module.php`, and errors are thrown instead of falling back to a default. Where Marko behaves differently from what you expect, this page says so.
+This page is for Laravel developers. Much of Marko will feel familiar: attribute routes, middleware, a fluent query builder, queued jobs, a scheduler, Pest tests and fakes. The difference is that Marko leaves out Laravel's implicit machinery. There are no facades, no global helpers, no magic properties and no implicit model bindings. Every dependency is injected through a constructor, every class is found through an attribute or `module.php`, and errors are thrown instead of falling back to a default. Where Marko behaves differently from what you expect, this page says so.
 
 Each section shows the Laravel code first, then the Marko code that does the same job.
 
@@ -16,7 +16,7 @@ Each section shows the Laravel code first, then the Marko code that does the sam
 | Packages and `app/` | Modules | [Packages and Modules](#packages-and-modules) |
 | Extending vendor code | Preferences and plugins | [Changing Vendor Code](#changing-vendor-code) |
 | `routes/web.php` | Route attributes on controllers | [Routes and Controllers](#routes-and-controllers) |
-| Route model binding | Not supported | [Route Model Binding](#route-model-binding) |
+| Route model binding | `#[BindEntity]` on a parameter | [Route Model Binding](#route-model-binding) |
 | Middleware | `#[Middleware]` and `globalMiddleware` | [Middleware](#middleware) |
 | Eloquent models | Entities and repositories | [Eloquent and Entities](#eloquent-and-entities) |
 | Migrations | Generated from entities | [Migrations](#migrations) |
@@ -303,7 +303,42 @@ See [Routing](/docs/guides/routing/) and the [Routing package](/docs/packages/ro
 
 ## Route Model Binding
 
-Laravel resolves `Post $post` from the `{post}` route segment. Marko has no route model binding: take the ID and load the entity from its repository, so the query is visible in the controller:
+Laravel resolves `Post $post` from the `{post}` route segment for every action. In Marko the binding is explicit: `#[BindEntity]` on the parameter names the repository, so you can see where the entity comes from. A missing entity is a `404`, as in Laravel:
+
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+use Marko\View\ViewInterface;
+
+readonly class PostController
+{
+    public function __construct(
+        private ViewInterface $view,
+    ) {}
+
+    #[Get('/posts/{post}')]
+    public function show(
+        #[BindEntity(PostRepository::class)] Post $post,
+    ): Response {
+        return $this->view->render('blog::post/show', [
+            'post' => $post,
+        ]);
+    }
+}
+```
+
+`by:` looks the entity up by another property, like `getRouteKeyName()`, and `scope:` names a class that can refuse the entity, for example when it belongs to another user. The answer is then the same `404`. `#[BindEntity]` needs `marko/routing`. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
+You can still take the ID and load the entity yourself, so the query is visible in the controller:
 
 ```php title="app/blog/src/Controller/PostController.php"
 <?php
@@ -475,7 +510,7 @@ class PostRepository extends Repository
 }
 ```
 
-That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `save()`, `saveIf()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
+That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `findOneByOrFail()`, `save()`, `saveIf()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
 
 ```php title="app/blog/src/Repository/PostRepository.php"
 <?php
@@ -708,7 +743,7 @@ There is no Blade. Install [marko/view-latte](/docs/packages/view-latte/) or [ma
 | `route()` in Blade | `route()` template function |
 | Blade layouts and components | The engine's own layouts, or [marko/layout](/docs/guides/layout/) for cross-module page composition |
 | Inertia | [marko/inertia](/docs/packages/inertia/) with React, Vue or Svelte |
-| Vite | [marko/vite](/docs/packages/vite/) |
+| `@vite(...)`, `Vite::asset()` | The `vite()` and `vite_asset()` template functions from [marko/vite](/docs/packages/vite/) |
 
 See the [View package](/docs/packages/view/).
 
@@ -1213,7 +1248,7 @@ public function update(int $id): Response
 }
 ```
 
-`#[Can]` can't do this check, because there is no [route model binding](#route-model-binding) to give it the post. `GateInterface` also has `allows()` and `denies()` for a check that returns a `bool` instead of throwing, as the `Gate` facade does.
+`#[Can]` can't do this check, because it checks the class only, not a loaded post. [`#[BindEntity]`](#route-model-binding) can give the action the post, and the action then calls `authorize()`. `GateInterface` also has `allows()` and `denies()` for a check that returns a `bool` instead of throwing, as the `Gate` facade does.
 
 ### When a Check Fails
 
@@ -1242,7 +1277,7 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 ```
 
-Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait, and `RefreshDatabase::perTest()` is the one line that applies it to a directory. It sets `$this->database`, and `$this->database->client()` returns an HTTP client that shares the test's transaction:
+Marko's base `TestCase`, `Marko\Testing\TestCase`, registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. Under Pest the autoloaders are also registered when Pest boots, so your classes load in datasets too. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait, and `RefreshDatabase::perTest()` is the one line that applies it to a directory. It sets `$this->database`, and `$this->database->client()` returns an HTTP client that shares the test's transaction:
 
 ```php title="tests/Pest.php"
 <?php
@@ -1296,6 +1331,10 @@ it('shows the dashboard to a logged-in user', function () {
 ```
 
 `actingAs()` takes any `AuthenticatableInterface`, so a test that doesn't need a stored user can pass `FakeAuthenticatable`. The user lasts until the test ends. See [HTTP Tests](/docs/packages/testing/#http-tests).
+
+Laravel's tests skip CSRF checks by default. Marko's do not: with [marko/security](/docs/packages/security/) installed, request a page with a form, then call `withCsrfToken()` before a POST. See [CSRF protection](/docs/packages/testing/#csrf-protection).
+
+Where Laravel's `$this->artisan('queue:work', ['--once' => true])` runs a command, Marko has `$this->database->console()->run('queue:work', ['--once'])`, which returns the exit code and output for `assertSuccessful()` and `assertOutputContains()`. See [Console Commands](/docs/packages/testing/#console-commands).
 
 Where Laravel's `$this->instance()` replaces a service for one test, Marko has `$this->database->swap(MailerInterface::class, $fake)`, which puts the service back when the test ends. See [Replacing a service for one test](/docs/packages/testing/#replacing-a-service-for-one-test).
 
@@ -1411,7 +1450,9 @@ it('queues the welcome email', function () {
 });
 ```
 
-Fakes are never bound for you. `swap()` puts the real service back when the test ends. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
+Fakes are never bound for you. `swap()` puts the real service back when the test ends. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger, cache, locks, rate limiter and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
+
+The other Laravel fakes have the same shape. `Cache::fake()` becomes `FakeCache`, `RateLimiter` becomes `FakeRateLimiter`, and `Sleep::fake()` becomes `FakeSleeper`. `FakeLockFactory` covers the locks that `Cache::lock()` makes.
 
 ## Related Links
 

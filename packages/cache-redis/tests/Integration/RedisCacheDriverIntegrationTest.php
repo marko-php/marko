@@ -44,6 +44,7 @@ function createIntegrationRedisDriver(
         ),
         new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'integration-signing-key',
+            'encryption.previous_keys' => [],
         ]))),
         new SystemClock(),
         new CacheOperations(),

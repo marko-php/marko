@@ -75,6 +75,7 @@ class Post extends Entity
 | `#[Cast]` | Converts a property with a custom cast class (see [Casts](#casts)) |
 | `#[Encrypted]` | Stores a property encrypted (see [Encrypted Columns](#encrypted-columns)) |
 | `#[Timestamps]` | Fills `createdAt`/`updatedAt` automatically (see [Automatic Timestamps](#automatic-timestamps)) |
+| `#[BindEntity]` | On a controller parameter: loads the entity a route parameter names (see [Entities from Route Parameters](#entities-from-route-parameters)) |
 | `#[HasOne]` | Declares a has-one relationship to another entity |
 | `#[HasMany]` | Declares a has-many relationship to another entity |
 | `#[BelongsTo]` | Declares a belongs-to relationship to another entity |
@@ -724,7 +725,7 @@ class PostRepository extends Repository
 
 ### Entity Not Found
 
-`findOrFail()` throws `EntityNotFoundException` when no row matches. It extends `RepositoryException`, so existing `catch (RepositoryException $e)` blocks keep working, and it carries `$e->entityClass` and `$e->id` for logging.
+`findOrFail()` throws `EntityNotFoundException` when no row matches. `findOneByOrFail()` does the same for `findOneBy()`: it takes the same criteria and throws when no row matches. The exception extends `RepositoryException`, so existing `catch (RepositoryException $e)` blocks keep working, and it carries `$e->entityClass` and `$e->id` for logging. `$e->id` is `null` for `findOneByOrFail()`, because there is no single ID.
 
 It also implements `Marko\Core\Exceptions\HttpExceptionInterface`: if it escapes a controller, the routing pipeline renders a **`404`** with the body `{"message": "Not found."}`. The entity class and ID are never sent to the client. See [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
 
@@ -737,6 +738,135 @@ public function show(int $id): Response
     return Response::json(['title' => $post->title]);
 }
 ```
+
+```php
+$post = $this->postRepository->findOneByOrFail(['slug' => $slug]); // 404 if missing
+```
+
+### Entities from Route Parameters
+
+`#[BindEntity]` on a controller parameter loads the entity that a route parameter names. The action gets the entity, and a missing entity is the `404` described above. It needs `marko/routing`, which `marko/database` only suggests.
+
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+class PostController
+{
+    #[Get('/posts/{post}')]
+    public function show(
+        #[BindEntity(PostRepository::class)] Post $post,
+    ): Response {
+        return Response::json(['title' => $post->title]);
+    }
+}
+```
+
+The route parameter has the name of the controller parameter, `post` here. It looks the entity up by its primary key with `findOrFail()`. Name the concrete repository class. A repository interface has no `ENTITY_CLASS` and is rejected.
+
+| Argument | Meaning |
+|----------|---------|
+| `repository` | The repository class that loads the entity |
+| `by` | An entity property to look up instead of the primary key. It uses `findOneByOrFail()` |
+| `param` | The route parameter, when its name differs from the controller parameter |
+| `scope` | A class that decides whether this request may have the entity |
+
+```php
+#[Get('/blog/{slug}')]
+public function show(
+    #[BindEntity(PostRepository::class, by: 'slug', param: 'slug')] Post $post,
+): Response {
+    return Response::json(['title' => $post->title]);
+}
+```
+
+The parameter type is the entity class or a parent of it. A nullable parameter or a default value changes nothing: an entity that is not found is still a `404`.
+
+#### Scope
+
+A `scope` is a class that implements `RouteBindingScopeInterface`. The container builds it, so it can take services in its constructor. It runs only after the entity is found. When `allows()` returns `false`, the response is the same `404` as for a missing entity.
+
+```php title="app/blog/src/Routing/OwnedByCurrentUser.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Routing;
+
+use App\Blog\Entity\Post;
+use Marko\Authentication\AuthManager;
+use Marko\Database\Entity\Entity;
+use Marko\Database\Routing\RouteBindingScopeInterface;
+use Marko\Routing\Http\Request;
+
+readonly class OwnedByCurrentUser implements RouteBindingScopeInterface
+{
+    public function __construct(
+        private AuthManager $authManager,
+    ) {}
+
+    public function allows(
+        Entity $entity,
+        Request $request,
+    ): bool {
+        $user = $this->authManager->guard()->user();
+
+        return $entity instanceof Post
+            && $user !== null
+            && $user->getAuthIdentifier() === $entity->authorId;
+    }
+}
+```
+
+```php
+#[Get('/my/posts/{post}')]
+public function show(
+    #[BindEntity(PostRepository::class, scope: OwnedByCurrentUser::class)] Post $post,
+): Response {
+    return Response::json(['title' => $post->title]);
+}
+```
+
+- Return `false` for a guest too, and never throw. A `401` or `403` from a scope tells the client that the entity exists.
+- `allows()` takes `Entity $entity`. An implementation cannot narrow the type, so check it with `instanceof`.
+- A page with a `scope` must not be `#[Cacheable]`. The page cache answers before the scope is asked.
+
+#### Checked When Routes Are Discovered
+
+Marko checks every `#[BindEntity]` when it collects the routes, and again when the action is dispatched, so a boot from the discovery cache is checked too. A wrong setup throws a `RouteException` that names the route and the reason:
+
+- the repository is not an existing, concrete class that extends `Repository`, or it has no `ENTITY_CLASS`
+- the parameter type is not the entity class or a parent of it
+- the route has no parameter of that name
+- the `by` property does not exist, is not public, or has no `#[Column]`
+- the property has a `#[Cast]`, is `#[Encrypted]`, or has a type or column type that cannot be bound
+- the `scope` does not implement `RouteBindingScopeInterface`
+- an action overrides a parent action, and its parameter does not repeat `#[BindEntity]`. PHP does not inherit parameter attributes. See [Overriding Vendor Routes](/docs/packages/routing/#overriding-vendor-routes)
+
+#### Column Types It Can Bind
+
+The property type is `int`, `string` or a union of them, and may be nullable. A route value is text, so Marko turns it into the value the column type holds. The column type is the `type:` of `#[Column]`. Without `type:`, an `int` property is `integer` and a `string` property is `varchar`. A union needs `type:`. An `int` property needs an integer column type.
+
+| Column type | Accepted value | Passed to the query as |
+|-------------|----------------|------------------------|
+| `integer`, `int` | a whole number from -2147483648 to 2147483647 | an int |
+| `smallint`, `tinyint` | a whole number from -32768 to 32767 | an int |
+| `bigint` | a whole number that fits a PHP int | an int |
+| `uuid` | 8-4-4-4-12 hex digits, in any case | a string |
+| `varchar`, `string`, `char`, `text`, also with a length such as `char(26)` | valid UTF-8 | the string, unchanged |
+
+A value that does not fit is a `404` and runs no query. Without this, `abc`, a number outside the column's range, a malformed UUID or invalid UTF-8 would reach the database. PostgreSQL answers those with an SQL error, which would be a `500`. MySQL reads `5abc` as `5` for an integer column and would find row 5.
+
+An id above 2147483647 needs a `bigint` column. SQLite can store it in an `integer` column, but `#[BindEntity]` still answers `404` for it.
 
 ### Saving a Missing Row or a Changed Key
 

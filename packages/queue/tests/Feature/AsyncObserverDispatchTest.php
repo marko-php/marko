@@ -51,7 +51,11 @@ class SendShippingEmail
 
 function createAsyncDispatchEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'async-dispatch-key'])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'async-dispatch-key', 'encryption.previous_keys' => []]),
+        ),
+    );
 }
 
 function createAsyncDispatchContainer(

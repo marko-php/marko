@@ -53,7 +53,9 @@ class FailedListClosureJob extends Job
 function createFailedCommandEnvelope(
     string $key = 'test-key-for-failed-command',
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+    );
 }
 
 /**

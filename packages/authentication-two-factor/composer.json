@@ -15,7 +15,6 @@
         "spomky-labs/otphp": "^11.5.2"
     },
     "require-dev": {
-        "marko/cache-array": "self.version",
         "marko/testing": "self.version"
     },
     "autoload": {

@@ -44,8 +44,30 @@ class ViteManifestException extends MarkoException
     ): self {
         return new self(
             sprintf('Vite entry "%s" was not found in manifest "%s".', $entry, $manifestPath),
-            'The configured vite.entry does not match any key in the manifest.',
-            sprintf('Add "%s" to your vite.config build inputs, or update vite.entry to a known key.', $entry),
+            'Manifest keys are paths relative to the Vite root. A file only gets a key when it is a build input or is imported from one (for example with import.meta.glob).',
+            sprintf(
+                'Add "%s" to your vite.config build inputs or import it from one, or use a key that is in the manifest. A file smaller than Vite\'s build.assetsInlineLimit is inlined and gets no key.',
+                $entry,
+            ),
+        );
+    }
+
+    public static function emptyAssetPath(): self
+    {
+        return new self(
+            'The Vite asset path is empty.',
+            'Vite::asset() and Vite::preload() need the path of a file relative to the Vite root.',
+            'Pass a path such as "resources/img/logo.svg".',
+        );
+    }
+
+    public static function emptyPreloadType(
+        string $path,
+    ): self {
+        return new self(
+            sprintf('The preload of "%s" has no type.', $path),
+            'A browser ignores a preload link whose "as" attribute is empty, without a message.',
+            'Pass the type of the file as the second argument, for example "image", "style" or as: "font".',
         );
     }
 

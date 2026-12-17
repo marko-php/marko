@@ -456,3 +456,19 @@ it('uses FakeConfigRepository in LogConfigTest', function (): void {
 
     expect($config->channel())->toBe('app');
 });
+
+it('refuses a negative max_files', function (): void {
+    $config = new LogConfig(new FakeConfigRepository([
+        'log.max_files' => -1,
+    ]), new ProjectPaths('/project'));
+
+    expect(fn () => $config->maxFiles())
+        ->toThrow(InvalidLogConfigException::class, "Invalid value -1 for 'log.max_files'");
+
+    try {
+        $config->maxFiles();
+    } catch (InvalidLogConfigException $exception) {
+        expect($exception->getContext())->toContain('-1')
+            ->and($exception->getSuggestion())->toContain('LOG_MAX_FILES=0');
+    }
+});

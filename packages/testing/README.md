@@ -14,7 +14,9 @@ composer require marko/testing --dev
 
 ## Pest Base Test Case
 
-`TestCase` registers PSR-4 autoloaders for `app/*` and `modules/*` before tests run, so module classes resolve without per-project Composer classmap configuration. No container or application boot is performed.
+`marko/testing` registers PSR-4 autoloaders for `app/*` and `modules/*`, so module classes resolve without per-project Composer classmap configuration. Under Pest a plugin does it when Pest boots, so classes load in test files and datasets, also with `--parallel`. `TestCase` does it again before each test. No container or application boot is performed.
+
+Pest loads `tests/Pest.php` before its plugins. If that file uses app classes, call `Marko\Testing\ModuleAutoloading::register(dirname(__DIR__))` at its top.
 
 Wire it as the global base in `tests/Pest.php`:
 
@@ -42,7 +44,22 @@ $client->postJson('/api/shows/42/events', ['type' => 'view'])
 $client->actingAs($user)->get('/dashboard')->assertOk();
 ```
 
-Cookies persist across requests like a browser's, so session-backed flows work. Assertions on the returned `TestResponse` throw `AssertionFailedException` with the status and a body excerpt. See the [HTTP tests docs](https://marko.build/docs/packages/testing/#http-tests).
+Cookies persist across requests like a browser's, so session-backed flows work. With `marko/security`, request a page with a form, then call `withCsrfToken()` before a POST. Assertions on the returned `TestResponse` throw `AssertionFailedException` with the status and a body excerpt. See the [HTTP tests docs](https://marko.build/docs/packages/testing/#http-tests).
+
+## Console Command Tests
+
+`TestConsole` runs a command through your application and returns the exit code and output. It always passes `--no-interaction`:
+
+```php
+use Marko\Testing\Console\TestConsole;
+
+TestConsole::boot(dirname(__DIR__))
+    ->run('queue:work', ['--once'])
+    ->assertSuccessful()
+    ->assertOutputContains('Processing jobs from queue...');
+```
+
+See the [console command docs](https://marko.build/docs/packages/testing/#console-commands).
 
 ## Database Tests
 
@@ -60,7 +77,9 @@ RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
 
 ## Available Fakes
 
-`FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`
+`FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeCache`, `FakeLockFactory`, `FakeRateLimiter`, `FakeUuidGenerator`, `FakeConfirmationPrompter`
+
+`FakeRateLimiter` needs `marko/ratelimiter`, which `marko/testing` only suggests.
 
 
 ## Usage
@@ -317,14 +336,14 @@ KnownDriversValidator::assertSkeletonSuggestContainsAll(
 
 - `TestClient::boot(string $basePath): self`, `TestClient::forApplication(Application $app): self` — Boot once, serve many requests
 - `get()`, `post()`, `put()`, `patch()`, `delete()`, `options()`, `head()`, `getJson()`, `postJson()`, `putJson()`, `patchJson()`, `deleteJson()`, `call()` — Send a request, return a `TestResponse`
-- `withHeaders()`, `withServerVariables()`, `withCookie()`, `withoutCookies()`, `withFile()`, `withFiles()`, `actingAs($user, ?string $guard = null)` — Client state for later requests (`actingAs()` ends with the test)
+- `withHeaders()`, `withServerVariables()`, `withCookie()`, `withoutCookies()`, `withFile()`, `withFiles()`, `withCsrfToken()`, `actingAs($user, ?string $guard = null)` — Client state for later requests (`actingAs()` ends with the test)
 - `cookies()`, `cookieJar()` — The cookie jar, scoped by path, domain, `Secure`, expiry and `SameSite` like a browser
 - `withoutResetting(ResettableInterface ...$services): static` — Services the client must not reset between requests
 
 ### TestDatabase, RefreshDatabase, TruncateDatabase
 
 - `TestDatabase::boot(string $basePath, bool $fresh = false): self` — Boot and migrate once per process; refuses production, and `fresh: true` runs only in a testing environment
-- `application()`, `connection()`, `transaction()`, `client()`, `seedTable()`, `getTableRowCount()`, `appliedMigrations()`
+- `application()`, `connection()`, `transaction()`, `client()`, `console()`, `seedTable()`, `getTableRowCount()`, `appliedMigrations()`
 - `swap(string $id, object $instance): void`: replace a service of the shared application until the test ends
 - `new RefreshDatabase(TestDatabase $database)` — `begin()`, `rollback()`, `runAfterCommitCallbacks()`
 - `RefreshDatabase::perTest(string $basePath, bool $fresh = false)`: Pest hooks that boot the database and wrap each test in a transaction

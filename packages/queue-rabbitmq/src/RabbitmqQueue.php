@@ -111,17 +111,21 @@ class RabbitmqQueue implements QueueInterface
     /**
      * Pop the next job, rejecting any message that cannot be turned into one.
      *
-     * A message with a bad signature (tampering, or an APP_KEY rotation with jobs still queued),
+     * A message with a bad signature (tampering, or a key that is no longer listed in ENCRYPTION_PREVIOUS_KEYS),
      * a missing job_id header, or a payload that is not a job is rejected without requeue, so the
      * broker drops it or routes it to the queue's dead-letter exchange, and the next message is
      * tried. Requeueing it would hand the same poison message to every worker forever.
      *
-     * @throws Exception
+     * @throws Exception|SerializationException
      */
     public function pop(
         ?string $queue = null,
         bool $block = false,
     ): ?JobInterface {
+        // An empty or malformed key is a configuration error: throw before a message is taken. After this probe,
+        // any SerializationException from verifyAndUnwrap() is a problem with the message itself.
+        $this->jobEnvelope->wrap('');
+
         $this->declare($queue);
 
         $queueName = $queue ?? $this->defaultQueue;
@@ -303,8 +307,8 @@ class RabbitmqQueue implements QueueInterface
     /**
      * Reject a message that cannot be decoded, without requeueing it, and log why.
      *
-     * An empty signing key is a configuration error, not a bad message: the message is requeued
-     * and the error is thrown, so no queued job is dropped because the key is missing.
+     * An empty or malformed key is a configuration error, not a bad message: pop() checks it before
+     * it takes a message, so no queued job is dropped because of the key.
      *
      * @throws Exception
      */
@@ -314,14 +318,6 @@ class RabbitmqQueue implements QueueInterface
         string $queueName,
         SerializationException|RabbitmqException $reason,
     ): void {
-        try {
-            $this->jobEnvelope->wrap('');
-        } catch (SerializationException $keyError) {
-            $channel->basic_nack($message->getDeliveryTag(), requeue: true);
-
-            throw $keyError;
-        }
-
         $channel->basic_reject($message->getDeliveryTag(), false);
 
         error_log(sprintf(

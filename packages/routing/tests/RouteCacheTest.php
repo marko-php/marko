@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Discovery\DiscoveryCache;
@@ -20,6 +18,7 @@ use Marko\Routing\RouteCacheContributor;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteCollector;
 use Marko\Routing\RouteDefinition;
+use Marko\Testing\Console\TestConsole;
 
 /**
  * Records every call a boot makes into module discovery, composer.json
@@ -331,7 +330,7 @@ describe('route discovery cache', function (): void {
             $live->initialize(false);
             $liveRoutes = $live->container->get(RouteCollection::class);
 
-            runDiscoveryCacheCommand($live);
+            TestConsole::forApplication($live)->run('discovery:cache')->assertSuccessful();
 
             $cached = routeCacheApplication($this->project['base']);
             $cached->initialize();
@@ -354,7 +353,7 @@ describe('route discovery cache', function (): void {
         $live->initialize(false);
         $liveRoutes = $live->container->get(RouteCollection::class);
 
-        runDiscoveryCacheCommand($live);
+        TestConsole::forApplication($live)->run('discovery:cache')->assertSuccessful();
 
         $cached = routeCacheApplication($this->project['base']);
         $cached->initialize();
@@ -394,7 +393,7 @@ describe('route discovery cache', function (): void {
         $namespace = $this->project['namespace'];
         $live = routeCacheApplication($this->project['base']);
         $live->initialize(false);
-        runDiscoveryCacheCommand($live);
+        TestConsole::forApplication($live)->run('discovery:cache')->assertSuccessful();
 
         $cached = routeCacheApplication($this->project['base']);
         $cached->initialize();
@@ -659,22 +658,4 @@ function routeCacheWriteControllerMissingUse(
             public function index(): Response { return new Response('missing'); }
         }
         PHP . "\n");
-}
-
-function runDiscoveryCacheCommand(
-    Application $app,
-): void {
-    $stream = fopen('php://memory', 'w+');
-    $exitCode = $app->commandRunner->run(
-        'discovery:cache',
-        new Input(['marko', 'discovery:cache']),
-        new Output($stream),
-    );
-    rewind($stream);
-    $output = (string) stream_get_contents($stream);
-    fclose($stream);
-
-    if ($exitCode !== 0) {
-        throw new RuntimeException("discovery:cache failed:\n$output");
-    }
 }

@@ -64,6 +64,7 @@ function cacheRedisConfig(
         'cache.path' => '/tmp/cache',
         'cache.default_ttl' => 3600,
         'encryption.key' => 'test-signing-key',
+        'encryption.previous_keys' => [],
         'redis.connections' => ['default' => $settings, 'cache' => $settings],
     ];
 

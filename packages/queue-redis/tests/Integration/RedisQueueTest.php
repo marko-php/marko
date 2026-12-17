@@ -446,6 +446,22 @@ describe('RedisQueue payloads that cannot be decoded', function (): void {
                 ->and($keyless->failedJobs()->count())->toBe(0);
         },
     )->issue(419);
+
+    it('keeps a waiting job when a previous key is malformed', function (): void {
+        $harness = ($this->harness)();
+        $id = $harness->queue()->push(new TestJob('A'))->id;
+        $malformed = new QueueHarness(['encryption.previous_keys' => ['not*base64']], $harness->prefix);
+
+        expect(fn () => $malformed->queue()->pop())
+            ->toThrow(SerializationException::class, 'Malformed previous encryption key');
+
+        $client = $harness->client();
+
+        expect($client->hget($harness->prefix . "jobs:$id", 'attempts'))->toBe('0')
+            ->and($client->zcard($harness->prefix . 'queues:default:reserved'))->toBe(0)
+            ->and($client->llen($harness->prefix . 'queues:default'))->toBe(1)
+            ->and($malformed->failedJobs()->count())->toBe(0);
+    });
 });
 
 describe('RedisQueue blocking pop', function (): void {

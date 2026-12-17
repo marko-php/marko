@@ -54,6 +54,7 @@ function workerTestContainer(
     $container->instance(DatabaseTimezoneConfig::class, DatabaseTimezoneConfig::fromName('UTC'));
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'encryption.key' => 'worker-regression-key',
+        'encryption.previous_keys' => [],
         'queue.driver' => 'database',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,

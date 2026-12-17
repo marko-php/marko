@@ -87,20 +87,66 @@ marko encryption:key --write  # set it as ENCRYPTION_KEY in .env
 marko encryption:key --write --force
 ```
 
-This sets a new `ENCRYPTION_KEY` and puts the old one first in `ENCRYPTION_PREVIOUS_KEYS`. New values are always encrypted with the current key; decryption tries the current key first, then each previous key in order. Where the keys are set in the server's environment instead of `.env`, print a new key and make the same two changes there:
+This sets a new `ENCRYPTION_KEY` and puts the old one first in `ENCRYPTION_PREVIOUS_KEYS`. Where the keys are set in the server's environment instead of `.env`, print a new key with `marko encryption:key` and make the same two changes there:
 
 ```dotenv
 ENCRYPTION_KEY=new-base64-key
 ENCRYPTION_PREVIOUS_KEYS=old-base64-key,older-base64-key
 ```
 
-After a change, restart running workers, and run `marko discovery:cache` again if the server uses the discovery cache.
+New values always use the current key. While the old key is listed, these stay valid:
 
-:::caution
-Cached values and queued jobs are signed with the current key only. After a rotation, values in the cache and jobs still waiting in the queue are refused. Let the queue run empty before you rotate, and expect a cold cache. With the Redis cache driver, run `marko cache:clear` too, because reading a value signed with the old key throws.
-:::
+- encrypted values
+- waiting jobs and failed jobs
+- cached values
 
-Once every stored value has been re-encrypted with the new key, remove the old key from the list. Each previous key must be valid for the configured cipher, or construction fails with `EncryptionException`.
+After a change, restart running workers and every long-running server. Run `marko discovery:cache` again if the server uses the discovery cache.
+
+#### One Server
+
+1. Stop the workers.
+2. Run `marko encryption:key --write --force`.
+3. Start the workers.
+
+A worker that still has the old key refuses jobs signed with the new one. A refused job is lost in practice:
+
+- The database and Redis queues store it as a failed job that `queue:retry` cannot run.
+- RabbitMQ drops the message, unless the queue has a dead-letter exchange.
+
+#### Several Servers
+
+Print one new key with `marko encryption:key`. Do not run `--write --force` on each server: each would get another key.
+
+1. Add the new key to `ENCRYPTION_PREVIOUS_KEYS` on every server. Restart every server before step 2.
+2. Make it `ENCRYPTION_KEY` on every server, and put the old key in `ENCRYPTION_PREVIOUS_KEYS`. Restart.
+
+#### Removing the Old Key
+
+Remove the old key only when all of these are true:
+
+- Stored values are re-encrypted.
+- Every job queued before the rotation is done: delayed jobs, retries and failed jobs you still want to retry. An empty queue is not enough. A released or retried job keeps old parts: the event of an async observer keeps its first signature, and a webhook job keeps its secret encrypted with the old key.
+- Cached values have expired. A value without expiry never does, so run `marko cache:clear`.
+
+Then run `marko discovery:cache` (if used) and restart the workers and every long-running server. With the Redis cache driver, also run `marko cache:clear`, because reading a value signed with a removed key throws. The file driver treats it as a miss.
+
+#### A Leaked Key
+
+While a key is listed, whoever has it and can write to the queue or cache storage can run code in the app. Do not wait for old jobs to finish. In this order:
+
+1. Stop the workers and take the site offline.
+2. Rotate the key.
+3. Re-encrypt the stored values. The old key must still be listed for this.
+4. Remove the old key. Run `marko discovery:cache` if used, and `marko cache:clear`.
+5. Start the site and the workers.
+
+Jobs signed with the old key are now refused. Dispatch them again from your own data. Do not list the key again to rescue them, because a forged job looks the same.
+
+If nothing is stored encrypted, skip step 3. Without a safe copy of the old key, values that were not re-encrypted are lost.
+
+#### Valid Entries
+
+A previous key must be base64 of at least 16 bytes, also without an encryption driver. A malformed entry makes every cache and queue operation that signs or verifies throw. With a driver, each previous key must also fit the configured cipher, or construction fails. An app that signs with a key that is not base64 cannot list it: let the queue run empty before you change it.
 
 ### Encrypting Entity Columns
 
@@ -146,7 +192,7 @@ return [
 |-----|--------------|---------|-------------|
 | `key` | `ENCRYPTION_KEY` | `''` | Base64-encoded key. Its length must match the cipher: 32 bytes for `aes-256-*`, 24 for `aes-192-*`, 16 for `aes-128-*` |
 | `cipher` | `ENCRYPTION_CIPHER` | `aes-256-gcm` | AEAD cipher (`-gcm` or `-ccm`) |
-| `previous_keys` | `ENCRYPTION_PREVIOUS_KEYS` | `[]` | Comma-separated retired keys, used for decryption only (see [Rotating the Key](#rotating-the-key)) |
+| `previous_keys` | `ENCRYPTION_PREVIOUS_KEYS` | `[]` | Comma-separated retired keys, used for decryption and for verifying signatures (see [Rotating the Key](#rotating-the-key)) |
 | `aad_fallback` | `ENCRYPTION_AAD_FALLBACK` | `true` | Retry decryption with empty associated data (see [Binding Ciphertext with Associated Data](#binding-ciphertext-with-associated-data)) |
 
 Generate a key with `marko encryption:key` (see [Generating a Key](#generating-a-key)).
@@ -195,6 +241,22 @@ public function previousKeys(): array;
 public function aadFallback(): bool;
 ```
 
+### HmacSigner
+
+`marko/cache` and `marko/queue` sign with `HmacSigner`. It signs with a subkey of the current key, and verifies with the current key and the previous keys.
+
+```php
+use Marko\Encryption\Config\EncryptionConfig;
+use Marko\Encryption\HmacSigner;
+
+$signer = new HmacSigner($encryptionConfig, 'my-purpose'); // one purpose, one subkey
+
+$signature = $signer->sign($message);        // 64 hex characters
+$signer->verifies($message, $signature);     // bool
+```
+
+Both methods check the key settings first and throw `EncryptionException` when the current key is empty or a previous key is malformed. See [Rotating the Key](#rotating-the-key).
+
 ### Exceptions
 
 | Exception | Description |
@@ -223,4 +285,13 @@ EncryptionException::invalidPreviousKey(index: 0, cipher: 'aes-256-gcm', expecte
 EncryptionException::invalidPreviousKeys();                                                    // previous_keys is not a list of strings
 EncryptionException::invalidCipher('not-a-cipher');                                            // unknown to OpenSSL
 EncryptionException::nonAeadCipher('aes-256-cbc');                                             // not an AEAD mode
+```
+
+`EncryptionException` factories raised by `HmacSigner`:
+
+```php
+use Marko\Encryption\Exceptions\EncryptionException;
+
+EncryptionException::emptySigningKey();                   // encryption.key is empty
+EncryptionException::malformedPreviousSigningKey(index: 0); // not base64 of at least 16 bytes; names the position, never the key
 ```

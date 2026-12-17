@@ -28,7 +28,11 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 function sqliteQueueEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'sqlite-test-key'])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'sqlite-test-key', 'encryption.previous_keys' => []]),
+        ),
+    );
 }
 
 function sqliteFileQueue(

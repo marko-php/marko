@@ -48,6 +48,7 @@ function createTestCacheSigner(
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => $key,
+        'encryption.previous_keys' => [],
     ])));
 }
 
@@ -613,6 +614,58 @@ function readCacheFileEntry(
 
     return unserialize(createTestCacheSigner()->verifyAndUnwrap($envelope, $key));
 }
+
+/**
+ * @param list<string> $previousKeys
+ */
+function createRotatedCacheDriver(
+    string $cachePath,
+    FakeClock $clock,
+    string $key,
+    array $previousKeys,
+): FileCacheDriver {
+    $signer = new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
+        'encryption.key' => $key,
+        'encryption.previous_keys' => $previousKeys,
+    ])));
+
+    return new FileCacheDriver(createTestCacheConfig($cachePath), $clock, $signer, new CacheOperations());
+}
+
+it('reads a cache file written before a key rotation', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    createRotatedCacheDriver($this->cachePath, $this->clock, $oldKey, [])->set('key', 'value');
+
+    expect(createRotatedCacheDriver($this->cachePath, $this->clock, $newKey, [$oldKey])->get('key'))
+        ->toBe('value')
+        ->and(createRotatedCacheDriver($this->cachePath, $this->clock, $newKey, [])->get('key', 'default'))
+        ->toBe('default');
+});
+
+it('keeps a cache file when a previous key is malformed', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $oldDriver = createRotatedCacheDriver($this->cachePath, $this->clock, $oldKey, []);
+    $oldDriver->set('key', 'value');
+    $oldDriver->increment('counter', Duration::fromSeconds(60));
+    $files = [
+        'key' => $this->cachePath . '/' . hash('xxh128', 'key') . '.cache',
+        'counter' => $this->cachePath . '/' . hash('xxh128', 'counter') . '.cache',
+    ];
+    $before = array_map(file_get_contents(?), $files);
+    $driver = createRotatedCacheDriver($this->cachePath, $this->clock, $newKey, [$oldKey, 'not base64!!']);
+
+    expect(fn () => $driver->get('key'))->toThrow(
+        TamperedCacheValueException::class,
+        'Malformed previous encryption key at index 1',
+    )
+        ->and(fn () => $driver->increment('counter', Duration::fromSeconds(60)))->toThrow(
+            TamperedCacheValueException::class,
+            'Malformed previous encryption key at index 1',
+        )
+        ->and(array_map(file_get_contents(?), $files))->toBe($before);
+});
 
 it('keeps an entry until its ttl has elapsed on the clock', function (): void {
     $this->driver->set('key', 'value', Duration::fromSeconds(60));

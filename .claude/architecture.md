@@ -293,7 +293,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/vite` | Feature | Vite manifest and dev server tags |
+| `marko/vite` | Feature | Vite manifest and dev server tags, plus `vite()`, `vite_asset()` and `vite_preload()` template functions |
 | `marko/inertia` | Feature | Inertia.js protocol, shared props and server-side rendering |
 | `marko/inertia-react` | Companion | React defaults for `marko/inertia` |
 | `marko/inertia-svelte` | Companion | Svelte defaults for `marko/inertia` |
@@ -1102,6 +1102,7 @@ To completely replace a vendor's controller, use `#[Preference]` on your control
 | Method overridden with `#[InheritRoute]` | Parent's route (path, name, prefix) applies; class-level middleware and exclusions of the child and its ancestors, the parent action's method-level middleware and the override's own `#[Middleware]`/`#[WithoutMiddleware]` apply |
 | Method overridden with `#[DisableRoute]` | Route is intentionally removed   |
 | Method overridden with no attribute      | **ERROR** - ambiguous intent     |
+| Parameter attribute (`ResolvesParameterInterface`) dropped on an override | **ERROR** - PHP does not inherit it; repeat it or use another one |
 
 Method-level middleware is collected across the class hierarchy, like class-level middleware.
 
@@ -1285,6 +1286,7 @@ Attributes are wrong for system wiring and environment configuration:
 | `#[WithoutMiddleware]`    | Method/Class | Skips global or route middleware; subclasses count |
 | `#[RunsOnUnmatched]`      | Class        | Global middleware also runs on 404/405    |
 | `#[CurrentUser]`          | Parameter    | Action receives the guard's user as its declared type |
+| `#[BindEntity]`           | Parameter    | Action receives the entity a route parameter names; none is a 404 |
 | `#[Command]`              | Class        | Registers CLI command                     |
 | `#[DashboardWidget]`      | Class        | Adds a widget to the admin dashboard      |
 

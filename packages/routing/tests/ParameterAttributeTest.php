@@ -344,10 +344,110 @@ describe('parameter attributes', function (): void {
             ['Test\ParameterAttributes\InvalidRepeated\BaseController' => 'Test\ParameterAttributes\InvalidRepeated\ChildController'],
             'Test\ParameterAttributes\InvalidRepeated\ChildController',
         ],
-        'a preference that replaces the action without the attribute' => [
-            'InvalidDropped',
-            ['Test\ParameterAttributes\InvalidDropped\BaseController' => 'Test\ParameterAttributes\InvalidDropped\ChildController'],
+        'a preference that replaces the action with another resolver attribute' => [
+            'ReplacedResolver',
+            ['Test\ParameterAttributes\ReplacedResolver\BaseController' => 'Test\ParameterAttributes\ReplacedResolver\ChildController'],
             null,
+        ],
+    ]);
+
+    it('rejects an override that drops a parameter attribute', function (
+        string $module,
+        array $replacements,
+        string $controller,
+        string $parent,
+        string $name = 'post',
+    ): void {
+        $exception = thrownBy(fn () => collectParameterAttributeRoutes($module, $replacements));
+        $attribute = ResolvesPost::class;
+
+        expect($exception)->toBeInstanceOf(RouteException::class)
+            ->and($exception->getMessage())->toBe(
+                "Parameter '\$$name' of $controller::action() has no #[$attribute], but the action it overrides, $parent::action(), does",
+            )
+            ->and($exception->getContext())->toBe(
+                "Route: GET /items/{id} ($controller::action()). PHP does not inherit parameter attributes",
+            )
+            ->and($exception->getSuggestion())->toBe(
+                "Repeat #[$attribute] on the parameter. To take the value from somewhere else, put another attribute on it that implements ResolvesParameterInterface",
+            );
+    })->with([
+        'a preference with its own route attribute' => [
+            'DroppedPreference',
+            ['Test\ParameterAttributes\DroppedPreference\BaseController' => 'Test\ParameterAttributes\DroppedPreference\ChildController'],
+            'Test\ParameterAttributes\DroppedPreference\ChildController',
+            'Test\ParameterAttributes\DroppedPreference\BaseController',
+        ],
+        'a preference with InheritRoute' => [
+            'DroppedInherit',
+            ['Test\ParameterAttributes\DroppedInherit\BaseController' => 'Test\ParameterAttributes\DroppedInherit\ChildController'],
+            'Test\ParameterAttributes\DroppedInherit\ChildController',
+            'Test\ParameterAttributes\DroppedInherit\BaseController',
+        ],
+        'an override that renames the parameter' => [
+            'DroppedRenamed',
+            ['Test\ParameterAttributes\DroppedRenamed\BaseController' => 'Test\ParameterAttributes\DroppedRenamed\ChildController'],
+            'Test\ParameterAttributes\DroppedRenamed\ChildController',
+            'Test\ParameterAttributes\DroppedRenamed\BaseController',
+            'item',
+        ],
+        'an attribute two levels up' => [
+            'DroppedTwoLevels',
+            ['Test\ParameterAttributes\DroppedTwoLevels\Level1Controller' => 'Test\ParameterAttributes\DroppedTwoLevels\Level3Controller'],
+            'Test\ParameterAttributes\DroppedTwoLevels\Level3Controller',
+            'Test\ParameterAttributes\DroppedTwoLevels\Level1Controller',
+        ],
+        'a plain subclass' => [
+            'DroppedPlain',
+            [],
+            'Test\ParameterAttributes\DroppedPlain\SubController',
+            'Test\ParameterAttributes\DroppedPlain\BaseController',
+        ],
+    ]);
+
+    it('accepts an override whose parameters supply their values', function (
+        string $module,
+        array $replacements,
+        string $controller,
+    ): void {
+        $routes = null;
+        $exception = thrownBy(function () use (&$routes, $module, $replacements): void {
+            $routes = collectParameterAttributeRoutes($module, $replacements);
+        });
+
+        expect($exception)->toBeNull()
+            ->and(array_map(fn (RouteDefinition $route): string => $route->controller, $routes->all()))
+            ->toBe([$controller]);
+    })->with([
+        'the attribute repeated' => [
+            'KeptRepeated',
+            ['Test\ParameterAttributes\KeptRepeated\BaseController' => 'Test\ParameterAttributes\KeptRepeated\ChildController'],
+            'Test\ParameterAttributes\KeptRepeated\ChildController',
+        ],
+        'another resolver attribute' => [
+            'KeptOtherResolver',
+            ['Test\ParameterAttributes\KeptOtherResolver\BaseController' => 'Test\ParameterAttributes\KeptOtherResolver\ChildController'],
+            'Test\ParameterAttributes\KeptOtherResolver\ChildController',
+        ],
+        'an inherited action that is not overridden' => [
+            'KeptInherited',
+            ['Test\ParameterAttributes\KeptInherited\BaseController' => 'Test\ParameterAttributes\KeptInherited\ChildController'],
+            'Test\ParameterAttributes\KeptInherited\ChildController',
+        ],
+        'an override with an extra optional parameter' => [
+            'KeptExtraParameter',
+            ['Test\ParameterAttributes\KeptExtraParameter\BaseController' => 'Test\ParameterAttributes\KeptExtraParameter\ChildController'],
+            'Test\ParameterAttributes\KeptExtraParameter\ChildController',
+        ],
+        'a private parent method of the same name' => [
+            'KeptPrivateParent',
+            [],
+            'Test\ParameterAttributes\KeptPrivateParent\ChildController',
+        ],
+        'an action that no parent declares' => [
+            'KeptNewAction',
+            [],
+            'Test\ParameterAttributes\KeptNewAction\ChildController',
         ],
     ]);
 

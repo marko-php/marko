@@ -246,6 +246,7 @@ The authentication system dispatches events you can observe:
 | `LogoutEvent` | User logs out |
 | `FailedLoginEvent` | Login attempt fails |
 | `PasswordResetEvent` | Password is reset |
+| `ImpersonationStartedEvent`, `ImpersonationStoppedEvent` | An administrator starts or stops [acting as another user](/docs/packages/authentication/#impersonating-a-user) |
 
 Token guards have no login or logout. [marko/authentication-token](/docs/packages/authentication-token/#events) dispatches token lifecycle events instead (`TokenCreatedEvent`, `TokenRevokedEvent`, `AllTokensRevokedEvent`, `TokenAuthenticationFailedEvent`).
 

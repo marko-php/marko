@@ -37,7 +37,9 @@ use Time\Duration;
 function createSyncQueueJobEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'sync-queue-test-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'sync-queue-test-key', 'encryption.previous_keys' => []]),
+        ),
     );
 }
 

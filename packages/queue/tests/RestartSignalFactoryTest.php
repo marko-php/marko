@@ -2,11 +2,8 @@
 
 declare(strict_types=1);
 
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Exceptions\NoDriverException as CacheNoDriverException;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
@@ -17,7 +14,7 @@ use Marko\Queue\FileRestartSignal;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\RestartSignalFactory;
 use Marko\Queue\RestartSignalInterface;
-use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 function createRestartSignalContainer(
@@ -33,11 +30,7 @@ function createRestartSignalContainer(
     $container->instance(ProjectPaths::class, new ProjectPaths(sys_get_temp_dir()));
 
     if ($withCache) {
-        $container->instance(CacheInterface::class, new ArrayCacheDriver(new CacheConfig(new FakeConfigRepository([
-            'cache.path' => sys_get_temp_dir(),
-            'cache.default_ttl' => 60,
-            'cache.driver' => 'array',
-        ]), new ProjectPaths(sys_get_temp_dir())), new FakeClock(), new CacheOperations()));
+        $container->instance(CacheInterface::class, new FakeCache());
     }
 
     return $container;
