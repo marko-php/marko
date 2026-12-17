@@ -259,19 +259,12 @@ declare(strict_types=1);
 
 use Acme\Analytics\AnalyticsInterface;
 use Marko\Testing\Database\RefreshDatabase;
-use Marko\Testing\Database\TestDatabase;
+
+// The project root, five levels up from modules/acme/analytics/tests/Unit
+RefreshDatabase::perTest(dirname(__DIR__, 5));
 
 beforeEach(function () {
-    // The project root, five levels up from modules/acme/analytics/tests/Unit
-    $database = TestDatabase::boot(dirname(__DIR__, 5));
-
-    $this->refresh = new RefreshDatabase($database);
-    $this->refresh->begin();
-    $this->analytics = $database->application()->container->get(AnalyticsInterface::class);
-});
-
-afterEach(function () {
-    $this->refresh->rollback();
+    $this->analytics = $this->database->application()->container->get(AnalyticsInterface::class);
 });
 
 test('tracks a page view', function () {
@@ -290,7 +283,7 @@ test('counts page views for a specific path', function () {
 });
 ```
 
-`TestDatabase` boots your application and uses its configured database. `RefreshDatabase` runs each test in a transaction and rolls it back, so no test rows are left behind. Run the tests from the project root. Pest needs a `tests/` directory there, even an empty one:
+`RefreshDatabase::perTest()` boots your application with `TestDatabase` and uses its configured database. It runs each test in a transaction and rolls it back, so no test rows are left behind. Run the tests from the project root. Pest needs a `tests/` directory there, even an empty one:
 
 ```bash
 mkdir -p tests

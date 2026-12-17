@@ -1,0 +1,16 @@
+{
+    "name": "fixture/handler",
+    "description": "Fixture app module whose shutdown callback needs a service nothing binds, like an errors module whose handler is not bound yet",
+    "type": "marko-module",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Marko\\Testing\\Tests\\FailingShutdownApp\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

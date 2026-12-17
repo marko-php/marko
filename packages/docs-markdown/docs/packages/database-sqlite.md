@@ -183,5 +183,8 @@ The driver registers implementations for the `marko/database` interfaces:
 | `Marko\Database\Query\QueryBuilderFactoryInterface` | `Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory` |
 | `Marko\Database\Introspection\IntrospectorInterface` | `Marko\Database\Sqlite\Introspection\SqliteIntrospector` |
 | `Marko\Database\Diff\SqlGeneratorInterface` | `Marko\Database\Sqlite\Sql\SqliteGenerator` |
+| `Marko\Database\Testing\DatabaseCreatorInterface` | `Marko\Database\Sqlite\Testing\SqliteDatabaseCreator` |
+
+`SqliteDatabaseCreator` creates the database file, and its directory, for each worker of a `pest --parallel` run, in a testing environment only (see [Parallel runs](/docs/packages/testing/#parallel-runs)). It ignores `sqlite.create_if_missing`, which guards the application's own connection. A file is named `storage/app_test_3.sqlite` for worker 3, and an in-memory database keeps its name.
 
 See [marko/database](/docs/packages/database/) for the full interface reference.

@@ -50,19 +50,13 @@ With `marko/database` and a driver installed, `TestDatabase` boots and migrates 
 
 ```php
 use Marko\Testing\Database\RefreshDatabase;
-use Marko\Testing\Database\TestDatabase;
 
-beforeEach(function () {
-    $this->database = TestDatabase::boot(dirname(__DIR__));
-    $this->refresh = new RefreshDatabase($this->database);
-    $this->refresh->begin();
-    $this->http = $this->database->client(); // shares the test transaction
-});
+RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
 
-afterEach(fn () => $this->refresh->rollback());
+// In a test: $this->database->client() shares the test transaction
 ```
 
-`TruncateDatabase` empties the entity tables instead, for code that must see committed data. Both refuse to run in production, and `TruncateDatabase` runs only in a testing environment (`testing`, `test`); set `APP_ENV=testing`. See the [database tests docs](https://marko.build/docs/packages/testing/#database-tests).
+`TruncateDatabase` empties the entity tables instead, for code that must see committed data. Both refuse to run in production, and `TruncateDatabase` runs only in a testing environment (`testing`, `test`); set `APP_ENV=testing`. Under `pest --parallel`, each worker gets its own database, `<database>_test_<token>`, created when it is missing; this also needs a testing environment. See the [database tests docs](https://marko.build/docs/packages/testing/#database-tests).
 
 ## Available Fakes
 
@@ -323,7 +317,7 @@ KnownDriversValidator::assertSkeletonSuggestContainsAll(
 
 - `TestClient::boot(string $basePath): self`, `TestClient::forApplication(Application $app): self` — Boot once, serve many requests
 - `get()`, `post()`, `put()`, `patch()`, `delete()`, `options()`, `head()`, `getJson()`, `postJson()`, `putJson()`, `patchJson()`, `deleteJson()`, `call()` — Send a request, return a `TestResponse`
-- `withHeaders()`, `withServerVariables()`, `withCookie()`, `withoutCookies()`, `withFile()`, `withFiles()`, `actingAs($user, ?string $guard = null)` — Client state for later requests
+- `withHeaders()`, `withServerVariables()`, `withCookie()`, `withoutCookies()`, `withFile()`, `withFiles()`, `actingAs($user, ?string $guard = null)` — Client state for later requests (`actingAs()` ends with the test)
 - `cookies()`, `cookieJar()` — The cookie jar, scoped by path, domain, `Secure`, expiry and `SameSite` like a browser
 - `withoutResetting(ResettableInterface ...$services): static` — Services the client must not reset between requests
 
@@ -331,7 +325,9 @@ KnownDriversValidator::assertSkeletonSuggestContainsAll(
 
 - `TestDatabase::boot(string $basePath, bool $fresh = false): self` — Boot and migrate once per process; refuses production, and `fresh: true` runs only in a testing environment
 - `application()`, `connection()`, `transaction()`, `client()`, `seedTable()`, `getTableRowCount()`, `appliedMigrations()`
+- `swap(string $id, object $instance): void`: replace a service of the shared application until the test ends
 - `new RefreshDatabase(TestDatabase $database)` — `begin()`, `rollback()`, `runAfterCommitCallbacks()`
+- `RefreshDatabase::perTest(string $basePath, bool $fresh = false)`: Pest hooks that boot the database and wrap each test in a transaction
 - `new TruncateDatabase(TestDatabase $database)` — `truncate()`, `tables()`
 
 ### TestResponse

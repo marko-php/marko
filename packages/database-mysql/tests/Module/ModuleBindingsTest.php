@@ -17,8 +17,10 @@ use Marko\Database\MySql\Connection\MySqlServer;
 use Marko\Database\MySql\Introspection\MySqlIntrospector;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
 use Marko\Database\MySql\Sql\MySqlGenerator;
+use Marko\Database\MySql\Testing\MySqlDatabaseCreator;
 use Marko\Database\MySql\Tests\Fixtures\SharedConnection\SharedConnectionContainer;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
+use Marko\Database\Testing\DatabaseCreatorInterface;
 use ReflectionProperty;
 
 describe('MySQL module.php bindings', function (): void {
@@ -30,6 +32,13 @@ describe('MySQL module.php bindings', function (): void {
         expect($moduleConfig)->toHaveKey('bindings')
             ->and($moduleConfig['bindings'])->toHaveKey(ConnectionInterface::class)
             ->and($moduleConfig['bindings'][ConnectionInterface::class])->toBe(MySqlConnection::class);
+    });
+
+    it('binds the database creator of the driver', function (): void {
+        $moduleConfig = require dirname(__DIR__, 2) . '/module.php';
+
+        expect($moduleConfig['bindings'])->toHaveKey(DatabaseCreatorInterface::class)
+            ->and($moduleConfig['bindings'][DatabaseCreatorInterface::class])->toBe(MySqlDatabaseCreator::class);
     });
 
     it('binds SqlGeneratorInterface to MySqlGenerator class', function (): void {

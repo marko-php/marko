@@ -20,6 +20,16 @@ class DatabaseTestException extends MarkoException
         );
     }
 
+    public static function pestMissing(
+        string $class,
+    ): self {
+        return new self(
+            message: "RefreshDatabase::perTest() needs Pest, but '$class' does not exist.",
+            context: 'Registering the beforeEach and afterEach hooks of RefreshDatabase::perTest()',
+            suggestion: 'Install Pest (composer require pestphp/pest --dev), or call begin() and rollback() from setUp() and tearDown() in PHPUnit.',
+        );
+    }
+
     public static function noDriver(
         string $basePath,
     ): self {
@@ -36,8 +46,61 @@ class DatabaseTestException extends MarkoException
         return new self(
             message: "Refusing to run database tests in the '$environment' environment.",
             context: 'TestDatabase migrates the database and RefreshDatabase/TruncateDatabase change its data; an unset APP_ENV counts as production.',
-            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing"/> in phpunit.xml) and point config/database.php at a dedicated test database.',
+            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing" force="true"/> in phpunit.xml) and point config/database.php at a dedicated test database.',
         );
+    }
+
+    public static function invalidWorkerToken(
+        string $token,
+    ): self {
+        return new self(
+            message: "TEST_TOKEN '$token' may hold only letters, digits and underscores.",
+            context: 'The token becomes part of the name of the worker database, which is used in SQL and as a file name.',
+            suggestion: 'Set TEST_TOKEN to a value such as 3 or worker_3, or unset it to use the configured database.',
+        );
+    }
+
+    public static function workerDatabaseOutsideTesting(
+        string $environment,
+    ): self {
+        return new self(
+            message: "Refusing to use a per-worker test database in the '$environment' environment.",
+            context: 'TEST_TOKEN is set, so TestDatabase would create and migrate a database named after the configured one. '
+                . 'That runs only when APP_ENV is a testing environment ('
+                . implode(', ', AppEnvironment::TESTING_NAMES) . ').',
+            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing" force="true"/> in phpunit.xml; '
+                . 'MARKO_ENV, when set, takes precedence over APP_ENV).',
+        );
+    }
+
+    public static function noDatabaseCreator(): UnsupportedDatabaseTestFeatureException
+    {
+        return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
+            feature: 'per-worker test databases',
+            driver: 'installed',
+            suggestion: 'Use the marko/database-pgsql, marko/database-mysql or marko/database-sqlite driver, '
+                . 'or bind Marko\Database\Testing\DatabaseCreatorInterface in your driver package (extend AbstractDatabaseCreator).',
+            context: 'TEST_TOKEN is set, so TestDatabase needs a database of its own for this worker, and the installed driver '
+                . 'binds no Marko\Database\Testing\DatabaseCreatorInterface to create it. Using the configured database '
+                . 'instead would let parallel workers share one.',
+            message: 'The installed database driver has no database creator, so TestDatabase cannot give this test worker its own database.',
+        ));
+    }
+
+    public static function configuredDatabaseInUse(
+        ?string $expected,
+        string $actual,
+    ): UnsupportedDatabaseTestFeatureException {
+        $expectedName = $expected ?? '(none: the driver was not there when the worker database was set up)';
+
+        return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
+            feature: 'per-worker test databases',
+            driver: 'booted',
+            suggestion: 'Register the database driver and DatabaseConfig in module bindings, not in a boot callback, '
+                . 'or leave the DatabaseConfig that TestDatabase set up in place.',
+            context: "After boot the application's DatabaseConfig names '$actual', but this worker's database is $expectedName.",
+            message: "Booting left the configured database '$actual' in place, so TestDatabase would migrate a database that parallel workers share.",
+        ));
     }
 
     public static function destructiveInEnvironment(

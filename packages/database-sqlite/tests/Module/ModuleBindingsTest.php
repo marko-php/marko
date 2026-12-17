@@ -18,7 +18,9 @@ use Marko\Database\Sqlite\Introspection\SqliteIntrospector;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilder;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
+use Marko\Database\Sqlite\Testing\SqliteDatabaseCreator;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteContainer;
+use Marko\Database\Testing\DatabaseCreatorInterface;
 use ReflectionProperty;
 
 describe('SQLite module.php bindings', function (): void {
@@ -43,6 +45,13 @@ describe('SQLite module.php bindings', function (): void {
             ->and($container->get(QueryBuilderInterface::class))->toBeInstanceOf(SqliteQueryBuilder::class)
             ->and($queryBuilderFactory)->toBeInstanceOf(SqliteQueryBuilderFactory::class)
             ->and($factoryConnection)->toBe($connection);
+    });
+
+    it('binds the database creator of the driver', function (): void {
+        $moduleConfig = require dirname(__DIR__, 2) . '/module.php';
+
+        expect($moduleConfig['bindings'])->toHaveKey(DatabaseCreatorInterface::class)
+            ->and($moduleConfig['bindings'][DatabaseCreatorInterface::class])->toBe(SqliteDatabaseCreator::class);
     });
 
     it('builds a driver connection from the database module without binding TransactionBackoff', function (): void {

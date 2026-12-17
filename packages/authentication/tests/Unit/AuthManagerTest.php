@@ -675,6 +675,59 @@ describe('useGuard', function (): void {
     });
 });
 
+describe('forgetGuard', function (): void {
+    beforeEach(function (): void {
+        $session = new FakeSession();
+        $session->start();
+
+        $this->manager = new AuthManager(
+            config: new AuthConfig(new FakeConfigRepository([
+                'authentication.remember.cookie.prefix' => 'remember_',
+                'authentication.default.guard' => 'web',
+                'authentication.guards' => [
+                    'web' => ['driver' => 'session', 'provider' => 'users'],
+                    'api' => ['driver' => 'token', 'provider' => 'users'],
+                ],
+            ])),
+            session: $session,
+            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
+            eventDispatcher: new FakeEventDispatcher(),
+            cookieJar: new FakeCookieJar(),
+            rememberTokenManager: new RememberTokenManager(new FakeClock()),
+            objectFactory: new Container(),
+            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        );
+    });
+
+    it('builds the configured guard again after forgetGuard', function (): void {
+        $this->manager->useGuard('web', new FakeGuard(name: 'web'));
+
+        $this->manager->forgetGuard('web');
+
+        expect($this->manager->guard('web'))->toBeInstanceOf(SessionGuard::class);
+    });
+
+    it('throws for a guard that is not configured after its installed guard is forgotten', function (): void {
+        $this->manager->useGuard('unconfigured', new FakeGuard(name: 'unconfigured'));
+
+        $this->manager->forgetGuard('unconfigured');
+
+        expect(fn () => $this->manager->guard('unconfigured'))->toThrow(AuthException::class);
+    });
+
+    it('leaves other guards in place when one is forgotten', function (): void {
+        $web = new FakeGuard(name: 'web');
+        $api = new FakeGuard(name: 'api');
+        $this->manager->useGuard('web', $web);
+        $this->manager->useGuard('api', $api);
+
+        $this->manager->forgetGuard('web');
+
+        expect($this->manager->guard('api'))->toBe($api)
+            ->and($this->manager->guard('web'))->not->toBe($web);
+    });
+});
+
 describe('reset', function (): void {
     beforeEach(function (): void {
         $this->session = new FakeSession();

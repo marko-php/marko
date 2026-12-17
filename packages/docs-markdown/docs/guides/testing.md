@@ -64,6 +64,34 @@ test('creates a post and dispatches event', function () {
 });
 ```
 
+## Database Tests
+
+Tests that use the database need `marko/database` and a driver. One line in `tests/Pest.php` boots your application once, migrates it, and wraps each test in a transaction that is rolled back afterwards:
+
+```php title="tests/Pest.php"
+use Marko\Testing\Database\RefreshDatabase;
+
+RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
+```
+
+Each test then has `$this->database`. Use it to send requests and to replace a service for that test only:
+
+```php title="tests/Feature/WelcomeMailTest.php"
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Testing\Fake\FakeMailer;
+
+it('sends a welcome mail', function () {
+    $mailer = new FakeMailer();
+    $this->database->swap(MailerInterface::class, $mailer);
+
+    $this->database->client()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
+
+    $mailer->assertSent();
+});
+```
+
+With `pest --parallel`, each worker uses its own database, named `<database>_test_<token>`. It is created and migrated for you when it is missing. The test run must use `APP_ENV=testing` (apps from `marko/skeleton` already set it in `phpunit.xml`), and the database user needs the right to create databases. See [Database Tests](/docs/packages/testing/#database-tests) in the package reference for the details and limits.
+
 ## Available Fakes
 
 The `marko/testing` package provides test doubles for common interfaces, including these. The [package reference](/docs/packages/testing/) lists the rest, such as the HTTP client, filesystem, clock and notification sender:

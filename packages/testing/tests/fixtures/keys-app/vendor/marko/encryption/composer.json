@@ -1,0 +1,14 @@
+{
+    "name": "marko/encryption",
+    "description": "Fixture stub for marko/encryption used by the marko/testing default keys fixture",
+    "type": "marko-module",
+    "license": "MIT",
+    "require": {
+        "marko/config": "self.version"
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Core;
 
+use Closure;
 use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Command\CommandDiscovery;
 use Marko\Core\Command\CommandRegistry;
@@ -144,11 +145,17 @@ class Application
     /**
      * @param bool $useDiscoveryCache False boots from live discovery even when a discovery cache exists
      *                                (used by discovery:cache and discovery:clear, which must work while the cache is stale)
+     * @param ?Closure(ContainerInterface): void $configure Called with the container once it is wired, before
+     *                                commands and routes are discovered and before any module boot callback,
+     *                                on live and cached boots alike. CommandRegistry, Router, RouteCollection
+     *                                and ActiveRequest are not registered yet, so it must not resolve a
+     *                                service that needs them.
      *
      * @throws ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
      */
     public function initialize(
         bool $useDiscoveryCache = true,
+        ?Closure $configure = null,
     ): void {
         // Before anything else can throw: a boot-time exception must never reach PHP's native
         // "Uncaught ... Stack trace" output. An errors module's boot callback replaces this
@@ -270,6 +277,10 @@ class Application
         // Create module repository and register in container
         $moduleRepository = new ModuleRepository($this->modules);
         $this->container->instance(ModuleRepositoryInterface::class, $moduleRepository);
+
+        if ($configure !== null) {
+            $configure($this->container);
+        }
 
         // Fork 4 — commands (MUST run after module repository is bound above)
         if ($cachePayload !== null) {
