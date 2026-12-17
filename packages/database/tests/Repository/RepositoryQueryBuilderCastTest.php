@@ -21,6 +21,7 @@ use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
+use Marko\Database\Query\Sql;
 use Marko\Database\Repository\RelationshipExistsCompiler;
 use Marko\Database\Repository\RepositoryQueryBuilder;
 use Marko\Database\Tests\Query\BracketDialectQueryBuilder;
@@ -334,5 +335,42 @@ describe('RepositoryQueryBuilder casts', function (): void {
         expect($inserted)->toBe(['02/03/2026', 'PUBLISHED'])
             ->and($updated)->toBe(['02/03/2026', 'PUBLISHED', 1])
             ->and($upserted)->toBe([1, '02/03/2026', 'PUBLISHED', 2, '02/03/2026', 'PUBLISHED']);
+    });
+
+    it(
+        'converts dates and enums in the data of updateReturning() on a repository query and returns raw rows',
+        function (): void {
+            $row = ['id' => 1, 'published_at' => '02/03/2026', 'status' => 'PUBLISHED'];
+            $connection = new RecordingQueryConnection(rows: [$row]);
+            $date = new DateTimeImmutable('2026-03-02 10:00:00', new DateTimeZone('UTC'));
+
+            $rows = qvBuilder($connection)
+                ->where('id', '=', 1)
+                ->updateReturning(['published_at' => $date, 'status' => QvStatus::Published], ['*']);
+
+            expect($connection->lastQuerySql)
+                ->toBe('UPDATE [qv_posts] SET [published_at] = ?, [status] = ? WHERE [id] = ? RETURNING *')
+                ->and($connection->lastQueryBindings)->toBe(['02/03/2026', 'PUBLISHED', 1])
+                ->and($rows)->toBe([$row]);
+        },
+    );
+
+    it('passes expressions and increment() through a repository query', function (): void {
+        $connection = new RecordingQueryConnection();
+        $expression = Sql::expr('COALESCE(published_at, ?)', ['2026-03-02']);
+
+        qvBuilder($connection)->where('id', '=', 1)->update(['published_at' => $expression]);
+        $updated = [$connection->lastExecuteSql, $connection->lastExecuteBindings];
+
+        $affected = qvBuilder($connection)->where('id', '=', 1)->increment('author_id', 2);
+
+        expect($updated)->toBe(
+            ['UPDATE [qv_posts] SET [published_at] = COALESCE(published_at, ?) WHERE [id] = ?', ['2026-03-02', 1]],
+        )
+            ->and($affected)->toBe(1)
+            ->and($connection->lastExecuteSql)->toBe(
+                'UPDATE [qv_posts] SET [author_id] = [author_id] + ? WHERE [id] = ?',
+            )
+            ->and($connection->lastExecuteBindings)->toBe([2, 1]);
     });
 });

@@ -11,8 +11,10 @@ use Marko\AdminAuth\IdentifierFormat;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Exceptions\BatchInsertException;
+use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Repository\Repository;
+use NoDiscard;
 use Throwable;
 
 /**
@@ -37,6 +39,25 @@ class PermissionRepository extends Repository implements PermissionRepositoryInt
         }
 
         parent::save($entity);
+    }
+
+    /**
+     * Save a permission whose key matches IdentifierFormat::PERMISSION_KEY_PATTERN only if its row still holds the
+     * expected values.
+     *
+     * @param array<string, mixed> $expected The values the row must hold, keyed by property or column name
+     * @throws AdminAuthException|EntityException|RepositoryException
+     */
+    #[NoDiscard]
+    public function saveIf(
+        Entity $entity,
+        array $expected,
+    ): bool {
+        if ($entity instanceof Permission) {
+            $this->assertCanonicalKey($entity);
+        }
+
+        return parent::saveIf($entity, $expected);
     }
 
     /**

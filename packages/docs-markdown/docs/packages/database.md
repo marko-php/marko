@@ -767,6 +767,42 @@ Some cases do not throw:
 - An update that matches a row but changes nothing. MySQL and MariaDB report 0 affected rows for it, so after a count of 0 `save()` runs one extra query on the primary to check that the row exists. When the count is above 0 there is no extra query.
 - A loaded entity without changes. `save()` runs no statement, even when its row is gone.
 
+To save only when the row is still in an expected state, use [`saveIf()`](#guarded-updates).
+
+### Guarded Updates
+
+`saveIf()` saves an entity only if its row is still in the state you expect, and tells you whether it was. Use it when several processes may change the same row, such as workers claiming a job:
+
+```php
+$job->status = JobStatus::Running;
+$job->startedAt = $this->clock->now();
+
+if (!$this->jobs->saveIf($job, ['status' => JobStatus::Queued])) {
+    return; // another worker claimed it
+}
+```
+
+The check and the write are one `UPDATE`, so only one of two workers gets `true`.
+
+- **What it writes.** The same as `save()`: the changed properties, through their casts, changes of attached companions, and the `#[Timestamps]` updated-at.
+- **The expected values** are keyed by property or column name, like `findBy()` criteria, and go through the property's cast. `null` means the column must be `NULL`: `saveIf($job, ['claimedBy' => null])`.
+- **`true`**: the row matched and holds the entity's changes. `EntityUpdating` and `EntityUpdated` are dispatched as for `save()`.
+- **`false`**: the row did not match, or is gone. Nothing was written and `EntityUpdated` is not dispatched. The entity keeps the values you set, still unsaved, so load it again before you go on with it.
+- **Nothing changed.** When the entity has no changes, no `UPDATE` runs. The answer is whether the row matches.
+
+PHP warns when you ignore the answer.
+
+`saveIf()` throws an exception for a call that cannot give a right answer:
+
+- The list of expected values is empty, or names something that is not a property or column of the entity.
+- The entity was never saved. Use `save()` to insert it.
+- The expected value is for an `#[Encrypted]` property (`EntityException`), or its cast turns it into `null`.
+- The entity is out of date: you expect a value for a property that the entity already held another value for when it was loaded, and you did not change it. For example, a job loaded as `running` and guarded with `queued`. Writing nothing for that property would leave the row as it is and still answer `true`, so load the entity again first. This check skips the updated-at property.
+
+On MySQL and MariaDB an `UPDATE` reports 0 rows when the row already holds the new values. `saveIf()` then looks the row up with the expected and the new values, so it still answers `true`. If a changed column holds JSON, a `FLOAT` or a value the database rounds, that lookup may find nothing and the answer is `false`.
+
+An overridden `save()` and a plugin on `save()` do not run for `saveIf()`. If your repository changes or checks an entity in `save()`, do the same in `saveIf()`.
+
 ### Why Data Mapper?
 
 - **Testability**: Entities are plain objects, easy to construct in tests
@@ -911,6 +947,43 @@ $this->query()
     ->whereIn('tenant_id', [1, 2]);
 // WHERE (status = ? OR status = ?) AND tenant_id IN (?, ?)
 ```
+
+#### Updating with expressions
+
+`update()` writes values. To let the database compute one, pass `Sql::expr()`:
+
+```php
+use Marko\Database\Query\Sql;
+
+$this->query()
+    ->where('id', '=', $id)
+    ->update([
+        'attempts' => Sql::expr('attempts + 1'),
+        'started_at' => Sql::expr('COALESCE(started_at, ?)', [$now]),
+        'status' => JobStatus::Running,
+    ]);
+```
+
+A plain string is always a value, never SQL. The expression follows the rules of [raw expressions](#raw-expressions): pass values as `?` bindings. Dates and backed enums in the bindings are converted. `Sql::expr()` works in `update()` and `updateReturning()` only.
+
+`increment()` adds to a column and returns the number of updated rows. A negative amount subtracts:
+
+```php
+$this->query()->where('id', '=', $id)->increment('attempts');
+$this->query()->where('id', '=', $id)->increment('balance', -5);
+```
+
+A `NULL` column stays `NULL`. Like `update()`, `increment()` does not touch a `#[Timestamps]` updated-at and dispatches no entity events.
+
+`updateReturning()` updates the matching rows and returns the columns you name, as raw rows:
+
+```php
+$rows = $this->query()
+    ->where('id', '=', $id)
+    ->updateReturning(['attempts' => Sql::expr('attempts + 1')], ['id', 'attempts']);
+```
+
+It works on PostgreSQL and SQLite. On MySQL and MariaDB it throws an `UnsupportedFeatureException`: select the rows with `lockForUpdate()` and update them in one transaction instead.
 
 #### Raw expressions
 

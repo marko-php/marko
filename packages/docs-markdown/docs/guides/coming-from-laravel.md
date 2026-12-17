@@ -475,7 +475,7 @@ class PostRepository extends Repository
 }
 ```
 
-That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `save()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
+That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `save()`, `saveIf()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
 
 ```php title="app/blog/src/Repository/PostRepository.php"
 <?php

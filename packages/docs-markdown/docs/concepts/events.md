@@ -175,6 +175,8 @@ Marko packages dispatch events at meaningful points:
 | `EntityUpdating` / `EntityUpdated` | Before and after a repository updates an entity |
 | `EntityDeleting` / `EntityDeleted` | Before and after a repository deletes an entity |
 
+`saveIf()` dispatches `EntityUpdating` before its guarded update, but `EntityUpdated` only when the row matched. Updates made through the query builder (`update()`, `increment()`) dispatch no entity events.
+
 ## When to Use Events
 
 Events are the right tool when:

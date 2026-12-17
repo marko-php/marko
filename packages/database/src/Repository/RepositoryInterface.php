@@ -11,6 +11,7 @@ use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\EntityNotFoundException;
 use Marko\Database\Exceptions\EntityRowMissingException;
 use Marko\Database\Exceptions\RepositoryException;
+use NoDiscard;
 
 /**
  * Interface for entity repositories providing data access methods.
@@ -91,6 +92,22 @@ interface RepositoryInterface
      * @throws EntityException|EntityRowMissingException|RepositoryException
      */
     public function save(Entity $entity): void;
+
+    /**
+     * Save an entity's changes only if its row still holds the expected values, and say whether it did.
+     *
+     * An overridden `save()` or `update()` and a plugin on `save()` do not run for this method.
+     *
+     * @param Entity $entity The loaded entity to save
+     * @param array<string, mixed> $expected The values the row must hold, keyed by property or column name
+     * @return bool True when the row matched and was saved, false when it did not match or is gone
+     * @throws EntityException|RepositoryException
+     */
+    #[NoDiscard]
+    public function saveIf(
+        Entity $entity,
+        array $expected,
+    ): bool;
 
     /**
      * Delete an entity.

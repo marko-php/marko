@@ -316,6 +316,20 @@ function makeSpecStubBuilder(
             return 0;
         }
 
+        public function updateReturning(
+            array $data,
+            array $columns,
+        ): array {
+            return [];
+        }
+
+        public function increment(
+            string $column,
+            int|float $amount = 1,
+        ): int {
+            return 0;
+        }
+
         public function delete(): int
         {
             return 0;
@@ -623,6 +637,20 @@ function makeCountingBuilder(
 
         public function update(
             array $data,
+        ): int {
+            return 0;
+        }
+
+        public function updateReturning(
+            array $data,
+            array $columns,
+        ): array {
+            return [];
+        }
+
+        public function increment(
+            string $column,
+            int|float $amount = 1,
         ): int {
             return 0;
         }
@@ -1061,6 +1089,20 @@ it('lets a spec call $builder->with(\'relation\') inside apply() to declare eage
 
         public function update(
             array $data,
+        ): int {
+            return 0;
+        }
+
+        public function updateReturning(
+            array $data,
+            array $columns,
+        ): array {
+            return [];
+        }
+
+        public function increment(
+            string $column,
+            int|float $amount = 1,
         ): int {
             return 0;
         }

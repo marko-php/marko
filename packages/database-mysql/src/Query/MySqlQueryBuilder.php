@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\MySql\Query;
 
 use Marko\Core\Container\Container;
+use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
@@ -59,6 +60,21 @@ class MySqlQueryBuilder extends SqlQueryBuilder
     protected function hashStartsComment(): bool
     {
         return true;
+    }
+
+    /**
+     * @throws UnsupportedFeatureException
+     */
+    public function updateReturning(
+        array $data,
+        array $columns,
+    ): array {
+        throw UnsupportedFeatureException::forDriver(
+            feature: 'updateReturning()',
+            driver: 'MySQL and MariaDB',
+            suggestion: 'Select the rows with lockForUpdate() and update them in the same transaction, or use the PostgreSQL or SQLite driver',
+            context: 'Compiling UPDATE ... RETURNING, which MySQL and MariaDB do not support',
+        );
     }
 
     protected function offsetOnlyLimitClause(): string

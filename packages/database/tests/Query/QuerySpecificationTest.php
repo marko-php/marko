@@ -253,6 +253,20 @@ describe('QuerySpecification', function (): void {
                 return 0;
             }
 
+            public function updateReturning(
+                array $data,
+                array $columns,
+            ): array {
+                return [];
+            }
+
+            public function increment(
+                string $column,
+                int|float $amount = 1,
+            ): int {
+                return 0;
+            }
+
             public function delete(): int
             {
                 return 0;
@@ -569,6 +583,20 @@ describe('QuerySpecification', function (): void {
 
             public function update(
                 array $data,
+            ): int {
+                return 0;
+            }
+
+            public function updateReturning(
+                array $data,
+                array $columns,
+            ): array {
+                return [];
+            }
+
+            public function increment(
+                string $column,
+                int|float $amount = 1,
             ): int {
                 return 0;
             }

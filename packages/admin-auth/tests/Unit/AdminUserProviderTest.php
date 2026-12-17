@@ -137,6 +137,13 @@ class TrackingRoleRepo implements RoleRepositoryInterface
 
     public function save(Entity $entity): void {}
 
+    public function saveIf(
+        Entity $entity,
+        array $expected,
+    ): bool {
+        return false;
+    }
+
     public function delete(Entity $entity): void {}
 
     public function insertBatch(array $entities): void {}
@@ -904,6 +911,13 @@ function createMockUserRepo(
             }
         }
 
+        public function saveIf(
+            Entity $entity,
+            array $expected,
+        ): bool {
+            return false;
+        }
+
         public function delete(Entity $entity): void {}
 
         public function insertBatch(array $entities): void {}
@@ -1004,6 +1018,13 @@ function createMockRoleRepo(
         }
 
         public function save(Entity $entity): void {}
+
+        public function saveIf(
+            Entity $entity,
+            array $expected,
+        ): bool {
+            return false;
+        }
 
         public function delete(Entity $entity): void {}
 

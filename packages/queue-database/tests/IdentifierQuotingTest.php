@@ -65,16 +65,17 @@ describe('DatabaseQueue identifier quoting', function (): void {
         $queue->delete($first);
         $cleared = $queue->clear();
 
-        // reserveNext() selects through the query builder, which quotes with its own driver's rule
+        // reserveNext() selects and updates through the query builder, which quotes with its own driver's rule
         $raw = array_values(array_filter(
             $connection->statements,
-            fn (string $sql): bool => !str_contains($sql, 'FROM "order"'),
+            fn (string $sql): bool => !str_contains($sql, 'FROM "order"')
+                && !str_contains($sql, 'UPDATE "order"'),
         ));
 
         expect($popped?->id)->toBe($first)
             ->and($size)->toBe(1)
             ->and($cleared)->toBe(1)
-            ->and($raw)->toHaveCount(7)
+            ->and($raw)->toHaveCount(6)
             ->and(array_filter($raw, fn (string $sql): bool => !str_contains($sql, '`order`')))->toBe([]);
     })->issue(338);
 

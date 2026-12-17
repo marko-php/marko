@@ -491,11 +491,51 @@ interface QueryBuilderInterface
     /**
      * Update rows in the table.
      *
-     * @param array<string, mixed> $data Column-value pairs to update
+     * A value is bound as a parameter, so a plain string is never run as SQL.
+     * To set a column from an SQL expression, pass Sql::expr('attempts + 1')
+     * or Sql::expr('COALESCE(started_at, ?)', [$now]) as the value; its
+     * bindings go where the expression sits, before the WHERE bindings.
+     *
+     * Security: the expression of a Sql value is checked like whereRaw(): it
+     * must not contain semicolons, SQL comment markers, or backticks. Never
+     * interpolate user-supplied values into it; pass them as bindings.
+     *
+     * @param array<string, mixed> $data Column-value pairs to update; a value may be a Sql expression
      * @return int Number of affected rows
      * @throws InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function update(array $data): int;
+
+    /**
+     * Update the matched rows and return them in the same statement (`UPDATE ... RETURNING`).
+     *
+     * Supported on PostgreSQL and SQLite. MySQL and MariaDB do not support it and throw
+     * UnsupportedFeatureException; run a lockForUpdate() select and the update in one transaction there.
+     *
+     * @param array<string, mixed> $data Column-value pairs to update; a value may be a Sql expression
+     * @param list<string> $columns The columns to return, or ['*'] for every column
+     * @return array<int, array<string, mixed>> The updated rows, with the values the update wrote
+     * @throws InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException|UnsupportedFeatureException
+     */
+    public function updateReturning(
+        array $data,
+        array $columns,
+    ): array;
+
+    /**
+     * Add to a column in the database (`col = col + ?`) of the matched rows.
+     *
+     * A negative amount decrements. A NULL column stays NULL, and updated_at
+     * is not touched.
+     *
+     * @param int|float $amount The amount to add (negative to subtract)
+     * @return int Number of affected rows
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    public function increment(
+        string $column,
+        int|float $amount = 1,
+    ): int;
 
     /**
      * Delete rows from the table.

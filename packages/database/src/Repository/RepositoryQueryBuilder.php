@@ -6,6 +6,7 @@ namespace Marko\Database\Repository;
 
 use BackedEnum;
 use DateTimeInterface;
+use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
@@ -386,6 +387,26 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         array $data,
     ): int {
         return $this->queryBuilder->update($this->rowValues($data));
+    }
+
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException|UnsupportedFeatureException
+     */
+    public function updateReturning(
+        array $data,
+        array $columns,
+    ): array {
+        return $this->queryBuilder->updateReturning($this->rowValues($data), $columns);
+    }
+
+    /**
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    public function increment(
+        string $column,
+        int|float $amount = 1,
+    ): int {
+        return $this->queryBuilder->increment($column, $amount);
     }
 
     public function delete(): int

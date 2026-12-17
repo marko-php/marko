@@ -6,6 +6,7 @@ namespace Marko\AdminAuth\Tests\Unit\Repository;
 
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
+use Marko\AdminAuth\Events\AdminUserUpdated;
 use Marko\AdminAuth\Repository\AdminUserRepository;
 use Marko\AdminAuth\Repository\AdminUserRepositoryInterface;
 use Marko\AdminAuth\Tests\Fixtures\SqlitePermissionConnection;
@@ -14,6 +15,7 @@ use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Repository\Repository;
+use Marko\Testing\Fake\FakeEventDispatcher;
 use PDOException;
 use ReflectionClass;
 use RuntimeException;
@@ -150,6 +152,85 @@ it('lowercases multibyte characters in the email', function (): void {
 
     expect($user->email)->toBe('élodie@example.com')
         ->and($queryHistory[1]['bindings'])->toBe(['élodie@example.com']);
+});
+
+it('lowercases the email and dispatches the updated event only when saveIf() matched', function (): void {
+    $row = [
+        'id' => 1,
+        'email' => 'old@example.com',
+        'password' => 'hashed_password',
+        'name' => 'Admin User',
+        'remember_token' => null,
+        'is_active' => '1',
+        'created_at' => '2024-01-01 00:00:00',
+        'updated_at' => '2024-01-01 00:00:00',
+    ];
+    $outcomes = [];
+
+    foreach ([1 => true, 0 => false] as $affectedRows => $matched) {
+        $queryHistory = [];
+        $eventDispatcher = new FakeEventDispatcher();
+        $metadataFactory = new EntityMetadataFactory();
+        $repository = new AdminUserRepository(
+            createAdminUserMockConnectionWithHistory([$row], $queryHistory, $affectedRows),
+            $metadataFactory,
+            new EntityHydrator($metadataFactory),
+            null,
+            $eventDispatcher,
+        );
+        $user = $repository->find(1);
+        $user->email = 'New@Example.COM';
+
+        $saved = $repository->saveIf($user, ['email' => 'Old@Example.COM']);
+
+        $update = array_find($queryHistory, fn (array $entry): bool => str_starts_with($entry['sql'], 'UPDATE'));
+        $outcomes[] = [
+            'saved' => $saved,
+            'email' => $user->email,
+            'bindings' => $update['bindings'],
+            'updatedEvents' => count(array_filter(
+                $eventDispatcher->dispatched,
+                fn (object $event): bool => $event instanceof AdminUserUpdated,
+            )),
+        ];
+    }
+
+    expect($outcomes[0]['saved'])->toBeTrue()
+        ->and($outcomes[0]['email'])->toBe('new@example.com')
+        ->and($outcomes[0]['bindings'])->toContain('new@example.com')
+        ->and($outcomes[0]['bindings'])->toContain('old@example.com')
+        ->and($outcomes[0]['updatedEvents'])->toBe(1)
+        ->and($outcomes[1]['saved'])->toBeFalse()
+        ->and($outcomes[1]['updatedEvents'])->toBe(0);
+});
+
+it('lowercases an expected email in saveIf()', function (): void {
+    $queryHistory = [];
+    $metadataFactory = new EntityMetadataFactory();
+    $repository = new AdminUserRepository(
+        createAdminUserMockConnectionWithHistory([[
+            'id' => 1,
+            'email' => 'old@example.com',
+            'password' => 'hashed_password',
+            'name' => 'Admin User',
+            'remember_token' => null,
+            'is_active' => '1',
+            'created_at' => '2024-01-01 00:00:00',
+            'updated_at' => '2024-01-01 00:00:00',
+        ]], $queryHistory),
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
+    );
+    $user = $repository->find(1);
+    $user->name = 'Renamed';
+
+    $saved = $repository->saveIf($user, ['email' => 'Old@Example.COM']);
+
+    $update = array_find($queryHistory, fn (array $entry): bool => str_starts_with($entry['sql'], 'UPDATE'));
+
+    expect($saved)->toBeTrue()
+        ->and($update['bindings'])->toContain('old@example.com')
+        ->and($update['bindings'])->not->toContain('Old@Example.COM');
 });
 
 it('loads roles for a user via getRolesForUser', function (): void {
@@ -360,10 +441,11 @@ function createAdminUserMockConnection(
 function createAdminUserMockConnectionWithHistory(
     array $queryResult = [],
     ?array &$queryHistory = null,
+    int $affectedRows = 1,
 ): ConnectionInterface {
     $queryHistory ??= [];
 
-    return new class ($queryResult, $queryHistory) implements ConnectionInterface
+    return new class ($queryResult, $queryHistory, $affectedRows) implements ConnectionInterface
     {
         /**
          * @param array<array<string, mixed>> $queryResult
@@ -372,6 +454,7 @@ function createAdminUserMockConnectionWithHistory(
         public function __construct(
             private readonly array $queryResult,
             private array &$queryHistory,
+            private readonly int $affectedRows,
         ) {}
 
         public function connect(): void {}
@@ -401,7 +484,7 @@ function createAdminUserMockConnectionWithHistory(
         ): int {
             $this->queryHistory[] = ['sql' => $sql, 'bindings' => $bindings];
 
-            return 1;
+            return $this->affectedRows;
         }
 
         public function prepare(

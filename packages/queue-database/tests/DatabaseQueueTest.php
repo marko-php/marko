@@ -205,9 +205,9 @@ test('DatabaseQueue pop retrieves and reserves next job', function () {
         ->with(
             $this->stringContains('UPDATE'),
             $this->callback(function (array $bindings) {
-                return isset($bindings['reserved_at'])
-                    && !isset($bindings['attempts'])
-                    && $bindings['id'] === 'job-123';
+                return $bindings[0] === '2026-10-05 12:00:00'
+                    && $bindings[1] === 'job-123'
+                    && count($bindings) === 3;
             }),
         )
         ->willReturn(1);

@@ -286,6 +286,60 @@ class RepositoryException extends MarkoException
     /**
      * @param class-string $entityClass
      */
+    public static function notSavedYet(
+        string $entityClass,
+    ): self {
+        return new self(
+            message: "Entity '$entityClass' was never saved, so saveIf() has no row to guard",
+            context: 'Saving an entity with saveIf() updates an existing row and never inserts one',
+            suggestion: 'Use save() to insert a new entity',
+        );
+    }
+
+    /**
+     * @param class-string $repositoryClass
+     */
+    public static function emptyExpectation(
+        string $repositoryClass,
+    ): self {
+        return new self(
+            message: "saveIf() on repository '$repositoryClass' was given no expected values",
+            context: 'Without an expected value the guard would match every state of the row',
+            suggestion: 'Use save() when the state of the row does not matter, or name the properties the row must hold',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function unknownGuardKey(
+        string $entityClass,
+        string $key,
+    ): self {
+        return new self(
+            message: "Entity '$entityClass' has no property or column '$key' to expect in saveIf()",
+            context: 'A key that matches no column could be read by the database as a plain string, and give a wrong answer',
+            suggestion: 'Name a property or column of the entity itself. The columns of an attached companion cannot be guarded',
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
+    public static function staleGuardedProperty(
+        string $entityClass,
+        string $property,
+    ): self {
+        return new self(
+            message: "Property '$property' of entity '$entityClass' is unchanged, but its value differs from the one expected for it in saveIf()",
+            context: "Saving a '$entityClass' with saveIf(): the entity is out of date, because the row no longer holds what the entity was loaded with",
+            suggestion: "Load the entity again before changing it and calling saveIf(), or expect the value the entity holds for '$property'",
+        );
+    }
+
+    /**
+     * @param class-string $entityClass
+     */
     public static function returningRowCountMismatch(
         string $entityClass,
         string $column,

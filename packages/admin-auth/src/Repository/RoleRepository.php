@@ -16,6 +16,7 @@ use Marko\Database\Exceptions\BatchInsertException;
 use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Repository\Repository;
+use NoDiscard;
 use Throwable;
 
 /**
@@ -46,6 +47,32 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         parent::save($entity);
 
         $this->dispatchSaveEvent($entity, $isNew);
+    }
+
+    /**
+     * Save a role only if its row still holds the expected values, dispatching RoleUpdated only when it matched.
+     *
+     * @param array<string, mixed> $expected The values the row must hold, keyed by property or column name
+     * @throws AdminAuthException|EntityException|RepositoryException
+     */
+    #[NoDiscard]
+    public function saveIf(
+        Entity $entity,
+        array $expected,
+    ): bool {
+        if (!$entity instanceof Role) {
+            return parent::saveIf($entity, $expected);
+        }
+
+        $this->assertCanonicalSlug($entity);
+
+        if (!parent::saveIf($entity, $expected)) {
+            return false;
+        }
+
+        $this->dispatchSaveEvent($entity, isNew: false);
+
+        return true;
     }
 
     /**

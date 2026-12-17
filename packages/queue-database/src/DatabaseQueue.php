@@ -12,6 +12,7 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
+use Marko\Database\Query\Sql;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
@@ -242,14 +243,14 @@ readonly class DatabaseQueue implements QueueInterface
             return null;
         }
 
-        $affectedRows = $this->connection->execute(
-            "UPDATE {$this->table()} SET reserved_at = :reserved_at, attempts = attempts + 1 WHERE id = :id AND (reserved_at IS NULL OR reserved_at <= :reclaim_cutoff)",
-            [
-                'reserved_at' => $this->databaseTimezoneConfig->format($now),
-                'id' => $row['id'],
-                'reclaim_cutoff' => $this->databaseTimezoneConfig->format($reclaimCutoff),
-            ],
-        );
+        $affectedRows = $this->queryBuilderFactory->create()
+            ->table($this->table)
+            ->where('id', '=', $row['id'])
+            ->whereRaw('(reserved_at IS NULL OR reserved_at <= ?)', [$reclaimCutoff])
+            ->update([
+                'reserved_at' => $now,
+                'attempts' => Sql::expr('attempts + 1'),
+            ]);
 
         if ($affectedRows === 0) {
             return null;
