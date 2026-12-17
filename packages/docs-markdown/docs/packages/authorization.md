@@ -357,10 +357,11 @@ class PostPolicy
 }
 ```
 
-Abilities that depend on a specific record, such as `update` or `delete` on one post, need the loaded entity. Marko has no route model binding (explicit over implicit), so load the entity in the controller and call `authorize()` yourself:
+Abilities that depend on a specific record, such as `update` or `delete` on one post, need the loaded entity. `#[Can]` checks the class only, so the entity check stays in the action. Let [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters) load the post, then call `authorize()` yourself:
 
 ```php
 use Marko\Authorization\Contracts\GateInterface;
+use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Put;
 use Marko\Routing\Http\Response;
 
@@ -368,14 +369,12 @@ readonly class PostController
 {
     public function __construct(
         private GateInterface $gate,
-        private PostRepository $posts,
     ) {}
 
-    #[Put('/posts/{id}')]
+    #[Put('/posts/{post}')]
     public function update(
-        int $id,
+        #[BindEntity(PostRepository::class)] Post $post,
     ): Response {
-        $post = $this->posts->find($id);
         $this->gate->authorize('update', $post);
 
         // proceed with update

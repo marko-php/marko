@@ -547,6 +547,15 @@ class EnumInterfaceController
     }
 }
 
+class ClassRouteController
+{
+    public function action(
+        stdClass $item,
+    ): Response {
+        return new Response('OK');
+    }
+}
+
 describe('misconfigured parameters', function (): void {
     it('rejects more than one input attribute on a param', function (): void {
         expect(fn (): Response => dispatchInput(new DoubleSourceController(), query: ['title' => 'x']))
@@ -556,6 +565,11 @@ describe('misconfigured parameters', function (): void {
     it('rejects an input attribute on a type that cannot be built from input', function (): void {
         expect(fn (): Response => dispatchInput(new ObjectInputController(), query: ['filter' => 'x']))
             ->toThrow(RouteException::class, "Controller parameter 'filter' has type 'stdClass'");
+    });
+
+    it('rejects a class-typed route param that has no attribute', function (): void {
+        expect(fn (): Response => dispatchInput(new ClassRouteController(), uri: '/items/5', path: '/items/{item}'))
+            ->toThrow(RouteException::class, "Controller parameter 'item' has type 'stdClass'");
     });
 
     it('rejects a param typed as the BackedEnum interface', function (): void {

@@ -8,7 +8,9 @@ use Marko\Core\Exceptions\HttpExceptionInterface;
 use Throwable;
 
 /**
- * An entity looked up by ID does not exist.
+ * An entity looked up by ID, or by other properties, does not exist.
+ *
+ * $id is null for a lookup by other properties (Repository::findOneByOrFail()).
  *
  * Rendered by the routing pipeline as 404 with a generic message: the entity
  * class and ID stay in the exception (for logs) and are never sent to the
@@ -21,7 +23,7 @@ class EntityNotFoundException extends RepositoryException implements HttpExcepti
      */
     public function __construct(
         public readonly string $entityClass,
-        public readonly int|string $id,
+        public readonly int|string|null $id,
         string $message,
         string $context = '',
         string $suggestion = '',

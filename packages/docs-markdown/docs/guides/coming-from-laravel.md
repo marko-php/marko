@@ -3,7 +3,7 @@ title: Coming From Laravel
 description: Map Laravel concepts --- facades, service providers, Eloquent, Blade, Artisan and more --- to their Marko equivalents.
 ---
 
-This page is for Laravel developers. Much of Marko will feel familiar: attribute routes, middleware, a fluent query builder, queued jobs, a scheduler, Pest tests and fakes. The difference is that Marko leaves out Laravel's implicit machinery. There are no facades, no global helpers, no magic properties and no auto-resolving model bindings. Every dependency is injected through a constructor, every class is found through an attribute or `module.php`, and errors are thrown instead of falling back to a default. Where Marko behaves differently from what you expect, this page says so.
+This page is for Laravel developers. Much of Marko will feel familiar: attribute routes, middleware, a fluent query builder, queued jobs, a scheduler, Pest tests and fakes. The difference is that Marko leaves out Laravel's implicit machinery. There are no facades, no global helpers, no magic properties and no implicit model bindings. Every dependency is injected through a constructor, every class is found through an attribute or `module.php`, and errors are thrown instead of falling back to a default. Where Marko behaves differently from what you expect, this page says so.
 
 Each section shows the Laravel code first, then the Marko code that does the same job.
 
@@ -16,7 +16,7 @@ Each section shows the Laravel code first, then the Marko code that does the sam
 | Packages and `app/` | Modules | [Packages and Modules](#packages-and-modules) |
 | Extending vendor code | Preferences and plugins | [Changing Vendor Code](#changing-vendor-code) |
 | `routes/web.php` | Route attributes on controllers | [Routes and Controllers](#routes-and-controllers) |
-| Route model binding | Not supported | [Route Model Binding](#route-model-binding) |
+| Route model binding | `#[BindEntity]` on a parameter | [Route Model Binding](#route-model-binding) |
 | Middleware | `#[Middleware]` and `globalMiddleware` | [Middleware](#middleware) |
 | Eloquent models | Entities and repositories | [Eloquent and Entities](#eloquent-and-entities) |
 | Migrations | Generated from entities | [Migrations](#migrations) |
@@ -303,7 +303,42 @@ See [Routing](/docs/guides/routing/) and the [Routing package](/docs/packages/ro
 
 ## Route Model Binding
 
-Laravel resolves `Post $post` from the `{post}` route segment. Marko has no route model binding: take the ID and load the entity from its repository, so the query is visible in the controller:
+Laravel resolves `Post $post` from the `{post}` route segment for every action. In Marko the binding is explicit: `#[BindEntity]` on the parameter names the repository, so you can see where the entity comes from. A missing entity is a `404`, as in Laravel:
+
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+use Marko\View\ViewInterface;
+
+readonly class PostController
+{
+    public function __construct(
+        private ViewInterface $view,
+    ) {}
+
+    #[Get('/posts/{post}')]
+    public function show(
+        #[BindEntity(PostRepository::class)] Post $post,
+    ): Response {
+        return $this->view->render('blog::post/show', [
+            'post' => $post,
+        ]);
+    }
+}
+```
+
+`by:` looks the entity up by another property, like `getRouteKeyName()`, and `scope:` names a class that can refuse the entity, for example when it belongs to another user. The answer is then the same `404`. `#[BindEntity]` needs `marko/routing`. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
+You can still take the ID and load the entity yourself, so the query is visible in the controller:
 
 ```php title="app/blog/src/Controller/PostController.php"
 <?php
@@ -475,7 +510,7 @@ class PostRepository extends Repository
 }
 ```
 
-That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `save()`, `saveIf()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
+That class already has `find()`, `findOrFail()`, `findBy()`, `findOneBy()`, `findOneByOrFail()`, `save()`, `saveIf()`, `delete()`, `count()`, `exists()`, `with()` for eager loading and `query()` for anything else. Reusable queries, which were scopes on the Eloquent model, become methods on the repository:
 
 ```php title="app/blog/src/Repository/PostRepository.php"
 <?php
@@ -1213,7 +1248,7 @@ public function update(int $id): Response
 }
 ```
 
-`#[Can]` can't do this check, because there is no [route model binding](#route-model-binding) to give it the post. `GateInterface` also has `allows()` and `denies()` for a check that returns a `bool` instead of throwing, as the `Gate` facade does.
+`#[Can]` can't do this check, because it checks the class only, not a loaded post. [`#[BindEntity]`](#route-model-binding) can give the action the post, and the action then calls `authorize()`. `GateInterface` also has `allows()` and `denies()` for a check that returns a `bool` instead of throwing, as the `Gate` facade does.
 
 ### When a Check Fails
 
