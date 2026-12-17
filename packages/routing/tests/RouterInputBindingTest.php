@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing\Tests\RouterInputBinding;
 
+use BackedEnum;
 use Marko\Core\Container\Container;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\FromInput;
@@ -172,6 +173,105 @@ class DependencyController
         $this->dependency = $dependency;
 
         return new Response('OK');
+    }
+}
+
+enum OrderStatus: string
+{
+    case Draft = 'draft';
+    case Published = 'published';
+}
+
+class RouteEnumController
+{
+    public ?OrderStatus $status = null;
+
+    public function action(
+        OrderStatus $status,
+    ): Response {
+        $this->status = $status;
+
+        return new Response('OK');
+    }
+}
+
+enum Priority: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+class QueryEnumController
+{
+    public ?Priority $priority = null;
+
+    public function action(
+        #[FromQuery] Priority $priority,
+    ): Response {
+        $this->priority = $priority;
+
+        return new Response('OK');
+    }
+}
+
+class QueryStatusController
+{
+    public function action(
+        #[FromQuery] OrderStatus $status,
+    ): Response {
+        return new Response($status->value);
+    }
+}
+
+enum Suit
+{
+    case Hearts;
+    case Spades;
+}
+
+class PureEnumController
+{
+    public function action(
+        Suit $suit,
+    ): Response {
+        return new Response($suit->name);
+    }
+}
+
+class DefaultEnumController
+{
+    public ?OrderStatus $status = null;
+
+    public function action(
+        OrderStatus $status = OrderStatus::Draft,
+    ): Response {
+        $this->status = $status;
+
+        return new Response('OK');
+    }
+}
+
+class OptionalQueryEnumController
+{
+    /** @var array<string, mixed> */
+    public array $received = [];
+
+    public function action(
+        #[FromQuery] ?OrderStatus $status,
+        #[FromQuery] Priority $priority = Priority::Low,
+    ): Response {
+        $this->received = ['status' => $status, 'priority' => $priority];
+
+        return new Response('OK');
+    }
+}
+
+class RequiredEnumController
+{
+    public function action(
+        OrderStatus $status,
+    ): Response {
+        return new Response($status->value);
     }
 }
 
@@ -364,6 +464,89 @@ describe('#[FromInput]', function (): void {
     });
 });
 
+describe('backed enum params', function (): void {
+    it('keeps the default of an enum param that does not opt in to request input', function (): void {
+        $controller = new DefaultEnumController();
+
+        dispatchInput($controller, uri: '/items?status=published', query: ['status' => 'published']);
+
+        expect($controller->status)->toBe(OrderStatus::Draft);
+    });
+
+    it('gives null to a nullable enum param and keeps a default when the input is missing', function (): void {
+        $controller = new OptionalQueryEnumController();
+
+        dispatchInput($controller);
+
+        expect($controller->received)->toBe(['status' => null, 'priority' => Priority::Low]);
+    });
+
+    it('fails loudly when a required enum param is neither a route param nor attributed', function (): void {
+        expect(fn (): Response => dispatchInput(new RequiredEnumController(), query: ['status' => 'draft']))
+            ->toThrow(RouteException::class, "Controller parameter 'status' cannot be bound");
+    });
+
+    it('binds a string-backed enum from a route param', function (): void {
+        $controller = new RouteEnumController();
+
+        dispatchInput($controller, uri: '/items/published', path: '/items/{status}');
+
+        expect($controller->status)->toBe(OrderStatus::Published);
+    });
+
+    it('binds an int-backed enum from the query string', function (): void {
+        $controller = new QueryEnumController();
+
+        dispatchInput($controller, query: ['priority' => '2']);
+
+        expect($controller->priority)->toBe(Priority::High);
+    });
+
+    it(
+        'returns 400 listing the allowed values for a value that is not a case of the enum',
+        function (object $controller, string $key, mixed $raw, string $allowed): void {
+            $response = dispatchInput($controller, query: [$key => $raw]);
+
+            expect($response->statusCode())->toBe(400)
+                ->and(json_decode($response->body(), true))
+                ->toBe(['message' => "Invalid value for parameter '$key': expected one of: $allowed"]);
+        },
+    )->with([
+        'unknown string' => [new QueryStatusController(), 'status', 'archived', 'draft, published'],
+        'unknown int' => [new QueryEnumController(), 'priority', '9', '1, 2'],
+        'non-numeric value for an int-backed enum' => [new QueryEnumController(), 'priority', 'abc', '1, 2'],
+        'array' => [new QueryEnumController(), 'priority', ['1'], '1, 2'],
+    ]);
+
+    it('says only backed enums can be bound when the param is a pure enum', function (): void {
+        $exception = null;
+
+        try {
+            dispatchInput(new PureEnumController(), uri: '/items/Hearts', path: '/items/{suit}');
+        } catch (RouteException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(RouteException::class)
+            ->and($exception->getMessage())
+            ->toContain(
+                "Controller parameter 'suit' has type '" . Suit::class . "', which cannot be bound from a route or request input value",
+            )
+            ->and($exception->getSuggestion())
+            ->toContain('Only backed enums can be bound')
+            ->toContain('string or int backing type');
+    });
+});
+
+class EnumInterfaceController
+{
+    public function action(
+        #[FromQuery] BackedEnum $status,
+    ): Response {
+        return new Response('OK');
+    }
+}
+
 describe('misconfigured parameters', function (): void {
     it('rejects more than one input attribute on a param', function (): void {
         expect(fn (): Response => dispatchInput(new DoubleSourceController(), query: ['title' => 'x']))
@@ -373,6 +556,11 @@ describe('misconfigured parameters', function (): void {
     it('rejects an input attribute on a type that cannot be built from input', function (): void {
         expect(fn (): Response => dispatchInput(new ObjectInputController(), query: ['filter' => 'x']))
             ->toThrow(RouteException::class, "Controller parameter 'filter' has type 'stdClass'");
+    });
+
+    it('rejects a param typed as the BackedEnum interface', function (): void {
+        expect(fn (): Response => dispatchInput(new EnumInterfaceController(), query: ['status' => 'draft']))
+            ->toThrow(RouteException::class, "Controller parameter 'status' has type 'BackedEnum'");
     });
 });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
+use BackedEnum;
 use Closure;
 use JsonException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
@@ -27,6 +28,7 @@ use Marko\Routing\Middleware\MiddlewarePipeline;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionAttribute;
 use ReflectionClass;
+use ReflectionEnum;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -36,6 +38,8 @@ use Stringable;
 
 readonly class Router
 {
+    private const array BUILTIN_TYPES = ['int', 'float', 'bool', 'string', 'array'];
+
     private MiddlewarePipeline $pipeline;
 
     /**
@@ -241,9 +245,10 @@ readonly class Router
      *
      * A parameter is bound from, in order: a `Request` type hint, an input
      * attribute (#[FromQuery], #[FromBody], #[FromInput]), the route path, or
-     * the container for class and interface types. Request input never reaches a
-     * parameter that has not opted in with an attribute. Anything left falls
-     * back to its default value, then to null when the type allows it.
+     * the container for class and interface types (never for an enum, which is
+     * a value and not a service). Request input never reaches a parameter that
+     * has not opted in with an attribute. Anything left falls back to its
+     * default value, then to null when the type allows it.
      *
      * @param array<string, mixed> $routeParams
      * @return array<mixed>
@@ -277,7 +282,7 @@ readonly class Router
 
     /**
      * @param array<string, mixed> $routeParams
-     * @throws InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface
+     * @throws ReflectionException|InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface
      */
     private function resolveParameter(
         ReflectionParameter $param,
@@ -327,6 +332,7 @@ readonly class Router
         if (
             $type instanceof ReflectionNamedType
             && !$type->isBuiltin()
+            && !enum_exists($type->getName())
         ) {
             return $this->resolveDependency($param, $type->getName());
         }
@@ -400,7 +406,11 @@ readonly class Router
      * Values that do not fit (`?page=abc` for `int`, `?name[]=x` for `string`)
      * are a client error and answered with a 400, never a TypeError.
      *
-     * @throws HttpException|RouteException
+     * The bindable types are int, float, bool, string, array and backed enums.
+     * A backed enum takes the raw value converted to its backing type, then
+     * `tryFrom()`; a value that is not a case is a 400 listing the allowed values.
+     *
+     * @throws ReflectionException|HttpException|RouteException
      */
     private function coerce(
         mixed $value,
@@ -418,7 +428,67 @@ readonly class Router
 
         $typeName = $type->getName();
 
-        $coerced = match ($typeName) {
+        if (
+            enum_exists($typeName)
+            && is_a($typeName, BackedEnum::class, true)
+        ) {
+            return $this->coerceEnum($value, $typeName, $name);
+        }
+
+        if (!in_array($typeName, self::BUILTIN_TYPES, true)) {
+            throw RouteException::unsupportedParameterType(
+                controller: $controller,
+                action: $action,
+                parameter: $name,
+                type: $typeName,
+            );
+        }
+
+        $coerced = $this->coerceBuiltin($value, $typeName);
+
+        if ($coerced === null) {
+            throw HttpException::badRequest("Invalid value for parameter '$name': expected $typeName");
+        }
+
+        return $coerced;
+    }
+
+    /**
+     * The enum case for a raw value: the value is converted to the enum's
+     * backing type first, so a value that does not fit it is not a case either.
+     *
+     * @param class-string<BackedEnum> $enum
+     * @throws ReflectionException|HttpException
+     */
+    private function coerceEnum(
+        mixed $value,
+        string $enum,
+        string $name,
+    ): BackedEnum {
+        $backingType = (string) new ReflectionEnum($enum)->getBackingType();
+        $backingValue = $this->coerceBuiltin($value, $backingType);
+        $case = $backingValue === null ? null : $enum::tryFrom($backingValue);
+
+        if ($case === null) {
+            $allowed = implode(', ', array_column($enum::cases(), 'value'));
+
+            throw HttpException::badRequest("Invalid value for parameter '$name': expected one of: $allowed");
+        }
+
+        return $case;
+    }
+
+    /**
+     * The value as the built-in type, or null when it does not fit.
+     *
+     * @param 'int'|'float'|'bool'|'string'|'array' $typeName
+     * @return int|float|bool|string|array<mixed>|null
+     */
+    private function coerceBuiltin(
+        mixed $value,
+        string $typeName,
+    ): int|float|bool|string|array|null {
+        return match ($typeName) {
             'int' => (is_string($value) || is_int($value))
                 ? filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
                 : null,
@@ -432,19 +502,7 @@ readonly class Router
                 ? (string) $value
                 : null,
             'array' => is_array($value) ? $value : null,
-            default => throw RouteException::unsupportedParameterType(
-                controller: $controller,
-                action: $action,
-                parameter: $name,
-                type: $typeName,
-            ),
         };
-
-        if ($coerced === null) {
-            throw HttpException::badRequest("Invalid value for parameter '$name': expected $typeName");
-        }
-
-        return $coerced;
     }
 
     /**
