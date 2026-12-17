@@ -9,13 +9,11 @@ use Marko\AdminApi\Controller\SectionController;
 use Marko\AdminAuth\Entity\AdminUser;
 use Marko\AdminAuth\Entity\Role;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
+use Marko\Testing\Console\TestConsole;
 use Marko\Testing\Http\TestClient;
-use RuntimeException;
 
 const API_PREFIX_PACKAGES = [
     'admin',
@@ -136,24 +134,12 @@ function apiPrefixCompileDiscoveryCache(
     string $base,
 ): void {
     $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
-    $stream = fopen('php://memory', 'w+');
 
     try {
         $app->initialize(false);
-        $exitCode = $app->commandRunner->run(
-            'discovery:cache',
-            new Input(['marko', 'discovery:cache']),
-            new Output($stream),
-        );
-        rewind($stream);
-        $output = (string) stream_get_contents($stream);
+        TestConsole::forApplication($app)->run('discovery:cache')->assertSuccessful();
     } finally {
-        fclose($stream);
         $app->shutdown();
-    }
-
-    if ($exitCode !== 0) {
-        throw new RuntimeException("discovery:cache failed:\n$output");
     }
 }
 

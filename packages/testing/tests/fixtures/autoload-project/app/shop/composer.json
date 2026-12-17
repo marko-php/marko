@@ -1,0 +1,14 @@
+{
+    "name": "app/shop",
+    "type": "marko-module",
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "AutoloadFixture\\Shop\\": "src/"
+        }
+    }
+}

@@ -1,0 +1,14 @@
+{
+    "name": "acme/catalog",
+    "type": "marko-module",
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "AutoloadFixture\\Catalog\\": "src/"
+        }
+    }
+}

@@ -7,8 +7,6 @@ use Marko\Config\Exceptions\ConfigCacheException;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
@@ -20,6 +18,7 @@ use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteDiscovery;
 use Marko\Routing\UrlGeneratorInterface;
+use Marko\Testing\Console\TestConsole;
 
 /**
  * @noinspection PhpUnused - Actions are discovered via route attributes
@@ -199,27 +198,7 @@ function configuredPrefixCompile(
 ): void {
     $app = configuredPrefixApplication($base);
     $app->initialize(false);
-    $result = configuredPrefixRunCommand($app, 'discovery:cache');
-
-    if ($result['exitCode'] !== 0) {
-        throw new RuntimeException("discovery:cache failed:\n" . $result['output']);
-    }
-}
-
-/**
- * @return array{exitCode: int, output: string}
- */
-function configuredPrefixRunCommand(
-    Application $app,
-    string $command,
-): array {
-    $stream = fopen('php://memory', 'w+');
-    $exitCode = $app->commandRunner->run($command, new Input(['marko', $command]), new Output($stream));
-    rewind($stream);
-    $output = (string) stream_get_contents($stream);
-    fclose($stream);
-
-    return ['exitCode' => $exitCode, 'output' => $output];
+    TestConsole::forApplication($app)->run('discovery:cache')->assertSuccessful();
 }
 
 describe('configured route prefix', function (): void {
@@ -264,11 +243,10 @@ describe('configured route prefix', function (): void {
         $app = configuredPrefixApplication($project['base']);
         $app->initialize(false);
 
-        $list = configuredPrefixRunCommand($app, 'route:list');
+        $list = TestConsole::forApplication($app)->run('route:list');
 
-        expect($app->router->handle(configuredPrefixRequest('GET', '/admin/login'))->body())->toBe('login page')
-            ->and($list['exitCode'])->toBe(0)
-            ->and($list['output'])->toContain('/admin/login');
+        expect($app->router->handle(configuredPrefixRequest('GET', '/admin/login'))->body())->toBe('login page');
+        $list->assertSuccessful()->assertOutputContains('/admin/login');
     });
 
     it('puts the config value before the literal prefix when both are given', function (): void {

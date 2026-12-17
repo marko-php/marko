@@ -13,7 +13,7 @@ Apps created from [`marko/skeleton`](/docs/packages/skeleton/) already have both
 composer require --dev marko/testing pestphp/pest
 ```
 
-Apps created from `marko/skeleton` already ship `tests/Pest.php`. For any other app, create it. `Marko\Testing\TestCase` registers the autoloaders of your `app/` and `modules/` modules, so tests can use their classes:
+Apps created from `marko/skeleton` already ship `tests/Pest.php`. For any other app, create it. Classes of your `app/` and `modules/` modules load in tests with nothing to set up: `marko/testing` registers their autoloaders when Pest boots, and `Marko\Testing\TestCase` does the same before each test. If `tests/Pest.php` itself uses your classes, see [Module Autoloading](/docs/packages/testing/#module-autoloading). A minimal file:
 
 ```php title="tests/Pest.php"
 <?php
@@ -84,13 +84,49 @@ it('sends a welcome mail', function () {
     $mailer = new FakeMailer();
     $this->database->swap(MailerInterface::class, $mailer);
 
-    $this->database->client()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
+    $http = $this->database->client();
+    $http->get('/register');
+
+    $http->withCsrfToken()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
 
     $mailer->assertSent();
 });
 ```
 
+With [marko/security](/docs/packages/security/) installed, a POST needs the CSRF token. Request a page with a form first, then call `withCsrfToken()`. See [CSRF protection](/docs/packages/testing/#csrf-protection).
+
 With `pest --parallel`, each worker uses its own database, named `<database>_test_<token>`. It is created and migrated for you when it is missing. The test run must use `APP_ENV=testing` (apps from `marko/skeleton` already set it in `phpunit.xml`), and the database user needs the right to create databases. See [Database Tests](/docs/packages/testing/#database-tests) in the package reference for the details and limits.
+
+## Console Command Tests
+
+`TestConsole` runs a command through your application and returns its exit code and output. `$this->database->console()` shares the test transaction:
+
+```php title="tests/Feature/QueueWorkTest.php"
+it('processes one job', function () {
+    $this->database->console()
+        ->run('queue:work', ['--once'])
+        ->assertSuccessful()
+        ->assertOutputContains('Processing jobs from queue...');
+});
+```
+
+See [Console Commands](/docs/packages/testing/#console-commands) for questions, failures and exceptions.
+
+## View Tests
+
+To test a template, render it to a string:
+
+```php title="tests/Feature/PostTemplateTest.php"
+use Marko\View\ViewInterface;
+
+it('renders the post title', function () {
+    $view = $this->database->application()->container->get(ViewInterface::class);
+
+    expect($view->renderToString('blog::post/show', ['title' => 'Hello world']))->toContain('Hello world');
+});
+```
+
+See [Views](/docs/packages/testing/#views).
 
 ## Available Fakes
 

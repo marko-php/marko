@@ -10,8 +10,7 @@ declare(strict_types=1);
  */
 
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
+use Marko\Testing\Console\TestConsole;
 use Random\RandomException;
 
 /**
@@ -159,20 +158,6 @@ function removeIntegrationProject(
 }
 
 /**
- * The Input a shell invocation `marko <command> <arguments...>` produces.
- * Input::getArguments() drops the script name and the command, so both
- * must lead the list or the first two arguments would be lost.
- *
- * @param list<string> $arguments
- */
-function integrationCommandInput(
-    string $command,
-    array $arguments = [],
-): Input {
-    return new Input(['marko', $command, ...$arguments]);
-}
-
-/**
  * Run a console command through the application's real CommandRunner.
  *
  * @param list<string> $arguments
@@ -184,16 +169,7 @@ function runIntegrationCommand(
     string $command,
     array $arguments = [],
 ): array {
-    $stream = fopen('php://memory', 'w+');
+    $result = TestConsole::forApplication($app)->run($command, $arguments);
 
-    if ($stream === false) {
-        throw new RuntimeException('Could not open an in-memory output stream.');
-    }
-
-    $exitCode = $app->commandRunner->run($command, integrationCommandInput($command, $arguments), new Output($stream));
-    rewind($stream);
-    $output = (string) stream_get_contents($stream);
-    fclose($stream);
-
-    return ['exitCode' => $exitCode, 'output' => $output];
+    return ['exitCode' => $result->exitCode, 'output' => $result->stdout];
 }

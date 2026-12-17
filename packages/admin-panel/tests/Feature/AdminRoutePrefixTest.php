@@ -13,15 +13,13 @@ use Marko\AdminPanel\Controller\LoginController;
 use Marko\Authentication\Contracts\PasswordHasherInterface;
 use Marko\Authentication\Http\IntendedUrl;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
+use Marko\Testing\Console\TestConsole;
 use Marko\Testing\Http\TestClient;
 use Marko\Testing\Http\TestResponse;
 use Marko\View\ViewInterface;
-use RuntimeException;
 use Throwable;
 use Twig\Error\RuntimeError;
 
@@ -176,36 +174,6 @@ function prefixFollow(
 }
 
 /**
- * Run a console command through the booted application's real CommandRunner.
- *
- * @param array<string> $arguments
- * @throws RuntimeException when the command exits with a non-zero code
- */
-function prefixRunCommand(
-    Application $app,
-    string $command,
-    array $arguments = [],
-): void {
-    $stream = fopen('php://memory', 'w+');
-
-    try {
-        $exitCode = $app->commandRunner->run(
-            $command,
-            new Input(['marko', $command, ...$arguments]),
-            new Output($stream),
-        );
-        rewind($stream);
-        $output = (string) stream_get_contents($stream);
-    } finally {
-        fclose($stream);
-    }
-
-    if ($exitCode !== 0) {
-        throw new RuntimeException("$command failed:\n$output");
-    }
-}
-
-/**
  * Boot the project live and compile the discovery cache with the real discovery:cache command.
  */
 function prefixCompileDiscoveryCache(
@@ -215,7 +183,7 @@ function prefixCompileDiscoveryCache(
 
     try {
         $app->initialize(false);
-        prefixRunCommand($app, 'discovery:cache');
+        TestConsole::forApplication($app)->run('discovery:cache')->assertSuccessful();
     } finally {
         $app->shutdown();
     }
@@ -230,7 +198,7 @@ function prefixCreateAdmin(
     $app = $client->application();
     $password = 'correct horse';
 
-    prefixRunCommand($app, 'db:migrate', ['--generate', '--no-interaction']);
+    TestConsole::forApplication($app)->run('db:migrate', ['--generate'])->assertSuccessful();
 
     $admin = new AdminUser();
     $admin->email = 'ada@example.com';

@@ -32,6 +32,7 @@ use Marko\Database\Testing\DatabaseTestHelper;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Testing\BootedApplications;
+use Marko\Testing\Console\TestConsole;
 use Marko\Testing\Exceptions\DatabaseTestException;
 use Marko\Testing\Http\TestClient;
 use Marko\Testing\TestApplication;
@@ -210,6 +211,15 @@ class TestDatabase
         );
 
         return TestClient::forApplication($this->application)->withoutResetting(...$connections);
+    }
+
+    /**
+     * A new console test runner on this application. The connection stays open between runs,
+     * so a command sees the rows of the test transaction.
+     */
+    public function console(): TestConsole
+    {
+        return TestConsole::forApplication($this->application);
     }
 
     /**
