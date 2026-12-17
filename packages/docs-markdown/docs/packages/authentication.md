@@ -402,6 +402,91 @@ class User implements HasSessionVersionInterface
 
 An empty version means it was never changed, so sessions started before you added the column stay valid until other devices are first logged out. A user without the interface only has its remember-me devices ended: its other sessions stay logged in until they expire. That includes `AdminUser` from [marko/admin-auth](/docs/packages/admin-auth/), which does not implement it.
 
+### Impersonating a User
+
+Support staff often need to see the app as a user sees it. `SessionGuard` implements `ImpersonationGuardInterface`: a signed-in administrator becomes another user of the same guard, and returns to their own account later. Don't use `login()` for this. It dispatches a `LoginEvent` for a user who never signed in, and forgets who the administrator was.
+
+Get the guard through `AuthManager::impersonationGuard()`, and check first that this administrator may impersonate this user:
+
+```php title="app/support/src/Controller/ImpersonationController.php"
+use App\Support\Repository\UserRepository;
+use Marko\Authentication\AuthManager;
+use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Authorization\Contracts\GateInterface;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
+
+readonly class ImpersonationController
+{
+    public function __construct(
+        private AuthManager $authManager,
+        private GateInterface $gate,
+        private UserRepository $userRepository,
+    ) {}
+
+    #[Post('/impersonate/{id}')]
+    #[Middleware(AuthMiddleware::class)]
+    public function start(
+        int $id,
+    ): Response {
+        $user = $this->userRepository->findOrFail($id);
+        $this->gate->authorize('impersonate', $user);
+
+        $this->authManager->impersonationGuard()->impersonate($user);
+
+        return Response::redirect('/');
+    }
+
+    #[Post('/impersonate/stop')]
+    public function stop(): Response
+    {
+        $impersonationGuard = $this->authManager->impersonationGuard();
+
+        if ($impersonationGuard->isImpersonating()) {
+            $impersonationGuard->stopImpersonating();
+        }
+
+        return Response::redirect('/admin/users');
+    }
+}
+```
+
+While impersonating, `user()`, `id()`, the [`#[CurrentUser]`](#the-current-user-in-controllers) attribute, policies and middleware all see the impersonated user. `impersonator()` returns the administrator, and `isImpersonating()` tells you whether to show a banner with a stop button.
+
+`impersonate()` throws an `AuthException`, and changes nothing, when nobody is signed in, when an impersonation is already running, when the target is the current user, or when the guard's user provider does not return a user of the same class for the target's id. The last case protects you from passing a user of another guard, whose id would belong to somebody else here. The guard loads the target again from its provider and uses that copy for the session and the event. `stopImpersonating()` throws when nobody is being impersonated.
+
+#### What Does Not Carry Over
+
+| State | When an impersonation starts and when it stops |
+|---|---|
+| Session ID | Regenerated, and the old session is deleted |
+| [Password confirmation](#password-confirmation) | Forgotten, so the administrator's confirmation does not open the user's sensitive pages, or the other way round |
+| A pending [login challenge](#login-challenges), such as two-factor | Cancelled |
+| CSRF token | Rotated, with [marko/security](/docs/packages/security/) installed |
+| Remember-me cookie and tokens | Not touched. They stay the administrator's |
+| Login and logout events | Not dispatched. Use the [impersonation events](#impersonationstartedevent) |
+
+Everything else in the session is kept and shared by both users. If your app stores something about the user in the session, such as a current team or a cart, clear or replace it in observers of the two impersonation events.
+
+#### When It Ends
+
+- **`stopImpersonating()`** returns to the administrator.
+- **`logout()`** ends both: the administrator is signed out too, and this device's remember-me token is the administrator's, so that one is revoked. `LogoutEvent` carries the administrator.
+- **A login** on the same guard ends it, also one for the impersonated user. From then on it is a normal session of that user, and there is no way back to the administrator.
+- **A login that ends in a challenge.** When `attempt()` holds the new user at a [login challenge](#login-challenges), the impersonation ends and the guard has nobody signed in until the challenge is completed.
+- **Signing out other devices.** On every request the guard checks the session version of both users (see [Logging Out Other Devices](#logging-out-other-devices)). When either of them signs out their other devices elsewhere, or the administrator's account is deleted, the whole session ends.
+- **Deleting the impersonated user** does not end it: `user()` is then `null`, and `stopImpersonating()` still works. Don't put your stop route behind `AuthMiddleware`, or the administrator cannot reach it in that case.
+
+#### What Your App Decides
+
+- **Who may impersonate whom.** The guard does not check this. Use a [policy](/docs/packages/authorization/), and don't allow a user with more rights than the administrator has.
+- **Sensitive pages.** Everything done while impersonating is done as the user, and stays after it stops. Block at least changes of password, email, two-factor and passkeys, new API tokens, and account deletion while `isImpersonating()` is true. `RequireTwoFactorMiddleware` from [marko/authentication-two-factor](/docs/packages/authentication-two-factor/) looks at the user's two-factor setup, not at the administrator's.
+- **Audit.** Record the start and the stop with the [events](#impersonationstartedevent). To record each request, read `impersonator()` in a middleware. The events go out when the change has already happened, so an observer that throws does not prevent it. If a start without an audit record is not acceptable, write the record before you call `impersonate()`.
+- **Lost permissions.** An administrator who loses a role keeps a running impersonation until it ends. Check `impersonator()` on each request if that matters.
+
+In tests, sign the administrator in through a real route. The test client's `actingAs()` puts a `FakeGuard` in place, which cannot impersonate.
+
 ### Making Users Authenticatable
 
 Your user model must implement `AuthenticatableInterface`:
@@ -1413,7 +1498,7 @@ Sensitive pages, such as two-factor setup or account deletion, can ask a signed-
 
 `confirm()` is throttled per user through [marko/ratelimiter](/docs/packages/ratelimiter/)'s `RateLimiterInterface`: after `throttle.max_attempts` attempts within `throttle.decay_seconds`, it throws `TooManyPasswordConfirmationAttemptsException` (429 with `Retry-After`). A correct password resets the count. The counters live in the cache, so a cache driver is required.
 
-The stamp is removed on every `LoginEvent` and `LogoutEvent`, so a confirmation never carries over to whoever signs in next on the same session.
+The stamp is removed on every `LoginEvent` and `LogoutEvent`, and when an [impersonation](#impersonating-a-user) starts or ends, so a confirmation never carries over to another user on the same session.
 
 ### Protecting Routes
 
@@ -1799,6 +1884,41 @@ class NotifyOtherDevicesLoggedOutObserver
 }
 ```
 
+### ImpersonationStartedEvent
+
+Dispatched by `SessionGuard::impersonate()`, after the session belongs to the impersonated user (see [Impersonating a User](#impersonating-a-user)):
+
+```php title="RecordImpersonationStart.php"
+use App\Support\Audit\AuditLog;
+use Marko\Authentication\Event\ImpersonationStartedEvent;
+use Marko\Core\Attributes\Observer;
+
+#[Observer(ImpersonationStartedEvent::class)]
+readonly class RecordImpersonationStart
+{
+    public function __construct(
+        private AuditLog $auditLog,
+    ) {}
+
+    public function handle(
+        ImpersonationStartedEvent $event,
+    ): void {
+        $this->auditLog->record(
+            'impersonation.started',
+            actor: $event->getImpersonator(),
+            subject: $event->getTarget(),
+            guard: $event->getGuard(),
+        );
+    }
+}
+```
+
+### ImpersonationStoppedEvent
+
+Dispatched when an impersonation ends through `stopImpersonating()`, `logout()`, a login or a login challenge. It has the same getters. `getTarget()` is `null` when the impersonated account was deleted in the meantime. On logout it comes before the `LogoutEvent`, and on login before the `LoginEvent`.
+
+No event is dispatched when the session ends because one of the two users signed out their other devices, or because the administrator's account was deleted.
+
 ## API Reference
 
 ### AuthManager
@@ -1826,6 +1946,9 @@ public function logoutOtherDevicesForProvider(
     AuthenticatableInterface $user,
     string $providerName,
 ): void; // every guard using the provider that supports it; others are skipped
+public function impersonationGuard(
+    ?string $guard = null,
+): ImpersonationGuardInterface; // throws AuthException for a guard without it
 public function reset(): void;
 ```
 
@@ -1898,6 +2021,17 @@ Implemented by `SessionGuard`:
 
 ```php
 public function logoutOtherDevices(AuthenticatableInterface $user): void;
+```
+
+### ImpersonationGuardInterface
+
+Extends `GuardInterface`, implemented by `SessionGuard`. See [Impersonating a User](#impersonating-a-user):
+
+```php
+public function impersonate(AuthenticatableInterface $target): void; // throws AuthException
+public function stopImpersonating(): void; // throws AuthException when not impersonating
+public function impersonator(): ?AuthenticatableInterface;
+public function isImpersonating(): bool;
 ```
 
 ### HasSessionVersionInterface

@@ -878,7 +878,7 @@ it('accepts a valid registration', function (): void {
 Session assertions work only on the client's latest response. Once the client has sent another request, an earlier response is stale and its session assertions throw `TestClientException`, so they never quietly read newer state. A `TestResponse` you build yourself (`new TestResponse($response)`) has no session, and its session assertions throw `TestClientException` too.
 
 :::note
-After `actingAs()`, the guard is a `FakeGuard`, so the auth assertions report the `FakeGuard`'s user, not the session. A guard that implements `StatelessGuardInterface` (a token guard) keeps no state between requests, so the auth assertions throw `TestClientException` for it: assert on a response instead, e.g. `assertUnauthorized()`. The probe has no current request, so it never logs a user in from a remember-me cookie. Test remember-me flows with a real follow-up request.
+After `actingAs()`, the guard is a `FakeGuard`, so the auth assertions report the `FakeGuard`'s user, not the session. A `FakeGuard` cannot [impersonate](/docs/packages/authentication/#impersonating-a-user): sign the administrator in through a real route to test that. A guard that implements `StatelessGuardInterface` (a token guard) keeps no state between requests, so the auth assertions throw `TestClientException` for it: assert on a response instead, e.g. `assertUnauthorized()`. The probe has no current request, so it never logs a user in from a remember-me cookie. Test remember-me flows with a real follow-up request.
 :::
 
 ### Streamed and file responses
