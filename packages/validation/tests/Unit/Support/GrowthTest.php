@@ -33,5 +33,6 @@ it('reports about the size factor for work that grows quadratically', function (
         400,
     );
 
-    expect($ratio)->toBeGreaterThan(4.0, "quadratic work reported a ratio of $ratio");
+    expect($ratio)->toBeGreaterThan(4.0, "quadratic work reported a ratio of $ratio")
+        ->toBeLessThan(16.0, "quadratic work reported a ratio of $ratio");
 });
