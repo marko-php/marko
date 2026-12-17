@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Encryption\Config\EncryptionConfig;
+use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\Tests\Fixtures\PrivatePropertyJob;
@@ -14,15 +15,82 @@ function jobEnvelopeSubkey(
     return hash_hkdf('sha256', $key, 32, 'marko-queue-envelope');
 }
 
+/**
+ * @param list<string> $previousKeys
+ */
 function createJobEnvelope(
     string $key = 'test-key-for-hmac-verification',
+    array $previousKeys = [],
 ): JobEnvelope {
-    $config = new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key]));
+    $config = new EncryptionConfig(
+        new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
+    );
 
     return new JobEnvelope($config);
 }
 
 describe('JobEnvelope', function (): void {
+    it('unwraps a job signed with a previous key', function (): void {
+        $oldKey = base64_encode(str_repeat('o', 32));
+        $newKey = base64_encode(str_repeat('n', 32));
+        $wrapped = createJobEnvelope(key: $oldKey)->wrap('O:8:"TestJob":0:{}');
+
+        expect(createJobEnvelope(key: $newKey, previousKeys: [$oldKey])->verifyAndUnwrap($wrapped))
+            ->toBe('O:8:"TestJob":0:{}');
+    });
+
+    it('wraps with the current key while previous keys are set', function (): void {
+        $oldKey = base64_encode(str_repeat('o', 32));
+        $newKey = base64_encode(str_repeat('n', 32));
+        $wrapped = createJobEnvelope(key: $newKey, previousKeys: [$oldKey])->wrap('O:8:"TestJob":0:{}');
+
+        expect(createJobEnvelope(key: $newKey)->verifyAndUnwrap($wrapped))->toBe('O:8:"TestJob":0:{}')
+            ->and(fn () => createJobEnvelope(key: $oldKey)->verifyAndUnwrap($wrapped))
+            ->toThrow(SerializationException::class, 'HMAC signature does not match');
+    });
+
+    it('refuses a job signed with a key that is no longer listed', function (): void {
+        $oldKey = base64_encode(str_repeat('o', 32));
+        $newKey = base64_encode(str_repeat('n', 32));
+        $otherKey = base64_encode(str_repeat('x', 32));
+        $wrapped = createJobEnvelope(key: $oldKey)->wrap('O:8:"TestJob":0:{}');
+
+        expect(fn () => createJobEnvelope(key: $newKey, previousKeys: [$otherKey])->verifyAndUnwrap($wrapped))
+            ->toThrow(SerializationException::class, 'HMAC signature does not match');
+    });
+
+    it('throws its own exception for a malformed previous key', function (string $malformed): void {
+        $key = base64_encode(str_repeat('n', 32));
+        $envelope = createJobEnvelope(key: $key, previousKeys: [base64_encode(str_repeat('o', 32)), $malformed]);
+        $signedWithCurrent = createJobEnvelope(key: $key)->wrap('O:8:"TestJob":0:{}');
+        $cause = EncryptionException::malformedPreviousSigningKey(1);
+        $assertKeyError = function (callable $call) use ($cause): void {
+            try {
+                $call();
+                $this->fail('A malformed previous key must throw');
+            } catch (SerializationException $e) {
+                expect($e->getMessage())->toBe($cause->getMessage())
+                    ->and($e->getContext())->toBe($cause->getContext())
+                    ->and($e->getSuggestion())->toBe($cause->getSuggestion())
+                    ->and($e->getPrevious())->toBeInstanceOf(EncryptionException::class)
+                    ->and($e->getMessage())->not->toContain('HMAC signature does not match');
+            }
+        };
+
+        $assertKeyError(fn () => $envelope->wrap('O:8:"TestJob":0:{}'));
+        $assertKeyError(fn () => $envelope->verifyAndUnwrap($signedWithCurrent));
+        $assertKeyError(fn () => $envelope->verifyAndUnwrap('no separator here'));
+    })->with([
+        'empty' => [''],
+        'not base64' => ['not*base64*at*all!'],
+        'too short' => [base64_encode('short')],
+    ]);
+
+    it('names the previous keys setting in the signature mismatch suggestion', function (): void {
+        expect(SerializationException::signatureMismatch()->getSuggestion())
+            ->toContain('ENCRYPTION_PREVIOUS_KEYS');
+    });
+
     it('wraps a serialized job in an HMAC-signed envelope', function (): void {
         $envelope = createJobEnvelope();
         $serialized = 'O:8:"TestJob":1:{s:7:"message";s:4:"test";}';

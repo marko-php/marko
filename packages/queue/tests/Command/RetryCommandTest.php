@@ -64,10 +64,18 @@ class RetryAllNarrowFailedJob extends Job implements FailableJobInterface
     ): void {}
 }
 
+/**
+ * @param list<string> $previousKeys
+ */
 function createRetryCommandEnvelope(
     string $key = 'test-key-for-retry-command',
+    array $previousKeys = [],
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
+        ),
+    );
 }
 
 /**
@@ -126,6 +134,23 @@ it('retries specific job by ID', function (): void {
         ->and($queue->pushedJobs)->toHaveCount(1)
         ->and($queue->pushedJobs[0]['queue'])->toBe('default')
         ->and($repository->deletedIds)->toBe(['a1b2c3d4-e5f6-7890-abcd-ef1234567890']);
+});
+
+it('retries a failed job stored under a previous key', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $repository = Helpers::createStubFailedJobRepository([
+        createFailedJob('stored-before', envelope: createRetryCommandEnvelope($oldKey)),
+    ]);
+    $queue = Helpers::createStubQueue();
+    $command = new RetryCommand($repository, $queue, createRetryCommandEnvelope($newKey, [$oldKey]));
+
+    ['output' => $output] = Helpers::createOutputStream();
+    $exitCode = $command->execute(new Input(['marko', 'queue:retry', 'stored-before']), $output);
+
+    expect($exitCode)->toBe(0)
+        ->and($queue->pushedJobs)->toHaveCount(1)
+        ->and($repository->deletedIds)->toBe(['stored-before']);
 });
 
 it('supports all flag', function (): void {
@@ -868,7 +893,9 @@ it('reports a row it cannot verify when retrying all and retries the others', fu
     expect($exitCode)->toBe(1)
         ->and(Helpers::getOutputContent($stream))
         ->toContain('Job old-key-job cannot be retried:')
-        ->toContain('encryption.key')
+        ->toContain('encryption.key or a key in encryption.previous_keys')
+        ->toContain('list the key it was stored under in ENCRYPTION_PREVIOUS_KEYS')
+        ->toContain('unless that key leaked')
         ->toContain('was not unserialized')
         ->toContain('2 jobs pushed back to queue.')
         ->toContain('1 job skipped.')

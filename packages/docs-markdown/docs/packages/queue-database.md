@@ -178,9 +178,9 @@ If you set `database.timezone` to a zone other than UTC, use it as the target in
 
 ### Bad Payloads and Key Rotation
 
-When `pop()` reserves a row whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it commits the reservation, hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the row and goes on to the next one. One bad row can no longer block the queue. If `failed_jobs` can't take it, `FailedJobNotStoredException` propagates and the row stays reserved. An empty signing key still throws `SerializationException`, now before anything is reserved.
+When `pop()` reserves a row whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it commits the reservation, hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the row and goes on to the next one. One bad row can no longer block the queue. If `failed_jobs` can't take it, `FailedJobNotStoredException` propagates and the row stays reserved. An empty `encryption.key`, or a malformed entry in `encryption.previous_keys`, still throws `SerializationException`, now before anything is reserved.
 
-After an app-key rotation, queued jobs signed with the old key go to `failed_jobs` instead of blocking. `queue:retry` refuses them. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key.
+A job signed with a key listed in `ENCRYPTION_PREVIOUS_KEYS` runs. After a key rotation, only a job signed with a key that is not listed goes to `failed_jobs` instead of blocking. `queue:retry` refuses a job that was already refused, also when its key is listed later. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key).
 
 ### PostgreSQL and Payload Encoding
 

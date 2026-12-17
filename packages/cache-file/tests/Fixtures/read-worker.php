@@ -27,6 +27,7 @@ $config = new FakeConfigRepository([
     'cache.default_ttl' => 3600,
     'cache.driver' => 'file',
     'encryption.key' => $signingKey,
+    'encryption.previous_keys' => [],
 ]);
 
 $storage = new FileEntryStorage(

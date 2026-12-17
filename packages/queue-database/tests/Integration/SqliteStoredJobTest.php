@@ -43,6 +43,7 @@ function storedSqliteJobEnvelope(): JobEnvelope
 {
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
+        'encryption.previous_keys' => [],
     ])));
 }
 

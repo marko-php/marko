@@ -182,7 +182,7 @@ Job ids come from the injected [`JobIdGenerator`](/docs/packages/queue/#jobidgen
 
 #### Malformed Messages
 
-`pop()` rejects a message without requeueing it (`basic_reject`, `requeue: false`) when its HMAC signature doesn't match, its `job_id` header is missing, or its payload isn't a serialized job. The rejection is written to PHP's error log (STDERR for a CLI worker) with the queue, delivery tag and reason, and `pop()` moves on to the next message. One bad message --- a tampered payload, or jobs left queued across an `encryption.key` rotation --- can't crash every worker in turn.
+`pop()` rejects a message without requeueing it (`basic_reject`, `requeue: false`) when its HMAC signature doesn't match, its `job_id` header is missing, or its payload isn't a serialized job. The rejection is written to PHP's error log (STDERR for a CLI worker) with the queue, delivery tag and reason, and `pop()` moves on to the next message. One bad message --- a tampered payload, or a job signed with a key that is no longer listed in `ENCRYPTION_PREVIOUS_KEYS` --- can't crash every worker in turn.
 
 A rejected message is dropped unless the queue has a dead-letter exchange. To keep rejected messages for inspection, add a RabbitMQ policy that dead-letters them, for example:
 
@@ -190,7 +190,7 @@ A rejected message is dropped unless the queue has a dead-letter exchange. To ke
 rabbitmqctl set_policy marko-dlx "^default$" '{"dead-letter-exchange":"marko-dead-letter"}' --apply-to queues
 ```
 
-An empty `encryption.key` is a configuration error, not a bad message: `pop()` requeues the message and throws `SerializationException`, so no job is dropped because the key is missing.
+An empty `encryption.key`, or a malformed entry in `encryption.previous_keys`, is a configuration error, not a bad message: `pop()` throws `SerializationException` before it takes a message, so no job is dropped because of the key. A job signed with a listed previous key runs. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key).
 
 #### Release and Publisher Confirms
 

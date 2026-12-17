@@ -64,7 +64,9 @@ function dispatchThroughSyncQueue(
 ): void {
     $container = new Container();
     $jobEnvelope = new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'sync-async-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'sync-async-key', 'encryption.previous_keys' => []]),
+        ),
     );
     $container->instance(ContainerInterface::class, $container);
     $container->instance(JobEnvelope::class, $jobEnvelope);

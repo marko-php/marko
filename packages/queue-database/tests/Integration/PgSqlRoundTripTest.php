@@ -106,7 +106,11 @@ function pgsqlQueueConnection(
 
 function pgsqlEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'pgsql-test-key'])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'pgsql-test-key', 'encryption.previous_keys' => []]),
+        ),
+    );
 }
 
 function pgsqlQueue(

@@ -25,6 +25,7 @@ describe('queue-redis module', function (): void {
     it('binds QueueInterface and FailedJobRepositoryInterface to the Redis implementations', function (): void {
         $config = new FakeConfigRepository([
             'encryption.key' => 'module-test-key',
+            'encryption.previous_keys' => [],
             'queue-redis.connection' => 'default',
             'queue-redis.prefix' => 'marko:',
             'queue-redis.block_for' => 0,

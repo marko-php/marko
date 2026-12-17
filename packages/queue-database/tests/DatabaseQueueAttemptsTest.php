@@ -29,6 +29,7 @@ function attemptsEnvelope(): JobEnvelope
 {
     return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => 'attempts-test-key',
+        'encryption.previous_keys' => [],
     ])));
 }
 

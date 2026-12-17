@@ -83,6 +83,7 @@ class UniqueJobStack
 
         $this->jobEnvelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'unique-job-stack-key',
+            'encryption.previous_keys' => [],
         ])));
     }
 

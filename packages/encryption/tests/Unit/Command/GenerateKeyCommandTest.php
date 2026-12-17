@@ -165,7 +165,7 @@ it('prints the shared reminders after every write', function (string ...$argumen
     'write and force' => ['--write', '--force'],
 ]);
 
-it('rotates the key with --write --force', function (): void {
+it('says that the old key stays valid while it is listed, and to remove a leaked one', function (): void {
     $old = 'b2xkLWtleS1zZWNyZXQtdmFsdWU=';
     $older = 'b2xkZXIta2V5LXNlY3JldC12YWx1ZQ==';
     $new = 'bmV3LWtleS1mb3ItdGhlLXRlc3Q=';
@@ -180,8 +180,12 @@ it('rotates the key with --write --force', function (): void {
         ->not->toContain($older)
         ->not->toContain($new)
         ->toContain('ENCRYPTION_PREVIOUS_KEYS')
-        ->toContain('no longer accepted')
-        ->toContain('restart')
+        ->not->toContain('no longer accepted')
+        ->toContain('stay valid as long as it is listed')
+        ->toContain('refuse jobs signed with the new one: restart them')
+        ->toContain('If the old key leaked')
+        ->toContain('Re-encrypt stored values, then remove it from ENCRYPTION_PREVIOUS_KEYS and restart')
+        ->toContain('cannot be decrypted after that')
         ->toContain('discovery:cache');
 });
 

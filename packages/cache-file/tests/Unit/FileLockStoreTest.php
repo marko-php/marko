@@ -40,6 +40,7 @@ function fileLockTestConfig(
         'cache.default_ttl' => 3600,
         'cache.driver' => 'file',
         'encryption.key' => FILE_LOCK_TEST_SIGNING_KEY,
+        'encryption.previous_keys' => [],
     ];
 }
 

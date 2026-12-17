@@ -36,7 +36,9 @@ use Time\Duration;
 function createIntegrationJobEnvelope(
     string $key = 'test-key-for-integration',
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+    );
 }
 
 function createIntegrationObserverContainer(
