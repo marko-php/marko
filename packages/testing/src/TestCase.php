@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Marko\Testing;
 
 use Marko\Core\Exceptions\ModuleException;
-use Marko\Core\Module\ManifestParser;
-use Marko\Core\Module\ModuleAutoloader;
 use PHPUnit\Framework\TestCase as PhpUnitTestCase;
 use Throwable;
 
@@ -20,9 +18,6 @@ use Throwable;
  */
 class TestCase extends PhpUnitTestCase
 {
-    /** @var array<string, true> Tracks project roots already registered in this process */
-    private static array $registeredRoots = [];
-
     /**
      * Set up autoloaders before each test.
      *
@@ -58,21 +53,7 @@ class TestCase extends PhpUnitTestCase
      */
     protected function registerModuleAutoloaders(): void
     {
-        $root = $this->projectRoot();
-
-        if (isset(self::$registeredRoots[$root])) {
-            return;
-        }
-
-        $autoloader = new ModuleAutoloader(
-            modulesPath: $root . '/modules',
-            appPath: $root . '/app',
-            parser: new ManifestParser(),
-        );
-
-        $autoloader->register();
-
-        self::$registeredRoots[$root] = true;
+        ModuleAutoloading::register($this->projectRoot());
     }
 
     /**
@@ -83,20 +64,6 @@ class TestCase extends PhpUnitTestCase
      */
     protected function projectRoot(): string
     {
-        $dir = getcwd();
-
-        if ($dir === false) {
-            return '';
-        }
-
-        while ($dir !== dirname($dir)) {
-            if (is_dir($dir . '/vendor')) {
-                return $dir;
-            }
-
-            $dir = dirname($dir);
-        }
-
-        return $dir;
+        return ModuleAutoloading::projectRoot();
     }
 }

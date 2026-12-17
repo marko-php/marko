@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Core\Application;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 use PackageApps\Database\Entity\Author;
 use PackageApps\Database\Entity\Post;
@@ -115,6 +116,29 @@ return new PackageCase(
                 protected const string ENTITY_CLASS = Post::class;
             }
             PHP,
+        'app/package-app/src/Http/AuthorController.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace PackageApps\Database\Http;
+
+            use Marko\Database\Attributes\BindEntity;
+            use Marko\Routing\Attributes\Get;
+            use Marko\Routing\Http\Response;
+            use PackageApps\Database\Entity\Author;
+            use PackageApps\Database\Repository\AuthorRepository;
+
+            class AuthorController
+            {
+                #[Get('/authors/{author}')]
+                public function show(
+                    #[BindEntity(AuthorRepository::class)] Author $author,
+                ): Response {
+                    return Response::html($author->name);
+                }
+            }
+            PHP,
     ],
     use: function (Application $app): void {
         migratePackageApp($app);
@@ -188,5 +212,10 @@ return new PackageCase(
             ->and($authors->findBy(['name' => 'Kept'])->count())->toBe(1)
             ->and($authors->findBy(['name' => 'Lost'])->count())->toBe(0)
             ->and($transaction->inTransaction())->toBeFalse();
+
+        $client = TestClient::forApplication($app);
+
+        $client->get("/authors/$ada->id")->assertOk()->assertSee('Ada');
+        $client->get('/authors/9999')->assertStatus(404);
     },
 );

@@ -141,7 +141,7 @@ A value that is not a case, or does not fit the backing type, is a `400` that li
 
 ### Parameter Attributes
 
-An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user.
+An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user. `#[BindEntity]` in [marko/database](/docs/packages/database/#entities-from-route-parameters) is another: it hands the action the entity that a route parameter names.
 
 ```php
 use Attribute;

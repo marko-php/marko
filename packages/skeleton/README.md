@@ -27,7 +27,7 @@ cd my-app
 3. Start the dev server: `marko up` (or `vendor/bin/marko up` without the global `marko/cli`)
 4. Visit http://localhost:8000 to see `Hello from Marko!`, served by `app/hello/src/Controller/HelloController.php`
 
-The skeleton installs Pest and `marko/testing`, and its `phpunit.xml` covers `app/`, `modules/` and `tests/` and sets `APP_ENV=testing`. The shipped `tests/Pest.php` binds `Marko\Testing\TestCase` as the base test case, which registers PSR-4 autoloaders for `app/*` and `modules/*` automatically.
+The skeleton installs Pest and `marko/testing`, and its `phpunit.xml` covers `app/`, `modules/` and `tests/` and sets `APP_ENV=testing`. The shipped `tests/Pest.php` binds `Marko\Testing\TestCase` as the base test case. `marko/testing` registers the PSR-4 autoloaders for `app/*` and `modules/*` itself, when Pest boots and before each test.
 
 Run tests with:
 

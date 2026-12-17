@@ -10,9 +10,8 @@ use App\InferredTypes\Repository\ItemRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Database\Introspection\IntrospectorInterface;
+use Marko\Testing\Console\TestConsole;
 
 /**
  * Build a project whose vendor/marko/* link to this monorepo and whose app/ links to the
@@ -71,32 +70,6 @@ function inferredTypesCleanup(
     rmdir($path);
 }
 
-/**
- * Run a console command on the booted application and return its exit code and output.
- *
- * @param array<string> $arguments
- *
- * @return array{exitCode: int, output: string}
- */
-function inferredTypesRun(
-    Application $app,
-    string $command,
-    array $arguments = [],
-): array {
-    $stream = fopen('php://memory', 'r+');
-    $exitCode = $app->commandRunner->run(
-        $command,
-        new Input(['marko', $command, ...$arguments]),
-        new Output($stream),
-    );
-
-    rewind($stream);
-    $output = (string) stream_get_contents($stream);
-    fclose($stream);
-
-    return ['exitCode' => $exitCode, 'output' => $output];
-}
-
 describe('Inferred column types', function (): void {
     beforeEach(function (): void {
         $this->savedEnv = [];
@@ -130,9 +103,7 @@ describe('Inferred column types', function (): void {
     });
 
     it('migrates, saves and reads an entity with an undeclared datetime and an int-backed enum', function (): void {
-        $migration = inferredTypesRun($this->app, 'db:migrate', ['--generate']);
-
-        expect($migration['exitCode'])->toBe(0, $migration['output']);
+        TestConsole::forApplication($this->app)->run('db:migrate', ['--generate'])->assertSuccessful();
 
         $startsAt = new DateTimeImmutable('2026-01-02 03:04:05', new DateTimeZone('UTC'));
         $item = new Item();
@@ -158,11 +129,9 @@ describe('Inferred column types', function (): void {
     });
 
     it('diffs empty after migrating those columns', function (): void {
-        $migration = inferredTypesRun($this->app, 'db:migrate', ['--generate']);
-        $diff = inferredTypesRun($this->app, 'db:diff');
+        $console = TestConsole::forApplication($this->app);
 
-        expect($migration['exitCode'])->toBe(0, $migration['output'])
-            ->and($diff['output'])->toContain('No changes detected.')
-            ->and($diff['exitCode'])->toBe(0);
+        $console->run('db:migrate', ['--generate'])->assertSuccessful();
+        $console->run('db:diff')->assertSuccessful()->assertOutputContains('No changes detected.');
     });
 });

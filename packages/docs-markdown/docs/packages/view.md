@@ -301,6 +301,18 @@ class MyEnginePrecompiler implements TemplatePrecompilerInterface
 }
 ```
 
+### Testing a Template
+
+`renderToString()` returns the HTML, so a test can check a template without a request. Get `ViewInterface` from the booted application ([marko/testing](/docs/packages/testing/#views)):
+
+```php
+use Marko\View\ViewInterface;
+
+$view = $this->database->application()->container->get(ViewInterface::class);
+
+expect($view->renderToString('blog::post/show', ['title' => 'Hello world']))->toContain('Hello world');
+```
+
 ## Customization
 
 Replace the template resolver via [Preferences](/docs/packages/core/) to customize how templates are located:

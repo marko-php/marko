@@ -35,6 +35,13 @@ describe('Roadrunner Package Composer Configuration', function (): void {
             ->and($composer['require-dev']['marko/sse'])->toBe('self.version');
     });
 
+    it('requires spiral/roadrunner-http ^4.2.2', function (): void {
+        $composerPath = dirname(__DIR__) . '/composer.json';
+        $composer = json_decode(file_get_contents($composerPath), true);
+
+        expect($composer['require']['spiral/roadrunner-http'])->toBe('^4.2.2');
+    });
+
     it('registers the package as a marko module in composer extra', function (): void {
         $composerPath = dirname(__DIR__) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);

@@ -221,24 +221,36 @@ function setAppEnv(
  * @param string $fixture Directory name below tests/fixtures
  * @param array<string, string> $environment Variables for the child
  * @param list<string> $arguments Further Pest arguments, for example '--parallel'
+ * @param ?string $workingDirectory A project the caller built, where the child runs as Pest's root
+ *                                  (also for its parallel workers, which start there); null is the
+ *                                  monorepo. It needs a vendor/bin/pest that starts the monorepo's
+ *                                  Pest with this project's vendor/autoload.php, and a `tests`
+ *                                  entry (Pest checks the test directory below its root)
  * @return array{exitCode: int, output: string}
  */
 function runFixtureProject(
     string $fixture,
     array $environment = [],
     array $arguments = [],
+    ?string $workingDirectory = null,
 ): array {
     $root = dirname(__DIR__, 3);
     $path = "packages/testing/tests/fixtures/$fixture";
+    $configuration = $workingDirectory === null
+        ? "$path/phpunit.xml"
+        : "$root/$path/phpunit.xml";
+    $testDirectory = $workingDirectory === null
+        ? "$path/tests"
+        : 'tests';
     $cacheDirectory = newTemporaryDirectory();
 
     $command = [
         PHP_BINARY,
         '-d',
         'memory_limit=2G',
-        "$root/vendor/bin/pest",
-        "--configuration=$path/phpunit.xml",
-        "--test-directory=$path/tests",
+        ($workingDirectory ?? $root) . '/vendor/bin/pest',
+        "--configuration=$configuration",
+        "--test-directory=$testDirectory",
         '--colors=never',
         "--cache-directory=$cacheDirectory",
         '--do-not-cache-result',
@@ -260,7 +272,7 @@ function runFixtureProject(
         $command,
         [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
         $pipes,
-        $root,
+        $workingDirectory ?? $root,
         [...$inherited, 'COLLISION_IGNORE_DURATION' => 'true', ...$environment],
     );
 
