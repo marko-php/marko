@@ -36,7 +36,7 @@ class EventException extends MarkoException
         string $missingClass,
         Error $previous,
     ): self {
-        $package = self::inferPackageName($missingClass);
+        $package = self::inferBasePackageName($missingClass);
         $suggestion = $package !== null
             ? "Run: composer require $package"
             : "Ensure the class '$missingClass' is available via Composer autoloading";

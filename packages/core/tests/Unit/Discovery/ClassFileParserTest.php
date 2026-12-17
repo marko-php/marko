@@ -598,12 +598,13 @@ PHP;
 });
 
 /**
- * Write a class extending a class from the nonexistent Marko\Nope package and load it.
+ * Write a class referencing a class from the nonexistent Marko\Nope package and load it.
  *
  * @return array{loaded: bool, path: string, className: string, log: string}
  */
 function loadClassReferencingMissingMarkoPackage(
     ClassFileParser $parser,
+    string $declaration = 'extends \\Marko\\Nope\\Foo',
 ): array {
     $shortName = 'Skipped' . bin2hex(random_bytes(6));
     $className = 'App\\Skips\\' . $shortName;
@@ -614,7 +615,7 @@ declare(strict_types=1);
 
 namespace App\\Skips;
 
-class $shortName extends \\Marko\\Nope\\Foo {}
+class $shortName $declaration {}
 PHP;
 
     $logFile = (string) tempnam(sys_get_temp_dir(), 'marko_skip_log_');
@@ -681,6 +682,21 @@ describe('loadClass skip visibility', function (): void {
             ->and($result['log'])->toContain($result['path'])
             ->and($result['log'])->toContain('Marko\\Nope\\Foo')
             ->and($result['log'])->toContain('marko/nope');
+    });
+
+    it('names the package that owns a missing class in a nested namespace', function (): void {
+        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
+        $result = loadClassReferencingMissingMarkoPackage(
+            $parser,
+            'implements \\Marko\\Nope\\Middleware\\FooInterface',
+        );
+
+        $skips = $parser->skippedFiles();
+
+        expect($skips)->toHaveCount(1)
+            ->and($skips[0]->missingPackage)->toBe('marko/nope')
+            ->and($result['log'])->toContain('marko/nope')
+            ->and($result['log'])->not->toContain('marko/nope-middleware');
     });
 
     it('does not log a warning in production', function (): void {
