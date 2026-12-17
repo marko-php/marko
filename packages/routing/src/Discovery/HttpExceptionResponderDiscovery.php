@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Marko\Routing\Discovery;
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\HttpExceptionResponder;
 use Marko\Routing\Exceptions\HttpExceptionResponderException;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
+use Marko\Routing\RouteCollection;
 use ReflectionClass;
 
 /**
@@ -118,10 +120,76 @@ readonly class HttpExceptionResponderDiscovery
             throw HttpExceptionResponderException::notAResponder($className);
         }
 
+        $attribute = $attributes[0]->newInstance();
+        $exceptions = $this->asList($className, 'exception', $attribute->exception);
+
+        foreach ($exceptions as $exceptionClass) {
+            $this->assertHttpException($className, $exceptionClass);
+        }
+
+        $methods = $this->asList($className, 'method', $attribute->method);
+
+        foreach ($methods as $method) {
+            if (!in_array($method, RouteCollection::METHOD_ORDER, true)) {
+                throw HttpExceptionResponderException::unknownMethod($className, $method);
+            }
+        }
+
         /** @var class-string<HttpExceptionResponderInterface> $className */
         return new HttpExceptionResponderDefinition(
             className: $className,
-            priority: $attributes[0]->newInstance()->priority,
+            priority: $attribute->priority,
+            exceptions: $exceptions,
+            methods: $methods,
+            paths: $this->asList($className, 'path', $attribute->path),
         );
+    }
+
+    /**
+     * @throws HttpExceptionResponderException
+     */
+    private function assertHttpException(
+        string $className,
+        string $exceptionClass,
+    ): void {
+        if (
+            !class_exists($exceptionClass)
+            && !interface_exists($exceptionClass)
+        ) {
+            throw HttpExceptionResponderException::unknownExceptionClass($className, $exceptionClass);
+        }
+
+        if (!is_a($exceptionClass, HttpExceptionInterface::class, true)) {
+            throw HttpExceptionResponderException::notAnHttpException($className, $exceptionClass);
+        }
+    }
+
+    /**
+     * A filter as a list: `null` is no filter, an empty list or an empty string is a mistake.
+     *
+     * @param string|array<mixed>|null $value
+     * @return list<string>
+     * @throws HttpExceptionResponderException
+     */
+    private function asList(
+        string $className,
+        string $filter,
+        string|array|null $value,
+    ): array {
+        if ($value === null) {
+            return [];
+        }
+
+        $list = array_values((array) $value);
+
+        if (
+            $list === []
+            || in_array('', $list, true)
+        ) {
+            throw HttpExceptionResponderException::emptyFilter($className, $filter);
+        }
+
+        /** @var list<string> $list */
+        return $list;
     }
 }

@@ -11,6 +11,7 @@ use Marko\Routing\Attributes\RunsOnUnmatched;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
+use Marko\Routing\PathPattern;
 
 /**
  * Registered as global middleware by marko/cors, so it runs on every request
@@ -134,14 +135,9 @@ readonly class CorsMiddleware implements MiddlewareInterface
     private function isPathCovered(
         string $path,
     ): bool {
-        $path = ltrim($path, '/');
-
         return array_any(
             $this->corsConfig->paths(),
-            fn (string $pattern): bool => preg_match(
-                '#^' . str_replace('\*', '.*', preg_quote(ltrim($pattern, '/'), '#')) . '$#',
-                $path,
-            ) === 1,
+            fn (string $pattern): bool => PathPattern::matches($pattern, $path),
         );
     }
 

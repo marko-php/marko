@@ -6,6 +6,7 @@ namespace Marko\Routing\Discovery;
 
 use Marko\Core\Discovery\DiscoveryCacheContributorInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Exceptions\HttpExceptionResponderException;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
@@ -30,8 +31,8 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
 
     /**
      * @param array<ModuleManifest> $modules
-     * @return array<int, array{className: string, priority: int}>
-     * @throws HttpExceptionResponderException
+     * @return array<int, array{className: string, priority: int, exceptions: list<string>, methods: list<string>, paths: list<string>}>
+     * @throws HttpExceptionResponderException|ModuleException
      */
     public function compile(
         array $modules,
@@ -40,6 +41,9 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
             fn (HttpExceptionResponderDefinition $definition): array => [
                 'className' => $definition->className,
                 'priority' => $definition->priority,
+                'exceptions' => $definition->exceptions,
+                'methods' => $definition->methods,
+                'paths' => $definition->paths,
             ],
             $this->discovery->discoverAll($modules),
         );
@@ -83,9 +87,38 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
             $definitions[] = new HttpExceptionResponderDefinition(
                 className: $className,
                 priority: $priority,
+                exceptions: $this->stringListField($record, $index, 'exceptions'),
+                methods: $this->stringListField($record, $index, 'methods'),
+                paths: $this->stringListField($record, $index, 'paths'),
             );
         }
 
         return $definitions;
+    }
+
+    /**
+     * A filter list of a cached record. A missing key is malformed, never "no filter".
+     *
+     * @param array<mixed> $record
+     * @return list<string>
+     * @throws DiscoveryCacheException
+     */
+    private function stringListField(
+        array $record,
+        int|string $index,
+        string $field,
+    ): array {
+        if (
+            !isset($record[$field])
+            || !is_array($record[$field])
+            || !array_all($record[$field], is_string(?))
+        ) {
+            throw DiscoveryCacheException::malformedSection(
+                self::KEY,
+                "responder $index.$field must be a list of strings",
+            );
+        }
+
+        return array_values($record[$field]);
     }
 }

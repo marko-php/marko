@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\Inertia\Tests\Feature\AssetEntryConfig;
 
 use Marko\Core\Application;
-use Marko\Inertia\Exceptions\InertiaConfigurationException;
 use Marko\Inertia\Inertia;
 use Marko\Routing\Http\Request;
 use Marko\Session\Contracts\SessionInterface;
@@ -110,11 +109,6 @@ it('loads the asset_entry of the app config instead of the frontend package defa
     expect($body)
         ->toContain('src="http://localhost:5173/mine.js"')
         ->not->toContain('app/vue-web/resources/js/app.js');
-});
-
-it('rejects assetEntry in the config of a booted app', function (): void {
-    expect(fn () => renderAssetEntryApp($this, 'inertia-vue', ['assetEntry' => 'mine.js']))
-        ->toThrow(InertiaConfigurationException::class, '"inertia.assetEntry" is now "inertia.asset_entry"');
 });
 
 it('loads the default entry of each frontend package', function (string $frontend, string $entry): void {

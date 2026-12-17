@@ -5,6 +5,8 @@ description: Move an existing Marko application to a newer release --- requireme
 
 This page lists what to change in an existing application when you move to a newer Marko release, newest release first. All `marko/*` packages share one version number, so upgrade them together. While Marko is in `0.x`, a new minor version can contain breaking changes.
 
+To skip a release, update straight to the newest one, but work through every section between your version and that one, oldest first. Where two sections name the same setting, the newer one applies.
+
 ## From 0.16 to 0.17
 
 0.17 requires PHP 8.6 and uses its new types in the public API. It also turns many silent mistakes into errors, and makes Preferences, plugins and templates work that were ignored before.
@@ -57,7 +59,7 @@ This page lists what to change in an existing application when you move to a new
 |---|---|
 | `marko/authentication-database` | A new `remember_tokens` table, unless `marko/admin-auth` already created it |
 | `marko/admin-auth` | A new `password_reset_tokens` table, unless you already use `marko/authentication-database` |
-| `marko/notification-database` | An index on `notifications`, and a new `notification_claims` table |
+| `marko/notification-database` | An index on `notifications`, and a new `notification_claims` table. An app's own table of that name [collides](#mail-and-notifications) |
 | `marko/webhook` | `webhook_attempts.webhook_url` becomes `TEXT` |
 | `marko/media` | The default of `media_attachments.attachable_id` becomes the string `'0'` |
 | Your own entities | Date and integer enum columns without a `type:`. See [Column types](#column-types) |
@@ -723,6 +725,8 @@ The prefix must start with `/` and cannot be `/` itself, or the boot fails. A su
 | `$repository->forNotifiable($user)` | `$repository->paginate($user)` or `$repository->latest($user, 10)` |
 | `$repository->unread($user)` | `$repository->paginate($user, readState: ReadState::Unread)` or `$repository->latest($user, 10, ReadState::Unread)` |
 
+**Your own `notification_claims` table.** `marko/notification-database` adds an entity for a table of this name. If your app already has one, the entity registered last wins without an error, and `db:migrate` may generate changes that turn your table into Marko's. Before you run `db:migrate`, change the table name on your entity, and write a migration that renames the table. `db:migrate` runs waiting migrations first, so your table is renamed before it compares the schema.
+
 `marko/notification-database` now requires `marko/pagination`. Page sizes follow `pagination.per_page` and `pagination.max_per_page`.
 
 ### Queues, Webhooks and Scheduled Tasks
@@ -968,6 +972,83 @@ A connection class that calls `ConnectionFactoryInterface::make()` in its own co
 | `EntityException::jsonColumnNullableMismatch()` | `EntityException::columnNullableMismatch()` |
 | `PluginException::cannotInterceptReadonly()` | None. Plugins work on readonly classes |
 | `Marko\Filesystem\Exceptions\FileNotFoundException` from `MediaManager::retrieve()` | `Marko\Media\Exceptions\FileNotFoundException` |
+
+## From 0.15 to 0.16
+
+0.16 raises the PHP minimum and tightens many defaults. Settings that used to fall back to something unsafe now fail with an error. 0.16.1 only adds fixes and newer dependencies, including Predis 3.
+
+### Before You Deploy 0.16
+
+- **PHP 8.5.13 or later.** If you upgrade straight to 0.17, go to PHP 8.6 instead.
+- **Pest 5**, if your tests use Pest with [`marko/testing`](/docs/packages/testing/).
+- **Environment variables that start with `HTTP_`** are refused, because a request header can set them. Rename `HTTP_GUZZLE_TIMEOUT` to `GUZZLE_TIMEOUT` and `HTTP_GUZZLE_CONNECT_TIMEOUT` to `GUZZLE_CONNECT_TIMEOUT`. An `HTTP_` name in `.env`, or one that your config reads through `Env`, now throws.
+- **Mail encryption.** `mail.smtp.encryption` must be `ssl`, `tls` or `none`. Anything else throws, including an empty string and `null`. Use `none` for a connection without encryption. `mail.smtp.auth_mode` must be `login` or `plain`.
+- **RabbitMQ.** `'tls' => []` now means TLS with certificate checks. Use `'tls' => null` for a broker on the plain port.
+- **Log path.** A relative `log.path` starts at the project root. Under PHP-FPM it used to start at `public/`, so delete an old `public/storage/logs` directory, which the web server could serve. A path inside `public/` now throws `InsecureLogPathException` when the first entry is written.
+- **RoadRunner.** A new `.rr.yaml` limits request bodies to 16 MB. An existing file is not changed, so add `max_request_size: 16` under `http:`, or delete the file and let `marko rr:serve` write it again. Set `ROADRUNNER_MAX_REQUEST_SIZE` if you accept larger uploads.
+- **Sessions.** Stored sessions are converted when they are read. If you roll back to 0.15 afterwards, those users are signed out.
+- **Read/write splitting.** With `marko/database-readwrite`, session logins need [`marko/authentication-database`](/docs/packages/authentication-database/) or your own `PrimaryReadScopeInterface` binding, or an `AuthException` is thrown. Run `marko db:migrate` after you install the package: it keeps password reset tokens in its own table.
+- **Discovery cache.** Run `marko discovery:cache` again if you use it. A cache from 0.15 keeps the old middleware of your routes.
+
+### Requests and Routes in 0.16
+
+- **Middleware and route guards are inherited.** A controller that extends another one keeps its `#[Can]`, `#[RateLimit]` and `#[RequiresPermission]`. A Preference that overrides an action with its own route attribute keeps the middleware of the original action. To drop one on purpose, add `#[WithoutMiddleware(...)]` to the override.
+- **`PUT`, `PATCH` and `DELETE` bodies** over `post_max_size` get a 413, as `POST` bodies already did.
+- **Signed URLs.** A request that repeats a signed query parameter in its body gets a 403. Remove the field from the form, or keep the parameter out of the signature.
+- **`FileResponse`** sends HTML, SVG, XML and JavaScript files as downloads. Call `withDisposition(ContentDisposition::inline())` to show one in the browser.
+- **Page cache.** A request with a query parameter that the action does not declare skips the cache. This includes tracking parameters such as `utm_source`. List a parameter in the `query` argument of `#[Cacheable]` to cache it.
+- **Layouts.** A component that renders a sub-slot it does not declare now throws. Pass `markoSlotNonce` to a partial that contains a slot tag and does not receive the parent's variables, for example one included with `only` in Twig.
+
+### Database, Validation and Search in 0.16
+
+- **`orWhere()` next to other conditions**, such as `whereIn()` or `whereNull()`, is now grouped: `(a OR b) AND c`. A query that relied on the old precedence returns fewer rows.
+- **Wildcard rules** such as `tags.*` reject an array key that contains a `.` or is `*`.
+- **`exists` and `unique`** on a string property compare a number as a string. A boolean never matches.
+- **Search pages** past `search.max_offset` (10000 rows) throw a `SearchException`.
+
+### Login and Accounts in 0.16
+
+- **Password reset.** `ResetStatus::InvalidUser` is gone. An unknown user now gives `InvalidToken`. A successful reset also ends the user's other sessions.
+- **Two-factor login** is locked after five wrong codes, for 15 minutes at first. The `lockout` settings change this. The package needs a [cache driver](/docs/packages/cache/) that all your servers share.
+- **Passkey registration** needs a recent password confirmation. Put `RequirePasswordConfirmationMiddleware` on both registration routes.
+
+### Logs and Development Tools in 0.16
+
+- **Log output.** JSON entries show an object's public properties instead of its class name, dates are ISO-8601 strings, and more keys are redacted. Check anything that parses your logs.
+- **Debugbar.** On a development host such as `myapp.test`, add the host to `debugbar.route.allowed_hosts`, or the toolbar does not show. Query bindings and the response preview are off by default. `DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS` and `DEBUGBAR_OPTIONS_RESPONSE_PREVIEW` turn them on.
+- **`devai:install` and `devai:update`** install intelephense in a script only with `--yes`.
+- **The global `marko` command** refuses a project that another user owns or that has world-writable directories. Use the project's `vendor/bin/marko`, or list the project in `MARKO_SAFE_DIRECTORIES`.
+
+### Custom Implementations in 0.16
+
+These matter only if you implement the interface, or build or extend the class yourself:
+
+| Type | Change |
+|---|---|
+| `PasswordResetTokenRepositoryInterface` | New method `consume()` |
+| `PasskeyCredentialRepositoryInterface` | New method `recordUse()` |
+| `FailedJobHandlerInterface` | New method `handleUndecodablePayload()` |
+| `SessionHandlerInterface` | New method `create_sid()`. Return `SessionIdGenerator::generate()` |
+| `LoginThrottleInterface` | `ensureNotLockedOut()`, `recordFailure()` and `clear()` take a last argument `?AuthenticatableInterface $user = null` |
+| `TwoFactorManager` | New last argument `CacheInterface $cache` |
+| `TwoFactorChallenge` | New last arguments `CacheInterface $cache` and `ClockInterface $clock` |
+| `PasskeyRegistration` | New argument `PasswordConfirmationInterface $passwordConfirmation`, after `$clientDataVerifier` |
+| `FileSessionHandler`, `DatabaseSessionHandler` | New last argument `SessionIdGenerator $sessionIdGenerator` |
+| `LogConfig` | New last argument `ProjectPaths $paths` |
+| `RrYamlTemplate::render()` | New last argument `int $maxRequestSize` |
+
+The [0.16.0 release notes](https://github.com/marko-php/marko/releases/tag/0.16.0) list every change.
+
+## From 0.14 to 0.15
+
+Most apps need no code changes. Check these:
+
+- **PostgreSQL migrations run in a transaction**, one for each migration, so a failed one leaves nothing behind. A migration with a statement that PostgreSQL refuses in a transaction, such as `CREATE INDEX CONCURRENTLY`, now fails. So does one that catches a failed statement and goes on. Put [`#[WithoutTransaction]`](/docs/packages/database/#opting-out-with-withouttransaction) on its class.
+- **`queue:work` and `schedule:work` reset shared services** between jobs and runs: database connections, the session and the auth guards. A job that returns with an open transaction loses that work. Use `transaction()` in jobs.
+- **`Worker` and `ScheduleWorkCommand`** take a new argument, `RequestStateResetter $requestStateResetter`. This matters only if you build or extend them yourself.
+- **Plugins on an interface.** The object you inject now also passes `instanceof` for the other interfaces of the class behind the plugin. Check code that relied on `false`, for example `$connection instanceof TransactionInterface` with the debugbar installed.
+
+The [0.15.0 release notes](https://github.com/marko-php/marko/releases/tag/0.15.0) list every change.
 
 ## Related Links
 

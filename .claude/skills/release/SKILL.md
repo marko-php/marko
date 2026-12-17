@@ -264,6 +264,21 @@ Then, for each advisory the gate listed as fixed:
 
 Report each published advisory with its URL. If one fails, say which and leave it a draft.
 
+### Reply in the announcement threads
+
+Skip this when no advisory was published. The Release Announce workflow posts the release to
+#releases and #general and never mentions security fixes, because it can run before the
+advisories are public. Once they are published, reply **in the thread** of that announcement
+in both channels. The reply names the affected packages, says to upgrade to the new version,
+and links <https://github.com/marko-php/marko/security/advisories>. Use no `@channel`, and
+give no details beyond what the advisories say.
+
+Post as the announcement's bot: `chat.postMessage` with `thread_ts` set to the `ts` of the
+announcement (find it with `conversations.history`, its text holds `Marko <version> release`)
+and `username` set to `The Marko Knight`. The bot token is only a CI secret, so ask the user
+to export `SLACK_BOT_TOKEN`. Without it, give the user the reply text to post. If the
+announcement is missing in a channel, say so instead of starting a new message there.
+
 ## Guardrails
 
 - **Never publish an advisory before its fix can be installed**, and never publish one the

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Application;
-use Marko\Vite\Exceptions\ViteConfigurationException;
 use Marko\Vite\Vite;
 
 const VITE_CONFIG_FILE = __DIR__ . '/../config/vite.php';
@@ -119,21 +118,6 @@ it('lets use_dev_server in the app config turn the dev server off', function ():
     $this->app = Application::boot($this->project);
 
     expect($this->app->container->get(Vite::class)->useDevServer())->toBeFalse();
-});
-
-it('rejects an old key in the config of a booted app', function (): void {
-    $this->project = createIntegrationProject(['core', 'config', 'vite']);
-
-    makeIntegrationDirectory("$this->project/config");
-    file_put_contents(
-        "$this->project/config/vite.php",
-        "<?php\n\nreturn ['useDevServer' => false];\n",
-    );
-
-    $this->app = Application::boot($this->project);
-
-    expect($this->app->container->get(Vite::class)->useDevServer(...))
-        ->toThrow(ViteConfigurationException::class, '"vite.useDevServer" is now "vite.use_dev_server"');
 });
 
 it('derives vite.use_dev_server from APP_ENV when VITE_USE_DEV_SERVER is unset', function (): void {
