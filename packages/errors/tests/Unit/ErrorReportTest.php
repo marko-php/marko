@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Exception;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Errors\ErrorReport;
+use Marko\Errors\RequestContext;
 use Marko\Errors\Severity;
 use ReflectionClass;
 
@@ -119,6 +120,28 @@ describe('ErrorReport', function (): void {
         expect($report1->id)->toBeString();
         expect($report1->id)->not->toBeEmpty();
         expect($report1->id)->not->toBe($report2->id);
+    });
+
+    it('carries the request context it was created with', function (): void {
+        $request = new RequestContext(method: 'POST', path: '/orders', route: 'OrderController::store');
+
+        $report = ErrorReport::fromThrowable(
+            new Exception('Test error'),
+            Severity::Error,
+            new DateTimeImmutable(),
+            $request,
+        );
+
+        expect($report->request)->toBe($request)
+            ->and($request->method)->toBe('POST')
+            ->and($request->path)->toBe('/orders')
+            ->and($request->route)->toBe('OrderController::store');
+    });
+
+    it('has no request context by default', function (): void {
+        $report = ErrorReport::fromThrowable(new Exception('Test error'), Severity::Error, new DateTimeImmutable());
+
+        expect($report->request)->toBeNull();
     });
 
     it('is immutable after creation', function (): void {

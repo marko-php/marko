@@ -13,7 +13,7 @@ composer require marko/routing
 
 ## Configuration
 
-`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it. `trusted_proxies` and `trusted_proxy_headers` tell the app which proxies in front of it to believe, see [Behind a Proxy](#behind-a-proxy):
+`url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it. `trusted_proxies` and `trusted_proxy_headers` tell the app which proxies in front of it to believe, see [Behind a Proxy](#behind-a-proxy). `error_reporters` lists the classes that receive every unexpected exception, see [Reporting and rendering unexpected exceptions](#reporting-and-rendering-unexpected-exceptions):
 
 ```php title="config/routing.php"
 use Marko\Config\Env;
@@ -31,6 +31,7 @@ return [
     ],
     'trusted_proxies' => Env::list('ROUTING_TRUSTED_PROXIES', []),                       // addresses, ranges or '*'; empty trusts no proxy
     'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'), // 'x-forwarded' or 'forwarded'
+    'error_reporters' => [], // ErrorReporterInterface classes, called in order; needs marko/errors
 ];
 ```
 
@@ -1136,7 +1137,7 @@ The message is client-facing: it is sent as `message` in the response body. When
 
 The middleware pipeline catches any exception implementing `Marko\Core\Exceptions\HttpExceptionInterface` **at the depth it was thrown** and turns it into a `Response`. Every middleware outside that point still runs, so CORS headers, security headers, session saving and similar decorations apply to error responses too. (A 404 or 405 from the router itself only passes through the global middleware marked `#[RunsOnUnmatched]`; see [Which middleware runs](#which-middleware-runs).) This works the same under PHP-FPM and [RoadRunner](/docs/packages/roadrunner/).
 
-Any other throwable is not caught: it propagates out of `Router::handle()` to the installed error handler ([`marko/errors-simple`](/docs/packages/errors-simple/) or [`marko/errors-advanced`](/docs/packages/errors-advanced/)), which renders a `500`.
+Any other throwable is an unexpected exception. The pipeline hands it once to the [unhandled exception handler](#reporting-and-rendering-unexpected-exceptions) to report. By default the handler renders nothing, so the exception still propagates out of `Router::handle()` to the installed error handler ([`marko/errors-simple`](/docs/packages/errors-simple/) or [`marko/errors-advanced`](/docs/packages/errors-advanced/)), which renders a `500`.
 
 #### Framework exceptions
 
@@ -1267,6 +1268,54 @@ class BrandedExceptionRenderer extends ExceptionRenderer
     }
 }
 ```
+
+#### Reporting and rendering unexpected exceptions
+
+An unexpected exception is any throwable that is not an `HttpExceptionInterface`. When one is thrown in the middleware pipeline, the pipeline calls `UnhandledExceptionHandlerInterface::report()` and then `render()`, once, with the exception and the `Request`.
+
+To send exceptions to a service such as Sentry, list your reporters in `config/routing.php`. They must implement `Marko\Errors\Contracts\ErrorReporterInterface` from [marko/errors](/docs/packages/errors/), which `marko/routing` only suggests, so install it:
+
+```php title="config/routing.php"
+return [
+    'error_reporters' => [
+        App\Monitoring\SentryReporter::class,
+    ],
+];
+```
+
+- The list is empty by default. The reporters are called in order, each one built through the container.
+- `ErrorReport::$request` is a `RequestContext`: the method, the path without the query string, and the route as `Controller::action` (or `null` when no route matched). It is `null` outside the pipeline. The path can hold a secret, such as `/reset/{token}`, so check it before you send it on.
+- The list is read and checked at the first unexpected exception, not at boot. After you configure it, trigger one to see that it works.
+
+`render()` returns `null` by default, so the exception reaches the global error handler as before. To send your own page, extend `UnhandledExceptionHandler` and override `render()`:
+
+```php title="app/web/src/Http/PageUnhandledExceptionHandler.php"
+use Marko\Core\Attributes\Preference;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\Routing\Http\UnhandledExceptionHandler;
+use Throwable;
+
+#[Preference(replaces: UnhandledExceptionHandler::class)]
+class PageUnhandledExceptionHandler extends UnhandledExceptionHandler
+{
+    public function render(
+        Throwable $exception,
+        Request $request,
+    ): ?Response {
+        return Response::html('<h1>Something went wrong</h1>', 500);
+    }
+}
+```
+
+The response flows back through the outer middleware, so it gets their headers. A middleware that reacts to exceptions, such as one that rolls back a transaction, now sees a response, as it does for HTTP exceptions.
+
+When something goes wrong while reporting:
+
+- A reporter that throws is written to the PHP error log together with the original exception. The next reporters still run, and the original goes on.
+- A reporter that cannot run throws `ErrorReporterException` in place of the original, with the original as its previous exception, and both are logged. That covers a class that does not exist, one that does not implement `ErrorReporterInterface`, one with a missing binding, `marko/errors` not installed, and a setting that is not a list.
+
+Not covered: HTTP exceptions (`404`, `422` and so on, which render as above), exceptions thrown before routing, exceptions while a streamed response is being sent, console commands and queue jobs. If a middleware wraps an exception in a new one, the new exception is reported again as its own exception.
 
 ### Route Cache
 
@@ -1747,6 +1796,8 @@ public function headerValueFor(string $path): string;
 
 `RoutingConfig::fileOffload()` returns the configured `FileOffload`, or `null` when `routing.file_offload.header` is empty.
 
+`RoutingConfig::errorReporters()` returns the `routing.error_reporters` list, `[]` by default. It throws `ConfigException` when the setting is not a list.
+
 ### Cookie
 
 ```php
@@ -1907,6 +1958,43 @@ public function respond(
     Request $request,
 ): ?Response; // first matching responder's response, or null
 ```
+
+### UnhandledExceptionHandlerInterface
+
+```php
+use Marko\Routing\Http\UnhandledExceptionHandlerInterface;
+
+public function report(
+    Throwable $exception,
+    Request $request,
+): void;
+public function render(
+    Throwable $exception,
+    Request $request,
+): ?Response; // null sends the exception on to the global error handler
+```
+
+The pipeline calls `report()` and then `render()` once for each unexpected exception, at the depth where it was thrown. Anything the handler throws is logged and the original exception goes on, except `ErrorReporterException`, which leaves the pipeline in its place.
+
+### UnhandledExceptionHandler
+
+The default implementation, bound to the interface. `report()` calls the `routing.error_reporters` with an `ErrorReport` that carries a `RequestContext`. `render()` returns `null`. Replace it with `#[Preference(replaces: UnhandledExceptionHandler::class)]` and override `render()`.
+
+```php
+use Marko\Routing\Http\UnhandledExceptionHandler;
+
+public function __construct(
+    ContainerInterface $container,
+    RoutingConfig $routingConfig,
+    ClockInterface $clock,
+);
+```
+
+A subclass with its own constructor must pass these three to `parent::__construct()`.
+
+### ErrorReporterException
+
+`Marko\Routing\Exceptions\ErrorReporterException` extends `MarkoException`. It is thrown when a configured reporter cannot run: the class does not exist, does not implement `ErrorReporterInterface`, cannot be built by the container, `marko/errors` is missing, or `error_reporters` is not a list. `getPrevious()` is the exception that should have been reported.
 
 ### PathPattern
 

@@ -151,7 +151,7 @@ A request whose session is only read and then discarded (a cookieless visitor on
 
 ### Security Headers
 
-Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)). The exception is an uncaught error that is not an HTTP exception: it passes through the middleware to your error handler, so that `500` page carries none of these headers.
+Installing `marko/security` adds protective headers to every response. Its `module.php` registers `SecurityHeadersMiddleware` as **global** middleware, outside `CsrfMiddleware` so a `419` carries the headers too. It declares `#[RunsOnUnmatched]`, so 404 and 405 responses get them as well (see [Which middleware runs](/docs/packages/routing/#which-middleware-runs)). The exception is an unexpected error that is not an HTTP exception: by default it passes through the middleware to your error handler, so that `500` page carries none of these headers. A page you render with an [unhandled exception handler](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) does pass through the middleware and gets them.
 
 Headers are configured in `config/security.php` under the `headers` key (see [Configuration](#configuration) above):
 

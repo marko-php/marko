@@ -23,12 +23,14 @@ readonly class ErrorReport
         public string $context,
         public string $suggestion,
         public ?Throwable $previous,
+        public ?RequestContext $request,
     ) {}
 
     public static function fromThrowable(
         Throwable $throwable,
         Severity $severity,
         DateTimeImmutable $timestamp,
+        ?RequestContext $request = null,
     ): self {
         return new self(
             id: bin2hex(random_bytes(16)),
@@ -43,6 +45,7 @@ readonly class ErrorReport
             context: $throwable instanceof MarkoException ? $throwable->getContext() : '',
             suggestion: $throwable instanceof MarkoException ? $throwable->getSuggestion() : '',
             previous: $throwable->getPrevious(),
+            request: $request,
         );
     }
 }

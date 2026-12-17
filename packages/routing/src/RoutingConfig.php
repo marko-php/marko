@@ -77,6 +77,17 @@ readonly class RoutingConfig
     }
 
     /**
+     * The reporter classes called for every unexpected exception, in order.
+     *
+     * @return array<mixed>
+     * @throws ConfigNotFoundException
+     */
+    public function errorReporters(): array
+    {
+        return $this->config->getArray('routing.error_reporters');
+    }
+
+    /**
      * The proxies whose forwarded headers are believed: addresses, ranges and `*`.
      *
      * Empty when the key is missing. This is a deliberate exception to "no fallbacks": the router

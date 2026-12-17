@@ -43,4 +43,10 @@ return [
 
     // The header family that counts: 'x-forwarded' (X-Forwarded-For, -Proto and -Host) or 'forwarded'.
     'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'),
+
+    // Classes that implement Marko\Errors\Contracts\ErrorReporterInterface, called in order for
+    // every unexpected exception thrown while a request is handled. Needs marko/errors. A report
+    // carries the request's method, path and route, never the query string. A path such as
+    // /reset/{token} can itself hold a secret: check it before you send it to another service.
+    'error_reporters' => [],
 ];

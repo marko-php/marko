@@ -11,12 +11,14 @@
         "marko/core": "self.version"
     },
     "require-dev": {
+        "marko/errors": "self.version",
         "marko/filesystem": "self.version",
         "marko/filesystem-local": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },
     "suggest": {
+        "marko/errors": "Report unexpected exceptions with their request to the ErrorReporterInterface classes in routing.error_reporters",
         "marko/filesystem": "Serve files from a filesystem disk with FilesystemFileSource"
     },
     "autoload": {
