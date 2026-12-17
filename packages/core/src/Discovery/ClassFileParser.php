@@ -242,7 +242,7 @@ class ClassFileParser
             }
         } catch (Error $e) {
             $missingClass = MarkoException::extractMissingClass($e);
-            $missingPackage = $missingClass !== null ? MarkoException::inferPackageName($missingClass) : null;
+            $missingPackage = $missingClass !== null ? MarkoException::inferBasePackageName($missingClass) : null;
             if (
                 $missingClass !== null
                 && $missingPackage !== null
