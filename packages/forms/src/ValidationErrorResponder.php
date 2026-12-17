@@ -22,13 +22,15 @@ use Uri\WhatWg\Url;
  * the errors and the submitted input, then redirect back (303) so the form
  * shows them.
  *
- * It answers every route once marko/forms is installed. It passes (returns
- * null, so the routing pipeline renders its 422 response) for any other
- * exception, for requests that want JSON or send a JSON body, and for routes
- * without a session. The redirect goes to the Referer only when it has the
- * request's origin; otherwise to forms.fallback_redirect.
+ * It is registered for ValidationException only and answers every route once
+ * marko/forms is installed. It passes (returns null, so the routing pipeline
+ * renders its 422 response) for requests that want JSON or send a JSON body,
+ * and for routes without a session; the instanceof check in respond() keeps
+ * direct callers safe with any other exception. The redirect goes to the
+ * Referer only when it has the request's origin; otherwise to
+ * forms.fallback_redirect.
  */
-#[HttpExceptionResponder]
+#[HttpExceptionResponder(exception: ValidationException::class)]
 readonly class ValidationErrorResponder implements HttpExceptionResponderInterface
 {
     private const array DEFAULT_PORTS = [80, 443];

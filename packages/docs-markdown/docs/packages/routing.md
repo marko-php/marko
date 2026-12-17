@@ -1184,17 +1184,17 @@ use Marko\Routing\Http\HttpExceptionResponderInterface;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
-#[HttpExceptionResponder(priority: 10)]
+#[HttpExceptionResponder(
+    priority: 10,
+    exception: SubscriptionExpiredException::class,
+)]
 class SubscriptionExpiredResponder implements HttpExceptionResponderInterface
 {
     public function respond(
         HttpExceptionInterface $exception,
         Request $request,
     ): ?Response {
-        if (
-            !$exception instanceof SubscriptionExpiredException
-            || $request->wantsJson()
-        ) {
+        if ($request->wantsJson()) {
             return null;
         }
 
@@ -1203,7 +1203,25 @@ class SubscriptionExpiredResponder implements HttpExceptionResponderInterface
 }
 ```
 
-`ExceptionRenderer` asks the responders highest `priority` first (default `0`; equal priorities keep module load order); the first non-null response wins, and when every responder passes it renders as usual. Responders run where the exception is rendered, so their response still flows back out through every middleware. Each responder is built once, through the container, on the first HTTP exception, so it can inject its dependencies. A class with the attribute that does not implement the interface throws `HttpExceptionResponderException` at boot. Responders are stored in the [route cache](#route-cache) along with the routes.
+The optional `exception`, `method` and `path` filters decide which exceptions the responder is asked about. Each takes one value or a list:
+
+```php
+#[HttpExceptionResponder(
+    exception: [SubscriptionExpiredException::class, PaymentFailedException::class],
+    method: ['GET', 'POST'],
+    path: 'billing/*',
+)]
+```
+
+- Filters combine with AND, and the entries in one list combine with OR. The example above matches a subscription or payment exception on a `GET` or `POST` request under `/billing`.
+- `exception` takes classes or interfaces. A parent class or interface also covers its subclasses.
+- `method` takes upper-case HTTP methods. `GET` also covers `HEAD`.
+- `path` uses `*` for any characters. The leading slash is optional. `admin/*` does not match `/admin` itself, so list `admin` too when you need both.
+- With no filter, the responder is asked about every HTTP exception.
+
+A class in `exception` that does not exist or is not an HTTP exception, an unknown `method`, or an empty filter throws `HttpExceptionResponderException` at boot.
+
+`ExceptionRenderer` asks the responders highest `priority` first (default `0`; equal priorities keep module load order); the first non-null response wins, and when every responder passes it renders as usual. Responders run where the exception is rendered, so their response still flows back out through every middleware. Each responder is built once, through the container, the first time an exception matches its filters, so it can inject its dependencies and a responder that never matches is never built. A class with the attribute that does not implement the interface throws `HttpExceptionResponderException` at boot. Responders are stored in the [route cache](#route-cache) along with the routes.
 
 A `#[Preference]` for `ExceptionRenderer` that declares its own constructor must accept the `HttpExceptionResponderRegistry` and pass it to `parent::__construct()`, or responders are skipped.
 
@@ -1844,7 +1862,18 @@ public function respond(
 ): ?Response; // null passes
 ```
 
-Register an implementation with `#[HttpExceptionResponder(priority: 0)]` (`Marko\Routing\Attributes\HttpExceptionResponder`).
+Register an implementation with `#[HttpExceptionResponder]` (`Marko\Routing\Attributes\HttpExceptionResponder`):
+
+```php
+use Marko\Routing\Attributes\HttpExceptionResponder;
+
+public function __construct(
+    public int $priority = 0,
+    public string|array|null $exception = null, // a class or interface, or a list of them
+    public string|array|null $method = null,    // an HTTP method, or a list
+    public string|array|null $path = null,      // a path pattern, or a list
+);
+```
 
 ### HttpExceptionResponderRegistry
 
@@ -1853,11 +1882,24 @@ The discovered responders, highest priority first. `RoutingBootstrapper` registe
 ```php
 use Marko\Routing\Http\HttpExceptionResponderRegistry;
 
-public function responders(): array; // list<HttpExceptionResponderInterface>
+public function responders(): array; // list<HttpExceptionResponderInterface>, all of them, builds each
 public function respond(
     HttpExceptionInterface $exception,
     Request $request,
-): ?Response;
+): ?Response; // first matching responder's response, or null
+```
+
+### PathPattern
+
+Matches a request path against a pattern where `*` stands for any characters, slashes included. The leading slash is ignored on both sides.
+
+```php
+use Marko\Routing\PathPattern;
+
+public static function matches(
+    string $pattern,
+    string $path,
+): bool;
 ```
 
 ### Parameter Resolution

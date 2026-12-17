@@ -60,6 +60,16 @@ describe('ValidationErrorResponder', function (): void {
             ->and($attributes)->toHaveCount(1);
     });
 
+    it('is registered for validation exceptions only', function (): void {
+        $attribute = new ReflectionClass(ValidationErrorResponder::class)
+            ->getAttributes(HttpExceptionResponder::class)[0]
+            ->newInstance();
+
+        expect($attribute->exception)->toBe(ValidationException::class)
+            ->and($attribute->method)->toBeNull()
+            ->and($attribute->path)->toBeNull();
+    });
+
     it('passes on HTTP exceptions other than ValidationException', function (): void {
         $harness = new FormsHarness();
 
