@@ -124,6 +124,26 @@ Adds two counts above every class declaration.
 
 Every feature reads from the `IndexCache` provided by `marko/codeindexer`. The cache loads lazily on first access and rebuilds automatically when source files change. No editor restart is needed when you add new config keys, templates, translations, or plugin/observer classes — the next LSP query rebuilds and returns fresh data.
 
+## Memory limit
+
+The server runs with PHP's own `memory_limit`, 128M by default. That is enough for most projects: the index of a real app with 79 modules needs about 10 MB. What counts is the largest single PHP file in a Marko module, because parsing a file takes roughly 270 times its size. A generated file of half a megabyte or more can exceed 128M.
+
+When the server runs out of memory, it stops and writes a message to stderr that names the limit.
+
+With the Claude Code plugin, set `MARKO_LSP_MEMORY_LIMIT` in the environment Claude Code starts in, or in `.claude/settings.json`. Then restart Claude Code:
+
+```json title=".claude/settings.json"
+{
+    "env": {
+        "MARKO_LSP_MEMORY_LIMIT": "512M"
+    }
+}
+```
+
+The value is a PHP memory size: bytes, or a whole number with `K`, `M` or `G`. `-1` means no limit. The launcher refuses anything else, such as `512MB`. Without the variable, PHP's own setting applies.
+
+In an editor config, pass the limit to PHP instead: `php -d memory_limit=512M vendor/bin/marko lsp:serve`.
+
 ## Editor setup
 
 `marko/devai` sets up the language server for Claude Code through the `marko-lsp` plugin; it does not register it with the other agents. For any other editor, point your LSP client at `marko lsp:serve` over stdio.

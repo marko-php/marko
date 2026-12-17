@@ -7,6 +7,7 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Lsp\Commands\ServeCommand;
 use Marko\Lsp\Server\LspServer;
+use Marko\Lsp\Server\OutOfMemoryNotice;
 
 it('is registered via Command attribute with name lsp:serve', function () {
     $reflection = new ReflectionClass(ServeCommand::class);
@@ -112,4 +113,36 @@ it('logs startup diagnostics to stderr only', function () {
 
     expect($source)->toContain('STDERR');
     expect($source)->toContain('fwrite');
+});
+
+it('registers the notice before serving', function () {
+    $calls = new ArrayObject();
+    $server = new class ($calls) extends LspServer
+    {
+        public function __construct(
+            private ArrayObject $calls,
+        ) {
+            // skip parent constructor
+        }
+
+        public function serve(): void
+        {
+            $this->calls[] = 'serve';
+        }
+    };
+    $notice = new readonly class ($calls) extends OutOfMemoryNotice
+    {
+        public function __construct(
+            private ArrayObject $calls,
+        ) {}
+
+        public function register(): void
+        {
+            $this->calls[] = 'register';
+        }
+    };
+
+    (new ServeCommand($server, $notice))->execute(new Input([]), new Output(fopen('php://memory', 'w+')));
+
+    expect($calls->getArrayCopy())->toBe(['register', 'serve']);
 });

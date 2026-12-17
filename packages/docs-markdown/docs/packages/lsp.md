@@ -36,6 +36,8 @@ require('lspconfig').marko_lsp.setup{}
 
 `nvim-lspconfig` has no built-in Marko entry, so the first statement defines one.
 
+If the server runs out of memory, it stops and says so on stderr. See [Memory limit](/docs/ai-assisted-development/lsp/#memory-limit) for how to raise it in Claude Code or in an editor.
+
 ## Capabilities
 
 The server advertises the following on `initialize`:

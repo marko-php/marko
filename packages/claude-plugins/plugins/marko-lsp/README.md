@@ -44,6 +44,10 @@ claude plugin list
 
 You should see `marko-lsp` in the output with status `enabled`.
 
+## Memory limit
+
+If the server stops because it ran out of memory, set `MARKO_LSP_MEMORY_LIMIT` (for example `512M`) in the environment Claude Code starts in, and restart Claude Code. Without the variable, PHP's own `memory_limit` applies. See the [LSP reference](https://marko.build/docs/ai-assisted-development/lsp/#memory-limit).
+
 ## Requirements
 
 - `marko/devai` installed in your project (`composer require marko/devai`)
