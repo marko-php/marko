@@ -7,7 +7,8 @@ namespace Marko\Filesystem\Contracts;
 use Marko\Filesystem\Exceptions\FilesystemException;
 
 /**
- * Implemented by a driver factory that builds capabilities for a disk.
+ * Implemented by a driver factory that builds capabilities for a disk, and by a disk put in
+ * place with FilesystemManagerInterface::useDisk() that builds its own.
  */
 interface DiskCapabilityFactoryInterface
 {

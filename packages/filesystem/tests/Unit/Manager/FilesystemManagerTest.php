@@ -335,22 +335,82 @@ it('throws when the driver factory returns an object without the capability', fu
     }
 });
 
+/**
+ * A disk that builds its own capability objects and records what it was asked for.
+ */
+class CapabilityBuildingDisk extends FakeFilesystem implements DiskCapabilityFactoryInterface
+{
+    /** @var array<int, array{string, string, FilesystemInterface, array<string, mixed>}> */
+    public array $calls = [];
+
+    public function __construct(
+        private readonly ?object $capabilityObject,
+    ) {
+        parent::__construct(clock: new FakeClock(), public: false);
+    }
+
+    public function createCapability(
+        string $capability,
+        string $diskName,
+        FilesystemInterface $disk,
+        array $config,
+    ): ?object {
+        $this->calls[] = [$capability, $diskName, $disk, $config];
+
+        return $this->capabilityObject;
+    }
+}
+
+it('returns the capability a replaced disk builds itself', function (): void {
+    $urls = stubTemporaryUrls();
+    $disk = new CapabilityBuildingDisk($urls);
+    $manager = filesystemManagerUnderTest();
+    $manager->useDisk('unconfigured', $disk);
+
+    $first = $manager->capability(TemporaryUrlInterface::class, 'unconfigured');
+    $second = $manager->capability(TemporaryUrlInterface::class, 'unconfigured');
+
+    expect($first)->toBe($urls)
+        ->and($second)->toBe($urls)
+        ->and($disk->calls)->toHaveCount(1)
+        ->and($disk->calls[0][0])->toBe(TemporaryUrlInterface::class)
+        ->and($disk->calls[0][1])->toBe('unconfigured')
+        ->and($disk->calls[0][2])->toBe($disk)
+        ->and($disk->calls[0][3])->toBeEmpty();
+});
+
+it('asks the new disk after a disk with a built capability is replaced', function (): void {
+    $oldUrls = stubTemporaryUrls();
+    $newUrls = stubTemporaryUrls();
+    $manager = filesystemManagerUnderTest();
+    $manager->useDisk('s3', new CapabilityBuildingDisk($oldUrls));
+    $manager->capability(TemporaryUrlInterface::class, 's3');
+
+    $manager->useDisk('s3', new CapabilityBuildingDisk($newUrls));
+
+    expect($manager->capability(TemporaryUrlInterface::class, 's3'))->toBe($newUrls);
+});
+
+it('asks no driver factory for a replaced disk that builds no capabilities', function (): void {
+    $factory = new RecordingCapabilityFactory(stubTemporaryUrls());
+    $manager = filesystemManagerUnderTest($factory);
+    $disk = new DefaultFilesystem($manager);
+
+    $manager->useDisk('s3', $disk);
+
+    try {
+        $manager->capability(TemporaryUrlInterface::class, 's3');
+        $this->fail('Expected UnsupportedFilesystemFeatureException');
+    } catch (UnsupportedFilesystemFeatureException $exception) {
+        expect($exception->getFeature())->toBe(TemporaryUrlInterface::class)
+            ->and($exception->getDriver())->toBe(DefaultFilesystem::class)
+            ->and($factory->calls)->toBeEmpty();
+    }
+});
+
 it('forwards a ranged read of the default filesystem to the default disk', function (): void {
-    $disk = new class (clock: new FakeClock(), public: false) extends FakeFilesystem implements RangedReadInterface
-    {
-        /** @var array<int, array{string, int, ?int}> */
-        public array $ranges = [];
-
-        public function readRange(
-            string $path,
-            int $offset,
-            ?int $length = null,
-        ): iterable {
-            $this->ranges[] = [$path, $offset, $length];
-
-            yield 'chunk';
-        }
-    };
+    $disk = new FakeFilesystem(clock: new FakeClock(), public: false, capabilities: [RangedReadInterface::class]);
+    $disk->write('media/clip.bin', '0123456789abcdefghij');
     $manager = filesystemManagerUnderTest();
     $manager->useDisk(null, $disk);
     $filesystem = new DefaultFilesystem($manager);
@@ -359,6 +419,5 @@ it('forwards a ranged read of the default filesystem to the default disk', funct
 
     $chunks = [...$filesystem->readRange('media/clip.bin', 10, 5)];
 
-    expect($chunks)->toBe(['chunk'])
-        ->and($disk->ranges)->toBe([['media/clip.bin', 10, 5]]);
+    expect(implode('', $chunks))->toBe('abcde');
 });

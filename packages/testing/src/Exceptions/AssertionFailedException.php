@@ -296,6 +296,41 @@ class AssertionFailedException extends MarkoException
         );
     }
 
+    public static function unknownUploadUrl(
+        string $url,
+    ): self {
+        return new self(
+            message: "The fake filesystem did not hand out the upload URL '$url'.",
+            context: "URL: $url",
+            suggestion: 'Send each part to the URL the code under test got from partUrl(), and enable direct uploads with capabilities: [DirectUploadInterface::class].',
+        );
+    }
+
+    public static function expiredUploadUrl(
+        string $url,
+    ): self {
+        return new self(
+            message: "The upload URL '$url' has expired: a real browser would get a 403.",
+            context: "URL: $url",
+            suggestion: 'Ask the code under test for a new part URL, or send the part before the expiration.',
+        );
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    public static function pendingUploads(
+        array $paths,
+    ): self {
+        $list = implode(', ', $paths);
+
+        return new self(
+            message: "Expected every upload on the fake filesystem to be completed or aborted but these are pending: $list",
+            context: 'Pending uploads: ' . count($paths),
+            suggestion: 'Complete or abort the uploads in the code under test, or update your test expectation.',
+        );
+    }
+
     /**
      * @param list<string> $acquired
      */
