@@ -52,16 +52,54 @@ function searchWiringClass(
 }
 
 /**
+ * Write the classes (one class per file) of a module at the given path. A `__NS__` in a class body stands
+ * for the namespace. When the module is a vendor package, nothing autoloads the temporary vendor/, so the
+ * class files are loaded here.
+ *
+ * @param array<string, string> $classes Class name => class body
+ */
+function writeSearchWiringClasses(
+    string $modulePath,
+    string $namespace,
+    array $classes,
+    bool $load = false,
+): void {
+    makeIntegrationDirectory("$modulePath/src");
+
+    foreach ($classes as $name => $body) {
+        $file = "$modulePath/src/$name.php";
+        file_put_contents(
+            $file,
+            str_replace(
+                '__NS__',
+                $namespace,
+                "<?php\n\ndeclare(strict_types=1);\n\nnamespace __NS__;\n\n$body\n",
+            ),
+        );
+
+        if ($load) {
+            require_once $file;
+        }
+    }
+}
+
+/**
  * Boot a temporary project with the real module.php files and an app module holding the given classes
  * (one class per file) and an optional module.php. Every project gets its own namespace, because classes
  * stay loaded in the process. A `__NS__` in a class body or in the module file stands for that namespace.
  * The database holds a `posts` table with three rows, one of them matching "Hello".
  *
+ * A vendor package (`acme/other-search`, namespace `{namespace}Vendor`) is written too when it has a
+ * module file or classes; `__NS__` in its files stands for its own namespace.
+ *
  * @param array<string, string> $classes Class name => class body
+ * @param array<string, string> $vendorClasses Class name => class body of the vendor package
  */
 function bootSearchWiring(
     array $classes = [],
     string $moduleFile = '',
+    array $vendorClasses = [],
+    string $vendorModuleFile = '',
 ): Application {
     $project = createIntegrationProject(SEARCH_WIRING_PACKAGES);
     $namespace = 'SearchWiring' . bin2hex(random_bytes(6));
@@ -89,15 +127,22 @@ function bootSearchWiring(
         file_put_contents("$project/app/shop/module.php", str_replace('__NS__', $namespace, $moduleFile));
     }
 
-    foreach ($classes as $name => $body) {
+    writeSearchWiringClasses("$project/app/shop", $namespace, $classes);
+
+    if ($vendorModuleFile !== '') {
+        $vendorNamespace = $namespace . 'Vendor';
+        $vendorPath = "$project/vendor/acme/other-search";
+        makeIntegrationDirectory($vendorPath);
         file_put_contents(
-            "$project/app/shop/src/$name.php",
-            str_replace(
-                '__NS__',
-                $namespace,
-                "<?php\n\ndeclare(strict_types=1);\n\nnamespace __NS__;\n\n$body\n",
-            ),
+            "$vendorPath/composer.json",
+            json_encode([
+                'name' => 'acme/other-search',
+                'autoload' => ['psr-4' => ["$vendorNamespace\\" => 'src/']],
+                'extra' => ['marko' => ['module' => true]],
+            ], JSON_THROW_ON_ERROR),
         );
+        file_put_contents("$vendorPath/module.php", str_replace('__NS__', $vendorNamespace, $vendorModuleFile));
+        writeSearchWiringClasses($vendorPath, $vendorNamespace, $vendorClasses, load: true);
     }
 
     $app = Application::boot($project);
@@ -150,7 +195,7 @@ it('points to the factory when SearchInterface is requested without a binding', 
         ->and($caught->getSuggestion())->toContain(SearchDriverFactoryInterface::class);
 });
 
-it('resolves the search driver factory from the container', function (): void {
+it('uses the database driver factory when no module binds one', function (): void {
     $app = bootSearchWiring();
 
     expect($app->container->get(SearchDriverFactoryInterface::class))
@@ -217,8 +262,14 @@ it('lets an application bind SearchInterface with the factory', function (): voi
         ->and($result->total)->toBe(1);
 });
 
-it('replaces the factory with a Preference', function (): void {
-    $app = bootSearchWiring([
+/**
+ * The classes of a package for another engine: a driver and the factory that makes it.
+ *
+ * @return array<string, string>
+ */
+function otherEngineClasses(): array
+{
+    return [
         'OtherEngineDriver' => <<<'PHP'
             use Marko\Search\Contracts\SearchInterface;
             use Marko\Search\Value\SearchCriteria;
@@ -235,12 +286,10 @@ it('replaces the factory with a Preference', function (): void {
             }
             PHP,
         'OtherEngineFactory' => <<<'PHP'
-            use Marko\Core\Attributes\Preference;
             use Marko\Search\Contracts\SearchableInterface;
             use Marko\Search\Contracts\SearchDriverFactoryInterface;
             use Marko\Search\Contracts\SearchInterface;
 
-            #[Preference(replaces: SearchDriverFactoryInterface::class)]
             readonly class OtherEngineFactory implements SearchDriverFactoryInterface
             {
                 public function create(
@@ -251,7 +300,53 @@ it('replaces the factory with a Preference', function (): void {
                 }
             }
             PHP,
-    ]);
+    ];
+}
+
+it('lets a vendor package bind its own search driver factory', function (): void {
+    $app = bootSearchWiring(
+        vendorClasses: otherEngineClasses(),
+        vendorModuleFile: <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Marko\Search\Contracts\SearchDriverFactoryInterface;
+
+            return [
+                'bindings' => [
+                    SearchDriverFactoryInterface::class => \__NS__\OtherEngineFactory::class,
+                ],
+            ];
+            PHP,
+    );
+
+    $factory = $app->container->get(SearchDriverFactoryInterface::class);
+    $driver = $factory->create('posts', new WiringPostSearchable());
+
+    expect($factory)
+        ->toBeInstanceOf(searchWiringState()['namespace'] . 'Vendor\OtherEngineFactory')
+        ->not->toBeInstanceOf(DatabaseSearchDriverFactory::class)
+        ->and($driver->search('Hello', SearchCriteria::create('Hello'))->items)->toBe([['engine' => 'other']]);
+});
+
+it('lets an app module bind its own search driver factory', function (): void {
+    $app = bootSearchWiring(
+        otherEngineClasses(),
+        <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Marko\Search\Contracts\SearchDriverFactoryInterface;
+
+            return [
+                'bindings' => [
+                    SearchDriverFactoryInterface::class => \__NS__\OtherEngineFactory::class,
+                ],
+            ];
+            PHP,
+    );
 
     $factory = $app->container->get(SearchDriverFactoryInterface::class);
     $driver = $factory->create('posts', new WiringPostSearchable());
@@ -259,7 +354,6 @@ it('replaces the factory with a Preference', function (): void {
     expect($factory)
         ->toBeInstanceOf(searchWiringClass('OtherEngineFactory'))
         ->not->toBeInstanceOf(DatabaseSearchDriverFactory::class)
-        ->and($driver)->toBeInstanceOf(searchWiringClass('OtherEngineDriver'))
         ->and($driver->search('Hello', SearchCriteria::create('Hello'))->items)->toBe([['engine' => 'other']]);
 });
 

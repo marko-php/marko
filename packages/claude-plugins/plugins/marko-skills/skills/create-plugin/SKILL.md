@@ -31,7 +31,8 @@ public method on a class without rewriting or subclassing it. Common cases:
 - Chain transformations across modules
 
 For **total replacement** of a class, use a Preference instead — that is a separate
-skill (`marko-create-preference`). Plugins and Preferences are complementary; only
+skill (`marko-create-preference`). To replace the implementation of an
+interface, use a binding in `module.php`; a Preference on an interface throws. Plugins and Preferences are complementary; only
 Preferences swap entire implementations.
 
 ## Plugin model — two timings only

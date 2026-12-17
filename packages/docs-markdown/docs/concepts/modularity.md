@@ -73,6 +73,7 @@ return [
 | Key | Purpose |
 |---|---|
 | `bindings` | Map interfaces to concrete implementations |
+| `fallbacks` | Map interfaces to backup implementations that any `bindings` entry replaces (see [Fallbacks](/docs/concepts/dependency-injection/#fallbacks)) |
 | `arguments` | Set individual constructor arguments by parameter name; the rest autowire (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)) |
 | `singletons` | Interfaces or classes that should only be instantiated once |
 | `enabled` | Set to `false` to turn the module off (default `true`) |

@@ -80,6 +80,8 @@ Copy `assets/Pest.php.tmpl` to `tests/Pest.php`. No placeholder substitution nee
 
 If the module is just classes that auto-resolve, **omit `module.php` entirely**. Do not create an empty manifest.
 
+Bind an interface to its implementation under `bindings`. Use `fallbacks` only in a distributable package that offers a backup implementation, one that any module's binding replaces. An app module never needs `fallbacks`. Ask: "Am I choosing the implementation, or only providing a backup? If unsure, use `bindings`." Never put `#[Preference]` on an interface: a Preference replaces a class, and one on an interface throws.
+
 When you do need it, copy `assets/module.php.tmpl` to `<module-root>/module.php` and substitute `{{Vendor}}` and `{{Name}}` placeholders.
 
 ## Step 5 — Add a slim README

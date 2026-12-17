@@ -92,6 +92,50 @@ return [
 ];
 ```
 
+## Fallbacks
+
+A `fallbacks` entry has the same shape as a `bindings` entry: an interface mapped to a class name or a closure. The difference is when it is used. The container uses a fallback only when no module binds the interface. Any binding replaces a fallback, whichever module it comes from and in whatever order the modules load.
+
+| | `bindings` | `fallbacks` |
+|---|---|---|
+| Who uses it | The app, and a package that is the implementation of an interface | A package that only ships a backup |
+| When it is used | Always, unless a module of higher priority binds the interface | Only when no module binds the interface |
+| Two modules at the same priority | `BindingConflictException` | `BindingConflictException`, but only when no module binds the interface |
+| Who wins | The higher priority: `app/`, then `modules/`, then `vendor/` | Any binding. Between fallbacks, the higher priority |
+
+Ask yourself: am I choosing the implementation, or only providing a backup? If you are unsure, use `bindings`.
+
+`marko/errors-simple` is a backup. It handles errors when nothing better is installed, and `marko/errors-advanced` is the better handler. So `errors-simple` declares a fallback:
+
+```php title="packages/errors-simple/module.php"
+return [
+    'fallbacks' => [
+        ErrorHandlerInterface::class => SimpleErrorHandler::class,
+    ],
+    // ...
+];
+```
+
+`errors-advanced` binds the interface:
+
+```php title="packages/errors-advanced/module.php"
+return [
+    'bindings' => [
+        ErrorHandlerInterface::class => AdvancedErrorHandler::class,
+    ],
+    // ...
+];
+```
+
+With both installed, `ErrorHandlerInterface` resolves to `AdvancedErrorHandler`. With only `errors-simple`, it resolves to `SimpleErrorHandler`. `errors-simple` does not need to know about `errors-advanced`, and an app can bind the interface itself to replace both.
+
+Two conflicts are possible, and each has a fix:
+
+- **Two modules at the same priority declare a fallback for one interface, and no module binds it.** The container throws a `BindingConflictException` naming both modules. Bind the interface under `bindings` in an app module to choose one. Nothing is thrown when a binding, or a fallback of a higher priority, already outranks them.
+- **Two modules at the same priority bind one interface.** The container throws a `BindingConflictException` naming both modules. Bind the interface in a module of higher priority (`app/` overrides `modules/` overrides `vendor/`), or remove one binding. If one of the two bindings is only a backup, the package that owns it should move it to `fallbacks`.
+
+A map-style `singletons` entry (`CacheInterface::class => FileCacheDriver::class`) is a binding, so it replaces a fallback. A list-style entry (`CacheInterface::class`) only shares the interface, and it shares a fallback too, in whichever module the entry stands.
+
 ## Argument Substitution
 
 Autowiring fills every constructor parameter from the container. Sometimes one parameter needs a different value: a setting read from config, a specific implementation, or an explicit `null`. The `arguments` key in `module.php` sets individual constructor arguments by parameter name, and every parameter you do not list still autowires.
@@ -358,10 +402,11 @@ Instead, use one of these:
 When the container resolves a dependency, it follows this priority:
 
 1. **Shared instance** — a singleton already built for the requested name is returned as is
-2. **Preference on the requested name** — a class-for-class replacement declared with `#[Preference]`, followed to the last replacement
-3. **Binding** — registered in `module.php`. A closure binding ends the search: the container calls it
-4. **Preference on the bound class** — when a binding maps an interface to a class, that class's Preference is applied
-5. **Auto-resolution** — the container creates the class by resolving its constructor parameters
+2. **Preference on the requested name** — a class-for-class replacement declared with `#[Preference]`, followed to the last replacement. Preferences are on classes, never on interfaces
+3. **Binding** — registered under `bindings` in `module.php`. A closure binding ends the search: the container calls it
+4. **Fallback** — registered under `fallbacks`. It is used only when no module binds the interface, and it is resolved like a binding
+5. **Preference on the bound class** — when a binding or a fallback maps an interface to a class, that class's Preference is applied
+6. **Auto-resolution** — the container creates the class by resolving its constructor parameters
 
 Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them.
 
@@ -391,7 +436,7 @@ The container resolves `PostService`, which triggers resolution of its dependenc
 
 The container cannot auto-resolve:
 
-- **Interfaces** without a binding (throws a clear error telling you to add a binding)
+- **Interfaces** without a binding or a fallback (throws a clear error telling you to add a binding)
 - **Scalar parameters** (`string`, `int`, etc.) without defaults. Give them a value with [`arguments`](#argument-substitution)
 - **Union types** or `mixed` without a binding. A closure in `arguments` can supply them
 
@@ -401,11 +446,20 @@ In all cases, Marko throws a loud, helpful error explaining exactly what's missi
 
 ## Overriding another module's bindings
 
-Sometimes a module needs to replace a binding that a different module — often a vendor package — has already registered. The static `bindings` key cannot do this: the `BindingRegistry` throws a `BindingConflictException` when two same-priority modules attempt to bind the same interface, protecting against accidental conflicts.
+A package that only provides a backup for an interface declares it under [`fallbacks`](#fallbacks). Any binding replaces it, so no override is needed.
+
+Sometimes a module needs to replace a real binding that a different module — often a vendor package — has already registered. The static `bindings` key cannot do this: the `BindingRegistry` throws a `BindingConflictException` when two same-priority modules attempt to bind the same interface, protecting against accidental conflicts.
 
 Modules register highest priority first (`app/`, then `modules/`, then `vendor/`). So when two packages bind the same interface, a module of higher priority settles the conflict by binding the interface itself, whatever its `require` or `sequence`. Two modules of the same priority with nothing above them still throw.
 
-A package that needs to override another package of the same priority uses a `boot` callback. Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
+A package that needs to override another package of the same priority has two routes:
+
+- **A Preference on the bound class.** Put `#[Preference(replaces: TheBoundClass::class)]` on your class. It does not work when the other package binds the interface to a closure that builds the object itself.
+- **A `boot` callback.** Boot callbacks run after **all** static bindings are registered and call `$container->bind()` directly, which intentionally allows rebinding. Your module must load after the other package.
+
+The owner of the other binding can also move it to `fallbacks`, so that any binding replaces it.
+
+The example below is from a third-party `acme/database-cockroachdb` package overriding a binding owned by `marko/database-pgsql` — variant packages live under their own vendor namespace (the `marko/` namespace is reserved for core Marko packages):
 
 ```php title="module.php"
 <?php
@@ -454,7 +508,7 @@ For the full database-specific application of this pattern — including dialect
 
 ## Next Steps
 
-- [Preferences](/docs/concepts/preferences/) — swap implementations across modules
+- [Preferences](/docs/concepts/preferences/) — replace classes across modules
 - [Plugins](/docs/concepts/plugins/) — intercept method calls
 - [Modularity](/docs/concepts/modularity/) — how modules provide bindings
 - [Core Package](/docs/packages/core/) — API reference for the DI container

@@ -434,4 +434,23 @@ PHP;
         compilerTestCleanup($first['dir']);
         compilerTestCleanup($second['dir']);
     });
+
+    it('fails to compile the discovery cache with a Preference on an interface', function (): void {
+        $module = makeCompilerTestModule('test/interface-module', 'app');
+        compilerTestWritePreference(
+            $module,
+            'DiscoveryCompilerTest\\OnInterface',
+            'CountableReplacement',
+            Countable::class,
+        );
+
+        $compile = fn () => new DiscoveryCompiler(new Container())->compile([$module['manifest']]);
+
+        expect($compile)->toThrow(
+            PreferenceConflictException::class,
+            'DiscoveryCompilerTest\\OnInterface\\CountableReplacement',
+        );
+
+        compilerTestCleanup($module['dir']);
+    });
 });

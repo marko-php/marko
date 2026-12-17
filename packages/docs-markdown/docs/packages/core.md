@@ -105,7 +105,7 @@ Create a directory in `app/` with a `composer.json`:
 app/
   mymodule/
     composer.json    # Required: name, autoload, and extra.marko.module set to true
-    module.php       # Optional: enabled, sequence, bindings, arguments, singletons, boot, shutdown, globalMiddleware, discovery
+    module.php       # Optional: enabled, sequence, bindings, fallbacks, arguments, singletons, boot, shutdown, globalMiddleware, discovery
     src/
       MyService.php
 ```
@@ -155,7 +155,17 @@ return [
 ];
 ```
 
-The `boot` callback runs after all module bindings are registered. Parameters are auto-injected from the container — type-hint any registered dependency:
+A package that ships a backup implementation for an interface declares it under `fallbacks`, with the same values as `bindings`. The container uses it only when no module binds the interface, and any binding replaces it. See [Fallbacks](/docs/concepts/dependency-injection/#fallbacks).
+
+```php title="module.php"
+return [
+    'fallbacks' => [
+        PaymentInterface::class => NullPayment::class,
+    ],
+];
+```
+
+The `boot` callback runs after all module bindings and fallbacks are registered. Parameters are auto-injected from the container — type-hint any registered dependency:
 
 ```php title="module.php"
 return [
@@ -168,7 +178,7 @@ return [
 ];
 ```
 
-`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments`. An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
+`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `fallbacks`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments`. An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
 
 Boot callbacks run in module load order. A callback can't see what a module that boots later sets up in its own `boot` callback. To check the finished setup, observe `Marko\Core\Event\ApplicationBooted`. `Application` dispatches it once per boot, on live and cached boots, after every `boot` callback has run:
 
@@ -431,7 +441,7 @@ class PurgeCommand implements CommandInterface
 
 A command that must not go ahead without a person (a destructive action) checks `isInteractive()` first and refuses loudly with a flag such as `--force`, as above. Mark it `destructive: true` on `#[Command]` too, so callers that run commands for someone else, such as the MCP `run_console_command` tool, refuse it unless explicitly allowed (see [Destructive Commands](/docs/packages/cli/#destructive-commands)). Relying on the default is for optional offers that are safe to skip.
 
-`StdinConfirmationPrompter` is the default implementation, bound by `Application`. To replace it, bind `ConfirmationPrompterInterface` in your module's `module.php`. In tests, use [`FakeConfirmationPrompter`](/docs/packages/testing/#fakeconfirmationprompter) from `marko/testing`.
+`StdinConfirmationPrompter` is the default implementation, bound by `Application`. Any binding or fallback for `ConfirmationPrompterInterface` in a module's `module.php` replaces it. In tests, use [`FakeConfirmationPrompter`](/docs/packages/testing/#fakeconfirmationprompter) from `marko/testing`.
 
 ### Pausing the Current Process
 
@@ -453,7 +463,7 @@ class GatewayPoller
 }
 ```
 
-`Marko\Core\Sleep\UsleepSleeper` is the default implementation, bound by `Application`; it blocks the process with `usleep()`. To replace it, bind `SleeperInterface` in your module's `module.php`. In tests, use [`FakeSleeper`](/docs/packages/testing/#fakesleeper) from `marko/testing`, which records each delay instead of sleeping.
+`Marko\Core\Sleep\UsleepSleeper` is the default implementation, bound by `Application`; it blocks the process with `usleep()`. Any binding or fallback for `SleeperInterface` in a module's `module.php` replaces it. In tests, use [`FakeSleeper`](/docs/packages/testing/#fakesleeper) from `marko/testing`, which records each delay instead of sleeping.
 
 ### Discovery Cache
 
@@ -898,7 +908,7 @@ interface ContainerInterface extends PsrContainerInterface
 
 `call()` invokes a closure. A parameter named in `$arguments` gets that value as it is, and the container resolves the others from their types. A nullable class type is `null` when the container does not have it, and a builtin type uses its default. An enum, or a class with a non-public constructor, also uses its default when nothing provides it. A builtin with no default, or a name in `$arguments` that is not a parameter, throws a `BindingException`. The queue [calls a job's `handle()` this way](/docs/packages/queue/#jobs-that-need-container-services).
 
-`has()` tells whether `get()` would find an entry: a registered instance, a binding or an existing class, after Preferences are applied. So it is also `true` for an interface that only has a pre-built instance, or that only a Preference provides. An enum counts only when an instance or a binding provides it, so `has()` is `false` for an enum nothing provides.
+`has()` tells whether `get()` would find an entry: a registered instance, a binding, a fallback or an existing class, after Preferences are applied. So it is also `true` for an interface that only has a pre-built instance or a fallback. An enum counts only when an instance or a binding provides it, so `has()` is `false` for an enum nothing provides.
 
 `resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
@@ -1102,6 +1112,17 @@ use Marko\Core\Exceptions\ArgumentConflictException;
 
 Thrown when two modules of the same priority set the same constructor parameter of the same class, the same way `BindingConflictException` protects bindings. Resolve it by setting that parameter from a higher-priority module, such as your app module, or by removing the duplicate entry.
 
+### BindingConflictException
+
+```php
+use Marko\Core\Exceptions\BindingConflictException;
+```
+
+Thrown at boot in two cases, and both messages name the modules:
+
+- **Two modules of the same priority bind one interface** (`multipleBindings()`). Bind the interface in a module of higher priority (`app/` overrides `modules/` overrides `vendor/`), or remove the duplicate. If one binding is only a backup, move it to `fallbacks`.
+- **Two modules of the same priority declare a fallback for one interface, and no module binds it** (`multipleFallbacks()`). Bind the interface under `bindings` in an app module. A binding, or a fallback of a higher priority, outranks the fallbacks, and then nothing is thrown.
+
 ### BindingException
 
 ```php
@@ -1156,3 +1177,15 @@ use Marko\Core\Exceptions\EnvironmentException;
 ```
 
 Thrown by [`EnvironmentVariables`](#environmentvariables): `EnvironmentException::alreadyRecording()` when `startRecording()` is called during a recording, and `EnvironmentException::notRecording()` when `stopRecording()` is called without one.
+
+### PreferenceConflictException
+
+```php
+use Marko\Core\Exceptions\PreferenceConflictException;
+```
+
+Thrown at discovery in three cases:
+
+- **Two modules of the same priority prefer the same class** (`multiplePreferences()`). Move one Preference to a module of higher priority, or remove the duplicate.
+- **A `#[Preference]` replaces an interface** (`replacesInterface()`). Interfaces are bound, not replaced. The message shows the `bindings` line to put in `module.php`. Remove the attribute and add the line. `marko discovery:cache` fails with the same error.
+- **A chain of Preferences is a cycle** (`circularPreference()`). Remove the cycle.

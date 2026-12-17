@@ -7,6 +7,7 @@ namespace Marko\Core\Container;
 use Marko\Core\Attributes\Preference;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
 use ReflectionClass;
 
@@ -19,7 +20,7 @@ class PreferenceDiscovery
      * structured records ready for registration in PreferenceRegistry.
      *
      * @return array<PreferenceRecord>
-     * @throws ModuleException
+     * @throws ModuleException|PreferenceConflictException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -59,6 +60,14 @@ class PreferenceDiscovery
             }
 
             $preference = $attributes[0]->newInstance();
+
+            if (interface_exists($preference->replaces)) {
+                throw PreferenceConflictException::replacesInterface(
+                    replacement: $className,
+                    interface: $preference->replaces,
+                    module: $manifest->name,
+                );
+            }
 
             $records[] = new PreferenceRecord(
                 replacement: $className,

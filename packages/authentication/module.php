@@ -18,7 +18,6 @@ use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Authentication\Contracts\RememberTokenStorageInterface;
 use Marko\Authentication\Cookie\RequestCookieJar;
 use Marko\Authentication\Database\Connection\DatabasePrimaryReadScope;
-use Marko\Authentication\Database\Repository\DatabasePasswordResetTokenRepository;
 use Marko\Authentication\EmailVerification\EmailVerifier;
 use Marko\Authentication\Exceptions\AuthException;
 use Marko\Authentication\Guard\GuardDriverRegistry;
@@ -76,18 +75,6 @@ return [
         // only they know how to save their user entity and what the emails say.
         EmailVerifierInterface::class => EmailVerifier::class,
         PasswordResetBrokerInterface::class => PasswordResetBroker::class,
-        // Reset tokens live in the cache unless marko/authentication-database is installed. Its repository is
-        // chosen here, not bound in its own module.php, because two vendor modules binding one interface is a
-        // binding conflict. An app module binding the interface still overrides both.
-        PasswordResetTokenRepositoryInterface::class => function (
-            ContainerInterface $container,
-        ) use ($moduleLoaded): PasswordResetTokenRepositoryInterface {
-            if ($moduleLoaded($container, 'marko/authentication-database')) {
-                return $container->get(DatabasePasswordResetTokenRepository::class);
-            }
-
-            return $container->get(CachePasswordResetTokenRepository::class);
-        },
         PasswordVerifierInterface::class => PasswordVerifier::class,
         PasswordConfirmationInterface::class => PasswordConfirmation::class,
         IntendedUrlInterface::class => IntendedUrl::class,
@@ -104,6 +91,10 @@ return [
 
             return $container->get(LoginThrottle::class);
         },
+    ],
+    'fallbacks' => [
+        // Reset tokens live in the cache unless a module, such as marko/authentication-database, binds a repository.
+        PasswordResetTokenRepositoryInterface::class => CachePasswordResetTokenRepository::class,
     ],
     'arguments' => [
         BcryptPasswordHasher::class => [

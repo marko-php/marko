@@ -15,7 +15,7 @@ readonly class ResolvePreferenceTool implements ToolHandlerInterface
     ): ToolDefinition {
         return new ToolDefinition(
             name: 'resolve_preference',
-            description: 'Find which class is bound as a Preference for a given interface or class',
+            description: 'Find the #[Preference] class that replaces a given class. Interfaces are bound in module.php, which this tool does not read',
             inputSchema: [
                 'type' => 'object',
                 'properties' => ['class' => ['type' => 'string']],

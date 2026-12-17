@@ -107,6 +107,7 @@ When the PR adds or modifies a package under `packages/`, also verify:
 `ManifestParser::parseModulePhp()` returns `[]` when the file doesn't exist. **Skip `module.php` entirely** if the package doesn't need:
 
 - Interface → implementation bindings (e.g., `CacheInterface::class => FileCacheDriver::class`)
+- A backup implementation that any binding replaces (`fallbacks`)
 - Shared singletons
 - Custom factory closures
 - A `boot` callback
@@ -130,6 +131,7 @@ When you do include it, keep it minimal. Defaults the framework already provides
   ```
 
   Only add a `bindings` closure when construction needs custom logic (factory call, conditional config, multi-step wiring). See `packages/view-latte/module.php` and `packages/authentication/module.php` for examples of when closures are warranted.
+- **Backups under `fallbacks`.** A binding that is only a backup belongs under `fallbacks`, so any binding replaces it without a conflict. A package must not detect a sibling package in `module.php` to choose an implementation. A `#[Preference]` on an interface fails at boot: bind interfaces, prefer classes.
 
 ### `composer.json`
 

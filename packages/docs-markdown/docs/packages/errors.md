@@ -79,14 +79,22 @@ $report = ErrorReport::fromThrowable($exception, Severity::Error, $clock->now())
 
 ### Custom Error Handler
 
-Implement `ErrorHandlerInterface` and register via Preference:
+Implement `ErrorHandlerInterface` and bind it in your module's `module.php`:
+
+```php title="app/my-app/module.php"
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+
+return [
+    'bindings' => [
+        ErrorHandlerInterface::class => MyErrorHandler::class,
+    ],
+];
+```
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 
-#[Preference(replaces: ErrorHandlerInterface::class)]
 class MyErrorHandler implements ErrorHandlerInterface
 {
     public function handle(

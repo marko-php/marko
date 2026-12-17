@@ -127,6 +127,15 @@ describe('create-module skill', function (): void {
             ->and($skillContent)->toContain('module.php');
     });
 
+    it('tells the create-module skill when to use fallbacks instead of bindings', function (): void {
+        $content = file_get_contents($this->skillMd);
+
+        expect($content)->toContain('fallbacks')
+            ->and($content)->toContain(
+                'Am I choosing the implementation, or only providing a backup? If unsure, use `bindings`.',
+            );
+    });
+
     it('README.md.tmpl follows the slim-pointer convention from docs/DOCS-STANDARDS.md', function (): void {
         $tmplPath = $this->assetsDir . '/README.md.tmpl';
         $content = file_exists($tmplPath) ? file_get_contents($tmplPath) : '';

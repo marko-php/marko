@@ -815,7 +815,7 @@ Set it on every host, both where `queue:restart` runs and where the workers run.
 
 `marko/queue` only suggests `marko/cache`. With the `cache` driver chosen but `marko/cache` missing, `queue:work` and `queue:restart` throw a `QueueException` telling you to `composer require marko/cache marko/cache-redis` or switch back to `file`. With `marko/cache` but no cache driver bound, they throw a `QueueException` that names the cache drivers to install. With the `file` driver, `marko/cache` is never touched.
 
-For another store (a database table, say), implement `RestartSignalInterface` yourself and bind it in your module's `module.php` or with a Preference.
+For another store (a database table, say), implement `RestartSignalInterface` yourself and bind it in your module's `module.php`.
 
 ### Failed Job Traces
 

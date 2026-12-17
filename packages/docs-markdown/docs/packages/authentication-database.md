@@ -3,7 +3,7 @@ title: marko/authentication-database
 description: Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and auth:clear-reset-tokens and auth:clear-tokens delete expired rows.
 ---
 
-Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and `auth:clear-reset-tokens` and `auth:clear-tokens` delete expired rows. Installing the package replaces `CachePasswordResetTokenRepository`, the cache default of [`marko/authentication`](/docs/packages/authentication/#password-reset), with `DatabasePasswordResetTokenRepository`, which keeps one hashed token per user in a `password_reset_tokens` table. It also binds `RememberTokenStorageInterface` to `RememberTokenRepository`, which keeps one remember-me token per device in a `remember_tokens` table.
+Database-backed password reset tokens and per-device remember-me tokens --- reset tokens survive cache flushes, and `auth:clear-reset-tokens` and `auth:clear-tokens` delete expired rows. The package binds `PasswordResetTokenRepositoryInterface` to `DatabasePasswordResetTokenRepository`, which replaces `CachePasswordResetTokenRepository`, the cache fallback of [`marko/authentication`](/docs/packages/authentication/#password-reset). It keeps one hashed token per user in a `password_reset_tokens` table. It also binds `RememberTokenStorageInterface` to `RememberTokenRepository`, which keeps one remember-me token per device in a `remember_tokens` table.
 
 Implements `PasswordResetTokenRepositoryInterface` and `RememberTokenStorageInterface` from [`marko/authentication`](/docs/packages/authentication/) and requires [`marko/database`](/docs/packages/database/) for the database connection.
 

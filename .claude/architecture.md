@@ -521,9 +521,10 @@ Module configuration is split between two files with clear responsibilities:
 - `enabled` - Whether module is active (default: true)
 - `sequence` - Load order hints (after/before other modules)
 - `bindings` - Interface → implementation mappings
+- `fallbacks` - Interface → backup implementation mappings, used only when no module binds the interface (see Fallbacks in the Dependency Injection section)
 - `arguments` - Constructor argument substitution by class and parameter name; unlisted parameters still autowire (see Dependency Injection section)
 - `singletons` - Shared instances (see Dependency Injection section)
-- `boot` - Closure that runs after all bindings are registered (its parameters are injected)
+- `boot` - Closure that runs after all bindings and fallbacks are registered (its parameters are injected)
 - `shutdown` - Closure that runs in `Application::shutdown()`, in reverse load order, to undo what `boot` set up (its parameters are injected)
 - `globalMiddleware` - Global HTTP middleware classes
 - `discovery` - Discovery cache contributors (`DiscoveryCacheContributorInterface`) that store this package's own discovery results in the discovery cache
@@ -556,7 +557,7 @@ Modules declare their dependencies in the `require` of their composer.json. The 
 
 ### Conflict Handling
 
-If two modules conflict (e.g., two `vendor/` modules bind the same interface), the framework throws a loud error with details about the conflict and how to resolve it. Between sources there is no conflict: `app/` overrides `modules/`, which overrides `vendor/`.
+If two modules conflict (e.g., two `vendor/` modules bind the same interface, or declare a fallback for it while nothing binds it), the framework throws a loud error with details about the conflict and how to resolve it. Between sources there is no conflict: `app/` overrides `modules/`, which overrides `vendor/`. A binding always beats a fallback.
 
 ---
 
@@ -797,6 +798,14 @@ Bindings tell the container what to create when something requests an interface.
 
 **Prefer simple bindings, then arguments, then closures.** If a class takes only type-hinted interfaces/classes as constructor params, it's autowirable — no closure needed. If most parameters autowire and one or two need a value, bind the interface to the class and set those with `arguments` (`'arguments' => [Gate::class => ['guard' => fn (ContainerInterface $c) => ...]]`). Only use a closure binding when the construction has real branching. A closure binding that calls `new Foo(...)` bypasses `Foo`'s arguments. Once a class has arguments, its constructor parameter names are public API.
 
+### Fallbacks
+
+`fallbacks` in `module.php` has the same values as `bindings` (a class name or a closure). The container uses a fallback only when no module binds the interface. Any binding beats any fallback, at any priority and in any load order. Among fallbacks, the priority rule applies (`app/`, then `modules/`, then `vendor/`). Two fallbacks at the same priority throw a `BindingConflictException`, but only when no binding or higher-priority fallback outranks them.
+
+Use `bindings` when the module chooses the implementation, and `fallbacks` when it only provides a backup. If unsure, use `bindings`. `marko/errors-simple` declares `SimpleErrorHandler` as a fallback, and `marko/errors-advanced` binds `AdvancedErrorHandler`, so `marko/errors-simple` does not need to know about it.
+
+`BindingRegistry` registers in two passes, both highest priority first: every module's `bindings` and `singletons`, then every module's `fallbacks`. A winning fallback is registered with `Container::bind()`, so `get()`, `has()`, Preferences on the bound class, plugins and a list-style `singletons` entry work as for a binding. A map-style `singletons` entry is a binding; a list-style entry only shares. The `arguments` of a class a fallback names apply as for a binding. The two defaults bound in `Application` (`ConfirmationPrompterInterface`, `SleeperInterface`) lose to every binding and every fallback.
+
 ### Singletons
 
 By default, the container creates a new instance every time something asks for a class. Singletons tell the container: **build it once, then reuse that same instance for every subsequent request.**
@@ -851,9 +860,9 @@ Current implementors: `UploadedPathRegistry` (`marko/core`), `Session` (`marko/s
 
 ### Preferences
 
-Preferences replace one concrete class with another globally. Unlike bindings (interface → implementation), preferences swap class → class.
+Preferences replace one concrete class with another globally. Unlike bindings (interface → implementation), preferences swap class → class. Bind interfaces, prefer classes.
 
-Use the `#[Preference]` attribute on the replacement class to declare what it replaces.
+Use the `#[Preference]` attribute on the replacement class to declare what it replaces. A `#[Preference]` whose `replaces` is an interface throws a `PreferenceConflictException` at discovery, live and in `discovery:cache`. The message shows the `bindings` line to write instead.
 
 ### Resolution Order
 
@@ -862,14 +871,17 @@ When resolving a dependency:
 1. Return the shared instance for the requested name, if there is one
 2. Check for a preference on the requested name (chains are followed to the last replacement)
 3. Check for a binding (module bindings: app overrides modules overrides vendor). A closure binding ends the search
-4. If the binding names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
-5. Autowire
+4. Check for a fallback, which is registered as a binding in the container only when no module binds the interface
+5. If the binding or fallback names a class, check for a preference on that class. Only a closure binding of the replacement is used; a class binding on the replacement is not followed
+6. Autowire
 
 Shared instances are keyed by the requested name, so an interface and its class are separate instances.
 
 ### Conflict Handling
 
-If two modules of the same source (both in `vendor/`, for example) bind the same interface, the framework throws a `BindingConflictException`. No silent "last one wins" behavior. Resolve it by binding the interface in a higher-priority module, or by removing one of the bindings. A Preference does not resolve it: Preferences replace classes, not bindings.
+If two modules of the same source (both in `vendor/`, for example) bind the same interface, the framework throws a `BindingConflictException`. No silent "last one wins" behavior. Resolve it by binding the interface in a higher-priority module, or by removing one of the bindings. A package whose binding is only a backup should declare it under `fallbacks`. A Preference on the interface does not resolve it: that is a `PreferenceConflictException`, because Preferences replace classes.
+
+If two modules of the same source declare a fallback for the same interface and nothing binds it, the framework throws a `BindingConflictException` naming both. Bind the interface in an app module.
 
 ### Environment-Specific Bindings
 
@@ -1348,15 +1360,16 @@ Every error provides:
 Error handling is provided by a module that binds `ErrorHandlerInterface`. This follows the standard interface/implementation split:
 
 - `marko/errors` - Defines interfaces
-- `marko/errors-simple` - Minimal error pages, production-appropriate
-- `marko/errors-advanced` - Pretty stack traces, suggestions, development-friendly
+- `marko/errors-simple` - Minimal error pages, production-appropriate. It declares `SimpleErrorHandler` as a fallback and registers whichever handler is in effect at boot
+- `marko/errors-advanced` - Pretty stack traces, suggestions, development-friendly. It binds `AdvancedErrorHandler`, which replaces the fallback
 
 ### Common Error Types
 
 | Error                         | Cause                                | Resolution                                    |
 |-------------------------------|--------------------------------------|-----------------------------------------------|
 | `BindingException`            | No implementation for interface      | Install appropriate driver package            |
-| `BindingConflictException`    | Multiple bindings for same interface | Bind it in a higher-priority module or remove one binding |
+| `BindingConflictException`    | Multiple bindings, or multiple fallbacks with no binding, for same interface | Bind it in a higher-priority module or remove one |
+| `PreferenceConflictException` | Two Preferences for one class, or a Preference on an interface | Move or remove one; bind interfaces under `bindings` |
 | `ModuleException`             | Module manifest issues               | Check syntax and dependencies                 |
 | `CircularDependencyException` | Modules depend on each other         | Refactor module boundaries                    |
 | `RouteConflictException`      | Duplicate route definitions          | Use Preference or change paths                |
@@ -1383,7 +1396,7 @@ Every Marko application starts with `Marko\Core\Application::boot($basePath)`. `
 4. **Parse**: All module manifests are read
 5. **Validate**: Dependencies are checked, conflicts detected
 6. **Sort**: Topological sort determines load order
-7. **Boot**: Bindings, Preferences, plugins, observers, commands and routes are registered, then the modules' `boot` callbacks run in load order
+7. **Boot**: Bindings, then fallbacks, Preferences, plugins, observers, commands and routes are registered, then the modules' `boot` callbacks run in load order
 8. **Ready**: Container is ready, application can handle requests
 
 Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, route, global middleware and entity discovery into `storage/cache/discovery.php`. A boot from that cache scans nothing: it requires each cached module's `module.php` (closures stay live) and hydrates everything else. Packages add their own sections through `DiscoveryCacheContributorInterface` (declared under `discovery` in `module.php`). A fingerprint of `vendor/composer/installed.json` and the `modules/`/`app/` module directories makes a stale cache fail loudly; it is never rebuilt silently.

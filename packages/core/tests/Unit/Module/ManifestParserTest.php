@@ -77,12 +77,14 @@ describe('ManifestParser unknown module.php keys', function (): void {
         },
     );
 
-    it('lists the valid keys in the suggestion for an unknown key', function (): void {
+    it('lists fallbacks among the valid keys and suggests it for a misspelled key', function (): void {
         ['exception' => $exception] = parseModulePhpBody("<?php return ['widgets' => []];");
+        ['exception' => $misspelled] = parseModulePhpBody("<?php return ['fallback' => []];");
 
         expect($exception->getSuggestion())->toContain(
-            'enabled, sequence, bindings, singletons, boot, globalMiddleware, discovery, shutdown, arguments',
-        );
+            'enabled, sequence, bindings, fallbacks, singletons, boot, globalMiddleware, discovery, shutdown, arguments',
+        )
+            ->and($misspelled->getMessage())->toContain("did you mean 'fallbacks'?");
     });
 
     it('suggests the closest valid key in the message for a misspelled key', function (): void {
@@ -119,6 +121,7 @@ describe('ManifestParser unknown module.php keys', function (): void {
                 'enabled' => true,
                 'sequence' => ['after' => ['acme/core']],
                 'bindings' => [],
+                'fallbacks' => [],
                 'singletons' => [],
                 'boot' => fn (): null => null,
                 'globalMiddleware' => [],
@@ -134,6 +137,34 @@ describe('ManifestParser unknown module.php keys', function (): void {
 
         expect($manifest->enabled)->toBeTrue()
             ->and($manifest->after)->toBe(['acme/core']);
+    });
+});
+
+describe('ManifestParser fallbacks', function (): void {
+    it('reads fallbacks from module.php', function (): void {
+        $tmpDir = createTempModuleDir([]);
+        file_put_contents(
+            $tmpDir . '/module.php',
+            "<?php return ['fallbacks' => ['A' => 'B', 'C' => fn (): string => 'd']];",
+        );
+
+        $manifest = (new ManifestParser())->parse($tmpDir);
+        unlink($tmpDir . '/module.php');
+        removeTempModuleDir($tmpDir);
+
+        expect($manifest->fallbacks['A'])->toBe('B')
+            ->and($manifest->fallbacks['C'])->toBeInstanceOf(Closure::class);
+    });
+
+    it('has no fallbacks when module.php does not declare any', function (): void {
+        $tmpDir = createTempModuleDir([]);
+        file_put_contents($tmpDir . '/module.php', "<?php return ['bindings' => []];");
+
+        $manifest = (new ManifestParser())->parse($tmpDir);
+        unlink($tmpDir . '/module.php');
+        removeTempModuleDir($tmpDir);
+
+        expect($manifest->fallbacks)->toBeEmpty();
     });
 });
 

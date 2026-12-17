@@ -24,7 +24,7 @@ On the command line, a script that ends with an uncaught exception exits with st
 composer require marko/errors-simple
 ```
 
-The handler registers automatically via module boot --- no configuration required. The module binds `ErrorHandlerInterface` to `AdvancedErrorHandler` when `marko/errors-advanced` is installed, and to `SimpleErrorHandler` otherwise. A binding in an app module, or a Preference on `ErrorHandlerInterface`, still wins. The handler is a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
+The handler registers automatically via module boot --- no configuration required. The module declares `SimpleErrorHandler` as a [fallback](/docs/concepts/dependency-injection/#fallbacks) for `ErrorHandlerInterface`, so any binding replaces it. `marko/errors-advanced` binds the interface to `AdvancedErrorHandler`, and a binding in an app module replaces both. This module still registers whichever handler is in effect at boot. The handler is a singleton, and the module's `shutdown` callback unregisters the handler when [`Application::shutdown()`](/docs/packages/core/#shutting-down) runs (marko/testing does this after every test that booted the application).
 
 ## Usage
 
@@ -135,16 +135,24 @@ $handler = new SimpleErrorHandler(
 
 ### Using as Fallback
 
-When building a custom handler, delegate failures to this one:
+When building a custom handler, delegate failures to this one. Bind your handler in `module.php`:
+
+```php title="app/my-app/module.php"
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+
+return [
+    'bindings' => [
+        ErrorHandlerInterface::class => FancyErrorHandler::class,
+    ],
+];
+```
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 use Marko\ErrorsSimple\SimpleErrorHandler;
 use Throwable;
 
-#[Preference(replaces: ErrorHandlerInterface::class)]
 class FancyErrorHandler implements ErrorHandlerInterface
 {
     public function __construct(

@@ -8,6 +8,7 @@ use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 
 it('throws BindingException when no implementation exists for interface', function (): void {
     expect(class_exists(MarkoException::class))->toBeTrue()
@@ -166,4 +167,25 @@ it('includes suggestion for how to fix in all exceptions', function (): void {
         ->and($moduleException->getSuggestion())->not->toBeEmpty()->toContain('module.php')
         ->and($circularException->getSuggestion())->not->toBeEmpty()->toContain('depend')
         ->and($pluginException->getSuggestion())->not->toBeEmpty()->toContain('plugin');
+});
+
+it('suggests fallbacks for a backup when two bindings conflict', function (): void {
+    $exception = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
+
+    expect($exception->getSuggestion())
+        ->toContain('binding the interface in a higher-priority module (app/ overrides modules/ overrides vendor/)')
+        ->toContain('fallbacks');
+});
+
+it('shows a correct binding line when the interface name starts with a backslash', function (): void {
+    $exception = PreferenceConflictException::replacesInterface(
+        replacement: 'App\Mail\SmtpMailer',
+        interface: '\App\Contracts\MailerInterface',
+        module: 'app/mail',
+    );
+
+    expect($exception->getSuggestion())
+        ->toContain("'bindings' => [\\App\\Contracts\\MailerInterface::class => \\App\\Mail\\SmtpMailer::class]")
+        ->not->toContain('\\\\App')
+        ->and($exception->getMessage())->toContain("'App\\Contracts\\MailerInterface'");
 });

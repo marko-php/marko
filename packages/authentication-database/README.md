@@ -25,7 +25,7 @@ public function forgotPassword(string $email): void
 }
 ```
 
-Installing this package replaces the cache-backed `PasswordResetTokenRepositoryInterface` default of `marko/authentication`, so the broker stores tokens in the table. Schedule `marko auth:clear-reset-tokens` to delete expired ones. It also binds `RememberTokenStorageInterface`, so every session guard keeps one remember-me token per device in `remember_tokens`. Schedule `marko auth:clear-tokens` to delete expired ones.
+This package binds `PasswordResetTokenRepositoryInterface`, which replaces the cache-backed fallback of `marko/authentication`, so the broker stores tokens in the table. Schedule `marko auth:clear-reset-tokens` to delete expired ones. It also binds `RememberTokenStorageInterface`, so every session guard keeps one remember-me token per device in `remember_tokens`. Schedule `marko auth:clear-tokens` to delete expired ones.
 
 ## Documentation
 

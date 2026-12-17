@@ -223,6 +223,11 @@ class Application
             $bindingRegistry->registerModule($module);
         }
 
+        // A second pass: a fallback is only compared once every binding of every module is known
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
+            $bindingRegistry->registerFallbacks($module);
+        }
+
         $this->container->instance(AppEnvironment::class, $appEnvironment);
         $this->container->instance(BootstrapErrorHandler::class, $this->bootstrapErrorHandler);
 
@@ -505,7 +510,6 @@ class Application
     /**
      * Register a plugin as declared. When a Preference replaces its target class, register a copy
      * on the final replacement too, so the plugin keeps running once the replacement is built.
-     * A plugin on an interface needs no copy: the container finds it through the interface.
      *
      * @throws PluginException|PreferenceConflictException|ReflectionException
      */
@@ -526,10 +530,6 @@ class Application
                 targetClass: $definition->targetClass,
                 replacement: $replacement,
             );
-        }
-
-        if (interface_exists($definition->targetClass)) {
-            return;
         }
 
         $this->pluginRegistry->register(new PluginDefinition(

@@ -180,6 +180,8 @@ return [
 
 `globalMiddleware` runs the middleware you'll write in Step 7 on every matched route.
 
+This module is meant for other apps to install, so think about who chooses the implementation. Here `DatabaseAnalytics` is the implementation, so it goes under `bindings`, and an app replaces it by binding `AnalyticsInterface` in its own `app/` module. If your package only shipped a backup that a driver package should override, you would declare it under [`fallbacks`](/docs/concepts/dependency-injection/#fallbacks) instead.
+
 ## Step 6: Create the `composer.json`
 
 ```json title="composer.json"
@@ -307,7 +309,7 @@ marko db:migrate
 - How to structure a Marko module with proper directory layout
 - Defining entity-driven database schemas with `#[Table]`, `#[Column]`, and `#[Index]` attributes
 - Separating interface from implementation for extensibility
-- Wiring bindings and singletons in `module.php`
+- Wiring bindings and singletons in `module.php`, and when a package declares `fallbacks` instead
 - Creating a `composer.json` with the `marko-module` type
 - Building middleware that integrates with the [request lifecycle](/docs/packages/routing/)
 - Writing unit tests for module functionality
@@ -315,5 +317,5 @@ marko db:migrate
 ## Next Steps
 
 - [Modularity](/docs/concepts/modularity/) --- understand the module system in depth
-- [Preferences](/docs/concepts/preferences/) --- let users swap your implementation
+- [Preferences](/docs/concepts/preferences/) --- let users replace your classes
 - [Plugins](/docs/concepts/plugins/) --- let users extend your methods

@@ -101,6 +101,21 @@ describe('ManifestParser cached modules', function (): void {
             ->and($manifest->bindings['A'])->toBeInstanceOf(Closure::class);
     });
 
+    it('reads fallbacks live from module.php when the manifest comes from the discovery cache', function (): void {
+        $dir = cachedManifestModule("<?php return ['fallbacks' => ['A' => 'B', 'C' => fn (): string => 'd']];");
+
+        $manifest = (new ManifestParser())->parseCached(new CachedModule(
+            name: 'acme/blog',
+            version: '2.1.0',
+            path: $dir,
+            source: 'vendor',
+        ));
+        cachedManifestCleanup($dir);
+
+        expect($manifest->fallbacks['A'])->toBe('B')
+            ->and($manifest->fallbacks['C'])->toBeInstanceOf(Closure::class);
+    });
+
     it('throws for an unknown key when the manifest is rebuilt from the discovery cache', function (): void {
         $dir = cachedManifestModule("<?php return ['binding' => []];");
 
@@ -136,5 +151,19 @@ describe('ManifestParser cached modules', function (): void {
         expect($modules)->toHaveCount(1)
             ->and($modules[0]->discovery)->toBe(['Acme\\Blog\\BlogContributor'])
             ->and($modules[0]->source)->toBe('app');
+    });
+
+    it('keeps the fallbacks of a discovered module', function (): void {
+        $app = sys_get_temp_dir() . '/marko-cached-manifest-app-' . bin2hex(random_bytes(6));
+        mkdir($app);
+        $dir = cachedManifestModule("<?php return ['fallbacks' => ['A' => 'B']];");
+        rename($dir, $app . '/blog');
+
+        $modules = new ModuleDiscovery(new ManifestParser())->discoverInApp($app);
+        cachedManifestCleanup($app . '/blog');
+        rmdir($app);
+
+        expect($modules)->toHaveCount(1)
+            ->and($modules[0]->fallbacks)->toBe(['A' => 'B']);
     });
 });
