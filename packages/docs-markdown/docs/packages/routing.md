@@ -1049,7 +1049,7 @@ $source = new FilesystemFileSource($this->filesystemManager->disk('videos'), $pa
 return FileResponse::fromSource($request, $source);
 ```
 
-A request for a range is answered with `readRange()` when the disk has [ranged reads](/docs/packages/filesystem/#reading-a-byte-range). On S3 that is an HTTP `Range` request, so only the range is fetched. A plugin or Preference that changes what `readStream()` returns does not see these requests: cover `readRange()` too. On a disk without ranged reads, the bytes before the range are skipped: by seeking, or on a stream that cannot seek by reading and discarding them. Implement `FileSourceInterface` yourself for any other storage.
+A request for a range is answered with `readRange()` when the disk has [ranged reads](/docs/packages/filesystem/#reading-a-byte-range). On S3 that is an HTTP `Range` request, so only the range is fetched. On S3, a plugin or Preference that changes what `readStream()` returns does not see these requests: [cover `readRange()` too](/docs/packages/filesystem-s3/#customization). On a local disk it does, because `readRange()` [opens the file through `readStream()`](/docs/packages/filesystem-local/#customization). On a disk without ranged reads, the bytes before the range are skipped: by seeking, or on a stream that cannot seek by reading and discarding them. Implement `FileSourceInterface` yourself for any other storage.
 
 #### Content-Disposition
 

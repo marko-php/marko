@@ -290,6 +290,30 @@ readonly class CdnS3Filesystem extends S3Filesystem
 
 The replacement applies to every disk that uses the `s3` driver. A replacement with its own constructor must keep the parameters the factory passes, `$client` and `$config`, or building the disk throws an `ArgumentException`. Other parameters are autowired.
 
+`readRange()` asks S3 for the range itself and does not call `readStream()`. A Preference or plugin that changes what `readStream()` returns, for example to decrypt it, must cover `readRange()` too. Otherwise an HTTP range request gets the stored bytes. This override takes ranges from `readStream()`, at the cost of fetching the whole object:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Filesystem\S3\Filesystem\S3Filesystem;
+use Marko\Routing\File\ResourceChunkReader;
+
+#[Preference(replaces: S3Filesystem::class)]
+readonly class DecryptingS3Filesystem extends S3Filesystem
+{
+    // readStream() decrypts
+
+    public function readRange(
+        string $path,
+        int $offset,
+        ?int $length = null,
+    ): iterable {
+        return new ResourceChunkReader()->read($this->readStream($path), $offset, $length);
+    }
+}
+```
+
+`ResourceChunkReader` is in [`marko/routing`](/docs/packages/routing/). A plugin must target `S3Filesystem` and hook both methods, because `FilesystemInterface` has no `readRange()`.
+
 ## API Reference
 
 Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/docs/packages/filesystem/) for the full contract.

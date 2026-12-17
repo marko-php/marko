@@ -96,7 +96,7 @@ $visibility = $filesystem->visibility('reports/summary.pdf');
 
 ## Signed URLs and Direct Uploads
 
-A local disk can hand out signed download URLs and let a browser upload a large file to it in parts. Both are off by default, because every signed URL of the app shares one key (`routing.signing.key`). You switch them on per disk. For a disk without `signed_urls`, the two routes behind them answer `404`:
+A local disk can hand out signed download URLs and let a browser upload a large file to it in parts. Both are off by default, because every signed URL of the app shares one key (`routing.signing.key`). You switch them on per disk:
 
 ```php title="config/filesystem.php"
 'local' => [
@@ -137,6 +137,8 @@ The expiration is 1 second to 7 days. The flow of a direct upload is on the [`ma
 |---|---|---|
 | `GET /_storage/file` | `filesystem.local.file` | Download a file |
 | `PUT /_storage/part` | `filesystem.local.part` | Receive one part of an upload |
+
+Both routes are registered in every app that has `marko/filesystem-local` and `marko/routing`, and answer `404` for every disk without `signed_urls`.
 
 The part route needs no CSRF token, so it works with `marko/security` installed. The signature in the URL is its credential. The route's own middleware checks it and answers the request before the CSRF check runs.
 
@@ -224,7 +226,9 @@ The replacement applies to every disk that uses the `local` driver. A replacemen
 
 A Preference that overrides `write()` must override `writeStream()` too. `writeStream()` writes the file itself and does not call `write()`. Direct uploads finish through `writeStream()`, so a Preference that audits, encrypts or filters writes sees them only if it covers `writeStream()`.
 
-A Preference or a plugin that changes what `readStream()` returns, for example to decrypt it, must cover `readRange()` too. `FilesystemFileSource` answers an HTTP range request with `readRange()` and does not call `readStream()`. A plugin on `readStream()` alone never sees that request. A Preference that overrides `readStream()` does, because `readRange()` of a local disk opens its file through `readStream()`.
+A Preference or a plugin that changes what `readStream()` returns, for example to decrypt it, also applies to an HTTP range request. `FilesystemFileSource` answers that request with `readRange()`, and `readRange()` of a local disk opens the file through `readStream()`. Do not change the contents in `readRange()` as well, or it happens twice. The [S3 driver](/docs/packages/filesystem-s3/#customization) works differently: its `readRange()` does not call `readStream()`.
+
+`readRange()` needs a stream that can seek and whose size `fstat()` reports, such as a file or a `php://temp` stream. If your `readStream()` returns a stream with a filter, or a pipe, `readRange()` throws a `FilesystemException`. Write the changed contents to `php://temp`, rewind it and return that.
 
 The classes behind signed URLs and uploads are built with the same object factory, so a Preference replaces each of them. `LocalTemporaryUrls` takes `$diskName`. `LocalDirectUpload` takes `$diskName`, `$disk` and `$localUploadStore`. `LocalUploadStore` takes `$stateDirectory`. Keep those parameters in a replacement with its own constructor; the rest are autowired. The factory never returns a subclass of `LocalFilesystem` of its own.
 
