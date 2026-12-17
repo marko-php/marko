@@ -17,6 +17,7 @@ use Marko\Session\Flash\FlashBag;
 use Marko\Session\Flash\SessionFlashData;
 use Marko\Session\Handler\LegacyPayloadConverter;
 use Marko\Session\Handler\LegacyPayloadMigratingHandler;
+use Marko\Session\Handler\ResumedSessionHandler;
 use Override;
 
 class Session implements SessionInterface, ResettableInterface
@@ -40,6 +41,12 @@ class Session implements SessionInterface, ResettableInterface
     private ?FlashBag $flashBag = null;
 
     private bool $handlerRegistered = false;
+
+    /**
+     * The decorator registered with PHP, kept to read whether the session was
+     * lost.
+     */
+    private ?ResumedSessionHandler $resumedHandler = null;
 
     /**
      * @var array<string, mixed>
@@ -282,12 +289,12 @@ class Session implements SessionInterface, ResettableInterface
         return $this->flashBag;
     }
 
-    public function save(): void
+    public function save(): bool
     {
         $this->armed = false;
 
         if (!$this->started) {
-            return;
+            return true;
         }
 
         $_SESSION = $this->data;
@@ -298,6 +305,8 @@ class Session implements SessionInterface, ResettableInterface
             $this->started = false;
             $this->abortNativeSession();
         }
+
+        return !($this->resumedHandler?->lost ?? false);
     }
 
     private function abortNativeSession(): void
@@ -349,6 +358,7 @@ class Session implements SessionInterface, ResettableInterface
         // of being adopted. Lazy writes make PHP call updateTimestamp()
         // rather than write() when the data is unchanged.
         ini_set('session.use_strict_mode', '1');
+        $this->assertStrictModeOn();
         ini_set('session.lazy_write', '1');
         ini_set('session.use_cookies', '0');
         ini_set('session.use_only_cookies', '1');
@@ -363,8 +373,9 @@ class Session implements SessionInterface, ResettableInterface
         // of shutdown callbacks in a long-running worker, so this must happen
         // at most once, not on every start().
         if (!$this->handlerRegistered) {
+            $this->resumedHandler = new ResumedSessionHandler($this->handler);
             session_set_save_handler(
-                new LegacyPayloadMigratingHandler($this->handler, new LegacyPayloadConverter()),
+                new LegacyPayloadMigratingHandler($this->resumedHandler, new LegacyPayloadConverter()),
                 true,
             );
             $this->handlerRegistered = true;
@@ -418,6 +429,30 @@ class Session implements SessionInterface, ResettableInterface
         string $id,
     ): bool {
         return preg_match('/^[a-zA-Z0-9-]{32,128}$/', $id) === 1;
+    }
+
+    /**
+     * A resumed session is only updated, never created again, because strict
+     * mode guarantees every id a request works with was either accepted by
+     * validateId() or created by create_sid(). Without strict mode a client
+     * could choose an id the store never held. A locked value of `on` counts as
+     * on, so the value read back is parsed as a boolean.
+     *
+     * @throws SessionException
+     */
+    private function assertStrictModeOn(): void
+    {
+        $actual = (string) ini_get('session.use_strict_mode');
+
+        if (filter_var($actual, FILTER_VALIDATE_BOOL)) {
+            return;
+        }
+
+        throw new SessionException(
+            message: 'Could not turn on strict session ids',
+            context: "session.use_strict_mode is '$actual' but must be on",
+            suggestion: 'Do not lock session.use_strict_mode to another value with php_admin_value, and do not start the session after output has been sent',
+        );
     }
 
     /**

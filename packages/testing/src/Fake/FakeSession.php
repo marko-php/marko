@@ -170,10 +170,12 @@ class FakeSession implements SessionInterface
         return $this->flashBag;
     }
 
-    public function save(): void
+    public function save(): bool
     {
         $this->saved = true;
         $this->armed = false;
+
+        return true;
     }
 
     /**

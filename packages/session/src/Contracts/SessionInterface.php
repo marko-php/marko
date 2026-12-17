@@ -100,8 +100,13 @@ interface SessionInterface
 
     /**
      * Save session data and close.
+     *
+     * Returns false when the changes were dropped because the session no
+     * longer exists (another request destroyed it), and true in every other
+     * case. It does not promise that the session still exists: with unchanged
+     * data nothing is written, so nothing can be dropped and the result is true.
      */
-    public function save(): void;
+    public function save(): bool;
 
     /**
      * Whether the session data or id changed since start(). Reading never

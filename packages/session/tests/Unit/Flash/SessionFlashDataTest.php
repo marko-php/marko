@@ -86,6 +86,19 @@ class FlashDataRequestRunner
             ): bool {
                 return isset($this->written[$id]);
             }
+
+            public function update(
+                string $id,
+                string $data,
+            ): bool {
+                if (!isset($this->written[$id])) {
+                    return false;
+                }
+
+                $this->written[$id] = $data;
+
+                return true;
+            }
         };
 
         $this->session = new Session($handler, new SessionConfig(new FakeConfigRepository([

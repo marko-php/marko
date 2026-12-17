@@ -83,7 +83,8 @@ Implements `SessionHandlerInterface`. Takes a `ConnectionInterface` connection, 
 | `open(string $path, string $name): bool` | Open the session store. Returns `true`. |
 | `close(): bool` | Close the session store. Returns `true`. |
 | `read(string $id): string\|false` | Read session data by ID. Returns an empty string if the session does not exist. |
-| `write(string $id, string $data): bool` | Write session data using a single atomic upsert. MySQL uses `ON DUPLICATE KEY UPDATE`; PostgreSQL uses `ON CONFLICT (id) DO UPDATE`. No separate delete-then-insert. |
+| `write(string $id, string $data): bool` | Store a new session using a single atomic upsert. MySQL uses `ON DUPLICATE KEY UPDATE`; PostgreSQL uses `ON CONFLICT (id) DO UPDATE`. No separate delete-then-insert. |
+| `update(string $id, string $data): bool` | `UPDATE sessions SET payload = ?, last_activity = ? WHERE id = ?` for a resumed session whose data changed. Never inserts: returns `false` when the row is gone, so a session [another request destroyed](/docs/packages/session/#sessions-destroyed-by-another-request) stays destroyed. |
 | `destroy(string $id): bool` | Delete a session by ID. |
 | `gc(int $max_lifetime): int\|false` | Delete sessions where `last_activity` is older than `max_lifetime` seconds. Returns the number of deleted rows. |
 | `create_sid(): string` | Create a new session ID with `SessionIdGenerator`: 32 lowercase hexadecimal characters from a CSPRNG. |

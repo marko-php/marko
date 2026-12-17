@@ -73,17 +73,18 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 | `close(): bool` | Close the session (no-op for file driver) |
 | `read(string $id): string\|false` | Read session data using a shared lock (`LOCK_SH`) |
 | `write(string $id, string $data): bool` | Write session data using an exclusive lock (`LOCK_EX`); sets file mode `0600`; throws `SessionWriteException` on partial or failed write |
-| `destroy(string $id): bool` | Delete a session file from disk |
+| `update(string $id, string $data): bool` | Rewrite an existing session file under an exclusive lock; returns `false` and creates nothing when the file is gone; throws `SessionWriteException` when an existing file cannot be opened or written |
+| `destroy(string $id): bool` | Delete a session file from disk under an exclusive lock |
 | `gc(int $max_lifetime): int\|false` | Remove session files older than `$max_lifetime` seconds, returns count of deleted files |
 | `create_sid(): string` | Create a new session ID with `SessionIdGenerator`: 32 lowercase hexadecimal characters from a CSPRNG |
 | `validateId(string $id): bool` | `true` only when `sess_{id}` exists and was last modified within the configured `lifetime`; unknown and expired IDs get a fresh session |
-| `updateTimestamp(string $id, string $data): bool` | Touch an existing session file to the current time without rewriting it; never creates a file |
+| `updateTimestamp(string $id, string $data): bool` | Touch an existing session file to the current time without rewriting it; never creates a file; throws `SessionWriteException` when an existing file cannot be opened |
 
 ### Exceptions
 
 | Exception | Description |
 |---|---|
-| `SessionWriteException` | Thrown when the session directory cannot be created, the session file cannot be truncated, or the write is incomplete (e.g. disk full, permissions error) |
+| `SessionWriteException` | Thrown when the session directory cannot be created, an existing session file cannot be opened for an update or truncated, or the write is incomplete (e.g. disk full, permissions error) |
 | `InsecureSessionPathException` | Thrown on construction when the resolved `session.path` is inside the project's `public/` directory |
 
 ### Storage Details
@@ -93,7 +94,8 @@ Implements all methods from `SessionHandlerInterface`. See [`marko/session`](/do
 - Each session file is created/written with mode `0600` (owner read/write only).
 - Reads acquire a shared lock (`LOCK_SH`) so multiple requests can read concurrently.
 - Writes acquire an exclusive lock (`LOCK_EX`) with truncate-then-write to prevent corruption. If the truncation or write fails (e.g. disk full or permission error), a `SessionWriteException` is thrown immediately --- no silent partial writes.
+- `update()`, `updateTimestamp()`, `destroy()` and `gc()` take the same exclusive lock, and the first two check under it that the file is still there. A session that [another request destroyed](/docs/packages/session/#sessions-destroyed-by-another-request) is therefore never created again. This needs a file system with working `flock()`.
 - `read()`, `destroy()` and `gc()` report a failure by their return value and raise no PHP warning. A session file that another request removed first counts as a missing session.
-- A session's age is its file's modification time. `write()` and `updateTimestamp()` stamp it with the current time from the injected PSR-20 clock, and `validateId()` and garbage collection compare against the same clock.
-- Garbage collection compares file modification times against the max lifetime and removes expired files.
+- A session's age is its file's modification time. `write()`, `update()` and `updateTimestamp()` stamp it with the current time from the injected PSR-20 clock, and `validateId()` and garbage collection compare against the same clock.
+- Garbage collection compares file modification times against the max lifetime and removes expired files. It checks again under the lock, so a session refreshed meanwhile is kept.
 - `validateId()` clears PHP's stat cache for the file first, so a long-running worker (RoadRunner) never sees a stale modification time.

@@ -834,7 +834,7 @@ function createFakeSession(
             $this->started = true;
         }
 
-        public function save(): void
+        public function save(): bool
         {
             if ($this->onSave !== null) {
                 ($this->onSave)();
@@ -842,6 +842,8 @@ function createFakeSession(
 
             $this->armed = false;
             $this->started = false;
+
+            return true;
         }
 
         public function get(

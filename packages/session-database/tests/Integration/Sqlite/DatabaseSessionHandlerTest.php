@@ -65,6 +65,20 @@ describe('DatabaseSessionHandler on SQLite', function (): void {
             ->toBe([['id' => 'fresh', 'payload' => 'new']]);
     });
 
+    it('updates only a session row that still exists', function (): void {
+        $this->handler->write('session-one', 'first');
+
+        $first = $this->handler->update('session-one', 'second');
+        $sameSecond = $this->handler->update('session-one', 'second');
+        $this->handler->destroy('session-one');
+        $afterDestroy = $this->handler->update('session-one', 'third');
+
+        expect($first)->toBeTrue()
+            ->and($sameSecond)->toBeTrue()
+            ->and($afterDestroy)->toBeFalse()
+            ->and($this->connection->query('SELECT id FROM sessions'))->toBe([]);
+    });
+
     it('diffs a sessions table created from the entity as empty on sqlite', function (): void {
         $diff = SessionTable::diff(new SqliteIntrospector($this->connection));
 

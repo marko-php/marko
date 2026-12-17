@@ -345,6 +345,13 @@ class UnreachableSessionHandler implements SessionHandlerInterface
     ): bool {
         throw new LogicException('The session handler was called: updateTimestamp');
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        throw new LogicException('The session handler was called: update');
+    }
 }
 
 /**

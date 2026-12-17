@@ -61,4 +61,23 @@ interface SessionHandlerInterface extends PhpSessionHandlerInterface, PhpSession
         string $id,
         string $data,
     ): bool;
+
+    /**
+     * Replace the payload and refresh the expiry of a session that still
+     * exists in the store.
+     *
+     * Return true when it did. Return false, and create nothing, when the store
+     * no longer holds the id: another request destroyed the session, or
+     * garbage collection removed it. The check and the write must be one atomic
+     * step against destroy() and gc(). A storage failure throws, it never
+     * returns false.
+     *
+     * Marko calls this instead of write() for every session a request resumed,
+     * and relies on validateId() being exact: a handler whose validateId()
+     * accepts ids it does not hold has those sessions dropped on every request.
+     */
+    public function update(
+        string $id,
+        string $data,
+    ): bool;
 }

@@ -117,4 +117,14 @@ class LegacyPayloadMigratingHandler implements SessionHandlerInterface
 
         return $this->sessionHandler->updateTimestamp($id, $data);
     }
+
+    #[Override]
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        unset($this->convertedIds[$id]);
+
+        return $this->sessionHandler->update($id, $data);
+    }
 }
