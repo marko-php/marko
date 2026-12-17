@@ -13,6 +13,7 @@ use Marko\Roadrunner\Worker\WorkerLogger;
 use Marko\Roadrunner\Worker\WorkerRequestHandler;
 use Marko\Routing\Http\Response;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * The fixture app's session directory (see Fixtures/app/config/session.php).
@@ -46,10 +47,9 @@ describe('strict session ids in a long-running worker', function (): void {
     it('discards an unknown session cookie across worker requests without storing it', function (): void {
         $app = Application::boot(inProcessHarnessFixturePath());
         $unknownId = str_repeat('a', 40);
-        $psr7Worker = new FakePsr7Worker(array_fill(
-            0,
-            5,
-            inProcessHarnessPsr7Request('GET', '/session/read', $unknownId),
+        $psr7Worker = new FakePsr7Worker(array_map(
+            static fn (): ServerRequestInterface => inProcessHarnessPsr7Request('GET', '/session/read', $unknownId),
+            range(1, 5),
         ));
         $handler = new WorkerRequestHandler(
             psr7Worker: $psr7Worker,

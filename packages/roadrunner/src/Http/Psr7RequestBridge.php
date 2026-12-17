@@ -6,8 +6,11 @@ namespace Marko\Roadrunner\Http;
 
 use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\Exceptions\RoadRunnerException;
+use Marko\Routing\Exceptions\RequestBodyStreamException;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\RequestBody;
 use Marko\Routing\Http\UploadedFile;
+use Nyholm\Psr7\Stream;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -25,10 +28,12 @@ class Psr7RequestBridge
     ) {}
 
     /**
-     * The body is handed to Request as a string, so post_max_size does not apply here:
-     * RoadRunner's own `http.max_request_size` bounds it.
+     * A Nyholm body stream is detached and its resource handed to Request, so streaming the body
+     * makes no second copy; any other PSR-7 stream is read as a string. No limit is passed, so
+     * post_max_size does not apply here: RoadRunner's own `http.max_request_size` bounds the body.
+     * Bridging the same PSR-7 request twice throws, because the first call took its stream.
      *
-     * @throws RoadRunnerException when an uploaded file cannot be written to a temporary file
+     * @throws RoadRunnerException|RequestBodyStreamException
      */
     public function bridge(
         ServerRequestInterface $psr7Request,
@@ -36,7 +41,8 @@ class Psr7RequestBridge
         $this->uploadedPathRegistry->activate();
 
         $server = $this->buildServer($psr7Request);
-        $body = (string) $psr7Request->getBody();
+        $psr7Body = $psr7Request->getBody();
+        $body = $psr7Body instanceof Stream ? RequestBody::fromResource($psr7Body->detach()) : (string) $psr7Body;
 
         return new Request(
             server: $server,
