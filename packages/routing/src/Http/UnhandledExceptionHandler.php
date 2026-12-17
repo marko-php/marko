@@ -39,7 +39,7 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
         try {
             $reporterClasses = $this->routingConfig->errorReporters();
         } catch (ConfigException $failure) {
-            throw ErrorReporterException::invalidList($failure, $exception);
+            throw ErrorReporterException::invalidMap($failure, $exception);
         }
 
         if ($reporterClasses === []) {
@@ -63,12 +63,17 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
         );
 
         $firstCannotRun = null;
+        $failures = [];
 
-        foreach ($reporterClasses as $entry) {
+        foreach ($reporterClasses as $name => $entry) {
             // Every entry runs, so a bad one never keeps the others from reporting.
-            $cannotRun = $this->reportTo($entry, $report, $exception);
+            $cannotRun = is_int($name)
+                ? ErrorReporterException::reporterWithoutName($entry, $exception)
+                : $this->reportTo($entry, $report, $exception, $failures);
             $firstCannotRun ??= $cannotRun;
         }
+
+        new FailureLog($this->container)->write($failures, $exception);
 
         if ($firstCannotRun !== null) {
             throw $firstCannotRun;
@@ -78,12 +83,14 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
     /**
      * Give the report to one configured entry.
      *
+     * @param list<array{string, Throwable}> $failures collects the failures to write once every entry has run
      * @return ErrorReporterException|null why the entry cannot run at all (a mistake in the app), or null
      */
     private function reportTo(
         mixed $entry,
         ErrorReport $report,
         Throwable $exception,
+        array &$failures,
     ): ?ErrorReporterException {
         if (!is_string($entry)) {
             return ErrorReporterException::notAReporter(get_debug_type($entry), $exception);
@@ -105,12 +112,12 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
             $reporter = $this->container->get($entry);
         } catch (ContainerExceptionInterface $failure) {
             // The original is the previous exception, so what stopped the wiring is logged now.
-            $this->logFailure($entry, 'cannot be built', $failure, $exception);
+            $failures[] = ["Error reporter $entry cannot be built", $failure];
 
             return ErrorReporterException::reporterNotBuilt($entry, $failure, $exception);
         } catch (Throwable $failure) {
             // The reporter's own constructor failed, e.g. its service is down: it ran and failed.
-            $this->logFailure($entry, 'failed', $failure, $exception);
+            $failures[] = ["Error reporter $entry failed", $failure];
 
             return null;
         }
@@ -121,19 +128,10 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
             }
         } catch (Throwable $failure) {
             // A reporter that ran and failed must not hide the original or stop the others.
-            $this->logFailure($entry, 'failed', $failure, $exception);
+            $failures[] = ["Error reporter $entry failed", $failure];
         }
 
         return null;
-    }
-
-    private function logFailure(
-        string $reporterClass,
-        string $what,
-        Throwable $failure,
-        Throwable $original,
-    ): void {
-        error_log("Error reporter $reporterClass $what: $failure\nOriginal exception: $original");
     }
 
     /**

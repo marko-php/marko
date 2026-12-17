@@ -236,3 +236,33 @@ function sharedRoadRunnerServer(): RoadRunnerServerProcess
 
     return SharedRoadRunnerServer::get($binary, inProcessHarnessFixturePath());
 }
+
+/**
+ * Polls what rr wrote to its stderr until `$needle` is there `$count` times
+ * and returns it. rr relays a worker's STDERR asynchronously, so a request
+ * can be answered before its line reaches the file. The timeout is only an
+ * upper bound: a passing test returns as soon as the line is there.
+ *
+ * @throws RuntimeException
+ */
+function waitForRoadRunnerStderr(
+    RoadRunnerServerProcess $server,
+    string $needle,
+    int $count,
+): string {
+    $deadline = microtime(true) + 10.0;
+
+    do {
+        $stderr = $server->stderr();
+
+        if (substr_count($stderr, $needle) >= $count) {
+            return $stderr;
+        }
+
+        usleep(50_000);
+    } while (microtime(true) < $deadline);
+
+    throw new RuntimeException(
+        "rr did not write '$needle' $count time(s) to its stderr within 10 seconds.\nstderr:\n$stderr",
+    );
+}

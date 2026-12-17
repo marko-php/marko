@@ -6,6 +6,7 @@ namespace Marko\Roadrunner\Tests\Fixtures\Demo\Http\Controllers;
 
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Exceptions\AuthException;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
@@ -68,6 +69,22 @@ class DemoController
         $this->session->set('visits', 999);
 
         throw new RuntimeException('Simulated failure after session write, before normal completion');
+    }
+
+    /**
+     * Marks the exception as already written to a log, as the log reporter
+     * does, then throws it: the worker must not write it a second time.
+     *
+     * @throws RuntimeException
+     */
+    #[Get('/log/already-logged')]
+    public function throwAlreadyLogged(
+        LoggedExceptions $loggedExceptions,
+    ): Response {
+        $exception = new RuntimeException('Simulated failure that is already in the app log');
+        $loggedExceptions->add($exception);
+
+        throw $exception;
     }
 
     /**

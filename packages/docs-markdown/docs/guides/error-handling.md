@@ -77,9 +77,23 @@ Installing the package is enough. It binds the error handler, which replaces the
 
 On the command line, a script that ends with an uncaught exception exits with status 255, so cron jobs, deploy scripts and CI see a failed script. The `marko` command returns 1 for a failed command.
 
+## Logging Unexpected Exceptions
+
+An unexpected exception is one that is not an HTTP exception such as a `404`. With [`marko/log`](/docs/packages/log/) installed, every unexpected exception that nothing handles during a request is written to your log, once, with the request method, path and route. A new project from `marko/skeleton` logs them to `storage/logs` without any setup.
+
+Turn it off per environment:
+
+```bash title=".env"
+LOG_UNHANDLED_EXCEPTIONS=false
+```
+
+A middleware of your own that catches an exception, logs it and returns a response has handled it, so it is logged once, by you. A middleware that logs an exception and throws it again makes a second record: Marko cannot know that you logged it. Remove the logging there, tell Marko with [`LoggedExceptions::add()`](/docs/packages/core/#loggedexceptions), or turn the setting off.
+
+Exceptions before routing, while a streamed response is sent, in console commands and in queue jobs are not covered. See [Unexpected Exceptions](/docs/packages/log/#unexpected-exceptions) for the details.
+
 ## Reporting Unexpected Exceptions
 
-An exception that is not an HTTP exception, thrown while a request is handled, can be sent to a service such as Sentry. List a class that implements `ErrorReporterInterface` under `error_reporters` in `config/routing.php`. It gets an `ErrorReport` that also holds the request method, path and route. The list is empty by default and needs `marko/errors`.
+The same exceptions can also go to a service such as Sentry. Add a class that implements `ErrorReporterInterface` to `error_reporters` in `config/routing.php`, under a name of your choice. It gets an `ErrorReport` that also holds the request method, path and route. It needs `marko/errors`, which `marko/framework` and `marko/log` install.
 
 An app can also render its own page for these exceptions. See [Reporting and rendering unexpected exceptions](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) for the setup and for what is not covered.
 

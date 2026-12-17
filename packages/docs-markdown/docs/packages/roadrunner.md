@@ -91,6 +91,8 @@ Use instead:
 - The logger (`Marko\Log\Contracts\LoggerInterface`, from `marko/log` with a handler package such as `marko/log-file`). The worker also replaces the framework's own exception handler with one that reports to STDERR rather than echoing, or through `Psr\Log\LoggerInterface` when your application binds one (no Marko package does) (`Marko\Roadrunner\Worker\WorkerSafeExceptionHandler`).
 - `fwrite(STDERR, ...)` directly. RoadRunner captures a worker's STDERR as worker logs — it is the one stream a worker may write to freely.
 
+Unexpected exceptions need no logging of your own. With [`marko/log`](/docs/packages/log/#unexpected-exceptions) installed they are in the app's log, and the worker then doesn't write them to STDERR a second time. Without `marko/log`, or with `LOG_UNHANDLED_EXCEPTIONS=false`, the worker writes them to STDERR. To have them in the app's log and in the worker's output, use `LOG_HANDLERS=file,stream`.
+
 ## Reset Lifecycle and the Stateful Singleton Rule
 
 **Request-scoped state held in a singleton is a cross-user leak under this worker.** PHP-FPM makes this rule invisible: every request gets a fresh process, so a singleton that caches "the current session" or "the currently authenticated user" quietly starts over each time. Under one long-running worker process, the same singleton instance serves every request, so anything it caches from request A is still sitting there when request B — a different user — is handled next, unless something explicitly clears it.

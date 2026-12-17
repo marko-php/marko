@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Roadrunner\Worker;
 
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\RequestStateResetter;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
 use Marko\Roadrunner\Http\Psr7ResponseBridge;
@@ -37,6 +38,7 @@ readonly class WorkerRequestHandler
         private WorkerLogger $logger,
         private ContainerInterface $container,
         private bool $development = false,
+        private LoggedExceptions $loggedExceptions = new LoggedExceptions(),
     ) {}
 
     public function run(): void
@@ -68,7 +70,9 @@ readonly class WorkerRequestHandler
             // This also covers a reset() failure above — silently
             // swallowing that would be a cross-user data leak, so it must
             // fail this request exactly like any other thrown error.
-            $this->logger->error($throwable);
+            if (!$this->loggedExceptions->has($throwable)) {
+                $this->logger->error($throwable);
+            }
 
             return $this->errorResponse($throwable);
         } finally {

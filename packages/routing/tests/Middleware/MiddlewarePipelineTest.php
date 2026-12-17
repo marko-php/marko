@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Exceptions\ErrorReporterException;
 use Marko\Routing\Exceptions\HttpException;
@@ -788,6 +789,65 @@ it('keeps the original exception and logs both when reporting fails, and still r
         ->and($log)->toContain('original boom');
 });
 
+it('treats a render() that throws the original again as rendering nothing', function () {
+    $original = new RuntimeException('original boom');
+    $handler = new RecordingUnhandledExceptionHandler(renderFailure: $original);
+    $logged = new LoggedExceptions();
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        UnhandledExceptionHandlerInterface::class => $handler,
+        LoggedExceptions::class => $logged,
+    ]);
+    $caught = null;
+
+    $log = captureErrorLog(function () use ($container, $original, &$caught): void {
+        try {
+            new MiddlewarePipeline($container)->process(
+                middlewareClasses: [],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable $exception) {
+            $caught = $exception;
+        }
+    });
+
+    expect($caught)->toBe($original)
+        ->and($log)->toBeEmpty()
+        ->and($logged->has($original))->toBeFalse()
+        ->and($handler->reported)->toHaveCount(1);
+});
+
+it('writes only the failure when rendering fails', function () {
+    $original = new RuntimeException('original boom');
+    $handler = new RecordingUnhandledExceptionHandler(renderFailure: new LogicException('render broke'));
+    $logged = new LoggedExceptions();
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        UnhandledExceptionHandlerInterface::class => $handler,
+        LoggedExceptions::class => $logged,
+    ]);
+
+    $log = captureErrorLog(function () use ($container, $original): void {
+        try {
+            new MiddlewarePipeline($container)->process(
+                middlewareClasses: [],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable) {
+        }
+    });
+
+    expect($log)->toContain('render broke')
+        ->and($log)->toContain('RuntimeException: original boom in ')
+        ->and(substr_count($log, (string) $original))->toBe(0)
+        ->and($logged->has($original))->toBeFalse()
+        ->and($handler->reported)->toHaveCount(1);
+});
+
 it('keeps the original exception and logs both when rendering fails', function () {
     $original = new RuntimeException('original boom');
     $handler = new RecordingUnhandledExceptionHandler(renderFailure: new LogicException('render broke'));
@@ -852,6 +912,104 @@ it('keeps the original exception when the handler cannot be built', function () 
     }
 });
 
+/**
+ * A container with the given middleware that cannot build the exception handler.
+ *
+ * @param array<string, object> $services
+ */
+function containerWithoutHandler(
+    ContainerInterface&Stub $container,
+    array $services,
+): ContainerInterface {
+    $container->method('has')
+        ->willReturnCallback(function (string $id) use ($services): bool {
+            if ($id === UnhandledExceptionHandlerInterface::class) {
+                throw new LogicException('cannot build handler');
+            }
+
+            return isset($services[$id]);
+        });
+    $container->method('get')
+        ->willReturnCallback(fn (string $id): object => $services[$id]);
+
+    return $container;
+}
+
+it('leaves the original to a middleware that catches it when the handler cannot be built', function () {
+    $original = new RuntimeException('original boom');
+    $logged = new LoggedExceptions();
+    $catcher = callbackMiddleware(function (Request $request, callable $next): Response {
+        try {
+            return $next($request);
+        } catch (Throwable) {
+            return new Response('answered');
+        }
+    });
+    $container = containerWithoutHandler($this->createStub(ContainerInterface::class), [
+        'catcher' => $catcher,
+        LoggedExceptions::class => $logged,
+    ]);
+    $response = null;
+
+    $log = captureErrorLog(function () use ($container, $original, &$response): void {
+        $response = new MiddlewarePipeline($container)->process(
+            middlewareClasses: ['catcher'],
+            request: new Request(),
+            handler: function (Request $request) use ($original): Response {
+                throw $original;
+            },
+        );
+    });
+
+    expect($response?->body())->toBe('answered')
+        ->and($log)->toContain('cannot build handler')
+        ->and($log)->toContain('RuntimeException: original boom in ')
+        ->and(substr_count($log, (string) $original))->toBe(0)
+        ->and($logged->has($original))->toBeFalse();
+});
+
+it(
+    'writes the original in full once when the handler cannot be built and nothing catches it',
+    function (bool $loggedBefore) {
+        $original = new RuntimeException('original boom');
+        $logged = new LoggedExceptions();
+
+        if ($loggedBefore) {
+            $logged->add($original);
+        }
+
+        $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
+        $container = containerWithoutHandler($this->createStub(ContainerInterface::class), [
+            'first' => $pass,
+            'second' => $pass,
+            LoggedExceptions::class => $logged,
+        ]);
+        $caught = null;
+
+        $log = captureErrorLog(function () use ($container, $original, &$caught): void {
+            try {
+                new MiddlewarePipeline($container)->process(
+                    middlewareClasses: ['first', 'second'],
+                    request: new Request(),
+                    handler: function (Request $request) use ($original): Response {
+                        throw $original;
+                    },
+                );
+            } catch (Throwable $exception) {
+                $caught = $exception;
+            }
+        });
+
+        expect($caught)->toBe($original)
+            ->and($log)->toContain('cannot build handler')
+            ->and(substr_count($log, (string) $original))->toBe($loggedBefore ? 0 : 1)
+            ->and($logged->has($original))->toBeTrue();
+    },
+)->with([
+    'nothing logged yet' => [false],
+    'logged already, for example by an inner pipeline' => [true],
+]);
+
 it('throws an ErrorReporterException in place of the original and logs both', function () {
     $original = new RuntimeException('original boom');
     $reporterFailure = new ErrorReporterException(
@@ -886,7 +1044,336 @@ it('throws an ErrorReporterException in place of the original and logs both', fu
 
     expect($caught)->toBe($reporterFailure)
         ->and($handler->reported)->toHaveCount(1)
-        ->and($handler->rendered)->toBeEmpty()
+        ->and($handler->rendered)->toHaveCount(1)
         ->and($log)->toContain('reporter cannot run')
         ->and($log)->toContain('original boom');
+});
+
+it('marks what it wrote when the reporters cannot run', function (bool $loggedBefore) {
+    $original = new RuntimeException('original boom');
+    $reporterFailure = new ErrorReporterException(
+        message: 'reporter cannot run',
+        previous: $original,
+    );
+    $handler = new RecordingUnhandledExceptionHandler(reportFailure: $reporterFailure);
+    $logged = new LoggedExceptions();
+
+    if ($loggedBefore) {
+        $logged->add($original);
+    }
+
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        UnhandledExceptionHandlerInterface::class => $handler,
+        LoggedExceptions::class => $logged,
+    ]);
+
+    $log = captureErrorLog(function () use ($container, $original): void {
+        try {
+            new MiddlewarePipeline($container)->process(
+                middlewareClasses: [],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable) {
+        }
+    });
+
+    expect($log)->toContain('reporter cannot run')
+        ->and(substr_count($log, (string) $original))->toBe($loggedBefore ? 0 : 1)
+        ->and($logged->has($original))->toBeTrue()
+        ->and($logged->has($reporterFailure))->toBeTrue();
+})->with([
+    'nothing logged yet' => [false],
+    'the original is logged already' => [true],
+]);
+
+it('does not report an exception that an outer middleware catches and answers', function () {
+    $original = new RuntimeException('boom');
+    $handler = new RecordingUnhandledExceptionHandler();
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'outer' => callbackMiddleware(function (Request $request, callable $next): Response {
+            try {
+                return $next($request);
+            } catch (RuntimeException) {
+                return new Response('answered by the app', 503);
+            }
+        }),
+        'inner' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($request)),
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+
+    $response = new MiddlewarePipeline($container)->process(
+        middlewareClasses: ['outer', 'inner'],
+        request: new Request(),
+        handler: function (Request $request) use ($original): Response {
+            throw $original;
+        },
+    );
+
+    expect($response->body())->toBe('answered by the app')
+        ->and($handler->reported)->toBeEmpty();
+});
+
+it('does not report an exception that a middleware turns into an HTTP exception', function () {
+    $original = new RuntimeException('boom');
+    $handler = new RecordingUnhandledExceptionHandler();
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'outer' => callbackMiddleware(function (Request $request, callable $next): Response {
+            try {
+                return $next($request);
+            } catch (RuntimeException $exception) {
+                throw new HttpException(statusCode: 503, message: 'Try again later', previous: $exception);
+            }
+        }),
+        'inner' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($request)),
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+
+    $response = new MiddlewarePipeline($container)->process(
+        middlewareClasses: ['outer', 'inner'],
+        request: new Request(),
+        handler: function (Request $request) use ($original): Response {
+            throw $original;
+        },
+    );
+
+    expect($response->statusCode())->toBe(503)
+        ->and($handler->reported)->toBeEmpty();
+});
+
+it('reports an exception once when several middleware catch and rethrow it', function () {
+    $original = new RuntimeException('boom');
+    $handler = new RecordingUnhandledExceptionHandler();
+    $rethrow = callbackMiddleware(function (Request $request, callable $next): Response {
+        try {
+            return $next($request);
+        } catch (RuntimeException $exception) {
+            throw $exception;
+        }
+    });
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'first' => $rethrow,
+        'second' => $rethrow,
+        'third' => $rethrow,
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+    $caught = null;
+
+    try {
+        new MiddlewarePipeline($container)->process(
+            middlewareClasses: ['first', 'second', 'third'],
+            request: new Request(),
+            handler: function (Request $request) use ($original): Response {
+                throw $original;
+            },
+        );
+    } catch (Throwable $exception) {
+        $caught = $exception;
+    }
+
+    expect($caught)->toBe($original)
+        ->and($handler->reported)->toHaveCount(1);
+});
+
+it('reports only the new exception when a middleware wraps one', function () {
+    $inner = new RuntimeException('inner boom');
+    $handler = new RecordingUnhandledExceptionHandler();
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'wrapper' => callbackMiddleware(function (Request $request, callable $next): Response {
+            try {
+                return $next($request);
+            } catch (RuntimeException $exception) {
+                throw new LogicException('wrapped', previous: $exception);
+            }
+        }),
+        'pass' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($request)),
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+    $caught = null;
+
+    try {
+        new MiddlewarePipeline($container)->process(
+            middlewareClasses: ['pass', 'wrapper', 'pass'],
+            request: new Request(),
+            handler: function (Request $request) use ($inner): Response {
+                throw $inner;
+            },
+        );
+    } catch (Throwable $exception) {
+        $caught = $exception;
+    }
+
+    expect($caught)->toBeInstanceOf(LogicException::class)
+        ->and($caught?->getPrevious())->toBe($inner)
+        ->and($handler->reported)->toHaveCount(1)
+        ->and($handler->reported[0][0])->toBe($caught);
+});
+
+it('reports a rendered exception once although an outer middleware catches everything', function () {
+    $original = new RuntimeException('boom');
+    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $sawException = false;
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'catch-all' => callbackMiddleware(function (Request $request, callable $next) use (&$sawException): Response {
+            try {
+                return $next($request);
+            } catch (Throwable) {
+                $sawException = true;
+
+                return new Response('caught', 503);
+            }
+        }),
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+
+    $response = new MiddlewarePipeline($container)->process(
+        middlewareClasses: ['catch-all'],
+        request: new Request(),
+        handler: function (Request $request) use ($original): Response {
+            throw $original;
+        },
+    );
+
+    expect($sawException)->toBeFalse()
+        ->and($response->body())->toBe('rendered')
+        ->and($handler->reported)->toHaveCount(1)
+        ->and($handler->reported[0][0])->toBe($original);
+});
+
+it('reports with the request of the depth where the exception was thrown', function (?Response $rendered) {
+    $original = new RuntimeException('boom');
+    $changed = new Request(query: ['changed' => 'true']);
+    $handler = new RecordingUnhandledExceptionHandler(response: $rendered);
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'outer' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($request)),
+        'changer' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($changed)),
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+
+    try {
+        new MiddlewarePipeline($container)->process(
+            middlewareClasses: ['outer', 'changer'],
+            request: new Request(),
+            handler: function (Request $request) use ($original): Response {
+                throw $original;
+            },
+        );
+    } catch (RuntimeException) {
+    }
+
+    expect($handler->reported)->toHaveCount(1)
+        ->and($handler->reported[0][1])->toBe($changed)
+        ->and($handler->rendered[0][1])->toBe($changed);
+})->with([
+    'rendered' => [new Response('rendered', 500)],
+    'not rendered' => [null],
+]);
+
+it('logs a failing report once and does not report again at the exit', function () {
+    $original = new RuntimeException('original boom');
+    $handler = new RecordingUnhandledExceptionHandler(reportFailure: new LogicException('report broke'));
+    $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'first' => $pass,
+        'second' => $pass,
+        'third' => $pass,
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+    $caught = null;
+
+    $log = captureErrorLog(function () use ($container, $original, &$caught): void {
+        try {
+            new MiddlewarePipeline($container)->process(
+                middlewareClasses: ['first', 'second', 'third'],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable $exception) {
+            $caught = $exception;
+        }
+    });
+
+    expect($caught)->toBe($original)
+        ->and($handler->reported)->toHaveCount(1)
+        ->and(substr_count($log, 'failed to report an exception'))->toBe(1);
+});
+
+it('throws an ErrorReporterException in place of a rendered page', function () {
+    $original = new RuntimeException('original boom');
+    $reporterFailure = new ErrorReporterException(
+        message: 'reporter cannot run',
+        previous: $original,
+    );
+    $handler = new RecordingUnhandledExceptionHandler(
+        response: new Response('rendered', 500),
+        reportFailure: $reporterFailure,
+    );
+    $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        'first' => $pass,
+        'second' => $pass,
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+    $response = null;
+    $caught = null;
+
+    captureErrorLog(function () use ($container, $original, &$response, &$caught): void {
+        try {
+            $response = new MiddlewarePipeline($container)->process(
+                middlewareClasses: ['first', 'second'],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable $exception) {
+            $caught = $exception;
+        }
+    });
+
+    expect($response)->toBeNull()
+        ->and($caught)->toBe($reporterFailure)
+        ->and($handler->rendered)->toHaveCount(1)
+        ->and($handler->reported)->toHaveCount(1);
+});
+
+it('looks up a handler that cannot be built only once', function () {
+    $original = new RuntimeException('original boom');
+    $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
+    $lookups = 0;
+    $container = $this->createStub(ContainerInterface::class);
+    $container->method('has')
+        ->willReturnCallback(function (string $id) use (&$lookups): bool {
+            if ($id === UnhandledExceptionHandlerInterface::class) {
+                $lookups++;
+
+                throw new LogicException('cannot build handler');
+            }
+
+            return true;
+        });
+    $container->method('get')
+        ->willReturn($pass);
+    $caught = null;
+
+    captureErrorLog(function () use ($container, $original, &$caught): void {
+        try {
+            new MiddlewarePipeline($container)->process(
+                middlewareClasses: ['first', 'second', 'third'],
+                request: new Request(),
+                handler: function (Request $request) use ($original): Response {
+                    throw $original;
+                },
+            );
+        } catch (Throwable $exception) {
+            $caught = $exception;
+        }
+    });
+
+    expect($caught)->toBe($original)
+        ->and($lookups)->toBe(1);
 });

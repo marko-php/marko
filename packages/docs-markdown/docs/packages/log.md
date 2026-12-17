@@ -28,6 +28,7 @@ return [
     'path' => Env::string('LOG_PATH', 'storage/logs'),
     'level' => Env::string('LOG_LEVEL', 'debug'),
     'channel' => Env::string('LOG_CHANNEL', 'app'),
+    'unhandled_exceptions' => Env::bool('LOG_UNHANDLED_EXCEPTIONS', true),
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0), // days, 0 keeps files forever
@@ -54,6 +55,7 @@ return [
 | `level` | `LOG_LEVEL` | `debug` | Minimum severity --- messages below this are skipped |
 | `channel` | `LOG_CHANNEL` | `app` | Channel name in each record (and in log file names) |
 | `format`, `date_format`, `escape_newlines` | --- | see above | `LineFormatter` settings |
+| `unhandled_exceptions` | `LOG_UNHANDLED_EXCEPTIONS` | `true` | Log every [unexpected exception](#unexpected-exceptions) that nothing handles during a request |
 | `redact_keys` | --- | see above | Context keys masked by both formatters |
 | `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is. A `path` inside the project's `public/` directory is refused with `InsecureLogPathException`, because the web server would serve the log files. `max_files` is the number of days to keep log files: `marko/log-file` deletes older ones [by itself](/docs/packages/log-file/#automatic-cleanup), and `0` keeps them forever. A negative number throws `InvalidLogConfigException` |
 
@@ -176,6 +178,39 @@ class MyService
     }
 }
 ```
+
+### Unexpected Exceptions
+
+An exception that nothing handles during a request is logged for you, once, as an error. It must be unexpected: HTTP exceptions such as a `404` or a failed validation are normal answers and are not logged. The record holds the exception with its trace and previous exceptions, and the request method, path and route, with the usual [redaction](#configuration):
+
+```
+[2026-01-21 09:30:15] app.ERROR: RuntimeException: Payment gateway is down {"exception":{...},"request":{"method":"POST","path":"/checkout","route":"App\\Shop\\CheckoutController::pay"}}
+```
+
+There is nothing to set up. To turn it off, per environment if you like:
+
+```bash title=".env"
+LOG_UNHANDLED_EXCEPTIONS=false
+```
+
+Other [error reporters](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) keep running. With a [discovery cache](/docs/packages/core/#deploying-to-production), run `marko discovery:cache` again after you change the setting.
+
+When it is logged by you and not by Marko:
+
+- A middleware that catches the exception and returns a response has handled it. Marko logs nothing, so your own log line is the only one.
+- A middleware that logs the exception and throws it again makes a second record, because Marko cannot know that you logged it. Remove the logging there, tell Marko with [`LoggedExceptions::add()`](/docs/packages/core/#loggedexceptions), or turn the setting off.
+
+Not logged by this:
+
+- Exceptions before routing, while a streamed response is sent, in console commands and in queue jobs.
+- Every exception when `LOG_LEVEL` is above `error`.
+- Every exception when the app or a package binds its own `UnhandledExceptionHandlerInterface` that does not extend `UnhandledExceptionHandler`.
+
+The path can hold a secret, such as `/reset/{token}`. The query string, headers and body are never logged.
+
+If the log itself fails, for example because no handler package is installed, the exception goes to PHP's error log instead. Without an error handler package such as [`marko/errors-simple`](/docs/packages/errors-simple/), PHP also writes an uncaught exception to its own log. `marko/framework` installs one.
+
+The reporter is `Marko\Log\Error\LogErrorReporter`, named `log` in `routing.error_reporters`. [`marko/routing`](/docs/packages/routing/) calls it.
 
 ### CLI Commands
 
@@ -432,6 +467,7 @@ public function format(): string;
 public function dateFormat(): string;
 public function maxFiles(): int; // log.max_files, days to keep log files, 0 keeps them forever
 public function maxFileSize(): int;
+public function unhandledExceptions(): bool; // log.unhandled_exceptions, default true
 public function escapeNewlines(): bool; // log.escape_newlines, default true
 public function redactKeys(): array; // log.redact_keys, list of context keys to mask
 public function fileMode(): int; // log.file_mode, default 0600

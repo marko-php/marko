@@ -897,7 +897,7 @@ Before each request, the client calls `reset()` on every resolved `ResettableInt
 
 Values in `marko/cache-array` are not cleared between `TestClient` requests, so rate limits and login lockouts carry over from one request to the next. To start clean, build a new application, or call `clear()` on `CacheInterface`.
 
-An unexpected exception thrown by a controller or middleware propagates out of `$client->get()`, so the test shows the real stack trace. It is reported first, to the `routing.error_reporters` of the app under test, and a handler that [renders a page for it](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) turns it into a response instead. HTTP exceptions (`HttpExceptionInterface`, e.g. `HttpException::notFound()`) are rendered into a response by the router, exactly as in production, so `assertNotFound()` and friends work on them.
+An unexpected exception thrown by a controller or middleware propagates out of `$client->get()`, so the test shows the real stack trace. It is reported first, to the `routing.error_reporters` of the app under test. With [`marko/log`](/docs/packages/log/#unexpected-exceptions) installed that writes it to the app's log; set `LOG_UNHANDLED_EXCEPTIONS=false` in the test environment if you don't want that. A handler that [renders a page for it](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) turns it into a response instead. HTTP exceptions (`HttpExceptionInterface`, e.g. `HttpException::notFound()`) are rendered into a response by the router, exactly as in production, so `assertNotFound()` and friends work on them.
 
 The client opens no database connections of its own.
 

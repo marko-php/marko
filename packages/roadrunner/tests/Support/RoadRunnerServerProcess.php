@@ -106,6 +106,15 @@ class RoadRunnerServerProcess
         $this->removeWorkDir();
     }
 
+    /**
+     * Everything rr (and the worker's STDERR it relays) wrote so far. The file
+     * is deleted by stop(), so read it before.
+     */
+    public function stderr(): string
+    {
+        return is_file($this->stderrPath) ? (string) file_get_contents($this->stderrPath) : '';
+    }
+
     public function client(): RoadRunnerHttpClient
     {
         return new RoadRunnerHttpClient($this->host, $this->port);

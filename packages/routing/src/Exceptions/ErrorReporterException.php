@@ -25,7 +25,7 @@ class ErrorReporterException extends MarkoException
             message: 'routing.error_reporters lists reporters, but marko/errors is not installed',
             context: 'While reporting an unexpected exception. The reporters implement a contract of marko/errors. '
                 . 'The exception that should have been reported is the previous exception.',
-            suggestion: 'Run: composer require marko/errors, or empty error_reporters in config/routing.php',
+            suggestion: "Run: composer require marko/errors, or set 'error_reporters' => [] in config/routing.php",
             previous: $previous,
         );
     }
@@ -38,7 +38,7 @@ class ErrorReporterException extends MarkoException
             message: "Error reporter '$class' does not exist",
             context: 'While reporting an unexpected exception to the classes in routing.error_reporters. '
                 . 'The exception that should have been reported is the previous exception.',
-            suggestion: "Fix the class name in config/routing.php (error_reporters), or install the package that provides '$class'",
+            suggestion: "Fix the class name in config/routing.php ('error_reporters' => ['name' => MyReporter::class]), or install the package that provides '$class'",
             previous: $previous,
         );
     }
@@ -59,16 +59,34 @@ class ErrorReporterException extends MarkoException
         );
     }
 
-    public static function invalidList(
+    public static function invalidMap(
         ConfigException $failure,
         Throwable $previous,
     ): self {
         return new self(
-            message: 'The setting routing.error_reporters is not a list of reporter classes',
+            message: 'The setting routing.error_reporters is not a map from a name to a reporter class',
             context: "{$failure->getMessage()} ({$failure->getContext()}). "
                 . 'The exception that should have been reported is the previous exception.',
-            suggestion: "Set 'error_reporters' in config/routing.php to an array of class names, "
-                . 'e.g. [MyReporter::class], not a single string',
+            suggestion: "Set 'error_reporters' in config/routing.php to an array of names and class names, "
+                . "e.g. 'error_reporters' => ['my-reporter' => MyReporter::class], not a single string",
+            previous: $previous,
+        );
+    }
+
+    public static function reporterWithoutName(
+        mixed $entry,
+        Throwable $previous,
+    ): self {
+        $described = is_string($entry) ? $entry : get_debug_type($entry);
+
+        return new self(
+            message: "Entry '$described' in routing.error_reporters is without a name",
+            context: 'While reporting an unexpected exception to the entries in routing.error_reporters. '
+                . 'Every entry needs a name, because a list would replace the reporters of installed packages '
+                . 'instead of merging with them. '
+                . 'The exception that should have been reported is the previous exception.',
+            suggestion: 'Give every entry a name in config/routing.php, e.g. '
+                . "'error_reporters' => ['my-reporter' => MyReporter::class]",
             previous: $previous,
         );
     }
@@ -83,7 +101,7 @@ class ErrorReporterException extends MarkoException
             message: "'$class' in routing.error_reporters does not implement $contract",
             context: 'While reporting an unexpected exception to the classes in routing.error_reporters. '
                 . 'The exception that should have been reported is the previous exception.',
-            suggestion: "Make '$class' implement $contract, or remove it from config/routing.php (error_reporters)",
+            suggestion: "Make '$class' implement $contract, or remove its name from 'error_reporters' in config/routing.php",
             previous: $previous,
         );
     }
