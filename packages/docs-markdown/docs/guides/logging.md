@@ -60,7 +60,7 @@ return [
 | `channel` | `app` | Channel name used in filenames and log output |
 | `format` | `[{datetime}] {channel}.{level}: {message} {context}` | Log line format |
 | `date_format` | `Y-m-d H:i:s` | Timestamp format |
-| `max_files` | `30` | Days of logs to keep (used by `log:clear`) |
+| `max_files` | `30` | Days to keep log files. Older ones are deleted [automatically](#cleaning-up-old-files). `0` keeps them forever |
 | `max_file_size` | `10485760` | Max file size in bytes for size-based rotation (10 MB) |
 | `escape_newlines` | `true` | Escape CR/LF in messages so each record stays on one line (other control characters are always escaped) |
 | `redact_keys` | `password`, `password_confirmation`, `token`, `secret`, `api_key`, `authorization`, `cookie` | Context keys (at any depth) whose values are written as `[redacted]`. Matching ignores case, `-`, `_` and spaces, and the credential words also match inside longer keys such as `access_token` or `X-Api-Key` |
@@ -178,9 +178,11 @@ storage/logs/app.1.log
 storage/logs/app.2.log
 ```
 
-### Clearing Old Logs
+### Cleaning Up Old Files
 
-Use the CLI command to remove old log files:
+The `file` handler deletes its own old files. Each time it starts a new log file, it removes the files of the same channel that are older than `LOG_MAX_FILES` days (default: 30). Set `LOG_MAX_FILES=0` to keep them forever. See [Automatic Cleanup](/docs/packages/log-file/#automatic-cleanup) for what is and is not deleted.
+
+To delete old files by hand, whatever their channel, use the CLI command:
 
 ```bash
 # Clear logs older than configured max_files days (default: 30)
@@ -216,7 +218,7 @@ Each listed handler receives every record, in order. JSON output keeps exception
 Pick handlers by where the app runs, not by what is installed:
 
 - **Containers and PaaS** (Docker, Kubernetes, Fly, Cloud Run, Heroku and similar) --- `LOG_HANDLERS=stream`. The platform collects stdout/stderr, so add `LOG_FORMATTER=json` for its log collector.
-- **Servers you SSH into** --- `LOG_HANDLERS=file`. `marko/log-file` rotates the files (see [File Rotation](#file-rotation)); schedule `marko log:clear` to prune old ones.
+- **Servers you SSH into** --- `LOG_HANDLERS=file`. `marko/log-file` rotates the files (see [File Rotation](#file-rotation)) and deletes old ones by itself.
 - **Both** --- `LOG_HANDLERS=file,stream` writes every record to each.
 - **RoadRunner** --- `marko/log-stream` must target stderr (the default `LOG_STREAM_TARGET=php://stderr`). Stdout carries RoadRunner's worker protocol.
 

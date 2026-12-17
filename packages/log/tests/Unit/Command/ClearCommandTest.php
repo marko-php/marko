@@ -18,10 +18,11 @@ function runLogClearCommand(
     string $logPath,
     array $args,
     ?FakeClock $clock = null,
+    int $maxFiles = 7,
 ): string {
     $command = new ClearCommand(new LogConfig(new FakeConfigRepository([
         'log.path' => $logPath,
-        'log.max_files' => 7,
+        'log.max_files' => $maxFiles,
     ]), new ProjectPaths('/project')), $clock ?? new FakeClock());
     $stream = fopen('php://memory', 'r+');
 
@@ -109,4 +110,36 @@ it('clears log files from the resolved log directory', function (): void {
 it('fails log:clear loudly when the log path is inside the public directory', function (): void {
     expect(fn () => runLogClearCommand('public/logs', ['marko', 'log:clear']))
         ->toThrow(InsecureLogPathException::class);
+});
+
+it('keeps every log file when max_files is 0', function (): void {
+    $clock = new FakeClock('2026-01-21 12:00:00 UTC');
+    $old = $this->logPath . '/app-old.log';
+    touch($old, $clock->now()->getTimestamp() - 400 * 86400);
+
+    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear'], $clock, maxFiles: 0);
+
+    $remains = file_exists($old);
+    array_map(unlink(?), glob($this->logPath . '/*.log'));
+
+    expect($remains)->toBeTrue()
+        ->and($written)->toContain('Nothing deleted')
+        ->toContain('log.max_files is 0')
+        ->toContain('--days');
+});
+
+it('clears by the days option when max_files is 0', function (): void {
+    $clock = new FakeClock('2026-01-21 12:00:00 UTC');
+    $old = $this->logPath . '/app-old.log';
+    $recent = $this->logPath . '/app-recent.log';
+    touch($old, $clock->now()->getTimestamp() - 5 * 86400);
+    touch($recent, $clock->now()->getTimestamp() - 86400);
+
+    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear', '--days=3'], $clock, maxFiles: 0);
+
+    $remaining = array_map(basename(?), glob($this->logPath . '/*.log'));
+    array_map(unlink(?), glob($this->logPath . '/*.log'));
+
+    expect($written)->toContain('Deleted 1 log file(s)')
+        ->and($remaining)->toBe(['app-recent.log']);
 });

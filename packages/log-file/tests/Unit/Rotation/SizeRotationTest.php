@@ -125,3 +125,22 @@ it('uses default max size of 10MB', function () {
 
     cleanupRotationDir($dir);
 });
+
+it('owns only the size files of its channel', function (string $channel, string $name, bool $owned) {
+    $rotation = new SizeRotation();
+
+    expect($rotation->ownsFile('/var/log/' . $name, $channel))->toBe($owned);
+})->with([
+    'the base file' => ['app', 'app.log', true],
+    'a numbered file' => ['app', 'app.1.log', true],
+    'a two digit number' => ['app', 'app.12.log', true],
+    'a daily file' => ['app', 'app-2026-01-01.log', false],
+    'a word instead of a number' => ['app', 'app.old.log', false],
+    'number zero' => ['app', 'app.0.log', false],
+    'a leading zero' => ['app', 'app.01.log', false],
+    'a compressed copy' => ['app', 'app.1.log.gz', false],
+    'a trailing newline' => ['app', "app.log\n", false],
+    'another channel' => ['app', 'api.log', false],
+    'a regex character in the channel' => ['a.b', 'axb.log', false],
+    'a channel with a slash' => ['api/app', 'api/app.1.log', true],
+]);
