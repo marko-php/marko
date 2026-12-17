@@ -11,6 +11,7 @@ use Marko\Core\Command\Output;
 use Marko\Core\Command\StdinConfirmationPrompter;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Id\RandomUuidGenerator;
@@ -2394,4 +2395,18 @@ PHP);
         $app->bootstrapErrorHandler->unregister();
         appTestCleanupDirectory($baseDir);
     }
+});
+
+it('shares one LoggedExceptions instance in a booted app', function (): void {
+    $baseDir = sys_get_temp_dir() . '/marko-boot-test-' . bin2hex(random_bytes(8));
+    mkdir($baseDir, 0755, true);
+
+    $app = Application::boot($baseDir);
+    $first = $app->container->get(LoggedExceptions::class);
+    $second = $app->container->get(LoggedExceptions::class);
+
+    expect($first)->toBeInstanceOf(LoggedExceptions::class)
+        ->and($second)->toBe($first);
+
+    appTestCleanupDirectory($baseDir);
 });

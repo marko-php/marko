@@ -1,6 +1,6 @@
 # marko/filesystem
 
-Interfaces for file storage--defines how files are read, written, and organized across any storage backend.
+Interfaces for file storage--defines how files are read, written, and organized across any storage backend, with optional capabilities such as ranged reads, temporary URLs and direct uploads.
 
 ## Installation
 

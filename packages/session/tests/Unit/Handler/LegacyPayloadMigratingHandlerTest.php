@@ -79,6 +79,21 @@ class LegacyPayloadRecordingHandler implements SessionHandlerInterface
 
         return true;
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $this->calls[] = 'update';
+
+        if (!isset($this->stored[$id])) {
+            return false;
+        }
+
+        $this->stored[$id] = $data;
+
+        return true;
+    }
 }
 
 function createMigratingHandler(
@@ -115,6 +130,20 @@ describe('LegacyPayloadMigratingHandler', function (): void {
         $handler->updateTimestamp('destroyed', serialize(['k' => 1]));
 
         expect($inner->calls)->toBe(['updateTimestamp', 'updateTimestamp']);
+    });
+
+    it('passes update through and forgets the converted id', function (): void {
+        $inner = new LegacyPayloadRecordingHandler();
+        $inner->stored['id1'] = 'k|i:1;';
+        $handler = createMigratingHandler($inner);
+
+        $handler->read('id1');
+        $updated = $handler->update('id1', serialize(['k' => 1]));
+        $handler->updateTimestamp('id1', serialize(['k' => 1]));
+
+        expect($updated)->toBeTrue()
+            ->and($inner->calls)->toBe(['update', 'updateTimestamp'])
+            ->and($inner->stored['id1'])->toBe(serialize(['k' => 1]));
     });
 
     it('rewrites a converted id once, then refreshes the timestamp again', function (): void {

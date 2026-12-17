@@ -95,6 +95,21 @@ class SpyHandler implements SessionHandlerInterface
 
         return true;
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $this->calls[] = 'update';
+
+        if (!isset($this->stored[$id])) {
+            return false;
+        }
+
+        $this->stored[$id] = $data;
+
+        return true;
+    }
 }
 
 /**

@@ -9,6 +9,10 @@
         "marko/filesystem": "self.version",
         "aws/aws-sdk-php": "^3.371.4"
     },
+    "require-dev": {
+        "marko/routing": "self.version",
+        "marko/testing": "self.version"
+    },
     "conflict": {
         "symfony/filesystem": "<5.4.56 || >=6.0 <6.4.50 || >=7.0 <7.4.23 || >=8.0 <8.1.11"
     },

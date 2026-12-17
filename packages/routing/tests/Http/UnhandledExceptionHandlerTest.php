@@ -7,6 +7,7 @@ namespace Marko\Routing\Tests\Http\UnhandledExceptionHandler;
 use Closure;
 use Marko\Clock\SystemClock;
 use Marko\Core\Container\Container;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Errors\Contracts\ErrorReporterInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Routing\Exceptions\ErrorReporterException;
@@ -49,6 +50,60 @@ class ThrowingReporter implements ErrorReporterInterface
         ErrorReport $report,
     ): void {
         throw new RuntimeException('reporter service is down');
+    }
+
+    public function shouldReport(
+        ErrorReport $report,
+    ): bool {
+        return true;
+    }
+}
+
+class ChainingReporter implements ErrorReporterInterface
+{
+    public function report(
+        ErrorReport $report,
+    ): void {
+        throw new ErrorReporterException(
+            message: 'chained reporter is down',
+            context: 'chain context',
+            suggestion: 'chain suggestion',
+            previous: $report->throwable,
+        );
+    }
+
+    public function shouldReport(
+        ErrorReport $report,
+    ): bool {
+        return true;
+    }
+}
+
+class RethrowingReporter implements ErrorReporterInterface
+{
+    public function report(
+        ErrorReport $report,
+    ): void {
+        throw $report->throwable;
+    }
+
+    public function shouldReport(
+        ErrorReport $report,
+    ): bool {
+        return true;
+    }
+}
+
+readonly class LoggingReporter implements ErrorReporterInterface
+{
+    public function __construct(
+        private LoggedExceptions $logged,
+    ) {}
+
+    public function report(
+        ErrorReport $report,
+    ): void {
+        $this->logged->add($report->throwable);
     }
 
     public function shouldReport(
@@ -181,7 +236,7 @@ describe('UnhandledExceptionHandler', function (): void {
         $container->instance(FirstStubReporter::class, $declining);
         $container->instance(SecondStubReporter::class, $accepting);
 
-        unhandledHandler([FirstStubReporter::class, SecondStubReporter::class], $container)
+        unhandledHandler(['first' => FirstStubReporter::class, 'second' => SecondStubReporter::class], $container)
             ->report(new RuntimeException('boom'), unhandledRequest());
 
         expect($declining->asked)->toBe(1)
@@ -196,7 +251,10 @@ describe('UnhandledExceptionHandler', function (): void {
         $container->instance(SecondStubReporter::class, $next);
 
         $log = unhandledErrorLog(function () use ($container): void {
-            unhandledHandler([ThrowingReporter::class, SecondStubReporter::class], $container)
+            unhandledHandler(
+                ['throwing' => ThrowingReporter::class, 'second' => SecondStubReporter::class],
+                $container,
+            )
                 ->report(new RuntimeException('boom'), unhandledRequest());
         });
 
@@ -214,7 +272,10 @@ describe('UnhandledExceptionHandler', function (): void {
 
         /** @var ErrorReporterException $failure */
         $failure = unhandledReportFailure(
-            unhandledHandler(['Acme\\Missing\\Reporter',SecondStubReporter::class], $container),
+            unhandledHandler(
+                ['missing' => 'Acme\\Missing\\Reporter', 'second' => SecondStubReporter::class],
+                $container,
+            ),
             $original,
         );
 
@@ -229,7 +290,7 @@ describe('UnhandledExceptionHandler', function (): void {
     it('throws for a configured class that is not a reporter', function (): void {
         $original = new RuntimeException('boom');
 
-        $failure = unhandledReportFailure(unhandledHandler([NotAReporter::class]), $original);
+        $failure = unhandledReportFailure(unhandledHandler(['not-a-reporter' => NotAReporter::class]), $original);
 
         expect($failure)->toBeInstanceOf(ErrorReporterException::class)
             ->and($failure->getMessage())->toContain(NotAReporter::class)
@@ -243,12 +304,38 @@ describe('UnhandledExceptionHandler', function (): void {
         $container->instance(SecondStubReporter::class, $next);
         $original = new RuntimeException('boom');
 
-        $failure = unhandledReportFailure(unhandledHandler([42, SecondStubReporter::class], $container), $original);
+        $failure = unhandledReportFailure(
+            unhandledHandler(['number' => 42, 'second' => SecondStubReporter::class], $container),
+            $original,
+        );
 
         expect($failure)->toBeInstanceOf(ErrorReporterException::class)
             ->and($failure->getMessage())->toContain('int')
             ->and($failure->getPrevious())->toBe($original)
             ->and($next->reported)->toHaveCount(1);
+    });
+
+    it('throws for a reporter without a name, after running the others', function (): void {
+        $named = new SecondStubReporter();
+        $unnamed = new FirstStubReporter();
+        $container = new Container();
+        $container->instance(SecondStubReporter::class, $named);
+        $container->instance(FirstStubReporter::class, $unnamed);
+        $original = new RuntimeException('boom');
+
+        /** @var ErrorReporterException $failure */
+        $failure = unhandledReportFailure(
+            unhandledHandler(['second' => SecondStubReporter::class, FirstStubReporter::class], $container),
+            $original,
+        );
+
+        expect($failure)->toBeInstanceOf(ErrorReporterException::class)
+            ->and($failure->getMessage())->toContain('without a name')
+            ->and($failure->getContext())->toContain('installed packages')
+            ->and($failure->getSuggestion())->toContain("'error_reporters' => ['my-reporter' => MyReporter::class]")
+            ->and($failure->getPrevious())->toBe($original)
+            ->and($named->reported)->toHaveCount(1)
+            ->and($unnamed->reported)->toBeEmpty();
     });
 
     it('throws for a configured reporter the container cannot wire, after running the others', function (): void {
@@ -260,7 +347,10 @@ describe('UnhandledExceptionHandler', function (): void {
 
         $log = unhandledErrorLog(function () use (&$failure, $container, $original): void {
             $failure = unhandledReportFailure(
-                unhandledHandler([UnwireableReporter::class, SecondStubReporter::class], $container),
+                unhandledHandler(
+                    ['unwireable' => UnwireableReporter::class, 'second' => SecondStubReporter::class],
+                    $container,
+                ),
                 $original,
             );
         });
@@ -285,7 +375,10 @@ describe('UnhandledExceptionHandler', function (): void {
 
             $log = unhandledErrorLog(function () use (&$failure, $container): void {
                 $failure = unhandledReportFailure(
-                    unhandledHandler([FailingConstructorReporter::class, SecondStubReporter::class], $container),
+                    unhandledHandler(
+                        ['failing' => FailingConstructorReporter::class, 'second' => SecondStubReporter::class],
+                        $container,
+                    ),
                     new RuntimeException('boom'),
                 );
             });
@@ -297,6 +390,103 @@ describe('UnhandledExceptionHandler', function (): void {
                 ->and($log)->toContain('boom');
         },
     );
+
+    it('writes the original in full once when several reporters fail', function (): void {
+        $logged = new LoggedExceptions();
+        $container = new Container();
+        $container->instance(LoggedExceptions::class, $logged);
+        $container->instance(ThrowingReporter::class, new ThrowingReporter());
+        $original = new RuntimeException('original boom');
+
+        $log = unhandledErrorLog(function () use ($container, $original): void {
+            unhandledHandler(
+                ['throwing' => ThrowingReporter::class, 'failing' => FailingConstructorReporter::class],
+                $container,
+            )
+                ->report($original, unhandledRequest());
+        });
+
+        expect(substr_count($log, (string) $original))->toBe(1)
+            ->and($log)->toContain('reporter service is down')
+            ->and($log)->toContain('reporter service is unreachable')
+            ->and($logged->has($original))->toBeTrue();
+    });
+
+    it(
+        'writes only the failure when another reporter has logged the original',
+        function (array $reporters, array $written): void {
+            $logged = new LoggedExceptions();
+            $container = new Container();
+            $container->instance(LoggedExceptions::class, $logged);
+            $container->instance(LoggingReporter::class, new LoggingReporter($logged));
+            $container->instance(ThrowingReporter::class, new ThrowingReporter());
+            $container->instance(ChainingReporter::class, new ChainingReporter());
+            $original = new RuntimeException('original boom');
+
+            $log = unhandledErrorLog(function () use ($container, $original, $reporters): void {
+                unhandledHandler($reporters, $container)
+                    ->report($original, unhandledRequest());
+            });
+
+            expect(substr_count($log, (string) $original))->toBe(0)
+                ->and($log)->toContain(...$written);
+        },
+    )->with([
+        'the failing reporter runs first' => [
+            ['throwing' => ThrowingReporter::class, 'logging' => LoggingReporter::class],
+            ['reporter service is down'],
+        ],
+        'the failing reporter runs last' => [
+            ['logging' => LoggingReporter::class, 'throwing' => ThrowingReporter::class],
+            ['reporter service is down'],
+        ],
+        'the failure has the original as its previous exception' => [
+            ['logging' => LoggingReporter::class, 'chained' => ChainingReporter::class],
+            ['chained reporter is down', 'chain context', 'chain suggestion'],
+        ],
+    ]);
+
+    it('writes the original once when a reporter throws it again', function (array $reporters, int $fullCopies): void {
+        $logged = new LoggedExceptions();
+        $container = new Container();
+        $container->instance(LoggedExceptions::class, $logged);
+        $container->instance(LoggingReporter::class, new LoggingReporter($logged));
+        $container->instance(RethrowingReporter::class, new RethrowingReporter());
+        $original = new RuntimeException('original boom');
+
+        $log = unhandledErrorLog(function () use ($container, $original, $reporters): void {
+            unhandledHandler($reporters, $container)
+                ->report($original, unhandledRequest());
+        });
+
+        expect(substr_count($log, (string) $original))->toBe($fullCopies)
+            ->and($log)->toContain('RuntimeException: original boom in ')
+            ->and($logged->has($original))->toBeTrue();
+    })->with([
+        'nothing else logged it' => [['rethrowing' => RethrowingReporter::class], 1],
+        'another reporter logged it' => [
+            ['logging' => LoggingReporter::class, 'rethrowing' => RethrowingReporter::class],
+            0,
+        ],
+    ]);
+
+    it('does not mark an exception that a reporter only sent somewhere', function (): void {
+        $logged = new LoggedExceptions();
+        $reporter = new FirstStubReporter();
+        $container = new Container();
+        $container->instance(LoggedExceptions::class, $logged);
+        $container->instance(FirstStubReporter::class, $reporter);
+        $original = new RuntimeException('original boom');
+
+        $log = unhandledErrorLog(function () use ($container, $original): void {
+            unhandledHandler(['first' => FirstStubReporter::class], $container)
+                ->report($original, unhandledRequest());
+        });
+
+        expect($reporter->reported)->toHaveCount(1)
+            ->and($logged->has($original))->toBeFalse()
+            ->and($log)->toBeEmpty();
+    });
 
     it('throws when the list of reporters is not an array', function (): void {
         $original = new RuntimeException('boom');
@@ -318,7 +508,7 @@ describe('UnhandledExceptionHandler', function (): void {
 
         /** @var ErrorReporterException $failure */
         $failure = unhandledReportFailure(
-            unhandledHandler([FirstStubReporter::class], $container, HandlerWithoutErrorsPackage::class),
+            unhandledHandler(['first' => FirstStubReporter::class], $container, HandlerWithoutErrorsPackage::class),
             $original,
         );
 
@@ -333,7 +523,7 @@ describe('UnhandledExceptionHandler', function (): void {
         $container = new Container();
         $container->instance(FirstStubReporter::class, $reporter);
 
-        unhandledHandler([FirstStubReporter::class], $container)
+        unhandledHandler(['first' => FirstStubReporter::class], $container)
             ->report(new RuntimeException('boom'), unhandledRequest());
 
         expect($reporter->reported[0]->request?->method)->toBe('GET')

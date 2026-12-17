@@ -26,6 +26,9 @@ class MockConnection implements ConnectionInterface
     /** @var list<string> */
     public array $queriedStatements = [];
 
+    /** Makes an UPDATE of an existing row report 0 affected rows, as MySQL does when nothing changed. */
+    public bool $reportsNoAffectedRows = false;
+
     public function __construct(
         private readonly string $driver = 'sqlite',
     ) {}
@@ -104,6 +107,19 @@ class MockConnection implements ConnectionInterface
             }
 
             return 1;
+        }
+
+        if (str_contains($sql, 'SET payload = ?, last_activity = ? WHERE id = ?')) {
+            [$payload, $lastActivity, $id] = $bindings;
+
+            if (!isset($this->sessions[$id])) {
+                return 0;
+            }
+
+            $this->sessions[$id]['payload'] = $payload;
+            $this->sessions[$id]['last_activity'] = $lastActivity;
+
+            return $this->reportsNoAffectedRows ? 0 : 1;
         }
 
         if (str_contains($sql, 'SET last_activity = ? WHERE id = ?')) {
@@ -529,6 +545,41 @@ describe('strict session ids', function (): void {
         expect($this->handler->updateTimestamp('never-issued', ''))->toBeTrue();
     });
 
+    it('updates the payload and last_activity of an existing session row', function (): void {
+        $this->connection->sessions['live-id'] = [
+            'id' => 'live-id',
+            'payload' => 'original-payload',
+            'last_activity' => $this->clock->now()->getTimestamp() - 1800,
+        ];
+
+        $result = $this->handler->update('live-id', 'new-payload');
+
+        expect($result)->toBeTrue()
+            ->and($this->connection->sessions['live-id']['payload'])->toBe('new-payload')
+            ->and($this->connection->sessions['live-id']['last_activity'])->toBe($this->clock->now()->getTimestamp())
+            ->and($this->connection->executedStatements)->toHaveCount(1)
+            ->and($this->connection->executedStatements[0]['sql'])
+            ->toBe('UPDATE "sessions" SET payload = ?, last_activity = ? WHERE id = ?');
+    });
+
+    it('returns false and inserts no row when updating a session that does not exist', function (): void {
+        $result = $this->handler->update('never-issued', 'payload');
+
+        expect($result)->toBeFalse()
+            ->and($this->connection->sessions)->toBeEmpty();
+    });
+
+    it('returns true when the database reports no affected rows for a row that exists', function (): void {
+        $this->connection->reportsNoAffectedRows = true;
+        $this->connection->sessions['live-id'] = [
+            'id' => 'live-id',
+            'payload' => 'same-payload',
+            'last_activity' => $this->clock->now()->getTimestamp(),
+        ];
+
+        expect($this->handler->update('live-id', 'same-payload'))->toBeTrue();
+    });
+
     it('quotes the sessions table in every statement', function (string $driver, string $quoted): void {
         $connection = new MockConnection($driver);
         $handler = new DatabaseSessionHandler(
@@ -542,12 +593,13 @@ describe('strict session ids', function (): void {
         $handler->read('session-id');
         $handler->validateId('session-id');
         $handler->updateTimestamp('session-id', 'payload');
+        $handler->update('session-id', 'payload');
         $handler->destroy('session-id');
         $handler->gc(60);
 
         $statements = [...array_column($connection->executedStatements, 'sql'), ...$connection->queriedStatements];
 
-        expect($statements)->toHaveCount(6)
+        expect($statements)->toHaveCount(7)
             ->and(array_filter($statements, fn (string $sql): bool => !str_contains($sql, " $quoted ")))->toBe([]);
     })->with([
         'mysql' => ['mysql', '`sessions`'],
@@ -593,6 +645,26 @@ describe('primary reads', function (): void {
             ->and($connection->primaryReads)->toHaveCount(1)
             ->and($connection->replicaReads)->toBe([]);
     })->issue(390);
+
+    it('checks for the row on the primary of a read/write split connection', function (): void {
+        $connection = new PrimaryRoutingConnection();
+        $connection->reportsNoAffectedRows = true;
+        $connection->sessions['session-id'] = [
+            'id' => 'session-id',
+            'payload' => 'same-payload',
+            'last_activity' => $this->clock->now()->getTimestamp(),
+        ];
+        $handler = new DatabaseSessionHandler(
+            $connection,
+            createDatabaseSessionConfig(),
+            $this->clock,
+            new SessionIdGenerator(),
+        );
+
+        expect($handler->update('session-id', 'same-payload'))->toBeTrue()
+            ->and($connection->primaryReads)->toHaveCount(1)
+            ->and($connection->replicaReads)->toBeEmpty();
+    });
 
     it('reads directly from a connection that has no replicas to route around', function (): void {
         $this->connection->sessions['session-id'] = [

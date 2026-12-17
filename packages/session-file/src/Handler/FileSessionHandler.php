@@ -101,13 +101,23 @@ readonly class FileSessionHandler implements SessionHandlerInterface
             return file_exists($path) ? false : '';
         }
 
-        flock($handle, LOCK_SH);
-        $size = filesize($path);
-        $data = $size > 0 ? fread($handle, $size) : '';
-        flock($handle, LOCK_UN);
-        fclose($handle);
+        try {
+            flock($handle, LOCK_SH);
+            clearstatcache(true, $path);
 
-        return $data !== false ? $data : '';
+            // The open handle alone proves nothing: on POSIX it keeps working
+            // after the file was removed while this request waited for the lock.
+            if (!is_file($path)) {
+                return '';
+            }
+
+            $data = stream_get_contents($handle);
+
+            return $data !== false ? $data : '';
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     /**
@@ -127,25 +137,75 @@ readonly class FileSessionHandler implements SessionHandlerInterface
 
         try {
             flock($handle, LOCK_EX);
-            chmod($path, 0600);
 
-            if (!ftruncate($handle, 0)) {
-                throw SessionWriteException::truncateFailed($path);
-            }
-
-            $expected = strlen($data);
-            $written = fwrite($handle, $data);
-
-            if (
-                $written === false
-                || $written !== $expected
-            ) {
-                throw SessionWriteException::partialWrite($path, $written === false ? 0 : $written, $expected);
-            }
-
-            flock($handle, LOCK_UN);
+            return $this->replacePayload($handle, $path, $data);
         } finally {
+            flock($handle, LOCK_UN);
             fclose($handle);
+        }
+    }
+
+    /**
+     * Replace the payload of a session that still exists. Returns false and
+     * creates nothing when the session is gone.
+     *
+     * @throws SessionWriteException
+     */
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $path = $this->getPath($id);
+
+        $handle = $this->openExisting($path);
+
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            flock($handle, LOCK_EX);
+            clearstatcache(true, $path);
+
+            // The open handle alone proves nothing: on POSIX it keeps working
+            // after the file was removed.
+            if (!is_file($path)) {
+                return false;
+            }
+
+            return $this->replacePayload($handle, $path, $data);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Rewrite the payload through a handle that holds the exclusive lock and
+     * stamp the mtime before the lock is released.
+     *
+     * @param resource $handle
+     * @throws SessionWriteException
+     */
+    private function replacePayload(
+        $handle,
+        string $path,
+        string $data,
+    ): bool {
+        chmod($path, 0600);
+
+        if (!ftruncate($handle, 0)) {
+            throw SessionWriteException::truncateFailed($path);
+        }
+
+        $expected = strlen($data);
+        $written = fwrite($handle, $data);
+
+        if (
+            $written === false
+            || $written !== $expected
+        ) {
+            throw SessionWriteException::partialWrite($path, $written === false ? 0 : $written, $expected);
         }
 
         // Stamp the mtime with the injected clock so validateId(), gc() and
@@ -158,18 +218,37 @@ readonly class FileSessionHandler implements SessionHandlerInterface
     ): bool {
         $path = $this->getPath($id);
 
-        if (file_exists($path)) {
-            if (unlink($path, StreamContext::silent())) {
-                return true;
-            }
-
-            // Another request may have removed the file first.
-            clearstatcache(true, $path);
-
-            return !file_exists($path);
+        if (!file_exists($path)) {
+            return true;
         }
 
-        return true;
+        $handle = fopen($path, 'r+', context: StreamContext::silent());
+
+        if ($handle === false) {
+            return $this->removeFile($path);
+        }
+
+        try {
+            flock($handle, LOCK_EX);
+
+            return $this->removeFile($path);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    private function removeFile(
+        string $path,
+    ): bool {
+        if (unlink($path, StreamContext::silent())) {
+            return true;
+        }
+
+        // Another request may have removed the file first.
+        clearstatcache(true, $path);
+
+        return !file_exists($path);
     }
 
     public function gc(
@@ -185,19 +264,58 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         }
 
         foreach ($files as $file) {
+            // Another request may have removed the file since glob() listed
+            // it; a stale stat cache entry would hide that.
+            clearstatcache(true, $file);
+
+            if (!is_file($file)) {
+                continue;
+            }
+
             $mtime = filemtime($file);
 
             if (
                 $mtime !== false
                 && $mtime < $expireTime
+                && $this->removeExpired($file, $expireTime)
             ) {
-                if (unlink($file, StreamContext::silent())) {
-                    $count++;
-                }
+                $count++;
             }
         }
 
         return $count;
+    }
+
+    /**
+     * Remove an expired session file while holding its lock, unless a request
+     * refreshed it while this one waited for the lock.
+     */
+    private function removeExpired(
+        string $file,
+        int $expireTime,
+    ): bool {
+        $handle = fopen($file, 'r+', context: StreamContext::silent());
+
+        if ($handle === false) {
+            return unlink($file, StreamContext::silent());
+        }
+
+        try {
+            flock($handle, LOCK_EX);
+            $stat = fstat($handle);
+
+            if (
+                $stat === false
+                || $stat['mtime'] >= $expireTime
+            ) {
+                return false;
+            }
+
+            return unlink($file, StreamContext::silent());
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     /**
@@ -239,6 +357,8 @@ readonly class FileSessionHandler implements SessionHandlerInterface
     /**
      * Slide the expiry of an existing session forward without rewriting its
      * payload. A missing file is left missing: this never creates a session.
+     *
+     * @throws SessionWriteException
      */
     public function updateTimestamp(
         string $id,
@@ -246,13 +366,50 @@ readonly class FileSessionHandler implements SessionHandlerInterface
     ): bool {
         $path = $this->getPath($id);
 
-        clearstatcache(true, $path);
+        $handle = $this->openExisting($path);
 
-        if (!is_file($path)) {
+        if ($handle === false) {
             return true;
         }
 
-        return touch($path, $this->clock->now()->getTimestamp());
+        try {
+            flock($handle, LOCK_EX);
+            clearstatcache(true, $path);
+
+            if (!is_file($path)) {
+                return true;
+            }
+
+            return touch($path, $this->clock->now()->getTimestamp());
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Open an existing session file for locking without ever creating it.
+     * Returns false when the file does not exist.
+     *
+     * @return resource|false
+     * @throws SessionWriteException
+     */
+    private function openExisting(
+        string $path,
+    ) {
+        $handle = fopen($path, 'r+', context: StreamContext::silent());
+
+        if ($handle !== false) {
+            return $handle;
+        }
+
+        clearstatcache(true, $path);
+
+        if (!file_exists($path)) {
+            return false;
+        }
+
+        throw SessionWriteException::notOpenable($path);
     }
 
     private function getPath(

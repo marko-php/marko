@@ -533,10 +533,10 @@ skipped files: 1
 
 #### Skipped files
 
-Discovery skips a class file that references a class from a Marko package that is not installed, so a module can ship an integration with an optional package without a hard dependency on it. A skip is never silent:
+Discovery skips a class file that references a class from a Marko package that is not installed, so a module can ship an integration with an optional package without a hard dependency on it. List that package under `suggest` in the module's `composer.json`: discovery then knows the skip is expected. Every skip can be seen:
 
 - `discovery:cache` lists every skipped file, the class it declares, and the missing class and package.
-- Outside `production`, each skip is written once to the PHP error log, e.g. `[marko] Discovery skipped App\Blog\Plugin\SearchPlugin (...): it references Marko\Search\Contracts\SearchInterface, which is not available. Install marko/search if this class should be active, or fix the reference if it is a typo.`
+- Outside `production`, each skip is written once to the PHP error log, e.g. `[marko] Discovery skipped App\Blog\Plugin\SearchPlugin (...): it references Marko\Search\Contracts\SearchInterface, which is not available. Install marko/search if this class should be active, or fix the reference if it is a typo.` There is no line when the module that holds the class lists the missing package under `suggest` and the package is not installed. If the package is installed but the class is not in it, the line is still written, because that is a typo.
 - `Marko\Core\Discovery\DiscoverySkips::all()` returns the skips recorded in the current process, and `ClassFileParser::skippedFiles()` returns the ones a single parser recorded.
 
 Check this list when a Preference or Plugin seems to have no effect: a typo in a `Marko\*` class name or a missing dependency drops the class and leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
@@ -1075,6 +1075,27 @@ class EnvironmentVariables
 ```
 
 The single raw reader for environment variables: `read()` returns the `$_ENV` value (when scalar), then the `getenv()` value, or `null` when the variable is unset or its name starts with `HTTP_` (a request header can set such a name). `AppEnvironment` and `DiscoveryEnvironment` read through it, and [`Env`](/docs/packages/config/#environment-variables) reports its reads with `record()`. Between `startRecording()` and `stopRecording()` every name read is recorded; `stopRecording()` returns them once each, in first-read order. Starting twice, or stopping without starting, throws `EnvironmentException`. `valueHashes()` returns a hash of each variable's current value keyed by name (an empty value hashes differently from an unset one) and is not recorded. The [config cache](/docs/packages/config/#config-caching) uses these to detect environment changes on a cached boot. The methods are static because the readers are created inside config files, before the container exists.
+
+### LoggedExceptions
+
+```php
+use Marko\Core\Error\LoggedExceptions;
+
+public function add(Throwable $throwable): void;
+public function has(Throwable $throwable): bool;
+public function reset(): void;
+```
+
+The exceptions of the current request that are already written to a log. One instance is shared by the whole application. It keeps one exception from being logged twice: the [log reporter](/docs/packages/log/#unexpected-exceptions) adds what it logged, and the [RoadRunner worker](/docs/packages/roadrunner/) skips what is in there. Code of your own that writes an exception to a log and throws it again can add it too, so Marko does not log it a second time:
+
+```php
+$this->logger->error('Import failed', ['exception' => $exception]);
+$this->loggedExceptions->add($exception);
+
+throw $exception;
+```
+
+Add an exception only when it is in a log. A report to another service does not count.
 
 ### Contracts
 

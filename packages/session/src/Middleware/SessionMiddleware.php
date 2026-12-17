@@ -54,6 +54,11 @@ readonly class SessionMiddleware implements MiddlewareInterface
      * it was last sent. A new session and a regenerated id always send it.
      * With expire_on_close the cookie has no expiry and is never renewed.
      *
+     * When another request destroyed the session while this one ran, save()
+     * returns false and no session cookie is sent: the browser may already
+     * hold the cookie that other request sent (a login in another tab), and
+     * the old id or an expired cookie would replace it.
+     *
      * @throws CookieException|InvalidDurationException
      */
     public function handle(
@@ -68,17 +73,17 @@ readonly class SessionMiddleware implements MiddlewareInterface
 
         $resumed = $inboundId !== null
             && $this->session->getId() === $inboundId;
-        $persisted = false;
+        $saved = false;
         $cookieDue = false;
 
         try {
             $response = $next($request);
             $cookieDue = $this->storeCookieTime($resumed, $inboundId);
         } finally {
-            $persisted = $this->close($resumed);
+            $saved = $this->close($resumed);
         }
 
-        if (!$persisted) {
+        if (!$saved) {
             return ($inboundId !== null && !$resumed)
                 ? $response->withCookie($this->expiredCookie())
                 : $response;
@@ -142,7 +147,8 @@ readonly class SessionMiddleware implements MiddlewareInterface
 
     /**
      * Save the session when it was resumed or modified, otherwise discard it.
-     * Returns whether it was saved.
+     * Returns whether a cookie may follow: false when the session was discarded
+     * or when its changes were dropped because another request destroyed it.
      */
     private function close(
         bool $resumed,
@@ -156,9 +162,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
             return false;
         }
 
-        $this->session->save();
-
-        return true;
+        return $this->session->save();
     }
 
     private function inboundSessionId(

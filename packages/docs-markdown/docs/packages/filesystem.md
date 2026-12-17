@@ -3,7 +3,7 @@ title: marko/filesystem
 description: Interfaces for file storage — defines how files are read, written, and organized across any storage backend.
 ---
 
-Interfaces for file storage --- defines how files are read, written, and organized across any storage backend. Filesystem provides the contracts and infrastructure for Marko's file storage system. Type-hint against `FilesystemInterface` for single-disk usage, or `FilesystemManagerInterface` to work with multiple disks (local, S3, etc.) simultaneously. Includes the path rules every driver shares (`PathNormalizer`), driver discovery via the `#[FilesystemDriver]` attribute, a `storage:link` CLI command, and value objects for file metadata.
+Interfaces for file storage --- defines how files are read, written, and organized across any storage backend. Filesystem provides the contracts and infrastructure for Marko's file storage system. Type-hint against `FilesystemInterface` for single-disk usage, or `FilesystemManagerInterface` to work with multiple disks (local, S3, etc.) simultaneously. Defines the optional capabilities a disk may have (byte-range reads, temporary download URLs, direct uploads) and a way to ask for them without checking a driver class. Includes the path rules every driver shares (`PathNormalizer`), driver discovery via the `#[FilesystemDriver]` attribute, a `storage:link` CLI command, and value objects for file metadata.
 
 **This package defines contracts only.** Install a driver for implementation:
 
@@ -99,6 +99,232 @@ This is how tests put [`FakeFilesystem`](/docs/packages/testing/#fakefilesystem)
 :::caution[Plugins run twice on the injected filesystem]
 A plugin on `FilesystemInterface` runs for the injected default filesystem, and again for the disk it passes the call to. A `#[Before]` plugin that rewrites a path must be safe to run twice, for example by skipping a path that already has the prefix. Otherwise, replace the driver with a Preference. On a disk taken from `FilesystemManagerInterface::disk()`, the plugin runs once.
 :::
+
+### Optional Capabilities
+
+Not every disk can do everything. Three contracts describe what a driver may add to `FilesystemInterface`:
+
+| Contract | What it gives you |
+|---|---|
+| `RangedReadInterface` | `readRange()` reads part of a file without reading the rest |
+| `TemporaryUrlInterface` | `temporaryUrl()` builds a signed URL that downloads a file until it expires |
+| `DirectUploadInterface` | A browser sends a large file in parts straight to storage |
+
+Ask the manager for a capability by contract name. Do not check the disk's class:
+
+```php
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
+use Time\Duration;
+
+class DownloadLinks
+{
+    public function __construct(
+        private FilesystemManagerInterface $filesystemManager,
+    ) {}
+
+    public function forReport(
+        string $path,
+    ): string {
+        return $this->filesystemManager
+            ->capability(TemporaryUrlInterface::class, 's3')
+            ->temporaryUrl($path, Duration::fromMinutes(10));
+    }
+}
+```
+
+`capability()` takes the contract and a disk name (the default disk when `null`). It returns an object that implements the contract. When the disk's driver does not have the capability, it throws `UnsupportedFilesystemFeatureException`. The message names the disk and the contract.
+
+Both bundled drivers have all three. The S3 driver has them always. The local driver has `RangedReadInterface` always, and the other two when the disk has `signed_urls` switched on (see [`marko/filesystem-local`](/docs/packages/filesystem-local/#signed-urls-and-direct-uploads)).
+
+A disk you put in place with `useDisk()` answers for itself. If the replacement does not implement the contract, `capability()` throws, even when the driver of that disk would have it.
+
+:::note[The injected FilesystemInterface]
+The `FilesystemInterface` you get by injection is a `DefaultFilesystem`. It forwards every call to the default disk. It always implements `RangedReadInterface`, so `instanceof RangedReadInterface` is always `true` on it. When the default disk cannot read ranges, `readRange()` throws `UnsupportedFilesystemFeatureException`. To find out whether the disk really can, call `capability(RangedReadInterface::class)`. The other two capabilities are not forwarded: get them from `capability()`.
+:::
+
+### Reading a Byte Range
+
+```php
+use Marko\Filesystem\Contracts\RangedReadInterface;
+
+$ranged = $this->filesystemManager->capability(RangedReadInterface::class, 'videos');
+
+foreach ($ranged->readRange('clips/intro.mp4', offset: 1_000_000, length: 65_536) as $chunk) {
+    echo $chunk;
+}
+```
+
+`readRange()` returns chunks (`iterable<string>`), in order. It opens the file when you call it, not when you first read a chunk. A missing file or a bad range throws before you send any output:
+
+- A missing file throws `FileNotFoundException`.
+- An offset below 0, a length below 1, or an offset at or past the end of the file throws `FileRangeException`.
+- A length that reaches past the end stops at the end.
+- A source that ends before the range does throws `FileRangeException` while you read the chunks.
+
+With no `length`, it reads to the end of the file. The S3 driver sends an HTTP `Range` request. The local driver seeks.
+
+### Direct Uploads
+
+A direct upload lets a browser send a large file to storage in parts. On S3 the parts go to the bucket and never pass through PHP. On a local disk each part is one small request to your app, so the file can be much larger than `post_max_size`. The flow:
+
+1. Your code checks that the visitor may upload and that the size is allowed.
+2. `beginUpload()` starts the upload and returns an `UploadSession`.
+3. Your code keeps the session on the server and gives the browser one `partUrl()` per part.
+4. The browser sends each part with `PUT`.
+5. `completeUpload()` joins the parts into the file.
+
+The `UploadSession` (`path`, `id`, `size`, `partSize`) is server-side data. Keep it in the user's session or in your database. Never take it from the client: the client gets part URLs only. `beginUpload()` takes the exact size of the file and the size of each part. The last part is the rest. `partCount()` and `partLength($partNumber)` on the session give the layout.
+
+Do these checks before `beginUpload()`. The disk does not know your rules:
+
+- The visitor is logged in and may upload to this path.
+- The size is one you accept.
+- The path is one you chose. Do not build it from a client file name.
+
+```php
+use InvalidArgumentException;
+use Marko\Filesystem\Contracts\DirectUploadInterface;
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Values\UploadSession;
+use Marko\Session\Contracts\SessionInterface;
+use Time\Duration;
+
+class VideoUploads
+{
+    private const int PART_SIZE = 8 * 1024 * 1024;
+
+    private const int MAX_SIZE = 2 * 1024 * 1024 * 1024;
+
+    public function __construct(
+        private FilesystemManagerInterface $filesystemManager,
+        private SessionInterface $session,
+    ) {}
+
+    /**
+     * @return list<string> One URL per part, in order
+     */
+    public function begin(
+        int $size,
+    ): array {
+        if ($size > self::MAX_SIZE) {
+            throw new InvalidArgumentException('Videos can be at most 2 GiB');
+        }
+
+        $uploads = $this->uploads();
+        $path = 'videos/' . bin2hex(random_bytes(16)) . '.mp4';
+        $upload = $uploads->beginUpload($path, $size, self::PART_SIZE);
+
+        $this->session->set('video_upload', [
+            'path' => $upload->path,
+            'id' => $upload->id,
+            'size' => $upload->size,
+            'partSize' => $upload->partSize,
+        ]);
+
+        $urls = [];
+
+        for ($part = 1; $part <= $upload->partCount(); $part++) {
+            $urls[] = $uploads->partUrl($upload, $part, Duration::fromHours(1));
+        }
+
+        return $urls;
+    }
+
+    public function complete(): void
+    {
+        $this->uploads()->completeUpload($this->storedSession());
+        $this->session->remove('video_upload');
+    }
+
+    public function abort(): void
+    {
+        $this->uploads()->abortUpload($this->storedSession());
+        $this->session->remove('video_upload');
+    }
+
+    private function uploads(): DirectUploadInterface
+    {
+        return $this->filesystemManager->capability(DirectUploadInterface::class, 'videos');
+    }
+
+    private function storedSession(): UploadSession
+    {
+        $data = $this->session->get('video_upload');
+
+        return new UploadSession($data['path'], $data['id'], $data['size'], $data['partSize']);
+    }
+}
+```
+
+The browser slices the file and sends each slice with `PUT`:
+
+```javascript
+async function sendFile(file, urls, partSize) {
+  for (let i = 0; i < urls.length; i++) {
+    const start = i * partSize;
+    const end = Math.min(start + partSize, file.size);
+
+    const response = await fetch(urls[i], {
+      method: 'PUT',
+      body: file.slice(start, end),
+      credentials: 'omit',
+    });
+
+    if (!response.ok) {
+      throw new Error(`Part ${i + 1} failed with status ${response.status}`);
+    }
+  }
+}
+```
+
+Three details matter:
+
+- **Always `slice()`, also for a one-part upload.** A `Blob` made by `slice()` sends no `Content-Type`. The `File` itself sends its own type, for example `application/json`, and the local driver answers a JSON, form or multipart body with `415`.
+- **`credentials: 'omit'`** keeps the part requests out of the visitor's session. For S3 it also keeps the CORS rule simple.
+- **Check `response.ok`.** A part that fails is sent again with the same URL, until it expires.
+
+When all parts are sent, the browser tells your app, and your app calls `completeUpload()`. It returns the `FileInfo` of the new file. An empty file is not uploaded: write it with `write()`.
+
+`completeUpload()` asks the storage which parts arrived. A missing part throws `UploadException`, and so does a part of the wrong length. A refused completion leaves the upload open, on both drivers. Send the part again and complete again, or call `abortUpload()`. `abortUpload()` drops the upload and the parts received so far. After a successful `completeUpload()` the session is used up. If the file is stored but its information cannot be read, `completeUpload()` throws `UploadStoredException`: the upload succeeded, so do not complete it again; read the file with `info()`.
+
+A `partUrl()` is a credential. Do not log it. Its lifetime is at most 7 days.
+
+### Writing a Driver With Capabilities
+
+A driver factory that builds capabilities implements `DiskCapabilityFactoryInterface` next to `FilesystemDriverFactoryInterface`:
+
+```php
+use Marko\Filesystem\Attributes\FilesystemDriver;
+use Marko\Filesystem\Contracts\DirectUploadInterface;
+use Marko\Filesystem\Contracts\DiskCapabilityFactoryInterface;
+use Marko\Filesystem\Contracts\FilesystemDriverFactoryInterface;
+use Marko\Filesystem\Contracts\FilesystemInterface;
+
+#[FilesystemDriver('ftp')]
+class FtpFilesystemFactory implements DiskCapabilityFactoryInterface, FilesystemDriverFactoryInterface
+{
+    public function create(array $config): FilesystemInterface
+    {
+        // Build and return the disk
+    }
+
+    public function createCapability(
+        string $capability,
+        string $diskName,
+        FilesystemInterface $disk,
+        array $config,
+    ): ?object {
+        if ($capability === DirectUploadInterface::class) {
+            return new FtpDirectUpload($diskName, $disk);
+        }
+
+        return null;
+    }
+}
+```
+
+The manager calls `createCapability()` only when the disk object does not implement the contract itself. Return `null` for a capability the driver does not have: the manager then throws `UnsupportedFilesystemFeatureException`. Return an object that implements the requested contract, or the manager throws a `FilesystemException`. The manager builds each capability once per disk and keeps it. A driver whose disk class implements the contracts needs no `DiskCapabilityFactoryInterface`.
 
 ### Path Rules
 
@@ -289,6 +515,79 @@ public function useDisk(
     ?string $name,
     FilesystemInterface $disk,
 ): void;
+public function capability(
+    string $capability,
+    ?string $disk = null,
+): object;
+```
+
+`capability()` returns an instance of the contract you pass, and throws `UnsupportedFilesystemFeatureException` when the disk does not have it.
+
+### RangedReadInterface
+
+```php
+use Marko\Filesystem\Contracts\RangedReadInterface;
+
+/** @return iterable<string> */
+public function readRange(
+    string $path,
+    int $offset,
+    ?int $length = null,
+): iterable;
+```
+
+### TemporaryUrlInterface
+
+```php
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
+use Time\Duration;
+
+public function temporaryUrl(
+    string $path,
+    Duration $expiration,
+): string;
+```
+
+For downloads only. The expiration must be positive and at most 7 days; anything else throws `FilesystemException`. The URL is a credential: do not log it.
+
+### DirectUploadInterface
+
+```php
+use Marko\Filesystem\Contracts\DirectUploadInterface;
+use Marko\Filesystem\Values\FileInfo;
+use Marko\Filesystem\Values\UploadSession;
+use Time\Duration;
+
+public function beginUpload(
+    string $path,
+    int $size,
+    int $partSize,
+): UploadSession;
+public function partUrl(
+    UploadSession $session,
+    int $partNumber,
+    Duration $expiration,
+): string;
+public function completeUpload(UploadSession $session): FileInfo;
+public function abortUpload(UploadSession $session): void;
+```
+
+### UploadSession
+
+A readonly value with `path`, `id`, `size` and `partSize`. The constructor throws `UploadException` for a size or part size below 1. `partCount()` gives the number of parts. `partLength(int $partNumber)` gives the length of one part and throws `UploadException` for a number outside 1 to `partCount()`.
+
+### DiskCapabilityFactoryInterface
+
+```php
+use Marko\Filesystem\Contracts\DiskCapabilityFactoryInterface;
+use Marko\Filesystem\Contracts\FilesystemInterface;
+
+public function createCapability(
+    string $capability,
+    string $diskName,
+    FilesystemInterface $disk,
+    array $config,
+): ?object;
 ```
 
 ### PathNormalizer
@@ -330,3 +629,8 @@ public function getDisk(string $name): array;
 | `FileNotFoundException` | Thrown when a requested file does not exist |
 | `PathException` | Thrown for path traversal attempts, invalid paths, paths that escape the disk root via symlinks, or attempts to delete the disk root |
 | `PermissionException` | Thrown when read, write, or delete permissions are insufficient, or when a delete, copy, move or directory call fails. The context holds the operating system's reason. When PHP reported the failure as a `StreamException`, it is the `previous` |
+| `FileRangeException` | Thrown by `readRange()` for a negative offset, a length below 1, an offset at or past the end, or a source that ends before the range does |
+| `UnsupportedFilesystemFeatureException` | Thrown by `capability()` when the disk's driver does not have the capability. It implements `UnsupportedFeatureExceptionInterface` and names the disk and the contract |
+| `UploadException` | Thrown for a bad size, part size or part number, for missing or wrong-length parts at `completeUpload()`, and for limits of the driver |
+| `UploadNotFoundException` | An `UploadException` for an upload that was completed, aborted, or removed for being idle. The HTTP layer answers it with a `404` |
+| `UploadStoredException` | A `FilesystemException`, not an `UploadException`: the upload finished and the file is stored, but its information could not be read. Do not complete the upload again; read the file with `info()` |

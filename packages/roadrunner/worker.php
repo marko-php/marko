@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Upload\UploadedPathRegistry;
 use Marko\Roadrunner\GuardRails\UnsafePackageChecker;
 use Marko\Roadrunner\Http\Psr7RequestBridge;
@@ -98,6 +99,7 @@ $requestHandler = new WorkerRequestHandler(
     logger: $workerLogger,
     container: $app->container,
     development: $development,
+    loggedExceptions: $app->container->get(LoggedExceptions::class),
 );
 
 $requestHandler->run();

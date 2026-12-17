@@ -209,7 +209,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/filesystem` | Interface | `FilesystemInterface`, file operations |
+| `marko/filesystem` | Interface | `FilesystemInterface`, file operations; optional capability contracts `RangedReadInterface`, `TemporaryUrlInterface`, `DirectUploadInterface`, fetched with `FilesystemManagerInterface::capability()` |
 | `marko/filesystem-local` | Driver | Local disk operations |
 | `marko/filesystem-s3` | Driver | Amazon S3 and S3-compatible storage |
 
@@ -857,7 +857,7 @@ interface ResettableInterface
 
 `reset()` must be non-destructive — it clears the instance's in-memory per-request tracking without destroying anything persisted (e.g. resetting a session service forgets which session it was serving, it does not delete the stored session). A long-running process calls `Marko\Core\RequestStateResetter::reset()` before each request. It finds what to reset through `ContainerInterface::resolvedInstances()`, which returns only instances the container has already built — never triggering resolution — instead of requiring a hardcoded list. A resettable service behind a plugin wrapper is reset too. Only shared instances are found, so a service with per-request state must be a singleton or be reset by one, as `AuthManager` does for its guards.
 
-Current implementors: `UploadedPathRegistry` (`marko/core`), `Session` (`marko/session`), `CsrfTokenManager` (`marko/security`), `Debugbar` (`marko/debugbar`), `AuthManager`, `CurrentRequest`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ActiveRequest` (`marko/routing`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), `Inertia` (`marko/inertia`), and `Translator` (`marko/translation`).
+Current implementors: `UploadedPathRegistry` and `LoggedExceptions` (`marko/core`), `Session` (`marko/session`), `CsrfTokenManager` (`marko/security`), `Debugbar` (`marko/debugbar`), `AuthManager`, `CurrentRequest`, `SessionGuard` and `RequestCookieJar` (`marko/authentication`), `CurrentRequest` and `TokenGuard` (`marko/authentication-token`), `ActiveRequest` (`marko/routing`), `ReadWriteConnection` (`marko/database-readwrite`), `MySqlConnection` (`marko/database-mysql`), `PgSqlConnection` (`marko/database-pgsql`), `SqliteConnection` (`marko/database-sqlite`), `Inertia` (`marko/inertia`), and `Translator` (`marko/translation`).
 
 ### Preferences
 

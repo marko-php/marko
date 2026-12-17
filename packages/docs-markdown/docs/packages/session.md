@@ -194,7 +194,7 @@ $this->session->regenerate();
 // Destroy session entirely (e.g., on logout)
 $this->session->destroy();
 
-// Save and close
+// Save and close; false when another request destroyed the session meanwhile
 $this->session->save();
 
 // Close without writing anything
@@ -228,7 +228,7 @@ Starting on first use is limited to the session `SessionMiddleware` prepared. Ou
 
 A session is only stored when the request actually used it. When the response completes, the middleware:
 
-- **saves** the session when the request resumed a session the store knows, or when the request **modified** it (`set()`, `remove()`, `clear()`, a flash message, `regenerate()`). Saving an unmodified resumed session calls the handler's `updateTimestamp()` instead of `write()`, so its expiry slides forward without rewriting the payload. The request that renews the session cookie stores the new send time (see below), so it calls `write()`.
+- **saves** the session when the request resumed a session the store knows, or when the request **modified** it (`set()`, `remove()`, `clear()`, a flash message, `regenerate()`). Saving an unmodified resumed session calls the handler's `updateTimestamp()`, so its expiry slides forward without rewriting the payload. A modified resumed session goes to the handler's `update()`, and only a new session or a new ID to `write()` (see [Sessions destroyed by another request](#sessions-destroyed-by-another-request)). The request that renews the session cookie stores the new send time (see below), so it calls `update()`.
 - **discards** it otherwise: `discard()` closes the session without calling the handler's `write()`, and no `Set-Cookie` is sent.
 
 Reading never counts as a modification. A visitor without a session cookie who only views public pages gets no session row or file and no cookie, even if the page calls `get()` or `has()` or checks for a logged-in user. The first write (logging in, adding to a cart, issuing a CSRF token, flashing a message) persists the session and sends the cookie. A page that only reads the session (checking for a logged-in user, showing flash messages) still starts it, which reads the handler once, but stores nothing.
@@ -237,7 +237,17 @@ Reading never counts as a modification. A visitor without a session cookie who o
 
 A session cookie only resumes a session the store already knows. `Session` runs PHP with `session.use_strict_mode=1`, so before resuming an inbound ID PHP asks the handler's `validateId()`. An ID the store has never issued, or one whose session is older than the configured `lifetime`, is discarded: the request gets a fresh ID, starts with an empty session and stores nothing unless it writes to the session. A client can never choose its own session ID, which closes off session fixation and stops replayed or made-up cookies from creating a stored session on every request.
 
+If strict mode cannot be turned on (for example `php_admin_value` locks it off, or output was already sent), `Session::start()` throws a `SessionException`.
+
 `Session` also pins `session.serialize_handler=php_serialize` on every start, so a php.ini or runtime ini change cannot switch how stored sessions are encoded and decoded. Unlike the older `php` format, `php_serialize` keeps session keys containing `|` and numeric keys intact. If the pin cannot take effect (for example `php_admin_value` locks the setting to another value, or output was already sent), `Session::start()` throws a `SessionException`.
+
+#### Sessions destroyed by another request
+
+Two requests can use the same session at the same time. When one of them destroys it (a logout, a regenerated ID, `destroy()`) or garbage collection removes it while the other is still running, the session stays destroyed. The other request keeps the data it loaded and answers normally, but its session changes are dropped when it finishes: nothing is stored under the old ID, and the next request with the old cookie starts a fresh session.
+
+`save()` returns `false` when it dropped changes this way. `SessionMiddleware` then sends no session cookie at all, because the browser may already hold the cookie the other request sent, for example after a login in another tab. A request that calls `regenerate()` is stored under its own new ID and sends that cookie as usual.
+
+This only concerns sessions that are gone. When two requests change the same live session, the last one to finish still wins.
 
 #### Upgrading sessions stored in the old `php` format
 
@@ -380,7 +390,7 @@ public function destroy(): void;
 public function getId(): string;
 public function setId(string $id): void;
 public function flash(): FlashBag;
-public function save(): void;
+public function save(): bool;       // false when changes were dropped because the session is gone
 public function isModified(): bool; // data or ID changed since start(); reads don't count
 public function discard(): void;    // close without writing to the handler
 ```
@@ -492,15 +502,20 @@ public function updateTimestamp(
     string $id,
     string $data,
 ): bool;
+public function update(
+    string $id,
+    string $data,
+): bool;
 ```
 
 ### Custom Session Handlers
 
-To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the three methods strict session IDs depend on:
+To store sessions somewhere else, implement `SessionHandlerInterface` and bind it in your module's `module.php`. Besides PHP's six handler methods, a handler must implement the three methods strict session IDs depend on, and `update()`:
 
 - `create_sid(): string` --- create a new session ID. PHP calls it whenever it needs one: the request has none, strict mode rejected the inbound ID, or `regenerate()` ran. Inject `SessionIdGenerator` and return `$this->sessionIdGenerator->generate()`. A hand-rolled ID must be 32--128 characters of `[a-zA-Z0-9-]` from a CSPRNG (at least 128 bits); `Session` throws an `InvalidSessionIdException` for any other format, because the session would otherwise be silently dropped on the next request. PHP 9 requires the method on every handler.
 - `validateId(string $id): bool` --- return `true` only when the store holds a session with this ID that is still within the configured lifetime. Return `false` for an unknown or expired ID; PHP then starts a fresh session instead of adopting the ID.
 - `updateTimestamp(string $id, string $data): bool` --- refresh the expiry of an existing session without rewriting its payload. PHP calls it instead of `write()` when the data didn't change. It must never create a session that doesn't exist; return `true` when there's nothing to update.
+- `update(string $id, string $data): bool` --- replace the payload and refresh the expiry of a session that still exists, and return `true`. When the store no longer holds the ID, create nothing and return `false`. Marko calls it instead of `write()` for every session the request resumed; `write()` only gets new IDs. Checking and writing must be one atomic step (an SQL `UPDATE`, Redis `SET ... XX`), not a `validateId()` followed by a `write()`, or a session destroyed in between comes back. Throw when the storage fails; `false` only means the session is gone.
 
 ```php title="app/sessions/src/Handler/RedisSessionHandler.php"
 use Marko\Core\Time\Durations;
@@ -540,11 +555,22 @@ class RedisSessionHandler implements SessionHandlerInterface
         return true;
     }
 
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        return $this->redis->set(
+            'session:' . $id,
+            $data,
+            ['xx', 'ex' => Durations::toSeconds($this->sessionConfig->lifetime())],
+        ) !== false;
+    }
+
     // open(), close(), read(), write(), destroy() and gc() ...
 }
 ```
 
-A handler that returns `true` from `validateId()` for every ID turns strict mode off: any well-formed cookie would be adopted and written back.
+A handler that returns `true` from `validateId()` for every ID turns strict mode off: any well-formed cookie would be adopted. Its session would never be stored either, because `update()` finds nothing to update.
 
 ### SessionConfig
 

@@ -9,7 +9,10 @@ use function Marko\Roadrunner\Tests\roadRunnerUnavailable;
 use function Marko\Roadrunner\Tests\sharedRoadRunnerServer;
 
 use Marko\Roadrunner\Tests\Support\RoadRunnerServerProcess;
+
 use Marko\Roadrunner\Tests\Support\SharedRoadRunnerServer;
+
+use function Marko\Roadrunner\Tests\waitForRoadRunnerStderr;
 
 /**
  * Proves the whole stack actually works: a real Marko application served by
@@ -171,6 +174,27 @@ it('rejects a request body larger than the limit when served by RoadRunner', fun
     expect($rejected->statusCode)->toBe(413)
         ->and($rejected->body)->not->toBe('csrf-ok')
         ->and($accepted->statusCode)->toBe(200);
+})
+    ->skip(fn (): bool => roadRunnerUnavailable(), roadRunnerSkipReason())
+    ->group('integration-services');
+
+it('does not write an exception that is already logged to the worker log', function (): void {
+    $server = sharedRoadRunnerServer();
+    $client = $server->client();
+    $alreadyLogged = 'Simulated failure that is already in the app log';
+    $unlogged = 'Simulated failure after session write';
+    $unloggedBefore = substr_count($server->stderr(), $unlogged);
+
+    $first = $client->get('/log/already-logged');
+    $second = $client->get('/session/throw');
+    $stderr = waitForRoadRunnerStderr($server, $unlogged, $unloggedBefore + 1);
+
+    // The second exception is written, so a first one that is missing was
+    // really skipped and not just late.
+    expect($first->statusCode)->toBe(500)
+        ->and($second->statusCode)->toBe(500)
+        ->and(substr_count($stderr, $unlogged))->toBeGreaterThan($unloggedBefore)
+        ->and($stderr)->not->toContain($alreadyLogged);
 })
     ->skip(fn (): bool => roadRunnerUnavailable(), roadRunnerSkipReason())
     ->group('integration-services');

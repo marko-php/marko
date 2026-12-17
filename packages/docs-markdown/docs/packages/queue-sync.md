@@ -52,6 +52,8 @@ public function process(): void
 
 A job that throws has no further attempts, so `SyncQueue` hands it to the [failed-job handler](/docs/packages/queue/#when-a-job-fails-for-good) before throwing `JobFailedException`: the job's `failed()` hook runs (if it implements `FailableJobInterface`) and `JobFailedEvent` is dispatched with the queue passed to `push()`, or `queue.queue` when none was given. This is how `#[Observer(async: true)]` observers run under the sync driver. The observer is queued as an `AsyncObserverJob`, and `push()` runs it straight away against a copy of the event unwrapped from the signed envelope. If the observer throws, `dispatch()` throws a `JobFailedException`.
 
+The failed-job handler [logs](/docs/packages/queue/#worker-logs) why the job failed. When the `JobFailedException` then leaves the request, Marko doesn't [log it](/docs/packages/log/#unexpected-exceptions) a second time.
+
 ### Failed Job Repository
 
 The sync driver includes `NullFailedJobRepository` since jobs either succeed or throw immediately. The failed-job handler still calls `failed()` and dispatches `JobFailedEvent`; only the storing step does nothing:
@@ -75,7 +77,7 @@ Implements all methods from `QueueInterface`. See [marko/queue](/docs/packages/q
 
 | Method | Description |
 |---|---|
-| `__construct(JobRunnerInterface $jobRunner, FailedJobHandlerInterface $failedJobHandler, QueueConfig $config)` | Autowired. Every job runs through the runner, and a job that throws goes through the failed-job handler. |
+| `__construct(JobRunnerInterface $jobRunner, FailedJobHandlerInterface $failedJobHandler, QueueConfig $config, LoggedExceptions $loggedExceptions = new LoggedExceptions())` | Autowired. Every job runs through the runner, and a job that throws goes through the failed-job handler. |
 | `push(JobInterface $job, ?string $queue = null): PushResult` | Execute the job immediately through the `JobRunner` and return a pushed `PushResult` with its ID. The container resolves the services `handle()` type-hints. On failure, hands the job to the failed-job handler, then throws `JobFailedException`, or the handler's `FailedJobNotStoredException` when a bound repository can't store the job. |
 | `later(Duration $delay, JobInterface $job, ?string $queue = null): PushResult` | Ignores the delay and executes immediately via `push()`. The sync driver stores nothing and runs every job at push time, so there is nothing to delay. This is the one documented exception to "throw when you can't do it": a development driver whose purpose is inline execution. |
 | `pop(?string $queue = null, bool $block = false): ?JobInterface` | Always returns `null` --- no jobs are ever queued. |

@@ -89,6 +89,19 @@ it('registers the session save handler shutdown function only once', function ()
         ): bool {
             return isset($this->written[$id]);
         }
+
+        public function update(
+            string $id,
+            string $data,
+        ): bool {
+            if (!isset($this->written[$id])) {
+                return false;
+            }
+
+            $this->written[$id] = $data;
+
+            return true;
+        }
     };
 
     $session = new Session($handler, $sessionConfig);

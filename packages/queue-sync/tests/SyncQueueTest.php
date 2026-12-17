@@ -6,6 +6,7 @@ namespace Marko\Queue\Sync\Tests;
 
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
@@ -48,6 +49,7 @@ function createSyncQueue(
     ?JobEnvelope $jobEnvelope = null,
     FakeEventDispatcher $events = new FakeEventDispatcher(),
     ?FailedJobHandlerInterface $failedJobHandler = null,
+    LoggedExceptions $loggedExceptions = new LoggedExceptions(),
 ): SyncQueue {
     $jobEnvelope ??= createSyncQueueJobEnvelope();
     $runner = new JobRunner($container ?? new Container(), $events);
@@ -61,8 +63,10 @@ function createSyncQueue(
             $events,
             new FakeClock(),
             logger: new FakeLogger(),
+            loggedExceptions: $loggedExceptions,
         ),
         new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default'])),
+        $loggedExceptions,
     );
 }
 
@@ -139,6 +143,30 @@ it('gives a job the services its handle() type-hints when it is pushed', functio
 
     expect($service->received)->toBe(['order-17']);
 });
+
+it(
+    'marks the exception it throws only when the job failure is logged',
+    function (bool $handlerMarks): void {
+        $loggedExceptions = new LoggedExceptions();
+        $queue = createSyncQueue(
+            failedJobHandler: $handlerMarks ? null : new RecordingSyncFailedJobHandler(),
+            loggedExceptions: $loggedExceptions,
+        );
+        $thrown = null;
+
+        try {
+            $queue->push(new SyncFailableJob());
+        } catch (JobFailedException $exception) {
+            $thrown = $exception;
+        }
+
+        expect($thrown)->toBeInstanceOf(JobFailedException::class)
+            ->and($loggedExceptions->has($thrown))->toBe($handlerMarks);
+    },
+)->with([
+    'a handler that logs and marks' => [true],
+    'a handler that does not' => [false],
+]);
 
 it('implements QueueInterface', function (): void {
     $queue = createSyncQueue();

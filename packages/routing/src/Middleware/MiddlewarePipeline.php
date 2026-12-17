@@ -9,6 +9,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Exceptions\ErrorReporterException;
 use Marko\Routing\Http\ExceptionRenderer;
+use Marko\Routing\Http\FailureLog;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Http\UnhandledExceptionHandlerInterface;
@@ -30,9 +31,13 @@ readonly class MiddlewarePipeline
      * An HttpExceptionInterface thrown by a middleware or the handler is
      * rendered into a response at the depth it was thrown, so every outer
      * middleware still runs on (and can decorate) the error response. Any
-     * other throwable goes to the bound UnhandledExceptionHandlerInterface,
-     * once, at the depth it was thrown; without a handler, or when the
-     * handler renders nothing, it propagates unchanged.
+     * other throwable goes to the bound UnhandledExceptionHandlerInterface:
+     * render() is called once, where it was thrown, and report() once, right
+     * after render() returned a response, else when the exception leaves the
+     * whole pipeline. An exception a middleware catches and answers is not
+     * reported. Without a handler, or when the handler renders nothing, the
+     * exception propagates unchanged. Whatever cannot be reported is written
+     * to PHP's error log.
      *
      * @param array<class-string<MiddlewareInterface>> $middlewareClasses
      * @param callable(Request): Response $handler
@@ -43,13 +48,53 @@ readonly class MiddlewarePipeline
         Request $request,
         callable $handler,
     ): Response {
-        return $this->run($middlewareClasses, $request, $handler, new WeakMap());
+        /** @var WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled */
+        $handled = new WeakMap();
+
+        try {
+            return $this->run($middlewareClasses, $request, $handler, $handled);
+        } catch (Throwable $exception) {
+            $this->reportPending($exception, $handled);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Report an exception that leaves the pipeline unrendered, unless it is finished.
+     *
+     * @param WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled
+     * @throws ErrorReporterException
+     */
+    private function reportPending(
+        Throwable $exception,
+        WeakMap $handled,
+    ): void {
+        $pending = $handled[$exception] ?? null;
+
+        if ($pending instanceof HandlerNotBuilt) {
+            $handled[$exception] = true;
+            $this->failureLog()->writeOriginal(
+                'The unhandled exception handler could not be built, so the exception is written here',
+                $exception,
+            );
+
+            return;
+        }
+
+        if (!$pending instanceof PendingReport) {
+            return;
+        }
+
+        $handled[$exception] = true;
+
+        $this->report($pending->handler, $exception, $pending->request, $handled);
     }
 
     /**
      * @param array<class-string<MiddlewareInterface>> $middlewareClasses
      * @param callable(Request): Response $handler
-     * @param WeakMap<Throwable, true> $handled Exceptions the handler has already seen in this request
+     * @param WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled Exceptions seen in this request, finished or still to report
      * @throws JsonException|Throwable
      */
     private function run(
@@ -82,7 +127,7 @@ readonly class MiddlewarePipeline
      * An HTTP exception thrown by the rendering itself propagates; any other
      * failure of the rendering is an unexpected exception at this level.
      *
-     * @param WeakMap<Throwable, true> $handled
+     * @param WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled
      * @throws ContainerExceptionInterface|NotFoundExceptionInterface|Throwable
      */
     private function renderHttpException(
@@ -100,7 +145,7 @@ readonly class MiddlewarePipeline
     }
 
     /**
-     * @param WeakMap<Throwable, true> $handled
+     * @param WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled
      * @throws ContainerExceptionInterface|NotFoundExceptionInterface|Throwable
      */
     private function handleUnexpected(
@@ -117,7 +162,13 @@ readonly class MiddlewarePipeline
         try {
             $handler = $this->resolveHandler();
         } catch (Throwable $lookupFailure) {
-            $this->log('The unhandled exception handler could not be built', $lookupFailure, $exception);
+            // A middleware further out may catch and log the original, so it is only named here.
+            $this->failureLog()->write(
+                [['The unhandled exception handler could not be built', $lookupFailure]],
+                $exception,
+                writesOriginal: false,
+            );
+            $handled[$exception] = new HandlerNotBuilt();
 
             throw $exception;
         }
@@ -127,26 +178,59 @@ readonly class MiddlewarePipeline
         }
 
         try {
-            $handler->report($exception, $request);
-        } catch (ErrorReporterException $reporterFailure) {
-            // The app's reporters cannot run: that mistake must be seen, so it replaces the original.
-            $this->log('The configured error reporters cannot run', $reporterFailure, $exception);
-            $handled[$reporterFailure] = true;
-
-            throw $reporterFailure;
-        } catch (Throwable $reportFailure) {
-            $this->log('The unhandled exception handler failed to report an exception', $reportFailure, $exception);
-        }
-
-        try {
             $response = $handler->render($exception, $request);
         } catch (Throwable $renderFailure) {
-            $this->log('The unhandled exception handler failed to render an exception', $renderFailure, $exception);
+            // Throwing the exception again is how a handler says it renders nothing: no failure to write.
+            if ($renderFailure !== $exception) {
+                // The original is still reported at the exit, so it is only named here.
+                $this->failureLog()->write(
+                    [['The unhandled exception handler failed to render an exception', $renderFailure]],
+                    $exception,
+                    writesOriginal: false,
+                );
+            }
+
+            $response = null;
+        }
+
+        if ($response === null) {
+            $handled[$exception] = new PendingReport($handler, $request);
 
             throw $exception;
         }
 
-        return $response ?? throw $exception;
+        $this->report($handler, $exception, $request, $handled);
+
+        return $response;
+    }
+
+    /**
+     * @param WeakMap<Throwable, PendingReport|HandlerNotBuilt|true> $handled
+     * @throws ErrorReporterException
+     */
+    private function report(
+        UnhandledExceptionHandlerInterface $handler,
+        Throwable $exception,
+        Request $request,
+        WeakMap $handled,
+    ): void {
+        try {
+            $handler->report($exception, $request);
+        } catch (ErrorReporterException $reporterFailure) {
+            // The app's reporters cannot run: that mistake must be seen, so it replaces the original.
+            $this->failureLog()->write(
+                [['The configured error reporters cannot run', $reporterFailure]],
+                $exception,
+            );
+            $handled[$reporterFailure] = true;
+
+            throw $reporterFailure;
+        } catch (Throwable $reportFailure) {
+            $this->failureLog()->write(
+                [['The unhandled exception handler failed to report an exception', $reportFailure]],
+                $exception,
+            );
+        }
     }
 
     /**
@@ -166,14 +250,8 @@ readonly class MiddlewarePipeline
         return $handler;
     }
 
-    /**
-     * Write what failed, the secondary throwable and the original to the PHP error log.
-     */
-    private function log(
-        string $what,
-        Throwable $secondary,
-        Throwable $original,
-    ): void {
-        error_log("$what: $secondary\nOriginal exception: $original");
+    private function failureLog(): FailureLog
+    {
+        return new FailureLog($this->container);
     }
 }

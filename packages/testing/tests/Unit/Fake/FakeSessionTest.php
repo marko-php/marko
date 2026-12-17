@@ -245,3 +245,9 @@ it('FakeSession is no longer armed after discard', function (): void {
     expect($session->armed)->toBeFalse()
         ->and($session->isAvailable())->toBeFalse();
 });
+
+it('returns true when the fake session is saved', function (): void {
+    $session = new FakeSession();
+
+    expect($session->save())->toBeTrue();
+});

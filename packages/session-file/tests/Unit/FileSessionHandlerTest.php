@@ -160,6 +160,176 @@ class FailTruncateStream
     }
 }
 
+/**
+ * Stream wrapper that maps race-session:// paths to real files. The first
+ * exclusive lock removes the underlying file, standing for a request that
+ * removed the session while this one was waiting for the lock. With
+ * $removeOnFirstSharedLock the first shared lock does the same.
+ *
+ * @noinspection PhpUnused - Used via stream_wrapper_register
+ */
+class RaceSessionStream
+{
+    public const string SCHEME = 'race-session';
+
+    public static bool $removeOnFirstLock = true;
+
+    public static bool $removeOnFirstSharedLock = false;
+
+    /** @var list<string> */
+    public static array $events = [];
+
+    /** @noinspection PhpUnused */
+    public mixed $context = null;
+
+    /** @var resource */
+    private $real;
+
+    private string $realPath = '';
+
+    public static function reset(): void
+    {
+        self::$removeOnFirstLock = true;
+        self::$removeOnFirstSharedLock = false;
+        self::$events = [];
+    }
+
+    public function stream_open(
+        string $path,
+        string $mode,
+        int $options,
+        ?string &$opened_path,
+    ): bool {
+        $this->realPath = self::realPath($path);
+        $real = file_exists($this->realPath)
+            ? fopen($this->realPath, $mode)
+            : false;
+
+        if ($real === false) {
+            return false;
+        }
+
+        $this->real = $real;
+
+        return true;
+    }
+
+    public function stream_lock(
+        int $operation,
+    ): bool {
+        if (($operation & LOCK_UN) === LOCK_UN) {
+            self::$events[] = 'unlock';
+
+            return flock($this->real, LOCK_UN);
+        }
+
+        self::$events[] = 'lock';
+        $result = flock($this->real, $operation);
+
+        if (
+            self::$removeOnFirstLock
+            && ($operation & LOCK_EX) === LOCK_EX
+        ) {
+            self::$removeOnFirstLock = false;
+            unlink($this->realPath);
+        }
+
+        if (
+            self::$removeOnFirstSharedLock
+            && ($operation & LOCK_SH) === LOCK_SH
+        ) {
+            self::$removeOnFirstSharedLock = false;
+            unlink($this->realPath);
+        }
+
+        return $result;
+    }
+
+    public function stream_read(
+        int $count,
+    ): string|false {
+        return fread($this->real, $count);
+    }
+
+    public function stream_write(
+        string $data,
+    ): int|false {
+        return fwrite($this->real, $data);
+    }
+
+    public function stream_truncate(
+        int $new_size,
+    ): bool {
+        return ftruncate($this->real, $new_size);
+    }
+
+    public function stream_eof(): bool
+    {
+        return feof($this->real);
+    }
+
+    public function stream_stat(): array|false
+    {
+        return fstat($this->real);
+    }
+
+    public function stream_close(): void
+    {
+        fclose($this->real);
+    }
+
+    public function stream_metadata(
+        string $path,
+        int $option,
+        mixed $value,
+    ): bool {
+        $real = self::realPath($path);
+
+        return match ($option) {
+            STREAM_META_TOUCH => touch($real, ...$value),
+            STREAM_META_ACCESS => chmod($real, $value),
+            default => false,
+        };
+    }
+
+    public function unlink(
+        string $path,
+    ): bool {
+        self::$events[] = 'unlink';
+
+        return unlink(self::realPath($path));
+    }
+
+    public function url_stat(
+        string $path,
+        int $flags,
+    ): array|false {
+        $real = self::realPath($path);
+
+        return file_exists($real)
+            ? stat($real)
+            : false;
+    }
+
+    private static function realPath(
+        string $path,
+    ): string {
+        return substr($path, strlen(self::SCHEME . '://'));
+    }
+}
+
+function createRaceHandler(
+    string $directory,
+    FakeClock $clock,
+): FileSessionHandler {
+    return new FileSessionHandler(
+        createSessionConfig(RaceSessionStream::SCHEME . '://' . $directory),
+        $clock,
+        new ProjectPaths(sys_get_temp_dir()),
+        new SessionIdGenerator(),
+    );
+}
+
 function getSessionTestPath(): string
 {
     return sys_get_temp_dir() . '/marko-session-test-' . bin2hex(random_bytes(8));
@@ -836,4 +1006,165 @@ describe('stream errors', function (): void {
             ->and($this->errors)->toBeEmpty();
     })->skip(fn () => function_exists('posix_geteuid')
         && posix_geteuid() === 0, 'root can delete from any directory');
+});
+
+it('updates the payload and timestamp of an existing session file', function (): void {
+    $this->handler->open($this->sessionPath, 'PHPSESSID');
+    $this->handler->write('live-session', 'old');
+    $file = $this->sessionPath . '/sess_live-session';
+    touch($file, $this->clock->now()->getTimestamp() - 500);
+    chmod($file, 0644);
+
+    $result = $this->handler->update('live-session', 'new-payload');
+    clearstatcache(true, $file);
+
+    expect($result)->toBeTrue()
+        ->and($this->handler->read('live-session'))->toBe('new-payload')
+        ->and(filemtime($file))->toBe($this->clock->now()->getTimestamp())
+        ->and(fileperms($file) & 0777)->toBe(0600);
+});
+
+it('returns false and creates no file when updating a session that does not exist', function (): void {
+    $this->handler->open($this->sessionPath, 'PHPSESSID');
+
+    $result = $this->handler->update('gone-session', 'payload');
+
+    expect($result)->toBeFalse()
+        ->and(file_exists($this->sessionPath . '/sess_gone-session'))->toBeFalse();
+});
+
+it('creates no file when the session is removed while update waits for the lock', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    file_put_contents($this->sessionPath . '/sess_racing', 'old');
+    RaceSessionStream::reset();
+    stream_wrapper_register(RaceSessionStream::SCHEME, RaceSessionStream::class);
+
+    try {
+        $handler = createRaceHandler($this->sessionPath, $this->clock);
+        $result = $handler->update('racing', 'late-payload');
+    } finally {
+        stream_wrapper_unregister(RaceSessionStream::SCHEME);
+    }
+
+    clearstatcache(true);
+
+    expect($result)->toBeFalse()
+        ->and(file_exists($this->sessionPath . '/sess_racing'))->toBeFalse();
+});
+
+it('reads a session removed while read waits for the lock as missing without a warning', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    file_put_contents($this->sessionPath . '/sess_racing', 'old');
+    RaceSessionStream::reset();
+    RaceSessionStream::$removeOnFirstSharedLock = true;
+    stream_wrapper_register(RaceSessionStream::SCHEME, RaceSessionStream::class);
+    $warnings = [];
+    set_error_handler(function (int $severity, string $message) use (&$warnings): bool {
+        $warnings[] = $message;
+
+        return true;
+    });
+
+    try {
+        $handler = createRaceHandler($this->sessionPath, $this->clock);
+        $result = $handler->read('racing');
+    } finally {
+        restore_error_handler();
+        stream_wrapper_unregister(RaceSessionStream::SCHEME);
+    }
+
+    expect($warnings)->toBeEmpty()
+        ->and($result)->toBe('');
+});
+
+it('creates no file when the session is removed while updateTimestamp waits for the lock', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    file_put_contents($this->sessionPath . '/sess_racing', 'old');
+    RaceSessionStream::reset();
+    stream_wrapper_register(RaceSessionStream::SCHEME, RaceSessionStream::class);
+
+    try {
+        $handler = createRaceHandler($this->sessionPath, $this->clock);
+        $result = $handler->updateTimestamp('racing', 'ignored');
+    } finally {
+        stream_wrapper_unregister(RaceSessionStream::SCHEME);
+    }
+
+    clearstatcache(true);
+
+    expect($result)->toBeTrue()
+        ->and(file_exists($this->sessionPath . '/sess_racing'))->toBeFalse();
+});
+
+it('throws SessionWriteException when an existing session file cannot be opened for an update', function (
+    string $method,
+): void {
+    $this->handler->open($this->sessionPath, 'PHPSESSID');
+    // A directory under the session file name exists but cannot be opened for writing.
+    mkdir($this->sessionPath . '/sess_unopenable');
+
+    try {
+        $this->handler->$method('unopenable', 'payload');
+        $thrown = null;
+    } catch (SessionWriteException $exception) {
+        $thrown = $exception;
+    } finally {
+        rmdir($this->sessionPath . '/sess_unopenable');
+    }
+
+    expect($thrown)->toBeInstanceOf(SessionWriteException::class)
+        ->and($thrown->getContext())->toContain($this->sessionPath . '/sess_unopenable')
+        ->and($thrown->getSuggestion())->not->toBe('');
+})->with(['update', 'updateTimestamp']);
+
+it('holds the exclusive lock while it destroys a session file', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    file_put_contents($this->sessionPath . '/sess_leaving', 'data');
+    RaceSessionStream::reset();
+    RaceSessionStream::$removeOnFirstLock = false;
+    stream_wrapper_register(RaceSessionStream::SCHEME, RaceSessionStream::class);
+
+    try {
+        $handler = createRaceHandler($this->sessionPath, $this->clock);
+        $result = $handler->destroy('leaving');
+    } finally {
+        stream_wrapper_unregister(RaceSessionStream::SCHEME);
+    }
+
+    clearstatcache(true);
+
+    expect($result)->toBeTrue()
+        ->and(RaceSessionStream::$events)->toBe(['lock', 'unlink', 'unlock'])
+        ->and(file_exists($this->sessionPath . '/sess_leaving'))->toBeFalse();
+});
+
+it('keeps a session file that was refreshed while garbage collection waited for the lock', function (): void {
+    $this->handler->open($this->sessionPath, 'PHPSESSID');
+    $this->handler->write('refreshed', 'data');
+    $file = $this->sessionPath . '/sess_refreshed';
+    $now = $this->clock->now()->getTimestamp();
+    touch($file, $now - 3700);
+
+    // A request that holds the lock, then refreshes the session and unlocks.
+    $code = '$handle = fopen(' . var_export($file, true) . ', "r+");'
+        . 'flock($handle, LOCK_EX);'
+        . 'echo "ready\n";'
+        . 'usleep(300000);'
+        . 'touch(' . var_export($file, true) . ', ' . $now . ');'
+        . 'flock($handle, LOCK_UN);';
+    $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w']], $pipes);
+    $ready = fgets($pipes[1]);
+
+    try {
+        $count = $this->handler->gc(3600);
+    } finally {
+        fclose($pipes[1]);
+        proc_close($process);
+    }
+
+    clearstatcache(true);
+
+    expect($ready)->toBe("ready\n")
+        ->and($count)->toBe(0)
+        ->and(file_exists($file))->toBeTrue();
 });

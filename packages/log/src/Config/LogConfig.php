@@ -100,6 +100,16 @@ readonly class LogConfig
     }
 
     /**
+     * Whether unexpected exceptions that nothing handles during a request are written to the log.
+     *
+     * @throws ConfigNotFoundException
+     */
+    public function unhandledExceptions(): bool
+    {
+        return $this->config->getBool('log.unhandled_exceptions');
+    }
+
+    /**
      * @throws ConfigNotFoundException
      */
     public function channel(): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Core\Discovery;
 
+use Composer\InstalledVersions;
 use Error;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\MarkoException;
@@ -222,9 +223,11 @@ class ClassFileParser
      *
      * A skip is never silent: it is recorded on this parser (skippedFiles()) and
      * in the process-wide DiscoverySkips, and outside production a warning naming
-     * the skipped class and the missing class is written to the PHP error log.
+     * the skipped class and the missing class is written to the PHP error log,
+     * unless the module lists the missing package under "suggest" in its composer.json.
      *
      * @return bool True if the class was loaded successfully, false if skipped
+     * @throws Error|ModuleException
      */
     public function loadClass(
         string $filePath,
@@ -242,7 +245,7 @@ class ClassFileParser
             }
         } catch (Error $e) {
             $missingClass = MarkoException::extractMissingClass($e);
-            $missingPackage = $missingClass !== null ? MarkoException::inferPackageName($missingClass) : null;
+            $missingPackage = $missingClass !== null ? MarkoException::inferBasePackageName($missingClass) : null;
             if (
                 $missingClass !== null
                 && $missingPackage !== null
@@ -267,6 +270,9 @@ class ClassFileParser
         return array_values($this->skippedFiles);
     }
 
+    /**
+     * @throws ModuleException
+     */
     private function recordSkip(
         DiscoverySkip $skip,
     ): void {
@@ -276,8 +282,55 @@ class ClassFileParser
         if (
             DiscoverySkips::record($skip)
             && !$this->appEnvironment->isProduction()
+            && !$this->isSuggestedPackage($skip)
         ) {
             error_log('[marko] ' . $skip->message());
+        }
+    }
+
+    /**
+     * Whether the module holding the skipped class lists the missing package under "suggest"
+     * and the package is not installed, so the skip is expected and needs no log line.
+     *
+     * An installed package that is still missing the class means the class name is a typo.
+     *
+     * @throws ModuleException
+     */
+    private function isSuggestedPackage(
+        DiscoverySkip $skip,
+    ): bool {
+        $composerFile = $this->findNearestComposerFile($skip->filePath);
+
+        if ($composerFile === null) {
+            return false;
+        }
+
+        $composer = json_decode($this->readSource($composerFile), true);
+        $suggested = (is_array($composer) && is_array($composer['suggest'] ?? null))
+            ? $composer['suggest']
+            : [];
+
+        return array_key_exists($skip->missingPackage, $suggested)
+            && !InstalledVersions::isInstalled($skip->missingPackage);
+    }
+
+    private function findNearestComposerFile(
+        string $filePath,
+    ): ?string {
+        $directory = dirname($filePath);
+
+        while (true) {
+            if (is_file($directory . '/composer.json')) {
+                return $directory . '/composer.json';
+            }
+
+            $parent = dirname($directory);
+
+            if ($parent === $directory) {
+                return null;
+            }
+
+            $directory = $parent;
         }
     }
 

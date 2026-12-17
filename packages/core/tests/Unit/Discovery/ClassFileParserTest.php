@@ -442,16 +442,26 @@ PHP;
 function withClassFileParserSource(
     string $code,
     callable $callback,
+    ?string $composerJson = null,
 ): mixed {
     $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
     mkdir($tempDir, 0755, true);
     $path = $tempDir . '/Source.php';
     file_put_contents($path, $code);
 
+    if ($composerJson !== null) {
+        file_put_contents($tempDir . '/composer.json', $composerJson);
+    }
+
     try {
         return $callback($path);
     } finally {
         unlink($path);
+
+        if ($composerJson !== null) {
+            unlink($tempDir . '/composer.json');
+        }
+
         rmdir($tempDir);
     }
 }
@@ -598,12 +608,14 @@ PHP;
 });
 
 /**
- * Write a class extending a class from the nonexistent Marko\Nope package and load it.
+ * Write a class referencing a class from the nonexistent Marko\Nope package and load it.
  *
  * @return array{loaded: bool, path: string, className: string, log: string}
  */
 function loadClassReferencingMissingMarkoPackage(
     ClassFileParser $parser,
+    string $declaration = 'extends \\Marko\\Nope\\Foo',
+    ?string $composerJson = null,
 ): array {
     $shortName = 'Skipped' . bin2hex(random_bytes(6));
     $className = 'App\\Skips\\' . $shortName;
@@ -614,7 +626,7 @@ declare(strict_types=1);
 
 namespace App\\Skips;
 
-class $shortName extends \\Marko\\Nope\\Foo {}
+class $shortName $declaration {}
 PHP;
 
     $logFile = (string) tempnam(sys_get_temp_dir(), 'marko_skip_log_');
@@ -624,6 +636,7 @@ PHP;
         [$loaded, $path] = withClassFileParserSource(
             $code,
             fn (string $path): array => [$parser->loadClass($path, $className), $path],
+            $composerJson,
         );
     } finally {
         ini_set('error_log', $originalLog === false ? '' : $originalLog);
@@ -681,6 +694,96 @@ describe('loadClass skip visibility', function (): void {
             ->and($result['log'])->toContain($result['path'])
             ->and($result['log'])->toContain('Marko\\Nope\\Foo')
             ->and($result['log'])->toContain('marko/nope');
+    });
+
+    it('names the package that owns a missing class in a nested namespace', function (): void {
+        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
+        $result = loadClassReferencingMissingMarkoPackage(
+            $parser,
+            'implements \\Marko\\Nope\\Middleware\\FooInterface',
+        );
+
+        $skips = $parser->skippedFiles();
+
+        expect($skips)->toHaveCount(1)
+            ->and($skips[0]->missingPackage)->toBe('marko/nope')
+            ->and($result['log'])->toContain('marko/nope')
+            ->and($result['log'])->not->toContain('marko/nope-middleware');
+    });
+
+    it('does not log a skip when the module suggests the missing package', function (): void {
+        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
+        $result = loadClassReferencingMissingMarkoPackage(
+            $parser,
+            composerJson: '{"name": "acme/module", "suggest": {"marko/nope": "Adds the nope feature"}}',
+        );
+
+        expect($result['loaded'])->toBeFalse()
+            ->and($result['log'])->toBe('');
+    });
+
+    it('still records a skip it does not log', function (): void {
+        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
+        $result = loadClassReferencingMissingMarkoPackage(
+            $parser,
+            composerJson: '{"name": "acme/module", "suggest": {"marko/nope": "Adds the nope feature"}}',
+        );
+
+        expect($result['log'])->toBe('')
+            ->and($parser->skippedFiles())->toHaveCount(1)
+            ->and($parser->skippedFiles()[0]->missingPackage)->toBe('marko/nope')
+            ->and(DiscoverySkips::all())->toHaveCount(1);
+    });
+
+    it('ignores the suggest list of a composer.json above the module', function (): void {
+        $rootDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        $moduleDir = $rootDir . '/module';
+        mkdir($moduleDir, 0755, true);
+        file_put_contents($rootDir . '/composer.json', '{"name": "acme/app", "suggest": {"marko/nope": "Adds nope"}}');
+        file_put_contents($moduleDir . '/composer.json', '{"name": "acme/module"}');
+        $shortName = 'Skipped' . bin2hex(random_bytes(6));
+        $code = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace App\\Skips;
+
+class $shortName extends \\Marko\\Nope\\Foo {}
+PHP;
+        file_put_contents($moduleDir . '/Source.php', $code);
+        $logFile = (string) tempnam(sys_get_temp_dir(), 'marko_skip_log_');
+        $originalLog = ini_set('error_log', $logFile);
+
+        try {
+            new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']))
+                ->loadClass($moduleDir . '/Source.php', 'App\\Skips\\' . $shortName);
+        } finally {
+            ini_set('error_log', $originalLog === false ? '' : $originalLog);
+            unlink($moduleDir . '/Source.php');
+            unlink($moduleDir . '/composer.json');
+            unlink($rootDir . '/composer.json');
+            rmdir($moduleDir);
+            rmdir($rootDir);
+        }
+
+        $log = (string) file_get_contents($logFile);
+        unlink($logFile);
+
+        expect($log)->toContain('Marko\\Nope\\Foo');
+    });
+
+    it('logs a skip when the suggested package is installed, so the class name is a typo', function (): void {
+        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
+        $result = loadClassReferencingMissingMarkoPackage(
+            $parser,
+            'extends \\Marko\\View\\Nope',
+            '{"name": "acme/module", "suggest": {"marko/view": "Renders templates"}}',
+        );
+
+        expect($result['loaded'])->toBeFalse()
+            ->and($result['log'])->toContain('Marko\\View\\Nope')
+            ->and($result['log'])->toContain('marko/view');
     });
 
     it('does not log a warning in production', function (): void {

@@ -9,6 +9,10 @@
         "marko/queue": "self.version"
     },
     "require-dev": {
+        "marko/encryption-openssl": "self.version",
+        "marko/errors": "self.version",
+        "marko/log-file": "self.version",
+        "marko/routing": "self.version",
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },

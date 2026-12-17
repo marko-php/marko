@@ -155,6 +155,31 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
     }
 
     /**
+     * Replace the payload of a session whose row still exists. Never inserts.
+     *
+     * MySQL reports 0 affected rows when the row already holds these values,
+     * so only a missing row counts as a session that is gone.
+     */
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $affected = $this->connection->execute(
+            "UPDATE {$this->table()} SET payload = ?, last_activity = ? WHERE id = ?",
+            [$data, $this->clock->now()->getTimestamp(), $id],
+        );
+
+        if ($affected > 0) {
+            return true;
+        }
+
+        return $this->queryPrimary(
+            "SELECT 1 FROM {$this->table()} WHERE id = ?",
+            [$id],
+        ) !== [];
+    }
+
+    /**
      * Slide the expiry of an existing session forward without rewriting its
      * payload. Never inserts: an id with no row stays without one.
      */

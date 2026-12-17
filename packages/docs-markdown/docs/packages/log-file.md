@@ -73,6 +73,8 @@ Log output (with daily rotation): `storage/logs/app-2025-01-15.log`
 [2025-01-15 10:30:05] app.INFO: Import complete {"rows":1500}
 ```
 
+Unexpected exceptions that nothing handles during a request are written to the same files without any code, see [Unexpected Exceptions](/docs/packages/log/#unexpected-exceptions).
+
 ### Rotation Strategies
 
 **Daily rotation** (default) --- one file per day, date in filename:

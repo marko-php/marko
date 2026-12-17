@@ -31,6 +31,16 @@ class SessionWriteException extends MarkoException
         );
     }
 
+    public static function notOpenable(
+        string $path,
+    ): self {
+        return new self(
+            message: 'Session file exists but could not be opened for writing',
+            context: "Session file: $path",
+            suggestion: 'Check the file permissions and ownership, and that the session path is a directory of regular session files',
+        );
+    }
+
     public static function directoryNotCreatable(
         string $path,
         string $reason,

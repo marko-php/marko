@@ -91,7 +91,10 @@ function makeRepeatVisitSession(): SessionInterface
             return new FlashBag($this->data);
         }
 
-        public function save(): void {}
+        public function save(): bool
+        {
+            return true;
+        }
 
         public function isModified(): bool
         {

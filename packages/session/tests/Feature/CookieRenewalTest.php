@@ -81,6 +81,19 @@ class CookieRenewalMemoryHandler implements SessionHandlerInterface
     ): bool {
         return true;
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        if (!isset($this->stored[$id])) {
+            return false;
+        }
+
+        $this->stored[$id] = $data;
+
+        return true;
+    }
 }
 
 /**
@@ -188,6 +201,24 @@ describe('session cookie renewal', function (): void {
             ->and(cookieRenewalStored($harness['handler'], $id)[SessionMiddleware::COOKIE_SENT_AT_KEY])->toBe($now)
             ->and($next->cookies())->toBeEmpty();
     });
+
+    it(
+        'sends no session cookie when the session was destroyed by another request and the cookie is due',
+        function (): void {
+            $harness = cookieRenewalHarness();
+            $now = $harness['clock']->now()->getTimestamp();
+            $id = cookieRenewalSeed($harness['handler'], $now - 70 * 60);
+
+            $response = cookieRenewalRequest($harness, $id, function () use ($harness, $id): Response {
+                $harness['handler']->destroy($id);
+
+                return cookieRenewalPlain();
+            });
+
+            expect($response->cookies())->toBeEmpty()
+                ->and($harness['handler']->stored)->toBeEmpty();
+        },
+    );
 
     it('sends no cookie when a resumed session is saved before half its lifetime', function (): void {
         $harness = cookieRenewalHarness();

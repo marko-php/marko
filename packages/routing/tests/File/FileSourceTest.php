@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use Marko\Filesystem\DefaultFilesystem;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 use Marko\Routing\Exceptions\FileResponseException;
 use Marko\Routing\File\FilesystemFileSource;
 use Marko\Routing\File\LocalFileSource;
 use Marko\Routing\File\ResourceChunkReader;
+use Marko\Routing\Tests\Support\CountingFilesystem;
+use Marko\Routing\Tests\Support\CountingRangedFilesystem;
+use Marko\Routing\Tests\Support\SingleDiskManager;
 
 describe('LocalFileSource', function (): void {
     beforeEach(function (): void {
@@ -117,6 +121,43 @@ describe('FilesystemFileSource', function (): void {
         expect(implode('', [...$this->source->stream()]))->toBe('0123456789')
             ->and(implode('', [...$this->source->stream(3, 4)]))->toBe('3456')
             ->and(implode('', [...$this->source->stream(8)]))->toBe('89');
+    });
+
+    it('reads only the requested range from a disk with ranged reads', function (): void {
+        $disk = new CountingRangedFilesystem(new LocalFilesystem($this->directory));
+        $source = new FilesystemFileSource($disk, 'clip.txt');
+
+        $contents = implode('', [...$source->stream(3, 4)]);
+
+        expect($contents)->toBe('3456')
+            ->and($disk->readStreamCalls)->toBe(0);
+    });
+
+    it('reads the whole file through readStream', function (): void {
+        $disk = new CountingRangedFilesystem(new LocalFilesystem($this->directory));
+        $source = new FilesystemFileSource($disk, 'clip.txt');
+
+        $contents = implode('', [...$source->stream()]);
+
+        expect($contents)->toBe('0123456789')
+            ->and($disk->readStreamCalls)->toBe(1);
+    });
+
+    it('falls back to skipping when the disk has no ranged reads', function (): void {
+        $direct = new CountingFilesystem(new LocalFilesystem($this->directory));
+        $behindDefault = new CountingFilesystem(new LocalFilesystem($this->directory));
+        $defaultSource = new FilesystemFileSource(
+            new DefaultFilesystem(new SingleDiskManager($behindDefault)),
+            'clip.txt',
+        );
+
+        $directContents = implode('', [...new FilesystemFileSource($direct, 'clip.txt')->stream(3, 4)]);
+        $defaultContents = implode('', [...$defaultSource->stream(3, 4)]);
+
+        expect($directContents)->toBe('3456')
+            ->and($direct->readStreamCalls)->toBe(1)
+            ->and($defaultContents)->toBe('3456')
+            ->and($behindDefault->readStreamCalls)->toBe(1);
     });
 });
 

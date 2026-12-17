@@ -102,6 +102,15 @@ class RecordingSessionHandler implements SessionHandlerInterface
 
         return true;
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $this->calls[] = 'update';
+
+        return false;
+    }
 }
 
 readonly class StatelessApiController

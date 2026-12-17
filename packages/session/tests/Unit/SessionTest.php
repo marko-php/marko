@@ -136,6 +136,23 @@ function createInMemorySessionHandler(
 
             return isset($this->written[$id]);
         }
+
+        public function update(
+            string $id,
+            string $data,
+        ): bool {
+            $this->handlerCalls[] = 'update';
+
+            $this->calls[] = 'update';
+
+            if (!isset($this->written[$id])) {
+                return false;
+            }
+
+            $this->written[$id] = $data;
+
+            return true;
+        }
     };
 }
 
@@ -212,6 +229,23 @@ function createWriteFailingSessionHandler(): SessionHandlerInterface
             string $data,
         ): bool {
             return isset($this->written[$id]);
+        }
+
+        public function update(
+            string $id,
+            string $data,
+        ): bool {
+            if ($this->failWrites) {
+                throw new RuntimeException('Session store is unavailable');
+            }
+
+            if (!isset($this->written[$id])) {
+                return false;
+            }
+
+            $this->written[$id] = $data;
+
+            return true;
         }
     };
 }
@@ -939,7 +973,7 @@ describe('legacy php-format sessions', function (): void {
         $session->save();
 
         expect($handler->written[$storedId])->toBe(serialize(['user_id' => 42]))
-            ->and($handler->calls)->toBe(['write']);
+            ->and($handler->calls)->toBe(['update']);
     });
 
     it('passes a php_serialize payload through without converting it', function (): void {
@@ -969,6 +1003,84 @@ describe('legacy php-format sessions', function (): void {
         } finally {
             restore_error_handler();
             $session->discard();
+        }
+    });
+});
+
+describe('destroyed sessions', function (): void {
+    it('does not store a resumed session again after another request destroyed it', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = serialize(['user_id' => 42]);
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        $session->start();
+        $session->set('added', 'yes');
+        $handler->destroy($storedId);
+        $session->save();
+
+        expect($handler->written)->toBeEmpty()
+            ->and($handler->calls)->toBe(['update']);
+    });
+
+    it(
+        'does not store the old id again when regenerate keeps the old session and another request destroyed it',
+        function (): void {
+            $handler = createInMemorySessionHandler();
+            $storedId = str_repeat('b', 40);
+            $handler->written[$storedId] = 'user_id|i:42;';
+            $session = new Session($handler, createTestSessionConfig());
+            $session->setId($storedId);
+            $session->start();
+            $handler->destroy($storedId);
+            $session->regenerate(false);
+            $newId = $session->getId();
+            $session->save();
+
+            expect($newId)->not->toBe($storedId)
+                ->and(array_keys($handler->written))->toBe([$newId]);
+        },
+    );
+
+    it(
+        'does not store a converted legacy payload again after another request destroyed the session',
+        function (): void {
+            $handler = createInMemorySessionHandler();
+            $storedId = str_repeat('b', 40);
+            $handler->written[$storedId] = 'user_id|i:42;';
+            $session = new Session($handler, createTestSessionConfig());
+            $session->setId($storedId);
+            $session->start();
+            $handler->destroy($storedId);
+            $session->save();
+
+            expect($handler->written)->toBeEmpty();
+        },
+    );
+});
+
+describe('strict mode', function (): void {
+    it('throws when session.use_strict_mode cannot be turned on', function (): void {
+        $previous = ini_get('session.use_strict_mode');
+        ini_set('session.use_strict_mode', '0');
+        $GLOBALS['sessionIniSetFailFor'] = 'session.use_strict_mode';
+        $handler = createInMemorySessionHandler();
+        $session = new Session($handler, createTestSessionConfig());
+
+        try {
+            $exception = catchSessionException(fn () => $session->start());
+
+            expect($exception)->toBeInstanceOf(SessionException::class)
+                ->and($exception?->getMessage())->toBe('Could not turn on strict session ids')
+                ->and($exception?->getContext())->toContain('session.use_strict_mode')
+                ->and($exception?->getSuggestion())->toContain('php_admin_value')
+                ->and($session->started)->toBeFalse()
+                ->and(session_status())->toBe(PHP_SESSION_NONE)
+                ->and($handler->handlerCalls)->toBeEmpty();
+        } finally {
+            unset($GLOBALS['sessionIniSetFailFor']);
+            $session->discard();
+            ini_set('session.use_strict_mode', (string) $previous);
         }
     });
 });
@@ -1158,6 +1270,50 @@ function catchSessionException(
 
     return null;
 }
+
+describe('save result', function (): void {
+    it(
+        'returns true from save when nothing was lost',
+        function (string $case): void {
+            $handler = createInMemorySessionHandler();
+            $storedId = str_repeat('b', 40);
+            $handler->written[$storedId] = serialize(['user_id' => 42]);
+            $session = new Session($handler, createTestSessionConfig());
+
+            if ($case === 'new') {
+                $session->start();
+                $session->set('key', 'value');
+            }
+
+            if (
+                $case === 'resumed'
+                || $case === 'regenerated'
+            ) {
+                $session->setId($storedId);
+                $session->start();
+            }
+
+            if ($case === 'regenerated') {
+                $session->regenerate();
+            }
+
+            expect($session->save())->toBeTrue();
+        },
+    )->with(['not started', 'new', 'resumed', 'regenerated']);
+
+    it('returns false from save when another request destroyed the session', function (): void {
+        $handler = createInMemorySessionHandler();
+        $storedId = str_repeat('b', 40);
+        $handler->written[$storedId] = serialize(['user_id' => 42]);
+        $session = new Session($handler, createTestSessionConfig());
+        $session->setId($storedId);
+        $session->start();
+        $session->set('added', 'yes');
+        $handler->destroy($storedId);
+
+        expect($session->save())->toBeFalse();
+    });
+});
 
 function catchInvalidSessionId(
     Closure $callback,

@@ -97,13 +97,20 @@ readonly class RoutingConfig
     }
 
     /**
-     * The reporter classes called for every unexpected exception, in order.
+     * The reporter classes called for every unexpected exception, by name, in order.
+     *
+     * Empty when the key is missing: marko/routing ships no default for it on purpose. An empty
+     * default would wipe the entries of a package whose config file is merged before this one.
      *
      * @return array<mixed>
      * @throws ConfigNotFoundException
      */
     public function errorReporters(): array
     {
+        if (!$this->config->has('routing.error_reporters')) {
+            return [];
+        }
+
         return $this->config->getArray('routing.error_reporters');
     }
 

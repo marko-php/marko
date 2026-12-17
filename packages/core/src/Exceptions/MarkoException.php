@@ -10,6 +10,15 @@ use Throwable;
 
 class MarkoException extends Exception
 {
+    /** Namespace segments whose package name has no hyphen, so kebab-casing the segment would miss it */
+    private const array UNHYPHENATED_PACKAGES = [
+        'CodeIndexer' => 'marko/codeindexer',
+        'DevAi' => 'marko/devai',
+        'DevServer' => 'marko/devserver',
+        'PubSub' => 'marko/pubsub',
+        'RateLimiter' => 'marko/ratelimiter',
+    ];
+
     public function __construct(
         string $message,
         private readonly string $context = '',
@@ -56,7 +65,7 @@ class MarkoException extends Exception
             return null;
         }
 
-        return 'marko/' . self::camelToKebab($parts[1]);
+        return self::UNHYPHENATED_PACKAGES[$parts[1]] ?? 'marko/' . self::camelToKebab($parts[1]);
     }
 
     /**
