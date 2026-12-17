@@ -230,11 +230,8 @@ readonly class DatabaseQueue implements QueueInterface
         $row = $this->queryBuilderFactory->create()
             ->table($this->table)
             ->where('queue', '=', $queueName)
-            ->where('available_at', '<=', $this->databaseTimezoneConfig->format($now))
-            ->whereRaw(
-                '(reserved_at IS NULL OR reserved_at <= ?)',
-                [$this->databaseTimezoneConfig->format($reclaimCutoff)],
-            )
+            ->where('available_at', '<=', $now)
+            ->whereRaw('(reserved_at IS NULL OR reserved_at <= ?)', [$reclaimCutoff])
             ->orderBy('available_at')
             ->orderBy('created_at')
             ->lockForUpdate()

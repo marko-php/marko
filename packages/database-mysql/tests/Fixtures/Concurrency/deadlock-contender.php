@@ -4,7 +4,7 @@
  * The second session of a deadlock, run as its own process by
  * ConcurrencyErrorsTest (one PHP process can only wait on one connection at a
  * time). Connects with the MARKO_TEST_MYSQL_* variables, runs the first
- * statement (argv[1]) in a transaction, prints "locked", waits for a line on
+ * statement (argv[1]) in a transaction, prints "locked <connection id>", waits for a line on
  * STDIN, runs the second statement (argv[2]) and commits. Prints "committed",
  * or the class of the exception that stopped it.
  */
@@ -27,7 +27,7 @@ $connection = new MySqlConnection(SharedConnectionContainer::config(
 $connection->beginTransaction();
 $connection->execute($argv[1]);
 
-fwrite(STDOUT, "locked\n");
+fwrite(STDOUT, 'locked ' . $connection->query('SELECT CONNECTION_ID() AS id')[0]['id'] . "\n");
 fflush(STDOUT);
 fgets(STDIN);
 

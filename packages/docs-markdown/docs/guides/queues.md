@@ -17,10 +17,10 @@ composer require marko/queue marko/queue-rabbitmq
 
 The database queue uses your app's database, so it also needs a [database driver and connection](/docs/guides/database/#setup). Run `marko db:migrate` to create its `jobs` and `failed_jobs` tables.
 
-Job payloads are signed, so set an encryption key in `.env`. Generate one with `php -r 'echo base64_encode(random_bytes(32));'`:
+Job payloads are signed, so the app needs an encryption key. Generate one and write it to `.env` as `ENCRYPTION_KEY`:
 
-```bash title=".env"
-ENCRYPTION_KEY=your-generated-key
+```bash
+marko encryption:key --write
 ```
 
 ## Creating Jobs

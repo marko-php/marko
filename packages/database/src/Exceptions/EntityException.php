@@ -874,7 +874,7 @@ class EntityException extends MarkoException
     ): self {
         return new self(
             message: "Cannot query by encrypted property '$property' on entity '$entityClass'",
-            context: "Building findBy/findOneBy/existsBy criteria for '$entityClass'",
+            context: "Building findBy/findOneBy/existsBy criteria or a query builder condition for '$entityClass'",
             suggestion: 'Encrypted values are non-deterministic and cannot be matched in SQL. Query by another column and compare after hydration',
         );
     }

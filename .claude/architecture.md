@@ -1341,7 +1341,8 @@ Commands are namespaced by convention:
 - `discovery:cache`, `discovery:clear` - Compile and remove the discovery cache
 
 Other modules provide their own:
-- `marko/routing`: `route:list`
+- `marko/routing`: `route:list`, `routing:signing-key`
+- `marko/encryption`: `encryption:key`
 - `marko/database`: `db:migrate`, `db:rollback`, `db:seed`
 - `marko/cache`: `cache:clear`
 

@@ -8,6 +8,7 @@ use Closure;
 use JsonException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Connection\BindableValue;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\LostConnectionRecovery;
@@ -314,6 +315,10 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     ): void {
         foreach ($bindings as $key => $value) {
             $param = is_int($key) ? $key + 1 : $key;
+
+            if (!BindableValue::accepts($value)) {
+                throw ConnectionException::unbindableValue($param, $value);
+            }
 
             if (is_array($value)) {
                 try {

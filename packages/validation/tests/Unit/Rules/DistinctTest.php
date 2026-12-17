@@ -87,8 +87,8 @@ it('checks distinct over a large array in roughly linear time', function (): voi
         1000,
     );
 
-    // 8x the elements: about 8 when linear, about 64 when quadratic
-    expect($ratio)->toBeLessThan(24.0, "8x the elements took $ratio times as long");
+    // CPU time of one run over 8x the elements against 8 runs over 1x: about 1 when linear, about 8 when quadratic
+    expect($ratio)->toBeLessThan(3.0, "one run over 8x the elements cost $ratio times 8 runs over 1x");
 });
 
 it('still reports every duplicate element under distinct', function (): void {

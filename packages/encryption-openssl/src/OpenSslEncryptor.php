@@ -41,46 +41,21 @@ class OpenSslEncryptor implements EncryptorInterface
     public function __construct(
         private readonly EncryptionConfig $config,
     ) {
-        $cipher = strtolower($this->config->cipher());
+        $cipher = new OpenSslCipher($this->config->cipher());
 
-        if (!in_array($cipher, openssl_get_cipher_methods(), true)) {
-            throw EncryptionException::invalidCipher($cipher);
-        }
-
-        if (
-            !str_ends_with($cipher, '-gcm')
-            && !str_ends_with($cipher, '-ccm')
-        ) {
-            throw EncryptionException::nonAeadCipher($cipher);
-        }
-
-        $ivLength = openssl_cipher_iv_length($cipher);
-        $keyLength = openssl_cipher_key_length($cipher);
-
-        if (
-            $ivLength === false
-            || $keyLength === false
-        ) {
-            throw new EncryptionException(
-                message: "Failed to determine IV or key length for cipher '$cipher'",
-                context: 'Initializing OpenSSL encryptor at construction',
-                suggestion: 'Ensure the cipher is supported by the installed OpenSSL version',
-            );
-        }
-
-        $key = $this->decodeKey($this->config->key(), $keyLength);
+        $key = $cipher->decodeKey($this->config->key());
 
         if ($key === null) {
-            throw EncryptionException::invalidKeyLength($cipher, $keyLength);
+            throw EncryptionException::invalidKeyLength($cipher->name, $cipher->keyLength);
         }
 
         $previousKeys = [];
 
         foreach ($this->config->previousKeys() as $index => $previousKey) {
-            $decoded = $this->decodeKey($previousKey, $keyLength);
+            $decoded = $cipher->decodeKey($previousKey);
 
             if ($decoded === null) {
-                throw EncryptionException::invalidPreviousKey($index, $cipher, $keyLength);
+                throw EncryptionException::invalidPreviousKey($index, $cipher->name, $cipher->keyLength);
             }
 
             $previousKeys[] = $decoded;
@@ -89,8 +64,8 @@ class OpenSslEncryptor implements EncryptorInterface
         $this->key = $key;
         $this->previousKeys = $previousKeys;
         $this->aadFallback = $this->config->aadFallback();
-        $this->cipher = $cipher;
-        $this->ivLength = $ivLength;
+        $this->cipher = $cipher->name;
+        $this->ivLength = $cipher->ivLength;
     }
 
     /**
@@ -208,19 +183,5 @@ class OpenSslEncryptor implements EncryptorInterface
         }
 
         throw DecryptionException::invalidKey();
-    }
-
-    /**
-     * Decode a base64 key, or null when it is not valid base64 or not exactly $length bytes.
-     */
-    private function decodeKey(
-        string $encoded,
-        int $length,
-    ): ?string {
-        $key = base64_decode($encoded, true);
-
-        return ($key !== false && strlen($key) === $length)
-            ? $key
-            : null;
     }
 }

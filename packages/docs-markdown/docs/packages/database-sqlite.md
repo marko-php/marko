@@ -131,6 +131,8 @@ Rebuilds need the table's current definition, which `marko/database` supplies to
 
 The query builder supports the same surface as the other drivers: `INSERT ... ON CONFLICT` upserts, `RETURNING`, right joins, unions, subqueries, aggregates and pagination. SQLite needs `LIMIT` before `OFFSET`, so an offset-only query is compiled with `LIMIT -1`.
 
+The builder converts dates and backed enums, see [Dates and enums in queries](/docs/packages/database/#dates-and-enums-in-queries). `SqliteQueryBuilder` and `SqliteQueryBuilderFactory` take an optional last constructor argument, `databaseTimezoneConfig`; dates are written in UTC when it is omitted. `SqliteConnection` and `SqliteStatement` throw a `ConnectionException` naming the parameter for an object that cannot be bound.
+
 ### JSON
 
 JSON queries use the JSON1 functions built into SQLite 3.39+:

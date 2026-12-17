@@ -1038,28 +1038,12 @@ abstract class Repository implements RepositoryInterface
         string|int $property,
         mixed $value,
     ): mixed {
-        $propertyMetadata = $this->metadata->properties[$property] ?? $this->propertyByColumn($property);
-
-        if ($propertyMetadata?->encrypted === true) {
-            throw EntityException::encryptedCriteria($this->metadata->entityClass, $propertyMetadata->name);
-        }
+        $propertyMetadata = $this->metadata->properties[$property]
+            ?? $this->metadata->getPropertyByColumn((string) $property);
 
         return $propertyMetadata !== null
-            ? $this->hydrator->toDatabaseValue($value, $propertyMetadata)
+            ? $this->hydrator->criteriaValue($value, $propertyMetadata, $this->metadata)
             : $value;
-    }
-
-    /**
-     * Find the property whose column has this name.
-     */
-    private function propertyByColumn(
-        string|int $column,
-    ): ?PropertyMetadata {
-        $property = $this->metadata->getColumnToPropertyMap()[$column] ?? null;
-
-        return $property !== null
-            ? $this->metadata->properties[$property]
-            : null;
     }
 
     /**

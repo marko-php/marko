@@ -762,6 +762,8 @@ There is no default argument at the call site: the default lives in the module's
 
 `APP_ENV` works as in Laravel. Inject `Marko\Core\Environment\AppEnvironment` for `isProduction()`, `isDevelopment()` and `isTesting()`. An unset `APP_ENV` counts as production.
 
+`php artisan key:generate` becomes `marko encryption:key --write`, which sets `ENCRYPTION_KEY` in `.env`. Marko has no single `APP_KEY`: signed URLs use their own key, which `marko routing:signing-key --write` sets. See [Generating a Key](/docs/packages/encryption/#generating-a-key) and [The signing key](/docs/packages/routing/#the-signing-key).
+
 See [Configuration](/docs/getting-started/configuration/) and the [Config package](/docs/packages/config/).
 
 ## Events and Listeners

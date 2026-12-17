@@ -8,6 +8,7 @@
         "marko/core": "self.version"
     },
     "require-dev": {
+        "marko/env": "self.version",
         "pestphp/pest": "^5.3"
     },
     "autoload": {

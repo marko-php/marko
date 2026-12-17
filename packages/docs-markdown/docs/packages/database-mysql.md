@@ -337,7 +337,7 @@ MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `T
 
 ### Query Builder
 
-`MySqlQueryBuilder` implements `QueryBuilderInterface` with a fluent API. It extends the abstract `Marko\Database\Query\SqlQueryBuilder` from `marko/database`:
+`MySqlQueryBuilder` implements `QueryBuilderInterface` with a fluent API. It extends the abstract `Marko\Database\Query\SqlQueryBuilder` from `marko/database`. It converts dates and backed enums, see [Dates and enums in queries](/docs/packages/database/#dates-and-enums-in-queries). `MySqlQueryBuilder` and `MySqlQueryBuilderFactory` take an optional last constructor argument, `databaseTimezoneConfig`; dates are written in UTC when it is omitted. `MySqlConnection` and `MySqlStatement` throw a `ConnectionException` naming the parameter for an object that cannot be bound.
 
 | Method | Description |
 |---|---|

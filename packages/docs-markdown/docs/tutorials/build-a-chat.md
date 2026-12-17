@@ -37,16 +37,9 @@ cp .env.example .env
 
 `marko/cache-file` is here because logins are throttled, and the throttle counts failed attempts in the cache. For MySQL, install `marko/database-mysql` instead of `marko/database-pgsql`.
 
-The cache signs its files with your application's encryption key. Generate one:
-
-```bash
-php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
-```
-
-Create an empty `my_chat` database on your server, then add the key and the connection settings to the end of your `.env`:
+Create an empty `my_chat` database on your server, then add the connection settings to the end of your `.env`:
 
 ```bash title=".env"
-ENCRYPTION_KEY=paste-the-generated-key-here
 DB_HOST=localhost
 DB_PORT=5432
 DB_DATABASE=my_chat
@@ -76,6 +69,12 @@ return [
 ```
 
 For MySQL, set `driver` to `mysql` and `DB_PORT` to `3306`.
+
+The cache signs its files with your application's encryption key. Generate one and write it to `.env`:
+
+```bash
+marko encryption:key --write
+```
 
 ## Step 2: Configure Redis PubSub
 

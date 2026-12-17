@@ -17,10 +17,10 @@ composer require marko/cache marko/cache-file
 composer require marko/cache marko/cache-redis
 ```
 
-The file and Redis drivers sign every value they store, so set an encryption key in `.env`. Without one, `set()` throws a `TamperedCacheValueException`. Generate a key with `php -r 'echo base64_encode(random_bytes(32));'`:
+The file and Redis drivers sign every value they store, so the app needs an encryption key. Without one, `set()` throws a `TamperedCacheValueException`. Generate a key and write it to `.env` as `ENCRYPTION_KEY`:
 
-```bash title=".env"
-ENCRYPTION_KEY=your-generated-key
+```bash
+marko encryption:key --write
 ```
 
 ## Basic Usage

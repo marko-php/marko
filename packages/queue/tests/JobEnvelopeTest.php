@@ -75,6 +75,12 @@ describe('JobEnvelope', function (): void {
             ->and(JobEnvelope::KEY_PURPOSE)->toBe('marko-queue-envelope');
     });
 
+    it('names the command that generates the key in the empty key suggestion', function (): void {
+        expect(SerializationException::emptySigningKey()->getSuggestion())
+            ->toContain('ENCRYPTION_KEY')
+            ->toContain('marko encryption:key --write');
+    });
+
     it('rejects a correctly signed body that lacks the b64 marker', function (): void {
         $envelope = createJobEnvelope();
         $serialized = serialize(new PrivatePropertyJob('secret', 'shared'));
