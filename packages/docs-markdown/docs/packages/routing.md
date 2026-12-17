@@ -1387,6 +1387,8 @@ class PageUnhandledExceptionHandler extends UnhandledExceptionHandler
 
 The response flows back through the outer middleware, so it gets their headers. A middleware that reacts to exceptions, such as one that rolls back a transaction, now sees a response, as it does for HTTP exceptions.
 
+To replace the whole handler, bind `UnhandledExceptionHandlerInterface` in a `module.php`. The shipped `UnhandledExceptionHandler` is a [fallback](/docs/concepts/dependency-injection/#fallbacks), so a package can bind its own just by being installed. If two installed packages both bind the interface, they conflict until a module of your app binds it too and so chooses one. A handler that does not extend `UnhandledExceptionHandler` does not call the `routing.error_reporters`.
+
 When something goes wrong while reporting:
 
 - A reporter that throws is written to the PHP error log together with the original exception. The next reporters still run, and the original goes on.
@@ -2082,7 +2084,7 @@ The pipeline calls `report()` and then `render()` once for each unexpected excep
 
 ### UnhandledExceptionHandler
 
-The default implementation, bound to the interface. `report()` calls the `routing.error_reporters` with an `ErrorReport` that carries a `RequestContext`. `render()` returns `null`. Replace it with `#[Preference(replaces: UnhandledExceptionHandler::class)]` and override `render()`.
+The default implementation, the [fallback](/docs/concepts/dependency-injection/#fallbacks) for the interface. `report()` calls the `routing.error_reporters` with an `ErrorReport` that carries a `RequestContext`. `render()` returns `null`. Replace it with `#[Preference(replaces: UnhandledExceptionHandler::class)]` and override `render()`.
 
 ```php
 use Marko\Routing\Http\UnhandledExceptionHandler;
