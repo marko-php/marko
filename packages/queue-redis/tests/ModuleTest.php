@@ -6,6 +6,8 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\QueueInterface;
@@ -28,6 +30,7 @@ describe('queue-redis module', function (): void {
             'queue-redis.block_for' => 0,
         ]);
         $container = new Container();
+        $container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
         $container->instance(ContainerInterface::class, $container);
         $container->instance(ConfigRepositoryInterface::class, $config);
         $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());

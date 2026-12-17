@@ -1120,10 +1120,10 @@ public function retryUntil(): DateTimeImmutable; // called once, when the job is
 ```php
 use Marko\Queue\JobIdGenerator;
 
-public function generate(): string; // a random RFC 4122 version 4 UUID
+public function generate(): string; // a UUID from core's UuidGeneratorInterface
 ```
 
-The one id generator the database, Redis and RabbitMQ drivers inject to give each pushed job its id. Replace it with a Preference to change the id format for every driver.
+The one id generator the database, Redis and RabbitMQ drivers inject to give each pushed job its id. It returns the next UUID from [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids), a random version 4 UUID by default. Replace `JobIdGenerator` with a Preference to change the format of job ids only.
 
 ### RetryPolicy
 

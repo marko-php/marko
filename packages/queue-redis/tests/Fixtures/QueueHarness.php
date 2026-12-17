@@ -8,6 +8,8 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\QueueInterface;
@@ -44,6 +46,7 @@ class QueueHarness
         $this->prefix = $prefix ?? 'marko-queue-test-' . bin2hex(random_bytes(6)) . ':';
         $this->clock = new FakeClock('2026-10-31 12:00:00');
         $this->container = new Container();
+        $this->container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
         $this->container->instance(ContainerInterface::class, $this->container);
         $this->container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
         $this->container->instance(ClockInterface::class, $this->clock);

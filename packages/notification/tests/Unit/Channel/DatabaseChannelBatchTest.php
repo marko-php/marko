@@ -14,6 +14,7 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Exceptions\ChannelException;
 use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeUuidGenerator;
 
 // Hand-written stub for ConnectionInterface that records execute() calls
 class BatchTestConnection implements ConnectionInterface
@@ -236,6 +237,26 @@ test('it generates a distinct id for each persisted notification row', function 
     }
 
     expect(array_unique($uuids))->toHaveCount(3);
+});
+
+test('it gives every row of a batch its own id from the injected UUID generator', function (): void {
+    $connection = new BatchTestConnection();
+    $channel = new DatabaseChannel(
+        $connection,
+        new FakeClock(),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        new FakeUuidGenerator(uuids: [
+            '44444444-4444-4444-8444-444444444444',
+            '55555555-5555-4555-8555-555555555555',
+        ]),
+    );
+
+    $channel->sendMany([makeBatchNotifiable(), makeBatchNotifiable(id: 2)], makeNotification());
+
+    $bindings = $connection->executeCalls[0]['bindings'];
+
+    expect($bindings[0])->toBe('44444444-4444-4444-8444-444444444444')
+        ->and($bindings[7])->toBe('55555555-5555-4555-8555-555555555555');
 });
 
 test('it wraps a batch insert failure in a channel exception', function (): void {

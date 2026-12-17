@@ -8,6 +8,8 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Rabbitmq\Exceptions\RabbitmqException;
@@ -47,6 +49,7 @@ function createRabbitmqContainer(
     }
 
     $container = new Container();
+    $container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository($config));
 
     $modules = [

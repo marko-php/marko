@@ -40,6 +40,8 @@ use Marko\Core\Exceptions\EventException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Module\CachedModule;
 use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\GlobalMiddlewareResolver;
@@ -217,6 +219,7 @@ class Application
         // Core defaults, bound before module bindings so a module can replace them
         $this->container->bind(ConfirmationPrompterInterface::class, StdinConfirmationPrompter::class);
         $this->container->bind(SleeperInterface::class, UsleepSleeper::class);
+        $this->container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
 
         // Register bindings from all modules
         foreach ($this->modulesHighestPriorityFirst() as $module) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Random\RandomException;
 
 /**
@@ -15,20 +17,21 @@ use Random\RandomException;
 class JobIdGenerator
 {
     /**
+     * Not promoted, so it stays null when a Preference's constructor does not call the parent one.
+     */
+    private ?UuidGeneratorInterface $uuidGenerator = null;
+
+    public function __construct(
+        ?UuidGeneratorInterface $uuidGenerator = null,
+    ) {
+        $this->uuidGenerator = $uuidGenerator ?? new RandomUuidGenerator();
+    }
+
+    /**
      * @throws RandomException When no source of randomness is available
      */
     public function generate(): string
     {
-        return sprintf(
-            '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            random_int(0, 0xffff),
-            random_int(0, 0xffff),
-            random_int(0, 0xffff),
-            random_int(0, 0x0fff) | 0x4000,
-            random_int(0, 0x3fff) | 0x8000,
-            random_int(0, 0xffff),
-            random_int(0, 0xffff),
-            random_int(0, 0xffff),
-        );
+        return ($this->uuidGenerator ?? new RandomUuidGenerator())->generate();
     }
 }

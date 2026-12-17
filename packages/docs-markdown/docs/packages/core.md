@@ -455,6 +455,34 @@ class GatewayPoller
 
 `Marko\Core\Sleep\UsleepSleeper` is the default implementation, bound by `Application`; it blocks the process with `usleep()`. To replace it, bind `SleeperInterface` in your module's `module.php`. In tests, use [`FakeSleeper`](/docs/packages/testing/#fakesleeper) from `marko/testing`, which records each delay instead of sleeping.
 
+### Generating UUIDs
+
+Inject `Marko\Core\Id\UuidGeneratorInterface` when your code needs a unique id, such as an entity key or a reference number:
+
+```php title="app/billing/src/Service/InvoiceFactory.php"
+use App\Billing\Entity\Invoice;
+use Marko\Core\Id\UuidGeneratorInterface;
+
+class InvoiceFactory
+{
+    public function __construct(
+        private UuidGeneratorInterface $uuidGenerator,
+    ) {}
+
+    public function create(): Invoice
+    {
+        $invoice = new Invoice();
+        $invoice->id = $this->uuidGenerator->generate(); // e.g. 3f2b8c1e-7a4d-4e9b-9c55-0d6f1a2b3c4d
+
+        return $invoice;
+    }
+}
+```
+
+`Marko\Core\Id\RandomUuidGenerator` is the default implementation, bound by `Application`. It returns random version 4 UUIDs. Queue job ids, stored notification ids and webhook delivery ids come from the same contract, so binding your own `UuidGeneratorInterface` in your module's `module.php` (for example, for time-ordered version 7 UUIDs) changes them all. In tests, use [`FakeUuidGenerator`](/docs/packages/testing/#fakeuuidgenerator) from `marko/testing`.
+
+A version 4 UUID is an identifier, not a secret. For tokens that grant access, use `bin2hex(random_bytes(32))`.
+
 ### Discovery Cache
 
 Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan.
@@ -1038,6 +1066,15 @@ interface SleeperInterface
 ```
 
 `Marko\Core\Sleep\SleeperInterface` pauses the current process. `Application` binds it to `Marko\Core\Sleep\UsleepSleeper`. See [Pausing the Current Process](#pausing-the-current-process) above.
+
+```php
+interface UuidGeneratorInterface
+{
+    public function generate(): string;
+}
+```
+
+`Marko\Core\Id\UuidGeneratorInterface` returns an RFC 9562 UUID in lowercase 8-4-4-4-12 hex form. `Application` binds it to `Marko\Core\Id\RandomUuidGenerator` (version 4). See [Generating UUIDs](#generating-uuids) above.
 
 ### Events
 
