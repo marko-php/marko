@@ -276,6 +276,26 @@ class RouteException extends MarkoException
         );
     }
 
+    /**
+     * For an overriding action whose parameter lacks the attribute that supplies the value of the
+     * same parameter in the action it overrides.
+     */
+    public static function droppedParameterAttribute(
+        ReflectionParameter $parameter,
+        string $attribute,
+        string $parentClass,
+        RouteDefinition $route,
+    ): self {
+        $controller = $parameter->getDeclaringClass()?->getName();
+        $action = $parameter->getDeclaringFunction()->getName();
+
+        return new self(
+            message: "Parameter '\${$parameter->getName()}' of $controller::$action() has no #[$attribute], but the action it overrides, $parentClass::$action(), does",
+            context: "Route: $route->method $route->path ($route->controller::$route->action()). PHP does not inherit parameter attributes",
+            suggestion: "Repeat #[$attribute] on the parameter. To take the value from somewhere else, put another attribute on it that implements ResolvesParameterInterface",
+        );
+    }
+
     public static function unsupportedParameterType(
         string $controller,
         string $action,

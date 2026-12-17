@@ -1102,6 +1102,7 @@ To completely replace a vendor's controller, use `#[Preference]` on your control
 | Method overridden with `#[InheritRoute]` | Parent's route (path, name, prefix) applies; class-level middleware and exclusions of the child and its ancestors, the parent action's method-level middleware and the override's own `#[Middleware]`/`#[WithoutMiddleware]` apply |
 | Method overridden with `#[DisableRoute]` | Route is intentionally removed   |
 | Method overridden with no attribute      | **ERROR** - ambiguous intent     |
+| Parameter attribute (`ResolvesParameterInterface`) dropped on an override | **ERROR** - PHP does not inherit it; repeat it or use another one |
 
 Method-level middleware is collected across the class hierarchy, like class-level middleware.
 
