@@ -13,7 +13,7 @@ return [
     // Signed URLs (UrlSignerInterface, ValidSignatureMiddleware).
     'signing' => [
         // HMAC key for signed URLs, at least 32 bytes. Required: signing or validating with an
-        // empty key throws. Generate one with: php -r "echo bin2hex(random_bytes(32));"
+        // empty key throws. Generate one with: marko routing:signing-key --write
         // Use a dedicated key; do not reuse ENCRYPTION_KEY.
         'key' => Env::string('URL_SIGNING_KEY', ''),
         // Retired keys (comma-separated in the env) that still validate links signed before a

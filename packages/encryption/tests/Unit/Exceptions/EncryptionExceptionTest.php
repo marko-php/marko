@@ -47,4 +47,13 @@ describe('EncryptionException', function (): void {
 
         expect($exception->getSuggestion())->toBe('');
     });
+
+    it('names the command in the invalid key suggestion', function (): void {
+        $exception = EncryptionException::invalidKeyLength('aes-128-gcm', 16);
+
+        expect($exception->getContext())->toContain('16-byte')
+            ->and($exception->getSuggestion())->toContain('marko encryption:key --write')
+            ->toContain('ENCRYPTION_CIPHER')
+            ->not->toContain('random_bytes');
+    });
 });
