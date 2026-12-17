@@ -351,6 +351,7 @@ Marko ships as composable packages — require only what you need. Packages with
 |---------|-------------|
 | [api](packages/api/README.md) | REST API foundation |
 | [clock](packages/clock/README.md) | PSR-20 system clock |
+| [process](packages/process/README.md) | Run external commands and capture their output |
 | [redis](packages/redis/README.md) | Shared Redis connections |
 | [validation](packages/validation/README.md) | Input validation |
 | [validation-database](packages/validation-database/README.md) | Entity-backed Exists and Unique rules |

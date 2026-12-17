@@ -18,9 +18,11 @@ use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\FakeLogger;
 use Marko\Testing\Fake\FakeMailer;
 use Marko\Testing\Fake\FakeNotificationSender;
+use Marko\Testing\Fake\FakeProcessRunner;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Testing\Fake\FakeUserPersister;
 use Marko\Testing\Fake\Http\RecordedRequest;
+use Marko\Testing\Fake\Process\RecordedProcess;
 use Marko\Testing\Http\TestClient;
 use Marko\Testing\Http\TestResponse;
 use Pest\Contracts\Plugins\Bootable;
@@ -117,6 +119,35 @@ class ExpectationsPlugin implements Bootable
                 $fake->sentTo($notifiable, $notificationClass, $filter),
                 "Expected $notificationClass to be sent to $type#$id but it was not.",
             );
+
+            return $this;
+        });
+
+        expect()->extend('toHaveRun', function (
+            array $command = [],
+        ): Expectation {
+            $fake = $this->value;
+
+            if (! $fake instanceof FakeProcessRunner) {
+                throw new InvalidArgumentException(
+                    'Expected FakeProcessRunner, got ' . get_debug_type($fake),
+                );
+            }
+
+            if ($command === []) {
+                Assert::assertTrue(
+                    $fake->processes !== [],
+                    'Expected at least one process to run but none did.',
+                );
+            } else {
+                Assert::assertTrue(
+                    $fake->hasRun($command),
+                    AssertionFailedException::expectedProcess(
+                        $command,
+                        array_map(fn (RecordedProcess $process): array => $process->command, $fake->processes),
+                    )->getMessage(),
+                );
+            }
 
             return $this;
         });

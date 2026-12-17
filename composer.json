@@ -314,6 +314,10 @@
         },
         {
             "type": "path",
+            "url": "packages/process"
+        },
+        {
+            "type": "path",
             "url": "packages/pubsub"
         },
         {
@@ -516,6 +520,7 @@
         "marko/page-cache-entity": "self.version",
         "marko/page-cache-file": "self.version",
         "marko/pagination": "self.version",
+        "marko/process": "self.version",
         "marko/pubsub": "self.version",
         "marko/pubsub-pgsql": "self.version",
         "marko/pubsub-redis": "self.version",
@@ -681,6 +686,7 @@
             "Marko\\PageCache\\Entity\\Tests\\": "packages/page-cache-entity/tests/",
             "Marko\\PageCache\\File\\Tests\\": "packages/page-cache-file/tests/",
             "Marko\\Pagination\\Tests\\": "packages/pagination/tests/",
+            "Marko\\Process\\Tests\\": "packages/process/tests/",
             "Marko\\PubSub\\Tests\\": "packages/pubsub/tests/",
             "Marko\\PubSub\\PgSql\\Tests\\": "packages/pubsub-pgsql/tests/",
             "Marko\\PubSub\\Redis\\Tests\\": "packages/pubsub-redis/tests/",
@@ -718,6 +724,7 @@
             "packages/devai/tests/Helpers.php",
             "packages/devserver/tests/Helpers.php",
             "packages/inertia/tests/Helpers.php",
+            "packages/process/tests/Helpers.php",
             "packages/ratelimiter/tests/Helpers.php",
             "packages/roadrunner/tests/Helpers.php",
             "packages/security/tests/Helpers.php",

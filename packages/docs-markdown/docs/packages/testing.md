@@ -3,9 +3,9 @@ title: marko/testing
 description: Reusable fakes with built-in assertions that eliminate test boilerplate.
 ---
 
-Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
+Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, external commands, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveRun`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
 
-Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
+Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
 
 ## Installation
 
@@ -490,6 +490,41 @@ $request = $http->requests[0];
 $request->header('authorization'); // case-insensitive, null when absent
 $request->json();                  // the 'json' option
 $request->body();                  // raw 'body', encoded 'json', or encoded 'form_params'
+```
+
+### FakeProcessRunner
+
+`FakeProcessRunner` implements `ProcessRunnerInterface` from [`marko/process`](/docs/packages/process/), so code that runs external commands can be tested without running them. Stub a result for the first words of a command:
+
+```php
+use Marko\Process\Exceptions\ProcessException;
+use Marko\Process\ProcessResult;
+use Marko\Testing\Fake\FakeProcessRunner;
+
+$processRunner = new FakeProcessRunner();
+
+$processRunner->stub(['git', 'rev-parse'], new ProcessResult(stdout: "develop\n"));
+$processRunner->stub(['git', 'push'], new ProcessResult(exitCode: 1, stderr: 'rejected'));
+
+// Simulate a timeout, or a command that cannot start
+$processRunner->stub(['ffmpeg'], new ProcessResult(exitCode: 143, timedOut: true));
+$processRunner->stub(['pandoc'], new ProcessException('pandoc is not installed'));
+
+new Deployment($processRunner)->run();
+
+$processRunner->assertRan(['git', 'push', 'origin']);
+$processRunner->assertNotRan(['ffmpeg']);
+$processRunner->assertRanCount(2);
+```
+
+A stub matches every command that starts with its words: `['git', 'push']` matches `['git', 'push', 'origin', 'main']`, but `['git']` does not match `['gitk']`. The first registered stub that matches wins, and `[]` matches every command. A command without a stub throws `AssertionFailedException`, so a test never passes because a command was silently ignored. The assertions match by first words too.
+
+The fake rejects the same invalid commands and timeouts as the real runner. The returned result has the full command that ran.
+
+Every command is recorded as a readonly `RecordedProcess` in `$processRunner->processes`, with `command`, `timeout`, `workingDirectory`, `env` and `input`:
+
+```php
+expect($processRunner->processes[0]->workingDirectory)->toBe('/srv/app');
 ```
 
 ### KnownDriversValidator
@@ -990,6 +1025,8 @@ expect($logger)->toHaveLogged('Payment failed');
 expect($logger)->toHaveLogged('Payment failed', LogLevel::Error);
 expect($http)->toHaveSentRequest();
 expect($http)->toHaveSentRequest(fn (RecordedRequest $r) => $r->url === 'https://api.example.com/orders');
+expect($processRunner)->toHaveRun();
+expect($processRunner)->toHaveRun(['git', 'push']);
 expect($persister)->toHavePersisted();
 expect($persister)->toHavePersisted($user);
 
@@ -1431,6 +1468,39 @@ public function __construct(
 public function header(string $name): ?string;
 public function json(): mixed;
 public function body(): string;
+```
+
+### FakeProcessRunner
+
+```php
+public private(set) array $processes; // array<RecordedProcess>
+public function stub(
+    array $command, // list<string>, the first words of the command
+    ProcessResult|ProcessException $result,
+): self;
+public function run(
+    array $command,
+    ?Duration $timeout = null,
+    ?string $workingDirectory = null,
+    array $env = [],
+    ?string $input = null,
+): ProcessResult;
+public function hasRun(array $command): bool;
+public function assertRan(array $command): void;
+public function assertNotRan(array $command): void;
+public function assertRanCount(int $expected): void;
+public function assertNothingRan(): void;
+public function clear(): void;
+```
+
+### RecordedProcess
+
+```php
+public array $command; // list<string>
+public ?Duration $timeout;
+public ?string $workingDirectory;
+public array $env;     // array<string, string>
+public ?string $input;
 ```
 
 ### FakeEncryptor
