@@ -198,7 +198,7 @@ JSON requests and routes without a session keep the `419`.
 Before you turn it on, know that:
 
 - A missing token counts as an expired one. A form without `csrf_field()`, or a webhook route without [`#[WithoutMiddleware(CsrfMiddleware::class)]`](/docs/packages/security/), then gets the redirect instead of a `419`.
-- A form that does not print the `_token` error sends the user back without a word. The login form of the [admin panel](/docs/packages/admin-panel/) is one: override its template to print the error.
+- A form that does not print the `_token` error sends the user back without a word, so print it in every form. The login page of the [admin panel](/docs/packages/admin-panel/) does. If you replaced its template, add the line there.
 
 A failed CSRF check may be a forged cross-site post, so the old input is flashed only when the `Referer` has the request's host and port, the same rule as `ValidationErrorResponder`. Otherwise the user goes to `fallback_redirect` with the message and no input. Show the message on that page too.
 

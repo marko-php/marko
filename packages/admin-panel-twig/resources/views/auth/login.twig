@@ -1,6 +1,7 @@
 {% set pageTitle = pageTitle|default('Login - Marko Admin') %}
 {% set error = error|default(null) %}
 {% set csrfToken = csrfToken|default('') %}
+{% set errors = errors|default(null) %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -14,6 +15,7 @@
         <h1>Admin Login</h1>
 
         {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
+        {% if errors and errors.first('_token') %}<div class="login-error" role="alert">{{ errors.first('_token') }}</div>{% endif %}
 
         <form method="post" action="{{ loginUrl }}">
             <input type="hidden" name="_token" value="{{ csrfToken }}">

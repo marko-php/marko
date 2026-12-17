@@ -1,4 +1,4 @@
-{default $pageTitle = 'Login - Marko Admin', $error = null, $csrfToken = ''}
+{default $pageTitle = 'Login - Marko Admin', $error = null, $csrfToken = '', $errors = null}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -12,6 +12,7 @@
         <h1>Admin Login</h1>
 
         <div n:if="$error" class="login-error" role="alert">{$error}</div>
+        <div n:if="$errors?->first('_token')" class="login-error" role="alert">{$errors->first('_token')}</div>
 
         <form method="post" action="{$loginUrl}">
             <input type="hidden" name="_token" value="{$csrfToken}">
