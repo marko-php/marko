@@ -6,6 +6,7 @@ namespace Marko\Database\MySql\Tests\Fixtures\Concurrency;
 
 use Marko\Database\MySql\Connection\MySqlConnection;
 use RuntimeException;
+use Throwable;
 
 /**
  * A second session in its own process (one PHP process can only wait on one connection at a time), used to
@@ -13,6 +14,11 @@ use RuntimeException;
  */
 class Contender
 {
+    /**
+     * InnoDB refreshes INNODB_TRX only after 100 ms without a read, so polling faster keeps a stale answer alive.
+     */
+    private const int POLL_MICROSECONDS = 150_000;
+
     /**
      * Start the contender: it runs $first in a transaction, then, once released, waits for the lock $second
      * needs. Returns once the contender is blocked on that lock.
@@ -24,6 +30,7 @@ class Contender
         MySqlConnection $observer,
         string $first,
         string $second,
+        float $timeoutSeconds = 10.0,
     ): array {
         $process = proc_open(
             [PHP_BINARY, __DIR__ . '/deadlock-contender.php', $first, $second],
@@ -35,25 +42,31 @@ class Contender
             throw new RuntimeException('Could not start the contender process');
         }
 
-        $locked = trim((string) fgets($pipes[1]));
+        try {
+            $locked = trim((string) fgets($pipes[1]));
 
-        if ($locked !== 'locked') {
-            throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
-        }
-
-        fwrite($pipes[0], "go\n");
-        fflush($pipes[0]);
-
-        $deadline = microtime(true) + 10.0;
-
-        while ((int) $observer->query(
-            "SELECT COUNT(*) AS waiting FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'",
-        )[0]['waiting'] === 0) {
-            if (microtime(true) > $deadline) {
-                throw new RuntimeException('Timed out waiting for the contender session to block');
+            if ($locked !== 'locked') {
+                throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
             }
 
-            usleep(20_000);
+            fwrite($pipes[0], "go\n");
+            fflush($pipes[0]);
+
+            $deadline = microtime(true) + $timeoutSeconds;
+
+            while ((int) $observer->query(
+                "SELECT COUNT(*) AS waiting FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'",
+            )[0]['waiting'] === 0) {
+                if (microtime(true) > $deadline) {
+                    throw new RuntimeException('Timed out waiting for the contender session to block');
+                }
+
+                usleep(self::POLL_MICROSECONDS);
+            }
+        } catch (Throwable $e) {
+            self::end($process, $pipes);
+
+            throw $e;
         }
 
         return ['process' => $process, 'pipes' => $pipes];
@@ -83,5 +96,23 @@ class Contender
         }
 
         return $output;
+    }
+
+    /**
+     * Kill the contender process, so it does not outlive a start() that gave up.
+     *
+     * @param resource $process
+     * @param array<int, resource> $pipes
+     */
+    private static function end(
+        mixed $process,
+        array $pipes,
+    ): void {
+        foreach ($pipes as $pipe) {
+            fclose($pipe);
+        }
+
+        proc_terminate($process, 9);
+        proc_close($process);
     }
 }

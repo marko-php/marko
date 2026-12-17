@@ -9,8 +9,8 @@ use Marko\Database\Exceptions\LockTimeoutException;
 use Marko\Database\Exceptions\SerializationFailureException;
 use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilder;
+use Marko\Database\PgSql\Tests\Fixtures\Concurrency\Contender;
 use Marko\Database\PgSql\Tests\Fixtures\IntegrationDatabase;
-use RuntimeException;
 
 /*
  * Deadlocks, lock timeouts and serialization failures against a real
@@ -21,24 +21,6 @@ use RuntimeException;
  * MARKO_INTEGRATION_REQUIRED set (CI), a missing host fails instead of
  * skipping. Part of the integration-services group.
  */
-
-/**
- * Poll until $condition holds, failing after $timeoutSeconds.
- */
-function pgsqlWaitUntil(
-    callable $condition,
-    float $timeoutSeconds = 10.0,
-): void {
-    $deadline = microtime(true) + $timeoutSeconds;
-
-    while (!$condition()) {
-        if (microtime(true) > $deadline) {
-            throw new RuntimeException('Timed out waiting for the contender session');
-        }
-
-        usleep(20_000);
-    }
-}
 
 /**
  * Deadlock this session against a second process: this session locks row 1,
@@ -54,34 +36,11 @@ function pgsqlRunDeadlock(
     $connection->beginTransaction();
     $connection->execute('UPDATE concurrency_items SET n = n + 1 WHERE id = 1');
 
-    $process = proc_open(
-        [
-            PHP_BINARY,
-            dirname(__DIR__) . '/Fixtures/Concurrency/deadlock-contender.php',
-            'UPDATE concurrency_items SET n = n + 1 WHERE id = 2',
-            'UPDATE concurrency_items SET n = n + 1 WHERE id = 1',
-        ],
-        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
+    $contender = Contender::start(
+        $observer,
+        'UPDATE concurrency_items SET n = n + 1 WHERE id = 2',
+        'UPDATE concurrency_items SET n = n + 1 WHERE id = 1',
     );
-
-    if (!is_resource($process)) {
-        throw new RuntimeException('Could not start the contender process');
-    }
-
-    $locked = trim((string) fgets($pipes[1]));
-
-    if ($locked !== 'locked') {
-        throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
-    }
-
-    fwrite($pipes[0], "go\n");
-    fflush($pipes[0]);
-
-    pgsqlWaitUntil(fn (): bool => (int) $observer->query(
-        "SELECT COUNT(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-        . 'AND datname = current_database()',
-    )[0]['waiting'] > 0);
 
     try {
         $connection->execute('UPDATE concurrency_items SET n = n + 1 WHERE id = 2');
@@ -92,20 +51,7 @@ function pgsqlRunDeadlock(
         $mine = DeadlockException::class;
     }
 
-    $theirs = trim((string) stream_get_contents($pipes[1]));
-    $errors = (string) stream_get_contents($pipes[2]);
-
-    foreach ($pipes as $pipe) {
-        fclose($pipe);
-    }
-
-    proc_close($process);
-
-    if ($errors !== '') {
-        throw new RuntimeException("Contender failed: $errors");
-    }
-
-    return ['mine' => $mine, 'theirs' => $theirs];
+    return ['mine' => $mine, 'theirs' => Contender::finish($contender)];
 }
 
 /**
