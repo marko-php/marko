@@ -275,6 +275,7 @@ return new PackageCase(
 
             namespace PackageApps\AuthenticationTwoFactor;
 
+            use Marko\Authentication\Attributes\CurrentUser;
             use Marko\Authentication\AuthManager;
             use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
             use Marko\AuthenticationTwoFactor\TwoFactorChallenge;
@@ -327,11 +328,10 @@ return new PackageCase(
                 }
 
                 #[Post('/two-factor/enable')]
-                public function enable(): Response
-                {
-                    $user = $this->authManager->user();
-
-                    if (!$user instanceof User) {
+                public function enable(
+                    #[CurrentUser] ?User $user,
+                ): Response {
+                    if ($user === null) {
                         return new Response('guest', 401);
                     }
 
@@ -347,10 +347,9 @@ return new PackageCase(
                 #[Post('/two-factor/confirm')]
                 public function confirm(
                     Request $request,
+                    #[CurrentUser] ?User $user,
                 ): Response {
-                    $user = $this->authManager->user();
-
-                    if (!$user instanceof User) {
+                    if ($user === null) {
                         return new Response('guest', 401);
                     }
 
@@ -362,11 +361,10 @@ return new PackageCase(
                 }
 
                 #[Get('/me')]
-                public function me(): Response
-                {
-                    $user = $this->authManager->user();
-
-                    if (!$user instanceof User) {
+                public function me(
+                    #[CurrentUser] ?User $user,
+                ): Response {
+                    if ($user === null) {
                         return new Response('guest', 401);
                     }
 

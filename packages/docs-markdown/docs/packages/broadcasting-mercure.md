@@ -133,7 +133,8 @@ Mercure has no presence protocol, so this driver does not support [presence chan
 The usual way to hand the token to the browser is the `mercureAuthorization` cookie, which the hub reads automatically:
 
 ```php
-use Marko\Authentication\Contracts\GuardInterface;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Broadcasting\Mercure\Subscriber\MercureSubscriberToken;
 use Marko\Broadcasting\PrivateChannel;
 use Marko\Routing\Attributes\Get;
@@ -144,14 +145,14 @@ class ShowController
 {
     public function __construct(
         private ViewInterface $view,
-        private GuardInterface $guard,
         private MercureSubscriberToken $mercureSubscriberToken,
     ) {}
 
     #[Get('/shows/{showId}')]
-    public function show(int $showId): Response
-    {
-        $user = $this->guard->user();
+    public function show(
+        int $showId,
+        #[CurrentUser] ?AuthenticatableInterface $user,
+    ): Response {
         $channels = ["shows.$showId"];
 
         // Guests have no private channel: an empty id matches no authorizer and would throw
@@ -167,6 +168,8 @@ class ShowController
     }
 }
 ```
+
+The nullable `#[CurrentUser]` parameter is `null` for a guest. See [The Current User in Controllers](/docs/packages/authentication/#the-current-user-in-controllers).
 
 The cookie is `HttpOnly`, `SameSite=Strict`, `Secure` (unless `cookie_secure` is false), scoped to the hub's path, and expires with the token. The hub must be on the same site as your app --- set `cookie_domain` when it lives on a subdomain. To send the token another way (for example an `Authorization` header from a native client), call `for($channels, $user)` to get the raw JWT.
 

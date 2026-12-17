@@ -237,6 +237,7 @@ return new PackageCase(
 
             namespace PackageApps\Authorization;
 
+            use Marko\Authentication\Attributes\CurrentUser;
             use Marko\Authentication\AuthManager;
             use Marko\Authorization\Attributes\Can;
             use Marko\Authorization\Contracts\GateInterface;
@@ -279,11 +280,10 @@ return new PackageCase(
 
                 #[Get('/reports')]
                 #[Can('view-reports')]
-                public function reports(): Response
-                {
-                    $user = $this->authManager->user();
-
-                    return new Response('reports for ' . ($user instanceof User ? $user->email : ''));
+                public function reports(
+                    #[CurrentUser] User $user,
+                ): Response {
+                    return new Response("reports for $user->email");
                 }
 
                 #[Post('/documents')]

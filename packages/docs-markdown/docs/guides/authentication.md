@@ -52,7 +52,7 @@ The `session` driver is built in. The `token` driver comes from [marko/authentic
 
 ## Using Authentication
 
-Inject `AuthManager` to check authentication state:
+Put `#[CurrentUser]` on an action parameter to receive the logged-in user with the type you declare:
 
 ```php title="app/dashboard/src/Controller/DashboardController.php"
 <?php
@@ -61,30 +61,30 @@ declare(strict_types=1);
 
 namespace App\Dashboard\Controller;
 
-use Marko\Authentication\AuthManager;
+use App\Dashboard\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
-use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Http\Response;
 
 readonly class DashboardController
 {
-    public function __construct(
-        private AuthManager $authManager,
-    ) {}
-
     #[Get('/dashboard')]
     #[Middleware(AuthMiddleware::class)]
-    public function index(): Response
-    {
-        $user = $this->authManager->user();
-
+    public function index(
+        #[CurrentUser] User $user,
+    ): Response {
         return Response::json(data: [
-            'message' => "Welcome, {$user->name}",
+            'message' => "Welcome, $user->name",
         ]);
     }
 }
 ```
+
+A guest on a required parameter is a mistake in the route, not a login failure: the action throws an `AuthException` that tells you to add `AuthMiddleware`. Make the parameter nullable (`?User $user`) to serve guests, and the parameter is `null` for them. See [The Current User in Controllers](/docs/packages/authentication/#the-current-user-in-controllers).
+
+Inject `AuthManager` when the action logs a user in or out, or checks authentication state itself.
 
 ## Guards
 
@@ -115,7 +115,11 @@ For APIs using bearer tokens:
 
 ```php
 // Authenticate from the request's Authorization header
-$this->authManager->guard('api')->user();
+#[Get('/api/me')]
+#[Middleware(AuthMiddleware::class)]
+public function me(
+    #[CurrentUser(guard: 'api')] User $user,
+): Response { /* ... */ }
 ```
 
 The token guard is stateless: `login()`, `logout()` and `attempt()` throw, and you issue or revoke tokens with `TokenManager` instead. `AuthMiddleware` answers an unauthenticated token request with a `401` and `WWW-Authenticate: Bearer`, never a login redirect. A `#[Can]` route on the token guard sends the same `401` and header.

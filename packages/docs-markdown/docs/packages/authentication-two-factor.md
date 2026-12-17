@@ -120,7 +120,8 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 Setup takes two steps. `enable()` stores a new secret and recovery codes but does not activate them: logins are only challenged once the user proves their authenticator works by entering a first code to `confirm()`.
 
 ```php title="app/web/src/Controller/TwoFactorSetupController.php"
-use Marko\Authentication\AuthManager;
+use App\Web\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
 use Marko\Routing\Attributes\Middleware;
@@ -132,14 +133,13 @@ use Marko\Routing\Http\Response;
 class TwoFactorSetupController
 {
     public function __construct(
-        private AuthManager $authManager,
         private TwoFactorManagerInterface $twoFactorManager,
     ) {}
 
     #[Post('/two-factor/enable')]
-    public function enable(): Response
-    {
-        $user = $this->authManager->user();
+    public function enable(
+        #[CurrentUser] User $user,
+    ): Response {
         $setup = $this->twoFactorManager->enable($user, label: $user->email);
 
         // Show these once: only hashes of the recovery codes are stored
@@ -153,9 +153,10 @@ class TwoFactorSetupController
     #[Post('/two-factor/confirm')]
     public function confirm(
         Request $request,
+        #[CurrentUser] User $user,
     ): Response {
         $confirmed = $this->twoFactorManager->confirm(
-            $this->authManager->user(),
+            $user,
             (string) $request->post('code'),
         );
 
@@ -165,6 +166,8 @@ class TwoFactorSetupController
     }
 }
 ```
+
+[`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers) gives each action the signed-in user as your `User` class. `AuthMiddleware` on the controller keeps guests out of it, because a guest on a required parameter throws an `AuthException`.
 
 `enable()` throws `TwoFactorException` for a user who already has two-factor confirmed, so an active secret is never replaced by accident: call `disable()` first to move to a new authenticator. Calling `enable()` again before confirming simply starts setup over with a new secret.
 

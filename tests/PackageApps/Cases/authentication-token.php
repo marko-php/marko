@@ -273,6 +273,7 @@ return new PackageCase(
 
             namespace PackageApps\AuthenticationToken;
 
+            use Marko\Authentication\Attributes\CurrentUser;
             use Marko\Authentication\AuthManager;
             use Marko\Authentication\Middleware\AuthMiddleware;
             use Marko\AuthenticationToken\Guard\TokenGuard;
@@ -288,11 +289,10 @@ return new PackageCase(
 
                 #[Get('/api/me')]
                 #[Middleware(AuthMiddleware::class)]
-                public function me(): Response
-                {
-                    $user = $this->authManager->guard('api')->user();
-
-                    return new Response($user instanceof User ? "user $user->id: $user->email" : 'guest');
+                public function me(
+                    #[CurrentUser(guard: 'api')] User $user,
+                ): Response {
+                    return new Response("user $user->id: $user->email");
                 }
 
                 #[Get('/api/abilities')]

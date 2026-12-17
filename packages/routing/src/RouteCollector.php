@@ -18,6 +18,7 @@ use Marko\Routing\Exceptions\RouteException;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionMethod;
 
 /**
  * Live route discovery: scans every module's src/ directory for controllers
@@ -37,6 +38,7 @@ readonly class RouteCollector
         private PreferenceRegistry $preferenceRegistry,
         private ClassFileParser $classFileParser,
         ?ContainerInterface $container = null,
+        private RouteAttributeReader $attributeReader = new RouteAttributeReader(),
     ) {
         $this->discovery = new RouteDiscovery($container);
         $this->resolver = new PreferenceRouteResolver($this->preferenceRegistry, $this->discovery);
@@ -73,12 +75,29 @@ readonly class RouteCollector
 
                 // Resolve routes considering Preference inheritance
                 foreach ($this->resolver->resolveRoutes($className) as $route) {
+                    $this->checkParameterAttributes($route);
                     $routes->add($route);
                 }
             }
         }
 
         return $routes;
+    }
+
+    /**
+     * Check the attributes on the parameters of a final route's action.
+     *
+     * @throws RouteException|ReflectionException
+     */
+    private function checkParameterAttributes(
+        RouteDefinition $route,
+    ): void {
+        foreach (new ReflectionMethod($route->controller, $route->action)->getParameters() as $parameter) {
+            $this->attributeReader->assertParameterAttributesExist($parameter, $route->controller);
+            $this->attributeReader
+                ->parameterResolver($parameter, $route->controller, $route->action)
+                ?->validate($parameter, $route);
+        }
     }
 
     /**

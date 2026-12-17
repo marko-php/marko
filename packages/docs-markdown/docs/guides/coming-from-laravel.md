@@ -293,7 +293,7 @@ class PostController
 Differences from Laravel:
 
 - **Request input does not reach a parameter by name alone.** Route parameters bind by name, but a query or body field binds only when the parameter opts in with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`. Type-hint `Marko\Routing\Http\Request` to read it yourself with `query()`, `post()`, `input()` or `json()`.
-- **Values are converted strictly.** `/blog/posts/abc` for `int $id` is a `400`, not a `TypeError`.
+- **Values are converted strictly.** `/blog/posts/abc` for `int $id` is a `400`, not a `TypeError`. A backed enum works as in Laravel: `OrderStatus $status` receives the matching case. An unknown value is a `400` that lists the allowed values, where Laravel answers `404`.
 - **There is no `route()` helper.** Inject `UrlGeneratorInterface`. Templates get a `route()` function.
 - **Conflicts fail at boot.** Two controllers claiming the same path and method, or two routes with the same name, throw instead of the later one winning.
 
@@ -1033,6 +1033,36 @@ readonly class LoginController
 ```
 
 `AuthMiddleware` remembers the page a guest asked for, and `IntendedUrlInterface::pull()` is the counterpart of `redirect()->intended()`: it returns that page once, or the default you pass. See [Logging In](/docs/packages/authentication/#logging-in).
+
+To get the logged-in user into an action, Laravel has `auth()->user()` and the `#[CurrentUser]` attribute. Marko has an attribute of the same name, `Marko\Authentication\Attributes\CurrentUser`. Put it on a parameter, and the action receives the user with the type you declare. Use `#[CurrentUser(guard: 'api')]` for another guard, as Laravel does. A guest on a required parameter throws an `AuthException`, which tells you to add `AuthMiddleware` to the route. Make the parameter nullable to serve guests:
+
+```php title="app/account/src/Controller/ProfileController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Controller;
+
+use App\Account\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
+
+readonly class ProfileController
+{
+    #[Get('/profile')]
+    #[Middleware(AuthMiddleware::class)]
+    public function show(
+        #[CurrentUser] User $user,
+    ): Response {
+        return new Response("Hello, $user->name");
+    }
+}
+```
+
+See [The Current User in Controllers](/docs/packages/authentication/#the-current-user-in-controllers).
 
 Guards and user providers are configured in `config/authentication.php`, much as in Laravel's `config/auth.php`. The big difference is where users come from:
 

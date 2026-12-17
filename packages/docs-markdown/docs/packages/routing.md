@@ -80,7 +80,7 @@ An action may return a `Response`. It may also return a string, which is sent as
 
 ### Binding Request Input
 
-Controller method arguments are bound from the route path, a `Request` type hint, and the container (for class and interface types). Request input --- the query string and the body --- reaches a parameter only when it opts in with an attribute:
+Controller method arguments are bound from the route path, a `Request` type hint, and the container (for class and interface types). A [parameter attribute](#parameter-attributes) such as `#[CurrentUser]` can supply a value first. Request input --- the query string and the body --- reaches a parameter only when it opts in with an attribute:
 
 | Attribute | Reads from |
 |---|---|
@@ -133,6 +133,64 @@ public function index(
 ```
 
 A value that is not a case, or does not fit the backing type, is a `400` that lists the allowed values: `Invalid value for parameter 'status': expected one of: draft, published`. A pure enum has no value to match, so it cannot be bound: the router throws `RouteException`, suggesting a string or int backing type.
+
+### Parameter Attributes
+
+An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user.
+
+```php
+use Attribute;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Routing\Attributes\ResolvesParameterInterface;
+use Marko\Routing\Exceptions\RouteException;
+use Marko\Routing\Http\Request;
+use Marko\Routing\RouteDefinition;
+use ReflectionParameter;
+
+#[Attribute(Attribute::TARGET_PARAMETER)]
+readonly class Tenant implements ResolvesParameterInterface
+{
+    public function validate(
+        ReflectionParameter $parameter,
+        RouteDefinition $route,
+    ): void {
+        if ($parameter->getType()?->getName() !== TenantContext::class) {
+            throw RouteException::invalidParameterAttribute(
+                parameter: $parameter,
+                attribute: self::class,
+                reason: 'the parameter is not a TenantContext',
+                suggestion: 'Declare the parameter as TenantContext',
+                route: $route,
+            );
+        }
+    }
+
+    public function resolve(
+        ReflectionParameter $parameter,
+        array $routeParameters,
+        Request $request,
+        ContainerInterface $container,
+    ): TenantContext {
+        return $container->get(TenantResolver::class)->forRequest($request);
+    }
+}
+```
+
+```php
+#[Get('/dashboard')]
+public function dashboard(#[Tenant] TenantContext $tenant): Response
+{
+    // ...
+}
+```
+
+`resolve()` gets the parameter, the raw route values keyed by name, the request and the container. What it returns is passed to the action as it is: the router does not convert it to the parameter's type and does not apply the parameter's default or `null`. Whatever it throws reaches the caller, so throw an `HttpException` for an answer such as a `404`.
+
+`validate()` runs for every route, with the final controller and action, when routes are discovered: on a live boot and when `discovery:cache` compiles the cache. A boot from the cache does not run it again, and a route you add by hand never runs it, so `resolve()` must not rely on it. Report a misuse with `RouteException::invalidParameterAttribute()`.
+
+Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it.
+
+PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
 
 ### Available Methods
 
@@ -1311,6 +1369,32 @@ marko route:list --method=GET --path=blog
 #[RunsInnermost]                                    // global middleware class only; runs after route middleware
 ```
 
+### ResolvesParameterInterface
+
+```php
+interface ResolvesParameterInterface
+{
+    /** @throws RouteException */
+    public function validate(
+        ReflectionParameter $parameter,
+        RouteDefinition $route,
+    ): void;
+
+    /**
+     * @param array<string, mixed> $routeParameters
+     * @throws Throwable
+     */
+    public function resolve(
+        ReflectionParameter $parameter,
+        array $routeParameters,
+        Request $request,
+        ContainerInterface $container,
+    ): mixed;
+}
+```
+
+Put it on a parameter attribute (`Attribute::TARGET_PARAMETER`). See [Parameter Attributes](#parameter-attributes).
+
 ### UrlGeneratorInterface
 
 ```php
@@ -1881,4 +1965,4 @@ public function respond(
 
 ### Parameter Resolution
 
-The router binds each controller method parameter from, in order: a `Request` type hint → an input attribute (`#[FromQuery]`, `#[FromBody]`, `#[FromInput]`) → a route path param of the same name → the container, for class and interface types (never for an enum: enums are values, not services) → the default value → `null` for a nullable type. Request input never binds a parameter without an attribute (see [Binding Request Input](#binding-request-input)). Values are converted strictly to `int`, `float`, `bool`, `string`, `array` or a backed enum, and a value that does not fit renders a `400`. A required attributed parameter with no value throws `InvalidRouteParameterException`, and a malformed JSON body throws `MalformedJsonException`; both implement `HttpExceptionInterface` and the pipeline renders them as a `400` response (see [Errors and HTTP Exceptions](#errors-and-http-exceptions)). Route path literals containing dots or other regex metacharacters are matched literally (via `preg_quote`). The raw path is matched first and each parameter value is URL-decoded once afterwards; a decoded value with a `/` (outside a catch-all), a `.`/`..` segment or a NUL byte does not match (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)).
+The router binds each controller method parameter from, in order: an attribute that resolves it (`ResolvesParameterInterface`, see [Parameter Attributes](#parameter-attributes)) → a `Request` type hint → an input attribute (`#[FromQuery]`, `#[FromBody]`, `#[FromInput]`) → a route path param of the same name → the container, for class and interface types (never for an enum: enums are values, not services) → the default value → `null` for a nullable type. Request input never binds a parameter without an attribute (see [Binding Request Input](#binding-request-input)). Values are converted strictly to `int`, `float`, `bool`, `string`, `array` or a backed enum, and a value that does not fit renders a `400`. A required attributed parameter with no value throws `InvalidRouteParameterException`, and a malformed JSON body throws `MalformedJsonException`; both implement `HttpExceptionInterface` and the pipeline renders them as a `400` response (see [Errors and HTTP Exceptions](#errors-and-http-exceptions)). Route path literals containing dots or other regex metacharacters are matched literally (via `preg_quote`). The raw path is matched first and each parameter value is URL-decoded once afterwards; a decoded value with a `/` (outside a catch-all), a `.`/`..` segment or a NUL byte does not match (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)).

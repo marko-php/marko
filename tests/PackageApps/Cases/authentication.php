@@ -176,6 +176,7 @@ return new PackageCase(
 
             namespace PackageApps\Authentication;
 
+            use Marko\Authentication\Attributes\CurrentUser;
             use Marko\Authentication\AuthManager;
             use Marko\Routing\Attributes\Get;
             use Marko\Routing\Attributes\Post;
@@ -205,11 +206,10 @@ return new PackageCase(
                 }
 
                 #[Get('/me')]
-                public function me(): Response
-                {
-                    $user = $this->authManager->user();
-
-                    if (!$user instanceof User) {
+                public function me(
+                    #[CurrentUser] ?User $user,
+                ): Response {
+                    if ($user === null) {
                         return new Response('guest', 401);
                     }
 

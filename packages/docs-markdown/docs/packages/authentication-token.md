@@ -140,7 +140,8 @@ Authorization: Bearer <plain-text-token>
 `TokenGuard` hashes the token, looks it up in `personal_access_tokens`, rejects it once `expires_at` has passed, and resolves the user through the configured user provider by `tokenable_id`. The resolved user must be an instance of the token's `tokenable_type` (the class the token was issued for, or a subclass of it); otherwise the request is a guest, so a token issued for a `Customer` with id 1 never authenticates an `AdminUser` with id 1. Point each token guard at the provider for the model its tokens are issued to. `expires_at` and `created_at` are written by `TokenManager` and read by `TokenGuard` in the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default), so an expiry passed in any timezone is honoured to the second whatever the server's PHP default timezone. Protect routes with `AuthMiddleware` on the token guard:
 
 ```php title="ApiController.php"
-use Marko\Authentication\AuthManager;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -148,20 +149,17 @@ use Marko\Routing\Http\Response;
 
 class ApiController
 {
-    public function __construct(
-        private AuthManager $authManager,
-    ) {}
-
     #[Get('/api/me')]
     #[Middleware(AuthMiddleware::class)] // default guard 'api' uses the token driver
-    public function me(): Response
-    {
-        $user = $this->authManager->guard('api')->user(); // resolved from the Bearer token
-
+    public function me(
+        #[CurrentUser(guard: 'api')] AuthenticatableInterface $user, // resolved from the Bearer token
+    ): Response {
         return new Response("Hello, user {$user->getAuthIdentifier()}");
     }
 }
 ```
+
+Declare your own user class instead of `AuthenticatableInterface` to get that type in the action. [`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers) throws an `AuthException` for a guest on a required parameter, so keep `AuthMiddleware` on the route.
 
 A missing, unknown, revoked or expired token gets a `401` with `WWW-Authenticate: Bearer` from `AuthMiddleware`, never a login redirect, because the token guard implements `StatelessGuardInterface`. A route protected only by [`#[Can]`](/docs/packages/authorization/) answers the same requests with the same `401` and `WWW-Authenticate: Bearer` when the token guard is the authorization guard.
 
