@@ -8,8 +8,15 @@ use Marko\DevServer\Command\DevOpenCommand;
 use Marko\DevServer\Detection\DockerDetector;
 use Marko\DevServer\Detection\FrontendDetector;
 use Marko\DevServer\Process\PidFile;
+use Marko\DevServer\Process\ProcessManager;
 
 return [
+    'arguments' => [
+        ProcessManager::class => [
+            'logDirectory' => fn (ContainerInterface $container): string => $container->get(ProjectPaths::class)->base
+                . '/.marko/logs',
+        ],
+    ],
     'bindings' => [
         DockerDetector::class => function (ContainerInterface $container): DockerDetector {
             return new DockerDetector($container->get(ProjectPaths::class)->base);

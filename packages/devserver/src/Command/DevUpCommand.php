@@ -148,6 +148,7 @@ readonly class DevUpCommand implements CommandInterface
                 command: $command,
                 port: 0,
                 startedAt: date('c'),
+                log: $this->processManager->getLogPath($name),
             );
         };
 
@@ -216,6 +217,7 @@ readonly class DevUpCommand implements CommandInterface
             port: $port,
             startedAt: date('c'),
             host: $host->address,
+            log: $this->processManager->getLogPath('php'),
         );
 
         return $entries;

@@ -36,6 +36,7 @@ class PidFile
             'port' => $e->port,
             'startedAt' => $e->startedAt,
             'host' => $e->host,
+            'log' => $e->log,
         ], $entries);
 
         file_put_contents($this->filePath, json_encode(['processes' => $data], JSON_PRETTY_PRINT));
@@ -70,6 +71,8 @@ class PidFile
             startedAt: $p['startedAt'],
             // PID files written before the host was recorded have no host key
             host: $p['host'] ?? null,
+            // ... and so have those written before the log was recorded
+            log: $p['log'] ?? null,
         ), $data['processes']);
     }
 
