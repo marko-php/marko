@@ -8,6 +8,14 @@
         "marko/config": "self.version",
         "marko/core": "self.version"
     },
+    "require-dev": {
+        "marko/view": "self.version",
+        "marko/view-latte": "self.version",
+        "marko/view-twig": "self.version"
+    },
+    "suggest": {
+        "marko/view": "Required for the vite(), vite_asset() and vite_preload() template functions; install an engine such as marko/view-twig or marko/view-latte"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Vite\\": "src/"

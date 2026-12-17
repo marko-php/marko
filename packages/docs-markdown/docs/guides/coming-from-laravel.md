@@ -743,7 +743,7 @@ There is no Blade. Install [marko/view-latte](/docs/packages/view-latte/) or [ma
 | `route()` in Blade | `route()` template function |
 | Blade layouts and components | The engine's own layouts, or [marko/layout](/docs/guides/layout/) for cross-module page composition |
 | Inertia | [marko/inertia](/docs/packages/inertia/) with React, Vue or Svelte |
-| Vite | [marko/vite](/docs/packages/vite/) |
+| `@vite(...)`, `Vite::asset()` | The `vite()` and `vite_asset()` template functions from [marko/vite](/docs/packages/vite/) |
 
 See the [View package](/docs/packages/view/).
 

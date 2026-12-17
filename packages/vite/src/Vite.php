@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Vite;
 
+use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Path\ProjectPaths;
@@ -20,18 +21,81 @@ readonly class Vite
     /**
      * Generate Vite script/link tags for the HTML head.
      *
-     * @throws ViteConfigurationException|ViteManifestException
+     * @throws ViteConfigurationException|ViteManifestException|JsonException
      */
     public function headTags(
         ?string $entry = null,
     ): string {
-        $entry = $this->normalizeEntry($entry ?? $this->configuredEntry());
-
-        if ($this->useDevServer()) {
-            return $this->devServerTags($entry);
+        if ($entry === null) {
+            return $this->tags();
         }
 
-        return $this->manifestTags($entry);
+        return $this->tags($entry);
+    }
+
+    /**
+     * Generate Vite script/link tags for one or more entries.
+     *
+     * @throws ViteConfigurationException|ViteManifestException|JsonException
+     */
+    public function tags(
+        string ...$entries,
+    ): string {
+        if ($entries === []) {
+            $entries = [$this->configuredEntry()];
+        }
+
+        $entries = array_values(array_unique(array_map($this->normalizeEntry(?), $entries)));
+
+        if ($this->useDevServer()) {
+            return $this->devServerTags($entries);
+        }
+
+        return $this->manifestTags($entries);
+    }
+
+    /**
+     * URL of one built file, such as an image or a font.
+     *
+     * @throws ViteConfigurationException|ViteManifestException
+     */
+    public function asset(
+        string $path,
+    ): string {
+        $path = ltrim(trim($path), '/');
+
+        if ($path === '') {
+            throw ViteManifestException::emptyAssetPath();
+        }
+
+        if ($this->useDevServer()) {
+            return $this->devServerUrl()."/$path";
+        }
+
+        $entryData = $this->manifestEntry($this->readManifest(), $path);
+
+        return $this->buildBasePath().$entryData['file'];
+    }
+
+    /**
+     * Preload tag for one built file.
+     *
+     * @throws ViteConfigurationException|ViteManifestException
+     */
+    public function preload(
+        string $path,
+        string $as,
+    ): string {
+        if (trim($as) === '') {
+            throw ViteManifestException::emptyPreloadType($path);
+        }
+
+        $href = $this->escape($this->asset($path));
+        $type = $this->escape($as);
+
+        $crossorigin = $as === 'font' ? ' crossorigin' : '';
+
+        return "<link rel=\"preload\" href=\"$href\" as=\"$type\"$crossorigin>";
     }
 
     /**
@@ -46,9 +110,12 @@ readonly class Vite
 
     /**
      * Tags for Vite dev server (hot module replacement).
+     *
+     * @param list<string> $entries
+     * @throws ViteConfigurationException|JsonException
      */
     private function devServerTags(
-        string $entry,
+        array $entries,
     ): string {
         $url = $this->devServerUrl();
 
@@ -56,31 +123,45 @@ readonly class Vite
 
         foreach ($this->devServerStylesheets() as $stylesheet) {
             $stylesheet = ltrim($stylesheet, '/');
-            $tags .= "<link rel=\"stylesheet\" href=\"$url/$stylesheet\">\n";
+            $href = $this->escape("$url/$stylesheet");
+            $tags .= "<link rel=\"stylesheet\" href=\"$href\">\n";
         }
 
-        if ($this->isReactEntry($entry)) {
+        if (array_any($entries, $this->isReactEntry(?))) {
             $tags .= $this->reactRefreshPreamble($url)."\n";
         }
 
-        $tags .= <<<HTML
-<script type="module" src="$url/@vite/client"></script>
-<script type="module" src="$url/$entry"></script>
-HTML;
+        $client = $this->escape("$url/@vite/client");
+        $tags .= "<script type=\"module\" src=\"$client\"></script>";
+
+        foreach ($entries as $entry) {
+            $src = $this->escape("$url/$entry");
+            $tags .= "\n<script type=\"module\" src=\"$src\"></script>";
+        }
 
         return $tags;
+    }
+
+    private function escape(
+        string $value,
+    ): string {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
     }
 
     /**
      * React Fast Refresh expects this preamble when Vite is not serving the
      * application HTML itself.
+     *
+     * @throws JsonException
      */
     private function reactRefreshPreamble(
         string $url,
     ): string {
+        $refreshUrl = json_encode("$url/@react-refresh", JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
         return <<<HTML
 <script type="module">
-import { injectIntoGlobalHook } from "$url/@react-refresh";
+import { injectIntoGlobalHook } from $refreshUrl;
 injectIntoGlobalHook(window);
 window.\$RefreshReg\$ = () => {};
 window.\$RefreshSig\$ = () => (type) => type;
@@ -99,6 +180,7 @@ HTML;
      * Stylesheets served directly by Vite in dev mode.
      *
      * @return list<string>
+     * @throws ViteConfigurationException
      */
     private function devServerStylesheets(): array
     {
@@ -113,10 +195,77 @@ HTML;
 
     /**
      * Tags from production build manifest.
+     *
+     * @param list<string> $entries
+     * @throws ViteConfigurationException|ViteManifestException
      */
     private function manifestTags(
-        string $entry,
+        array $entries,
     ): string {
+        $manifest = $this->readManifest();
+        $basePath = $this->buildBasePath();
+
+        $stylesheets = [];
+        $entryTags = [];
+        $preloads = [];
+
+        foreach ($entries as $entry) {
+            $entryData = $this->manifestEntry($manifest, $entry);
+            $entryFile = $entryData['file'];
+
+            $importedChunks = $this->importedChunks($manifest, $entryData);
+
+            foreach (array_merge([$entryData], $importedChunks) as $chunk) {
+                if (
+                    ! isset($chunk['css'])
+                    || ! is_array($chunk['css'])
+                ) {
+                    continue;
+                }
+
+                foreach ($chunk['css'] as $css) {
+                    if (
+                        ! is_string($css)
+                        || $css === ''
+                    ) {
+                        continue;
+                    }
+
+                    $href = $this->escape("$basePath$css");
+                    $stylesheets[$css] = "<link rel=\"stylesheet\" href=\"$href\">";
+                }
+            }
+
+            $entryTags[$entryFile] = $this->entryTag($basePath, $entryFile);
+
+            foreach ($importedChunks as $chunk) {
+                $chunkFile = $chunk['file'] ?? null;
+
+                if (
+                    ! is_string($chunkFile)
+                    || $chunkFile === ''
+                    || str_ends_with($chunkFile, '.css')
+                ) {
+                    continue;
+                }
+
+                $href = $this->escape("$basePath$chunkFile");
+                $preloads[$chunkFile] = "<link rel=\"modulepreload\" href=\"$href\">";
+            }
+        }
+
+        $preloads = array_diff_key($preloads, $entryTags);
+        $entryTags = array_diff_key($entryTags, $stylesheets);
+
+        return implode("\n", [...array_values($stylesheets), ...array_values($entryTags), ...array_values($preloads)]);
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     * @throws ViteConfigurationException|ViteManifestException
+     */
+    private function readManifest(): array
+    {
         $manifestPath = $this->manifestPath();
 
         if (! is_file($manifestPath)) {
@@ -133,67 +282,48 @@ HTML;
             throw ViteManifestException::invalid($manifestPath);
         }
 
-        $buildDir = $this->configString('vite.build_directory');
-        $basePath = '/'.trim($buildDir, '/').'/';
+        return $manifest;
+    }
 
-        $entryData = $manifest[$entry] ?? null;
+    /**
+     * The manifest entry for a key, with a valid "file" attribute.
+     *
+     * @param array<string, array<string, mixed>> $manifest
+     * @return array<string, mixed>&array{file: non-empty-string}
+     * @throws ViteConfigurationException|ViteManifestException
+     */
+    private function manifestEntry(
+        array $manifest,
+        string $key,
+    ): array {
+        $entryData = $manifest[$key] ?? null;
         if (! is_array($entryData)) {
-            throw ViteManifestException::entryNotFound($entry, $manifestPath);
+            throw ViteManifestException::entryNotFound($key, $this->manifestPath());
         }
 
-        $entryFile = $entryData['file'] ?? null;
+        $file = $entryData['file'] ?? null;
         if (
-            ! is_string($entryFile)
-            || $entryFile === ''
+            ! is_string($file)
+            || $file === ''
         ) {
-            throw ViteManifestException::entryFileInvalid($entry, $manifestPath);
+            throw ViteManifestException::entryFileInvalid($key, $this->manifestPath());
         }
 
-        $importedChunks = $this->importedChunks($manifest, $entryData);
-        $stylesheets = [];
+        return $entryData;
+    }
 
-        foreach (array_merge([$entryData], $importedChunks) as $chunk) {
-            if (
-                ! isset($chunk['css'])
-                || ! is_array($chunk['css'])
-            ) {
-                continue;
-            }
-
-            foreach ($chunk['css'] as $css) {
-                if (
-                    ! is_string($css)
-                    || $css === ''
-                ) {
-                    continue;
-                }
-
-                $stylesheets[$css] = "<link rel=\"stylesheet\" href=\"$basePath$css\">";
-            }
-        }
-
-        $tags = array_values($stylesheets);
-        $tags[] = $this->entryTag($basePath, $entryFile);
-
-        foreach ($importedChunks as $chunk) {
-            $chunkFile = $chunk['file'] ?? null;
-
-            if (
-                ! is_string($chunkFile)
-                || $chunkFile === ''
-                || str_ends_with($chunkFile, '.css')
-            ) {
-                continue;
-            }
-
-            $tags[] = "<link rel=\"modulepreload\" href=\"$basePath$chunkFile\">";
-        }
-
-        return implode("\n", $tags);
+    /**
+     * @throws ViteConfigurationException
+     */
+    private function buildBasePath(): string
+    {
+        return '/'.trim($this->configString('vite.build_directory'), '/').'/';
     }
 
     /**
      * Resolve the absolute path to the Vite manifest file.
+     *
+     * @throws ViteConfigurationException
      */
     private function manifestPath(): string
     {
@@ -203,11 +333,17 @@ HTML;
         return $this->paths->base.'/public/'.trim($buildDir, '/').'/'.$manifestFilename;
     }
 
+    /**
+     * @throws ViteConfigurationException
+     */
     private function configuredEntry(): string
     {
         return $this->configString('vite.entry');
     }
 
+    /**
+     * @throws ViteConfigurationException
+     */
     private function normalizeEntry(
         string $entry,
     ): string {
@@ -216,13 +352,16 @@ HTML;
         if ($entry === '') {
             throw ViteConfigurationException::empty(
                 'vite.entry',
-                'Set vite.entry in config/vite.php or pass a non-empty entry to Vite::headTags().',
+                'Set vite.entry in config/vite.php or pass a non-empty entry to Vite::tags().',
             );
         }
 
         return ltrim($entry, '/');
     }
 
+    /**
+     * @throws ViteConfigurationException
+     */
     private function devServerUrl(): string
     {
         $url = trim($this->configString('vite.dev_server_url'));
@@ -237,6 +376,9 @@ HTML;
         return rtrim($url, '/');
     }
 
+    /**
+     * @throws ViteConfigurationException
+     */
     private function configString(
         string $key,
     ): string {
@@ -247,6 +389,9 @@ HTML;
         }
     }
 
+    /**
+     * @throws ViteConfigurationException
+     */
     private function configBool(
         string $key,
     ): bool {
@@ -259,6 +404,7 @@ HTML;
 
     /**
      * @return array<array-key, mixed>
+     * @throws ViteConfigurationException
      */
     private function configArray(
         string $key,
@@ -385,10 +531,12 @@ HTML;
         string $basePath,
         string $entryFile,
     ): string {
+        $url = $this->escape("$basePath$entryFile");
+
         if (str_ends_with($entryFile, '.css')) {
-            return "<link rel=\"stylesheet\" href=\"$basePath$entryFile\">";
+            return "<link rel=\"stylesheet\" href=\"$url\">";
         }
 
-        return "<script type=\"module\" src=\"$basePath$entryFile\"></script>";
+        return "<script type=\"module\" src=\"$url\"></script>";
     }
 }

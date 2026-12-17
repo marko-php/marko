@@ -293,7 +293,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/vite` | Feature | Vite manifest and dev server tags |
+| `marko/vite` | Feature | Vite manifest and dev server tags, plus `vite()`, `vite_asset()` and `vite_preload()` template functions |
 | `marko/inertia` | Feature | Inertia.js protocol, shared props and server-side rendering |
 | `marko/inertia-react` | Companion | React defaults for `marko/inertia` |
 | `marko/inertia-svelte` | Companion | Svelte defaults for `marko/inertia` |
