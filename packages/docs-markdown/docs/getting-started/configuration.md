@@ -73,8 +73,10 @@ Environment variables belong in `.env`. They should **only** be referenced from 
 DB_HOST=localhost
 DB_PORT=5432
 DB_DATABASE=marko
-APP_DEBUG=true
+APP_DEBUG=true         # A comment can follow a value
 ```
+
+Put a value that contains a space followed by `#` in quotes. See the [.env file format](/docs/packages/env/#env-file-format).
 
 Read them with the `Marko\Config\Env` reader, which parses each value to the right type and fails the boot with a `ConfigException` when a value is invalid. See [Environment Variables](/docs/packages/config/#environment-variables) for every method. Variable names must not start with `HTTP_`: request headers reach PHP under that prefix, so `Env` rejects those names.
 

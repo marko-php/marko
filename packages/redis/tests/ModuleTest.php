@@ -50,4 +50,10 @@ describe('redis module', function (): void {
             ->and($composer['autoload']['psr-4']['Marko\\Redis\\'])->toBe('src/')
             ->and($composer['require'])->toHaveKey('predis/predis');
     });
+
+    it('requires predis/predis ^3.8.1', function (): void {
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['require']['predis/predis'])->toBe('^3.8.1');
+    });
 });

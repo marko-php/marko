@@ -10,7 +10,7 @@
         "marko/routing": "self.version",
         "nyholm/psr7": "^1.8",
         "psr/log": "^3.0",
-        "spiral/roadrunner-http": "^4.1"
+        "spiral/roadrunner-http": "^4.2.2"
     },
     "require-dev": {
         "marko/sse": "self.version",
