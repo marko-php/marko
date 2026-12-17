@@ -17,7 +17,7 @@ To use the `vite()`, `vite_asset()` and `vite_preload()` template functions, als
 composer require marko/view marko/view-latte
 ```
 
-`marko/view` is optional. An app without it, such as an Inertia app, works unchanged. Outside production, [discovery](/docs/packages/core/#skipped-files) then writes a `Discovery skipped Marko\Vite\View\ViteFunctionProvider` line to the PHP error log on each request. This is expected.
+`marko/view` is optional. An app without it, such as an Inertia app, works unchanged: [discovery](/docs/packages/core/#skipped-files) skips the class that adds these functions.
 
 ## Configuration
 

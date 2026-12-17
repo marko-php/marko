@@ -90,6 +90,9 @@ readonly class AdminSectionDiscovery
         return $sectionClasses;
     }
 
+    /**
+     * @throws ModuleException
+     */
     private function declaresAdminSection(
         string $filePath,
         string $className,
