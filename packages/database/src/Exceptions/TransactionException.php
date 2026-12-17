@@ -92,6 +92,24 @@ class TransactionException extends MarkoException
         );
     }
 
+    /**
+     * @param Throwable|null $previous The statement error that preceded it, when there was one
+     */
+    public static function endedByDatabase(
+        ?Throwable $previous = null,
+    ): self {
+        return new self(
+            message: 'The database already ended this transaction, so this statement was not sent',
+            context: 'Running a statement, starting a nested transaction or committing after the database ended the '
+                . 'transaction on its own: a caught deadlock, DDL (an implicit commit on MySQL and MariaDB), an '
+                . 'INSERT OR ROLLBACK on SQLite, or a raw COMMIT or ROLLBACK. Work done before it may or may not '
+                . 'be stored',
+            suggestion: 'Roll the transaction back, or let the exception leave transaction(). Pass attempts to '
+                . 'transaction() to retry a deadlock, and keep schema changes out of transactions',
+            previous: $previous,
+        );
+    }
+
     public static function notInTransaction(): self
     {
         return new self(

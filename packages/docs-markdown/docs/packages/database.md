@@ -1390,7 +1390,7 @@ public function checkout(
 }
 ```
 
-An exception that escapes the outer callback rolls back everything, inner work included. `transactionLevel()` reports the depth: `0` outside a transaction, `1` inside the outermost one, `2` inside the first savepoint. `commit()` or `rollback()` with no open transaction throws `TransactionException`.
+An exception that escapes the outer callback rolls back everything, inner work included. `transactionLevel()` reports the depth: `0` outside a transaction, `1` inside the outermost one, `2` inside the first savepoint. `commit()` or `rollback()` with no open transaction throws `TransactionException`, and so does a statement or `commit()` after the database ended the transaction on its own (see [When the Database Ends the Transaction](#when-the-database-ends-the-transaction)).
 
 ### After-Commit Callbacks
 
@@ -1444,10 +1444,9 @@ Reading `$media->id` inside the callback would find it unset.
 
 Some cases are not caught:
 
-- `ROLLBACK` or `BEGIN` sent as SQL through `execute()`. The connection does not know about it.
+- `BEGIN`, or `ROLLBACK` on PostgreSQL, sent as SQL through `execute()`. The connection does not know about it.
 - A `COMMIT` that fails because the connection was lost. Whether the server committed is unknown, so the entity is restored. Saving it again after the server did commit inserts a second row. The caller gets a `LostConnectionException` either way.
-- A MySQL transaction that the server ended early. DDL commits what was saved before it. After a deadlock that you catch inside the transaction, what is saved next commits on its own. The entities are restored when the transaction fails later, although their rows are stored, so saving one again inserts a second row.
-- A failed statement that you catch inside a PostgreSQL transaction. The server turns the `COMMIT` into a `ROLLBACK` without an error, so nothing is stored and the entities are not restored. Let the exception leave the `transaction()` callback, or put the statement in a nested `transaction()`.
+- DDL inside a MySQL or MariaDB transaction. It commits what was saved before it, and the next statement throws (see [When the Database Ends the Transaction](#when-the-database-ends-the-transaction)). The rollback then restores the entities although their rows are stored, so saving one again inserts a second row.
 - An entity whose auto-increment key is `readonly`. The key cannot be reset, so build a new entity.
 
 A connection of your own that implements `TransactionInterface` should also implement `EntityRollbackInterface`, which has one method, `entityRollbackLog(): ?EntityRollbackLog`. A connection that uses `TransactionState` returns `$this->transactionState->entityRollbackLog()`. One that wraps another connection returns that connection's log. Without the interface, entities are restored through `afterRollback()`, which keeps a small callback per save until the transaction ends. They are not restored when the connection is reset or disconnected, or when an earlier `afterRollback()` callback throws, and after two saves in one level updated-at may keep the time of the rolled-back attempt.
@@ -1759,6 +1758,23 @@ These exceptions do not implement `HttpExceptionInterface`. A conflict that is s
 ### Upgrading `TransactionInterface` Implementations
 
 `TransactionInterface::transaction()` is now `transaction(callable $callback, int $attempts = 1, int|Closure|null $backoff = null): mixed`. A class that implements the interface itself (a custom driver, decorator or test fake) must add the new parameters, or PHP refuses to load it. Decorators should pass `$attempts` and `$backoff` on to the connection they wrap, as `ReadWriteConnection` does.
+
+### When the Database Ends the Transaction
+
+Sometimes the database ends a transaction on its own while your code is still inside it:
+
+- On MySQL and MariaDB, a deadlock rolls back the whole transaction. This matters when the code catches the `DeadlockException` inside the callback and carries on.
+- On MySQL and MariaDB, DDL (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`, ...) commits the transaction implicitly.
+- On SQLite, `INSERT OR ROLLBACK` and other `ROLLBACK` conflict clauses roll back the whole transaction when they fail.
+- On any of them, a `COMMIT` or `ROLLBACK` sent as SQL through `execute()` ends it.
+
+The next statement then throws `TransactionException` ("The database already ended this transaction") before anything is sent, so nothing is stored outside the transaction. `query()`, `execute()`, `prepare()`, a statement prepared earlier, a nested `beginTransaction()` and `commit()` all do this. On MySQL and MariaDB, when a failed statement came before it, that error is the previous exception. `transaction(attempts: n)` does not retry it.
+
+The transaction stays open for Marko until you roll it back, and each further statement throws again. `transaction()` rolls back by itself when the exception leaves the callback. With `beginTransaction()`, call `rollback()` for each open level. A `commit()` that throws this way closes its own level, so don't roll that one back again.
+
+To avoid it, let a `DeadlockException` leave the callback and pass `attempts` to retry, and keep schema changes out of transactions.
+
+On PostgreSQL a failed statement aborts the transaction instead: see [`marko/database-pgsql`](/docs/packages/database-pgsql/).
 
 ## Lost Connections
 

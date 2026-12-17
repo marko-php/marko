@@ -95,6 +95,11 @@ class LossyPdo extends ScriptedPdo
         return self::failure('HY000', 2006, 'MySQL server has gone away');
     }
 
+    public static function deadlock(): PDOException
+    {
+        return self::failure('40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction');
+    }
+
     public static function syntaxError(): PDOException
     {
         return self::failure('42000', 1064, 'You have an error in your SQL syntax near');

@@ -37,7 +37,14 @@ class ScriptedPdo extends PDO
      */
     public array $execFailures = [];
 
+    /**
+     * How many DO 0 status checks ran. Kept apart from $statements, which tests compare exactly.
+     */
+    public int $statusChecks = 0;
+
     private bool $serverEndedTransaction = false;
+
+    private bool $statusStale = false;
 
     public function __construct()
     {
@@ -52,10 +59,23 @@ class ScriptedPdo extends PDO
         $this->serverEndedTransaction = true;
     }
 
+    /**
+     * Mimics the real status after an error reply (a deadlock): the server ended the transaction, but
+     * inTransaction() stays true until a statement succeeds (DO 0), and ROLLBACK is a no-op.
+     */
+    public function endTransactionOnServerKeepingStatus(): void
+    {
+        $this->endTransactionOnServer();
+        $this->statusStale = true;
+    }
+
     public function inTransaction(): bool
     {
-        return !$this->serverEndedTransaction
-            && parent::inTransaction();
+        return $this->statusStale
+            || (
+                !$this->serverEndedTransaction
+                && parent::inTransaction()
+            );
     }
 
     public function exec(
@@ -78,6 +98,14 @@ class ScriptedPdo extends PDO
             }
         }
 
+        // The status check of MySqlConnection: it succeeds and refreshes the transaction status.
+        if ($statement === 'DO 0') {
+            $this->statusChecks++;
+            $this->statusStale = false;
+
+            return 0;
+        }
+
         if (
             $this->serverEndedTransaction
             && preg_match('/^(RELEASE|ROLLBACK TO) SAVEPOINT (\w+)/', $statement, $matches) === 1
@@ -94,6 +122,7 @@ class ScriptedPdo extends PDO
     {
         $this->statements[] = 'BEGIN';
         $this->serverEndedTransaction = false;
+        $this->statusStale = false;
 
         return parent::beginTransaction();
     }
@@ -113,6 +142,12 @@ class ScriptedPdo extends PDO
     public function rollBack(): bool
     {
         $this->statements[] = 'ROLLBACK';
+
+        if ($this->statusStale) {
+            $this->statusStale = false;
+
+            return true;
+        }
 
         if ($this->serverEndedTransaction) {
             throw new PDOException('There is no active transaction');

@@ -869,6 +869,7 @@ it('publishes a show', function () {
 - `rollback()` also rolls back any savepoints the code under test left open. If the rollback itself fails, the connection is reset before the error is rethrown, so the next test can still begin.
 - Create HTTP clients with `$this->database->client()`. It returns a `TestClient` on the shared application that leaves the connection alone between requests. A client from `TestClient::boot()` boots a second application with its own connection and never sees the test transaction.
 - On PostgreSQL, a failed statement outside a nested `transaction()` aborts the whole test transaction, and later statements in that test fail. Wrap code that is expected to hit a constraint in `transaction()`, the way production code should.
+- On MySQL and MariaDB, DDL in the code under test (`TRUNCATE` included) commits the test transaction, and the next statement throws `TransactionException`. Use `TruncateDatabase` for such a test. On SQLite, a failing `INSERT OR ROLLBACK` or a raw `COMMIT` or `ROLLBACK` in the code under test does the same.
 
 PHPUnit test cases call the same methods from `setUp()` and `tearDown()`:
 

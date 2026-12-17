@@ -9,8 +9,8 @@ use Marko\Database\Exceptions\LockTimeoutException;
 use Marko\Database\Exceptions\SerializationFailureException;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
+use Marko\Database\MySql\Tests\Fixtures\Concurrency\Contender;
 use Marko\Database\MySql\Tests\Fixtures\IntegrationDatabase;
-use RuntimeException;
 
 /*
  * Deadlocks and lock timeouts against a real MySQL server. Uses the
@@ -21,78 +21,6 @@ use RuntimeException;
  * MARKO_INTEGRATION_REQUIRED set (CI), a missing host fails instead of
  * skipping. Part of the integration-services group.
  */
-
-/**
- * A second session in its own process (one PHP process can only wait on one
- * connection at a time). It runs $first in a transaction, then, once
- * released, waits for the lock $second needs. Returns once the contender is
- * blocked on that lock.
- *
- * @return array{process: resource, pipes: array<int, resource>}
- */
-function mysqlStartContender(
-    MySqlConnection $observer,
-    string $first,
-    string $second,
-): array {
-    $process = proc_open(
-        [PHP_BINARY, dirname(__DIR__) . '/Fixtures/Concurrency/deadlock-contender.php', $first, $second],
-        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
-    );
-
-    if (!is_resource($process)) {
-        throw new RuntimeException('Could not start the contender process');
-    }
-
-    $locked = trim((string) fgets($pipes[1]));
-
-    if ($locked !== 'locked') {
-        throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
-    }
-
-    fwrite($pipes[0], "go\n");
-    fflush($pipes[0]);
-
-    $deadline = microtime(true) + 10.0;
-
-    while ((int) $observer->query(
-        "SELECT COUNT(*) AS waiting FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'",
-    )[0]['waiting'] === 0) {
-        if (microtime(true) > $deadline) {
-            throw new RuntimeException('Timed out waiting for the contender session to block');
-        }
-
-        usleep(20_000);
-    }
-
-    return ['process' => $process, 'pipes' => $pipes];
-}
-
-/**
- * Wait for the contender to finish and return what it printed: "committed",
- * or the class of the exception that stopped it.
- *
- * @param array{process: resource, pipes: array<int, resource>} $contender
- */
-function mysqlFinishContender(
-    array $contender,
-): string {
-    $output = trim((string) stream_get_contents($contender['pipes'][1]));
-    $errors = (string) stream_get_contents($contender['pipes'][2]);
-
-    foreach ($contender['pipes'] as $pipe) {
-        fclose($pipe);
-    }
-
-    proc_close($contender['process']);
-
-    if ($errors !== '') {
-        throw new RuntimeException("Contender failed: $errors");
-    }
-
-    return $output;
-}
 
 pest()->group('integration-services');
 
@@ -130,7 +58,7 @@ describe('MySQL concurrency errors', function (): void {
     it('raises DeadlockException in one of two deadlocked sessions', function (): void {
         $this->connection->beginTransaction();
         $this->connection->execute('UPDATE concurrency_items SET n = n + 1 WHERE id = 1');
-        $contender = mysqlStartContender(
+        $contender = Contender::start(
             $this->observer,
             'UPDATE concurrency_items SET n = n + 1 WHERE id = 2',
             'UPDATE concurrency_items SET n = n + 1 WHERE id = 1',
@@ -145,7 +73,7 @@ describe('MySQL concurrency errors', function (): void {
             $mine = DeadlockException::class;
         }
 
-        expect([$mine, mysqlFinishContender($contender)])->toEqualCanonicalizing([
+        expect([$mine, Contender::finish($contender)])->toEqualCanonicalizing([
             DeadlockException::class,
             'committed',
         ])->and($this->connection->transactionLevel())->toBe(0);
@@ -201,7 +129,7 @@ describe('MySQL concurrency errors', function (): void {
                 if ($attempt === 1) {
                     // The contender updates rows 2..40, so this session is the
                     // smaller transaction and InnoDB rolls it back.
-                    $contender = mysqlStartContender(
+                    $contender = Contender::start(
                         $this->observer,
                         'UPDATE concurrency_items SET n = n + 1 WHERE id >= 2',
                         'UPDATE concurrency_items SET n = n + 1 WHERE id = 1',
@@ -210,7 +138,7 @@ describe('MySQL concurrency errors', function (): void {
                     try {
                         $this->connection->execute('UPDATE concurrency_items SET n = n + 1 WHERE id = 2');
                     } finally {
-                        $contenderOutcome = mysqlFinishContender($contender);
+                        $contenderOutcome = Contender::finish($contender);
                     }
                 }
             });
