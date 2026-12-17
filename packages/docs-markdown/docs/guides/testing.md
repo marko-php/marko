@@ -192,6 +192,14 @@ $config = new FakeConfigRepository([
 $service = new AuthService(config: $config);
 ```
 
+A [typed config object](/docs/packages/config/#typed-config-objects) needs no fake. Build it with the values the test is about:
+
+```php
+use App\Blog\Config\BlogConfig;
+
+$blogConfig = new BlogConfig(siteName: 'My Blog', postsPerPage: 5);
+```
+
 ## Test Naming Conventions
 
 Marko tests use present tense, concise names:

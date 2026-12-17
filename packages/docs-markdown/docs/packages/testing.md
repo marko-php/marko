@@ -252,6 +252,8 @@ expect($config->getBool('app.debug'))->toBeTrue();
 
 The typed getters accept the same values as the real repository and throw a `ConfigException` for any other, such as `null`.
 
+`set()` doesn't change a [typed config object](/docs/packages/config/#one-object-per-application) that was already built from the repository. Set every key of its section first, or build the object with `new`.
+
 ### FakeGuard
 
 ```php
