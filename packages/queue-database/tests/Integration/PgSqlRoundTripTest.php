@@ -350,17 +350,16 @@ describe('database queue on PostgreSQL', function (): void {
 
         try {
             $poppedByA = pgsqlQueue($workerA)->pop();
-            $startedAt = microtime(true);
+            // A pop that waited for the locked row would throw after the 2s lock_timeout (pop() does not
+            // catch it), so a null pop proves the row was skipped without a clock
             $poppedByB = pgsqlQueue($workerB)->pop();
-            $waited = microtime(true) - $startedAt;
         } finally {
             $workerA->rollback();
             $workerB->disconnect();
         }
 
         expect($poppedByA)->not->toBeNull()
-            ->and($poppedByB)->toBeNull()
-            ->and($waited)->toBeLessThan(1.0);
+            ->and($poppedByB)->toBeNull();
     });
 })->group('integration-services');
 

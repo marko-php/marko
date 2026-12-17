@@ -7,18 +7,19 @@ namespace Marko\Validation\Tests\Support;
 use Closure;
 
 /**
- * Measures how the run time of a piece of work grows with its input size, as a ratio rather than
+ * Measures how the cost of a piece of work grows with its input size, as a ratio rather than
  * in seconds, so the check holds on an idle laptop and on a saturated CI worker alike.
  */
 class Growth
 {
-    private const int ATTEMPTS = 9;
+    private const int ATTEMPTS = 5;
 
     /**
-     * How many times slower the work is for `$factor` times as many elements: about `$factor`
-     * when it is linear, about `$factor` squared when it is quadratic. Both sizes are timed in turns
-     * and the fastest run of each kept: load only makes a run slower, and a stall that lasts for a
-     * while hits both sizes instead of every run of one of them, so a noisy neighbour cannot skew it.
+     * How much more CPU time one run for `$factor` times as many elements takes than `$factor` runs
+     * for `$size` elements. Both sides do the same amount of work when the cost is linear, so they
+     * take equally long and load touches both alike: the ratio is about 1 when linear and about
+     * `$factor` when quadratic. The smallest ratio of several attempts is kept: any clean pair
+     * proves the work is linear, and quadratic work never yields one.
      *
      * @param Closure(int): void $work Runs the work for the given number of elements
      */
@@ -27,27 +28,42 @@ class Growth
         int $size,
         int $factor = 8,
     ): float {
-        $small = INF;
-        $large = INF;
+        $smallest = INF;
 
         for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
-            $small = min($small, self::time($work, $size));
-            $large = min($large, self::time($work, $size * $factor));
+            $small = self::cpuTime(static function () use ($work, $size, $factor): void {
+                for ($run = 0; $run < $factor; $run++) {
+                    $work($size);
+                }
+            });
+            $large = self::cpuTime(static fn () => $work($size * $factor));
+
+            $smallest = min($smallest, $large / max($small, 1));
         }
 
-        return $large / $small;
+        return $smallest;
     }
 
     /**
-     * @param Closure(int): void $work
+     * CPU time (user and system) of the closure, in microseconds.
+     *
+     * @param Closure(): mixed $run
      */
-    private static function time(
-        Closure $work,
-        int $size,
-    ): float {
-        $start = hrtime(true);
-        $work($size);
+    private static function cpuTime(
+        Closure $run,
+    ): int {
+        $start = self::cpuMicroseconds();
+        $run();
 
-        return (float) (hrtime(true) - $start);
+        return self::cpuMicroseconds() - $start;
+    }
+
+    private static function cpuMicroseconds(): int
+    {
+        $usage = getrusage();
+
+        return ($usage['ru_utime.tv_sec'] + $usage['ru_stime.tv_sec']) * 1_000_000
+            + $usage['ru_utime.tv_usec']
+            + $usage['ru_stime.tv_usec'];
     }
 }
