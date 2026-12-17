@@ -209,8 +209,10 @@ jobs:
         image: mirror.gcr.io/library/rabbitmq:4
         ports:
           - 5672:5672
+        # The health check runs as root. Without the test -s guard it could create the Erlang
+        # cookie before the server (user rabbitmq) does, and the server could then not read it.
         options: >-
-          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-cmd "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity"
           --health-interval 5s
           --health-timeout 10s
           --health-retries 20
