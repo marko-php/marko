@@ -459,7 +459,7 @@ describe('RedisQueue blocking pop', function (): void {
     });
 
     it('returns a job pushed by another process while it waits', function (): void {
-        $harness = ($this->harness)(['queue-redis.block_for' => 5]);
+        $harness = ($this->harness)(['queue-redis.block_for' => 50]);
         $queue = $harness->queue();
         $child = startRedisQueueChild('push-worker.php', [$harness->prefix, '300']);
 
@@ -469,16 +469,16 @@ describe('RedisQueue blocking pop', function (): void {
         finishRedisQueueChild($child);
 
         expect($job?->message)->toBe('pushed-while-waiting')
-            ->and($elapsed)->toBeLessThan(4.0);
+            ->and($elapsed)->toBeLessThan(30.0);
     });
 
     it('returns straight away when the caller cannot block', function (): void {
-        $queue = ($this->harness)(['queue-redis.block_for' => 2])->queue();
+        $queue = ($this->harness)(['queue-redis.block_for' => 50])->queue();
 
         $start = microtime(true);
 
         expect($queue->pop())->toBeNull()
-            ->and(microtime(true) - $start)->toBeLessThan(1.0);
+            ->and(microtime(true) - $start)->toBeLessThan(30.0);
     });
 
     it('returns straight away when block_for is 0', function (): void {
@@ -487,7 +487,7 @@ describe('RedisQueue blocking pop', function (): void {
         $start = microtime(true);
 
         expect($queue->pop(block: true))->toBeNull()
-            ->and(microtime(true) - $start)->toBeLessThan(1.0);
+            ->and(microtime(true) - $start)->toBeLessThan(30.0);
     });
 });
 

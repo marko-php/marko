@@ -25,7 +25,7 @@ class EncryptionException extends MarkoException
         return new self(
             message: 'Invalid encryption key',
             context: "The ENCRYPTION_KEY must be a base64-encoded $expectedLength-byte key for cipher '$cipher'",
-            suggestion: "Generate a key with: base64_encode(random_bytes($expectedLength))",
+            suggestion: 'If ENCRYPTION_KEY is empty, run: marko encryption:key --write. If it has a value that was in use, check ENCRYPTION_CIPHER, because the key does not fit that cipher. Empty it only if it was never used',
         );
     }
 

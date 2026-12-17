@@ -13,10 +13,10 @@ Install the package with a session driver and a cache driver. The `session` guar
 composer require marko/authentication marko/session-file marko/cache-file
 ```
 
-Cached values are signed, so set an encryption key in `.env`. Generate one with `php -r 'echo base64_encode(random_bytes(32));'`:
+Cached values are signed, so the app needs an encryption key. Generate one and write it to `.env` as `ENCRYPTION_KEY`:
 
-```bash title=".env"
-ENCRYPTION_KEY=your-generated-key
+```bash
+marko encryption:key --write
 ```
 
 Configure guards in `config/authentication.php`:

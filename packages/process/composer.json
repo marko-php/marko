@@ -1,0 +1,37 @@
+{
+    "name": "marko/process",
+    "description": "Run external commands and capture their output",
+    "license": "MIT",
+    "type": "marko-module",
+    "require": {
+        "php": "^8.6.0",
+        "marko/core": "self.version"
+    },
+    "require-dev": {
+        "marko/testing": "self.version",
+        "pestphp/pest": "^5.3"
+    },
+    "suggest": {
+        "ext-posix": "Required for timeouts: ends a timed-out command with every process it started"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Process\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Marko\\Process\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}

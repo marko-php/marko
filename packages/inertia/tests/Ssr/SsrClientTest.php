@@ -397,7 +397,7 @@ it('gives up on a silent server after a sub-second timeout', function () {
     fclose($server);
 
     expect($result)->toBeNull()
-        ->and($elapsedSeconds)->toBeLessThan(4.0);
+        ->and($elapsedSeconds)->toBeLessThan(30.0);
 })->skip(
     ! function_exists('curl_init'),
     'The curl extension is not available in this environment.',

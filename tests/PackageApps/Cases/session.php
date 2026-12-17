@@ -20,6 +20,7 @@ return new PackageCase(
             use Marko\Routing\Attributes\Get;
             use Marko\Routing\Http\Response;
             use Marko\Session\Contracts\FlashDataInterface;
+            use Marko\Session\Contracts\MessageResponderInterface;
             use Marko\Session\Contracts\SessionInterface;
 
             readonly class SessionController
@@ -27,7 +28,14 @@ return new PackageCase(
                 public function __construct(
                     private SessionInterface $session,
                     private FlashDataInterface $flashData,
+                    private MessageResponderInterface $messageResponder,
                 ) {}
+
+                #[Get('/save')]
+                public function save(): Response
+                {
+                    return $this->messageResponder->message('notice', 'Saved.', 'session.read');
+                }
 
                 #[Get('/store')]
                 public function store(): Response
@@ -39,7 +47,7 @@ return new PackageCase(
                     return new Response('stored');
                 }
 
-                #[Get('/read')]
+                #[Get('/read', name: 'session.read')]
                 public function read(): Response
                 {
                     return Response::json([
@@ -70,5 +78,15 @@ return new PackageCase(
                 'notices' => [],
                 'import' => null,
             ]);
+
+        $client->get('/save')->assertRedirect('/read');
+        $afterRedirect = $client->get('/read')->json();
+        $json = $client->withHeader('Accept', 'application/json')->get('/save');
+        $afterJson = $client->get('/read')->json();
+
+        expect($afterRedirect['notices'])->toBe(['Saved.'])
+            ->and($json->status())->toBe(200)
+            ->and($json->json())->toBe(['message' => 'Saved.'])
+            ->and($afterJson['notices'])->toBeEmpty();
     },
 );

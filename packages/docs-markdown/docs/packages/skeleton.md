@@ -98,8 +98,13 @@ APP_ENV=local
 APP_DEBUG=true
 APP_URL=http://localhost:8000
 
+# Needed by the cache drivers that store data outside the process, by queues
+# and by encrypted columns. Base64 key for the cipher.
+# Generate with: marko encryption:key --write
+ENCRYPTION_KEY=
+
 # Signed URLs (marko/routing). At least 32 bytes; do not reuse ENCRYPTION_KEY.
-# Generate with: php -r 'echo bin2hex(random_bytes(32));'
+# Generate with: marko routing:signing-key --write
 URL_SIGNING_KEY=
 
 # Logging (marko/log). Both handlers ship: file writes to storage/logs (rotated),
@@ -108,7 +113,10 @@ URL_SIGNING_KEY=
 LOG_HANDLERS=file
 ```
 
-`URL_SIGNING_KEY` is empty on purpose: generate a value per environment before you sign URLs (see [Signed URLs](/docs/packages/routing/#signed-urls)). Signing with an empty key throws `UrlSigningException`.
+The two keys are empty on purpose. Generate them per environment, when you need them:
+
+- `marko encryption:key --write` sets `ENCRYPTION_KEY`, which the file and Redis cache drivers, the queue and encrypted columns need (see [Generating a Key](/docs/packages/encryption/#generating-a-key)).
+- `marko routing:signing-key --write` sets `URL_SIGNING_KEY`, which [signed URLs](/docs/packages/routing/#signed-urls) need. Signing with an empty key throws `UrlSigningException`.
 
 `LOG_HANDLERS=file` suits local development: records go to `storage/logs`. Both handler packages are installed, so switching is a configuration change, not a `composer require` --- see [Logging in Production](/docs/guides/logging/#logging-in-production).
 

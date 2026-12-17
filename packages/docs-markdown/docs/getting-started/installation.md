@@ -26,6 +26,8 @@ cp .env.example .env
 
 The `.env` file sets `APP_ENV=local`. Without it, Marko runs as if in production: error pages hide their details, and `marko db:migrate` does not generate migrations.
 
+The file also lists `ENCRYPTION_KEY` and `URL_SIGNING_KEY`, both empty. Fill in the one you need with `marko encryption:key --write` or `marko routing:signing-key --write`. See [Generating a Key](/docs/packages/encryption/#generating-a-key) and [The signing key](/docs/packages/routing/#the-signing-key).
+
 ## Choose Your Stack
 
 Marko's `marko/framework` metapackage bundles the most common packages. You can also install only what you need:

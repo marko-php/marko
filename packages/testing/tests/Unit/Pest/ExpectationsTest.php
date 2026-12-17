@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Event\Event;
 use Marko\Mail\Message;
+use Marko\Process\ProcessResult;
 use Marko\Queue\Job;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
@@ -13,6 +14,7 @@ use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\FakeLogger;
 use Marko\Testing\Fake\FakeMailer;
 use Marko\Testing\Fake\FakeNotificationSender;
+use Marko\Testing\Fake\FakeProcessRunner;
 use Marko\Testing\Fake\FakeQueue;
 use Marko\Testing\Fake\FakeUserPersister;
 use Marko\Testing\Fake\Http\RecordedRequest;
@@ -107,6 +109,37 @@ it('fails toHaveSentRequest when no request matches', function () {
 it('throws clear error when toHaveSentRequest is used on wrong type', function () {
     expect(fn () => expect(new stdClass())->toHaveSentRequest())
         ->toThrow(InvalidArgumentException::class, 'Expected FakeHttpClient');
+});
+
+it('supports the toHaveRun expectation', function () {
+    $runner = new FakeProcessRunner();
+    $runner->stub([], new ProcessResult());
+
+    expect($runner)->not->toHaveRun();
+
+    $runner->run(['git', 'status', '--short']);
+
+    expect($runner)->toHaveRun()
+        ->toHaveRun(['git'])
+        ->toHaveRun(['git', 'status'])
+        ->not->toHaveRun(['git', 'log'])
+        ->not->toHaveRun(['gitk']);
+});
+
+it('fails toHaveRun when no matching command ran', function () {
+    $runner = new FakeProcessRunner();
+    $runner->stub([], new ProcessResult());
+    $runner->run(['git', 'status']);
+
+    expect(fn () => expect($runner)->toHaveRun(['git', 'log']))
+        ->toThrow(ExpectationFailedException::class, "Expected a process starting with 'git' 'log' to run")
+        ->and(fn () => expect(new FakeProcessRunner())->toHaveRun())
+        ->toThrow(ExpectationFailedException::class, 'Expected at least one process to run but none did.');
+});
+
+it('throws clear error when toHaveRun is used on wrong type', function () {
+    expect(fn () => expect(new stdClass())->toHaveRun())
+        ->toThrow(InvalidArgumentException::class, 'Expected FakeProcessRunner');
 });
 
 it('registers toHaveStored expectation for FakeFilesystem', function () {

@@ -70,14 +70,35 @@ $this->encryptor->decrypt($encrypted, 'users.nickname'); // throws DecryptionExc
 
 Values encrypted before you started passing `$aad` were bound to empty associated data. While `encryption.aad_fallback` is `true` (the default for this release), a failed decryption with a non-empty `$aad` is retried with empty associated data, so those values keep decrypting. Re-encrypt them (read and save each value) and then set `ENCRYPTION_AAD_FALLBACK=false`; until you do, legacy values can still be moved between fields. The default changes to `false` in a future release.
 
+### Generating a Key
+
+`encryption:key` generates a key of the length the configured cipher needs:
+
+```bash
+marko encryption:key          # print a new key
+marko encryption:key --write  # set it as ENCRYPTION_KEY in .env
+```
+
+`--write` refuses when `ENCRYPTION_KEY` already has a value, and the command never prints an existing key. It also works without an encryption driver, in an app that needs the key only for the cache or the queue. See [Writing a secret to .env](/docs/packages/config/#writing-a-secret-to-env) for when it refuses.
+
 ### Rotating the Key
 
-Move the current key into `encryption.previous_keys` and set a new `ENCRYPTION_KEY`. New values are always encrypted with the current key; decryption tries the current key first, then each previous key in order:
+```bash
+marko encryption:key --write --force
+```
+
+This sets a new `ENCRYPTION_KEY` and puts the old one first in `ENCRYPTION_PREVIOUS_KEYS`. New values are always encrypted with the current key; decryption tries the current key first, then each previous key in order. Where the keys are set in the server's environment instead of `.env`, print a new key and make the same two changes there:
 
 ```dotenv
 ENCRYPTION_KEY=new-base64-key
 ENCRYPTION_PREVIOUS_KEYS=old-base64-key,older-base64-key
 ```
+
+After a change, restart running workers, and run `marko discovery:cache` again if the server uses the discovery cache.
+
+:::caution
+Cached values and queued jobs are signed with the current key only. After a rotation, values in the cache and jobs still waiting in the queue are refused. Let the queue run empty before you rotate, and expect a cold cache. With the Redis cache driver, run `marko cache:clear` too, because reading a value signed with the old key throws.
+:::
 
 Once every stored value has been re-encrypted with the new key, remove the old key from the list. Each previous key must be valid for the configured cipher, or construction fails with `EncryptionException`.
 
@@ -128,7 +149,7 @@ return [
 | `previous_keys` | `ENCRYPTION_PREVIOUS_KEYS` | `[]` | Comma-separated retired keys, used for decryption only (see [Rotating the Key](#rotating-the-key)) |
 | `aad_fallback` | `ENCRYPTION_AAD_FALLBACK` | `true` | Retry decryption with empty associated data (see [Binding Ciphertext with Associated Data](#binding-ciphertext-with-associated-data)) |
 
-Generate a key with: `base64_encode(random_bytes(32))` (use `random_bytes(16)` for `aes-128-gcm`)
+Generate a key with `marko encryption:key` (see [Generating a Key](#generating-a-key)).
 
 ## API Reference
 
@@ -150,6 +171,17 @@ public function decrypt(
 The plaintext `$value` carries `#[SensitiveParameter]`, so it is hidden from stack traces. Attributes are not inherited, so a custom encryptor must repeat it on its own `encrypt()`.
 
 `encrypt()` throws `EncryptionException` on failure. `decrypt()` throws `DecryptionException` for invalid payloads, wrong keys, mismatched associated data, or tampered data.
+
+### EncryptionKeyGeneratorInterface
+
+```php
+use Marko\Encryption\Contracts\EncryptionKeyGeneratorInterface;
+
+public function generate(): string;
+public function accepts(#[SensitiveParameter] string $key): bool;
+```
+
+`generate()` returns a new key in the form `encryption.key` takes, and `accepts()` says whether the configured cipher can use a key. An encryption driver binds its own implementation. Without a driver, `marko/encryption` falls back to `FallbackKeyGenerator`, which knows the key length of the AES ciphers and throws `NoDriverException` for any other.
 
 ### EncryptionConfig
 

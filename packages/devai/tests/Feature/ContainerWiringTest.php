@@ -49,6 +49,7 @@ function bootDevAiContainer(
     $registry = new BindingRegistry($container);
 
     $registry->registerModule($parser->parse(dirname(__DIR__, 3) . '/codeindexer'));
+    $registry->registerModule($parser->parse(dirname(__DIR__, 3) . '/process'));
     $registry->registerModule($parser->parse(dirname(__DIR__, 2)));
 
     if ($runner !== null) {

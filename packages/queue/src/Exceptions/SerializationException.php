@@ -56,7 +56,7 @@ class SerializationException extends QueueException
         return new self(
             message: 'Cannot sign or verify queue job payload: the encryption key is empty.',
             context: 'Reading encryption.key from config for HMAC signing.',
-            suggestion: 'Set the ENCRYPTION_KEY environment variable before starting the queue worker.',
+            suggestion: 'Set the ENCRYPTION_KEY environment variable before starting the queue worker. Generate one with: marko encryption:key --write',
         );
     }
 }
