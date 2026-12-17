@@ -1,6 +1,6 @@
 # marko/filesystem-local
 
-Local filesystem driver--reads and writes files on disk with path traversal protection and atomic writes.
+Local filesystem driver--reads and writes files on disk with path traversal protection, atomic writes and ranged reads, plus signed URLs and direct uploads when configured.
 
 ## Installation
 

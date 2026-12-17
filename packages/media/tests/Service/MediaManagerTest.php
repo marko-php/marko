@@ -272,6 +272,17 @@ function makeFilesystemManager(
             $this->fakeDisks[(string) $name] = $disk;
         }
 
+        public function capability(
+            string $capability,
+            ?string $disk = null,
+        ): object {
+            throw new FilesystemException(
+                message: "Fake filesystem manager has no capability $capability",
+                context: 'Fake filesystem manager',
+                suggestion: 'Media does not ask for disk capabilities',
+            );
+        }
+
         public function disk(
             ?string $name = null,
         ): FilesystemInterface {

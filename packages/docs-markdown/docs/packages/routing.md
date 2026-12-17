@@ -1034,7 +1034,7 @@ Always build a request-derived path with [`SafePath::join()`](#parameter-values-
 
 #### Files on a filesystem disk
 
-`FilesystemFileSource` serves a file from any [`marko/filesystem`](/docs/packages/filesystem/) disk (local, S3) through `readStream()`. marko/routing only suggests marko/filesystem, so install it and a driver first:
+`FilesystemFileSource` serves a file from any [`marko/filesystem`](/docs/packages/filesystem/) disk (local, S3). A whole file streams through `readStream()`. marko/routing only suggests marko/filesystem, so install it and a driver first:
 
 ```bash
 composer require marko/filesystem marko/filesystem-local
@@ -1048,7 +1048,7 @@ $source = new FilesystemFileSource($this->filesystemManager->disk('videos'), $pa
 return FileResponse::fromSource($request, $source);
 ```
 
-On a stream that cannot seek, a range is reached by reading and discarding the bytes before it. Implement `FileSourceInterface` yourself for any other storage.
+A request for a range is answered with `readRange()` when the disk has [ranged reads](/docs/packages/filesystem/#reading-a-byte-range). On S3 that is an HTTP `Range` request, so only the range is fetched. A plugin or Preference that changes what `readStream()` returns does not see these requests: cover `readRange()` too. On a disk without ranged reads, the bytes before the range are skipped: by seeking, or on a stream that cannot seek by reading and discarding them. Implement `FileSourceInterface` yourself for any other storage.
 
 #### Content-Disposition
 

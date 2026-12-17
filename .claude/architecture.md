@@ -209,7 +209,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/filesystem` | Interface | `FilesystemInterface`, file operations |
+| `marko/filesystem` | Interface | `FilesystemInterface`, file operations; optional capability contracts `RangedReadInterface`, `TemporaryUrlInterface`, `DirectUploadInterface`, fetched with `FilesystemManagerInterface::capability()` |
 | `marko/filesystem-local` | Driver | Local disk operations |
 | `marko/filesystem-s3` | Driver | Amazon S3 and S3-compatible storage |
 
