@@ -6,7 +6,7 @@
          cacheDirectory=".phpunit.cache"
 >
     <php>
-        <env name="APP_ENV" value="testing"/>
+        <env name="APP_ENV" value="testing" force="true"/>
     </php>
     <testsuites>
         <testsuite name="App">

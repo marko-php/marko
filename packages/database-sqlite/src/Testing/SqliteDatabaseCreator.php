@@ -36,7 +36,14 @@ readonly class SqliteDatabaseCreator extends AbstractDatabaseCreator
         $directory = dirname($config->database);
 
         if (!is_dir($directory)) {
-            mkdir($directory, 0775, true, StreamContext::throwing());
+            try {
+                mkdir($directory, 0775, true, StreamContext::throwing());
+            } catch (StreamException $exception) {
+                // Parallel workers share the directory, and another one may have made it just now.
+                if (!is_dir($directory)) {
+                    throw $exception;
+                }
+            }
         }
 
         file_put_contents($config->database, '', context: StreamContext::throwing());

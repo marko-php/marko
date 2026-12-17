@@ -46,7 +46,7 @@ class DatabaseTestException extends MarkoException
         return new self(
             message: "Refusing to run database tests in the '$environment' environment.",
             context: 'TestDatabase migrates the database and RefreshDatabase/TruncateDatabase change its data; an unset APP_ENV counts as production.',
-            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing"/> in phpunit.xml) and point config/database.php at a dedicated test database.',
+            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing" force="true"/> in phpunit.xml) and point config/database.php at a dedicated test database.',
         );
     }
 
@@ -68,7 +68,7 @@ class DatabaseTestException extends MarkoException
             context: 'TEST_TOKEN is set, so TestDatabase would create and migrate a database named after the configured one. '
                 . 'That runs only when APP_ENV is a testing environment ('
                 . implode(', ', AppEnvironment::TESTING_NAMES) . ').',
-            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing"/> in phpunit.xml; '
+            suggestion: 'Set APP_ENV=testing for the test run (for example <env name="APP_ENV" value="testing" force="true"/> in phpunit.xml; '
                 . 'MARKO_ENV, when set, takes precedence over APP_ENV).',
         );
     }

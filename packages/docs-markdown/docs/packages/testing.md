@@ -584,7 +584,7 @@ Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/pac
 `marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 
 - **Pest**: `marko/testing` declares a second Pest plugin, `Marko\Testing\Pest\ShutdownApplicationsPlugin`, which runs the shutdown after every test, plain `it()` tests included. There is nothing to add to `Pest.php`.
-- **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`.
+- **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`. A test class that extends PHPUnit's own `TestCase` gets neither the shutdown nor the undo of `swap()` and `actingAs()`: call `BootedApplications::shutdownAll()` in its `tearDown()`.
 
 An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
 
@@ -740,7 +740,7 @@ $this->http->actingAs(new FakeAuthenticatable(id: 7))
 $this->http->actingAs($apiUser, 'api')->getJson('/api/me')->assertOk();
 ```
 
-The user lasts until the test ends. This also holds for a client on a shared application (`$database->client()` or `TestClient::forApplication()`): a user set in `beforeAll()` is gone after the first test, and the next test starts without one. Of two `actingAs()` calls in one test the last one wins, and both are undone at the end.
+The user lasts until the test ends (with Pest or `Marko\Testing\TestCase`, see [Shutdown after each test](#shutdown-after-each-test)). This also holds for a client on a shared application (`$database->client()` or `TestClient::forApplication()`): a user set in `beforeAll()` is gone after the first test, and the next test starts without one. Of two `actingAs()` calls in one test the last one wins, and both are undone at the end.
 
 `actingAs()` needs the `marko/authentication` module loaded by the application.
 
@@ -892,10 +892,12 @@ The helpers refuse to run in production, and an unset `APP_ENV` counts as produc
 
 ```xml title="phpunit.xml"
 <php>
-    <env name="APP_ENV" value="testing"/>
+    <env name="APP_ENV" value="testing" force="true"/>
     <env name="DB_DATABASE" value="myapp_test"/>
 </php>
 ```
+
+`force="true"` makes the line win over an `APP_ENV` that your shell or container already exports. Apps from `marko/skeleton` have it in their `phpunit.xml`.
 
 Migrating the database (`TestDatabase::boot()`) and `RefreshDatabase` run in any environment except production, because they leave existing data in place. Operations that delete data (`TruncateDatabase::truncate()` and `fresh: true`) and the [per-worker databases](#parallel-runs) of a parallel run run only when the environment is `testing` or `test`. Production, development (`development`, `dev`, `local`), `staging`, `qa` and any other name, including a typo, are refused, because only a testing environment shows that the database is disposable. If `MARKO_ENV` is set, it takes precedence over `APP_ENV`.
 
@@ -972,7 +974,7 @@ PHPUnit test cases call the same methods from `setUp()` and `tearDown()`:
 ```php
 use Marko\Testing\Database\RefreshDatabase;
 use Marko\Testing\Database\TestDatabase;
-use PHPUnit\Framework\TestCase;
+use Marko\Testing\TestCase;
 
 class ShowRepositoryTest extends TestCase
 {
@@ -980,6 +982,8 @@ class ShowRepositoryTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $this->refresh = new RefreshDatabase(TestDatabase::boot(dirname(__DIR__, 2)));
         $this->refresh->begin();
     }
@@ -987,6 +991,8 @@ class ShowRepositoryTest extends TestCase
     protected function tearDown(): void
     {
         $this->refresh->rollback();
+
+        parent::tearDown();
     }
 }
 ```
@@ -1059,7 +1065,7 @@ This needs a testing environment (`testing` or `test`; see [Test environment](#t
 
 The database user needs the right to create databases. If it does not have it, create `<database>_test_<token>` by hand for every worker before the run.
 
-Without a `TEST_TOKEN` (a plain `pest` run), `TestDatabase` uses the configured database as it is and does not create it. `TestClient::boot()` always uses the configured database.
+Without a `TEST_TOKEN` (a plain `pest` run), `TestDatabase` uses the configured database as it is and does not create it. `TestClient::boot()` always uses the configured database, and so does a package with a database setting of its own outside `config/database.php`, such as `PUBSUB_PGSQL_DATABASE` of [`marko/pubsub-pgsql`](/docs/packages/pubsub-pgsql/).
 
 If your `config/database.php` already adds `TEST_TOKEN` to the database name, remove that: `TestDatabase` adds it now, and the name would carry the token twice.
 
@@ -1081,7 +1087,9 @@ it('sends a welcome mail', function () {
 });
 ```
 
-A singleton that was already built keeps the old object. Swap before the service is first used, and swap the singleton itself when it has been built. Do not swap `ConnectionInterface` or `TransactionInterface` while `RefreshDatabase` is active: its rollback runs before the swap is undone, so it would roll back the replacement and not the real connection.
+The service is put back with Pest or `Marko\Testing\TestCase` (see [Shutdown after each test](#shutdown-after-each-test)).
+
+A singleton that was already built keeps the old object. Swap before the service is first used, and swap the singleton itself when it has been built. The reverse can happen too: a singleton built before the swap that creates its helpers later, as a manager does with its drivers, keeps a helper it first created during the swap. Do not swap `ConnectionInterface` or `TransactionInterface` while `RefreshDatabase` is active: its rollback runs before the swap is undone, so it would roll back the replacement and not the real connection.
 
 ## Pest Expectations
 
