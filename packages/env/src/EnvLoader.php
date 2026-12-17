@@ -89,9 +89,8 @@ class EnvLoader
             return;
         }
 
-        [$name, $value] = explode('=', $line, 2);
+        [$name, $rawValue] = explode('=', $line, 2);
         $name = trim($name);
-        $value = trim($value);
 
         // Skip empty names
         if ($name === '') {
@@ -103,8 +102,7 @@ class EnvLoader
             throw EnvException::reservedRequestHeaderName($name, $file, $lineNumber);
         }
 
-        // Remove surrounding quotes if present
-        $value = $this->unquote($value);
+        $value = $this->valueOf($rawValue);
 
         // Don't overwrite existing environment variables
         // This allows system env vars to take precedence
@@ -120,17 +118,32 @@ class EnvLoader
     }
 
     /**
-     * Remove surrounding quotes from a value.
+     * The value of a line: the text after the first "=", without a comment.
      *
-     * Supports both single and double quotes.
+     * 1. A quote opens the value and a closing quote of the same kind is
+     *    followed by whitespace and "#": the text between them is the value.
+     * 2. Matching quotes surround the whole value: the text inside is the value.
+     * 3. Otherwise a comment starts at the first "#" that follows whitespace.
+     *
+     * A "#" without whitespace before it is part of the value.
      */
-    private function unquote(
-        string $value,
+    private function valueOf(
+        string $rawValue,
     ): string {
-        if (preg_match('/^(["\'])(.*)\\1$/', $value, $matches)) {
+        if (preg_match('/^\\s*(["\'])(.*?)\\1\\s+#/', $rawValue, $matches) === 1) {
             return $matches[2];
         }
 
-        return $value;
+        $trimmed = trim($rawValue);
+
+        if (preg_match('/^(["\'])(.*)\\1$/', $trimmed, $matches) === 1) {
+            return $matches[2];
+        }
+
+        if (preg_match('/^(.*?)\\s+#/', $rawValue, $matches) === 1) {
+            $rawValue = $matches[1];
+        }
+
+        return trim($rawValue);
     }
 }

@@ -79,7 +79,7 @@ class EnvFileException extends ConfigException
         return new self(
             message: "Environment variable \"$name\" would be read back from the .env file as a different value",
             context: "While checking the new .env text for \"$name\": nothing was written",
-            suggestion: 'Use a value that does not start and end with a quote or contain a line break',
+            suggestion: 'Use a value that does not start and end with a quote, contain a line break or contain whitespace followed by #',
         );
     }
 

@@ -231,8 +231,10 @@ readonly class GenerateApiSecretCommand implements CommandInterface
 }
 ```
 
-- `set()` fills a variable that is missing or empty.
+- `set()` fills a variable that is missing or empty. A variable with only a [comment](/docs/packages/env/#env-file-format) (`API_SECRET=  # set on the server`) is empty.
 - `rotate()` replaces a value and puts the old one first in a comma-separated previous-keys variable.
+
+Both keep a comment that follows the value.
 
 The file is replaced in one step, so it is never half written, and it keeps its owner, its mode and, when `.env` is a symlink, the link. Every refusal throws an `EnvFileException`, changes nothing and never shows a value:
 
@@ -240,7 +242,7 @@ The file is replaced in one step, so it is never half written, and it keeps its 
 - `set()`: the variable already has a value.
 - The server's real environment sets the variable to something else. It wins over `.env`, so a new value there would have no effect.
 - `rotate()`: the old value is not a usable key, or can't be one item of a comma-separated list.
-- The value would be read back as something else: it contains a line break, has spaces at either end, or starts and ends with a quote.
+- The value would be read back as something else: it contains a line break or whitespace followed by `#`, has spaces at either end, or starts and ends with a quote.
 - Another process is changing the file.
 
 ### Scoped Configuration (Multi-tenant)

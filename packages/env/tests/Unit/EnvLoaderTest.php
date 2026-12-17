@@ -262,3 +262,73 @@ it('still loads other variables from a .env file without HTTP_ names', function 
     expect($_ENV['MARKO_ENV_LOADER_TEST_SAFE'])->toBe('ok')
         ->and($_ENV['TEST_VAR'])->toBe('hello');
 });
+
+it('ignores a comment after an unquoted value', function (string $line, string $expected) {
+    file_put_contents($this->tempDir . '/.env', $line);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV['TEST_VAR'])->toBe($expected);
+})->with([
+    'one space' => ['TEST_VAR=abc # note', 'abc'],
+    'a tab' => ["TEST_VAR=abc\t# note", 'abc'],
+    'several spaces' => ['TEST_VAR=abc   # note', 'abc'],
+    'a second #' => ['TEST_VAR=abc # one # two', 'abc'],
+    'quotes in the comment' => ['TEST_VAR=abc # say "hi" and \'bye\'', 'abc'],
+]);
+
+it('reads a value that is only a comment as empty', function (string $line) {
+    file_put_contents($this->tempDir . '/.env', $line);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV['TEST_VAR'])->toBe('');
+})->with([
+    'spaces then a comment' => ['TEST_VAR=  # note'],
+    'one space then a comment' => ['TEST_VAR= #note'],
+]);
+
+it('keeps a # that does not follow whitespace', function (string $line, string $expected) {
+    file_put_contents($this->tempDir . '/.env', $line);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV['TEST_VAR'])->toBe($expected);
+})->with([
+    'a color' => ['TEST_VAR=#ff0000', '#ff0000'],
+    'a path' => ['TEST_VAR=/a#b', '/a#b'],
+    'several #' => ['TEST_VAR=a#b#c', 'a#b#c'],
+    'a # and a word' => ['TEST_VAR=# x', '# x'],
+]);
+
+it('keeps a # inside quotes', function (string $line, string $expected) {
+    file_put_contents($this->tempDir . '/.env', $line);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV['TEST_VAR'])->toBe($expected);
+})->with([
+    'double quotes' => ['TEST_VAR="a#b"', 'a#b'],
+    'single quotes' => ["TEST_VAR='a#b'", 'a#b'],
+    'double quotes with whitespace' => ['TEST_VAR="a # b"', 'a # b'],
+    'single quotes with whitespace' => ["TEST_VAR='a # b'", 'a # b'],
+]);
+
+it('ignores a comment after a quoted value', function (string $line, string $expected) {
+    file_put_contents($this->tempDir . '/.env', $line);
+
+    $loader = new EnvLoader();
+    $loader->load($this->tempDir);
+
+    expect($_ENV['TEST_VAR'])->toBe($expected);
+})->with([
+    'double quotes' => ['TEST_VAR="a b" # note', 'a b'],
+    'single quotes' => ["TEST_VAR='a b' # note", 'a b'],
+    'a # inside the quotes' => ['TEST_VAR="a # b" # note', 'a # b'],
+    'quotes in the comment' => ['TEST_VAR="a b" # say "hi"', 'a b'],
+    'empty quotes' => ['TEST_VAR="" # note', ''],
+]);

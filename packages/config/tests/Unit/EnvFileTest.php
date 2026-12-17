@@ -636,3 +636,139 @@ it('refuses while another process is changing the file and leaves it unchanged',
         fclose($other);
     }
 });
+
+/**
+ * What EnvLoader reads for a name in the directory's .env, or null when it defines none.
+ */
+function loadedValue(
+    string $directory,
+    string $name,
+): ?string {
+    forgetEnvFileVariable($name);
+    new EnvLoader()->load($directory);
+
+    try {
+        return $_ENV[$name] ?? null;
+    } finally {
+        forgetEnvFileVariable($name);
+    }
+}
+
+it('reads every line like EnvLoader does', function (string $rawValue): void {
+    $name = 'MARKO_ENVFILE_TEST_SAMELINE';
+    $previousName = 'MARKO_ENVFILE_TEST_SAMELINE_PREVIOUS';
+    $original = "A=1\n$name=$rawValue\n";
+    $loaded = loadedValue(envFileProject($original), $name);
+    $setDirectory = envFileProject($original);
+
+    if ($loaded === '') {
+        envFileFor($setDirectory)->set($name, 'new-value');
+
+        expect(loadedValue($setDirectory, $name))->toBe('new-value');
+    } else {
+        expect(fn () => envFileFor($setDirectory)->set($name, 'new-value'))
+            ->toThrow(EnvFileException::class, $name)
+            ->and(file_get_contents($setDirectory . '/.env'))->toBe($original);
+    }
+
+    if ($loaded === '') {
+        return;
+    }
+
+    $rotateDirectory = envFileProject($original);
+    $rotate = fn () => envFileFor($rotateDirectory)->rotate(
+        $name,
+        'new-value',
+        $previousName,
+        fn (string $key): bool => true,
+    );
+
+    if (str_contains($loaded, ' #')) {
+        expect($rotate)->toThrow(EnvFileException::class, $previousName)
+            ->and(file_get_contents($rotateDirectory . '/.env'))->toBe($original);
+
+        return;
+    }
+
+    $rotate();
+
+    expect(file_get_contents($rotateDirectory . '/.env'))->toContain("\n$previousName=$loaded\n");
+})->with([
+    'plain' => 'abc',
+    'padded' => '  abc  ',
+    'double quotes' => '"abc"',
+    'single quotes with a space' => "'a b'",
+    'empty' => '',
+    'spaces only' => '   ',
+    'a color' => '#ff0000',
+    'a # in a path' => '/a#b',
+    'several #' => 'a#b#c',
+    'a # and a word' => '# x',
+    'a # in double quotes' => '"a#b"',
+    'a # after whitespace in quotes' => '"a # b"',
+    'a comment' => 'abc # note',
+    'a comment after a tab' => "abc\t# note",
+    'a comment after several spaces' => 'abc   # note',
+    'a second #' => 'abc # one # two',
+    'quotes in the comment' => 'abc # say "hi" and \'bye\'',
+    'only a comment' => '  # note',
+    'only a comment without a space' => ' #note',
+    'a quoted value and a comment' => '"a b" # note',
+    'a single-quoted value and a comment' => "'a b' # note",
+    'a # in quotes and a comment' => '"a # b" # note',
+    'quotes in the comment of a quoted value' => '"a b" # say "hi"',
+    'empty quotes and a comment' => '"" # note',
+]);
+
+it('keeps the comment after a value it writes', function (string $eol): void {
+    $setName = 'MARKO_ENVFILE_TEST_KEEPSET';
+    $name = 'MARKO_ENVFILE_TEST_KEEPROTATE';
+    $previousName = 'MARKO_ENVFILE_TEST_KEEPROTATE_PREVIOUS';
+
+    $directory = envFileProject("A=1$eol$setName=  # a note$eol$setName=later$eol");
+    envFileFor($directory)->set($setName, 'new-value');
+
+    expect(file_get_contents($directory . '/.env'))
+        ->toBe("A=1$eol$setName=new-value  # a note$eol$setName=later$eol");
+
+    $directory = envFileProject("A=1$eol$name=\"old-key\" # now\t# a note$eol$previousName=old-a #   was$eol");
+    envFileFor($directory)->rotate(
+        $name,
+        'new-key',
+        $previousName,
+        fn (string $key): bool => true,
+    );
+
+    expect(file_get_contents($directory . '/.env'))
+        ->toBe("A=1$eol$name=new-key # now\t# a note$eol$previousName=old-key,old-a #   was$eol");
+})->with([
+    'a line feed' => "\n",
+    'a carriage return and a line feed' => "\r\n",
+]);
+
+it('refuses a value that a comment would cut', function (): void {
+    $name = 'MARKO_ENVFILE_TEST_CUT';
+    $previousName = 'MARKO_ENVFILE_TEST_CUT_PREVIOUS';
+    $original = "A=1\n$name=\n";
+    $directory = envFileProject($original);
+
+    try {
+        envFileFor($directory)->set($name, 'abc # def');
+        $caught = null;
+    } catch (EnvFileException $caught) {
+    }
+
+    expect($caught)->toBeInstanceOf(EnvFileException::class)
+        ->and($caught->getSuggestion())->toContain('whitespace followed by #')
+        ->and(file_get_contents($directory . '/.env'))->toBe($original);
+
+    try {
+        envFileFor($directory)->rotate($name, 'abc # def', $previousName, fn (string $key): bool => true);
+        $caught = null;
+    } catch (EnvFileException $caught) {
+    }
+
+    expect($caught)->toBeInstanceOf(EnvFileException::class)
+        ->and($caught->getSuggestion())->toContain('whitespace followed by #')
+        ->and(file_get_contents($directory . '/.env'))->toBe($original);
+});
