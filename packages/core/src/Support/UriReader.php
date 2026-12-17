@@ -19,7 +19,9 @@ use Uri\Rfc3986\Uri;
  *
  * The result is for reading components. Callers keep using the original
  * string as the URL and never rebuild one with `toString()` or
- * `toRawString()`, because both rewrite IPv6 hosts.
+ * `toRawString()`, because both rewrite IPv6 hosts. `origin()` is the one
+ * place this helper builds a string: `scheme://host[:port]` in lower case,
+ * without user info and without the default port of http or https.
  *
  * `read()` refuses a port written with more than five digits or above 65535.
  * It does not check the host name or that a scheme is present; callers do.
@@ -28,6 +30,11 @@ use Uri\Rfc3986\Uri;
  */
 class UriReader
 {
+    private const array DEFAULT_PORTS = [
+        'http' => 80,
+        'https' => 443,
+    ];
+
     private const string AUTHORITY_PATTERN = '/\A(?:[A-Za-z][A-Za-z0-9+.\-]*:)?\/\/[^\/?#]*/';
 
     private const string PORT_PATTERN = '/:(\d*)\z/';
@@ -50,6 +57,33 @@ class UriReader
         );
 
         return Uri::parse($prefix . $encoded);
+    }
+
+    /**
+     * The origin of a URL (`scheme://host[:port]`), with the scheme and host in lower case
+     * and without the default port of http or https. Null when the URL cannot be read, or
+     * has no scheme or no host.
+     */
+    public static function origin(
+        string $url,
+    ): ?string {
+        $uri = self::read($url);
+        $scheme = $uri?->getScheme();
+        $host = $uri?->getHost();
+
+        if (
+            $scheme === null
+            || $host === null
+            || $host === ''
+        ) {
+            return null;
+        }
+
+        $port = $uri->getPort();
+
+        return ($port === null || $port === (self::DEFAULT_PORTS[$scheme] ?? null))
+            ? $scheme . '://' . $host
+            : $scheme . '://' . $host . ':' . $port;
     }
 
     private static function hasReadablePort(
