@@ -1,6 +1,6 @@
 # marko/forms
 
-Server-rendered form round trips for Marko --- redirect back with flashed validation errors and old input, plus `csrf_field()`, `old()` and `errors()` template helpers for Latte and Twig.
+Server-rendered form round trips for Marko --- redirect back with flashed validation errors and old input (and, opt-in, for an expired CSRF token), plus `csrf_field()`, `old()` and `errors()` template helpers for Latte and Twig.
 
 ## Installation
 

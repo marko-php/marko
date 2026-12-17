@@ -25,8 +25,17 @@ class FormsException extends MarkoException
     ): self {
         return new self(
             message: "forms.fallback_redirect must be a path on this site, got '$path'",
-            context: 'ValidationErrorResponder redirects there when the request has no same-origin Referer',
+            context: 'ValidationErrorResponder and ExpiredCsrfTokenResponder redirect there when the request has no same-origin Referer',
             suggestion: "Set forms.fallback_redirect in config/forms.php to a path starting with a single '/', for example '/'",
+        );
+    }
+
+    public static function blankExpiredCsrfTokenMessage(): self
+    {
+        return new self(
+            message: 'forms.csrf_expired.message must not be empty',
+            context: 'ExpiredCsrfTokenResponder shows it when a form is posted with an expired CSRF token',
+            suggestion: "Set forms.csrf_expired.message in config/forms.php to the text users should see, for example 'Your session expired. Please try again.'",
         );
     }
 

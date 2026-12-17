@@ -3,7 +3,7 @@ title: marko/forms
 description: Server-rendered form round trips --- redirect back with flashed validation errors and old input, plus csrf_field(), old() and errors() template helpers.
 ---
 
-Server-rendered form round trips for Marko. A form posts, validation fails, the user is redirected back, and the form shows each field's errors with the previous input filled in. `marko/forms` provides each step once: the `ValidationErrorResponder`, next-request storage for the errors and old input, and template helpers that work in Latte and Twig alike.
+Server-rendered form round trips for Marko. A form posts, validation fails, the user is redirected back, and the form shows each field's errors with the previous input filled in. `marko/forms` provides each step once: the `ValidationErrorResponder`, next-request storage for the errors and old input, and template helpers that work in Latte and Twig alike. The `ExpiredCsrfTokenResponder` does the same round trip for a form posted with an expired CSRF token, and is off until you turn it on.
 
 Installing the package is the opt-in: every route that throws `ValidationException` for an HTML request gets the redirect back. JSON requests are left alone and keep getting the `422` response from [marko/validation](/docs/packages/validation/#throw-on-failure).
 
@@ -28,13 +28,25 @@ return [
         'current_password',
     ],
 
-    // Where ValidationErrorResponder sends the user when the request has
-    // no Referer, or one from another origin. Must be a path on this site.
+    // Where ValidationErrorResponder and ExpiredCsrfTokenResponder send the
+    // user when the request has no Referer, or one from another origin. Must
+    // be a path on this site.
     'fallback_redirect' => '/',
+
+    // A form posted with an expired CSRF token.
+    'csrf_expired' => [
+        // false answers with the bare 419 page. true sends the user back to the
+        // form (303) with the message below, and the old input when the post
+        // came from this site. JSON requests always get the 419.
+        'redirect' => false,
+
+        // Shown on the form as an error under the '_token' key. Must not be empty.
+        'message' => 'Your session expired. Please try again.',
+    ],
 ];
 ```
 
-Both keys are required. `fallback_redirect` must start with a single `/`; anything else (a full URL, `//host`) throws `FormsException`.
+These are the defaults. Your own file only needs the keys you change. `fallback_redirect` must start with a single `/`; anything else (a full URL, `//host`) throws `FormsException`. A blank `csrf_expired.message` throws `FormsException` when the message is used.
 
 ## Usage
 
@@ -124,7 +136,7 @@ The password fields are never refilled: `password` and `password_confirmation` a
 
 ### Testing a Form
 
-The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419`. Load the form first, then send the token from the `XSRF-TOKEN` cookie:
+The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419` (unless [the expired token redirect](#expired-csrf-tokens) is on). Load the form first, then send the token from the `XSRF-TOKEN` cookie:
 
 ```php
 it('sends the registration form back with errors', function (): void {
@@ -156,6 +168,57 @@ The request's host is `Request::host()`: behind a proxy listed in `routing.trust
 It also passes on a route without a session (one that excludes `SessionMiddleware`), so a stateless route keeps the `422` response, and on every other HTTP exception. The redirect is built at the depth the exception was thrown, so it still flows back out through every middleware: `SessionMiddleware` saves the flashed state, and headers added by outer middleware are kept.
 
 To handle validation failures differently, register your own responder with a higher priority, or replace this one with a `#[Preference]`.
+
+### Expired CSRF Tokens
+
+A form that sits open until the session expires posts a stale token. By default the user sees the bare `419` page. To send them back to the form instead, turn on the redirect:
+
+```php title="config/forms.php"
+return [
+    'csrf_expired' => [
+        'redirect' => true,
+    ],
+];
+```
+
+`ExpiredCsrfTokenResponder` then turns the `CsrfTokenMismatchException` into a `303` back to the form. The form gets one error under the key `_token` (`ExpiredCsrfTokenResponder::ERROR_KEY`) and the old input, without the token, uploaded files and `never_flash` fields. Print the error with one line in the template:
+
+```latte
+{if $errors->has('_token')}<p class="error">{$errors->first('_token')}</p>{/if}
+```
+
+The same line in Twig:
+
+```twig
+{% if errors.has('_token') %}<p class="error">{{ errors.first('_token') }}</p>{% endif %}
+```
+
+JSON requests and routes without a session keep the `419`.
+
+Before you turn it on, know that:
+
+- A missing token counts as an expired one. A form without `csrf_field()`, or a webhook route without [`#[WithoutMiddleware(CsrfMiddleware::class)]`](/docs/packages/security/), then gets the redirect instead of a `419`.
+- A form that does not print the `_token` error sends the user back without a word. The login form of the [admin panel](/docs/packages/admin-panel/) is one: override its template to print the error.
+
+A failed CSRF check may be a forged cross-site post, so the old input is flashed only when the `Referer` has the request's host and port, the same rule as `ValidationErrorResponder`. Otherwise the user goes to `fallback_redirect` with the message and no input. Show the message on that page too.
+
+To translate the message, replace the responder with a `#[Preference]` that overrides `message()`. The class is `readonly`, so the subclass must be too:
+
+```php title="app/account/src/Forms/TranslatedExpiredCsrfTokenResponder.php"
+use Marko\Core\Attributes\Preference;
+use Marko\Forms\ExpiredCsrfTokenResponder;
+
+#[Preference(replaces: ExpiredCsrfTokenResponder::class)]
+readonly class TranslatedExpiredCsrfTokenResponder extends ExpiredCsrfTokenResponder
+{
+    protected function message(): string
+    {
+        return 'Ihre Sitzung ist abgelaufen. Bitte versuchen Sie es erneut.';
+    }
+}
+```
+
+Or leave `message` alone and print your own text in the template when `$errors->has('_token')`.
 
 ### Template Helpers
 
@@ -226,9 +289,9 @@ Reading never consumes the state. It is stored with [next-request flash data](/d
 
 | Exception | When |
 |-----------|------|
-| `FormsException` | A `never_flash` entry is not a non-empty string, `fallback_redirect` is not a local path, or a template writes to `$old` |
+| `FormsException` | A `never_flash` entry is not a non-empty string, `fallback_redirect` is not a local path, `csrf_expired.message` is blank when it is used, or a template writes to `$old` |
 | `InvalidFlashDataException` | The flashed input holds an object other than an uploaded file (from [marko/session](/docs/packages/session/#exceptions)) |
-| `ConfigNotFoundException` | `forms.never_flash` or `forms.fallback_redirect` is missing |
+| `ConfigNotFoundException` | `forms.never_flash`, `forms.fallback_redirect`, `forms.csrf_expired.redirect` or `forms.csrf_expired.message` is missing |
 
 ## API Reference
 
@@ -238,6 +301,19 @@ Reading never consumes the state. It is stored with [next-request flash data](/d
 
 ```php
 use Marko\Forms\ValidationErrorResponder;
+
+public function respond(
+    HttpExceptionInterface $exception,
+    Request $request,
+): ?Response;
+```
+
+### ExpiredCsrfTokenResponder
+
+`#[HttpExceptionResponder]` for `CsrfTokenMismatchException`. When `forms.csrf_expired.redirect` is on, it redirects the form back with the message flashed under `ERROR_KEY` (`'_token'`). Otherwise it returns `null`, so the `419` is rendered. Override the protected `message(): string` in a `#[Preference]` to change the text.
+
+```php
+use Marko\Forms\ExpiredCsrfTokenResponder;
 
 public function respond(
     HttpExceptionInterface $exception,
@@ -299,6 +375,8 @@ use Marko\Forms\Config\FormsConfig;
 
 public function neverFlash(): array;        // list<string> of dot paths
 public function fallbackRedirect(): string;
+public function redirectsExpiredCsrfToken(): bool;
+public function expiredCsrfTokenMessage(): string; // throws FormsException when blank
 ```
 
 ## Related Packages
@@ -306,7 +384,7 @@ public function fallbackRedirect(): string;
 - [`marko/routing`](/docs/packages/routing/) --- asks `ValidationErrorResponder` before rendering an HTTP exception
 - [`marko/validation`](/docs/packages/validation/) --- throws `ValidationException` and defines `FlashedFormStateInterface`
 - [`marko/session`](/docs/packages/session/) --- next-request flash data the form state is stored in
-- [`marko/security`](/docs/packages/security/) --- CSRF tokens for `csrf_field()` and `csrf_token()`
+- [`marko/security`](/docs/packages/security/) --- CSRF tokens for `csrf_field()` and `csrf_token()`, and the `CsrfTokenMismatchException` that `ExpiredCsrfTokenResponder` answers
 - [`marko/view`](/docs/packages/view/) --- template function and view data providers
 - [`marko/inertia`](/docs/packages/inertia/) --- fills its `errors` prop from the flashed errors
 - [`marko/testing`](/docs/packages/testing/) --- `assertSessionHasErrors()` and the other flashed form state assertions
