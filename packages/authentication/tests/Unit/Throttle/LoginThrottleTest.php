@@ -8,11 +8,7 @@ use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Throttle\LoginThrottle;
 use Marko\Authentication\Throttle\NullLoginThrottle;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Exceptions\HttpExceptionInterface;
-use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\ClientIpKeyResolver;
 use Marko\RateLimiter\ClientIpResolver;
@@ -20,6 +16,7 @@ use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
@@ -35,7 +32,7 @@ function createLoginThrottle(
     array $overrides = [],
 ): LoginThrottle {
     return new LoginThrottle(...[
-        'cache' => createLoginThrottleCache($clock),
+        'cache' => new FakeCache($clock),
         'clock' => $clock,
         'currentRequest' => $currentRequest ?? currentRequestFrom('203.0.113.7'),
         'maxAttempts' => 3,
@@ -53,23 +50,10 @@ function createDefaultLoginThrottle(
     FakeClock $clock,
 ): LoginThrottle {
     return new LoginThrottle(
-        cache: createLoginThrottleCache($clock),
+        cache: new FakeCache($clock),
         clock: $clock,
         currentRequest: currentRequestFrom('203.0.113.7'),
     );
-}
-
-function createLoginThrottleCache(
-    FakeClock $clock,
-): ArrayCacheDriver {
-    return new ArrayCacheDriver(new CacheConfig(
-        new FakeConfigRepository([
-            'cache.path' => sys_get_temp_dir(),
-            'cache.default_ttl' => 3600,
-            'cache.driver' => 'array',
-        ]),
-        new ProjectPaths(),
-    ), $clock, new CacheOperations());
 }
 
 /**
@@ -371,7 +355,7 @@ describe('LoginThrottle', function (): void {
     });
 
     it('honours a lockout stored as an integer timestamp before the upgrade', function (): void {
-        $cache = createLoginThrottleCache($this->clock);
+        $cache = new FakeCache($this->clock);
         $cache->set(throttleLockoutKey(), $this->clock->now()->getTimestamp() + 45, Duration::fromSeconds(45));
         $throttle = createLoginThrottle($this->clock, overrides: ['cache' => $cache]);
 
@@ -379,7 +363,7 @@ describe('LoginThrottle', function (): void {
     });
 
     it('lets the client proceed when the stored lockout ended now or in the past', function (int $offset): void {
-        $cache = createLoginThrottleCache($this->clock);
+        $cache = new FakeCache($this->clock);
         $cache->set(throttleLockoutKey(), $this->clock->now()->getTimestamp() + $offset, Duration::fromSeconds(60));
         $throttle = createLoginThrottle($this->clock, overrides: ['cache' => $cache]);
 

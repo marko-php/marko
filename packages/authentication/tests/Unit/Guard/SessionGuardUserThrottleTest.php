@@ -6,14 +6,10 @@ use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Throttle\LoginThrottle;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 
@@ -24,19 +20,6 @@ const USER_THROTTLE_SPELLINGS = [
     'âdmin@example.com',
 ];
 
-function createThrottleCache(
-    FakeClock $clock,
-): ArrayCacheDriver {
-    return new ArrayCacheDriver(new CacheConfig(
-        new FakeConfigRepository([
-            'cache.path' => sys_get_temp_dir(),
-            'cache.default_ttl' => 3600,
-            'cache.driver' => 'array',
-        ]),
-        new ProjectPaths(),
-    ), $clock, new CacheOperations());
-}
-
 /**
  * A guard over a real LoginThrottle (3 attempts) and a provider that resolves
  * every spelling to the same user, as an accent-insensitive collation does.
@@ -45,14 +28,14 @@ function createThrottleCache(
  */
 function createUserThrottledGuard(
     string $clientIp = '203.0.113.7',
-    ?ArrayCacheDriver $cache = null,
+    ?FakeCache $cache = null,
     bool $userExists = true,
 ): array {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $currentRequest = new CurrentRequest();
     $currentRequest->set(new Request(server: ['REMOTE_ADDR' => $clientIp]));
     $throttle = new LoginThrottle(
-        cache: $cache ?? createThrottleCache($clock),
+        cache: $cache ?? new FakeCache($clock),
         clock: $clock,
         currentRequest: $currentRequest,
         maxAttempts: 3,
@@ -130,7 +113,7 @@ describe('SessionGuard user-keyed login throttling', function (): void {
     });
 
     it('keeps counters separate for different clients', function (): void {
-        $cache = createThrottleCache(new FakeClock('2026-01-01 12:00:00 UTC'));
+        $cache = new FakeCache(new FakeClock('2026-01-01 12:00:00 UTC'));
         ['guard' => $attackerGuard] = createUserThrottledGuard('203.0.113.7', $cache);
         ['guard' => $ownerGuard] = createUserThrottledGuard('198.51.100.9', $cache);
 

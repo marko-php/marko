@@ -211,6 +211,26 @@ it('expires a cached value after its ttl', function (): void {
 
 Redis enforces TTLs on the server, so with `marko/cache-redis` the clock only anchors the reported `expiresAt()`. Moving a `FakeClock` does not expire Redis keys.
 
+### Testing Code That Uses the Cache
+
+You do not need a cache driver to test code that takes `CacheInterface`. [`FakeCache`](/docs/packages/testing/#fakecache) from `marko/testing` is an in-memory cache that needs no config, with `assertPut()` and `assertMissing()`. This matters in an app that uses `marko/cache-redis` or `marko/cache-file`, because `marko/cache-array` cannot be installed next to them: each one binds `CacheInterface`.
+
+```php
+use Marko\Testing\Fake\FakeCache;
+
+$cache = new FakeCache();
+
+new PopularPosts($cache)->load();
+
+$cache->assertPut('posts.popular');
+```
+
+[`FakeLockFactory`](/docs/packages/testing/#fakelockfactory) does the same for locks.
+
+### In-Memory Base Classes
+
+A driver that keeps its data in the PHP process can extend `Marko\Cache\AbstractInMemoryCache`, and a lock store can extend `Marko\Cache\Lock\InMemoryLockStore`. [`marko/cache-array`](/docs/packages/cache-array/) and the fakes in `marko/testing` share them. The cache subclass only says which TTL a write without one gets, by implementing `defaultTtl(): Duration`.
+
 ### Atomic Locks
 
 An atomic lock is a mutex that worker processes share: only one owner holds a named lock at a time. A `has()` followed by `set()` is a race. A lock claims the name in one atomic step, so use one when work must never run twice at once, such as advancing one video's pipeline or approving a review that was double-clicked. Inject `LockFactoryInterface`; there is no facade:
@@ -437,7 +457,7 @@ public function owner(): string;
 public function name(): string;
 ```
 
-`block()` sleeps `Lock::RETRY_INTERVAL_MILLISECONDS` (250) between attempts through `Marko\Core\Sleep\SleeperInterface`, which `marko/core` binds to `Marko\Core\Sleep\UsleepSleeper`. Bind your own sleeper (or pass `FakeSleeper` from `marko/testing` to `LockFactory`) in tests so `block()` doesn't really wait.
+`block()` sleeps `Lock::RETRY_INTERVAL_MILLISECONDS` (250) between attempts through `Marko\Core\Sleep\SleeperInterface`, which `marko/core` binds to `Marko\Core\Sleep\UsleepSleeper`. Bind your own sleeper (or pass `FakeSleeper` from `marko/testing` to `LockFactory`) in tests so `block()` doesn't really wait. A frozen `FakeClock` never reaches the deadline of `block()`, so use `FakeSleeper::advancing($clock)`, or [`FakeLockFactory`](/docs/packages/testing/#fakelockfactory), which does it for you.
 
 ### LockStoreInterface
 

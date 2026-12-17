@@ -23,12 +23,9 @@ use Marko\Authentication\Tests\Fixtures\VersionedResettableUser;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\UserPersisterResolver;
 use Marko\Authentication\UserProviderResolver;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Container\Container;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\RateLimiter;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
@@ -174,14 +171,7 @@ class ResetSessionsWorld
 
     public function broker(): PasswordResetBroker
     {
-        $cache = new ArrayCacheDriver(new CacheConfig(
-            new FakeConfigRepository([
-                'cache.path' => sys_get_temp_dir(),
-                'cache.default_ttl' => 3600,
-                'cache.driver' => 'array',
-            ]),
-            new ProjectPaths(),
-        ), $this->clock, new CacheOperations());
+        $cache = new FakeCache($this->clock);
 
         return new PasswordResetBroker(
             authConfig: $this->authConfig,

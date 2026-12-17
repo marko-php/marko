@@ -18,7 +18,7 @@ interface LockStoreHarness
 
     /**
      * A LockFactory over store(). Fake-clock harnesses pair it with a
-     * ClockAdvancingSleeper so block() finishes at once.
+     * FakeSleeper::advancing() so block() finishes at once.
      */
     public function factory(): LockFactoryInterface;
 

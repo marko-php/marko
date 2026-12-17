@@ -20,10 +20,7 @@ use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Middleware\QueuedCookiesMiddleware;
 use Marko\Authentication\Tests\Fixtures\InMemoryRememberTokenStorage;
 use Marko\Authentication\Token\RememberTokenManager;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Clock\SystemClock;
 use Marko\Config\ConfigRepository;
 use Marko\Config\ConfigRepositoryInterface;
@@ -37,7 +34,6 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Event\ObserverRegistry;
 use Marko\Core\Module\ModuleManifest;
-use Marko\Core\Path\ProjectPaths;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -45,6 +41,7 @@ use Marko\Routing\Middleware\MiddlewarePipeline;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
@@ -100,12 +97,7 @@ function bootAuthContainer(
 
     if ($withCacheDriver) {
         // A cache driver module's binding: the login throttle counts failures in the cache.
-        $container->instance(CacheInterface::class, new ArrayCacheDriver(new CacheConfig(
-            new ConfigRepository([
-                'cache' => ['path' => sys_get_temp_dir(), 'default_ttl' => 3600, 'driver' => 'array'],
-            ]),
-            new ProjectPaths(),
-        ), $clock, new CacheOperations()));
+        $container->instance(CacheInterface::class, new FakeCache($clock));
     }
     $container->instance(UserProviderInterface::class, $userProvider);
     $container->instance(RecordingAuthObserver::class, $observer);

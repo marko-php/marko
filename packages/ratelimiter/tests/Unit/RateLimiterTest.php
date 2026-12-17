@@ -2,44 +2,23 @@
 
 declare(strict_types=1);
 
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Contracts\CacheItemInterface;
 use Marko\Cache\Exceptions\CacheException;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\RateLimiter\RateLimiter;
 use Marko\RateLimiter\RateLimitResult;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 
-function createRateLimitCacheConfig(
-    int $defaultTtl = 3600,
-): CacheConfig {
-    $config = new FakeConfigRepository([
-        'cache.path' => '/tmp/cache',
-        'cache.default_ttl' => $defaultTtl,
-        'cache.driver' => 'array',
-    ]);
-
-    return new CacheConfig($config, new ProjectPaths());
-}
-
-function createRateLimitTestCache(
-    ClockInterface $clock,
-): CacheInterface {
-    return new ArrayCacheDriver(createRateLimitCacheConfig(), $clock, new CacheOperations());
-}
-
 describe('RateLimiter', function (): void {
     beforeEach(function (): void {
         $this->clock = new FakeClock('2026-01-01 12:00:00 UTC');
-        $this->cache = createRateLimitTestCache($this->clock);
+        $this->cache = new FakeCache($this->clock);
         $this->limiter = new RateLimiter($this->cache, $this->clock);
     });
 
@@ -217,7 +196,7 @@ describe('RateLimiter', function (): void {
         $incrementCalled = false;
         $incrementKey = null;
 
-        $cache = new class ($incrementCalled, $incrementKey, $this->clock) extends ArrayCacheDriver
+        $cache = new class ($incrementCalled, $incrementKey, $this->clock) extends FakeCache
         {
             public function __construct(
                 /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
@@ -226,7 +205,7 @@ describe('RateLimiter', function (): void {
                 private ?string &$incrementKey,
                 ClockInterface $clock,
             ) {
-                parent::__construct(createRateLimitCacheConfig(), $clock, new CacheOperations());
+                parent::__construct($clock);
             }
 
             public function increment(
@@ -301,7 +280,7 @@ describe('RateLimiter', function (): void {
 
 it('counts attempts inside the given Duration window', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $limiter = new RateLimiter(createRateLimitTestCache($clock), $clock);
+    $limiter = new RateLimiter(new FakeCache($clock), $clock);
     $window = Duration::fromMilliseconds(1500);
 
     $limiter->attempt('window-key', 1, $window);
@@ -315,7 +294,7 @@ it('counts attempts inside the given Duration window', function (): void {
 
 it('returns the time left in the window as a Duration when the limit is reached', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $limiter = new RateLimiter(createRateLimitTestCache($clock), $clock);
+    $limiter = new RateLimiter(new FakeCache($clock), $clock);
     $limiter->attempt('left-key', 1, Duration::fromSeconds(60));
 
     $clock->travel('+20 seconds');
@@ -341,7 +320,7 @@ it('returns the whole window as retry-after when the cache reports no expiry', f
 
 it('throws InvalidDurationException for a negative decay in attempt', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $limiter = new RateLimiter(createRateLimitTestCache($clock), $clock);
+    $limiter = new RateLimiter(new FakeCache($clock), $clock);
 
     expect(fn (): RateLimitResult => $limiter->attempt('login', 5, Duration::fromSeconds(1)->negate()))
         ->toThrow(InvalidDurationException::class, 'negative duration');

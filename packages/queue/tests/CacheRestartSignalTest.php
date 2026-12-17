@@ -2,36 +2,24 @@
 
 declare(strict_types=1);
 
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
 use Marko\Queue\CacheRestartSignal;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\RestartSignalInterface;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
-
-function createArrayRestartCache(): ArrayCacheDriver
-{
-    return new ArrayCacheDriver(new CacheConfig(new FakeConfigRepository([
-        'cache.path' => sys_get_temp_dir(),
-        'cache.default_ttl' => 60,
-        'cache.driver' => 'array',
-    ]), new ProjectPaths(sys_get_temp_dir())), new FakeClock(), new CacheOperations());
-}
+use Time\Duration;
 
 describe('CacheRestartSignal', function (): void {
     it('implements RestartSignalInterface', function (): void {
-        expect(new CacheRestartSignal(createArrayRestartCache()))->toBeInstanceOf(RestartSignalInterface::class);
+        expect(new CacheRestartSignal(new FakeCache()))->toBeInstanceOf(RestartSignalInterface::class);
     });
 
     it('returns null before any restart was requested', function (): void {
-        expect(new CacheRestartSignal(createArrayRestartCache())->current())->toBeNull();
+        expect(new CacheRestartSignal(new FakeCache())->current())->toBeNull();
     });
 
     it('stores a new token that another instance on the same cache reads', function (): void {
-        $cache = createArrayRestartCache();
+        $cache = new FakeCache();
         $writer = new CacheRestartSignal($cache);
         $reader = new CacheRestartSignal($cache);
 
@@ -42,7 +30,7 @@ describe('CacheRestartSignal', function (): void {
     });
 
     it('stores a different token on every request', function (): void {
-        $signal = new CacheRestartSignal(createArrayRestartCache());
+        $signal = new CacheRestartSignal(new FakeCache());
 
         $signal->request();
         $first = $signal->current();
@@ -53,11 +41,7 @@ describe('CacheRestartSignal', function (): void {
 
     it('stores the token without an expiry, so it outlives the default ttl', function (): void {
         $clock = new FakeClock();
-        $cache = new ArrayCacheDriver(new CacheConfig(new FakeConfigRepository([
-            'cache.path' => sys_get_temp_dir(),
-            'cache.default_ttl' => 60,
-            'cache.driver' => 'array',
-        ]), new ProjectPaths(sys_get_temp_dir())), $clock, new CacheOperations());
+        $cache = new FakeCache($clock, Duration::fromSeconds(60));
         $signal = new CacheRestartSignal($cache);
 
         $signal->request();
@@ -69,11 +53,7 @@ describe('CacheRestartSignal', function (): void {
     });
 
     it('throws when the cache refuses to store the token', function (): void {
-        $cache = new class (new CacheConfig(new FakeConfigRepository([
-            'cache.path' => sys_get_temp_dir(),
-            'cache.default_ttl' => 60,
-            'cache.driver' => 'array',
-        ]), new ProjectPaths(sys_get_temp_dir())), new FakeClock(), new CacheOperations()) extends ArrayCacheDriver
+        $cache = new class () extends FakeCache
         {
             public function forever(
                 string $key,
@@ -93,7 +73,7 @@ describe('CacheRestartSignal', function (): void {
     });
 
     it('throws when the cache holds something other than a token string', function (): void {
-        $cache = createArrayRestartCache();
+        $cache = new FakeCache();
         $cache->forever(CacheRestartSignal::KEY, ['not', 'a', 'token']);
 
         try {

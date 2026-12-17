@@ -144,6 +144,10 @@ The `marko/testing` package provides test doubles for common interfaces, includi
 | `FakeAuthenticatable` | `AuthenticatableInterface` |
 | `FakeUserProvider` | `UserProviderInterface` |
 | `FakeProcessRunner` | `ProcessRunnerInterface` |
+| `FakeCache` | `CacheInterface` |
+| `FakeLockFactory` | `LockFactoryInterface` |
+| `FakeRateLimiter` | `RateLimiterInterface` |
+| `FakeSleeper` | `SleeperInterface` |
 | `FakeUuidGenerator` | `UuidGeneratorInterface` |
 
 Fakes that record calls, such as the event dispatcher, mailer, queue and logger, have `assertXxx()` methods for verifying behavior:

@@ -598,6 +598,7 @@ Pushing takes the atomic lock `unique-job:{class}:{uniqueId}` through [`LockFact
 - The lock reaches as far as the lock store does: install [`marko/cache-redis`](/docs/packages/cache-redis/) when workers or web servers run on more than one host. [`marko/cache-file`](/docs/packages/cache-file/) locks one host and [`marko/cache-array`](/docs/packages/cache-array/) one process.
 - Without `marko/cache` installed, pushing a unique job throws a `QueueException` telling you to `composer require marko/cache marko/cache-redis`. With `marko/cache` but no lock store bound, it throws a `QueueException` naming `LockFactoryInterface` and the cache drivers that provide one. Uniqueness never quietly turns off. Jobs that aren't unique never touch the lock store, so an app without `marko/cache` can still queue them.
 - A job that implements `JobInterface` directly, without extending `Job`, also declares `public ?string $uniqueLockOwner { get; }` and `setUniqueLockOwner(string $owner): void`.
+- In tests, build the fake with `FakeQueue::withLockFactory(new FakeLockFactory())` to push unique jobs. No lock driver is needed. See [`FakeQueue`](/docs/packages/testing/#fakequeue).
 
 ### Named Queues
 
