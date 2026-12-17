@@ -90,6 +90,8 @@ SQLite allows **one writer at a time** for the whole database. With WAL, readers
 
 Every outermost transaction starts with `BEGIN IMMEDIATE`, so it takes the write lock up front instead of failing halfway through when it tries to upgrade. Nested transactions use savepoints.
 
+**A transaction SQLite ended stays ended.** `INSERT OR ROLLBACK`, another `ROLLBACK` conflict clause, `RAISE(ROLLBACK)` in a trigger and some errors (a full disk, for example) roll back the whole transaction, savepoints included. If your code catches that exception and carries on, the next statement or `commit()` throws `TransactionException` before it runs, so nothing is stored outside the transaction. See [When the Database Ends the Transaction](/docs/packages/database/#when-the-database-ends-the-transaction).
+
 **Row locks compile to nothing.** `lockForUpdate()`, `sharedLock()`, `skipLocked()` and `noWait()` are accepted and validated as on the other drivers, but add no SQL: the transaction already holds the only write lock, so the guarantee they promise still holds.
 
 **Contended writers fail loudly.** A connection that cannot get the write lock within `busy_timeout` throws `LockTimeoutException`. It does not skip rows, as `skipLocked()` does on PostgreSQL and MySQL. When `marko/queue-database` is on SQLite, a worker that loses the race for a job logs the `LockTimeoutException` and carries on with its next poll, so a contended claim is a logged, retried pop rather than a crash. Raise `busy_timeout` if your writes are long.

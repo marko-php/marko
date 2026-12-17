@@ -312,8 +312,8 @@ class DatabaseInfo
 | Method | Description |
 |---|---|
 | `beginTransaction(): void` | Start a transaction, or `SAVEPOINT marko_sp_N` when one is open |
-| `commit(): void` | Commit the innermost level (`RELEASE SAVEPOINT` when nested); throws `TransactionException` when none is open |
-| `rollback(): void` | Roll back the innermost level (`ROLLBACK TO SAVEPOINT` when nested); throws `TransactionException` when none is open |
+| `commit(): void` | Commit the innermost level (`RELEASE SAVEPOINT` when nested); throws `TransactionException` when none is open, or when the server already ended the transaction |
+| `rollback(): void` | Roll back the innermost level (`ROLLBACK TO SAVEPOINT` when nested); throws `TransactionException` when none is open. Works after the server ended the transaction, and closes the level |
 | `inTransaction(): bool` | Check whether a transaction is active |
 | `transactionLevel(): int` | Number of open levels (0 outside a transaction) |
 | `transaction(callable $callback, int $attempts = 1, int\|Closure\|null $backoff = null): mixed` | Execute a callback inside a transaction (a savepoint when nested) --- auto-commits on success, rolls back on exception; the outermost call runs up to `$attempts` times on a deadlock or serialization failure, waiting between attempts as `$backoff` says ([Backoff](/docs/packages/database/#backoff)) |
@@ -325,12 +325,14 @@ class DatabaseInfo
 
 See [Nested Transactions](/docs/packages/database/#nested-transactions), [After-Commit Callbacks](/docs/packages/database/#after-commit-callbacks) and [Entities After a Rollback](/docs/packages/database/#entities-after-a-rollback).
 
-On a deadlock (`1213`), InnoDB rolls back the whole transaction on the server, savepoints included. A nested level that sees the deadlock closes without sending `ROLLBACK TO SAVEPOINT`, and the `DeadlockException` reaches the outermost `transaction()`, which retries when given `attempts`. A lock wait timeout (`1205`) only fails the statement; the transaction stays open. See [Concurrency Errors and Retries](/docs/packages/database/#concurrency-errors-and-retries).
+On a deadlock (`1213`), InnoDB rolls back the whole transaction on the server, savepoints included. A nested level that sees the deadlock closes without sending `ROLLBACK TO SAVEPOINT`, and the `DeadlockException` reaches the outermost `transaction()`, which retries when given `attempts`. A lock wait timeout (`1205`) only fails the statement; the transaction stays open.
+
+When your code catches the deadlock inside the transaction and carries on, the next statement or `commit()` throws `TransactionException` with the `DeadlockException` as its previous exception, before anything is sent. MySQL does not report that the transaction is gone together with the error, so after any failed statement inside a transaction the connection sends one `DO 0` before the next statement to find out. A transaction without failed statements has no extra round trip. See [When the Database Ends the Transaction](/docs/packages/database/#when-the-database-ends-the-transaction) and [Concurrency Errors and Retries](/docs/packages/database/#concurrency-errors-and-retries).
 
 If the server connection is lost (a restart, failover, `wait_timeout` disconnect or a killed session), outside a transaction the connection reconnects and runs the statement once more; inside a transaction it throws `LostConnectionException` and nothing is retried, until you roll back. A statement prepared before the loss must be prepared again. See [Lost Connections](/docs/packages/database/#lost-connections).
 
 :::caution
-MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`, ...). Running one inside a transaction ends it on the server while Marko still counts it as open, and the next `commit()` or `rollback()` fails. Keep schema changes out of transactions.
+MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`, ...). Running one inside a transaction commits the work before it and ends the transaction, even when the DDL statement itself fails. The next statement or `commit()` then throws `TransactionException` instead of running outside the transaction. `rollback()` closes the level but cannot undo what was committed. `CREATE TEMPORARY TABLE` does not end the transaction. Keep schema changes out of transactions.
 :::
 
 ### Query Builder

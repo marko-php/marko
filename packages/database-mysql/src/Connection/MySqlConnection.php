@@ -43,6 +43,12 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
 
     private ?MySqlServer $server = null;
 
+    /**
+     * The last statement error inside the open transaction. While it is set, PDO's transaction status may
+     * be stale (see serverHasTransaction()).
+     */
+    private ?QueryException $statementFailure = null;
+
     private TransactionState $transactionState;
 
     public function __construct(
@@ -203,7 +209,115 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
-     * @throws ConnectionException|QueryException
+     * Translate the error of a statement. Inside a transaction the error is remembered: PDO's transaction
+     * status does not change on an error reply, so after a deadlock it still says the transaction is open.
+     *
+     * @param array<int|string, mixed> $bindings
+     */
+    private function translateStatementFailure(
+        PDOException $exception,
+        string $sql,
+        array $bindings,
+    ): QueryException {
+        $translated = $this->exceptionTranslator->translate($exception, $sql, $bindings);
+        $this->rememberStatementFailure($translated);
+
+        return $translated;
+    }
+
+    private function rememberStatementFailure(
+        QueryException $failure,
+    ): void {
+        if (
+            $this->transactionState->level() > 0
+            && !$failure instanceof LostConnectionException
+        ) {
+            $this->statementFailure = $failure;
+        }
+    }
+
+    /**
+     * A prepared statement failed. Like statementLostConnection() it acts only when the statement was
+     * prepared on the PDO still in use, so a stale statement never marks a newer transaction.
+     */
+    private function rememberPreparedStatementFailure(
+        PDO $preparedOn,
+        QueryException $failure,
+    ): void {
+        if ($this->pdo === $preparedOn) {
+            $this->rememberStatementFailure($failure);
+        }
+    }
+
+    /**
+     * Whether the server still has the open transaction. PDO reads the status from the last successful
+     * reply, so after a failed statement it can be stale: then one DO 0 refreshes it.
+     *
+     * @throws QueryException
+     */
+    private function serverHasTransaction(): bool
+    {
+        if (!$this->pdo->inTransaction()) {
+            return false;
+        }
+
+        if ($this->statementFailure === null) {
+            return true;
+        }
+
+        try {
+            $this->pdo->exec('DO 0');
+        } catch (PDOException $e) {
+            throw $this->exceptionTranslator->translate($e, 'DO 0', []);
+        }
+
+        if (!$this->pdo->inTransaction()) {
+            return false;
+        }
+
+        $this->statementFailure = null;
+
+        return true;
+    }
+
+    /**
+     * Does nothing outside a transaction. Inside one it stops a statement that the server would run
+     * outside the transaction the caller believes is open.
+     *
+     * @throws QueryException|TransactionException
+     */
+    private function assertTransactionNotEnded(): void
+    {
+        if (
+            $this->transactionState->level() > 0
+            && !$this->serverHasTransaction()
+        ) {
+            throw TransactionException::endedByDatabase($this->statementFailure);
+        }
+    }
+
+    /**
+     * The check before a prepared statement runs. Like statementLostConnection() it acts only when the
+     * statement was prepared on the PDO still in use: one from an earlier connection is left alone.
+     *
+     * @throws QueryException|TransactionException
+     */
+    private function assertPreparedOnTransactionNotEnded(
+        PDO $preparedOn,
+    ): void {
+        if ($this->pdo !== $preparedOn) {
+            return;
+        }
+
+        $this->lostConnectionRecovery->run(
+            $this->assertTransactionNotEnded(...),
+            $this->dropPdo(...),
+            $this->transactionState,
+        );
+    }
+
+    /**
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function query(
         string $sql,
@@ -212,13 +326,14 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
         return $this->lostConnectionRecovery->run(
             function () use ($sql, $bindings): array {
                 $this->ensureConnected();
+                $this->assertTransactionNotEnded();
 
                 try {
                     $statement = $this->pdo->prepare($sql);
                     $this->bindValues($statement, $bindings);
                     $statement->execute();
                 } catch (PDOException $e) {
-                    throw $this->exceptionTranslator->translate($e, $sql, $bindings);
+                    throw $this->translateStatementFailure($e, $sql, $bindings);
                 }
 
                 return $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -229,7 +344,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function execute(
         string $sql,
@@ -238,13 +353,14 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
         return $this->lostConnectionRecovery->run(
             function () use ($sql, $bindings): int {
                 $this->ensureConnected();
+                $this->assertTransactionNotEnded();
 
                 try {
                     $statement = $this->pdo->prepare($sql);
                     $this->bindValues($statement, $bindings);
                     $statement->execute();
                 } catch (PDOException $e) {
-                    throw $this->exceptionTranslator->translate($e, $sql, $bindings);
+                    throw $this->translateStatementFailure($e, $sql, $bindings);
                 }
 
                 return $statement->rowCount();
@@ -289,7 +405,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function prepare(
         string $sql,
@@ -297,11 +413,12 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
         return $this->lostConnectionRecovery->run(
             function () use ($sql): StatementInterface {
                 $this->ensureConnected();
+                $this->assertTransactionNotEnded();
 
                 try {
                     $pdoStatement = $this->pdo->prepare($sql);
                 } catch (PDOException $e) {
-                    throw $this->exceptionTranslator->translate($e, $sql, []);
+                    throw $this->translateStatementFailure($e, $sql, []);
                 }
 
                 $preparedOn = $this->pdo;
@@ -310,6 +427,8 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
                     $pdoStatement,
                     $this->exceptionTranslator,
                     fn () => $this->statementLostConnection($preparedOn),
+                    fn () => $this->assertPreparedOnTransactionNotEnded($preparedOn),
+                    $this->rememberPreparedStatementFailure($preparedOn, ?),
                 );
             },
             $this->dropPdo(...),
@@ -372,15 +491,18 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * already open. Outside a transaction a lost connection is retried once
      * on a new connection. Inside one, a lost connection (or one already
      * marked lost) throws LostConnectionException and no statement reaches a
-     * new connection until the caller rolls the transaction back.
+     * new connection until the caller rolls the transaction back. A savepoint
+     * is not opened in a transaction the database already ended (a deadlock,
+     * DDL): TransactionException is thrown and nothing is sent.
      *
-     * @throws ConnectionException|QueryException|LostConnectionException
+     * @throws ConnectionException|QueryException|LostConnectionException|TransactionException
      */
     public function beginTransaction(): void
     {
         $this->lostConnectionRecovery->run(
             function (): void {
                 $this->ensureConnected();
+                $this->assertTransactionNotEnded();
 
                 $level = $this->transactionState->level();
                 $statement = $level === 0 ? 'BEGIN' : 'SAVEPOINT ' . $this->savepointName($level);
@@ -396,6 +518,10 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
                 }
 
                 $this->transactionState->begin();
+
+                if ($level === 0) {
+                    $this->statementFailure = null;
+                }
             },
             $this->dropPdo(...),
             $this->transactionState,
@@ -411,6 +537,11 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
      * server left it open), the after-rollback callbacks run, and the COMMIT
      * error is rethrown, translated like any other statement error (so a
      * conflict detected at COMMIT is a TransactionConflictException).
+     *
+     * When the database already ended the transaction (a deadlock the caller
+     * caught, DDL), nothing is sent: the level is closed as rolled back (at
+     * every depth, after-rollback callbacks run, after-commit callbacks do
+     * not) and TransactionException is thrown.
      *
      * When the connection was lost, the level is closed without touching the
      * dead connection and LostConnectionException is thrown: the outcome of a
@@ -431,7 +562,12 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
      *
      * When the server has already ended the transaction (MySQL does this on a
      * deadlock), there is nothing left to roll back: the level is closed as
-     * rolled back without sending a statement. The same holds for a level
+     * rolled back without sending a statement. For a nested level that
+     * is decided by serverHasTransaction(), which refreshes PDO's stale status
+     * with one DO 0 after a failed statement, so ROLLBACK TO SAVEPOINT is not
+     * sent to a savepoint that no longer exists. The outermost level only reads
+     * PDO's status and never probes: a ROLLBACK sent on a stale status is
+     * harmless. The same holds for a level
      * marked lost (the connection is gone): nothing is sent and the connection
      * is not reopened, so the next statement reconnects once every level is
      * closed. A ROLLBACK that itself loses the connection closes the level the
@@ -457,12 +593,13 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
         $statement = $level === 1 ? 'ROLLBACK' : 'ROLLBACK TO SAVEPOINT ' . $this->savepointName($level - 1);
 
         try {
-            if ($this->pdo->inTransaction()) {
-                if ($level === 1) {
+            if ($level === 1) {
+                // A ROLLBACK sent on a stale status is harmless, so the outermost level never probes.
+                if ($this->pdo->inTransaction()) {
                     $this->pdo->rollBack();
-                } else {
-                    $this->pdo->exec($statement);
                 }
+            } elseif ($this->serverHasTransaction()) {
+                $this->pdo->exec($statement);
             }
         } catch (Throwable $e) {
             $translated = $e instanceof PDOException ? $this->exceptionTranslator->translate($e, $statement, []) : $e;
@@ -588,6 +725,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
             $this->lostConnectionRecovery->run(
                 function () use ($level, $statement): void {
                     $this->ensureConnected();
+                    $this->assertTransactionNotEnded();
 
                     try {
                         if ($level === 1) {
@@ -604,6 +742,11 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
             );
         } catch (LostConnectionException $e) {
             $this->closeLevelAfterFailedCommit($level);
+
+            throw $e;
+        } catch (TransactionException $e) {
+            // The database ended the transaction: this level is rolled back, whatever its depth.
+            $this->transactionState->rollback();
 
             throw $e;
         } catch (Throwable $e) {

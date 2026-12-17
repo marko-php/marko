@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Database\MySql\Tests\Fixtures\Concurrency;
+
+use Marko\Database\MySql\Connection\MySqlConnection;
+use RuntimeException;
+
+/**
+ * A second session in its own process (one PHP process can only wait on one connection at a time), used to
+ * build a deadlock against a real server. It runs deadlock-contender.php.
+ */
+class Contender
+{
+    /**
+     * Start the contender: it runs $first in a transaction, then, once released, waits for the lock $second
+     * needs. Returns once the contender is blocked on that lock.
+     *
+     * @return array{process: resource, pipes: array<int, resource>}
+     * @throws RuntimeException
+     */
+    public static function start(
+        MySqlConnection $observer,
+        string $first,
+        string $second,
+    ): array {
+        $process = proc_open(
+            [PHP_BINARY, __DIR__ . '/deadlock-contender.php', $first, $second],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+
+        if (!is_resource($process)) {
+            throw new RuntimeException('Could not start the contender process');
+        }
+
+        $locked = trim((string) fgets($pipes[1]));
+
+        if ($locked !== 'locked') {
+            throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
+        }
+
+        fwrite($pipes[0], "go\n");
+        fflush($pipes[0]);
+
+        $deadline = microtime(true) + 10.0;
+
+        while ((int) $observer->query(
+            "SELECT COUNT(*) AS waiting FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'",
+        )[0]['waiting'] === 0) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Timed out waiting for the contender session to block');
+            }
+
+            usleep(20_000);
+        }
+
+        return ['process' => $process, 'pipes' => $pipes];
+    }
+
+    /**
+     * Wait for the contender to finish and return what it printed: "committed", or the class of the
+     * exception that stopped it.
+     *
+     * @param array{process: resource, pipes: array<int, resource>} $contender
+     * @throws RuntimeException
+     */
+    public static function finish(
+        array $contender,
+    ): string {
+        $output = trim((string) stream_get_contents($contender['pipes'][1]));
+        $errors = (string) stream_get_contents($contender['pipes'][2]);
+
+        foreach ($contender['pipes'] as $pipe) {
+            fclose($pipe);
+        }
+
+        proc_close($contender['process']);
+
+        if ($errors !== '') {
+            throw new RuntimeException("Contender failed: $errors");
+        }
+
+        return $output;
+    }
+}

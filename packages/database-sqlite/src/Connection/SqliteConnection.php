@@ -72,8 +72,6 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
         'secure_delete',
     ];
 
-    private const string NO_TRANSACTION_MESSAGE = 'no transaction is active';
-
     private const string PRAGMA_VALUE_PATTERN = '/^(?:-?\d+|[A-Za-z_]+)$/';
 
     private ?PDO $pdo = null;
@@ -165,7 +163,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
     /**
      * @param array<int|string, mixed> $bindings
      *
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function query(
         string $sql,
@@ -177,7 +175,7 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
     /**
      * @param array<int|string, mixed> $bindings
      *
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function execute(
         string $sql,
@@ -187,12 +185,13 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
     }
 
     /**
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function prepare(
         string $sql,
     ): StatementInterface {
         $this->ensureConnected();
+        $this->assertTransactionNotEnded();
 
         try {
             $pdoStatement = $this->pdo->prepare($sql);
@@ -200,19 +199,40 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
             throw $this->exceptionTranslator->translate($e, $sql, []);
         }
 
-        return new SqliteStatement($pdoStatement, $this->exceptionTranslator);
+        return new SqliteStatement(
+            $pdoStatement,
+            $this->exceptionTranslator,
+            $this->assertTransactionNotEnded(...),
+        );
+    }
+
+    /**
+     * Does nothing outside a transaction. Inside one it stops a statement that SQLite would run outside
+     * the transaction the caller believes is open. PDO reads sqlite3_get_autocommit(), so it is always right.
+     *
+     * @throws TransactionException
+     */
+    private function assertTransactionNotEnded(): void
+    {
+        if (
+            $this->transactionState->level() > 0
+            && !$this->pdo->inTransaction()
+        ) {
+            throw TransactionException::endedByDatabase();
+        }
     }
 
     /**
      * @param array<int|string, mixed> $bindings
      *
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     private function run(
         string $sql,
         array $bindings,
     ): PDOStatement {
         $this->ensureConnected();
+        $this->assertTransactionNotEnded();
 
         try {
             $statement = $this->pdo->prepare($sql);
@@ -276,13 +296,16 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      * is already open.
      *
      * Every statement goes through exec(): PDO's own transaction methods rely on a transaction flag
-     * that a raw BEGIN does not reliably set, and SQLite can end a transaction on its own.
+     * that a raw BEGIN does not reliably set, and SQLite can end a transaction on its own. A savepoint
+     * is not opened in a transaction SQLite already ended: TransactionException is thrown and nothing
+     * is sent.
      *
-     * @throws ConnectionException|QueryException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function beginTransaction(): void
     {
         $this->ensureConnected();
+        $this->assertTransactionNotEnded();
 
         $level = $this->transactionState->level();
         $statement = $level === 0 ? 'BEGIN IMMEDIATE' : 'SAVEPOINT ' . $this->savepointName($level);
@@ -300,6 +323,10 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      * Commit the innermost level: COMMIT at the outermost level, RELEASE SAVEPOINT when nested.
      * After-commit callbacks run once the outermost level commits.
      *
+     * When SQLite has already ended the transaction (INSERT OR ROLLBACK, a raw COMMIT, disk full),
+     * nothing is sent: the level is closed as rolled back (at every depth, after-rollback callbacks run,
+     * after-commit callbacks do not) and TransactionException is thrown.
+     *
      * @throws ConnectionException|TransactionException|QueryException|Throwable
      */
     public function commit(): void
@@ -312,8 +339,9 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      * Roll back the innermost level: ROLLBACK at the outermost level, ROLLBACK TO SAVEPOINT when
      * nested. The level's after-commit callbacks are discarded and its after-rollback callbacks run.
      *
-     * When SQLite has already ended the transaction (disk full, I/O error, interrupt), there is
-     * nothing left to roll back: the level is closed as rolled back.
+     * When SQLite has already ended the transaction (INSERT OR ROLLBACK, disk full, I/O error,
+     * interrupt), there is nothing left to roll back: the level is closed as rolled back at every depth
+     * without sending a statement, so a nested ROLLBACK TO SAVEPOINT never hides the original error.
      *
      * @throws ConnectionException|TransactionException|QueryException|Throwable
      */
@@ -328,10 +356,10 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
         $this->ensureConnected();
         $statement = $level === 1 ? 'ROLLBACK' : 'ROLLBACK TO SAVEPOINT ' . $this->savepointName($level - 1);
 
-        try {
-            $this->pdo->exec($statement);
-        } catch (PDOException $e) {
-            if (!$this->isTransactionAlreadyEnded($e, $level)) {
+        if ($this->pdo->inTransaction()) {
+            try {
+                $this->pdo->exec($statement);
+            } catch (PDOException $e) {
                 $this->transactionState->discard();
 
                 throw $this->exceptionTranslator->translate($e, $statement, []);
@@ -429,6 +457,16 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
         }
 
         $this->ensureConnected();
+
+        try {
+            $this->assertTransactionNotEnded();
+        } catch (TransactionException $e) {
+            // The transaction is gone, so this level is rolled back, whatever its depth.
+            $this->transactionState->rollback();
+
+            throw $e;
+        }
+
         $statement = $level === 1 ? 'COMMIT' : 'RELEASE SAVEPOINT ' . $this->savepointName($level - 1);
 
         try {
@@ -468,21 +506,9 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
      */
     private function rollbackOutermostQuietly(): void
     {
-        try {
+        if ($this->pdo->inTransaction()) {
             $this->pdo->exec('ROLLBACK');
-        } catch (PDOException $e) {
-            if (!$this->isTransactionAlreadyEnded($e, 1)) {
-                throw $e;
-            }
         }
-    }
-
-    private function isTransactionAlreadyEnded(
-        PDOException $e,
-        int $level,
-    ): bool {
-        return $level === 1
-            && str_contains($e->getMessage(), self::NO_TRANSACTION_MESSAGE);
     }
 
     public function afterCommit(
