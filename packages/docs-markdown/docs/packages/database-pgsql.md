@@ -461,6 +461,10 @@ Implements `ConnectionFactoryInterface`. Creates `PgSqlConnection` instances fro
 
 The factory hands every connection it makes the container-bound `TransactionBackoff`, so the write primary and the replicas wait between `transaction()` retries the same way as the default connection.
 
+### PgSqlDatabaseCreator
+
+Implements `DatabaseCreatorInterface` (through `AbstractDatabaseCreator`), and is bound to it by the driver. For each worker of a `pest --parallel` run, `marko/testing` calls `createIfMissing(DatabaseConfig $config): bool`, which connects to the `postgres` database, looks for the database in `pg_database`, and runs `CREATE DATABASE` when it is missing. It runs in a testing environment only, and the database user needs the right to create databases. See [Parallel runs](/docs/packages/testing/#parallel-runs).
+
 ### PgSqlIntrospector
 
 Implements `IntrospectorInterface` and `ExpressionDefaultMatcherInterface`. Reads schema metadata from `information_schema` and `pg_catalog`.

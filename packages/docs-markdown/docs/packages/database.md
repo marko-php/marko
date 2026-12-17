@@ -2563,6 +2563,40 @@ Every driver package binds these six interfaces, plus `TransactionInterface`, wh
 
 A wire-compatible variant inherits the parent's `ConnectionInterface` and `ConnectionFactoryInterface` bindings unchanged and overrides the four dialect interfaces.
 
+### Creating test databases
+
+A driver package also binds `Marko\Database\Testing\DatabaseCreatorInterface`. `marko/testing` uses it to create the database of each worker in a `pest --parallel` run (see [Parallel runs](/docs/packages/testing/#parallel-runs)). The pgsql, mysql and sqlite drivers bind one. A driver package of your own extends `Marko\Database\Testing\AbstractDatabaseCreator` and binds it, or `TestDatabase` throws under a parallel run.
+
+```php
+use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Testing\AbstractDatabaseCreator;
+
+readonly class AcmeDatabaseCreator extends AbstractDatabaseCreator
+{
+    protected function exists(DatabaseConfig $config): bool
+    {
+        // true when the database is already there
+    }
+
+    protected function create(DatabaseConfig $config): void
+    {
+        // create it
+    }
+}
+```
+
+```php title="module.php"
+use Marko\Database\Testing\DatabaseCreatorInterface;
+
+return [
+    'bindings' => [
+        DatabaseCreatorInterface::class => AcmeDatabaseCreator::class,
+    ],
+];
+```
+
+`createIfMissing(DatabaseConfig $config): bool` returns `true` when this call created the database and `false` when it was there. The base class checks that the application runs in a testing environment, and throws `DatabaseCreationException` if not. It also throws `DatabaseCreationException` when `create()` fails, unless the database exists by then, which happens when another worker created it first. `DatabaseConfig::withDatabase($name)` returns a copy of the config that points at another database on the same server, which is how a creator connects to the server's maintenance database.
+
 ### Building a query builder
 
 `Marko\Database\Query\SqlQueryBuilder` is an abstract class that holds the dialect-neutral query compilation. The MySQL, PostgreSQL and SQLite builders all extend it, so a new driver or variant can too. A subclass supplies only the dialect parts: `quoteIdentifier()`, `insertAndReturnKey()`, the JSON compilers (`compileJsonPath()`, `compileJsonContains()`, `compileJsonPathExists()`), `buildUpsertConflictClause()` and `compileLockClause()`. It may also override `hashStartsComment()`, `offsetOnlyLimitClause()`, `wrapUnionPart()` and `buildLimitOffsetClause()` where the dialect differs.

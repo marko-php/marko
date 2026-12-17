@@ -1242,7 +1242,7 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 ```
 
-Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait: call `begin()` before each test and `rollback()` after it. `client()` returns an HTTP client that shares the test's transaction:
+Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait, and `RefreshDatabase::perTest()` is the one line that applies it to a directory. It sets `$this->database`, and `$this->database->client()` returns an HTTP client that shares the test's transaction:
 
 ```php title="tests/Pest.php"
 <?php
@@ -1250,22 +1250,13 @@ Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloader
 declare(strict_types=1);
 
 use Marko\Testing\Database\RefreshDatabase;
-use Marko\Testing\Database\TestDatabase;
 
-uses()
-    ->beforeEach(function () {
-        $this->database = TestDatabase::boot(dirname(__DIR__));
-        $this->refresh = new RefreshDatabase($this->database);
-        $this->refresh->begin();
-        $this->http = $this->database->client();
-    })
-    ->afterEach(function () {
-        $this->refresh->rollback();
-    })
-    ->in('Feature');
+RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
 ```
 
 `TruncateDatabase` empties the tables instead of rolling back, for code that needs committed data, such as a queue worker. See [Database Tests](/docs/packages/testing/#database-tests).
+
+Like Laravel's `--parallel` option, `pest --parallel` gives each process its own database, with no setup: with a `TEST_TOKEN`, `TestDatabase` uses a database named `<database>_test_<token>`, creates it when it is missing and migrates it. The run must use `APP_ENV=testing`. See [Parallel runs](/docs/packages/testing/#parallel-runs).
 
 ### HTTP Tests
 
@@ -1286,7 +1277,7 @@ it('shows the dashboard to a logged-in user', function () {
 });
 ```
 
-In Marko, the same calls go to the `TestClient` from the setup. It sends requests in process through the real router and middleware, and its assertion names match Laravel's (`assertOk()`, `assertRedirect()`, `assertJsonPath()`, `assertSessionHas()` and the rest):
+In Marko, the same calls go to a `TestClient`. It sends requests in process through the real router and middleware, and its assertion names match Laravel's (`assertOk()`, `assertRedirect()`, `assertJsonPath()`, `assertSessionHas()` and the rest):
 
 ```php title="tests/Feature/DashboardTest.php"
 <?php
@@ -1296,14 +1287,17 @@ declare(strict_types=1);
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('shows the dashboard to a logged-in user', function () {
-    $this->http->actingAs(new FakeAuthenticatable(id: 7))
+    $this->database->client()
+        ->actingAs(new FakeAuthenticatable(id: 7))
         ->get('/dashboard')
         ->assertOk()
         ->assertSee('Welcome');
 });
 ```
 
-`actingAs()` takes any `AuthenticatableInterface`, so a test that doesn't need a stored user can pass `FakeAuthenticatable`. See [HTTP Tests](/docs/packages/testing/#http-tests).
+`actingAs()` takes any `AuthenticatableInterface`, so a test that doesn't need a stored user can pass `FakeAuthenticatable`. The user lasts until the test ends. See [HTTP Tests](/docs/packages/testing/#http-tests).
+
+Where Laravel's `$this->instance()` replaces a service for one test, Marko has `$this->database->swap(MailerInterface::class, $fake)`, which puts the service back when the test ends. See [Replacing a service for one test](/docs/packages/testing/#replacing-a-service-for-one-test).
 
 ### Factories
 
@@ -1409,15 +1403,15 @@ use Marko\Testing\Fake\FakeQueue;
 
 it('queues the welcome email', function () {
     $queue = new FakeQueue();
-    $this->database->application()->container->instance(QueueInterface::class, $queue);
+    $this->database->swap(QueueInterface::class, $queue);
 
-    $this->http->post('/register', ['email' => 'ada@example.com']);
+    $this->database->client()->post('/register', ['email' => 'ada@example.com']);
 
     $queue->assertPushed(SendWelcomeEmail::class);
 });
 ```
 
-Fakes are never bound for you. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
+Fakes are never bound for you. `swap()` puts the real service back when the test ends. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
 
 ## Related Links
 

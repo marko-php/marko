@@ -1324,7 +1324,7 @@ The optional `exception`, `method` and `path` filters decide which exceptions th
 
 A class in `exception` that does not exist or is not an HTTP exception, an unknown `method`, or an empty filter throws `HttpExceptionResponderException` at boot.
 
-`ExceptionRenderer` asks the responders highest `priority` first (default `0`; equal priorities keep module load order); the first non-null response wins, and when every responder passes it renders as usual. Responders run where the exception is rendered, so their response still flows back out through every middleware. Each responder is built once, through the container, the first time an exception matches its filters, so it can inject its dependencies and a responder that never matches is never built. A class with the attribute that does not implement the interface throws `HttpExceptionResponderException` at boot. Responders are stored in the [route cache](#route-cache) along with the routes.
+`ExceptionRenderer` asks the responders highest `priority` first (default `0`; equal priorities keep module load order); the first non-null response wins, and when every responder passes it renders as usual. Responders run where the exception is rendered, so their response still flows back out through every middleware. Each responder is built through the container the first time an exception matches its filters, so it can inject its dependencies and a responder that never matches is never built. The registry is a `ResettableInterface` service: after a reset (before each request in a long-running worker and in the `marko/testing` test client) the responders are built again, so a responder never keeps state from an earlier request. A class with the attribute that does not implement the interface throws `HttpExceptionResponderException` at boot. Responders are stored in the [route cache](#route-cache) along with the routes.
 
 A `#[Preference]` for `ExceptionRenderer` that declares its own constructor must accept the `HttpExceptionResponderRegistry` and pass it to `parent::__construct()`, or responders are skipped.
 
@@ -2075,7 +2075,7 @@ public function __construct(
 
 ### HttpExceptionResponderRegistry
 
-The discovered responders, highest priority first. `RoutingBootstrapper` registers it in the container.
+The discovered responders, highest priority first. `RoutingBootstrapper` registers it in the container. It implements `ResettableInterface`: `reset()` forgets the built responders, and the next exception builds them again.
 
 ```php
 use Marko\Routing\Http\HttpExceptionResponderRegistry;
@@ -2085,6 +2085,7 @@ public function respond(
     HttpExceptionInterface $exception,
     Request $request,
 ): ?Response; // first matching responder's response, or null
+public function reset(): void; // forget the built responders
 ```
 
 ### UnhandledExceptionHandlerInterface

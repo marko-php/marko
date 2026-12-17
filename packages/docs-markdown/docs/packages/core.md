@@ -940,6 +940,10 @@ interface ContainerInterface extends PsrContainerInterface
 
 `resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
+The `Container` class (not `ContainerInterface`) also has `swap(string $id, object $instance): Closure`. It replaces the entry for `$id` and returns a closure that puts the container's instances back as they were. `marko/testing` uses it to [replace a service for one test](/docs/packages/testing/#replacing-a-service-for-one-test). Only the instances are stored: bindings and constructor arguments set during the swap stay, and a singleton that was already built keeps the object it got before the swap. Running the closure also drops what `instance()` registered, and what was first resolved, during the swap. With nested swaps, run the closures newest first.
+
+`Application::initialize()` takes an optional `?Closure $configure`. It is called with the container once the container is wired, before commands and routes are discovered and before any module `boot` callback, for live and cached boots alike. `CommandRegistry`, `Router`, `RouteCollection` and `ActiveRequest` are not registered yet, so it must not resolve a service that needs them. `marko/testing` uses it to set test keys and per-worker databases.
+
 ### ObjectFactoryInterface
 
 ```php

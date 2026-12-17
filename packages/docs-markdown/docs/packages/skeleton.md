@@ -29,7 +29,7 @@ my-app/
 │   └── Pest.php        # Pest bootstrap: binds Marko\Testing\TestCase
 ├── .env.example        # Environment variable template
 ├── composer.json
-└── phpunit.xml         # Test suites: app/, modules/ and tests/
+└── phpunit.xml         # Test suites: app/, modules/ and tests/; sets APP_ENV=testing
 ```
 
 ## Entry Point
