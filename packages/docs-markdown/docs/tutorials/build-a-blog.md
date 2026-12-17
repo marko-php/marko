@@ -178,6 +178,35 @@ The `query()` method returns a fluent query builder with automatic entity hydrat
 
 ## Step 5: Add Routes and Controllers
 
+A draft must not be visible to a visitor who guesses its slug. First add a class that decides which posts the public page may show. It applies the same two conditions as `findPublished()`:
+
+```php title="app/blog/src/Routing/PublishedPost.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Routing;
+
+use App\Blog\Entity\Post;
+use Marko\Database\Entity\Entity;
+use Marko\Database\Routing\RouteBindingScopeInterface;
+use Marko\Routing\Http\Request;
+
+class PublishedPost implements RouteBindingScopeInterface
+{
+    public function allows(
+        Entity $entity,
+        Request $request,
+    ): bool {
+        return $entity instanceof Post
+            && $entity->published
+            && $entity->publishedAt !== null;
+    }
+}
+```
+
+Then add the controller:
+
 ```php title="app/blog/src/Controller/PostController.php"
 <?php
 
@@ -187,6 +216,7 @@ namespace App\Blog\Controller;
 
 use App\Blog\Entity\Post;
 use App\Blog\Repository\PostRepository;
+use App\Blog\Routing\PublishedPost;
 use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -209,7 +239,7 @@ readonly class PostController
 
     #[Get('/blog/{slug}', name: 'blog.show')]
     public function show(
-        #[BindEntity(PostRepository::class, by: 'slug', param: 'slug')] Post $post,
+        #[BindEntity(PostRepository::class, by: 'slug', param: 'slug', scope: PublishedPost::class)] Post $post,
     ): Response {
         return $this->view->render('blog::post/show', [
             'post' => $post,
@@ -218,7 +248,7 @@ readonly class PostController
 }
 ```
 
-`#[BindEntity]` loads the post for you. `param` names the route parameter, and `by` names the entity property to look it up with. When no post has that slug, the visitor gets a `404` page and `show` doesn't run. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+`#[BindEntity]` loads the post for you. `param` names the route parameter, `by` names the entity property to look it up with, and `scope` names the class that decides whether the visitor may have the post. When no post has that slug, or the post is not published, the visitor gets a `404` page and `show` doesn't run. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
 
 Each route has a `name`. Templates use it to build links, so the path is written in one place only.
 
@@ -266,6 +296,15 @@ VALUES ('hello-marko', 'Hello, Marko', 'My first post.', TRUE, '2026-01-01 09:00
 ```
 
 Reload the page, then follow the link to `/blog/hello-marko`.
+
+Now add a draft:
+
+```sql
+INSERT INTO posts (slug, title, content, published)
+VALUES ('my-draft', 'My Draft', 'Not ready yet.', FALSE);
+```
+
+It is not in the list, and `/blog/my-draft` is a `404`.
 
 ## Step 8: Extend with a Plugin
 
@@ -316,7 +355,7 @@ Reload the post: it now says "1 min read". The controller and the repository did
 - Entity-driven database schema with `#[Table]`, `#[Column]`, and `#[Index]` attributes
 - Repositories with built-in CRUD and fluent query builder
 - Attribute-based routing with `#[Get]` on controller methods, and links built from [route names](/docs/packages/routing/#named-routes-and-url-generation)
-- Loading an entity from the URL with [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters)
+- Loading an entity from the URL with [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters), and hiding drafts with a [`scope`](/docs/packages/database/#scope)
 - Latte templates for rendering views
 - [Plugins](/docs/concepts/plugins/) for modifying existing functionality without editing source
 
