@@ -45,7 +45,7 @@ composer deps:check
 composer test:integration
 ```
 
-Every PR is gated by the `CI` workflow on `Tests`, `Lint`, and `Static analysis`. A red check blocks the merge; `develop` never carries a failing test, lint error, or PHPStan error. The same workflow's `Integration` job runs the real-service suite against Postgres, MySQL and Redis. It is not yet a required status check (a maintainer decision, #226), but a red `Integration` run blocks the merge all the same.
+Every PR is gated by the `CI` workflow on `Tests`, `Lint`, `Static analysis` and `Integration`, all required status checks. A red check blocks the merge; `develop` never carries a failing test, lint error, or PHPStan error. The `Integration` job runs the real-service suite against Postgres, MySQL, Redis and RabbitMQ.
 
 ## Key Conventions
 

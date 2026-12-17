@@ -233,7 +233,7 @@ The **Integration** job in `.github/workflows/ci.yml` runs `composer test:integr
 
 The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisories and major versions") runs `composer deps:check` (`bin/deps-check.sh`) every night: `composer audit`, then a failure if any third-party dependency declared in the root `composer.json` or a `packages/*/composer.json` (excluding `php`, `ext-*` and `marko/*`) is a major version behind. It is nightly rather than per-PR so a new upstream major or advisory does not turn unrelated PRs red, and it is not part of `composer ci`. Dependabot (`.github/dependabot.yml`) covers `github-actions` and the docs `npm` packages weekly; Composer is not covered because `composer.lock` is not committed.
 
-The required checks on `develop` are `Tests`, `Lint` and `Static analysis`. Whether `Integration` becomes a required check is a maintainer decision, tracked in #226.
+The required checks on `develop` are `Tests`, `Lint`, `Static analysis` and `Integration`.
 
 The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit in its own "Build imagick" step, because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Once a release does, replace the step with `imagick` in the setup-php `extensions` list. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
 
