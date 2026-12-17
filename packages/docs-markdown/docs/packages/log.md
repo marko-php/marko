@@ -219,7 +219,7 @@ The reporter is `Marko\Log\Error\LogErrorReporter`, named `log` in `routing.erro
 | `marko log:clear` | Clear log files older than configured `max_files` days |
 | `marko log:clear --days=7` | Clear log files older than 7 days |
 
-You rarely need `log:clear`: `marko/log-file` [cleans up](/docs/packages/log-file/#automatic-cleanup) each time it starts a new file. The command is for what that leaves behind, such as the files of a channel that no longer logs. It looks at every `*.log` file in `log.path`, whatever its channel. With `max_files` set to `0` it deletes nothing unless you pass `--days`.
+You rarely need `log:clear`: `marko/log-file` [cleans up](/docs/packages/log-file/#automatic-cleanup) each time it starts a new file. The command is for what that leaves behind, such as the files of a channel that no longer logs. It looks at every `*.log` file in `log.path`, whatever its channel. With `max_files` set to `0` it deletes nothing unless you pass `--days`. A file it cannot delete is named with the reason, and the command then exits with `1`.
 
 `log:clear` measures file age against the PSR-20 `ClockInterface` bound by [`marko/clock`](/docs/packages/clock/), so the cutoff is "now" on the same clock the rest of the application uses (a [`FakeClock`](/docs/packages/testing/#fakeclock) in tests).
 
@@ -482,6 +482,7 @@ public function dirMode(): int; // log.dir_mode, default 0700
 use Marko\Log\LogRetention;
 
 public function isExpired(string $file): bool;
+public function delete(string $file): bool; // false when the file was already gone; throws LogWriteException when it cannot be deleted
 ```
 
 The one rule for when a log file is old enough to delete, shared by `log:clear` and [`marko/log-file`](/docs/packages/log-file/#automatic-cleanup): it was last written to more than `log.max_files` days before the bound clock's now. With `0` no file expires. Inject it into a file handler of your own to follow the same setting.

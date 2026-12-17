@@ -12,6 +12,7 @@ use Marko\Core\Command\Output;
 use Marko\Log\Config\LogConfig;
 use Marko\Log\Exceptions\InsecureLogPathException;
 use Marko\Log\Exceptions\InvalidLogConfigException;
+use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\LogRetention;
 use Psr\Clock\ClockInterface;
 
@@ -59,18 +60,26 @@ readonly class ClearCommand implements CommandInterface
             return 1;
         }
 
+        $failed = false;
+
         foreach ($files as $file) {
-            if (
-                $retention->isExpired($file)
-                && unlink($file)
-            ) {
-                $deletedCount++;
+            if (!$retention->isExpired($file)) {
+                continue;
+            }
+
+            try {
+                if ($retention->delete($file)) {
+                    $deletedCount++;
+                }
+            } catch (LogWriteException $e) {
+                $output->writeLine("Could not delete a log file. {$e->getContext()}");
+                $failed = true;
             }
         }
 
         $output->writeLine("Deleted $deletedCount log file(s) older than $days days.");
 
-        return 0;
+        return $failed ? 1 : 0;
     }
 
     /**

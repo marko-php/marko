@@ -48,18 +48,19 @@ readonly class LineFormatter implements LogFormatterInterface
     public function format(
         LogRecord $record,
     ): string {
-        $output = $this->format;
-
         // Normalizing first lets redaction see inside objects, and bounds the depth of recursive context.
         $record = $this->redactor->redact($this->normalizer->normalizeRecord($record));
         $message = $this->escapeMessage($record->interpolatedMessage());
         $context = $this->escapeContext($record->contextAsJson());
 
-        $output = str_replace('{datetime}', $record->datetime->format($this->dateFormat), $output);
-        $output = str_replace('{channel}', $record->channel, $output);
-        $output = str_replace('{level}', $record->level->upperName(), $output);
-        $output = str_replace('{message}', $message, $output);
-        $output = str_replace('{context}', $context, $output);
+        // One pass: replaced text is never scanned again, so a placeholder inside a value stays as it is.
+        $output = strtr($this->format, [
+            '{datetime}' => $record->datetime->format($this->dateFormat),
+            '{channel}' => $record->channel,
+            '{level}' => $record->level->upperName(),
+            '{message}' => $message,
+            '{context}' => $context,
+        ]);
 
         // Trim trailing whitespace from empty context
         return rtrim($output) . "\n";

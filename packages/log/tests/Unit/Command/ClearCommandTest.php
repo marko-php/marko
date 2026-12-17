@@ -81,6 +81,47 @@ it('deletes only files older than the cutoff on the injected clock', function ()
         ->and($remaining)->toEqualCanonicalizing(['app-boundary.log', 'app-recent.log']);
 });
 
+it('reports a file it cannot delete and clears the others', function (): void {
+    $clock = new FakeClock('2026-01-21 12:00:00 UTC');
+    $expiredAt = $clock->now()->getTimestamp() - 30 * 86400;
+    $blocker = $this->logPath . '/app-blocked.log';
+    $old = $this->logPath . '/app-old.log';
+    mkdir($blocker);
+    touch($blocker, $expiredAt);
+    touch($old, $expiredAt);
+    $command = new ClearCommand(new LogConfig(new FakeConfigRepository([
+        'log.path' => $this->logPath,
+        'log.max_files' => 7,
+    ]), new ProjectPaths('/project')), $clock);
+    $stream = fopen('php://memory', 'r+');
+    $raised = [];
+    set_error_handler(function (int $errno, string $message) use (&$raised): bool {
+        $raised[] = $message;
+
+        return true;
+    });
+
+    try {
+        $exitCode = $command->execute(new Input(['marko', 'log:clear']), new Output($stream));
+    } finally {
+        restore_error_handler();
+    }
+
+    rewind($stream);
+    $written = stream_get_contents($stream);
+    fclose($stream);
+    $oldRemains = file_exists($old);
+    rmdir($blocker);
+
+    expect($exitCode)->toBe(1)
+        ->and($written)->toMatch(
+            '/Could not delete a log file\. Path: ' . preg_quote($blocker, '/') . ', Reason: \S+/',
+        )
+        ->toContain('Deleted 1 log file(s)')
+        ->and($oldRemains)->toBeFalse()
+        ->and($raised)->toBeEmpty();
+});
+
 it('clears log files from the resolved log directory', function (): void {
     $clock = new FakeClock('2026-01-21 12:00:00 UTC');
     $project = sys_get_temp_dir() . '/marko_log_clear_project_' . bin2hex(random_bytes(8));
