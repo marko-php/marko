@@ -10,23 +10,14 @@ composer require marko/vite
 
 ## Quick Example
 
-```php
-use Marko\Vite\Vite;
+With `marko/view` and an engine installed, `vite()`, `vite_asset()` and `vite_preload()` work in every template:
 
-class LayoutController
-{
-    public function __construct(
-        private readonly Vite $vite,
-    ) {}
-
-    public function head(): string
-    {
-        return $this->vite->headTags('app/web/resources/js/app.js');
-    }
-}
+```latte
+{vite('resources/js/app.js')}
+<img src={vite_asset('resources/images/logo.svg')} alt="Company logo">
 ```
 
-In dev (`vite.use_dev_server = true`), this emits `<script type="module">` tags pointing at the Vite dev server. In production, it reads `public/build/.vite/manifest.json` and emits hashed `<script>`, `<link rel="stylesheet">`, and `<link rel="modulepreload">` tags.
+In dev (`vite.use_dev_server = true`), this points at the Vite dev server. In production, it reads `public/build/.vite/manifest.json` and emits hashed tags and URLs. `marko/view` is optional; in PHP, inject `Marko\Vite\Vite` and call `tags()`, `asset()` or `preload()`.
 
 ## Documentation
 

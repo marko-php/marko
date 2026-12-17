@@ -371,7 +371,7 @@ Marko ships as composable packages — require only what you need. Packages with
 
 | Package | Description |
 |---------|-------------|
-| [vite](packages/vite/README.md) | Vite integration — asset manifest resolution and dev-server detection |
+| [vite](packages/vite/README.md) | Vite integration — asset manifest resolution, dev-server detection and template functions |
 | [inertia](packages/inertia/README.md) | Inertia.js protocol — middleware, response factory, shared data, SSR |
 | [inertia-react](packages/inertia-react/README.md) | React frontend marker binding for Inertia |
 | [inertia-svelte](packages/inertia-svelte/README.md) | Svelte frontend marker binding for Inertia |

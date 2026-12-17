@@ -220,6 +220,7 @@ readonly class MoneyFunctionProvider implements TemplateFunctionProviderInterfac
 - Two providers registering the same name throw `ViewProviderException` naming both classes. To change a function, replace its provider with a [Preference](/docs/packages/core/) instead of registering the name again.
 - Providers are resolved through the container, so they can inject any service. `route()` is served this way by `RouteFunctionProvider`, and `signedRoute()` by `SignedRouteFunctionProvider` (see [Signed URLs](/docs/packages/routing/#signed-urls)).
 - [marko/forms](/docs/packages/forms/) adds `csrf_field()`, `csrf_token()`, `old()` and `errors()` the same way.
+- [marko/vite](/docs/packages/vite/) adds `vite()`, `vite_asset()` and `vite_preload()` the same way.
 
 ### Shared View Data
 

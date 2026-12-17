@@ -318,3 +318,297 @@ test('vite throws when the configured entry is not in the manifest', function ()
     expect(fn () => $vite->headTags())
         ->toThrow(ViteManifestException::class, 'app/web/resources/js/app.js');
 });
+
+it('emits the dev client, the dev stylesheets and the react preamble once for several entries', function (): void {
+    $config = new ConfigRepository([
+        'vite' => [
+            'dev_server_url' => 'http://localhost:5173',
+            'dev_server_stylesheets' => ['/resources/css/site.css'],
+            'use_dev_server' => true,
+        ],
+    ]);
+
+    expect((new Vite($config, $this->paths))->tags('app.jsx', 'admin.tsx', 'site.js'))
+        ->toBe(<<<'HTML'
+<link rel="stylesheet" href="http://localhost:5173/resources/css/site.css">
+<script type="module">
+import { injectIntoGlobalHook } from "http://localhost:5173/@react-refresh";
+injectIntoGlobalHook(window);
+window.$RefreshReg$ = () => {};
+window.$RefreshSig$ = () => (type) => type;
+</script>
+<script type="module" src="http://localhost:5173/@vite/client"></script>
+<script type="module" src="http://localhost:5173/app.jsx"></script>
+<script type="module" src="http://localhost:5173/admin.tsx"></script>
+<script type="module" src="http://localhost:5173/site.js"></script>
+HTML);
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function productionViteConfig(): array
+{
+    return [
+        'vite' => [
+            'entry' => 'app.js',
+            'build_directory' => 'build',
+            'manifest_filename' => '.vite/manifest.json',
+            'use_dev_server' => false,
+        ],
+    ];
+}
+
+it(
+    'emits a stylesheet and a chunk shared by two production entries once, in the order stylesheets, entries, preloads',
+    function (): void {
+        $paths = makeProjectPathsWithManifest([
+            'a.js' => [
+                'file' => 'assets/a.1.js',
+                'css' => ['assets/a.css'],
+                'imports' => ['_shared.js'],
+            ],
+            'b.js' => [
+                'file' => 'assets/b.2.js',
+                'css' => ['assets/b.css'],
+                'imports' => ['_shared.js'],
+            ],
+            '_shared.js' => [
+                'file' => 'assets/shared.3.js',
+                'css' => ['assets/shared.css'],
+            ],
+        ]);
+
+        expect((new Vite(new ConfigRepository(productionViteConfig()), $paths))->tags('a.js', 'b.js'))
+            ->toBe(<<<'HTML'
+<link rel="stylesheet" href="/build/assets/a.css">
+<link rel="stylesheet" href="/build/assets/shared.css">
+<link rel="stylesheet" href="/build/assets/b.css">
+<script type="module" src="/build/assets/a.1.js"></script>
+<script type="module" src="/build/assets/b.2.js"></script>
+<link rel="modulepreload" href="/build/assets/shared.3.js">
+HTML);
+    },
+);
+
+it('does not preload a chunk that already has an entry tag', function (): void {
+    $paths = makeProjectPathsWithManifest([
+        'a.js' => ['file' => 'assets/a.1.js'],
+        'b.js' => [
+            'file' => 'assets/b.2.js',
+            'imports' => ['a.js'],
+        ],
+    ]);
+    $vite = new Vite(new ConfigRepository(productionViteConfig()), $paths);
+
+    expect($vite->tags('a.js', 'b.js'))
+        ->toBe(<<<'HTML'
+<script type="module" src="/build/assets/a.1.js"></script>
+<script type="module" src="/build/assets/b.2.js"></script>
+HTML)
+        ->and($vite->tags('b.js', 'a.js'))
+        ->toBe(<<<'HTML'
+<script type="module" src="/build/assets/b.2.js"></script>
+<script type="module" src="/build/assets/a.1.js"></script>
+HTML);
+});
+
+it('emits a repeated entry once', function (): void {
+    $dev = new Vite(
+        new ConfigRepository(['vite' => validViteConfig()]),
+        $this->paths,
+    );
+    $production = new Vite(
+        new ConfigRepository(productionViteConfig()),
+        makeProjectPathsWithManifest(['app.js' => ['file' => 'assets/app.1.js']]),
+    );
+
+    expect($dev->tags('app.js', '/app.js'))
+        ->toBe(<<<'HTML'
+<script type="module" src="http://localhost:5173/@vite/client"></script>
+<script type="module" src="http://localhost:5173/app.js"></script>
+HTML)
+        ->and($production->tags('app.js', '/app.js'))
+        ->toBe('<script type="module" src="/build/assets/app.1.js"></script>');
+
+    $withCssEntry = new Vite(
+        new ConfigRepository(productionViteConfig()),
+        makeProjectPathsWithManifest([
+            'app.js' => [
+                'file' => 'assets/app.1.js',
+                'css' => ['assets/app.2.css'],
+            ],
+            'app.css' => ['file' => 'assets/app.2.css'],
+        ]),
+    );
+
+    expect($withCssEntry->tags('app.js', 'app.css'))
+        ->toBe(<<<'HTML'
+<link rel="stylesheet" href="/build/assets/app.2.css">
+<script type="module" src="/build/assets/app.1.js"></script>
+HTML);
+});
+
+it('uses the configured entry when tags() gets no entry', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    expect($vite->tags())
+        ->toBe(<<<'HTML'
+<script type="module" src="http://localhost:5173/@vite/client"></script>
+<script type="module" src="http://localhost:5173/app.js"></script>
+HTML);
+});
+
+it('throws a configuration exception naming Vite::tags() when an entry is empty', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    try {
+        $vite->tags('');
+    } catch (ViteConfigurationException $exception) {
+        expect($exception->getSuggestion())->toContain('Vite::tags()');
+
+        return;
+    }
+
+    $this->fail('Expected a ViteConfigurationException.');
+});
+
+it('escapes entry names, stylesheets and the dev server url in dev tags', function (): void {
+    $config = new ConfigRepository([
+        'vite' => [
+            'dev_server_url' => 'http://localhost:5173/a"b<c&d',
+            'dev_server_stylesheets' => ['/s<1>.css'],
+            'use_dev_server' => true,
+        ],
+    ]);
+
+    expect((new Vite($config, $this->paths))->tags('e\'n".jsx'))
+        ->toBe(<<<'HTML'
+<link rel="stylesheet" href="http://localhost:5173/a&quot;b&lt;c&amp;d/s&lt;1&gt;.css">
+<script type="module">
+import { injectIntoGlobalHook } from "http://localhost:5173/a\"b\u003Cc&d/@react-refresh";
+injectIntoGlobalHook(window);
+window.$RefreshReg$ = () => {};
+window.$RefreshSig$ = () => (type) => type;
+</script>
+<script type="module" src="http://localhost:5173/a&quot;b&lt;c&amp;d/@vite/client"></script>
+<script type="module" src="http://localhost:5173/a&quot;b&lt;c&amp;d/e&apos;n&quot;.jsx"></script>
+HTML);
+});
+
+it('escapes file names from the manifest', function (): void {
+    $paths = makeProjectPathsWithManifest([
+        'a.js' => [
+            'file' => 'assets/a"1.js',
+            'css' => ['assets/a<1>.css'],
+            'imports' => ['_shared.js'],
+        ],
+        '_shared.js' => ['file' => 'assets/s&1.js'],
+    ]);
+
+    expect((new Vite(new ConfigRepository(productionViteConfig()), $paths))->tags('a.js'))
+        ->toBe(<<<'HTML'
+<link rel="stylesheet" href="/build/assets/a&lt;1&gt;.css">
+<script type="module" src="/build/assets/a&quot;1.js"></script>
+<link rel="modulepreload" href="/build/assets/s&amp;1.js">
+HTML);
+});
+
+it('returns the dev server url of an asset', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    expect($vite->asset(' /resources/img/logo.svg '))
+        ->toBe('http://localhost:5173/resources/img/logo.svg');
+});
+
+it('returns the hashed url of an asset from the manifest', function (): void {
+    $paths = makeProjectPathsWithManifest([
+        'resources/img/logo.svg' => ['file' => 'assets/logo.4f2a.svg'],
+    ]);
+    $vite = new Vite(new ConfigRepository(productionViteConfig()), $paths);
+
+    expect($vite->asset('/resources/img/logo.svg'))
+        ->toBe('/build/assets/logo.4f2a.svg');
+});
+
+it('throws for an asset that is not in the manifest', function (): void {
+    $paths = makeProjectPathsWithManifest(['app.js' => ['file' => 'assets/app.1.js']]);
+    $vite = new Vite(new ConfigRepository(productionViteConfig()), $paths);
+
+    try {
+        $vite->asset('resources/img/missing.svg');
+    } catch (ViteManifestException $exception) {
+        expect($exception->getMessage())->toContain('Vite entry "resources/img/missing.svg" was not found in manifest')
+            ->and($exception->getContext())->toContain('relative to the Vite root')
+            ->toContain('import.meta.glob')
+            ->and($exception->getSuggestion())->toContain('assetsInlineLimit');
+
+        return;
+    }
+
+    $this->fail('Expected a ViteManifestException.');
+});
+
+it('throws for an empty asset path in dev', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    foreach (['', '  ', '/'] as $path) {
+        try {
+            $vite->asset($path);
+        } catch (ViteManifestException $exception) {
+            expect($exception->getMessage())->toContain('asset path is empty')
+                ->and($exception->getContext())->toContain('Vite::asset()')
+                ->and($exception->getSuggestion())->toContain('resources/img/logo.svg');
+
+            continue;
+        }
+
+        $this->fail("Expected a ViteManifestException for \"$path\".");
+    }
+});
+
+it('builds a preload tag with the escaped asset url and type', function (): void {
+    $production = new Vite(
+        new ConfigRepository(productionViteConfig()),
+        makeProjectPathsWithManifest(['img/logo.svg' => ['file' => 'assets/logo&1.svg']]),
+    );
+    $dev = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    expect($production->preload('img/logo.svg', 'im"age'))
+        ->toBe('<link rel="preload" href="/build/assets/logo&amp;1.svg" as="im&quot;age">')
+        ->and($dev->preload('img/logo.svg', 'image'))
+        ->toBe('<link rel="preload" href="http://localhost:5173/img/logo.svg" as="image">');
+});
+
+it('adds crossorigin to the preload tag of a font', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    expect($vite->preload('fonts/inter.woff2', 'font'))
+        ->toBe('<link rel="preload" href="http://localhost:5173/fonts/inter.woff2" as="font" crossorigin>');
+});
+
+it('throws when a preload has no type', function (): void {
+    $vite = new Vite(new ConfigRepository(['vite' => validViteConfig()]), $this->paths);
+
+    foreach (['', '  '] as $type) {
+        try {
+            $vite->preload('img/logo.svg', $type);
+        } catch (ViteManifestException $exception) {
+            expect($exception->getMessage())->toContain('img/logo.svg')
+                ->and($exception->getContext())->toContain('ignores')
+                ->and($exception->getSuggestion())->toContain('as: "font"');
+
+            continue;
+        }
+
+        $this->fail("Expected a ViteManifestException for \"$type\".");
+    }
+});
+
+it('throws for an asset whose manifest entry has no file', function (): void {
+    $paths = makeProjectPathsWithManifest(['img/logo.svg' => ['src' => 'img/logo.svg']]);
+    $vite = new Vite(new ConfigRepository(productionViteConfig()), $paths);
+
+    expect(fn () => $vite->asset('img/logo.svg'))
+        ->toThrow(ViteManifestException::class, 'has no valid "file" field');
+});
