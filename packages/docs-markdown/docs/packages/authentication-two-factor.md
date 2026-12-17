@@ -124,17 +124,27 @@ use App\Web\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorManagerInterface;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
+use SensitiveParameter;
 
 #[Middleware(AuthMiddleware::class)]
 class TwoFactorSetupController
 {
     public function __construct(
         private TwoFactorManagerInterface $twoFactorManager,
+        private RedirectorInterface $redirector,
     ) {}
+
+    #[Get('/two-factor/setup', name: 'two-factor.setup')]
+    public function show(): Response
+    {
+        // Render the setup page, with a message for ?error=invalid-code
+    }
 
     #[Post('/two-factor/enable')]
     public function enable(
@@ -152,20 +162,17 @@ class TwoFactorSetupController
 
     #[Post('/two-factor/confirm')]
     public function confirm(
-        Request $request,
         #[CurrentUser] User $user,
+        #[FromBody] #[SensitiveParameter] string $code,
     ): Response {
-        $confirmed = $this->twoFactorManager->confirm(
-            $user,
-            (string) $request->post('code'),
-        );
-
-        return $confirmed
-            ? Response::redirect('/account?two-factor=enabled')
-            : Response::redirect('/two-factor/setup?error=invalid-code');
+        return $this->twoFactorManager->confirm($user, $code)
+            ? $this->redirector->toRoute('account', ['two-factor' => 'enabled'])
+            : $this->redirector->toRoute('two-factor.setup', ['error' => 'invalid-code']);
     }
 }
 ```
+
+`account` is the name of your account page's [route](/docs/packages/routing/#named-routes-and-url-generation). `toRoute()` puts a parameter that is not in the route's path into the query string.
 
 [`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers) gives each action the signed-in user as your `User` class. `AuthMiddleware` on the controller keeps guests out of it, because a guest on a required parameter throws an `AuthException`.
 
@@ -195,9 +202,12 @@ With `TwoFactorLoginChallenge` on the guard, `attempt()` returns `false` for a u
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\AuthenticationTwoFactor\TwoFactorChallenge;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
+use SensitiveParameter;
 
 class LoginController
 {
@@ -205,39 +215,51 @@ class LoginController
         private AuthManager $authManager,
         private TwoFactorChallenge $twoFactorChallenge,
         private IntendedUrlInterface $intendedUrl,
+        private RedirectorInterface $redirector,
     ) {}
+
+    #[Get('/login', name: 'login')]
+    public function show(): Response
+    {
+        // Render the login form, with a message for ?error=invalid
+    }
 
     #[Post('/login')]
     public function login(
-        Request $request,
+        #[FromBody] string $email,
+        #[FromBody] #[SensitiveParameter] string $password,
+        #[FromBody] bool $remember = false,
     ): Response {
-        if ($this->authManager->attempt([
-            'email' => (string) $request->post('email'),
-            'password' => (string) $request->post('password'),
-        ], remember: $request->post('remember') === '1')) {
+        $credentials = ['email' => $email, 'password' => $password];
+
+        if ($this->authManager->attempt($credentials, remember: $remember)) {
             return Response::redirect($this->intendedUrl->pull('/dashboard'));
         }
 
         if ($this->twoFactorChallenge->isPending()) {
-            return Response::redirect('/login/two-factor');
+            return $this->redirector->toRoute('login.two-factor');
         }
 
-        return Response::redirect('/login?error=invalid');
+        return $this->redirector->toRoute('login', ['error' => 'invalid']);
+    }
+
+    #[Get('/login/two-factor', name: 'login.two-factor')]
+    public function showTwoFactor(): Response
+    {
+        // Render the code form, with a message for ?error=invalid-code
     }
 
     #[Post('/login/two-factor')]
     public function twoFactor(
-        Request $request,
+        #[FromBody] #[SensitiveParameter] string $code,
     ): Response {
         if (!$this->twoFactorChallenge->isPending()) {
-            return Response::redirect('/login');
+            return $this->redirector->toRoute('login');
         }
 
-        $verified = $this->twoFactorChallenge->verify((string) $request->post('code'));
-
-        return $verified
+        return $this->twoFactorChallenge->verify($code)
             ? Response::redirect($this->intendedUrl->pull('/dashboard'))
-            : Response::redirect('/login/two-factor?error=invalid-code');
+            : $this->redirector->toRoute('login.two-factor', ['error' => 'invalid-code']);
     }
 }
 ```

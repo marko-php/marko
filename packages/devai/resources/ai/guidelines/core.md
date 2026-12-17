@@ -30,6 +30,9 @@ Depend on the interface package (e.g. `marko/log`), never the driver (e.g. `mark
 ## Bind Interfaces, Prefer Classes
 Bind an interface to its implementation under `bindings` in `module.php`; replace a class with `#[Preference]`. A Preference on an interface throws. Use `fallbacks` only for a package's backup implementation, which any binding replaces.
 
+## Constructor Values in module.php
+Set a scalar, or one parameter's implementation, under `arguments` in `module.php`; do not write a closure binding that calls `new`.
+
 ## Constructor Injection Only
 Inject all dependencies via constructor; never call `Container::get()` in app code (service locator anti-pattern).
 

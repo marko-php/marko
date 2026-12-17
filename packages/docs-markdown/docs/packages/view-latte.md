@@ -81,7 +81,7 @@ Default values in the included template:
 {default $linkAuthor = true}
 
 <li class="post-item">
-    <h2><a href="/blog/{$post->slug}">{$post->title}</a></h2>
+    <h2><a href={route('blog.post.show', [slug: $post->slug])}>{$post->title}</a></h2>
     {if $showAuthor}
         <span>By {$post->getAuthor()->name}</span>
     {/if}

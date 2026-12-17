@@ -33,6 +33,7 @@ class ProductService
 {
     public function __construct(
         private CacheInterface $cache,
+        private ProductRepository $productRepository,
     ) {}
 
     public function getProduct(
@@ -41,11 +42,13 @@ class ProductService
         return $this->cache->remember(
             "product.$id",
             Duration::fromHours(1),
-            fn (): Product => $this->repository->find($id),
+            fn (): Product => $this->productRepository->findOrFail($id),
         );
     }
 }
 ```
+
+`findOrFail()` throws when there is no such product, and nothing is cached then.
 
 ### TTLs
 
@@ -181,24 +184,16 @@ class MyService
 
 ### Expiry and the Clock
 
-The bundled drivers ([`marko/cache-array`](/docs/packages/cache-array/), [`marko/cache-file`](/docs/packages/cache-file/) and [`marko/cache-redis`](/docs/packages/cache-redis/)) read the current time through the PSR-20 `ClockInterface` from [`marko/clock`](/docs/packages/clock/) instead of calling `time()`. TTLs, expiry checks and `expiresAt()` all follow that clock. To test expiry without `sleep()`, construct a driver with a [`FakeClock`](/docs/packages/testing/#fakeclock) and move it:
+The bundled drivers ([`marko/cache-array`](/docs/packages/cache-array/), [`marko/cache-file`](/docs/packages/cache-file/) and [`marko/cache-redis`](/docs/packages/cache-redis/)) read the current time through the PSR-20 `ClockInterface` from [`marko/clock`](/docs/packages/clock/) instead of calling `time()`. TTLs, expiry checks and `expiresAt()` all follow that clock. To test expiry without `sleep()`, give a [`FakeCache`](/docs/packages/testing/#fakecache) a [`FakeClock`](/docs/packages/testing/#fakeclock) and move the clock:
 
 ```php
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 it('expires a cached value after its ttl', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $cache = new ArrayCacheDriver(
-        new CacheConfig(new FakeConfigRepository(['cache.default_ttl' => 3600]), new ProjectPaths()),
-        $clock,
-        new CacheOperations(),
-    );
+    $cache = new FakeCache($clock);
     $cache->set('product.42', 'cached', ttl: Duration::fromSeconds(60));
 
     $clock->travel('+60 seconds');

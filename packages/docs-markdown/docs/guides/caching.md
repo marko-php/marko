@@ -108,10 +108,31 @@ Keep only one cache driver installed: two drivers bind the same interfaces, and 
 |---|---|---|
 | `marko/cache-file` | Local filesystem | Development, single-server |
 | `marko/cache-redis` | Redis | Production, multi-server |
-| `marko/cache-array` | In-memory array | Testing |
+| `marko/cache-array` | In-memory array | Values that live for one process |
+
+## Testing
+
+In a test, pass `FakeCache` from [`marko/testing`](/docs/packages/testing/#fakecache) to the class that caches. It keeps values in memory, and its clock lets you test expiry without waiting. Here `SalesReport::today()` stores its result under `sales.today` with a one-hour TTL. Without a TTL, `FakeCache` keeps a value until the test ends:
+
+```php
+use Marko\Testing\Fake\FakeCache;
+use Marko\Testing\Fake\FakeClock;
+
+$clock = new FakeClock();
+$cache = new FakeCache($clock);
+
+$report = new SalesReport(cache: $cache);
+$report->today();
+
+$clock->travel('+2 hours');
+
+expect($cache->has('sales.today'))->toBeFalse();
+```
+
+In a test that boots your application, put it in place with `$this->database->swap(CacheInterface::class, $cache)`.
 
 ## Next Steps
 
 - [Database](/docs/guides/database/) — cache query results
-- [Testing](/docs/guides/testing/) — use array cache in tests
+- [Testing](/docs/guides/testing/) — the other fakes, and HTTP and database tests
 - [Cache package reference](/docs/packages/cache/) — full API details

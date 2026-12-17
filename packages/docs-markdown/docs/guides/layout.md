@@ -65,6 +65,26 @@ In Twig, use the `slot()` function. It prints the slot's rendered HTML unescaped
 </html>
 ```
 
+### Scripts and Styles
+
+With [`marko/vite`](/docs/packages/vite/) installed, load your scripts and styles with `vite()` in the layout's head. It prints the tags of the Vite dev server in development and of the built files in production, so you never write a built file name yourself:
+
+```latte title="app/theme/resources/views/layouts/default.latte"
+<head>
+  <title>My App</title>
+  {vite('resources/js/app.js')}
+</head>
+```
+
+```twig title="app/theme/resources/views/layouts/default.twig"
+<head>
+  <title>My App</title>
+  {{ vite('resources/js/app.js') }}
+</head>
+```
+
+The path is relative to the Vite root, like the entries in your Vite config. For the URL of one file, such as an image, use `vite_asset('resources/images/logo.svg')`. See [In templates](/docs/packages/vite/#in-templates).
+
 ## Attaching a Layout to a Controller
 
 Use `#[Layout]` on a controller class to assign a layout to all its actions:

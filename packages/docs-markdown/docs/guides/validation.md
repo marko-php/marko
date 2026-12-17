@@ -3,7 +3,7 @@ title: Validation
 description: Validate input data with clear, composable rules.
 ---
 
-Marko's validation system provides clear, composable rules for validating input data. Inject `ValidatorInterface` and define rules as simple arrays --- `validate()` returns a `ValidationErrors` object you can inspect, or use `validateOrFail()` to throw on failure.
+Marko's validation system provides clear, composable rules for validating input data. Inject `ValidatorInterface` and define rules as simple arrays. `validateOrFail()` stops a request with invalid input, and `validate()` returns the errors for you to inspect.
 
 ## Setup
 
@@ -13,40 +13,56 @@ composer require marko/validation
 
 ## Basic Validation
 
-```php
+In a controller, validate the request input with `validateOrFail()`:
+
+```php title="app/blog/src/Controller/PostController.php"
 <?php
 
 declare(strict_types=1);
 
+namespace App\Blog\Controller;
+
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Validation\Contracts\ValidatorInterface;
-use Marko\Validation\Validation\ValidationErrors;
 
 readonly class PostController
 {
     public function __construct(
         private ValidatorInterface $validator,
+        private RedirectorInterface $redirector,
     ) {}
 
-    public function store(array $data): void
+    #[Post('/posts')]
+    public function store(Request $request): Response
     {
-        $errors = $this->validator->validate($data, [
+        $input = $request->input();
+
+        $this->validator->validateOrFail($input, [
             'title' => ['required', 'string', 'min:3', 'max:200'],
             'body' => ['required', 'string'],
             'email' => ['required', 'email'],
             'status' => ['in:draft,published'],
         ]);
 
-        if ($errors->isNotEmpty()) {
-            // Handle validation errors
-            // $errors->all() returns ['field' => ['message', ...]]
-        }
+        // The input is valid: save the post with $input['title'] and the rest
+
+        return $this->redirector->toRoute('posts.index');
     }
 }
 ```
 
+When a rule fails, the action stops. The client gets a `422` with the errors of each field. With [`marko/forms`](/docs/packages/forms/) installed, a browser is sent back to the form instead, with the errors and the old input.
+
+:::note[Validation or input attributes?]
+[`#[FromBody]` and the other input attributes](/docs/guides/routing/#request-input) check that a value is there and has the right type, and answer `400` when it does not. That is enough for a flag or a page number. For a form that a person fills in, use the validator: it checks all fields, and its messages are written for that person.
+:::
+
 ## Handling Validation Errors
 
-The `validate()` method returns a `ValidationErrors` object:
+To decide yourself what happens with the errors, use `validate()`. It returns a `ValidationErrors` object and never throws for invalid input:
 
 ```php
 use Marko\Validation\Contracts\ValidatorInterface;
@@ -62,7 +78,7 @@ if ($errors->isNotEmpty()) {
 }
 ```
 
-To throw an exception on validation failure, use `validateOrFail()`:
+Outside a controller, such as in a command, catch the exception that `validateOrFail()` throws:
 
 ```php
 use Marko\Validation\Contracts\ValidatorInterface;

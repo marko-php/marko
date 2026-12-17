@@ -1,0 +1,1 @@
+- **Message after an action:** use `MessageResponderInterface`, not a flash message plus your own redirect and JSON branch. [Answering with a Message](https://marko.build/docs/packages/session/#answering-with-a-message)

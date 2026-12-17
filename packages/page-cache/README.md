@@ -23,7 +23,7 @@ class ProductController
     #[Cacheable(ttlSeconds: 3600, tags: ['products'])]
     public function show(int $id): Response
     {
-        return Response::json($this->productRepository->find($id));
+        return Response::json($this->productRepository->findOrFail($id));
     }
 }
 ```

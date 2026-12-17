@@ -23,6 +23,12 @@ return [
 ];
 ```
 
+Generate a key and write it to `.env` (see [Generating a Key](/docs/packages/encryption/#generating-a-key)):
+
+```bash
+marko encryption:key --write
+```
+
 ## Configuration
 
 Installing the package binds `CacheInterface` to the Redis driver. The `driver` key does not select the driver; it is the name `marko cache:status` prints, so set it to match:

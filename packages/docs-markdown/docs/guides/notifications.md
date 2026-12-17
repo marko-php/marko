@@ -171,37 +171,46 @@ When the `database` channel is used, notifications are persisted to a `notificat
 Inject `NotificationRepositoryInterface` to fetch notifications for a user. `paginate()` returns one page of an inbox with its total, and `latest()` returns the newest few for a dropdown. See [marko/notification-database](/docs/packages/notification-database/) for read state and type filters.
 
 ```php
+use App\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
 
+#[Middleware(AuthMiddleware::class)]
 class NotificationController
 {
     public function __construct(
         private NotificationRepositoryInterface $notificationRepository,
     ) {}
 
+    #[Get('/notifications')]
     public function index(
-        Request $request,
-        User $user,
+        #[CurrentUser] User $user,
+        #[FromQuery] int $page = 1,
     ): array {
-        $page = max(1, (int) $request->query('page', 1));
-
-        return $this->notificationRepository->paginate($user, $page)->toArray();
+        return $this->notificationRepository->paginate($user, max(1, $page))->toArray();
     }
 
+    #[Get('/notifications/latest')]
     public function dropdown(
-        User $user,
+        #[CurrentUser] User $user,
     ): array {
         return $this->notificationRepository->latest($user, 5);
     }
 
+    #[Get('/notifications/unread-count')]
     public function unreadCount(
-        User $user,
-    ): int {
-        return $this->notificationRepository->unreadCount($user);
+        #[CurrentUser] User $user,
+    ): array {
+        return ['unread' => $this->notificationRepository->unreadCount($user)];
     }
 }
 ```
+
+[`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers) from `marko/authentication` passes the signed-in user. Without the attribute, the router takes a new, empty `User` from the container. `User` must be the class your guard signs in, and it implements `NotifiableInterface`.
 
 ### Reading Notification Data
 
@@ -357,29 +366,27 @@ test('it sends order shipped notification via mail', function (): void {
 });
 ```
 
-To test queued notifications, mock `QueueInterface` and verify the jobs are pushed:
+To test queued notifications, pass a [`FakeQueue`](/docs/packages/testing/#fakequeue) and check which jobs were pushed:
 
 ```php
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
-use Marko\Queue\QueueInterface;
+use Marko\Testing\Fake\FakeQueue;
 
 test('it queues notification for background delivery', function (): void {
-    $notifiable = $this->createMock(NotifiableInterface::class);
-
-    $queue = $this->createMock(QueueInterface::class);
-    $queue->expects($this->exactly(2))
-        ->method('push')
-        ->with($this->isInstanceOf(SendNotificationJob::class));
+    $queue = new FakeQueue();
 
     $manager = new NotificationManager();
-    $manager->register('mail', $this->createMock(ChannelInterface::class));
-    $manager->register('database', $this->createMock(ChannelInterface::class));
+    $manager->register('mail', $this->createStub(ChannelInterface::class));
+    $manager->register('database', $this->createStub(ChannelInterface::class));
     $sender = new NotificationSender($manager, $queue);
 
-    $sender->queue($notifiable, new OrderShippedNotification('TRACK-456'));
+    $sender->queue(new User(1, 'ada@example.com'), new OrderShippedNotification('TRACK-456'));
+
+    $queue->assertPushed(SendNotificationJob::class);
+    expect($queue->pushed)->toHaveCount(2);
 });
 ```
 

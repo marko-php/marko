@@ -213,24 +213,16 @@ $this->rateLimiter->clear("login:$email");
 
 ### Testing with a Frozen Clock
 
-`RateLimiter` reads the current time through the PSR-20 `ClockInterface` from [`marko/clock`](/docs/packages/clock/) to compute `retryAfter()`: the counter's expiry, as reported by the cache, minus the current time. In tests, give the limiter and an [`ArrayCacheDriver`](/docs/packages/cache-array/) the same [`FakeClock`](/docs/packages/testing/#fakeclock), then move it to check Retry-After and the window reset without `sleep()`:
+`RateLimiter` reads the current time through the PSR-20 `ClockInterface` from [`marko/clock`](/docs/packages/clock/) to compute `retryAfter()`: the counter's expiry, as reported by the cache, minus the current time. In tests, give a [`FakeRateLimiter`](/docs/packages/testing/#fakeratelimiter) from `marko/testing` a [`FakeClock`](/docs/packages/testing/#fakeclock), then move the clock to check Retry-After and the window reset without `sleep()`:
 
 ```php
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
-use Marko\RateLimiter\RateLimiter;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Testing\Fake\FakeRateLimiter;
 use Time\Duration;
 
 it('counts retry after down and then resets the window', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $cache = new ArrayCacheDriver(
-        new CacheConfig(new FakeConfigRepository(['cache.default_ttl' => 3600]), new ProjectPaths()),
-        $clock,
-    );
-    $rateLimiter = new RateLimiter($cache, $clock);
+    $rateLimiter = new FakeRateLimiter($clock);
 
     $rateLimiter->attempt('login:ada@example.com', 1, Duration::fromSeconds(60));
     $clock->travel('+20 seconds');
@@ -242,11 +234,11 @@ it('counts retry after down and then resets the window', function (): void {
 });
 ```
 
-Use the same clock for both: the limiter subtracts its own clock's time from the expiry the cache reports. With [`marko/cache-redis`](/docs/packages/cache-redis/), Redis expires counters on the server, so a fake clock can't reset the window.
+The fake runs the real `RateLimiter` over an in-memory cache on the same clock, so it needs no cache driver. With the real limiter and [`marko/cache-redis`](/docs/packages/cache-redis/), Redis expires counters on the server, so a fake clock can't reset the window.
 
 ### Testing With a Fake
 
-To test code that takes a `RateLimiterInterface`, use [`FakeRateLimiter`](/docs/packages/testing/#fakeratelimiter) from `marko/testing`. It counts like the real limiter over an in-memory cache, so it needs no cache driver. `limit()` makes it refuse a key, and `assertAttempted()` checks what the code tried:
+To test code that takes a `RateLimiterInterface`, pass it a `FakeRateLimiter`. `limit()` makes it refuse a key, and `assertAttempted()` checks what the code tried:
 
 ```php
 use Marko\Testing\Fake\FakeRateLimiter;

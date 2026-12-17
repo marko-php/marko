@@ -52,12 +52,14 @@ class PostController
     public function show(
         string $slug,
     ): Response {
-        $post = $this->postRepository->findBySlug($slug);
+        $post = $this->postRepository->findOneByOrFail(['slug' => $slug]);
 
         return new PostResource($post)->toResponse();
     }
 }
 ```
+
+`findOneByOrFail()` answers `404` when no post has the slug.
 
 The response body:
 

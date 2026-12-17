@@ -19,7 +19,8 @@ use Marko\Broadcasting\PrivateChannel;
 $broadcaster->broadcast('shows.42', 'seat.sold', ['seat' => 'A1']);
 
 // Give the browser an EventSource URL; private channels get a signed token
-$url = $amphpSubscriberToken->streamUrl(['shows.42', new PrivateChannel('orders.7')], $authManager->user());
+// $user is the controller action's `#[CurrentUser] ?AuthenticatableInterface $user` parameter
+$url = $amphpSubscriberToken->streamUrl(['shows.42', new PrivateChannel('orders.7')], $user);
 ```
 
 ```bash

@@ -1,0 +1,1 @@
+- **Limiting a route:** use `#[RateLimit]` with `RateLimitMiddleware`, not your own counter in the cache. [Per-Route Limits](https://marko.build/docs/packages/ratelimiter/#per-route-limits)

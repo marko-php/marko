@@ -333,37 +333,26 @@ public function runNow(Output $output): bool
 
 ### Time and Testing
 
-`schedule:run`, `schedule:work` and `FileTaskMutex` read the current time from the injected `Psr\Clock\ClockInterface` ([`marko/clock`](/docs/packages/clock/)): `schedule:run` runs the tasks due at the clock's time, `schedule:work` sleeps until the clock reaches the next minute, and the mutex writes and checks its expiry against the clock. To test a schedule at a given time, construct the command with a [`FakeClock`](/docs/packages/testing/#fakeclock):
+`schedule:run`, `schedule:work` and `FileTaskMutex` read the current time from the injected `Psr\Clock\ClockInterface` ([`marko/clock`](/docs/packages/clock/)): `schedule:run` runs the tasks due at the clock's time, `schedule:work` sleeps until the clock reaches the next minute, and the mutex writes and checks its expiry against the clock. To test your schedule at a given time, swap in a [`FakeClock`](/docs/packages/testing/#fakeclock) and run `schedule:run` through your application with [`TestConsole`](/docs/packages/testing/#console-commands). This test is for a task registered with `->monthlyOn(1, '08:00')->description('Send monthly report')`:
 
-```php
-use Marko\Core\Command\CommandRunner;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
-use Marko\Scheduler\Command\RunScheduleCommand;
-use Marko\Scheduler\Mutex\FileTaskMutex;
-use Marko\Scheduler\Mutex\TaskServerClaimInterface;
-use Marko\Scheduler\Process\BackgroundCommandLauncherInterface;
-use Marko\Scheduler\ScheduleRunner;
+```php title="tests/Feature/ScheduleTest.php"
 use Marko\Testing\Fake\FakeClock;
+use Psr\Clock\ClockInterface;
 
 it('sends the report on the first of the month', function (): void {
-    $clock = new FakeClock('2026-11-01 08:00:00');
-    $runner = new ScheduleRunner(
-        $schedule,
-        new FileTaskMutex(sys_get_temp_dir() . '/mutex', $clock),
-        $container->get(CommandRunner::class),
-        $container->get(BackgroundCommandLauncherInterface::class),
-        $container->get(TaskServerClaimInterface::class),
-    );
-    $command = new RunScheduleCommand($runner, $clock);
+    $this->database->swap(ClockInterface::class, new FakeClock('2026-11-01 08:00:00'));
 
-    $command->execute(new Input(['marko', 'schedule:run']), new Output(fopen('php://memory', 'r+')));
-
-    expect($reportSender->sent)->toBeTrue();
+    $this->database->console()
+        ->run('schedule:run')
+        ->assertSuccessful()
+        ->assertOutputContains('Executed: Send monthly report');
 });
 ```
 
+`$this->database` comes from [`RefreshDatabase::perTest()`](/docs/packages/testing/#refreshdatabase). The test runs every task that is due at that time, so replace the services those tasks use with [fakes](/docs/packages/testing/) in the same way.
+
 `ScheduleWorkCommand` takes an optional fourth constructor argument, a sleeper `Closure(Duration): mixed`, that replaces `sleep()` in tests. It receives the time left until the next minute as a `Duration`.
+
 ## Customization
 
 ### Background Launcher

@@ -26,43 +26,52 @@ marko db:migrate
 Inject the repository to fetch notifications for a notifiable entity. Use `paginate()` for an inbox page and `latest()` for a badge or a dropdown:
 
 ```php
+use App\Entity\User;
 use App\Notifications\OrderShippedNotification;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Notification\Database\Repository\NotificationRepositoryInterface;
 use Marko\Notification\Database\Repository\ReadState;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
 
+#[Middleware(AuthMiddleware::class)]
 class NotificationController
 {
     public function __construct(
         private NotificationRepositoryInterface $notificationRepository,
     ) {}
 
+    #[Get('/notifications')]
     public function index(
-        Request $request,
-        User $user,
+        #[CurrentUser] User $user,
+        #[FromQuery] int $page = 1,
     ): array {
-        $page = max(1, (int) $request->query('page', 1));
-
         return $this->notificationRepository->paginate(
             notifiable: $user,
-            page: $page,
+            page: max(1, $page),
             readState: ReadState::Unread,
         )->toArray();
     }
 
+    #[Get('/notifications/latest')]
     public function dropdown(
-        User $user,
+        #[CurrentUser] User $user,
     ): array {
         return $this->notificationRepository->latest($user, 5);
     }
 
+    #[Get('/notifications/shipped-count')]
     public function shippedBadge(
-        User $user,
-    ): int {
-        return $this->notificationRepository->unreadCount($user, OrderShippedNotification::class);
+        #[CurrentUser] User $user,
+    ): array {
+        return ['unread' => $this->notificationRepository->unreadCount($user, OrderShippedNotification::class)];
     }
 }
 ```
+
+[`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers) from `marko/authentication` passes the signed-in user. Without the attribute, the router takes a new, empty `User` from the container. `User` must be the class your guard signs in, and it implements `NotifiableInterface`.
 
 `paginate()` returns a [`PaginatorInterface`](/docs/packages/pagination/) with the items, the total and the last page. A controller returns `toArray()` to send it as JSON. `paginate()` runs a count query as well as the page query. Rows are ordered newest first.
 

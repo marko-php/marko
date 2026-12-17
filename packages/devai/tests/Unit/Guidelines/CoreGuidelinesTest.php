@@ -36,6 +36,10 @@ it('includes the config-is-source-of-truth rule', function () use ($coreGuidelin
         ->and($coreGuidelines)->toContain('ConfigNotFoundException');
 });
 
+it('includes the constructor arguments rule', function () use ($coreGuidelines): void {
+    expect($coreGuidelines)->toContain('`arguments` in `module.php`');
+});
+
 it('points to the search_docs mcp tool for deeper documentation', function () use ($coreGuidelines): void {
     expect($coreGuidelines)->toContain('search_docs');
 });

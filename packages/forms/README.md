@@ -12,6 +12,8 @@ composer require marko/forms
 
 ```php
 use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
 
 #[Post('/register')]
 public function store(Request $request): Response
@@ -19,7 +21,8 @@ public function store(Request $request): Response
     // On failure: 303 back to the form with the errors and old input flashed
     $this->validator->validateOrFail($request->post(), ['email' => ['required', 'email']]);
 
-    return Response::redirect('/welcome', 303);
+    // $this->redirector is an injected Marko\Routing\RedirectorInterface
+    return $this->redirector->toRoute('welcome');
 }
 ```
 

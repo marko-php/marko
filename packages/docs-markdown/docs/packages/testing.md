@@ -748,12 +748,12 @@ Use `TestClient::forApplication($app)` to wrap an `Application` you booted yours
 
 Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/packages/errors-simple/) uses it to install a global error handler and exception handler, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. Left in place, they would make PHPUnit report every HTTP test as risky ("did not remove its own error handlers") and pile up within a process.
 
-`marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
+`marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()`, `TestConsole::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 
 - **Pest**: `marko/testing` declares a Pest plugin, `Marko\Testing\Pest\ShutdownApplicationsPlugin`, which runs the shutdown after every test, plain `it()` tests included. There is nothing to add to `Pest.php`.
 - **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`. A test class that extends PHPUnit's own `TestCase` gets neither the shutdown nor the undo of `swap()` and `actingAs()`: call `BootedApplications::shutdownAll()` in its `tearDown()`.
 
-An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
+An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()` or `TestConsole::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
 
 To undo a change you made to a shared application, register a closure with `BootedApplications::afterTest()`. It runs when the test ends, before the applications are shut down, and the newest closure runs first. `TestDatabase::swap()` and `actingAs()` use it. Every closure runs even if one throws, and the first error is rethrown afterwards.
 
@@ -1161,7 +1161,7 @@ This follows the [destructive-command policy](/docs/packages/database/#environme
 
 ### Default keys
 
-When `marko/testing` boots an application (`TestClient::boot()` or `TestDatabase::boot()`) in a testing environment and `encryption.key` or `routing.signing.key` is empty, it uses a fixed test key for that setting. A fresh checkout can then run its tests without any key set up. A key you have configured is never replaced, and outside a testing environment no key is added. An application you boot yourself, or wrap with `TestClient::forApplication()`, gets no default keys.
+When `marko/testing` boots an application (`TestClient::boot()`, `TestConsole::boot()` or `TestDatabase::boot()`) in a testing environment and `encryption.key` or `routing.signing.key` is empty, it uses a fixed test key for that setting. A fresh checkout can then run its tests without any key set up. A key you have configured is never replaced, and outside a testing environment no key is added. An application you boot yourself, or wrap with `TestClient::forApplication()` or `TestConsole::forApplication()`, gets no default keys.
 
 ### RefreshDatabase
 

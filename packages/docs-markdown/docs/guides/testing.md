@@ -64,6 +64,50 @@ test('creates a post and dispatches event', function () {
 });
 ```
 
+## HTTP Tests
+
+Test a controller through its route. `TestClient` sends the request through your real router, middleware and controller, without a web server. Create one client for each test:
+
+```php title="tests/Pest.php"
+use Marko\Testing\Http\TestClient;
+
+uses()->beforeEach(function () {
+    $this->http = TestClient::boot(dirname(__DIR__));
+})->in('Feature');
+```
+
+```php title="tests/Feature/DashboardTest.php"
+use Marko\Testing\Fake\FakeAuthenticatable;
+
+it('sends a guest to the login page', function () {
+    $this->http->get('/dashboard')->assertRedirect('/login');
+});
+
+it('shows the dashboard to a logged-in user', function () {
+    $this->http->actingAs(new FakeAuthenticatable(id: 7))
+        ->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Welcome');
+});
+```
+
+`actingAs()` logs a user in for the rest of the test, without a login form. Pass your own user entity when the page needs more than an id, for example when the action has a `#[CurrentUser] User $user` parameter.
+
+With [marko/security](/docs/packages/security/) installed, a POST needs a CSRF token, as it does in a browser. Request a page with a form first, then call `withCsrfToken()`:
+
+```php title="tests/Feature/ContactTest.php"
+it('sends the contact form', function () {
+    $this->http->get('/contact');
+
+    $this->http->withCsrfToken()
+        ->post('/contact', ['message' => 'Hello'])
+        ->assertRedirect('/contact/thanks')
+        ->assertSessionHasFlash('success');
+});
+```
+
+For a JSON API, use `getJson()`, `postJson()` and `assertJsonPath()`. See [HTTP Tests](/docs/packages/testing/#http-tests) for every request method and assertion.
+
 ## Database Tests
 
 Tests that use the database need `marko/database` and a driver. One line in `tests/Pest.php` boots your application once, migrates it, and wraps each test in a transaction that is rolled back afterwards:
@@ -74,7 +118,7 @@ use Marko\Testing\Database\RefreshDatabase;
 RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
 ```
 
-Each test then has `$this->database`. Use it to send requests and to replace a service for that test only:
+Each test then has `$this->database`. `$this->database->client()` is a `TestClient` inside the test's transaction, so you do not need the `$this->http` client from above. `swap()` replaces a service for that test only:
 
 ```php title="tests/Feature/WelcomeMailTest.php"
 use Marko\Mail\Contracts\MailerInterface;
@@ -93,9 +137,72 @@ it('sends a welcome mail', function () {
 });
 ```
 
-With [marko/security](/docs/packages/security/) installed, a POST needs the CSRF token. Request a page with a form first, then call `withCsrfToken()`. See [CSRF protection](/docs/packages/testing/#csrf-protection).
-
 With `pest --parallel`, each worker uses its own database, named `<database>_test_<token>`. It is created and migrated for you when it is missing. The test run must use `APP_ENV=testing` (apps from `marko/skeleton` already set it in `phpunit.xml`), and the database user needs the right to create databases. See [Database Tests](/docs/packages/testing/#database-tests) in the package reference for the details and limits.
+
+### Test Data
+
+Build the rows a test needs with an `EntityFactory`. The factory holds the values that make an entity valid, so each test names only what it is about:
+
+```php title="tests/Factory/PostFactory.php"
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Factory;
+
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
+use Marko\Database\Testing\EntityFactory;
+
+/**
+ * @extends EntityFactory<Post>
+ */
+class PostFactory extends EntityFactory
+{
+    protected const string REPOSITORY = PostRepository::class;
+
+    protected function definition(): Post
+    {
+        $post = new Post();
+        $post->title = 'A post';
+        $post->body = 'Some text';
+
+        return $post;
+    }
+}
+```
+
+```php title="tests/Feature/PostListTest.php"
+use App\Blog\Entity\Post;
+use Tests\Factory\PostFactory;
+
+it('lists only published posts', function () {
+    $posts = new PostFactory($this->database->application()->container);
+    $posts->create(fn (Post $post) => $post->title = 'A draft');
+    $posts->create(function (Post $post): void {
+        $post->title = 'A live post';
+        $post->published = true;
+    });
+
+    $this->database->client()->get('/posts')
+        ->assertSee('A live post')
+        ->assertDontSee('A draft');
+});
+```
+
+Composer must know the `Tests\` namespace. Add it to your project's `composer.json`, then run `composer dump-autoload`:
+
+```json title="composer.json"
+{
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    }
+}
+```
+
+`make()` builds an entity without saving it, and `createMany()` saves several. See [Entity Factories](/docs/packages/database/#entity-factories).
 
 ## Console Command Tests
 
@@ -216,5 +323,5 @@ test('it should be able to demonstrate creating a post', function () { /* ... */
 ## Next Steps
 
 - [Error Handling](/docs/guides/error-handling/) — test error scenarios
-- [Authentication](/docs/guides/authentication/) — test auth flows with fakes
+- [Authentication](/docs/guides/authentication/) — guards, users and middleware
 - [Testing package reference](/docs/packages/testing/) — full API details

@@ -334,7 +334,7 @@ class ShowController
 
 To flash a message with the redirect, or answer the same message as JSON to an API client, use the [message response](/docs/packages/session/#answering-with-a-message) from `marko/session`.
 
-Inject `UrlGeneratorInterface` to build the URL itself. There is no global `route()` helper:
+To build the URL itself, use `route()` in a [Latte](/docs/packages/view-latte/) or [Twig](/docs/packages/view-twig/) template. In PHP, inject `UrlGeneratorInterface`:
 
 ```php
 $urlGenerator->route('shows.show', ['id' => 42]);                  // /shows/42
@@ -357,7 +357,6 @@ Each of these throws a `UrlGenerationException`:
 - an absolute URL when no base URL is configured, or when the [configured](#configuration) one is malformed (`InvalidBaseUrlException`, a subclass)
 - a route whose static path holds a character a browser rewrites (a space, a non-ASCII character, `"`, `<`, `>`, `^`, a backtick, `\` or `#`), or that starts with `//`. Start the path with a single slash and write those characters percent-encoded in the route attribute, for example `/caf%C3%A9` instead of `/café`.
 
-Templates get the same generator through `route()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/).
 
 Route names must be unique across the application. A duplicate name throws `RouteConflictException` at boot, naming both `Controller::action()` locations.
 
@@ -1234,20 +1233,27 @@ Two routes with the same name fail the same way. The error lists both `Controlle
 
 Throw `HttpException` from a controller or middleware to respond with an error status. There is no global `abort()` helper --- throw the exception explicitly:
 
-```php title="app/blog/src/Controller/PostController.php"
-use Marko\Routing\Attributes\Get;
+```php title="app/blog/src/Controller/ArticleController.php"
+use App\Blog\Entity\Article;
+use App\Blog\Repository\ArticleRepository;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Response;
 
-#[Get('/posts/{id}')]
-public function show(int $id): Response
-{
-    $post = $this->postRepository->findById($id)
-        ?? throw HttpException::notFound('Post not found.');
+#[Post('/articles/{article}/publish')]
+public function publish(
+    #[BindEntity(ArticleRepository::class)] Article $article,
+): Response {
+    if ($article->published) {
+        throw HttpException::conflict('This article is already published.');
+    }
 
-    return Response::json(['title' => $post->title]);
+    // ...
 }
 ```
+
+A record that does not exist needs no code of yours: [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters) and `findOrFail()` from `marko/database` answer with a `404`.
 
 Named constructors cover the common cases: `badRequest()`, `unauthorized()`, `forbidden()`, `notFound()`, `methodNotAllowed(['GET', 'HEAD'])` (sets `Allow`), `conflict()`, and `tooManyRequests(retryAfter: Duration::fromSeconds(60))` (sets `Retry-After` in whole seconds, rounded up; a negative `Duration` throws `Marko\Core\Exceptions\InvalidDurationException`). For anything else use the constructor, which accepts any `400`--`599` status plus headers and extra client-safe data:
 

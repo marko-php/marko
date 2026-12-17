@@ -57,14 +57,24 @@ $paginator->nextCursor()->encode();   // URL-safe base64 cursor string
 
 ### Decoding Cursors from Requests
 
-Parse a cursor string from a query parameter:
+Take the cursor string from the query string with `#[FromQuery]`, and decode it. The first page has no cursor:
 
 ```php
 use Marko\Pagination\Cursor;
+use Marko\Routing\Attributes\FromQuery;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
 
-$cursor = Cursor::decode($request->query('cursor'));
-$lastId = $cursor->parameter('id');
+#[Get('/shows')]
+public function index(#[FromQuery] ?string $cursor = null): Response
+{
+    $lastId = $cursor === null ? null : Cursor::decode($cursor)->parameter('id');
+
+    // ...
+}
 ```
+
+`Cursor::decode()` throws a `PaginationException` for a string that is not a cursor. That is not an HTTP exception, so a client that sends a bad cursor would get a `500`. To answer with a `400` instead, catch it and throw `HttpException::badRequest()`.
 
 ### API Response Serialization
 

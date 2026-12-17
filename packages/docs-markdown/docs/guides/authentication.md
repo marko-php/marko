@@ -126,7 +126,7 @@ The token guard is stateless: `login()`, `logout()` and `attempt()` throw, and y
 
 ## Middleware
 
-Marko provides two authentication middleware classes:
+Two of the authentication middleware classes cover most routes:
 
 ```php
 use Marko\Authentication\Middleware\AuthMiddleware;   // Must be logged in
@@ -263,6 +263,27 @@ class LockoutAfterFailures
     }
 }
 ```
+
+## Testing
+
+In an HTTP test, `actingAs()` logs a user in without the login form:
+
+```php title="tests/Feature/DashboardTest.php"
+use App\Dashboard\Entity\User;
+
+it('greets the user', function () {
+    $user = new User();
+    $user->id = 7;
+    $user->name = 'Ada';
+
+    $this->http->actingAs($user)
+        ->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Welcome, Ada');
+});
+```
+
+`User` is the entity of your app that implements `AuthenticatableInterface`. `$this->http` is the `TestClient` from [HTTP Tests](/docs/guides/testing/#http-tests) in the testing guide. For another guard, pass its name: `actingAs($user, 'api')`.
 
 ## Next Steps
 
