@@ -37,8 +37,10 @@ return [
 
 ```bash title=".env"
 APP_URL=https://example.com
-URL_SIGNING_KEY=  # generate with: php -r "echo bin2hex(random_bytes(32));"
-ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
+# Generate with: marko routing:signing-key --write
+URL_SIGNING_KEY=
+# Comma-separated, e.g. 10.0.0.1,172.16.0.0/12
+ROUTING_TRUSTED_PROXIES=
 ```
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
@@ -303,17 +305,17 @@ Give a route a `name` so links and redirects don't hard-code its path:
 public function show(int $id): Response { /* ... */ }
 ```
 
-Inject `UrlGeneratorInterface` to build URLs. There is no global `route()` helper:
+Inject `RedirectorInterface` to redirect to a named route:
 
 ```php title="ShowController.php"
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
-use Marko\Routing\UrlGeneratorInterface;
+use Marko\Routing\RedirectorInterface;
 
 class ShowController
 {
     public function __construct(
-        private UrlGeneratorInterface $urlGenerator,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Post('/shows')]
@@ -321,10 +323,16 @@ class ShowController
     {
         $show = $this->showService->create(/* ... */);
 
-        return Response::redirect($this->urlGenerator->route('shows.show', ['id' => $show->id]));
+        return $this->redirector->toRoute('shows.show', ['id' => $show->id]);
     }
 }
 ```
+
+`toRoute()` answers with `303 See Other`, so the browser loads the next page with a `GET` after a form post. Pass `status: 302` for another redirect status. `Response::redirect($url)` is for a URL you already have, and defaults to `302`.
+
+To flash a message with the redirect, or answer the same message as JSON to an API client, use the [message response](/docs/packages/session/#answering-with-a-message) from `marko/session`.
+
+Inject `UrlGeneratorInterface` to build the URL itself. There is no global `route()` helper:
 
 ```php
 $urlGenerator->route('shows.show', ['id' => 42]);                  // /shows/42
@@ -414,12 +422,27 @@ Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](
 
 `signing.key` (`URL_SIGNING_KEY`) is required and must be at least 32 bytes. Signing or validating with an empty or short key throws `UrlSigningException`; the signer never falls back to another key. Use a dedicated key rather than `ENCRYPTION_KEY`: one key, one purpose.
 
-To rotate the key without breaking links already sent, move the old key to `URL_SIGNING_PREVIOUS_KEYS` (comma-separated) and set a new `URL_SIGNING_KEY`. New links are always signed with the current key. Links signed with a previous key keep validating until you remove it.
+Generate one with `routing:signing-key`:
+
+```bash
+marko routing:signing-key          # print a new key
+marko routing:signing-key --write  # set it as URL_SIGNING_KEY in .env
+```
+
+`--write` refuses when `URL_SIGNING_KEY` already has a value. To rotate the key without breaking links already sent, add `--force`:
+
+```bash
+marko routing:signing-key --write --force
+```
+
+This sets a new `URL_SIGNING_KEY` and puts the old one first in `URL_SIGNING_PREVIOUS_KEYS` (comma-separated). New links are always signed with the current key. Links signed with a previous key keep validating until you remove it. Where the keys are set in the server's environment instead of `.env`, print a new key and make the same two changes there:
 
 ```bash title=".env"
 URL_SIGNING_KEY=new-key...
 URL_SIGNING_PREVIOUS_KEYS=old-key...
 ```
+
+After a change, restart running workers, and run `marko discovery:cache` again if the server uses the discovery cache. See [Writing a secret to .env](/docs/packages/config/#writing-a-secret-to-env) for when the command refuses.
 
 ### Behind a Proxy
 
@@ -1481,6 +1504,22 @@ interface UrlGeneratorInterface
 ```
 
 Bound to `UrlGenerator` as a singleton.
+
+### RedirectorInterface
+
+```php
+interface RedirectorInterface
+{
+    /** @throws UrlGenerationException */
+    public function toRoute(
+        string $name,
+        array $parameters = [],
+        int $status = 303,
+    ): Response;
+}
+```
+
+Bound to `Redirector` as a singleton. The parameters are those of `UrlGeneratorInterface::route()`.
 
 ### UrlSignerInterface
 

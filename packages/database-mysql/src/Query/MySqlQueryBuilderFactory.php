@@ -10,6 +10,7 @@ use Marko\Core\Exceptions\BindingException;
 use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\MySql\Connection\MySqlServer;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
@@ -23,11 +24,14 @@ readonly class MySqlQueryBuilderFactory implements QueryBuilderFactoryInterface
     /**
      * @param MySqlServer|null $server The shared server check, passed to every builder; built from $connection
      *     when omitted
+     * @param DatabaseTimezoneConfig|null $databaseTimezoneConfig The timezone dates are written in, passed to every
+     *     builder; UTC when omitted
      */
     public function __construct(
         private ConnectionInterface $connection,
         private ObjectFactoryInterface $objectFactory,
         ?MySqlServer $server = null,
+        private ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {
         $this->server = $server ?? new MySqlServer($connection);
     }
@@ -41,6 +45,7 @@ readonly class MySqlQueryBuilderFactory implements QueryBuilderFactoryInterface
             'connection' => $this->connection,
             'server' => $this->server,
             'queryBuilderFactory' => $this,
+            'databaseTimezoneConfig' => $this->databaseTimezoneConfig,
         ]);
     }
 }

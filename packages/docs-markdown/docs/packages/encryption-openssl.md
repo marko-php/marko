@@ -30,10 +30,10 @@ return [
 ];
 ```
 
-Generate a key:
+Generate a key of the right length for the configured cipher, and write it to `.env`:
 
 ```bash
-php -r "echo base64_encode(random_bytes(32)) . PHP_EOL;"
+marko encryption:key --write
 ```
 
 The key must be base64-encoded and exactly as long as the cipher's key: 32 bytes for `aes-256-gcm`, 16 bytes for `aes-128-gcm`. A key of any other length throws `EncryptionException::invalidKeyLength()` at construction instead of being silently truncated. Each `previous_keys` entry is validated the same way. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key) and [Binding Ciphertext with Associated Data](/docs/packages/encryption/#binding-ciphertext-with-associated-data).

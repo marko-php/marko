@@ -10,6 +10,7 @@ use Marko\Core\Exceptions\BindingException;
 use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
@@ -20,6 +21,7 @@ class PgSqlQueryBuilderFactory implements QueryBuilderFactoryInterface
     public function __construct(
         private readonly ConnectionInterface $connection,
         private readonly ObjectFactoryInterface $objectFactory,
+        private readonly ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {}
 
     /**
@@ -30,6 +32,7 @@ class PgSqlQueryBuilderFactory implements QueryBuilderFactoryInterface
         return $this->objectFactory->make(PgSqlQueryBuilder::class, [
             'connection' => $this->connection,
             'queryBuilderFactory' => $this,
+            'databaseTimezoneConfig' => $this->databaseTimezoneConfig,
         ]);
     }
 }

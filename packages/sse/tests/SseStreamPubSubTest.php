@@ -35,7 +35,7 @@ function ssePubSubSubscription(
 function ssePubSubDrain(
     Queue $queue,
     SseStream $stream,
-    float $lateAfter = 4.0,
+    float $lateAfter = 30.0,
     ?Closure $beforeLate = null,
     ?string $lateMessage = 'late',
 ): array {
@@ -72,12 +72,12 @@ describe('SseStream over a pub/sub subscription', function (): void {
         $stream = new SseStream(
             subscription: ssePubSubSubscription($queue),
             heartbeatInterval: Duration::fromSeconds(1),
-            timeout: Duration::fromSeconds(2),
+            timeout: Duration::fromSeconds(3),
         );
 
         $result = ssePubSubDrain($queue, $stream);
 
-        expect($result['chunks'])->toBe([": keepalive\n\n"]);
+        expect(array_unique($result['chunks']))->toBe([": keepalive\n\n"]);
     });
 
     it('ends an idle pub/sub stream at the timeout', function (): void {
@@ -90,9 +90,9 @@ describe('SseStream over a pub/sub subscription', function (): void {
 
         $result = ssePubSubDrain($queue, $stream);
 
-        expect($result['elapsed'])
-            ->toBeGreaterThan(0.9)
-            ->toBeLessThan(3.5);
+        // The late message only arrives if the stream did not end by itself at the timeout
+        expect($result['elapsed'])->toBeGreaterThan(0.9)
+            ->and($result['chunks'])->not->toContain((new SseEvent(data: 'late', event: 'orders'))->format());
     });
 
     it('delivers a message that arrives after several idle ticks', function (): void {

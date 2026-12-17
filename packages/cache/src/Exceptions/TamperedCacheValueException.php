@@ -20,7 +20,7 @@ class TamperedCacheValueException extends CacheException
         return new self(
             message: 'Cannot sign or verify cached value: the encryption key is empty.',
             context: 'Reading encryption.key from config for HMAC signing.',
-            suggestion: 'Set the ENCRYPTION_KEY environment variable before starting the application.',
+            suggestion: 'Set the ENCRYPTION_KEY environment variable before starting the application. Generate one with: marko encryption:key --write',
         );
     }
 }

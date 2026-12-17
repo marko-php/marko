@@ -14,6 +14,7 @@
         "marko/filesystem": "self.version",
         "marko/mail": "self.version",
         "marko/notification": "self.version",
+        "marko/process": "self.version",
         "marko/queue": "self.version",
         "marko/session": "self.version",
         "marko/log": "self.version",

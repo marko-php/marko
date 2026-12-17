@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Entity;
 
+use BackedEnum;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -19,6 +20,7 @@ use Marko\Database\Exceptions\EntityException;
 use Marko\Encryption\Exceptions\EncryptionException;
 use ReflectionClass;
 use ReflectionProperty;
+use Stringable;
 use WeakMap;
 
 /**
@@ -624,10 +626,54 @@ class EntityHydrator
             $meta->encrypted
             && $dbValue !== null
         ) {
-            return $this->castResolver->resolve(EncryptedCast::class)->toDatabase($dbValue, $meta);
+            return $this->castResolver
+                ->resolve(EncryptedCast::class)
+                ->toDatabase($this->encryptableValue($dbValue, $meta), $meta);
         }
 
         return $dbValue;
+    }
+
+    /**
+     * Convert a value used to match a property in a query condition.
+     *
+     * @throws EntityException|EncryptionException
+     */
+    public function criteriaValue(
+        mixed $value,
+        PropertyMetadata $property,
+        EntityMetadata $metadata,
+    ): mixed {
+        if ($property->encrypted) {
+            throw EntityException::encryptedCriteria($metadata->entityClass, $property->name);
+        }
+
+        return $this->toDatabaseValue($value, $property);
+    }
+
+    /**
+     * A converted value as the string to encrypt: a date or backed enum the cast left as an object
+     * (a string property given one) becomes its database value. A date that is Stringable is encrypted as its
+     * own string.
+     *
+     * @throws EntityException
+     */
+    private function encryptableValue(
+        mixed $value,
+        PropertyMetadata $meta,
+    ): mixed {
+        if ($value instanceof BackedEnum) {
+            return $value->value;
+        }
+
+        if (
+            $value instanceof DateTimeInterface
+            && !$value instanceof Stringable
+        ) {
+            return $this->castResolver->resolve(DateTimeCast::class)->toDatabase($value, $meta);
+        }
+
+        return $value;
     }
 
     /**

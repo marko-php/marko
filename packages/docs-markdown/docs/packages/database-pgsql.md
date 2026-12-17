@@ -402,6 +402,8 @@ Turns a `PDOException` raised by `query()`, `execute()`, `prepare()` or `PgSqlSt
 
 Implements `QueryBuilderInterface` by extending the abstract `Marko\Database\Query\SqlQueryBuilder` from `marko/database`. Fluent builder for PostgreSQL queries.
 
+It converts dates and backed enums, see [Dates and enums in queries](/docs/packages/database/#dates-and-enums-in-queries). `PgSqlQueryBuilder` and `PgSqlQueryBuilderFactory` take an optional last constructor argument, `databaseTimezoneConfig`; dates are written in UTC when it is omitted. `PgSqlConnection` and `PgSqlStatement` throw a `ConnectionException` naming the parameter for an object that cannot be bound.
+
 | Method | Description |
 |---|---|
 | `table(string $table, ?string $alias = null): static` | Set the target table, optionally aliased (`table AS alias`) |

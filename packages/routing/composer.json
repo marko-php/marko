@@ -11,6 +11,7 @@
         "marko/core": "self.version"
     },
     "require-dev": {
+        "marko/env": "self.version",
         "marko/errors": "self.version",
         "marko/filesystem": "self.version",
         "marko/filesystem-local": "self.version",

@@ -4,17 +4,26 @@ declare(strict_types=1);
 
 namespace Marko\Database\Repository;
 
+use BackedEnum;
+use DateTimeInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadata;
+use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Entity\RelationshipLoader;
+use Marko\Database\Exceptions\EntityException;
 use Marko\Database\Exceptions\InvalidAggregateException;
+use Marko\Database\Exceptions\InvalidBindingException;
 use Marko\Database\Exceptions\InvalidColumnException;
+use Marko\Database\Exceptions\InvalidJsonPathException;
+use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\RepositoryException;
+use Marko\Database\Exceptions\UpsertException;
 use Marko\Database\Query\EntityQueryBuilderInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
+use Marko\Encryption\Exceptions\EncryptionException;
 use SortDirection;
 
 /**
@@ -72,7 +81,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function selectRaw(
         string $expression,
@@ -83,30 +92,39 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this;
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
+     */
     public function where(
         string $column,
         string $operator,
         mixed $value,
     ): static {
-        $this->queryBuilder->where($column, $operator, $value);
+        $this->queryBuilder->where($column, $operator, $this->conditionValue($column, $value));
 
         return $this;
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
+     */
     public function whereIn(
         string $column,
         array $values,
     ): static {
-        $this->queryBuilder->whereIn($column, $values);
+        $this->queryBuilder->whereIn($column, $this->conditionValues($column, $values));
 
         return $this;
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
+     */
     public function whereNotIn(
         string $column,
         array $values,
     ): static {
-        $this->queryBuilder->whereNotIn($column, $values);
+        $this->queryBuilder->whereNotIn($column, $this->conditionValues($column, $values));
 
         return $this;
     }
@@ -206,18 +224,21 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this;
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
+     */
     public function orWhere(
         string $column,
         string $operator,
         mixed $value,
     ): static {
-        $this->queryBuilder->orWhere($column, $operator, $value);
+        $this->queryBuilder->orWhere($column, $operator, $this->conditionValue($column, $value));
 
         return $this;
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereRaw(
         string $expression,
@@ -276,6 +297,9 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this;
     }
 
+    /**
+     * @throws InvalidBindingException|InvalidColumnException
+     */
     public function having(
         string $expression,
         array $bindings = [],
@@ -345,17 +369,23 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this->queryBuilder->first();
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
+     */
     public function insert(
         array $data,
         ?string $primaryKey = null,
     ): int {
-        return $this->queryBuilder->insert($data, $primaryKey);
+        return $this->queryBuilder->insert($this->rowValues($data), $primaryKey);
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException
+     */
     public function update(
         array $data,
     ): int {
-        return $this->queryBuilder->update($data);
+        return $this->queryBuilder->update($this->rowValues($data));
     }
 
     public function delete(): int
@@ -419,6 +449,9 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this->queryBuilder->compileSubquery($bindings);
     }
 
+    /**
+     * @throws InvalidBindingException
+     */
     public function raw(
         string $sql,
         array $bindings = [],
@@ -454,12 +487,15 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this;
     }
 
+    /**
+     * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException|UpsertException
+     */
     public function upsert(
         array $rows,
         array $uniqueBy,
         ?array $update = null,
     ): int {
-        return $this->queryBuilder->upsert($rows, $uniqueBy, $update);
+        return $this->queryBuilder->upsert(array_map($this->rowValues(?), $rows), $uniqueBy, $update);
     }
 
     /**
@@ -623,6 +659,87 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
                 $constraint($scoped);
             },
         );
+    }
+
+    /**
+     * A date or backed enum compared with a mapped column, converted by the property's cast.
+     *
+     * @throws EntityException|EncryptionException
+     */
+    private function conditionValue(
+        string $column,
+        mixed $value,
+    ): mixed {
+        if (!$this->isCastCandidate($value)) {
+            return $value;
+        }
+
+        $property = $this->propertyForColumn($column);
+
+        return $property !== null
+            ? $this->hydrator->criteriaValue($value, $property, $this->metadata)
+            : $value;
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return array<mixed>
+     *
+     * @throws EntityException|EncryptionException
+     */
+    private function conditionValues(
+        string $column,
+        array $values,
+    ): array {
+        return array_map($this->conditionValue($column, ?), $values);
+    }
+
+    /**
+     * The property stored in a column of this query's table, written plainly or qualified with its table reference.
+     */
+    private function propertyForColumn(
+        string $column,
+    ): ?PropertyMetadata {
+        $separator = strrpos($column, '.');
+
+        if ($separator === false) {
+            return $this->metadata->getPropertyByColumn($column);
+        }
+
+        return substr($column, 0, $separator) === $this->tableReference
+            ? $this->metadata->getPropertyByColumn(substr($column, $separator + 1))
+            : null;
+    }
+
+    /**
+     * A row of data to write, with each date and backed enum converted by the cast of the property its column stores.
+     *
+     * @param array<string, mixed> $row Column => value
+     * @return array<string, mixed>
+     *
+     * @throws EntityException|EncryptionException
+     */
+    private function rowValues(
+        array $row,
+    ): array {
+        foreach ($row as $column => $value) {
+            $property = $this->isCastCandidate($value)
+                ? $this->propertyForColumn((string) $column)
+                : null;
+
+            if ($property !== null) {
+                $row[$column] = $this->hydrator->toDatabaseValue($value, $property);
+            }
+        }
+
+        return $row;
+    }
+
+    private function isCastCandidate(
+        mixed $value,
+    ): bool {
+        return $value instanceof DateTimeInterface
+            || $value instanceof BackedEnum;
     }
 
     /**

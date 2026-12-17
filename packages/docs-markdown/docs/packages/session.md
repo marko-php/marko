@@ -110,6 +110,45 @@ $messages = $this->session->flash()->peek('success');
 $this->session->flash()->has('error'); // false
 ```
 
+### Answering with a Message
+
+Many actions end the same way: do something, then tell the user. `MessageResponderInterface` does that in one call:
+
+```php title="PostController.php"
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
+use Marko\Session\Contracts\MessageResponderInterface;
+
+class PostController
+{
+    public function __construct(
+        private MessageResponderInterface $messageResponder,
+    ) {}
+
+    #[Post('/posts/{id}/delete', name: 'posts.delete')]
+    public function delete(int $id): Response
+    {
+        // ...delete the post
+
+        return $this->messageResponder->success('Post deleted.', redirectTo: 'posts.index');
+    }
+}
+```
+
+- **A browser** gets a [flash message](#flash-messages) of type `success` and a `303` redirect to the named route. Pass its route parameters as `parameters: ['id' => $id]`.
+- **A client that wants JSON** (see `Request::wantsJson()`) gets `{"message": "Post deleted."}`. The session is not touched.
+
+| Method | Flash type | JSON status |
+|---|---|---|
+| `success()` | `success` | `200` |
+| `info()` | `info` | `200` |
+| `error()` | `error` | `422` |
+| `message($type, ...)` | the type you pass | `200` |
+
+`jsonStatus: 409` changes the status of the JSON answer. The browser always gets the redirect.
+
+`redirectTo` is the name of a route, not a URL. An unknown name or a missing parameter throws a `UrlGenerationException` for every client, so an API test finds a mistake too. The responder reads the current request, so in a console command or a queue job it throws.
+
 ### Next-Request Flash Data
 
 `FlashDataInterface` holds structured data --- arrays, numbers, nested input --- for **exactly the next request**. A value `put()` on one request is readable on the next one and gone on the one after, whether or not anything read it. Reads never consume it.
@@ -393,6 +432,41 @@ public function keep(string ...$keys): void;                    // carry values 
 
 `marko/session` binds it to `SessionFlashData`. `SessionFlashData::age()` is the aging step `Session::start()` runs on freshly loaded data; a custom `SessionInterface` implementation should run it the same way.
 
+### MessageResponderInterface
+
+```php
+use Marko\Routing\Http\Response;
+use Marko\Session\Contracts\MessageResponderInterface;
+
+public function success(
+    string $message,
+    string $redirectTo,
+    array $parameters = [],
+    int $jsonStatus = 200,
+): Response;
+public function info(
+    string $message,
+    string $redirectTo,
+    array $parameters = [],
+    int $jsonStatus = 200,
+): Response;
+public function error(
+    string $message,
+    string $redirectTo,
+    array $parameters = [],
+    int $jsonStatus = 422,
+): Response;
+public function message(
+    string $type,
+    string $message,
+    string $redirectTo,
+    array $parameters = [],
+    int $jsonStatus = 200,
+): Response;
+```
+
+`redirectTo` is a route name and `parameters` are those of `UrlGeneratorInterface::route()`. Each method throws `NoActiveRequestException` outside a request and `UrlGenerationException` for an unknown route or missing parameter. `marko/session` binds it to `MessageResponder`. See [Answering with a Message](#answering-with-a-message).
+
 ### SessionHandlerInterface
 
 Extends PHP's native `SessionHandlerInterface`, `SessionIdInterface` and `SessionUpdateTimestampHandlerInterface`:
@@ -500,4 +574,5 @@ public function gcDivisor(): int;
 | `SessionException` | Base exception for all session errors --- includes `getContext()` and `getSuggestion()` methods |
 | `SessionNotStartedException` | Thrown when accessing session data while no session is started or armed, for example on a route without `SessionMiddleware` or in a command. The session guard of `marko/authentication` throws `AuthException` instead |
 | `InvalidSessionIdException` | Thrown when a session ID has an invalid format (must be alphanumeric with hyphens, 32--128 characters), including when a handler's `create_sid()` returns one while `start()` or `regenerate()` runs. The message reports only the ID's length and the handler class |
+| `NoActiveRequestException` | Thrown when `MessageResponderInterface` answers while no HTTP request is being handled, for example in a command or a queue job |
 | `InvalidFlashDataException` | Thrown when `FlashDataInterface::put()` gets a closure or other object, naming the nested path |

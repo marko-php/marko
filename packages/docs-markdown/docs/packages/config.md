@@ -201,6 +201,48 @@ Set PAGE_CACHE_TTL to a whole number written with digits only (no units, decimal
 
 Don't cast `$_ENV` values (`(int) ($_ENV['PORT'] ?? 80)`) or parse them with `filter_var()`: `(int) 'abc'` is `0` and an unrecognised `filter_var()` boolean is `false`, with no error. Every config file Marko ships reads its environment variables through `Env`. The global `env()` helper from `marko/env` was [removed in 0.9.0](/docs/packages/env/#removed-in-090-the-env-helper); that section maps each of its coercions to an `Env` method.
 
+### Writing a secret to .env
+
+`EnvFile` sets a generated secret in the project's `.env`. `marko encryption:key` and `marko routing:signing-key` use it, and a command of your own can too:
+
+```php
+use Marko\Config\EnvFile;
+use Marko\Core\Attributes\Command;
+use Marko\Core\Command\CommandInterface;
+use Marko\Core\Command\Input;
+use Marko\Core\Command\Output;
+
+#[Command(name: 'api:secret', description: 'Write a new API_SECRET to .env')]
+readonly class GenerateApiSecretCommand implements CommandInterface
+{
+    public function __construct(
+        private EnvFile $envFile,
+    ) {}
+
+    public function execute(
+        Input $input,
+        Output $output,
+    ): int {
+        $this->envFile->set('API_SECRET', bin2hex(random_bytes(32)));
+        $output->writeLine('API_SECRET was written to ' . $this->envFile->path() . '.');
+
+        return 0;
+    }
+}
+```
+
+- `set()` fills a variable that is missing or empty.
+- `rotate()` replaces a value and puts the old one first in a comma-separated previous-keys variable.
+
+The file is replaced in one step, so it is never half written, and it keeps its owner, its mode and, when `.env` is a symlink, the link. Every refusal throws an `EnvFileException`, changes nothing and never shows a value:
+
+- There is no `.env` file, or it can't be written.
+- `set()`: the variable already has a value.
+- The server's real environment sets the variable to something else. It wins over `.env`, so a new value there would have no effect.
+- `rotate()`: the old value is not a usable key, or can't be one item of a comma-separated list.
+- The value would be read back as something else: it contains a line break, has spaces at either end, or starts and ends with a quote.
+- Another process is changing the file.
+
 ### Scoped Configuration (Multi-tenant)
 
 For multi-tenant applications, structure config with `default` and `scopes` keys.
@@ -553,6 +595,24 @@ public static function valueHashes(array $names): array
 
 `startRecording()` throws `ConfigException` when already recording, and `stopRecording()` when not recording. `stopRecording()` returns the names read since `startRecording()`, once each, in first-read order. That includes variables read through `Env` and through the `marko/core` readers (`AppEnvironment`, `DiscoveryEnvironment`), because `Env` records into core's [`EnvironmentVariables`](/docs/packages/core/#environmentvariables). `valueHashes()` returns a hash of each variable's current value keyed by name. An empty variable hashes differently from an unset one: `Env` reads both as unset, but `DiscoveryEnvironment` does not (an empty `DISCOVERY_CACHE_ENABLED` disables the cache).
 
+### EnvFile
+
+```php
+public function path(): string
+public function set(
+    string $name,
+    string $value,
+): void
+public function rotate(
+    string $name,
+    string $value,
+    string $previousName,
+    callable $accepts,
+): void
+```
+
+`path()` is the project's `.env`. `set()` throws `EnvFileException` when the variable already has a value. `rotate()` replaces `$name` and puts the old value first in `$previousName`; `$accepts` receives the old value and returns whether it is a usable key, and `rotate()` throws `EnvFileException` when it returns `false`. Both throw `EnvFileException` for the other refusals listed in [Writing a secret to .env](#writing-a-secret-to-env).
+
 ### ConfigLoader
 
 ```php
@@ -619,3 +679,4 @@ When `$cachedDiscovery` comes from a boot that used the discovery cache, the rep
 - `ConfigNotFoundException` — Thrown when a required key is not found
 - `ConfigLoadException` — Thrown when a config file cannot be loaded
 - `ConfigCacheException` — A `DiscoveryCacheException` thrown when a config value can't be cached (a closure or object) or when an environment variable read through `Env` changed after the cache was built
+- `EnvFileException` — A `ConfigException` thrown when `EnvFile` refuses a write, or when `--force` is used without `--write`. Its messages never contain a value

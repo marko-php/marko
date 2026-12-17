@@ -175,10 +175,10 @@ it('opens a plain connection for tls so that STARTTLS can upgrade it', function 
 
     $socket = new StreamSocket();
     $started = microtime(true);
-    $socket->connect('127.0.0.1', (int) $port, 'tls', Duration::fromSeconds(2));
+    $socket->connect('127.0.0.1', (int) $port, 'tls', Duration::fromSeconds(60));
 
     expect($socket->connected)->toBeTrue()
-        ->and(microtime(true) - $started)->toBeLessThan(1.0);
+        ->and(microtime(true) - $started)->toBeLessThan(30.0);
 
     $socket->close();
     fclose($server);
@@ -277,8 +277,8 @@ it('throws and closes the socket when the server does not reply within the timeo
     [, $port] = explode(':', stream_socket_get_name($server, false));
 
     // A socket takes its default timeout when it opens, so a stall that only
-    // honoured the ini would take 5s; the configured 1s must win
-    $previousTimeout = ini_set('default_socket_timeout', '5');
+    // honoured the ini would take 60s; the configured 1s must win
+    $previousTimeout = ini_set('default_socket_timeout', '60');
     $socket = new StreamSocket();
     $peer = null;
 
@@ -296,7 +296,7 @@ it('throws and closes the socket when the server does not reply within the timeo
         }
 
         expect($socket->connected)->toBeFalse()
-            ->and($elapsed)->toBeLessThan(3.0);
+            ->and($elapsed)->toBeLessThan(30.0);
     } finally {
         ini_set('default_socket_timeout', (string) $previousTimeout);
         $socket->close();

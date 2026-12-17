@@ -98,12 +98,20 @@ it('has .env.example with placeholder values', function (): void {
         ->toContain('APP_URL=');
 });
 
-it('lists an empty URL_SIGNING_KEY in .env.example with a generation hint', function (): void {
+it('lists an empty ENCRYPTION_KEY in .env.example with the command that generates it', function (): void {
+    $content = file_get_contents(__DIR__ . '/../.env.example');
+
+    expect($content)
+        ->toMatch('/^ENCRYPTION_KEY=$/m')
+        ->toContain('Generate with: marko encryption:key --write');
+});
+
+it('lists an empty URL_SIGNING_KEY in .env.example with the command that generates it', function (): void {
     $content = file_get_contents(__DIR__ . '/../.env.example');
 
     expect($content)
         ->toMatch('/^URL_SIGNING_KEY=$/m')
-        ->toContain('random_bytes(32)');
+        ->toContain('Generate with: marko routing:signing-key --write');
 });
 
 it('ships app/hello as a discoverable Marko module', function (): void {
@@ -203,7 +211,8 @@ it('ignores generated dependency and build directories', function (): void {
         ->toContain('/public/build')   // vite production assets
         ->toContain('/public/hot')     // vite dev-server HMR marker
         ->toContain('/public/storage') // marko storage:link symlink
-        ->toContain('.env');           // secrets
+        ->toContain('.env')            // secrets
+        ->toContain('.env.*.tmp');     // left behind when a command that writes .env is killed
 });
 
 it('ignores storage runtime contents but keeps the directory', function (): void {

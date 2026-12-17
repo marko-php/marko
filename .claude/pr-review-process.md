@@ -53,9 +53,9 @@ All tests must pass, lint must be clean, and **PHPStan must report zero errors**
 
 **PHPStan is not optional and is not covered by `composer test`.** It went unrun for months precisely because this checklist omitted it, and `packages/core` accumulated 12 errors through normal PR review — type-level drift that PHP tolerates at runtime, so no test could have caught it. `composer ci` runs the whole gate in one command; prefer it.
 
-**The `CI` workflow gates every PR.** `gh pr checks <N>` reports `Tests`, `Lint`, and `Static analysis`. A red check blocks the merge — `develop` is never allowed to carry a failing test, lint error, or PHPStan error. The `integration-destructive` group is excluded from the gate (it deletes `vendor/`, runs `composer update`, and re-runs the suite in a subprocess); it runs on the `Nightly` schedule and again inside `bin/release.sh` before any tag is cut.
+**The `CI` workflow gates every PR.** `gh pr checks <N>` reports `Tests`, `Lint`, `Static analysis` and `Integration`, all required status checks on `develop`. A red check blocks the merge — `develop` is never allowed to carry a failing test, lint error, or PHPStan error. The `integration-destructive` group is excluded from the gate (it deletes `vendor/`, runs `composer update`, and re-runs the suite in a subprocess); it runs on the `Nightly` schedule and again inside `bin/release.sh` before any tag is cut.
 
-**The `Integration` job runs on every PR too.** It runs the `integration-services` group (`composer test:integration`) against real Postgres, MySQL and Redis: the fixture app in `tests/Integration/App`, the `database-pgsql` and `database-mysql` driver integration tests, and the live Redis tests. `MARKO_INTEGRATION_REQUIRED=1` makes an unreachable or unconfigured service a failure, so it cannot pass by skipping. It is not yet a required status check on `develop` (making it one is a maintainer decision tracked in #226), so `gh pr checks <N>` will not block on it by itself: treat a red `Integration` run as blocking anyway, and don't merge until it is green.
+**The `Integration` job needs real services.** It runs the `integration-services` group (`composer test:integration`) against real Postgres, MySQL and Redis: the fixture app in `tests/Integration/App`, the `database-pgsql` and `database-mysql` driver integration tests, and the live Redis tests. `MARKO_INTEGRATION_REQUIRED=1` makes an unreachable or unconfigured service a failure, so it cannot pass by skipping.
 
 ## 5. Review the code
 
@@ -252,7 +252,7 @@ Before merging any package PR:
 - [ ] `./vendor/bin/phpcs` clean on touched files
 - [ ] `./vendor/bin/php-cs-fixer fix --dry-run` clean on touched files
 - [ ] `composer phpstan` reports zero errors
-- [ ] `gh pr checks <N>` green — `Tests`, `Lint`, `Static analysis` all passing, and `Integration` too (not yet a required check, but still blocking)
+- [ ] `gh pr checks <N>` green — `Tests`, `Lint`, `Static analysis` and `Integration` all passing
 - [ ] New code has corresponding tests
 - [ ] No test reads documentation (docs pages, READMEs, `CLAUDE.md`, `.claude/`)
 - [ ] No hardcoded paths or environment-specific values

@@ -3,8 +3,46 @@
 declare(strict_types=1);
 
 use Marko\DevAi\Process\CommandRunner;
+use Marko\Process\Exceptions\ProcessException;
+use Marko\Process\ProcessResult;
+use Marko\Testing\Fake\FakeProcessRunner;
 
 describe('CommandRunner', function (): void {
+    it('runs commands through the injected process runner', function (): void {
+        $processRunner = new FakeProcessRunner()->stub(
+            ['tool', 'sync'],
+            new ProcessResult(exitCode: 3, stdout: 'out', stderr: 'err'),
+        );
+
+        $result = new CommandRunner($processRunner)->run('tool', ['sync', '--quiet']);
+
+        expect($result)->toBe(['exitCode' => 3, 'stdout' => 'out', 'stderr' => 'err'])
+            ->and($processRunner->processes[0]->command)->toBe(['tool', 'sync', '--quiet']);
+    });
+
+    it('looks for a binary on the path through the injected process runner', function (): void {
+        $processRunner = new FakeProcessRunner()->stub(
+            ['sh', '-c'],
+            new ProcessResult(stdout: "/usr/bin/git\n"),
+        );
+
+        $found = new CommandRunner($processRunner)->isOnPath('git');
+
+        expect($found)->toBeTrue()
+            ->and($processRunner->processes[0]->command)->toBe(['sh', '-c', 'command -v "$1"', 'sh', 'git']);
+    });
+
+    it('returns exit code 127 when the process runner cannot start the command', function (): void {
+        $processRunner = new FakeProcessRunner()->stub([], ProcessException::executableMissing('tool'));
+
+        $result = new CommandRunner($processRunner)->run('tool');
+
+        expect($result['exitCode'])->toBe(127)
+            ->and($result['stdout'])->toBe('')
+            ->and($result['stderr'])->toStartWith('Could not start `tool`: ')
+            ->and($result['stderr'])->toContain("'tool' was not found");
+    });
+
     it('captures both stdout and stderr from a command', function (): void {
         $runner = new CommandRunner();
         $result = $runner->run('sh', ['-c', 'echo hello; echo world >&2']);

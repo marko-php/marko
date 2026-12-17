@@ -295,7 +295,7 @@ describe('OpenSslEncryptor', function (): void {
         expect($exception)->toBeInstanceOf(EncryptionException::class)
             ->and($exception->getContext())->toContain('16-byte')
             ->and($exception->getContext())->toContain('aes-128-gcm')
-            ->and($exception->getSuggestion())->toContain('random_bytes(16)');
+            ->and($exception->getSuggestion())->toContain('marko encryption:key');
     });
 
     it('round-trips a value encrypted with associated data', function (): void {
