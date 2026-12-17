@@ -145,7 +145,7 @@ readonly class DecryptingS3Filesystem extends S3Filesystem
 }
 ```
 
-On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Add the same `readRange()` override to read ranges as 0.17 did.
+On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Write the contents to `php://temp`, rewind it and return that.
 
 **Streamed writes on a local disk.**
 
