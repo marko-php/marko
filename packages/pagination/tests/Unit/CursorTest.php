@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Cursor;
+use Marko\Pagination\Exceptions\InvalidCursorException;
 use Marko\Pagination\Exceptions\PaginationException;
 
 it('implements CursorInterface', function () {
@@ -79,6 +81,29 @@ it('throws PaginationException for base64 string with non-array JSON', function 
 it('throws PaginationException for empty cursor string', function () {
     Cursor::decode('');
 })->throws(PaginationException::class);
+
+it(
+    'throws a 400 HTTP exception that is still a PaginationException for a malformed cursor',
+    function (string $cursor) {
+        try {
+            Cursor::decode($cursor);
+        } catch (PaginationException $exception) {
+            expect($exception)->toBeInstanceOf(InvalidCursorException::class)
+                ->toBeInstanceOf(HttpExceptionInterface::class)
+                ->and($exception->getStatusCode())->toBe(400);
+
+            return;
+        }
+
+        $this->fail('Cursor::decode() did not throw for a malformed cursor.');
+    },
+)->with([
+    'empty' => [''],
+    'whitespace' => ['eyJpZCI6 MTJ9'],
+    'not base64' => ['not-valid-base64!!!'],
+    'not JSON' => [base64_encode('not json')],
+    'JSON that is not an array' => [base64_encode('"just a string"')],
+]);
 
 it('decodes a cursor after a round trip through a query string', function () {
     $params = ['title' => 'a>~?1'];

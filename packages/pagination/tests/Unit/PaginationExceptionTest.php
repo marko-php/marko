@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Pagination\Exceptions\PaginationException;
 
@@ -67,6 +68,22 @@ it('creates invalidCursor exception with helpful message', function () {
         ->and($exception->getContext())->not->toBeEmpty()
         ->and($exception->getSuggestion())->not->toBeEmpty();
 });
+
+it('shows the client neither the cursor nor how it is decoded', function () {
+    $exception = PaginationException::invalidCursor('bad-cursor');
+
+    expect($exception->getResponseData())->toBe(['message' => 'Invalid cursor.'])
+        ->and($exception->getHeaders())->toBeEmpty()
+        ->and($exception->getContext())->toContain('bad-cursor');
+});
+
+it('gives page and config mistakes no HTTP status', function (PaginationException $exception) {
+    expect($exception)->not->toBeInstanceOf(HttpExceptionInterface::class);
+})->with([
+    'invalid page' => fn () => PaginationException::invalidPage(0),
+    'invalid per page' => fn () => PaginationException::invalidPerPage(0),
+    'invalid max per page' => fn () => PaginationException::invalidMaxPerPage(0),
+]);
 
 it('creates invalidMaxPerPage exception naming pagination.max_per_page and the bad value', function () {
     $exception = PaginationException::invalidMaxPerPage(-5);
