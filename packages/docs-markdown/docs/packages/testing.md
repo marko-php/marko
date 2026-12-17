@@ -328,7 +328,7 @@ $clock->assertNowIs('2026-06-01 09:00:00 UTC');
 
 ### FakeFilesystem
 
-`FakeFilesystem` implements `FilesystemInterface` from [`marko/filesystem`](/docs/packages/filesystem/) in memory, so tests check what code writes to a disk or a bucket without touching the real filesystem or S3. Both constructor arguments are required: the clock that stamps `lastModified` (a `FakeClock` keeps it exact) and the visibility of new files when a write passes no `visibility` option.
+`FakeFilesystem` implements `FilesystemInterface` from [`marko/filesystem`](/docs/packages/filesystem/) in memory, so tests check what code writes to a disk or a bucket without touching the real filesystem or S3. The first two constructor arguments are required: the clock that stamps `lastModified` (a `FakeClock` keeps it exact) and the visibility of new files when a write passes no `visibility` option. The third, `capabilities`, is optional (see below).
 
 Put it in front of the code under test with [`FilesystemManagerInterface::useDisk()`](/docs/packages/filesystem/#replacing-a-disk). Replace a named disk, or pass `null` for the default disk (which `FilesystemInterface` forwards to):
 
@@ -358,9 +358,51 @@ It behaves like a real driver, and one contract test suite runs against it and t
 - Writing a file creates its parent directories, and a directory stays after its last file is deleted. Directories report `public` visibility, as a local `0755` directory does.
 - `mimeType()` detects the type from the contents with `finfo`.
 
-`FakeFilesystem` has no [capabilities](/docs/packages/filesystem/#optional-capabilities): when code under test calls `capability()` for a disk you replaced with `useDisk()`, it throws `UnsupportedFilesystemFeatureException`, so give that code its own double that implements the contract.
-
 `$written` lists the destination of every call that stored contents (`write`, `writeStream`, `append`, `copy`, `move`); `assertWrittenCount()` counts it. Reads, deletes, visibility changes and directory creation are not writes. Assertions normalize the path the same way, so `/avatars/1.png` and `avatars/1.png` match.
+
+#### Temporary URLs, ranged reads and direct uploads
+
+A fake disk has no [optional capabilities](/docs/packages/filesystem/#optional-capabilities) until you name them:
+
+```php
+use Marko\Filesystem\Contracts\DirectUploadInterface;
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\RangedReadInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
+use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeFilesystem;
+
+$fake = new FakeFilesystem(
+    clock: new FakeClock('2026-12-17 12:00:00'),
+    public: false,
+    capabilities: [TemporaryUrlInterface::class, RangedReadInterface::class, DirectUploadInterface::class],
+);
+$container->get(FilesystemManagerInterface::class)->useDisk('s3', $fake);
+```
+
+`capability()` for a contract you left out throws `UnsupportedFilesystemFeatureException`, as it does for a driver without that capability. So you can also test what your code does on such a disk.
+
+- **Temporary URLs** can be compared with a string: `https://fake-disk.test/<path>?expires=<unix timestamp>`. The timestamp is the time of the fake's clock plus the expiration. As on the real disks, the expiration is 1 second to 7 days, and the file does not have to exist.
+- **Ranged reads** return the requested bytes and throw the same exceptions as the real drivers. The same contract tests run against all three.
+- **Direct uploads** need a browser that sends the parts. The test plays that role with `receivePart()`:
+
+```php
+$urls = $videoUploads->begin(size: 10); // the code under test; here with parts of 6 bytes
+
+$fake->receivePart($urls[0], '012345');
+$fake->receivePart($urls[1], '6789');
+
+$videoUploads->complete();
+
+$fake->assertContent('videos/intro.mp4', '0123456789');
+$fake->assertNoPendingUploads();
+```
+
+`completeUpload()` refuses missing parts and parts of the wrong length, and the upload stays open, as on a real disk. `receivePart()` throws `AssertionFailedException` for a URL the fake did not hand out, and for a URL that has expired on the fake's clock. After the upload was completed or aborted, it throws `UploadNotFoundException`. `assertNoPendingUploads()` fails when the code under test left an upload neither completed nor aborted. A completed upload counts as a write in `$written`. `clear()` also drops every pending upload.
+
+A part URL looks like `https://fake-disk.test/uploads/<upload id>/<part number>?expires=<unix timestamp>`. Passing a contract the fake has no fake for throws `FilesystemException` from the constructor.
+
+The fake does not have the minimum part size and part count limits of S3. `$disk instanceof RangedReadInterface` is `false` for the fake, even with ranged reads on: ask `capability()`, as your code should.
 
 ### FakeSleeper
 
@@ -1889,7 +1931,18 @@ Implements every `FilesystemInterface` method, plus:
 public function __construct(
     ClockInterface $clock,
     bool $public,
+    array $capabilities = [], // list<class-string>
 );
+public function createCapability(
+    string $capability,
+    string $diskName,
+    FilesystemInterface $disk,
+    array $config,
+): ?object; // DiskCapabilityFactoryInterface: the enabled capability, or null
+public function receivePart(
+    string $url,
+    string $contents,
+): void;
 public function assertExists(string $path): void;
 public function assertMissing(string $path): void;
 public function assertContent(
@@ -1898,6 +1951,7 @@ public function assertContent(
 ): void;
 public function assertDirectoryEmpty(string $path): void;
 public function assertWrittenCount(int $expected): void;
+public function assertNoPendingUploads(): void;
 public function clear(): void;
 ```
 

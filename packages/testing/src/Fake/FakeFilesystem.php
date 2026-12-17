@@ -6,16 +6,25 @@ namespace Marko\Testing\Fake;
 
 use finfo;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
+use Marko\Filesystem\Contracts\DirectUploadInterface;
+use Marko\Filesystem\Contracts\DiskCapabilityFactoryInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
+use Marko\Filesystem\Contracts\RangedReadInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
+use Marko\Filesystem\Exceptions\UploadNotFoundException;
 use Marko\Filesystem\Path\BackslashPolicy;
 use Marko\Filesystem\Path\PathNormalizer;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Fake\Filesystem\FakeDirectUploads;
+use Marko\Testing\Fake\Filesystem\FakeRangedReads;
+use Marko\Testing\Fake\Filesystem\FakeSignedUrls;
+use Marko\Testing\Fake\Filesystem\FakeTemporaryUrls;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -27,7 +36,7 @@ use Psr\Clock\ClockInterface;
  *
  * Put it in front of the code under test with FilesystemManagerInterface::useDisk().
  */
-class FakeFilesystem implements FilesystemInterface
+class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterface
 {
     /**
      * Directories report the visibility a local disk gives them (0755): public.
@@ -56,14 +65,68 @@ class FakeFilesystem implements FilesystemInterface
     private PathNormalizer $pathNormalizer;
 
     /**
+     * The capability objects of the enabled contracts, built once.
+     *
+     * @var array<class-string, object>
+     */
+    private array $capabilityObjects = [];
+
+    private ?FakeDirectUploads $directUploads = null;
+
+    /**
      * @param bool $public Visibility of new files when a write passes no visibility option
+     * @param list<class-string> $capabilities The capability contracts this disk has
+     * @throws FilesystemException
      */
     public function __construct(
         private readonly ClockInterface $clock,
         private readonly bool $public,
+        array $capabilities = [],
     ) {
         $this->pathNormalizer = new PathNormalizer(BackslashPolicy::Reject);
+
+        foreach ($capabilities as $capability) {
+            $this->capabilityObjects[$capability] = match ($capability) {
+                RangedReadInterface::class => new FakeRangedReads($this),
+                TemporaryUrlInterface::class => new FakeTemporaryUrls(new FakeSignedUrls($this->clock)),
+                DirectUploadInterface::class => $this->directUploads = new FakeDirectUploads(
+                    $this,
+                    new FakeSignedUrls($this->clock),
+                ),
+                default => throw new FilesystemException(
+                    message: "FakeFilesystem has no fake for the capability '$capability'; it knows "
+                        . implode(
+                            ', ',
+                            [RangedReadInterface::class, TemporaryUrlInterface::class, DirectUploadInterface::class],
+                        ),
+                    context: 'While building the capabilities of a FakeFilesystem',
+                    suggestion: 'Pass only capability contracts FakeFilesystem has a fake for',
+                ),
+            };
+        }
+
         $this->clear();
+    }
+
+    public function createCapability(
+        string $capability,
+        string $diskName,
+        FilesystemInterface $disk,
+        array $config,
+    ): ?object {
+        return $this->capabilityObjects[$capability] ?? null;
+    }
+
+    /**
+     * Play the browser: send the bytes of a part to the URL the code under test was given.
+     *
+     * @throws AssertionFailedException|UploadNotFoundException
+     */
+    public function receivePart(
+        string $url,
+        string $contents,
+    ): void {
+        ($this->directUploads ?? throw AssertionFailedException::unknownUploadUrl($url))->receivePart($url, $contents);
     }
 
     /**
@@ -440,6 +503,7 @@ class FakeFilesystem implements FilesystemInterface
             ],
         ];
         $this->written = [];
+        $this->directUploads?->clear();
     }
 
     /**
@@ -495,6 +559,16 @@ class FakeFilesystem implements FilesystemInterface
         if ($children !== []) {
             throw AssertionFailedException::expectedDirectoryEmpty($path, $children);
         }
+    }
+
+    /**
+     * Fail while a direct upload was begun and neither completed nor aborted.
+     *
+     * @throws AssertionFailedException
+     */
+    public function assertNoPendingUploads(): void
+    {
+        $this->directUploads?->assertNoPending();
     }
 
     /**

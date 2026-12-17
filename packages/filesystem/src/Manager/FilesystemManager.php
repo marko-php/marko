@@ -71,6 +71,7 @@ class FilesystemManager implements FilesystemManagerInterface
 
         $this->disks[$name] = $disk;
         $this->replacedDisks[$name] = true;
+        unset($this->capabilities[$name]);
     }
 
     /**
@@ -91,37 +92,80 @@ class FilesystemManager implements FilesystemManagerInterface
 
         $name = $disk ?? $this->config->defaultDisk();
 
-        if (isset($this->replacedDisks[$name])) {
-            throw UnsupportedFilesystemFeatureException::capability($capability, $name, $diskInstance::class);
-        }
-
         if (isset($this->capabilities[$name][$capability])) {
             return $this->capabilities[$name][$capability];
+        }
+
+        if (isset($this->replacedDisks[$name])) {
+            if ($diskInstance instanceof DiskCapabilityFactoryInterface) {
+                $object = $this->buildCapability(
+                    $diskInstance,
+                    "Disk '$name' (" . $diskInstance::class . ')',
+                    $capability,
+                    $name,
+                    $diskInstance,
+                    [],
+                );
+
+                if ($object !== null) {
+                    return $object;
+                }
+            }
+
+            throw UnsupportedFilesystemFeatureException::capability($capability, $name, $diskInstance::class);
         }
 
         $diskConfig = $this->config->getDisk($name);
         $factory = $this->driverFactory($diskConfig);
 
         if ($factory instanceof DiskCapabilityFactoryInterface) {
-            $object = $factory->createCapability($capability, $name, $diskInstance, $diskConfig);
-
-            if (
-                $object !== null
-                && !($object instanceof $capability)
-            ) {
-                throw new FilesystemException(
-                    message: 'Driver factory ' . $factory::class . ' returned ' . $object::class . " for $capability, which does not implement it",
-                    context: "While asking disk '$name' for $capability",
-                    suggestion: 'Return an object that implements the requested capability, or null when the driver does not have it',
-                );
-            }
+            $object = $this->buildCapability(
+                $factory,
+                'Driver factory ' . $factory::class,
+                $capability,
+                $name,
+                $diskInstance,
+                $diskConfig,
+            );
 
             if ($object !== null) {
-                return $this->capabilities[$name][$capability] = $object;
+                return $object;
             }
         }
 
         throw UnsupportedFilesystemFeatureException::capability($capability, $name, (string) $diskConfig['driver']);
+    }
+
+    /**
+     * Ask a builder for a capability, check what it returns and keep it for the disk name.
+     *
+     * @param class-string $capability
+     * @param array<string, mixed> $config
+     * @throws FilesystemException
+     */
+    private function buildCapability(
+        DiskCapabilityFactoryInterface $builder,
+        string $builderDescription,
+        string $capability,
+        string $name,
+        FilesystemInterface $disk,
+        array $config,
+    ): ?object {
+        $object = $builder->createCapability($capability, $name, $disk, $config);
+
+        if ($object === null) {
+            return null;
+        }
+
+        if (!($object instanceof $capability)) {
+            throw new FilesystemException(
+                message: "$builderDescription returned " . $object::class . " for $capability, which does not implement it",
+                context: "While asking disk '$name' for $capability",
+                suggestion: 'Return an object that implements the requested capability, or null when the disk or driver does not have it',
+            );
+        }
+
+        return $this->capabilities[$name][$capability] = $object;
     }
 
     /**

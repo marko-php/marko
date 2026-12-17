@@ -137,7 +137,7 @@ class DownloadLinks
 
 Both bundled drivers have all three. The S3 driver has them always. The local driver has `RangedReadInterface` always, and the other two when the disk has `signed_urls` switched on (see [`marko/filesystem-local`](/docs/packages/filesystem-local/#signed-urls-and-direct-uploads)).
 
-A disk you put in place with `useDisk()` answers for itself. If the replacement does not implement the contract, `capability()` throws, even when the driver of that disk would have it.
+A disk you put in place with `useDisk()` answers for itself: it implements the contract, or it implements `DiskCapabilityFactoryInterface` and builds the capability. If it does neither, `capability()` throws, even when the driver of that disk would have it. In tests, [`FakeFilesystem`](/docs/packages/testing/#fakefilesystem) has the capabilities you name.
 
 :::note[The injected FilesystemInterface]
 The `FilesystemInterface` you get by injection is a `DefaultFilesystem`. It forwards every call to the default disk. It always implements `RangedReadInterface`, so `instanceof RangedReadInterface` is always `true` on it. When the default disk cannot read ranges, `readRange()` throws `UnsupportedFilesystemFeatureException`. To find out whether the disk really can, call `capability(RangedReadInterface::class)`. The other two capabilities are not forwarded: get them from `capability()`.
@@ -324,7 +324,7 @@ class FtpFilesystemFactory implements DiskCapabilityFactoryInterface, Filesystem
 }
 ```
 
-The manager calls `createCapability()` only when the disk object does not implement the contract itself. Return `null` for a capability the driver does not have: the manager then throws `UnsupportedFilesystemFeatureException`. Return an object that implements the requested contract, or the manager throws a `FilesystemException`. The manager builds each capability once per disk and keeps it. A driver whose disk class implements the contracts needs no `DiskCapabilityFactoryInterface`.
+The manager calls `createCapability()` only when the disk object does not implement the contract itself. Return `null` for a capability the driver does not have: the manager then throws `UnsupportedFilesystemFeatureException`. Return an object that implements the requested contract, or the manager throws a `FilesystemException`. The manager builds each capability once per disk and keeps it. A driver whose disk class implements the contracts needs no `DiskCapabilityFactoryInterface`. A disk put in place with `useDisk()` can implement it too; `$config` is then an empty array.
 
 ### Path Rules
 

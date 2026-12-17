@@ -408,40 +408,39 @@ Override `writeStream()` as well as `write()`: the local driver's `writeStream()
 
 ## Testing
 
-Since `FilesystemInterface` is injected via constructor, you can provide a test double in your tests. The local driver works well for integration tests with a temporary directory:
+`FilesystemInterface` is injected, so a test can pass another disk. `FakeFilesystem` from [`marko/testing`](/docs/packages/testing/#fakefilesystem) keeps the files in memory and follows the same rules as the real drivers:
 
 ```php
-use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
-use Marko\Filesystem\Contracts\FilesystemInterface;
+use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeFilesystem;
 
-// Create a filesystem in a temp directory
-$filesystem = new LocalFilesystem(
-    basePath: sys_get_temp_dir() . '/test-' . uniqid(),
-);
+$disk = new FakeFilesystem(clock: new FakeClock(), public: false);
 
-// Use it in your service
-$service = new DocumentService(filesystem: $filesystem);
-$service->save('test.txt', 'Hello, world!');
-
-// Assert the file was written
-expect($filesystem->exists('documents/test.txt'))->toBeTrue();
-expect($filesystem->read('documents/test.txt'))->toBe('Hello, world!');
-```
-
-For unit tests, create a mock or stub of `FilesystemInterface`. This example uses Mockery (`composer require --dev mockery/mockery`); `marko/testing` also has an in-memory `FakeFilesystem`:
-
-```php
-use Marko\Filesystem\Contracts\FilesystemInterface;
-
-$filesystem = Mockery::mock(FilesystemInterface::class);
-$filesystem->shouldReceive('write')
-    ->once()
-    ->with('documents/report.pdf', 'contents')
-    ->andReturn(true);
-
-$service = new DocumentService(filesystem: $filesystem);
+$service = new DocumentService(filesystem: $disk);
 $service->save('report.pdf', 'contents');
+
+$disk->assertContent('documents/report.pdf', 'contents');
 ```
+
+In a test that boots your application, put the fake in place of a disk with `FilesystemManagerInterface::useDisk()`.
+
+For code that asks a disk for [temporary URLs, ranged reads or direct uploads](/docs/packages/filesystem/#optional-capabilities), name those contracts:
+
+```php
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
+use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeFilesystem;
+
+$disk = new FakeFilesystem(
+    clock: new FakeClock(),
+    public: false,
+    capabilities: [TemporaryUrlInterface::class],
+);
+$container->get(FilesystemManagerInterface::class)->useDisk('s3', $disk);
+```
+
+See [FakeFilesystem](/docs/packages/testing/#temporary-urls-ranged-reads-and-direct-uploads) for the URLs it builds and for sending the parts of an upload. To test against real files, use `LocalFilesystem` with a temporary directory as its `basePath`.
 
 ## Next Steps
 
