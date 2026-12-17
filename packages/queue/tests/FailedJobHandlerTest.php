@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Encryption\Config\EncryptionConfig;
@@ -260,6 +261,7 @@ function createLoggingFailedJobHandler(
     ArrayObject $log = new ArrayObject(),
     ContainerInterface $container = new Container(),
     ?LoggingFailedJobRepository $repository = null,
+    LoggedExceptions $loggedExceptions = new LoggedExceptions(),
 ): array {
     $repository ??= new LoggingFailedJobRepository($log);
     $events = new LoggingEventDispatcher($log);
@@ -272,6 +274,7 @@ function createLoggingFailedJobHandler(
         $events,
         new FakeClock('2026-10-31 09:30:00'),
         $logger,
+        $loggedExceptions,
     );
 
     return ['handler' => $handler, 'repository' => $repository, 'events' => $events, 'logger' => $logger];
@@ -435,6 +438,18 @@ describe('FailedJobHandler', function (): void {
                 '[marko/queue] Job %s (id job-7) failed on queue emails: RuntimeException: smtp down',
                 HandlerFailableJob::class,
             ));
+    });
+
+    it('marks the exception it logged', function (): void {
+        $loggedExceptions = new LoggedExceptions();
+        ['handler' => $handler] = createLoggingFailedJobHandler(loggedExceptions: $loggedExceptions);
+        $job = new HandlerFailableJob();
+        $job->setId('job-10');
+        $exception = new RuntimeException('smtp down');
+
+        $handler->handle($job, 'emails', $exception);
+
+        expect($loggedExceptions->has($exception))->toBeTrue();
     });
 
     it('logs the original exception before calling the failed hook', function (): void {

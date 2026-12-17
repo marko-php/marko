@@ -13,6 +13,9 @@ return [
     'path' => Env::string('LOG_PATH', 'storage/logs'),
     'level' => Env::string('LOG_LEVEL', 'debug'),
     'channel' => Env::string('LOG_CHANNEL', 'app'),
+    // Log every unexpected exception that nothing handles during a request, once, at level error.
+    // LOG_UNHANDLED_EXCEPTIONS=false turns it off. marko/routing hands the exceptions over.
+    'unhandled_exceptions' => Env::bool('LOG_UNHANDLED_EXCEPTIONS', true),
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     // Days to keep log files, 0 keeps them forever.

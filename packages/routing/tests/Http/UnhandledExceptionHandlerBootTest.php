@@ -15,13 +15,14 @@ use RuntimeException;
  * holding a controller that throws and reporters that write what they were given
  * to reports.log, so the real module.php files and the real router run.
  *
- * @param list<string> $reporters short names of the reporter classes for routing.error_reporters
+ * @param list<string>|null $reporters short names of the reporter classes for routing.error_reporters, written
+ *        as a map from the lowercase name; null writes no key, [] writes an empty map
  * @param array<string, string> $classes more classes of the app module by short name; {ns} stands for the namespace
  * @param list<string> $globalMiddleware short names of classes in $classes to register as global middleware
  * @return array{base: string, namespace: string}
  */
 function unhandledExceptionBootProject(
-    array $reporters = [],
+    ?array $reporters = null,
     array $classes = [],
     array $globalMiddleware = [],
 ): array {
@@ -38,16 +39,16 @@ function unhandledExceptionBootProject(
         symlink("$root/packages/$package", "$base/vendor/marko/$package");
     }
 
-    file_put_contents(
-        "$base/config/routing.php",
-        '<?php return ' . var_export([
-            'signing' => ['key' => str_repeat('k', 32)],
-            'error_reporters' => array_map(
-                static fn (string $name): string => "$namespace\\$name",
-                $reporters,
-            ),
-        ], true) . ';',
-    );
+    $routingConfig = ['signing' => ['key' => str_repeat('k', 32)]];
+
+    if ($reporters !== null) {
+        $routingConfig['error_reporters'] = array_combine(
+            array_map(strtolower(?), $reporters),
+            array_map(static fn (string $name): string => "$namespace\\$name", $reporters),
+        );
+    }
+
+    file_put_contents("$base/config/routing.php", '<?php return ' . var_export($routingConfig, true) . ';');
 
     file_put_contents("$base/app/shop/composer.json", json_encode([
         'name' => 'app/shop',
@@ -215,6 +216,68 @@ function unhandledExceptionBootReports(
     );
 }
 
+/**
+ * Add a vendor package that contributes one reporter, named "vendor", through its own config/routing.php.
+ * The package loads before marko/routing, the order in which an empty default in marko/routing would wipe it.
+ */
+function unhandledExceptionBootVendorReporter(
+    string $base,
+): void {
+    $namespace = 'UnhandledExceptionVendorReporter' . bin2hex(random_bytes(6));
+    $package = "$base/vendor/acme/reporter";
+    mkdir("$package/src", 0755, true);
+    mkdir("$package/config", 0755);
+    file_put_contents(
+        "$package/composer.json",
+        json_encode([
+            'name' => 'acme/reporter',
+            'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+            'extra' => ['marko' => ['module' => true]],
+        ], JSON_THROW_ON_ERROR),
+    );
+    file_put_contents(
+        "$package/module.php",
+        '<?php return ' . var_export(['sequence' => ['before' => ['marko/routing']]], true) . ';',
+    );
+    file_put_contents(
+        "$package/config/routing.php",
+        '<?php return ' . var_export([
+            'error_reporters' => ['vendor' => "$namespace\\VendorReporter"],
+        ], true) . ';',
+    );
+    file_put_contents("$package/src/VendorReporter.php", <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        namespace $namespace;
+
+        use Marko\\Errors\\Contracts\\ErrorReporterInterface;
+        use Marko\\Errors\\ErrorReport;
+
+        class VendorReporter implements ErrorReporterInterface
+        {
+            public function report(
+                ErrorReport \$report,
+            ): void {
+                file_put_contents(
+                    dirname(__DIR__, 4) . '/reports.log',
+                    json_encode(['Vendor', \$report->throwable->getMessage()]) . "\\n",
+                    FILE_APPEND,
+                );
+            }
+
+            public function shouldReport(
+                ErrorReport \$report,
+            ): bool {
+                return true;
+            }
+        }
+        PHP);
+    // Nothing autoloads the temporary vendor/
+    require_once "$package/src/VendorReporter.php";
+}
+
 describe('the unhandled exception handler through the booted app', function (): void {
     beforeEach(function (): void {
         $this->savedEnv = [];
@@ -356,6 +419,30 @@ describe('the unhandled exception handler through the booted app', function (): 
 
     it('lets the exception reach the global handler when no reporter is configured', function (): void {
         $this->base = unhandledExceptionBootProject()['base'];
+        $this->app = Application::boot($this->base);
+
+        expect(fn () => $this->app->router->handle(unhandledExceptionBootRequest('/boom')))
+            ->toThrow(RuntimeException::class, 'boom')
+            ->and(unhandledExceptionBootReports($this->base))->toBeEmpty();
+    });
+
+    it('calls the reporters of a package and of the app', function (): void {
+        ['base' => $this->base] = unhandledExceptionBootProject(['FirstReporter']);
+        unhandledExceptionBootVendorReporter($this->base);
+        $this->app = Application::boot($this->base);
+
+        expect(fn () => $this->app->router->handle(unhandledExceptionBootRequest('/boom')))
+            ->toThrow(RuntimeException::class, 'boom');
+
+        $reported = array_column(unhandledExceptionBootReports($this->base), 0);
+        sort($reported);
+
+        expect($reported)->toBe(['First', 'Vendor']);
+    });
+
+    it('calls no reporter when the app sets an empty map', function (): void {
+        ['base' => $this->base] = unhandledExceptionBootProject([]);
+        unhandledExceptionBootVendorReporter($this->base);
         $this->app = Application::boot($this->base);
 
         expect(fn () => $this->app->router->handle(unhandledExceptionBootRequest('/boom')))

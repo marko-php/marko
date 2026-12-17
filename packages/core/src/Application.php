@@ -24,6 +24,7 @@ use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\ApplicationBooted;
 use Marko\Core\Event\EventDispatcher;
 use Marko\Core\Event\EventDispatcherInterface;
@@ -240,6 +241,7 @@ class Application
 
         $this->container->instance(AppEnvironment::class, $appEnvironment);
         $this->container->instance(BootstrapErrorHandler::class, $this->bootstrapErrorHandler);
+        $this->container->instance(LoggedExceptions::class, new LoggedExceptions());
 
         // Contributor sections (routes, entities, ...) for the packages that own them
         $this->container->instance(

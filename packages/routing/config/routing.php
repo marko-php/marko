@@ -46,8 +46,14 @@ return [
     'trusted_proxy_headers' => Env::string('ROUTING_TRUSTED_PROXY_HEADERS', 'x-forwarded'),
 
     // Classes that implement Marko\Errors\Contracts\ErrorReporterInterface, called in order for
-    // every unexpected exception thrown while a request is handled. Needs marko/errors. A report
+    // every unexpected exception that nothing handles during a request. Needs marko/errors. A report
     // carries the request's method, path and route, never the query string. A path such as
     // /reset/{token} can itself hold a secret: check it before you send it to another service.
-    'error_reporters' => [],
+    // A map from a name to a class, so the entries of packages and of your app merge: a list
+    // would replace the entries of installed packages, and throws. This module sets no default
+    // for the key, because an empty one would wipe the entry of a package merged before it.
+    // Use the name to replace an entry of a package, or new RemoveKey() to drop it; an empty
+    // array in your own config/routing.php means no reporters at all.
+    //
+    // 'error_reporters' => ['my-reporter' => MyReporter::class],
 ];

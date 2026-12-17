@@ -132,15 +132,17 @@ class SentryReporter implements ErrorReporterInterface
 }
 ```
 
-Register the reporter in `config/routing.php` so [marko/routing](/docs/packages/routing/) calls it for every unexpected exception thrown while a request is handled:
+Register the reporter in `config/routing.php` under a name of your choice, so [marko/routing](/docs/packages/routing/) calls it for every unexpected exception that nothing handled during a request:
 
 ```php title="config/routing.php"
 return [
     'error_reporters' => [
-        SentryReporter::class,
+        'sentry' => SentryReporter::class,
     ],
 ];
 ```
+
+[`marko/log`](/docs/packages/log/#unexpected-exceptions) ships a reporter that writes these exceptions to your log, and adds it by itself.
 
 The reporter gets an `ErrorReport` with `$report->request` set to a `RequestContext`: the request method, the path without its query string, and the route as `Controller::action` (or `null` when no route matched). The path can hold a secret, such as `/reset/{token}`, so check it before you send it to another service. See [Reporting and rendering unexpected exceptions](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) for what is and is not covered.
 

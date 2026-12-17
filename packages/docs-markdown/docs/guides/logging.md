@@ -32,6 +32,7 @@ return [
     'path' => Env::string('LOG_PATH', 'storage/logs'),
     'level' => Env::string('LOG_LEVEL', 'debug'),
     'channel' => Env::string('LOG_CHANNEL', 'app'),
+    'unhandled_exceptions' => Env::bool('LOG_UNHANDLED_EXCEPTIONS', true),
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
@@ -58,6 +59,7 @@ return [
 | `path` | `storage/logs` | Directory where log files are written. A relative path resolves against the project root. A path inside `public/` is refused with `InsecureLogPathException` |
 | `level` | `debug` | Minimum severity --- messages below this are skipped |
 | `channel` | `app` | Channel name used in filenames and log output |
+| `unhandled_exceptions` | `true` | Log every [unexpected exception](#unexpected-exceptions) that nothing handles during a request |
 | `format` | `[{datetime}] {channel}.{level}: {message} {context}` | Log line format |
 | `date_format` | `Y-m-d H:i:s` | Timestamp format |
 | `max_files` | `30` | Days to keep log files. Older ones are deleted [automatically](#cleaning-up-old-files). `0` keeps them forever |
@@ -67,7 +69,7 @@ return [
 | `file_mode` | `0600` | Permissions applied to newly created log files |
 | `dir_mode` | `0700` | Permissions applied to a newly created log directory |
 
-Override any value via environment variables (`LOG_HANDLERS`, `LOG_FORMATTER`, `LOG_PATH`, `LOG_LEVEL`, `LOG_CHANNEL`, `LOG_MAX_FILES`, `LOG_MAX_FILE_SIZE`). A `LOG_PATH` that resolves inside `public/` throws `InsecureLogPathException` when the logger is first created. The check is textual: a symlink from `storage/` into `public/` is not detected, and only a docroot named `public/` is protected. An unknown or uninstalled name in `LOG_HANDLERS` throws `InvalidLogConfigException`, listing the installed handlers.
+Override any value via environment variables (`LOG_HANDLERS`, `LOG_FORMATTER`, `LOG_PATH`, `LOG_LEVEL`, `LOG_CHANNEL`, `LOG_MAX_FILES`, `LOG_MAX_FILE_SIZE`, `LOG_UNHANDLED_EXCEPTIONS`). A `LOG_PATH` that resolves inside `public/` throws `InsecureLogPathException` when the logger is first created. The check is textual: a symlink from `storage/` into `public/` is not detected, and only a docroot named `public/` is protected. An unknown or uninstalled name in `LOG_HANDLERS` throws `InvalidLogConfigException`, listing the installed handlers.
 
 ## Core Usage
 
@@ -158,6 +160,10 @@ $this->logger->error('Payment failed for order {order_id}', [
 ```
 
 The `{order_id}` placeholder is replaced with `1234` in the formatted output. Placeholders work with string, numeric, and `__toString`-capable values.
+
+### Unexpected Exceptions
+
+You don't need to log these yourself. With `marko/log` installed, every unexpected exception that nothing handles during a request is logged once, as an error, with the request method, path and route. Set `LOG_UNHANDLED_EXCEPTIONS=false` to turn it off. [Unexpected Exceptions](/docs/packages/log/#unexpected-exceptions) explains what counts as handled, and what is not covered.
 
 ### File Rotation
 

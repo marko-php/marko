@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Queue\Sync;
 
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\Exceptions\JobFailedException;
 use Marko\Queue\Exceptions\SerializationException;
@@ -23,6 +24,7 @@ readonly class SyncQueue implements QueueInterface
         private JobRunnerInterface $jobRunner,
         private FailedJobHandlerInterface $failedJobHandler,
         private QueueConfig $config,
+        private LoggedExceptions $loggedExceptions = new LoggedExceptions(),
     ) {}
 
     /**
@@ -49,7 +51,13 @@ readonly class SyncQueue implements QueueInterface
         } catch (Throwable $e) {
             $this->failedJobHandler->handle($job, $queue, $e);
 
-            throw JobFailedException::fromException($job::class, $e);
+            $jobFailed = JobFailedException::fromException($job::class, $e);
+
+            if ($this->loggedExceptions->has($e)) {
+                $this->loggedExceptions->add($jobFailed);
+            }
+
+            throw $jobFailed;
         }
 
         return PushResult::pushed($id);
