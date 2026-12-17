@@ -145,7 +145,7 @@ readonly class DecryptingS3Filesystem extends S3Filesystem
 }
 ```
 
-A local disk needs no change for this. Its `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice.
+On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Add the same `readRange()` override to read ranges as 0.17 did.
 
 **Streamed writes on a local disk.**
 
@@ -202,7 +202,7 @@ A comment can now follow a value in a `.env` file. In a value without quotes, ev
 grep -nE "^[^#=]+=([^\"'].*)?[[:space:]]#" .env
 ```
 
-Variables that the server sets itself are not affected.
+A value in double quotes that contains a double quote followed by a space and `#` is cut too. Put it in single quotes. Variables that the server sets itself are not affected.
 
 #### Old Vite and Inertia keys are ignored
 
@@ -410,6 +410,7 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 |---|---|
 | `MySqlQueryBuilder`, `PgSqlQueryBuilder`, `SqliteQueryBuilder` | An optional `?DatabaseTimezoneConfig $databaseTimezoneConfig` is last. A Preference with its own constructor must accept it and pass it to the parent, or the container throws |
 | `DashboardController` (`admin-panel`) | A `SessionInterface $session` is last |
+| `ErrorReport` (`errors`) | A required `?RequestContext $request` is last. `ErrorReport::fromThrowable()` needs no change |
 | `CorsConfig`, `RedisQueueConfig` | One parameter for each [property](#config-classes-have-properties), instead of the config repository |
 
 **Removed:** `RedisQueueException`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
