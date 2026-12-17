@@ -101,13 +101,23 @@ readonly class FileSessionHandler implements SessionHandlerInterface
             return file_exists($path) ? false : '';
         }
 
-        flock($handle, LOCK_SH);
-        $size = filesize($path);
-        $data = $size > 0 ? fread($handle, $size) : '';
-        flock($handle, LOCK_UN);
-        fclose($handle);
+        try {
+            flock($handle, LOCK_SH);
+            clearstatcache(true, $path);
 
-        return $data !== false ? $data : '';
+            // The open handle alone proves nothing: on POSIX it keeps working
+            // after the file was removed while this request waited for the lock.
+            if (!is_file($path)) {
+                return '';
+            }
+
+            $data = stream_get_contents($handle);
+
+            return $data !== false ? $data : '';
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     /**
