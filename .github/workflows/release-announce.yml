@@ -3,7 +3,8 @@ name: Release Announce
 # Posts each release to Slack once it is really out: the tag's package split succeeded and
 # Packagist serves the version. #releases gets an @channel mention, #general the same post
 # without it. .github/scripts/release-announce.py does the checks and fails the run (posting
-# nothing) when any of them does not pass; a re-run never posts the same release twice.
+# nothing) when any of them does not pass. Without a usable summary it posts the headline and
+# links, and the run shows a warning. A re-run never posts the same release twice.
 on:
   workflow_run:
     workflows: [Split Packages]
