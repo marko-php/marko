@@ -100,16 +100,13 @@ function errorsAdvancedBootCleanup(
  */
 function errorsAdvancedBootNullHandler(
     string $name,
-    string $attribute = '',
 ): string {
     return <<<PHP
-        use Marko\\Core\\Attributes\\Preference;
         use Marko\\Errors\\Contracts\\ErrorHandlerInterface;
         use Marko\\Errors\\ErrorReport;
         use Marko\\ErrorsSimple\\SimpleErrorHandler;
         use Throwable;
 
-        $attribute
         class $name implements ErrorHandlerInterface
         {
             public function __construct(
@@ -327,8 +324,11 @@ describe('errors-advanced boot', function (): void {
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
 
-        expect($this->app->container->get(ErrorHandlerInterface::class))
-            ->toBeInstanceOf($project['namespace'] . '\AppErrorHandler');
+        $handler = $this->app->container->get(ErrorHandlerInterface::class);
+
+        expect($handler)->toBeInstanceOf($project['namespace'] . '\AppErrorHandler')
+            ->and($handler->fallback)->toBeInstanceOf(SimpleErrorHandler::class)
+            ->not->toBeInstanceOf(AdvancedErrorHandler::class);
     });
 
     it('keeps working when an app module binds AdvancedErrorHandler itself', function (): void {
@@ -359,23 +359,6 @@ describe('errors-advanced boot', function (): void {
         expect($handler)->toBeInstanceOf(AdvancedErrorHandler::class)
             ->and(get_error_handler())->toBe($errorHandlerBefore)
             ->and(get_exception_handler())->toBe($exceptionHandlerBefore);
-    });
-
-    it('lets a Preference on ErrorHandlerInterface replace both handlers', function (): void {
-        $project = errorsAdvancedBootProject([
-            'PreferredErrorHandler' => errorsAdvancedBootNullHandler(
-                'PreferredErrorHandler',
-                '#[Preference(replaces: ErrorHandlerInterface::class)]',
-            ),
-        ]);
-        $this->base = $project['base'];
-        $this->app = Application::boot($this->base);
-
-        $handler = $this->app->container->get(ErrorHandlerInterface::class);
-
-        expect($handler)->toBeInstanceOf($project['namespace'] . '\PreferredErrorHandler')
-            ->and($handler->fallback)->toBeInstanceOf(SimpleErrorHandler::class)
-            ->not->toBeInstanceOf(AdvancedErrorHandler::class);
     });
 
     describe('page', function (): void {

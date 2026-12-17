@@ -1,8 +1,22 @@
 #!/bin/sh
 set -e
+case "$MARKO_LSP_MEMORY_LIMIT" in
+    ''|-1) ;;
+    *[!0-9KkMmGg]*|[KkMmGg]*|*[KkMmGg]?*)
+        echo "marko-lsp: MARKO_LSP_MEMORY_LIMIT='$MARKO_LSP_MEMORY_LIMIT' is not a memory limit PHP reads correctly." >&2
+        echo "marko-lsp: Use -1, or digits with an optional K, M or G suffix, for example 512M." >&2
+        exit 1
+        ;;
+esac
 if [ -x "./vendor/bin/marko" ]; then
+    if [ -n "$MARKO_LSP_MEMORY_LIMIT" ]; then
+        exec php -d "memory_limit=$MARKO_LSP_MEMORY_LIMIT" ./vendor/bin/marko lsp:serve "$@"
+    fi
     exec ./vendor/bin/marko lsp:serve "$@"
 elif command -v marko >/dev/null 2>&1; then
+    if [ -n "$MARKO_LSP_MEMORY_LIMIT" ]; then
+        exec php -d "memory_limit=$MARKO_LSP_MEMORY_LIMIT" "$(command -v marko)" lsp:serve "$@"
+    fi
     exec marko lsp:serve "$@"
 else
     echo "marko-lsp: No marko binary found in vendor/bin/marko or on PATH." >&2

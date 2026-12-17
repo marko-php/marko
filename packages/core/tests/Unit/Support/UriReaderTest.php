@@ -80,3 +80,43 @@ it('returns null for a port above 65535 or written with more than five digits', 
 it('reads a port written with leading zeros within five digits', function (): void {
     expect(UriReader::read('https://example.com:00443/x')?->getPort())->toBe(443);
 });
+
+it('returns the scheme and host of a URL as its origin', function (): void {
+    expect(UriReader::origin('https://cdn.example.com/a?b=1'))->toBe('https://cdn.example.com');
+});
+
+it('returns null for a URL without an origin', function (string $url): void {
+    expect(UriReader::origin($url))->toBeNull();
+})->with([
+    'no scheme' => ['cdn.example.com'],
+    'host and port without scheme' => ['localhost:9000'],
+    'scheme relative' => ['//example.com/a'],
+    'path only' => ['/path'],
+    'empty host' => ['https://'],
+    'file URL' => ['file:///x'],
+    'mailto' => ['mailto:a@b.c'],
+    'empty string' => [''],
+    'refused by read' => ['https://exa mple.com/'],
+]);
+
+it('keeps a port that is not the default of its scheme', function (string $url, string $origin): void {
+    expect(UriReader::origin($url))->toBe($origin);
+})->with([
+    'http dev port' => ['http://localhost:9000/x', 'http://localhost:9000'],
+    'ipv6 with port' => ['https://[::1]:8443/a', 'https://[::1]:8443'],
+    'websocket scheme' => ['ws://localhost:5173', 'ws://localhost:5173'],
+    'https port on http' => ['http://example.com:443', 'http://example.com:443'],
+    'http port on https' => ['https://example.com:80', 'https://example.com:80'],
+]);
+
+it('leaves the default port out of an origin', function (string $url, string $origin): void {
+    expect(UriReader::origin($url))->toBe($origin);
+})->with([
+    'https default' => ['https://example.com:443/a', 'https://example.com'],
+    'http default' => ['http://example.com:80', 'http://example.com'],
+    'empty port' => ['https://example.com:', 'https://example.com'],
+]);
+
+it('writes the origin in lower case and without user info', function (): void {
+    expect(UriReader::origin('HTTPS://User:Pass@CDN.Example.com/a'))->toBe('https://cdn.example.com');
+});

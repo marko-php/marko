@@ -38,7 +38,7 @@ Index-backed tools (10):
 | `list_modules`, `list_commands`, `list_routes` | Enumerate the module graph |
 | `find_event_observers` | Observers listening to an event |
 | `find_plugins_targeting` | Plugins intercepting a class |
-| `resolve_preference` | Find the `#[Preference]` that replaces a class or interface (`module.php` bindings are not looked up) |
+| `resolve_preference` | Find the `#[Preference]` that replaces a class (`module.php` bindings are not looked up) |
 | `resolve_template` | Resolve a `module::template` to an absolute path, preferring the file of the engine the app renders |
 | `get_config_schema`, `check_config_key` | Inspect config keys |
 | `validate_module` | Validate a module's structure |

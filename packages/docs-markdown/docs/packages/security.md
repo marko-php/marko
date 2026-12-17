@@ -177,6 +177,21 @@ class ReportController
 }
 ```
 
+To allow a CDN or storage endpoint whose URL is configured elsewhere, add its origin to the policy. `UriReader::origin()` from [marko/core](/docs/packages/core/#reading-a-url) reads it from the URL, and returns `null` for an empty value or one without a scheme:
+
+```php title="config/security.php"
+use Marko\Config\Env;
+use Marko\Core\Support\UriReader;
+
+$cdn = UriReader::origin(Env::string('CDN_URL', ''));
+
+return [
+    'headers' => [
+        'content_security_policy' => $cdn === null ? "default-src 'self'" : "default-src 'self' $cdn",
+    ],
+];
+```
+
 To drop the headers from a route entirely, exclude the middleware with [`#[WithoutMiddleware]`](/docs/packages/routing/#skipping-middleware), on one route or a whole controller:
 
 ```php
@@ -243,7 +258,7 @@ use Marko\Security\Exceptions\CsrfTokenMismatchException;
 // suggestion: "Ensure your form includes a valid CSRF token field (_token), or send it in the X-CSRF-TOKEN or X-XSRF-TOKEN header..."
 ```
 
-`CsrfTokenMismatchException` implements `Marko\Core\Exceptions\HttpExceptionInterface`, so the routing pipeline renders it as **`419 Page Expired`** with the body `{"message": "CSRF token mismatch."}` (JSON, or a minimal HTML page for browsers). The detailed message, context and suggestion above stay server-side. Because the response is rendered where the middleware threw, outer middleware such as CORS and security headers still decorate it --- see [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
+`CsrfTokenMismatchException` implements `Marko\Core\Exceptions\HttpExceptionInterface`, so the routing pipeline renders it as **`419 Page Expired`** with the body `{"message": "CSRF token mismatch."}` (JSON, or a minimal HTML page for browsers). The detailed message, context and suggestion above stay server-side. With [marko/forms](/docs/packages/forms/#expired-csrf-tokens) you can send a form posted with an expired token back to the form with a message instead. Because the response is rendered where the middleware threw, outer middleware such as CORS and security headers still decorate it --- see [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
 
 ## API Reference
 

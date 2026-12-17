@@ -13,6 +13,8 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\CircularDependencyException;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
@@ -1656,6 +1658,59 @@ it('lets a module binding replace the default sleeper', function (): void {
     $app->initialize();
 
     expect($app->container->get(SleeperInterface::class))->toBeInstanceOf($sleeper::class);
+
+    appTestCleanupDirectory($baseDir);
+});
+
+it('binds UuidGeneratorInterface to RandomUuidGenerator by default', function (): void {
+    $baseDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
+    $vendorDir = $baseDir . '/vendor';
+
+    appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
+
+    $app = new Application(
+        vendorPath: $vendorDir,
+        modulesPath: '',
+        appPath: '',
+    );
+
+    $app->initialize();
+
+    expect($app->container->get(UuidGeneratorInterface::class))->toBeInstanceOf(RandomUuidGenerator::class);
+
+    appTestCleanupDirectory($baseDir);
+});
+
+it('lets a module binding replace the default UUID generator', function (): void {
+    $baseDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
+    $vendorDir = $baseDir . '/vendor';
+    $generator = new class () implements UuidGeneratorInterface
+    {
+        public function generate(): string
+        {
+            return '00000000-0000-4000-8000-000000000000';
+        }
+    };
+
+    appTestCreateModule(
+        $vendorDir . '/acme/core',
+        'acme/core',
+        modulePhp: [
+            'bindings' => [
+                UuidGeneratorInterface::class => $generator::class,
+            ],
+        ],
+    );
+
+    $app = new Application(
+        vendorPath: $vendorDir,
+        modulesPath: '',
+        appPath: '',
+    );
+
+    $app->initialize();
+
+    expect($app->container->get(UuidGeneratorInterface::class))->toBeInstanceOf($generator::class);
 
     appTestCleanupDirectory($baseDir);
 });

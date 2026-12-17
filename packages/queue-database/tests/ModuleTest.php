@@ -7,6 +7,8 @@ use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
@@ -35,6 +37,7 @@ function queueDatabaseModuleContainer(
     array $queueConfig = [],
 ): Container {
     $container = new Container();
+    $container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
     $container->instance(ContainerInterface::class, $container);
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(ConnectionInterface::class, $connection);

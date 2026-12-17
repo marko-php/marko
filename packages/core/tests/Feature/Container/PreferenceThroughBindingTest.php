@@ -7,6 +7,7 @@ use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 
 /**
  * Source of the fixture classes, with {ns} standing for the test's unique namespace.
@@ -101,8 +102,8 @@ function preferenceThroughBindingCompile(
 
 /**
  * Fixture sources for the plugin tests: I declares name(), O/M/N return their own letter, and each
- * plugin appends a suffix to the result. Bad and Q replace a class and an interface without being
- * a subtype of it, and F is a final class that replaces I.
+ * plugin appends a suffix to the result. Bad replaces a class without being
+ * a subtype of it, and F is a final class that implements I.
  *
  * @return array<string, string>
  */
@@ -121,10 +122,8 @@ function preferenceThroughBindingPluginSources(): array
             . "class M extends O\n{\n    public function name(): string\n    {\n        return 'M';\n    }\n}",
         'N' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: M::class)]\n"
             . "class N extends M\n{\n    public function name(): string\n    {\n        return 'N';\n    }\n}",
-        'F' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: I::class)]\n"
-            . "final class F implements I\n{\n    public function name(): string\n    {\n        return 'F';\n    }\n}",
+        'F' => "final class F implements I\n{\n    public function name(): string\n    {\n        return 'F';\n    }\n}",
         'Bad' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: O::class)]\nclass Bad {}",
-        'Q' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: I::class)]\nclass Q {}",
         'IPlugin' => $plugin('I', '+i'),
         'OPlugin' => $plugin('O', '+o'),
         'MPlugin' => $plugin('M', '+m'),
@@ -331,7 +330,7 @@ describe('Preference through a binding', function (): void {
         },
     );
 
-    it('resolves an interface to a Preference declared on the interface itself', function (): void {
+    it('fails to boot with a Preference on an interface', function (): void {
         $project = preferenceThroughBindingProject(
             "['bindings' => [\\{ns}\\I::class => \\{ns}\\O::class]]",
             ['I', 'O', 'P'],
@@ -341,37 +340,15 @@ describe('Preference through a binding', function (): void {
         );
         $this->base = $project['base'];
 
-        $app = Application::boot($project['base']);
+        $failure = preferenceThroughBindingBootFailure($project['base']);
 
-        expect($app->container->get($project['ns'] . '\\I')::class)->toBe($project['ns'] . '\\P');
+        expect($failure)->toBeInstanceOf(PreferenceConflictException::class)
+            ->and($failure->getMessage())
+            ->toContain($project['ns'] . '\\P')
+            ->toContain($project['ns'] . '\\I')
+            ->and($failure->getSuggestion())
+            ->toContain("'bindings' => [\\{$project['ns']}\\I::class => \\{$project['ns']}\\P::class]");
     });
-
-    it(
-        'reports an interface that only a Preference provides from has()',
-        function (bool $fromCache): void {
-            $project = preferenceThroughBindingProject(
-                '[]',
-                ['I', 'P'],
-                [
-                    'P' => "use Marko\\Core\\Attributes\\Preference;\n\n#[Preference(replaces: I::class)]\nclass P implements I {}",
-                ],
-            );
-            $this->base = $project['base'];
-
-            if ($fromCache) {
-                preferenceThroughBindingCompile($project['base']);
-            }
-
-            $app = Application::boot($project['base']);
-
-            expect($app->container->get(CachedDiscovery::class)->isCached())->toBe($fromCache)
-                ->and($app->container->has($project['ns'] . '\\I'))->toBeTrue()
-                ->and($app->container->get($project['ns'] . '\\I')::class)->toBe($project['ns'] . '\\P');
-        },
-    )->with([
-        'live discovery' => [false],
-        'discovery cache' => [true],
-    ]);
 
     it('ignores a closure binding on the bound class when that class has no Preference', function (): void {
         $project = preferenceThroughBindingProject(
@@ -456,24 +433,6 @@ describe('Preference through a binding', function (): void {
     );
 
     it(
-        'throws when a plugin targets an interface whose Preference does not implement it',
-        function (): void {
-            $project = preferenceThroughBindingPluginProject(
-                "['bindings' => [\\{ns}\\I::class => \\{ns}\\O::class]]",
-                ['I', 'O', 'Q', 'IPlugin'],
-            );
-            $this->base = $project['base'];
-
-            $failure = preferenceThroughBindingBootFailure($project['base']);
-
-            expect($failure)->toBeInstanceOf(PluginException::class)
-                ->and($failure->getMessage())
-                ->toContain($project['ns'] . '\\IPlugin')
-                ->toContain($project['ns'] . '\\Q');
-        },
-    );
-
-    it(
         'throws when a plugin on the replaced class and one on the replacement hook the same method with the same sort order',
         function (): void {
             $project = preferenceThroughBindingPluginProject(
@@ -515,10 +474,10 @@ describe('Preference through a binding', function (): void {
         expect($app->container->get($project['ns'] . '\\I')->name())->toBe('M+m');
     });
 
-    it('runs a plugin on an interface whose Preference is a final class', function (): void {
+    it('runs a plugin on an interface bound to a final class', function (): void {
         $project = preferenceThroughBindingPluginProject(
-            "['bindings' => [\\{ns}\\I::class => \\{ns}\\O::class]]",
-            ['I', 'O', 'F', 'IPlugin'],
+            "['bindings' => [\\{ns}\\I::class => \\{ns}\\F::class]]",
+            ['I', 'F', 'IPlugin'],
         );
         $this->base = $project['base'];
 

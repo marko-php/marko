@@ -129,7 +129,7 @@ class PaymentServiceProvider extends ServiceProvider
 }
 ```
 
-In Marko, each module's `module.php` does this job. `bindings` maps interfaces to implementations, `singletons` does the same for shared instances, and `boot` runs after every module's bindings are registered, with its parameters injected:
+In Marko, each module's `module.php` does this job. `bindings` maps interfaces to implementations, `fallbacks` maps them to backups that any binding replaces, `singletons` does the same for shared instances, and `boot` runs after every module's bindings are registered, with its parameters injected:
 
 ```php title="app/payments/module.php"
 <?php
@@ -152,7 +152,7 @@ return [
 
 There is no provider list to register in `config/app.php` or `bootstrap/providers.php`; `module.php` is read automatically. The `arguments` key sets individual constructor arguments, which replaces Laravel's contextual binding (`when()->needs()->give()`).
 
-Two modules at the same priority binding the same interface throw `BindingConflictException` at boot. Laravel lets the last provider win silently.
+Two modules at the same priority binding the same interface throw `BindingConflictException` at boot. Laravel lets the last provider win silently. A package that only ships a backup implementation declares it under `fallbacks`, and any binding replaces it.
 
 See [Creating Modules](/docs/packages/core/#creating-modules) and [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution).
 

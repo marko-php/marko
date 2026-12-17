@@ -22,6 +22,20 @@ class PreferenceConflictException extends MarkoException
         );
     }
 
+    public static function replacesInterface(
+        string $replacement,
+        string $interface,
+        string $module,
+    ): self {
+        $interface = ltrim($interface, '\\');
+
+        return new self(
+            message: "Class '$replacement' in module '$module' has a #[Preference] that replaces the interface '$interface'. Interfaces are bound, not replaced",
+            context: "While discovering Preferences in module '$module'",
+            suggestion: "Remove the #[Preference] attribute and add 'bindings' => [\\$interface::class => \\$replacement::class] to the module's module.php. To replace the class that another module binds to '$interface', name that class in 'replaces'",
+        );
+    }
+
     public static function circularPreference(
         string $original,
         string $cycleTarget,

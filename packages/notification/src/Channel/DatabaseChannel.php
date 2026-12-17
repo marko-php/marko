@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Channel;
 
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
@@ -13,7 +15,6 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Exceptions\ChannelException;
 use Psr\Clock\ClockInterface;
-use Random\RandomException;
 use Throwable;
 
 /**
@@ -34,6 +35,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
         private ConnectionInterface $connection,
         private ClockInterface $clock,
         private DatabaseTimezoneConfig $databaseTimezoneConfig,
+        private UuidGeneratorInterface $uuidGenerator = new RandomUuidGenerator(),
     ) {}
 
     /**
@@ -51,7 +53,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
             $this->connection->execute(
                 $this->insertInto() . '(?, ?, ?, ?, ?, ?, ?)',
                 [
-                    $this->generateUuid(),
+                    $this->uuidGenerator->generate(),
                     $notification::class,
                     $notifiable->getNotifiableType(),
                     (string) $notifiable->getNotifiableId(),
@@ -87,7 +89,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
                 $bindings = [];
                 foreach ($chunk as $notifiable) {
                     $data = $notification->toDatabase($notifiable);
-                    $bindings[] = $this->generateUuid();
+                    $bindings[] = $this->uuidGenerator->generate();
                     $bindings[] = $notification::class;
                     $bindings[] = $notifiable->getNotifiableType();
                     $bindings[] = (string) $notifiable->getNotifiableId();
@@ -126,19 +128,5 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
     {
         return 'INSERT INTO ' . $this->connection->quoteIdentifier(self::TABLE)
             . ' (id, type, notifiable_type, notifiable_id, data, read_at, created_at) VALUES ';
-    }
-
-    /**
-     * Generate a UUID v4 string.
-     *
-     * @throws RandomException
-     */
-    private function generateUuid(): string
-    {
-        $data = random_bytes(16);
-        $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
-        $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
-
-        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
     }
 }

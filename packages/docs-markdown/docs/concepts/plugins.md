@@ -279,7 +279,7 @@ The declared type may be omitted, `object`, `mixed`, the target, one of its pare
 
 ## Targeting Interfaces
 
-Plugins can target interfaces, not just concrete classes. This is the **recommended approach** — it keeps your plugin decoupled from specific implementations and survives Preference swaps.
+Plugins can target interfaces, not just concrete classes. This is the **recommended approach** — it keeps your plugin decoupled from specific implementations and survives a changed binding.
 
 ```php title="HasherPlugin.php"
 <?php
@@ -299,13 +299,13 @@ class HasherPlugin
     public function hash(string $value): null
     {
         // Runs before hash() on ANY HasherInterface implementation —
-        // BcryptHasher, Argon2Hasher, or a custom one added via Preference.
+        // BcryptHasher, Argon2Hasher, or a custom one bound in module.php.
         return null;
     }
 }
 ```
 
-When a plugin targets an interface, it fires regardless of which concrete implementation is resolved — whether via a binding, a Preference, or autowiring. This means a Preference swap from `BcryptHasher` to `Argon2Hasher` won't silently break your plugin.
+When a plugin targets an interface, it fires regardless of which concrete implementation is resolved — whether via a binding, a fallback, a Preference on the bound class, or autowiring. This means changing the binding from `BcryptHasher` to `Argon2Hasher` won't silently break your plugin.
 
 :::tip[Interface vs concrete targeting]
 - **Target the interface** when your plugin applies to the behavior contract (e.g., logging all hash operations)
@@ -314,7 +314,7 @@ When a plugin targets an interface, it fires regardless of which concrete implem
 
 ### Plugins on a replaced class
 
-A plugin on a class that a Preference replaces also runs on the final replacement. The replacement must extend or implement the plugin's target, class or interface, or boot fails with a `PluginException`.
+A plugin on a class that a Preference replaces also runs on the final replacement. A Preference replaces a class, so the plugin's target is a class here. The replacement must extend or implement it, or boot fails with a `PluginException`.
 
 For a class target, boot also fails when:
 
@@ -358,7 +358,7 @@ When the container resolves a class or interface that has plugins registered, it
 
 ```
 Container resolves HasherInterface
-    → Finds BcryptHasher (via binding or Preference)
+    → Finds BcryptHasher (via binding, fallback or Preference)
     → Checks: any plugins registered for HasherInterface?
     → Yes → Generates an interceptor class that implements HasherInterface
             (and the other interfaces of BcryptHasher)

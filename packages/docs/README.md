@@ -41,15 +41,23 @@ class DocsController
 
 ## Customization
 
-Implement `DocsSearchInterface` and register your implementation as a Preference:
+Implement `DocsSearchInterface` and bind your implementation in the `module.php` of an app module. The binding replaces an installed driver, and it also works when no driver is installed:
+
+```php title="module.php"
+use Marko\Docs\Contract\DocsSearchInterface;
+
+return [
+    'bindings' => [
+        DocsSearchInterface::class => MyDocsSearch::class,
+    ],
+];
+```
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Docs\Contract\DocsSearchInterface;
 use Marko\Docs\ValueObject\DocsPage;
 use Marko\Docs\ValueObject\DocsQuery;
 
-#[Preference(replaces: DocsSearchInterface::class)]
 class MyDocsSearch implements DocsSearchInterface
 {
     public function search(DocsQuery $query): array { /* ... */ }

@@ -12,7 +12,8 @@ use Marko\Routing\UrlGenerator;
 use Marko\Routing\UrlGeneratorInterface;
 
 return [
-    'bindings' => [
+    // A fallback, so a package or app that binds its own handler replaces it without a conflict.
+    'fallbacks' => [
         UnhandledExceptionHandlerInterface::class => UnhandledExceptionHandler::class,
     ],
     'singletons' => [

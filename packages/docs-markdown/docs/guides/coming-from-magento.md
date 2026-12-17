@@ -54,7 +54,7 @@ class CustomPostController extends PostController
 }
 ```
 
-Marko splits this in two. To choose the implementation of an interface, add it to `bindings` in `module.php`:
+Marko splits this in two: bind interfaces, prefer classes. To choose the implementation of an interface, add it to `bindings` in `module.php`:
 
 ```php title="module.php"
 <?php
@@ -89,13 +89,13 @@ class CustomPostController extends PostController
 }
 ```
 
-There is no XML registration; the attribute is discovered automatically.
+There is no XML registration; the attribute is discovered automatically. A `#[Preference]` on an interface is an error: the module fails to boot and the message shows the `bindings` line to write instead.
 
 Higher-priority modules win: `app/` beats `modules/`, which beats `vendor/`. A static `bindings` entry in an `app/` module overrides a `vendor/` module's binding for the same interface.
 
 Where Marko differs from Magento is ties. In Magento, module sequence silently decides which preference wins. In Marko, two modules at the **same** priority binding the same interface throw `BindingConflictException`, and two same-priority Preferences for one class throw `PreferenceConflictException`. Nothing is resolved by load order.
 
-When you do need to rebind something another module at the same priority already bound, use a `boot` callback. See [Overriding another module's bindings](/docs/concepts/dependency-injection/#overriding-another-modules-bindings).
+A package that only ships a backup implementation declares it under `fallbacks`, and any binding replaces it. When you do need to rebind something another module at the same priority already bound, put a Preference on the bound class or use a `boot` callback. See [Overriding another module's bindings](/docs/concepts/dependency-injection/#overriding-another-modules-bindings).
 
 More detail: [Preferences](/docs/concepts/preferences/) and [Bindings](/docs/concepts/dependency-injection/#bindings).
 

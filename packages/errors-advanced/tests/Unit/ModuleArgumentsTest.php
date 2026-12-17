@@ -5,20 +5,20 @@ declare(strict_types=1);
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 use Marko\ErrorsAdvanced\PrettyHtmlFormatter;
 use Marko\Testing\Fake\FakeClock;
 use Psr\Clock\ClockInterface;
 
 describe('errors-advanced module arguments', function (): void {
-    it(
-        'declares only constructor arguments, because errors-simple binds and registers the handler',
-        function (): void {
-            $module = require dirname(__DIR__, 2) . '/module.php';
+    it('binds ErrorHandlerInterface to the advanced handler', function (): void {
+        $module = require dirname(__DIR__, 2) . '/module.php';
 
-            expect(array_keys($module))->toBe(['arguments']);
-        },
-    );
+        expect($module['bindings'])->toBe([ErrorHandlerInterface::class => AdvancedErrorHandler::class])
+            ->and($module)->not->toHaveKey('boot')
+            ->and($module)->not->toHaveKey('shutdown');
+    });
 
     it('builds AdvancedErrorHandler without a pretty html formatter', function (): void {
         $module = require dirname(__DIR__, 2) . '/module.php';

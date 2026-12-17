@@ -6,6 +6,7 @@ namespace Marko\Routing\Signing;
 
 use DateTimeImmutable;
 use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Routing\Exceptions\InvalidBaseUrlException;
 use Marko\Routing\Exceptions\InvalidSignatureException;
 use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
@@ -42,7 +43,7 @@ interface UrlSignerInterface
     /**
      * Sign an existing URL. A relative URL is signed for the host of `routing.url`.
      *
-     * @throws UrlSigningException|ConfigNotFoundException When the key is not configured, or the URL already carries `signature`/`expires` or a fragment
+     * @throws UrlSigningException|InvalidBaseUrlException|ConfigNotFoundException UrlSigningException when the key is not configured, or the URL already carries `signature`/`expires` or a fragment; InvalidBaseUrlException when a relative URL is signed and `routing.url` is malformed
      */
     public function sign(
         string $url,

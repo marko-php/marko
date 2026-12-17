@@ -75,14 +75,14 @@ my-module/
 │   └── views/            # View templates
 ├── tests/                # Module tests
 ├── composer.json         # Package definition
-└── module.php            # Optional: bindings, arguments, singletons, sequence, boot
+└── module.php            # Optional: bindings, fallbacks, arguments, singletons, sequence, boot
 ```
 
 Schema migrations are not part of a module. `marko db:migrate` generates them from your entities into the project's `database/migrations/` directory.
 
 ## The `module.php` File
 
-This optional file declares a module's bindings, singletons, and wiring:
+This optional file declares a module's bindings, fallbacks, singletons, and wiring:
 
 ```php title="module.php"
 <?php

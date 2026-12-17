@@ -10,9 +10,17 @@ return new PackageCase(
     with: ['view-latte', 'session-file'],
     files: [
         ...packageAppModule('PackageApps\\Forms\\'),
+        'config/forms.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            return ['csrf_expired' => ['redirect' => true]];
+            PHP,
         'app/package-app/resources/views/register.latte' => <<<'LATTE'
             <form method="post" action="/register">
             {csrf_field()}
+            {if $errors->has('_token')}<p class="expired">{$errors->first('_token')}</p>{/if}
             <input name="name" value={old('name')}>
             {if $errors->has('name')}<p class="error">{$errors->first('name')}</p>{/if}
             <input name="email" value={old('email')}>
@@ -80,6 +88,24 @@ return new PackageCase(
         );
         $again = $client->get('/register');
         $later = $client->get('/register');
+
+        // The token of a session this visitor no longer has.
+        $visitor = TestClient::forApplication($app);
+        $input = ['_token' => $token, 'name' => 'Grace', 'email' => 'grace@example.com', 'password' => 'secret'];
+        $expired = $visitor->post('/register', $input, ['Referer' => 'https://localhost/register']);
+        $retry = $visitor->get('/register');
+        $forged = $visitor->post('/register', $input, ['Referer' => 'https://evil.example/register']);
+        $afterForged = $visitor->get('/register');
+
+        expect($expired->status())->toBe(303)
+            ->and($expired->header('Location'))->toBe('/register')
+            ->and($retry->body())->toContain('<p class="expired">Your session expired. Please try again.</p>')
+            ->toContain('<input name="name" value="Grace">')
+            ->not->toContain('secret')
+            ->and($forged->status())->toBe(303)
+            ->and($forged->header('Location'))->toBe('/')
+            ->and($afterForged->body())->toContain('<p class="expired">')
+            ->not->toContain('Grace');
 
         expect($form->status())->toBe(200)
             ->and($token)->not->toBe('')

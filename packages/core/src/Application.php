@@ -40,6 +40,8 @@ use Marko\Core\Exceptions\EventException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
+use Marko\Core\Id\RandomUuidGenerator;
+use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Module\CachedModule;
 use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\GlobalMiddlewareResolver;
@@ -217,10 +219,16 @@ class Application
         // Core defaults, bound before module bindings so a module can replace them
         $this->container->bind(ConfirmationPrompterInterface::class, StdinConfirmationPrompter::class);
         $this->container->bind(SleeperInterface::class, UsleepSleeper::class);
+        $this->container->bind(UuidGeneratorInterface::class, RandomUuidGenerator::class);
 
         // Register bindings from all modules
         foreach ($this->modulesHighestPriorityFirst() as $module) {
             $bindingRegistry->registerModule($module);
+        }
+
+        // A second pass: a fallback is only compared once every binding of every module is known
+        foreach ($this->modulesHighestPriorityFirst() as $module) {
+            $bindingRegistry->registerFallbacks($module);
         }
 
         $this->container->instance(AppEnvironment::class, $appEnvironment);
@@ -505,7 +513,6 @@ class Application
     /**
      * Register a plugin as declared. When a Preference replaces its target class, register a copy
      * on the final replacement too, so the plugin keeps running once the replacement is built.
-     * A plugin on an interface needs no copy: the container finds it through the interface.
      *
      * @throws PluginException|PreferenceConflictException|ReflectionException
      */
@@ -526,10 +533,6 @@ class Application
                 targetClass: $definition->targetClass,
                 replacement: $replacement,
             );
-        }
-
-        if (interface_exists($definition->targetClass)) {
-            return;
         }
 
         $this->pluginRegistry->register(new PluginDefinition(

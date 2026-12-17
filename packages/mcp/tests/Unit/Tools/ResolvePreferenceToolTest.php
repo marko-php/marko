@@ -48,18 +48,12 @@ it('registers resolve_preference tool', function (): void {
     expect($names)->toContain('resolve_preference');
 });
 
-it('resolves an interface to its bound implementation when a preference exists', function (): void {
-    $pref = new PreferenceEntry(
-        interface: 'App\Contracts\FooInterface',
-        implementation: 'App\Models\Foo',
-        module: 'App\Module',
-    );
-    $index = makeFakeIndexCacheForPreference([$pref]);
-    $tool = ResolvePreferenceTool::definition($index);
+it('describes resolve_preference as a lookup for classes and points to module.php for interfaces', function (): void {
+    $tool = ResolvePreferenceTool::definition(makeFakeIndexCacheForPreference());
 
-    $result = $tool->handler->handle(['class' => 'App\Contracts\FooInterface']);
-
-    expect($result['content'][0]['text'])->toContain('App\Models\Foo');
+    expect($tool->description)->toContain('replaces a given class')
+        ->and($tool->description)->toContain('module.php')
+        ->and($tool->description)->not->toContain('interface or class');
 });
 
 it('resolves a class to its #[Preference]-annotated replacement when one exists', function (): void {

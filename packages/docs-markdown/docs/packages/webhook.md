@@ -88,11 +88,33 @@ Every request carries three headers:
 
 | Header | Value |
 |---|---|
-| `X-Webhook-Id` | The payload's delivery ID: a random UUID v4 unless you pass `id:` to `WebhookPayload`. Queued retries of the same delivery keep the same ID. |
+| `X-Webhook-Id` | The payload's delivery ID: a random UUID v4 unless you pass `id:` to `WebhookPayload` or build it with [`WebhookPayloadFactory`](#known-delivery-ids). Queued retries of the same delivery keep the same ID. |
 | `X-Webhook-Timestamp` | The Unix timestamp of this attempt. |
 | `X-Webhook-Signature` | `sha256={hash}`, the HMAC-SHA256 of `"{id}.{timestamp}.{body}"` keyed with the shared secret. |
 
 Because the ID and the timestamp are signed, neither can be changed without invalidating the signature. The receiver verifies the timestamp freshness and the signature before accepting the payload. Receivers that are not built with Marko should deduplicate on `X-Webhook-Id`, since a retry after a timeout can deliver a webhook the receiver already processed.
+
+#### Known Delivery IDs
+
+`WebhookPayloadFactory` builds a payload whose ID comes from core's [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids). Use it instead of `new WebhookPayload()` when your tests need to know the delivery ID, or when your app binds its own UUID generator:
+
+```php
+use Marko\Webhook\Sending\WebhookPayloadFactory;
+
+public function __construct(
+    private readonly WebhookPayloadFactory $webhookPayloadFactory,
+) {}
+
+public function payload(): WebhookPayload
+{
+    return $this->webhookPayloadFactory->create(
+        url: 'https://example.com/webhooks',
+        event: 'order.created',
+        data: ['order_id' => 42],
+        secret: 'your-shared-secret',
+    );
+}
+```
 
 ### Outgoing URL Policy
 
@@ -331,6 +353,20 @@ public function __construct(
     string $secret,
     ?string $id = null,   // a random UUID v4 when omitted
 );
+```
+
+### WebhookPayloadFactory
+
+```php
+use Marko\Webhook\Sending\WebhookPayloadFactory;
+use Marko\Webhook\Value\WebhookPayload;
+
+public function create(
+    string $url,
+    string $event,
+    array $data,
+    string $secret,
+): WebhookPayload; // its id comes from UuidGeneratorInterface
 ```
 
 ### SealedWebhookPayload

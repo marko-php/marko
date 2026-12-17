@@ -27,6 +27,9 @@ Use explicit constructor composition instead; traits hide where behavior comes f
 ## Interface Over Driver
 Depend on the interface package (e.g. `marko/log`), never the driver (e.g. `marko/log-file`); let the app choose the driver via its module config.
 
+## Bind Interfaces, Prefer Classes
+Bind an interface to its implementation under `bindings` in `module.php`; replace a class with `#[Preference]`. A Preference on an interface throws. Use `fallbacks` only for a package's backup implementation, which any binding replaces.
+
 ## Constructor Injection Only
 Inject all dependencies via constructor; never call `Container::get()` in app code (service locator anti-pattern).
 

@@ -33,13 +33,44 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeSession;
 use Psr\Clock\ClockInterface;
 
-it('replaces the cache token repository once this module is installed', function (): void {
+/**
+ * Register the real module.php files the way the application does: every module first, then every fallback.
+ *
+ * @param list<ModuleManifest> $extraModules
+ */
+function registerRealAuthenticationModules(
+    Container $container,
+    array $extraModules = [],
+): void {
+    $modules = $extraModules;
+
+    foreach (['authentication', 'authentication-database'] as $package) {
+        $config = require dirname(__DIR__, 3) . '/' . $package . '/module.php';
+        $modules[] = new ModuleManifest(
+            name: 'marko/' . $package,
+            version: '1.0.0',
+            bindings: $config['bindings'] ?? [],
+            singletons: $config['singletons'] ?? [],
+            arguments: $config['arguments'] ?? [],
+            source: 'vendor',
+            fallbacks: $config['fallbacks'] ?? [],
+        );
+    }
+
+    $registry = new BindingRegistry($container);
+
+    foreach ($modules as $module) {
+        $registry->registerModule($module);
+    }
+
+    foreach ($modules as $module) {
+        $registry->registerFallbacks($module);
+    }
+}
+
+it('stores reset tokens in the database once marko/authentication-database is installed', function (): void {
     $connection = new SqlitePasswordResetTokenConnection();
     $container = new Container();
-    $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([
-        new ModuleManifest(name: 'marko/authentication', version: '1.0.0'),
-        new ModuleManifest(name: 'marko/authentication-database', version: '1.0.0'),
-    ]));
     $container->instance(ConnectionInterface::class, $connection);
     $container->instance(
         QueryBuilderFactoryInterface::class,
@@ -50,17 +81,29 @@ it('replaces the cache token repository once this module is installed', function
         'authentication.password_reset.provider' => 'users',
     ]));
 
-    $module = require dirname(__DIR__, 3) . '/authentication/module.php';
-    $container->bind(
-        PasswordResetTokenRepositoryInterface::class,
-        $module['bindings'][PasswordResetTokenRepositoryInterface::class],
-    );
+    registerRealAuthenticationModules($container);
 
     $repository = $container->get(PasswordResetTokenRepositoryInterface::class);
     $repository->store(7, 'hash', new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
 
     expect($repository)->toBeInstanceOf(DatabasePasswordResetTokenRepository::class)
         ->and($connection->rows())->toHaveCount(1);
+});
+
+it('lets an app module bind its own reset token repository over both', function (): void {
+    $own = $this->createStub(PasswordResetTokenRepositoryInterface::class);
+    $container = new Container();
+
+    registerRealAuthenticationModules($container, [
+        new ModuleManifest(
+            name: 'app/accounts',
+            version: '1.0.0',
+            bindings: [PasswordResetTokenRepositoryInterface::class => fn (): PasswordResetTokenRepositoryInterface => $own],
+            source: 'app',
+        ),
+    ]);
+
+    expect($container->get(PasswordResetTokenRepositoryInterface::class))->toBe($own);
 });
 
 it('loads the session user from the primary through the module wiring', function (): void {

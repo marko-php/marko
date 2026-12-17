@@ -7,6 +7,8 @@ Most Marko interface packages (`marko/cache`, `marko/database`, `marko/queue`, e
 
 Each interface package ships a `known-drivers.php` file at its package root that lists every official driver for that interface. This file is the curated source of truth: it tells `NoDriverException` what to suggest when no driver is installed, and it feeds skeleton's `composer.json` `suggest` block so `composer create-project marko/skeleton` surfaces driver options at install time.
 
+A driver package declares its implementation under `bindings` in `module.php`, because the app chooses it. An interface package that ships its own backup implementation declares that backup under [`fallbacks`](/docs/concepts/dependency-injection/#fallbacks). Any driver binding then replaces it, and the backup does not appear in `known-drivers.php`.
+
 ## File Format
 
 `known-drivers.php` returns a flat associative array of package name → description string:

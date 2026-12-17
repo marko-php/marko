@@ -43,6 +43,8 @@ ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
 
+`APP_URL` must start with `http://` or `https://`, followed by a host. A port and a path are allowed, a query or a `#fragment` is not. Any other value, such as `example.com` or `localhost:8000`, throws an `InvalidBaseUrlException` when Marko builds an absolute URL or signs a relative one. An empty value means that no base URL is configured.
+
 ## Usage
 
 ### Defining Routes
@@ -342,7 +344,7 @@ Each of these throws a `UrlGenerationException`:
 - a non-scalar parameter value
 - a value that fails the parameter's constraint
 - a value the router would not match back (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)): a `/`, `.`, `..` or NUL byte in a normal parameter, or a `.`/`..` segment or NUL byte in a catch-all
-- an absolute URL when no base URL is configured
+- an absolute URL when no base URL is configured, or when the [configured](#configuration) one is malformed (`InvalidBaseUrlException`, a subclass)
 - a route whose static path holds a character a browser rewrites (a space, a non-ASCII character, `"`, `<`, `>`, `^`, a backtick, `\` or `#`), or that starts with `//`. Start the path with a single slash and write those characters percent-encoded in the route attribute, for example `/caf%C3%A9` instead of `/café`.
 
 Templates get the same generator through `route()` in [Latte](/docs/packages/view-latte/) and [Twig](/docs/packages/view-twig/).
@@ -1252,7 +1254,7 @@ One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionR
 
 #### HTTP exception responders
 
-A responder answers some HTTP exceptions with a response of its own instead of the error page --- for example [marko/forms](/docs/packages/forms/) redirects a failed HTML form back with its errors flashed. Implement `HttpExceptionResponderInterface` and mark the class with `#[HttpExceptionResponder]`; it is discovered in any module's `src/`. Return a `Response` to handle the exception, or `null` to pass:
+A responder answers some HTTP exceptions with a response of its own instead of the error page --- for example [marko/forms](/docs/packages/forms/) redirects a failed HTML form back with its errors flashed, and, when you turn it on, a form posted with an expired CSRF token back with a message instead of the `419`. Implement `HttpExceptionResponderInterface` and mark the class with `#[HttpExceptionResponder]`; it is discovered in any module's `src/`. Return a `Response` to handle the exception, or `null` to pass:
 
 ```php title="app/billing/src/Http/SubscriptionExpiredResponder.php"
 use App\Billing\Exceptions\SubscriptionExpiredException;
@@ -1367,6 +1369,8 @@ class PageUnhandledExceptionHandler extends UnhandledExceptionHandler
 ```
 
 The response flows back through the outer middleware, so it gets their headers. A middleware that reacts to exceptions, such as one that rolls back a transaction, now sees a response, as it does for HTTP exceptions.
+
+To replace the whole handler, bind `UnhandledExceptionHandlerInterface` in a `module.php`. The shipped `UnhandledExceptionHandler` is a [fallback](/docs/concepts/dependency-injection/#fallbacks), so a package can bind its own just by being installed. If two installed packages both bind the interface, they conflict until a module of your app binds it too and so chooses one. A handler that does not extend `UnhandledExceptionHandler` does not call the `routing.error_reporters`.
 
 When something goes wrong while reporting:
 
@@ -1489,6 +1493,7 @@ interface UrlSignerInterface
         ?DateTimeImmutable $expiresAt = null,
         bool $absolute = true,
     ): string;
+    /** @throws UrlSigningException|InvalidBaseUrlException */
     public function sign(
         string $url,
         ?DateTimeImmutable $expiresAt = null,
@@ -2062,7 +2067,7 @@ The pipeline calls `report()` and then `render()` once for each unexpected excep
 
 ### UnhandledExceptionHandler
 
-The default implementation, bound to the interface. `report()` calls the `routing.error_reporters` with an `ErrorReport` that carries a `RequestContext`. `render()` returns `null`. Replace it with `#[Preference(replaces: UnhandledExceptionHandler::class)]` and override `render()`.
+The default implementation, the [fallback](/docs/concepts/dependency-injection/#fallbacks) for the interface. `report()` calls the `routing.error_reporters` with an `ErrorReport` that carries a `RequestContext`. `render()` returns `null`. Replace it with `#[Preference(replaces: UnhandledExceptionHandler::class)]` and override `render()`.
 
 ```php
 use Marko\Routing\Http\UnhandledExceptionHandler;

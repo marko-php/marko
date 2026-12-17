@@ -220,10 +220,19 @@ Your app's `config/search.php` is merged over this default, so set `max_offset` 
 
 ## Customization
 
-To use another engine, write a driver that implements `SearchInterface` and a factory that returns it. Replace the shipped factory with a [Preference](/docs/packages/core/), and call sites that inject `SearchDriverFactoryInterface` do not change:
+To use another engine, write a driver that implements `SearchInterface` and a factory that returns it. The shipped factory is a [fallback](/docs/concepts/dependency-injection/#fallbacks), so binding `SearchDriverFactoryInterface` replaces it, and call sites that inject `SearchDriverFactoryInterface` do not change:
+
+```php title="module.php"
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
+
+return [
+    'bindings' => [
+        SearchDriverFactoryInterface::class => MeilisearchDriverFactory::class,
+    ],
+];
+```
 
 ```php
-use Marko\Core\Attributes\Preference;
 use Marko\Search\Contracts\SearchableInterface;
 use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Contracts\SearchInterface;
@@ -245,7 +254,6 @@ readonly class MeilisearchDriver implements SearchInterface
     }
 }
 
-#[Preference(replaces: SearchDriverFactoryInterface::class)]
 readonly class MeilisearchDriverFactory implements SearchDriverFactoryInterface
 {
     public function create(
@@ -257,7 +265,7 @@ readonly class MeilisearchDriverFactory implements SearchDriverFactoryInterface
 }
 ```
 
-A Composer package must use a Preference. If a package binds `SearchDriverFactoryInterface` or `SearchInterface` in its own `module.php` and another vendor module binds the same interface, the app fails at boot with `BindingConflictException`.
+An engine package binds `SearchDriverFactoryInterface` in its own `module.php`, in the same way. If two installed packages bind it at the same priority, the app fails at boot with `BindingConflictException` naming both. Bind the interface in an app module to choose one.
 
 ## API Reference
 

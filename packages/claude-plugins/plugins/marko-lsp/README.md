@@ -6,7 +6,7 @@ Marko-aware PHP language server for Claude Code. Wraps [intelephense](https://in
 
 - **Live diagnostics via `textDocument/publishDiagnostics`**: as you open or edit a PHP file, marko-lsp pushes diagnostics to the client immediately — no poll or manual request needed. Unknown config keys (`config('not.real.key')`) and unknown translation keys are flagged in real time with `source: marko-lsp`.
 - Framework-aware completions: suggests correct namespaces and class names based on module structure
-- Navigation tied to Marko semantics: go-to-definition follows Preferences (interface → concrete) rather than raw PHP class hierarchy
+- Navigation tied to Marko semantics: go-to-definition jumps from config keys, templates and translation keys to where they are defined
 
 `marko devai:install` offers to install the `intelephense` npm package (required by `php-lsp@claude-plugins-official`) if it is not already on `PATH`. It asks in a terminal and is skipped without one unless `--yes` is passed. Pass `--skip-lsp-deps` to opt out.
 
@@ -43,6 +43,10 @@ claude plugin list
 ```
 
 You should see `marko-lsp` in the output with status `enabled`.
+
+## Memory limit
+
+If the server stops because it ran out of memory, set `MARKO_LSP_MEMORY_LIMIT` (for example `512M`) in the environment Claude Code starts in, and restart Claude Code. Without the variable, PHP's own `memory_limit` applies. See the [LSP reference](https://marko.build/docs/ai-assisted-development/lsp/#memory-limit).
 
 ## Requirements
 

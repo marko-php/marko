@@ -815,7 +815,7 @@ Set it on every host, both where `queue:restart` runs and where the workers run.
 
 `marko/queue` only suggests `marko/cache`. With the `cache` driver chosen but `marko/cache` missing, `queue:work` and `queue:restart` throw a `QueueException` telling you to `composer require marko/cache marko/cache-redis` or switch back to `file`. With `marko/cache` but no cache driver bound, they throw a `QueueException` that names the cache drivers to install. With the `file` driver, `marko/cache` is never touched.
 
-For another store (a database table, say), implement `RestartSignalInterface` yourself and bind it in your module's `module.php` or with a Preference.
+For another store (a database table, say), implement `RestartSignalInterface` yourself and bind it in your module's `module.php`.
 
 ### Failed Job Traces
 
@@ -1120,10 +1120,10 @@ public function retryUntil(): DateTimeImmutable; // called once, when the job is
 ```php
 use Marko\Queue\JobIdGenerator;
 
-public function generate(): string; // a random RFC 4122 version 4 UUID
+public function generate(): string; // a UUID from core's UuidGeneratorInterface
 ```
 
-The one id generator the database, Redis and RabbitMQ drivers inject to give each pushed job its id. Replace it with a Preference to change the id format for every driver.
+The one id generator the database, Redis and RabbitMQ drivers inject to give each pushed job its id. It returns the next UUID from [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids), a random version 4 UUID by default. Replace `JobIdGenerator` with a Preference to change the format of job ids only.
 
 ### RetryPolicy
 

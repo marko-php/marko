@@ -300,6 +300,7 @@ readonly class ModuleDiscovery
             discovery: $manifest->discovery,
             shutdown: $manifest->shutdown,
             arguments: $manifest->arguments,
+            fallbacks: $manifest->fallbacks,
         );
     }
 

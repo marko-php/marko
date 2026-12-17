@@ -6,7 +6,8 @@ use Marko\Config\Env;
 
 return [
     // Base URL for absolute URLs from UrlGeneratorInterface::route(..., absolute: true),
-    // e.g. https://example.com. Never derived from the request's Host header.
+    // e.g. https://example.com. Must start with http:// or https:// and have no query or fragment;
+    // anything else throws. Never derived from the request's Host header.
     'url' => Env::string('APP_URL', ''),
 
     // Signed URLs (UrlSignerInterface, ValidSignatureMiddleware).

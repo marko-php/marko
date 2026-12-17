@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Forms\Config;
 
 use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Forms\Exceptions\FormsException;
 
 readonly class FormsConfig
@@ -57,5 +58,31 @@ readonly class FormsConfig
         }
 
         return $path;
+    }
+
+    /**
+     * Whether a form posted with an expired CSRF token goes back to the form instead of a bare 419.
+     *
+     * @throws ConfigNotFoundException
+     */
+    public function redirectsExpiredCsrfToken(): bool
+    {
+        return $this->config->getBool('forms.csrf_expired.redirect');
+    }
+
+    /**
+     * The message shown when a form is posted with an expired CSRF token.
+     *
+     * @throws ConfigNotFoundException|FormsException When the key is missing, or the message is empty or blank
+     */
+    public function expiredCsrfTokenMessage(): string
+    {
+        $message = $this->config->getString('forms.csrf_expired.message');
+
+        if (trim($message) === '') {
+            throw FormsException::blankExpiredCsrfTokenMessage();
+        }
+
+        return $message;
     }
 }

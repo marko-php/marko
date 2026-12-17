@@ -6,7 +6,7 @@ use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Driver\DatabaseSearchDriverFactory;
 
 return [
-    'bindings' => [
+    'fallbacks' => [
         SearchDriverFactoryInterface::class => DatabaseSearchDriverFactory::class,
     ],
 ];
