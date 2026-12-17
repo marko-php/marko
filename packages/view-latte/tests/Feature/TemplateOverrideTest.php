@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Core\Support\ErrorCapture;
+use Marko\Testing\Console\TestConsole;
 use Marko\View\ViewInterface;
 
 /**
@@ -287,12 +286,7 @@ describe('Latte template overrides', function (): void {
             autoRefresh: false,
         );
 
-        $stream = fopen('php://memory', 'w+');
-        $exitCode = Application::boot($base)->commandRunner->run(
-            'view:cache',
-            new Input(['marko', 'view:cache']),
-            new Output($stream),
-        );
+        TestConsole::boot($base)->run('view:cache')->assertSuccessful();
 
         latteOverrideWriteTemplate($base, 'app/blog', 'post/show', 'APP-SHOW');
         // The added override has no compiled copy yet: with auto_refresh off, Latte
@@ -302,8 +296,7 @@ describe('Latte template overrides', function (): void {
         unlink("$base/app/blog/resources/views/post/show.latte");
         $withoutOverride = latteOverrideRender($base, 'blog::post/show');
 
-        expect($exitCode)->toBe(0)
-            ->and($withOverride)->toBe('APP-SHOW')
+        expect($withOverride)->toBe('APP-SHOW')
             ->and($withoutOverride)->toBe('VENDOR-SHOW');
     });
 

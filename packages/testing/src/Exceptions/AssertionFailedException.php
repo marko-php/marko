@@ -170,6 +170,28 @@ class AssertionFailedException extends MarkoException
     }
 
     /**
+     * A CommandResult assertion failed. The message carries the command, its exit code and
+     * both outputs, so the failure explains itself without a debugger.
+     */
+    public static function commandAssertion(
+        string $expectation,
+        string $command,
+        int $exitCode,
+        string $stdout,
+        string $stderr,
+    ): self {
+        $stdoutExcerpt = self::bodyExcerpt($stdout);
+        $stderrExcerpt = self::bodyExcerpt($stderr);
+
+        return new self(
+            message: "$expectation\n\nCommand: $command\nExit code: $exitCode\n"
+                . "Standard output: $stdoutExcerpt\nStandard error: $stderrExcerpt",
+            context: "Command: $command, exit code: $exitCode",
+            suggestion: 'Check the command, its arguments and the services it uses for the run that produced this result.',
+        );
+    }
+
+    /**
      * A TestClient auth assertion failed: the guard, as the next request would see it,
      * does not hold the expected user.
      */

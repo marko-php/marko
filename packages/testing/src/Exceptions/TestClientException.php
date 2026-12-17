@@ -95,6 +95,18 @@ class TestClientException extends MarkoException
         );
     }
 
+    public static function missingCsrfCookie(
+        string $method,
+        string $path,
+    ): self {
+        return new self(
+            message: "Cannot send the CSRF token with $method $path: the request carries no XSRF-TOKEN cookie.",
+            context: 'withCsrfToken() was called, and the client has no XSRF-TOKEN cookie for this request.',
+            suggestion: 'First request a page that starts the session and uses the token (a page with a form), '
+                . 'and check that marko/security is installed. actingAs() does not start a session.',
+        );
+    }
+
     public static function invalidUrl(
         string $method,
         string $uri,

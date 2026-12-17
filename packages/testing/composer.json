@@ -32,6 +32,7 @@
         "marko/database-sqlite": "self.version",
         "marko/filesystem-local": "self.version",
         "marko/forms": "self.version",
+        "marko/security": "self.version",
         "pestphp/pest": "^5.3"
     },
     "suggest": {
@@ -63,6 +64,7 @@
         },
         "pest": {
             "plugins": [
+                "Marko\\Testing\\Pest\\AutoloadModulesPlugin",
                 "Marko\\Testing\\Pest\\ExpectationsPlugin",
                 "Marko\\Testing\\Pest\\ShutdownApplicationsPlugin"
             ]

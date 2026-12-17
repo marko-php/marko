@@ -87,6 +87,11 @@ class TestClient
 
     private const string UNENCODED_PATH_BYTES = '/[\x00-\x20"<>\\\\^`{}\x7F-\xFF]/';
 
+    // The names marko/security uses; copied here because marko/testing does not require it.
+    private const string CSRF_COOKIE = 'XSRF-TOKEN';
+
+    private const array SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
     private readonly RequestStateResetter $resetter;
 
     /** @var array<string, string> Server keys (HTTP_*, CONTENT_TYPE, ...) => value */
@@ -105,6 +110,8 @@ class TestClient
     private array $preserved = [];
 
     private readonly SessionProbe $sessionProbe;
+
+    private bool $sendsCsrfToken = false;
 
     private int $requestCount = 0;
 
@@ -234,6 +241,18 @@ class TestClient
                 $this->preserved[] = $service;
             }
         }
+
+        return $this;
+    }
+
+    /**
+     * Send the CSRF token with every later state-changing request, as a browser with axios
+     * or Inertia does: the value of the XSRF-TOKEN cookie the request carries, in the
+     * X-XSRF-TOKEN header.
+     */
+    public function withCsrfToken(): static
+    {
+        $this->sendsCsrfToken = true;
 
         return $this;
     }
@@ -867,6 +886,10 @@ class TestClient
             $requestCookies[$cookie->name] ??= $cookie->value;
         }
 
+        if ($this->sendsCsrfToken) {
+            $server = self::withCsrfHeader($server, $post, $requestCookies, $method, $path);
+        }
+
         if (
             $cookies !== []
             && !array_key_exists('HTTP_COOKIE', $server)
@@ -885,6 +908,41 @@ class TestClient
             cookies: $requestCookies,
             files: $files,
         );
+    }
+
+    /**
+     * $server with the X-XSRF-TOKEN header added on a state-changing request, unless the
+     * test already sent a token of its own.
+     *
+     * @param array<string, mixed> $server
+     * @param array<string, mixed> $post
+     * @param array<string, string> $requestCookies The cookies the request carries
+     * @return array<string, mixed>
+     * @throws TestClientException
+     */
+    private static function withCsrfHeader(
+        array $server,
+        array $post,
+        array $requestCookies,
+        string $method,
+        string $path,
+    ): array {
+        if (
+            in_array($method, self::SAFE_METHODS, true)
+            || isset($server['HTTP_X_CSRF_TOKEN'])
+            || isset($server['HTTP_X_XSRF_TOKEN'])
+            || isset($post['_token'])
+        ) {
+            return $server;
+        }
+
+        if (!isset($requestCookies[self::CSRF_COOKIE])) {
+            throw TestClientException::missingCsrfCookie($method, $path);
+        }
+
+        $server['HTTP_X_XSRF_TOKEN'] = $requestCookies[self::CSRF_COOKIE];
+
+        return $server;
     }
 
     private static function encodePath(

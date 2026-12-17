@@ -17,8 +17,6 @@ use App\SaveSafety\Repository\SecretRepository;
 use App\SaveSafety\Repository\UserRepository;
 use DateTimeImmutable;
 use Marko\Core\Application;
-use Marko\Core\Command\Input;
-use Marko\Core\Command\Output;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\BatchInsertException;
@@ -28,6 +26,7 @@ use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Introspection\IntrospectorInterface;
 use Marko\Encryption\Contracts\EncryptorInterface;
+use Marko\Testing\Console\TestConsole;
 use Marko\Testing\Fake\FakeEncryptor;
 use RuntimeException;
 
@@ -86,32 +85,6 @@ function saveSafetyCleanup(
     }
 
     rmdir($path);
-}
-
-/**
- * Run a console command on the booted application and return its exit code and output.
- *
- * @param array<string> $arguments
- *
- * @return array{exitCode: int, output: string}
- */
-function saveSafetyRun(
-    Application $app,
-    string $command,
-    array $arguments = [],
-): array {
-    $stream = fopen('php://memory', 'r+');
-    $exitCode = $app->commandRunner->run(
-        $command,
-        new Input(['marko', $command, ...$arguments]),
-        new Output($stream),
-    );
-
-    rewind($stream);
-    $output = (string) stream_get_contents($stream);
-    fclose($stream);
-
-    return ['exitCode' => $exitCode, 'output' => $output];
 }
 
 /**
@@ -203,14 +176,13 @@ describe('Repository save safety', function (): void {
     });
 
     it('still builds the schema of an entity with two primary key columns', function (): void {
-        $migration = saveSafetyRun($this->app, 'db:migrate', ['--generate']);
+        TestConsole::forApplication($this->app)->run('db:migrate', ['--generate'])->assertSuccessful();
 
         $primaryKey = $this->app->container->get(IntrospectorInterface::class)->getPrimaryKey(
             'save_safety_memberships',
         );
 
-        expect($migration['exitCode'])->toBe(0, $migration['output'])
-            ->and($primaryKey)->toBe(['group_id', 'member_id']);
+        expect($primaryKey)->toBe(['group_id', 'member_id']);
     });
 
     it('throws when an entity loaded without its primary key is saved', function (): void {
