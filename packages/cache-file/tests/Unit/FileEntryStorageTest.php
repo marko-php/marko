@@ -22,6 +22,7 @@ function fileEntryStorageTestConfig(
         'cache.default_ttl' => 3600,
         'cache.driver' => 'file',
         'encryption.key' => FILE_ENTRY_STORAGE_TEST_SIGNING_KEY,
+        'encryption.previous_keys' => [],
     ]);
 }
 

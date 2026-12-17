@@ -36,6 +36,7 @@ $driver = new FileCacheDriver(
     new FakeClock(),
     new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => $signingKey,
+        'encryption.previous_keys' => [],
     ]))),
     new CacheOperations(),
 );

@@ -34,11 +34,13 @@ function backtickQuotedQueue(
         connection: $connection,
         jobEnvelope: new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'test-hmac-key-for-queue-database',
+            'encryption.previous_keys' => [],
         ]))),
         failedJobHandler: TestFailedJobHandler::create(
             new InMemoryFailedJobRepository(),
             new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
                 'encryption.key' => 'test-hmac-key-for-queue-database',
+                'encryption.previous_keys' => [],
             ]))),
             new FakeClock('2026-10-05 12:00:00'),
         ),

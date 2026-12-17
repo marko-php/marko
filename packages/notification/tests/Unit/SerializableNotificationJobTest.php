@@ -77,7 +77,9 @@ class TestNotification implements NotificationInterface
 function createNotificationTestEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'notification-test-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'notification-test-key', 'encryption.previous_keys' => []]),
+        ),
     );
 }
 
@@ -486,6 +488,7 @@ describe('SendNotificationJob stored by 0.16', function (): void {
     it('loads and runs a notification job stored by 0.16 without a notice', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
 
         $reason = null;
@@ -531,6 +534,7 @@ describe('SendNotificationJob stored before jobs had a channel', function (): vo
     it('loads, runs and retries a notification job stored before jobs had a channel', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
 
         $reason = null;

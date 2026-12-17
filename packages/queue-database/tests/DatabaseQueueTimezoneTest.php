@@ -37,6 +37,7 @@ function zonedQueue(
         connection: $connection,
         jobEnvelope: new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'timezone-test-key',
+            'encryption.previous_keys' => [],
         ]))),
         failedJobHandler: TestFailedJobHandler::create(
             new DatabaseFailedJobRepository(
@@ -45,6 +46,7 @@ function zonedQueue(
             ),
             new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
                 'encryption.key' => 'timezone-test-key',
+                'encryption.previous_keys' => [],
             ]))),
             $clock,
         ),

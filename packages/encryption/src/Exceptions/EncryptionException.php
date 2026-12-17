@@ -50,6 +50,25 @@ class EncryptionException extends MarkoException
         );
     }
 
+    public static function emptySigningKey(): self
+    {
+        return new self(
+            message: 'Cannot sign or verify with an empty encryption key',
+            context: 'The ENCRYPTION_KEY is empty, so no signing key can be derived from it',
+            suggestion: 'Run: marko encryption:key --write',
+        );
+    }
+
+    public static function malformedPreviousSigningKey(
+        int $index,
+    ): self {
+        return new self(
+            message: "Malformed previous encryption key at index $index",
+            context: 'Every entry in encryption.previous_keys must be strict base64 of at least 16 bytes to sign or verify with it',
+            suggestion: 'Remove the entry, or fix it to the exact base64 key that was used before rotation',
+        );
+    }
+
     public static function invalidCipher(
         string $cipher,
     ): self {

@@ -44,6 +44,7 @@ function createRateLimiterRedisCache(
         ),
         new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'integration-signing-key',
+            'encryption.previous_keys' => [],
         ]))),
         $clock,
         new CacheOperations(),

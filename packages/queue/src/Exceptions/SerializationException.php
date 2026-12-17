@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Queue\Exceptions;
 
+use Marko\Encryption\Exceptions\EncryptionException;
 use Throwable;
 
 class SerializationException extends QueueException
@@ -47,7 +48,18 @@ class SerializationException extends QueueException
         return new self(
             message: 'Job payload HMAC signature does not match — possible tampering or data corruption.',
             context: 'Verifying HMAC-SHA256 signature of queue job envelope.',
-            suggestion: 'Do not modify queue payloads directly. Ensure all writers use the same app key. Payloads queued by a release before HKDF signing subkeys no longer verify; drain the queue before upgrading.',
+            suggestion: 'Do not modify queue payloads directly. All writers must use the same encryption key, or a key listed in ENCRYPTION_PREVIOUS_KEYS. Payloads queued by a release before HKDF signing subkeys no longer verify; drain the queue before upgrading.',
+        );
+    }
+
+    public static function invalidSigningKeys(
+        EncryptionException $previous,
+    ): self {
+        return new self(
+            message: $previous->getMessage(),
+            context: $previous->getContext(),
+            suggestion: $previous->getSuggestion(),
+            previous: $previous,
         );
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Queue;
 
 use Marko\Encryption\Config\EncryptionConfig;
+use Marko\Encryption\Exceptions\EncryptionException;
+use Marko\Encryption\HmacSigner;
 use Marko\Queue\Exceptions\SerializationException;
 
 /**
@@ -29,43 +31,56 @@ readonly class JobEnvelope
 
     private const string BASE64_MARKER = 'b64:';
 
+    private HmacSigner $hmacSigner;
+
     public function __construct(
         private EncryptionConfig $encryptionConfig,
-    ) {}
+    ) {
+        $this->hmacSigner = new HmacSigner($encryptionConfig, self::KEY_PURPOSE);
+    }
 
     /**
      * Wrap a serialized job payload in an HMAC-signed, base64-encoded envelope.
      *
-     * @throws SerializationException when the signing key is empty
+     * @throws SerializationException when the signing key is empty or a previous key is malformed
      */
     public function wrap(
         string $serialized,
     ): string {
-        $key = $this->signingKey();
+        $this->assertKeyIsSet();
         $body = self::BASE64_MARKER . base64_encode($serialized);
 
-        return hash_hmac('sha256', $body, $key) . '.' . $body;
+        try {
+            return $this->hmacSigner->sign($body) . '.' . $body;
+        } catch (EncryptionException $e) {
+            throw SerializationException::invalidSigningKeys($e);
+        }
     }
 
     /**
      * Verify an HMAC-signed envelope and return the inner serialized bytes.
      *
-     * @throws SerializationException when the envelope does not verify, is malformed, or the key is empty
+     * @throws SerializationException when the envelope does not verify, is malformed, the key is empty or a previous key is malformed
      */
     public function verifyAndUnwrap(
         string $envelope,
     ): string {
-        $key = $this->signingKey();
+        $this->assertKeyIsSet();
 
         $hmac = substr($envelope, 0, 64);
         $separator = substr($envelope, 64, 1);
         $body = substr($envelope, 65);
 
-        if ($separator !== '.') {
-            throw SerializationException::signatureMismatch();
+        try {
+            $verified = $this->hmacSigner->verifies($body, $hmac);
+        } catch (EncryptionException $e) {
+            throw SerializationException::invalidSigningKeys($e);
         }
 
-        if (!hash_equals(hash_hmac('sha256', $body, $key), $hmac)) {
+        if (
+            !$verified
+            || $separator !== '.'
+        ) {
             throw SerializationException::signatureMismatch();
         }
 
@@ -83,18 +98,12 @@ readonly class JobEnvelope
     }
 
     /**
-     * Derive the queue-envelope HMAC subkey from the app encryption key.
-     *
      * @throws SerializationException when the signing key is empty
      */
-    private function signingKey(): string
+    private function assertKeyIsSet(): void
     {
-        $key = $this->encryptionConfig->key();
-
-        if ($key === '') {
+        if ($this->encryptionConfig->key() === '') {
             throw SerializationException::emptySigningKey();
         }
-
-        return hash_hkdf('sha256', $key, 32, self::KEY_PURPOSE);
     }
 }

@@ -6,6 +6,8 @@ namespace Marko\Cache\Signer;
 
 use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Encryption\Config\EncryptionConfig;
+use Marko\Encryption\Exceptions\EncryptionException;
+use Marko\Encryption\HmacSigner;
 
 /**
  * Signs serialized cache payloads with HMAC-SHA256 so a driver never hands
@@ -19,8 +21,10 @@ use Marko\Encryption\Config\EncryptionConfig;
  * encryption key with HKDF, so the key that encrypts data never also signs
  * cache entries.
  *
- * Every MAC goes through mac(), and the key comes from signingKey(), so the key
- * derivation and the MAC inputs can change in one place.
+ * New entries are signed with the current key. Entries are also accepted when
+ * signed with a key listed in encryption.previous_keys, so a key rotation does
+ * not empty the cache. The key handling lives in HmacSigner; the MAC input is
+ * built in macInput().
  */
 readonly class CacheValueSigner
 {
@@ -33,16 +37,20 @@ readonly class CacheValueSigner
 
     private const string SEPARATOR = '.';
 
+    private HmacSigner $hmacSigner;
+
     public function __construct(
         private EncryptionConfig $encryptionConfig,
-    ) {}
+    ) {
+        $this->hmacSigner = new HmacSigner($encryptionConfig, self::KEY_PURPOSE);
+    }
 
     /**
      * Wrap a serialized value in an HMAC-signed envelope bound to $context.
      *
      * @param string $context The storage key the entry is written under
      *
-     * @throws TamperedCacheValueException when the signing key is empty
+     * @throws TamperedCacheValueException when the signing key is empty or a previous key is malformed
      */
     public function wrap(
         string $serialized,
@@ -56,12 +64,13 @@ readonly class CacheValueSigner
      * null when the envelope is malformed, unsigned, signed for another context,
      * or its HMAC does not match.
      *
-     * A missing signing key is a configuration error rather than a bad entry,
-     * so it still throws.
+     * A missing signing key or a malformed previous key is a configuration
+     * error rather than a bad entry, so it still throws, also for a malformed
+     * envelope. Returning null would make a driver delete the entry.
      *
      * @param string $context The storage key the entry was read from
      *
-     * @throws TamperedCacheValueException when the signing key is empty
+     * @throws TamperedCacheValueException when the signing key is empty or a previous key is malformed
      */
     public function unwrap(
         string $envelope,
@@ -71,13 +80,13 @@ readonly class CacheValueSigner
         $separator = substr($envelope, self::MAC_LENGTH, 1);
         $serialized = substr($envelope, self::MAC_LENGTH + 1);
 
-        // The MAC is computed before the separator check so an empty key is
+        // The signature is checked before the separator so an empty key is
         // reported even when the envelope is malformed or unsigned.
-        $expectedHmac = $this->mac($serialized, $context);
+        $verified = $this->verifies($serialized, $context, $hmac);
 
         if (
             $separator !== self::SEPARATOR
-            || !hash_equals($expectedHmac, $hmac)
+            || !$verified
         ) {
             return null;
         }
@@ -90,7 +99,7 @@ readonly class CacheValueSigner
      *
      * @param string $context The storage key the entry was read from
      *
-     * @throws TamperedCacheValueException when the envelope HMAC does not verify or the key is empty
+     * @throws TamperedCacheValueException when the envelope HMAC does not verify, the key is empty or a previous key is malformed
      */
     public function verifyAndUnwrap(
         string $envelope,
@@ -104,28 +113,52 @@ readonly class CacheValueSigner
      * prefix keeps the boundary unambiguous, so no two context/payload pairs
      * produce the same MAC input.
      *
-     * @throws TamperedCacheValueException when the signing key is empty
+     * @throws TamperedCacheValueException when the signing key is empty or a previous key is malformed
      */
     private function mac(
         string $payload,
         string $context,
     ): string {
-        return hash_hmac('sha256', strlen($context) . ':' . $context . $payload, $this->signingKey());
+        $this->assertKeyIsSet();
+
+        try {
+            return $this->hmacSigner->sign($this->macInput($payload, $context));
+        } catch (EncryptionException $exception) {
+            throw TamperedCacheValueException::invalidSigningKeys($exception);
+        }
     }
 
     /**
-     * Derive the cache-signer HMAC subkey from the app encryption key.
-     *
+     * @throws TamperedCacheValueException when the signing key is empty or a previous key is malformed
+     */
+    private function verifies(
+        string $payload,
+        string $context,
+        string $hmac,
+    ): bool {
+        $this->assertKeyIsSet();
+
+        try {
+            return $this->hmacSigner->verifies($this->macInput($payload, $context), $hmac);
+        } catch (EncryptionException $exception) {
+            throw TamperedCacheValueException::invalidSigningKeys($exception);
+        }
+    }
+
+    private function macInput(
+        string $payload,
+        string $context,
+    ): string {
+        return strlen($context) . ':' . $context . $payload;
+    }
+
+    /**
      * @throws TamperedCacheValueException when the signing key is empty
      */
-    private function signingKey(): string
+    private function assertKeyIsSet(): void
     {
-        $key = $this->encryptionConfig->key();
-
-        if ($key === '') {
+        if ($this->encryptionConfig->key() === '') {
             throw TamperedCacheValueException::emptySigningKey();
         }
-
-        return hash_hkdf('sha256', $key, 32, self::KEY_PURPOSE);
     }
 }

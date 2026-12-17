@@ -39,7 +39,9 @@ use Time\Duration;
 function createWorkerTestEnvelope(
     string $key = 'test-key-for-worker',
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+    );
 }
 
 function createWorkerObserverContainer(

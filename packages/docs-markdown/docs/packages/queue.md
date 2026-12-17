@@ -30,7 +30,7 @@ Without it, every other job works as usual, and pushing a unique job throws a `Q
 
 `marko/queue` requires [`marko/log`](/docs/packages/log/): the worker writes its stop lines, timeouts and failures through `LoggerInterface`, so install a log handler such as [`marko/log-file`](/docs/packages/log-file/) or [`marko/log-stream`](/docs/packages/log-stream/). See [Worker Logs](#worker-logs).
 
-`marko/queue` requires [`marko/encryption`](/docs/packages/encryption/) and a non-empty `encryption.key` in your config. Job payloads are HMAC-signed when enqueued and verified before deserialization; if the key is empty or the signature does not match, a `SerializationException` is thrown loudly.
+`marko/queue` requires [`marko/encryption`](/docs/packages/encryption/) and a non-empty `encryption.key` in your config. Job payloads are HMAC-signed when enqueued and verified before deserialization; if the key is empty, a previous key is malformed, or the signature does not match, a `SerializationException` is thrown loudly. New jobs are signed with the current key. A job signed with a key in `ENCRYPTION_PREVIOUS_KEYS` is also accepted (see [Rotating the Key](/docs/packages/encryption/#rotating-the-key)).
 
 ```php title="config/encryption.php"
 use Marko\Config\Env;
@@ -394,15 +394,15 @@ If a job that has used up its attempts still can't be serialized (for example, i
 
 ### When a Payload Cannot Be Verified or Decoded
 
-A payload whose signature doesn't verify (a changed `encryption.key`, a tampered row), or one that verifies but isn't a `JobInterface`, is never unserialized. The database and Redis drivers hand it to `FailedJobHandlerInterface::handleUndecodablePayload()`, which:
+A payload whose signature doesn't verify with the current key or a listed previous key (a key that was removed, a tampered row), or one that verifies but isn't a `JobInterface`, is never unserialized. The database and Redis drivers hand it to `FailedJobHandlerInterface::handleUndecodablePayload()`, which:
 
 - stores a signed placeholder failed job whose payload keeps the raw original payload as a string
 - logs one `error` line with the job id, queue and reason, never the payload
 - calls no `failed()` hook and dispatches no `JobFailedEvent`, because there is no job object
 
-`queue:failed` lists such a row with the job `Unknown`. `queue:retry` skips it with a message (exit code 1) and leaves the row in place. If the failed-job store can't take it, `handleUndecodablePayload()` throws `FailedJobNotStoredException` and the driver leaves the payload reserved. See [`marko/queue-database`](/docs/packages/queue-database/#bad-payloads-and-key-rotation) and [`marko/queue-redis`](/docs/packages/queue-redis/#bad-payloads-and-key-rotation).
+`queue:failed` lists such a row with the job `Unknown`. `queue:retry` skips it with a message (exit code 1) and leaves the row in place. A job that was already refused stays refused, also when its key is listed later. If the failed-job store can't take it, `handleUndecodablePayload()` throws `FailedJobNotStoredException` and the driver leaves the payload reserved. See [`marko/queue-database`](/docs/packages/queue-database/#bad-payloads-and-key-rotation) and [`marko/queue-redis`](/docs/packages/queue-redis/#bad-payloads-and-key-rotation).
 
-A failed-job row whose own signature does not verify, for example one stored before `encryption.key` changed, is listed by `queue:failed` as `Unverified`.
+A failed-job row whose own signature does not verify, for example one stored under a key that is not listed, is listed by `queue:failed` as `Unverified`. List its key in `ENCRYPTION_PREVIOUS_KEYS` and it can be retried. Do not do that with a key that leaked.
 
 ### Running One Attempt
 
@@ -1321,5 +1321,5 @@ Implements `Marko\Core\Event\AsyncObserverDispatcherInterface` and is bound to i
 | `JobRetryDeadlinePassedException` | The reason a job was not retried once its retry deadline passed |
 | `JobExceptionsExhaustedException` | The reason a job was not retried once its exceptions reached `maxExceptions` |
 | `JobTimedOutException` | Recorded as the failure of a job that ran longer than its timeout (its own `$timeout`, or the worker's). See [Worker Limits and Shutdown](#worker-limits-and-shutdown) |
-| `SerializationException` | Thrown when a job payload cannot be serialized or deserialized, when an async observer's event cannot be serialized, when `encryption.key` is empty, or when an HMAC signature does not match (tampered payload) |
+| `SerializationException` | Thrown when a job payload cannot be serialized or deserialized, when an async observer's event cannot be serialized, when `encryption.key` is empty or a previous key is malformed, or when an HMAC signature does not match (tampered payload) |
 | `NoDriverException` | Thrown when a queue interface can't be resolved. For `QueueInterface` and `FailedJobRepositoryInterface` it lists the driver packages to install. For any other queue interface it names the interface that has no binding and tells you to bind it in `module.php` |

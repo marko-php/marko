@@ -473,13 +473,14 @@ public function scope(): LockScope;                                       // Pro
 | `Marko\Core\Exceptions\InvalidDurationException` | Thrown when a cache TTL or `cache.default_ttl` is negative |
 | `LockTimeoutException` | Thrown by `LockInterface::block()` when the lock stays held for the whole wait (not the database row-lock exception of the same short name) |
 | `NoDriverException` | Thrown when a cache interface, or the `LockStoreInterface` behind `LockFactoryInterface`, has no driver bound |
-| `TamperedCacheValueException` | Thrown when `encryption.key` is empty, so cache values can't be signed or verified. The Redis driver also throws it when a stored value's HMAC does not verify |
+| `TamperedCacheValueException` | Thrown when `encryption.key` is empty or an entry in `encryption.previous_keys` is malformed, so cache values can't be signed or verified. The Redis driver also throws it when a stored value's HMAC does not verify |
 
 ### CacheValueSigner
 
 `Marko\Cache\Signer\CacheValueSigner` signs serialized cache payloads with HMAC-SHA256. Drivers that persist values outside the PHP process (`marko/cache-file`, `marko/cache-redis`) use it so `unserialize()` only ever sees bytes the application wrote itself. The envelope format is `{64-char-hex-hmac}.{serialized-payload}`.
 
 - **Derived key.** The HMAC key is a subkey derived from `encryption.key` ([`marko/encryption`](/docs/packages/encryption/)) with `hash_hkdf('sha256', $key, 32, 'marko-cache-signer')`. The key that encrypts data is never reused for signing, and the cache subkey differs from the [queue envelope's](/docs/packages/queue/#payload-envelope-format).
+- **Previous keys.** New entries are signed with the current key. An entry signed with a key in `ENCRYPTION_PREVIOUS_KEYS` is also accepted. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key).
 - **Bound to the storage key.** Every method takes a `$context` string, and the MAC covers it along with the payload. Drivers pass the key the entry is stored under (the prefixed Redis key, or the cache key for files), so a validly signed value copied to another key does not verify.
 
 ```php
@@ -499,6 +500,6 @@ public function verifyAndUnwrap(
 ): string;   // throws TamperedCacheValueException instead of returning null
 ```
 
-Every method throws `TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty.
+Every method throws `TamperedCacheValueException::emptySigningKey()` when `encryption.key` is empty, and `TamperedCacheValueException::invalidSigningKeys()` when a previous key is malformed.
 
 Entries signed by a release before HKDF subkeys and key binding no longer verify. The file driver treats them as misses and deletes them. The Redis driver throws `TamperedCacheValueException` for them, so run `marko cache:clear` when you deploy the upgrade.

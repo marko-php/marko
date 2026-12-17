@@ -333,6 +333,7 @@ function createSigner(
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => $key,
+        'encryption.previous_keys' => [],
     ])));
 }
 

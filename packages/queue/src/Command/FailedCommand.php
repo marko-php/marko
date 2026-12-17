@@ -39,7 +39,7 @@ readonly class FailedCommand implements CommandInterface
             return 0;
         }
 
-        // An empty signing key is a configuration error: wrap() throws for it, so no row is marked Unverified
+        // An empty or malformed key is a configuration error: wrap() throws for it, so no row is marked Unverified
         $this->jobEnvelope->wrap('');
 
         $jobClasses = array_map(

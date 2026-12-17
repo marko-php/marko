@@ -254,7 +254,9 @@ function createLimitsWorker(
     $logger = new FakeLogger();
 
     $envelope = new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'worker-limits-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'worker-limits-key', 'encryption.previous_keys' => []]),
+        ),
     );
     $worker = new LimitsTestWorker(
         $queue,
@@ -621,6 +623,7 @@ describe('Worker per-job timeout', function (): void {
     it('arms the timer with the int timeout of a job stored before the upgrade', function (): void {
         $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
+            'encryption.previous_keys' => [],
         ])));
         $job = StoredJob::unserialize($envelope->verifyAndUnwrap(StoredJobPayloads::SUCCEEDS));
         $process = new FakeProcessControl();

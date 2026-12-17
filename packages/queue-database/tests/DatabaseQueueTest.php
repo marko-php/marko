@@ -76,10 +76,18 @@ function createTestQueue(
     );
 }
 
+/**
+ * @param list<string> $previousKeys
+ */
 function createTestEnvelope(
     string $key = 'test-hmac-key-for-queue-database',
+    array $previousKeys = [],
 ): JobEnvelope {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key])));
+    return new JobEnvelope(
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
+        ),
+    );
 }
 
 /**
@@ -741,6 +749,40 @@ describe('DatabaseQueue payloads that cannot be decoded', function (): void {
                 ->and($failedJobs->count())->toBe(0);
         },
     )->issue(419);
+
+    it('keeps a waiting job when a previous key is malformed', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $failedJobs = new InMemoryFailedJobRepository();
+        $id = createTestQueue($connection)->push(new TestJob('A'))->id;
+        $queue = createTestQueue(
+            $connection,
+            createTestEnvelope(base64_encode(str_repeat('n', 32)), ['not*base64']),
+            failedJobRepository: $failedJobs,
+        );
+
+        expect(fn () => $queue->pop())->toThrow(SerializationException::class, 'Malformed previous encryption key');
+
+        $row = $connection->query('SELECT reserved_at, attempts FROM jobs WHERE id = :id', ['id' => $id]);
+
+        expect($row)->toHaveCount(1)
+            ->and($row[0]['reserved_at'])->toBeNull()
+            ->and((int) $row[0]['attempts'])->toBe(0)
+            ->and($failedJobs->count())->toBe(0);
+    });
+});
+
+it('runs a job queued before a key rotation', function (): void {
+    $oldKey = base64_encode(str_repeat('o', 32));
+    $newKey = base64_encode(str_repeat('n', 32));
+    $connection = SqliteConnection::withQueueTables();
+    createTestQueue($connection, createTestEnvelope($oldKey))->push(new TestJob('queued before'));
+    $rotatedQueue = createTestQueue($connection, createTestEnvelope($newKey, [$oldKey]));
+
+    /** @var TestJob $popped */
+    $popped = $rotatedQueue->pop();
+
+    expect($popped)->toBeInstanceOf(TestJob::class)
+        ->and($popped->message)->toBe('queued before');
 });
 
 it(

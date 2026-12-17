@@ -13,7 +13,7 @@ Implements `CacheInterface` from [`marko/cache`](/docs/packages/cache/).
 composer require marko/cache-redis
 ```
 
-This automatically installs `marko/cache`, [`marko/redis`](/docs/packages/redis/) (which brings `predis/predis`), and [`marko/encryption`](/docs/packages/encryption/). A non-empty `encryption.key` is required; reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException` if the key is empty or a stored value's HMAC does not verify. Values are signed by the shared [`CacheValueSigner`](/docs/packages/cache/#cachevaluesigner) from `marko/cache`.
+This automatically installs `marko/cache`, [`marko/redis`](/docs/packages/redis/) (which brings `predis/predis`), and [`marko/encryption`](/docs/packages/encryption/). A non-empty `encryption.key` is required; reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException` if the key is empty, an entry in `encryption.previous_keys` is malformed, or a stored value's HMAC does not verify with the current key or a listed previous key (see [Rotating the Key](/docs/packages/encryption/#rotating-the-key)). Values are signed by the shared [`CacheValueSigner`](/docs/packages/cache/#cachevaluesigner) from `marko/cache`.
 
 ```php title="config/encryption.php"
 use Marko\Config\Env;

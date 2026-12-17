@@ -29,7 +29,9 @@ class QueueDispatcherClosureEvent extends Event
 function createQueueDispatcherEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => 'queue-dispatcher-key'])),
+        new EncryptionConfig(
+            new FakeConfigRepository(['encryption.key' => 'queue-dispatcher-key', 'encryption.previous_keys' => []]),
+        ),
     );
 }
 

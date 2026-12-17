@@ -88,10 +88,16 @@ readonly class GenerateKeyCommand implements CommandInterface
 
         $output->writeLine(self::KEY_VARIABLE . ' was replaced in ' . $this->envFile->path() . '.');
         $output->writeLine(
-            'The old key, if there was one, is now the first entry of ' . self::PREVIOUS_KEYS_VARIABLE . '.',
+            'The old key, if there was one, is now the first entry of ' . self::PREVIOUS_KEYS_VARIABLE . '. '
+            . 'Values encrypted or signed with it stay valid as long as it is listed there.',
         );
         $output->writeLine(
-            'Queued jobs and cached values signed with the old key are no longer accepted, and running workers still hold the old key: restart them.',
+            'Running workers still hold the old key and refuse jobs signed with the new one: restart them.',
+        );
+        $output->writeLine(
+            'If the old key leaked, whoever has it can sign jobs and cached values while it is listed. '
+            . 'Re-encrypt stored values, then remove it from ' . self::PREVIOUS_KEYS_VARIABLE . ' and restart. '
+            . 'Values still encrypted with it cannot be decrypted after that.',
         );
     }
 

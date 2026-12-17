@@ -41,6 +41,7 @@ $store = new FileLockStore(new FileEntryStorage(
     $clock,
     new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
         'encryption.key' => $signingKey,
+        'encryption.previous_keys' => [],
     ]))),
 ));
 

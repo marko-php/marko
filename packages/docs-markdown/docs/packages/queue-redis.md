@@ -114,9 +114,9 @@ The pop-time check uses `RetryPolicy::limitReachedOnReservation()`, the same che
 
 ### Bad Payloads and Key Rotation
 
-When `pop()` reserves a job whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the job and goes on to the next one. A bad job no longer cycles back every `retry_after`. If the failed-job store can't take it, `FailedJobNotStoredException` propagates and the job stays reserved. An empty signing key still throws `SerializationException`, now before anything is reserved.
+When `pop()` reserves a job whose payload signature can't be verified, or whose verified payload is not a `JobInterface`, it hands the payload to `FailedJobHandlerInterface::handleUndecodablePayload()` (see [When a Payload Cannot Be Verified or Decoded](/docs/packages/queue/#when-a-payload-cannot-be-verified-or-decoded)), deletes the job and goes on to the next one. A bad job no longer cycles back every `retry_after`. If the failed-job store can't take it, `FailedJobNotStoredException` propagates and the job stays reserved. An empty `encryption.key`, or a malformed entry in `encryption.previous_keys`, still throws `SerializationException`, now before anything is reserved.
 
-After an app-key rotation, queued jobs signed with the old key go to the failed-job store instead of blocking. `queue:retry` refuses them. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key.
+A job signed with a key listed in `ENCRYPTION_PREVIOUS_KEYS` runs. After a key rotation, only a job signed with a key that is not listed goes to the failed-job store instead of blocking. `queue:retry` refuses a job that was already refused, also when its key is listed later. The original envelope is kept in the stored placeholder, so it can be recovered by hand with the old key. See [Rotating the Key](/docs/packages/encryption/#rotating-the-key).
 
 ### Blocking Pop
 
@@ -167,7 +167,7 @@ expect($queue->pop())->toBeInstanceOf(SendReport::class);
 |---|---|
 | `RedisQueueException` | `queue-redis.block_for` is negative |
 | `RedisConnectionException` (marko/redis) | The configured connection name is unknown, or Redis can't be reached |
-| `SerializationException` (marko/queue) | The signing key is empty. A stored payload whose signature doesn't verify, for example after an `encryption.key` change, goes to the failed-job store instead (see [Bad Payloads and Key Rotation](#bad-payloads-and-key-rotation)) |
+| `SerializationException` (marko/queue) | The signing key is empty, or an entry in `encryption.previous_keys` is malformed. A stored payload whose signature doesn't verify with any listed key, for example after a key was removed, goes to the failed-job store instead (see [Bad Payloads and Key Rotation](#bad-payloads-and-key-rotation)) |
 
 ## API Reference
 

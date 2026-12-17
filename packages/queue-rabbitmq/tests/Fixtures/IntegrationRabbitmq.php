@@ -113,6 +113,7 @@ class IntegrationRabbitmq
     {
         return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
             'encryption.key' => 'test-hmac-key-for-queue-rabbitmq',
+            'encryption.previous_keys' => [],
         ])));
     }
 
