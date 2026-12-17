@@ -241,10 +241,14 @@ class RouteException extends MarkoException
         string $parameter,
         string $type,
     ): self {
+        $suggestion = enum_exists($type)
+            ? "Only backed enums can be bound: give '$type' a string or int backing type, or declare the parameter as string or int and build the '$type' value inside the action"
+            : "Declare the parameter as int, float, bool, string, array, a backed enum or mixed and build the '$type' value inside the action";
+
         return new self(
             message: "Controller parameter '$parameter' has type '$type', which cannot be bound from a route or request input value",
             context: "While dispatching $controller::$action()",
-            suggestion: "Declare the parameter as int, float, bool, string, array or mixed and build the '$type' value inside the action",
+            suggestion: $suggestion,
         );
     }
 

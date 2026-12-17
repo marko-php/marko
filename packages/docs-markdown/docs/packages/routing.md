@@ -115,6 +115,25 @@ A parameter without an attribute keeps its default value even when the request c
 
 Values are converted strictly to the declared type. `int` and `float` use `FILTER_VALIDATE_INT` and `FILTER_VALIDATE_FLOAT`; `bool` uses `FILTER_VALIDATE_BOOL`, so `"1"`, `"true"`, `"on"` and `"yes"` are `true` and `"0"`, `"false"`, `"off"` and `"no"` are `false`; `string` and `array` accept only strings (or JSON numbers) and arrays. A value that does not fit --- `?page=abc` for an `int`, `?name[]=x` for a `string` --- is answered with a `400` (`HttpException::badRequest()`), never a `TypeError`. Route path values are converted the same way, so `/shows/abc` for `int $id` is a `400` too. A required attributed parameter the request does not carry is a `400` via `InvalidRouteParameterException`; an optional one keeps its default.
 
+A backed enum is bound too. The raw value is converted to the enum's backing type with the same rules, then matched with `tryFrom()`:
+
+```php
+enum OrderStatus: string
+{
+    case Draft = 'draft';
+    case Published = 'published';
+}
+
+#[Get('/orders')]
+public function index(
+    #[FromQuery] OrderStatus $status = OrderStatus::Draft,
+): Response {
+    // ?status=published gives OrderStatus::Published
+}
+```
+
+A value that is not a case, or does not fit the backing type, is a `400` that lists the allowed values: `Invalid value for parameter 'status': expected one of: draft, published`. A pure enum has no value to match, so it cannot be bound: the router throws `RouteException`, suggesting a string or int backing type.
+
 ### Available Methods
 
 ```php
@@ -1862,4 +1881,4 @@ public function respond(
 
 ### Parameter Resolution
 
-The router binds each controller method parameter from, in order: a `Request` type hint → an input attribute (`#[FromQuery]`, `#[FromBody]`, `#[FromInput]`) → a route path param of the same name → the container, for class and interface types → the default value → `null` for a nullable type. Request input never binds a parameter without an attribute (see [Binding Request Input](#binding-request-input)). Values are converted strictly to `int`, `float`, `bool`, `string` or `array`, and a value that does not fit renders a `400`. A required attributed parameter with no value throws `InvalidRouteParameterException`, and a malformed JSON body throws `MalformedJsonException`; both implement `HttpExceptionInterface` and the pipeline renders them as a `400` response (see [Errors and HTTP Exceptions](#errors-and-http-exceptions)). Route path literals containing dots or other regex metacharacters are matched literally (via `preg_quote`). The raw path is matched first and each parameter value is URL-decoded once afterwards; a decoded value with a `/` (outside a catch-all), a `.`/`..` segment or a NUL byte does not match (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)).
+The router binds each controller method parameter from, in order: a `Request` type hint → an input attribute (`#[FromQuery]`, `#[FromBody]`, `#[FromInput]`) → a route path param of the same name → the container, for class and interface types (never for an enum: enums are values, not services) → the default value → `null` for a nullable type. Request input never binds a parameter without an attribute (see [Binding Request Input](#binding-request-input)). Values are converted strictly to `int`, `float`, `bool`, `string`, `array` or a backed enum, and a value that does not fit renders a `400`. A required attributed parameter with no value throws `InvalidRouteParameterException`, and a malformed JSON body throws `MalformedJsonException`; both implement `HttpExceptionInterface` and the pipeline renders them as a `400` response (see [Errors and HTTP Exceptions](#errors-and-http-exceptions)). Route path literals containing dots or other regex metacharacters are matched literally (via `preg_quote`). The raw path is matched first and each parameter value is URL-decoded once afterwards; a decoded value with a `/` (outside a catch-all), a `.`/`..` segment or a NUL byte does not match (see [Parameter Values and Filesystem Paths](#parameter-values-and-filesystem-paths)).
