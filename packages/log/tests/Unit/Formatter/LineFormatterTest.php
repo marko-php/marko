@@ -281,6 +281,35 @@ function formatLineRecord(
     return $formatter->format($record);
 }
 
+it('writes a format placeholder in the message as it is', function (string $placeholder): void {
+    $output = formatLineRecord(
+        message: "see $placeholder",
+        context: ['id' => 7],
+        format: '[{datetime}] {message} {context}',
+    );
+
+    expect($output)->toBe("[2026-01-21 10:30:45] see $placeholder {\"id\":7}\n")
+        ->and(substr_count($output, '"id":7'))->toBe(1);
+})->with([
+    'context' => ['{context}'],
+    'message' => ['{message}'],
+    'datetime' => ['{datetime}'],
+]);
+
+it('writes a format placeholder in the channel as it is', function (): void {
+    $record = new LogRecord(
+        level: LogLevel::Info,
+        message: 'Started',
+        context: ['id' => 7],
+        datetime: new DateTimeImmutable('2026-01-21 10:30:45'),
+        channel: '{context}',
+    );
+
+    $output = new LineFormatter(format: '{channel}: {message} {context}')->format($record);
+
+    expect($output)->toBe("{context}: Started {\"id\":7}\n");
+});
+
 it('escapes an ANSI escape sequence interpolated into the message so it cannot drive the terminal', function (): void {
     $output = formatLineRecord('Login failed for {username}', ['username' => "\x1b[2J\x1b[1;31mroot"]);
 

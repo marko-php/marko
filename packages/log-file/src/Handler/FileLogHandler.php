@@ -109,7 +109,7 @@ readonly class FileLogHandler implements LogHandlerInterface
                 && $this->rotation->ownsFile($file, $channel)
                 && $this->retention->isExpired($file)
             ) {
-                $this->deleteExpiredFile($file);
+                $this->deleteExpiredFile($this->retention, $file);
             }
         }
     }
@@ -141,30 +141,15 @@ readonly class FileLogHandler implements LogHandlerInterface
      * A failed deletion is reported and never stops the log write.
      */
     private function deleteExpiredFile(
+        LogRetention $retention,
         string $file,
     ): void {
         try {
-            $deleted = unlink($file, StreamContext::throwing());
-            $reason = $deleted ? null : (StreamContext::lastReason() ?? 'unlink() failed');
-        } catch (StreamException $e) {
-            $reason = StreamContext::reason($e);
+            // Several processes start the same daily file at midnight, so a file that is gone is not a failure.
+            $retention->delete($file);
+        } catch (LogWriteException $e) {
+            error_log("marko/log-file: could not delete an expired log file. {$e->getContext()}");
         }
-
-        if ($reason === null) {
-            return;
-        }
-
-        // Several processes start the same daily file at midnight, so a file that is gone is not a failure.
-        clearstatcache(true, $file);
-
-        if (
-            !file_exists($file)
-            && !is_link($file)
-        ) {
-            return;
-        }
-
-        error_log("marko/log-file: could not delete the expired log file '$file': $reason");
     }
 
     /**

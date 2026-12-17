@@ -21,6 +21,19 @@ class LogWriteException extends LogException
         );
     }
 
+    public static function notDeleted(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null,
+    ): self {
+        return new self(
+            message: 'Failed to delete log file',
+            context: "Path: $path" . ($reason ? ", Reason: $reason" : ''),
+            suggestion: 'Check that the PHP process user may delete files in the log directory and that the path is a file',
+            previous: $previous,
+        );
+    }
+
     public static function directoryNotWritable(
         string $path,
         string $reason = '',
