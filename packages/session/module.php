@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Marko\Session\Contracts\FlashDataInterface;
+use Marko\Session\Contracts\MessageResponderInterface;
+use Marko\Session\Flash\MessageResponder;
 use Marko\Session\Flash\SessionFlashData;
 
 // SessionInterface itself is bound by the session driver packages
@@ -10,5 +12,6 @@ use Marko\Session\Flash\SessionFlashData;
 return [
     'bindings' => [
         FlashDataInterface::class => SessionFlashData::class,
+        MessageResponderInterface::class => MessageResponder::class,
     ],
 ];

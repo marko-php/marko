@@ -265,13 +265,13 @@ use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Response;
-use Marko\Routing\UrlGeneratorInterface;
+use Marko\Routing\RedirectorInterface;
 
 #[RoutePrefix('/blog', namePrefix: 'blog.')]
 class PostController
 {
     public function __construct(
-        private UrlGeneratorInterface $urlGenerator,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Get('/posts/{id}', name: 'posts.show')]
@@ -285,7 +285,7 @@ class PostController
     {
         $id = 1; // ...create the post
 
-        return Response::redirect($this->urlGenerator->route('blog.posts.show', ['id' => $id]));
+        return $this->redirector->toRoute('blog.posts.show', ['id' => $id]);
     }
 }
 ```
@@ -294,7 +294,7 @@ Differences from Laravel:
 
 - **Request input does not reach a parameter by name alone.** Route parameters bind by name, but a query or body field binds only when the parameter opts in with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`. Type-hint `Marko\Routing\Http\Request` to read it yourself with `query()`, `post()`, `input()` or `json()`.
 - **Values are converted strictly.** `/blog/posts/abc` for `int $id` is a `400`, not a `TypeError`. A backed enum works as in Laravel: `OrderStatus $status` receives the matching case. An unknown value is a `400` that lists the allowed values, where Laravel answers `404`.
-- **There is no `route()` helper.** Inject `UrlGeneratorInterface`. Templates get a `route()` function.
+- **There are no `route()` and `to_route()` helpers.** Inject `UrlGeneratorInterface` for a URL and `RedirectorInterface` for a redirect, which is a `303`. Templates get a `route()` function. For `to_route(...)->with('success', ...)`, see [Answering with a Message](/docs/packages/session/#answering-with-a-message).
 - **Conflicts fail at boot.** Two controllers claiming the same path and method, or two routes with the same name, throw instead of the later one winning.
 
 `marko route:list` is the equivalent of `php artisan route:list`.

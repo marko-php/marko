@@ -1082,7 +1082,7 @@ Route parameters are defined in the path using curly braces: `/posts/{slug}`. `{
 
 ### URL Generation
 
-Named routes are turned into URLs through the injected `UrlGeneratorInterface` (and `route()` in Latte and Twig templates). There is no global helper. Absolute URLs use `routing.url` (`APP_URL`), never the request's `Host` header.
+Named routes are turned into URLs through the injected `UrlGeneratorInterface` (and `route()` in Latte and Twig templates). There is no global helper. Absolute URLs use `routing.url` (`APP_URL`), never the request's `Host` header. Redirects to a named route go through `RedirectorInterface::toRoute()` (a `303` by default); `MessageResponderInterface` in `marko/session` adds a flash message, or a JSON `{"message": ...}` for a client that wants JSON.
 
 ### Modifying Route Behavior
 
