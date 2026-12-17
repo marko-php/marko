@@ -467,6 +467,8 @@ While impersonating, `user()`, `id()`, the [`#[CurrentUser]`](#the-current-user-
 | Remember-me cookie and tokens | Not touched. They stay the administrator's |
 | Login and logout events | Not dispatched. Use the [impersonation events](#impersonationstartedevent) |
 
+Everything else in the session is kept and shared by both users. If your app stores something about the user in the session, such as a current team or a cart, clear or replace it in observers of the two impersonation events.
+
 #### When It Ends
 
 - **`stopImpersonating()`** returns to the administrator.
