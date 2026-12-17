@@ -76,6 +76,8 @@ return [
 
 A request body larger than the limit is answered with `413 Request Entity Too Large` by RoadRunner and never reaches PHP. Applications that accept uploads larger than 16 MB must raise the value.
 
+The whole body still arrives in the worker's memory in one piece, so keep `max_request_size` well below the worker's memory. `post_max_size` does not apply under RoadRunner: this limit is the only one. A controller can read the body without making a second copy: `$request->copyBodyTo($file)` and `$request->bodyStream()` pass on the stream RoadRunner built, instead of casting it to a string. That avoids the second copy, not the first.
+
 An existing `.rr.yaml` is never rewritten. When upgrading, add `max_request_size: 16` under `http:` yourself, or delete the file and let `rr:serve` regenerate it.
 
 ## Do Not Write to STDOUT
@@ -131,7 +133,7 @@ RoadRunner writes each upload to its own temporary file and hands the worker a s
 
 Because the worker runs under the `cli` SAPI, `marko/media` would otherwise trust every path. The bridge therefore activates `Marko\Core\Upload\UploadedPathRegistry` and registers each upload's temporary path, so media's uploaded-file check trusts only the paths registered for the current request. The registry is a shared singleton and is reset with the other `ResettableInterface` instances before each request.
 
-A request body larger than `http.max_request_size` (16 MB by default) is rejected with a 413 before it reaches the worker, so raise [the limit](#request-size-limit) for larger uploads.
+A request body larger than `http.max_request_size` (16 MB by default) is rejected with a 413 before it reaches the worker, so raise [the limit](#request-size-limit) for larger uploads. A large raw body (not a multipart upload) is already in the worker's memory by then. Read it with `copyBodyTo()` or `bodyStream()` to avoid a second copy, and keep the limit well below the worker's memory.
 
 An upload RoadRunner rejected (for example, larger than its `http.uploads` limits) arrives as an `UploadedFile` whose `isValid()` is `false`, with the PSR-7 error code in `error()`.
 
@@ -173,7 +175,7 @@ Resolves the project's base path for the packaged `worker.php`, in order: the `M
 
 ### `Marko\Roadrunner\Http\Psr7RequestBridge` / `Psr7ResponseBridge`
 
-Convert between PSR-7 messages and `Marko\Routing\Http\Request`/`Response`. `Psr7RequestBridge` maps PSR-7 uploaded files to `Marko\Routing\Http\UploadedFile`; `removeTemporaryFiles()` deletes any temporary upload files it had to write. When building `$_SERVER`, it drops any request header whose name contains an underscore (e.g. `X_Forwarded_For`), matching nginx's default `underscores_in_headers off` behaviour in front of PHP-FPM. Without this, `X_Forwarded_For` and `X-Forwarded-For` would both map to `HTTP_X_FORWARDED_FOR`, letting a client override a proxy-set header and spoof the client IP or scheme. Send custom headers with dashes, not underscores. `Psr7ResponseBridge` consumes `Response::headerLines()` and uses `withAddedHeader()` for `Set-Cookie` so multiple cookies on one response are preserved rather than overwritten. It takes no constructor arguments. It collects the body of any `StreamedResponseInterface` (`FileResponse`, `StreamedResponse`) into a PSR-7 stream through `Psr7StreamOutputStreamer`, and throws `StreamingResponseException` for a server-sent events response (see [File Downloads and Streamed Responses](#file-downloads-and-streamed-responses)).
+Convert between PSR-7 messages and `Marko\Routing\Http\Request`/`Response`. `Psr7RequestBridge` hands the request body to `Request` as a stream: it detaches a `Nyholm\Psr7\Stream` and passes its resource on, and casts any other PSR-7 stream to a string. Bridging the same PSR-7 request twice throws, because the first call takes the stream. It maps PSR-7 uploaded files to `Marko\Routing\Http\UploadedFile`; `removeTemporaryFiles()` deletes any temporary upload files it had to write. When building `$_SERVER`, it drops any request header whose name contains an underscore (e.g. `X_Forwarded_For`), matching nginx's default `underscores_in_headers off` behaviour in front of PHP-FPM. Without this, `X_Forwarded_For` and `X-Forwarded-For` would both map to `HTTP_X_FORWARDED_FOR`, letting a client override a proxy-set header and spoof the client IP or scheme. Send custom headers with dashes, not underscores. `Psr7ResponseBridge` consumes `Response::headerLines()` and uses `withAddedHeader()` for `Set-Cookie` so multiple cookies on one response are preserved rather than overwritten. It takes no constructor arguments. It collects the body of any `StreamedResponseInterface` (`FileResponse`, `StreamedResponse`) into a PSR-7 stream through `Psr7StreamOutputStreamer`, and throws `StreamingResponseException` for a server-sent events response (see [File Downloads and Streamed Responses](#file-downloads-and-streamed-responses)).
 
 ### `Marko\Roadrunner\GuardRails\UnsafePackageChecker`
 

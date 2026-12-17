@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\RequestBody;
 
 it('creates request from PHP superglobals', function (): void {
     $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -321,4 +322,18 @@ describe('scheme, host and address behind a proxy', function (): void {
             ->and($request->scheme())->toBe('https')
             ->and($request->host())->toBe('shop.example');
     });
+});
+
+it('exposes copyBodyTo and bodyStream on the request', function (): void {
+    $request = new Request(body: RequestBody::fromString('payload'));
+    $routed = $request->withRoute('Controller', 'action');
+    $target = fopen('php://memory', 'w+b');
+
+    $copied = $routed->copyBodyTo($target);
+    rewind($target);
+
+    expect($copied)->toBe(7)
+        ->and(stream_get_contents($target))->toBe('payload')
+        ->and(stream_get_contents($request->bodyStream()))->toBe('payload')
+        ->and(stream_get_contents($routed->bodyStream()))->toBe('payload');
 });

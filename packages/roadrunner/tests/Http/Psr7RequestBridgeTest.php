@@ -10,6 +10,7 @@ use Marko\Routing\Http\UploadedFile;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\UploadedFile as Psr7UploadedFile;
+use Psr\Http\Message\StreamInterface;
 
 describe('Psr7RequestBridge', function (): void {
     it('maps the request method from the psr7 request', function (): void {
@@ -201,6 +202,170 @@ describe('Psr7RequestBridge', function (): void {
 
         expect($request->post('name'))->toBe('Ada')
             ->and($request->post('role'))->toBe('admin');
+    });
+
+    it('passes the psr7 body through as a stream', function (): void {
+        $resource = fopen('php://temp', 'w+b');
+        fwrite($resource, 'streamed body');
+        $psr7Request = new ServerRequest('POST', 'https://example.test/upload', [], $resource);
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        unset($psr7Request);
+
+        $stream = $request->bodyStream();
+
+        expect($stream)->toBe($resource)
+            ->and(stream_get_contents($stream))->toBe('streamed body');
+    });
+
+    it('copies a large psr7 body into a file', function (): void {
+        $contents = str_repeat('0123456789abcdef', 20000);
+        $psr7Request = new ServerRequest('POST', 'https://example.test/upload', [], Stream::create($contents));
+        $path = tempnam(sys_get_temp_dir(), 'rr-body-');
+        $target = fopen($path, 'wb');
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+        $copied = $request->copyBodyTo($target);
+        fclose($target);
+
+        expect($copied)->toBe(strlen($contents))
+            ->and(file_get_contents($path))->toBe($contents);
+
+        unlink($path);
+    });
+
+    it('still reads the body as a string and as json', function (): void {
+        $psr7Request = new ServerRequest(
+            'POST',
+            'https://example.test/users',
+            ['Content-Type' => 'application/json'],
+            '{"name":"Ada"}',
+        );
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+
+        expect($request->body())->toBe('{"name":"Ada"}')
+            ->and($request->json('name'))->toBe('Ada');
+    });
+
+    it('reads the body from the start when the psr7 stream was already read', function (): void {
+        $psr7Body = Stream::create('already read');
+        $psr7Body->getContents();
+        $psr7Request = new ServerRequest('POST', 'https://example.test/upload', [], $psr7Body);
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+
+        expect($request->body())->toBe('already read');
+    });
+
+    it('falls back to a string for a psr7 stream of another implementation', function (): void {
+        $other = new class () implements StreamInterface
+        {
+            public bool $detached = false;
+
+            public function __toString(): string
+            {
+                return 'own string';
+            }
+
+            public function close(): void {}
+
+            public function detach(): mixed
+            {
+                $this->detached = true;
+                $resource = fopen('php://memory', 'r+b');
+                fwrite($resource, 'detached content');
+
+                return $resource;
+            }
+
+            public function getSize(): ?int
+            {
+                return 10;
+            }
+
+            public function tell(): int
+            {
+                return 0;
+            }
+
+            public function eof(): bool
+            {
+                return true;
+            }
+
+            public function isSeekable(): bool
+            {
+                return false;
+            }
+
+            public function seek(
+                int $offset,
+                int $whence = SEEK_SET,
+            ): void {}
+
+            public function rewind(): void {}
+
+            public function isWritable(): bool
+            {
+                return false;
+            }
+
+            public function write(
+                string $string,
+            ): int {
+                return 0;
+            }
+
+            public function isReadable(): bool
+            {
+                return true;
+            }
+
+            public function read(
+                int $length,
+            ): string {
+                return '';
+            }
+
+            public function getContents(): string
+            {
+                return 'own string';
+            }
+
+            public function getMetadata(
+                ?string $key = null,
+            ): null {
+                return null;
+            }
+        };
+        $psr7Request = new ServerRequest('POST', 'https://example.test/upload', [], $other);
+        $target = fopen('php://memory', 'r+b');
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+
+        expect($request->body())->toBe('own string')
+            ->and($other->detached)->toBeFalse()
+            ->and(stream_get_contents($request->bodyStream()))->toBe('own string')
+            ->and($request->copyBodyTo($target))->toBe(10);
+
+        rewind($target);
+
+        expect(stream_get_contents($target))->toBe('own string');
+    });
+
+    it('does not apply post_max_size to the body', function (): void {
+        $psr7Request = new ServerRequest(
+            'POST',
+            'https://example.test/upload',
+            ['Content-Length' => '999999999999'],
+            'small body',
+        );
+
+        $request = (new Psr7RequestBridge())->bridge($psr7Request);
+
+        expect($request->body())->toBe('small body')
+            ->and(stream_get_contents($request->bodyStream()))->toBe('small body');
     });
 
     it('maps a psr7 uploaded file to an UploadedFile', function (): void {

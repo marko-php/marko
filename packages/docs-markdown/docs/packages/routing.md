@@ -934,6 +934,47 @@ $media = $mediaManager->upload(new MediaUpload(
 ));
 ```
 
+### Streaming a Raw Body
+
+`body()` returns the whole raw body as a string. For a large raw upload, such as a video or one part of a resumable upload sent as `application/octet-stream`, copy it to a file instead, so it never has to fit in `memory_limit`:
+
+```php
+use Marko\Routing\Exceptions\RequestBodyStreamException;
+use Marko\Routing\Exceptions\RequestBodyTooLargeException;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+
+public function upload(
+    Request $request,
+): Response {
+    $path = tempnam(sys_get_temp_dir(), 'upload-');
+    $target = fopen($path, 'wb');
+
+    try {
+        $copied = $request->copyBodyTo($target);
+    } catch (RequestBodyTooLargeException|RequestBodyStreamException $e) {
+        fclose($target);
+        unlink($path);
+
+        throw $e;
+    }
+
+    fclose($target);
+
+    return new Response("Saved $copied bytes", 201);
+}
+```
+
+`copyBodyTo()` reads the body in chunks of 64 KB and returns the number of bytes written. It does not close the target. The `post_max_size` limit holds while it copies, also when the request has no `Content-Length`: the target never gets more bytes than the limit. When the limit is passed, `RequestBodyTooLargeException` (`413`) is thrown and the target holds an incomplete copy, so delete it. Any other failure (a target that is not a writable stream, a write that cannot be finished, a source that was closed or stops early) throws `RequestBodyStreamException`, and the target may hold an incomplete copy then too. The example deletes it in both cases.
+
+Under RoadRunner `post_max_size` does not apply. Its own [`max_request_size`](/docs/packages/roadrunner/#request-size-limit) bounds the body before it reaches PHP.
+
+A client can send fewer bytes than its `Content-Length`. Compare the returned count with the `Content-Length` header to detect an upload that was cut off.
+
+`bodyStream()` returns the body as a readable stream. Only the declared `Content-Length` is checked on this path. A body without one is bounded by the server's own limits only. Under RoadRunner the body is built on one stream, so every call returns the same handle: a later `bodyStream()`, `copyBodyTo()` or `body()` rewinds it, and closing it makes those throw.
+
+These methods are for raw bodies only. PHP parses a `multipart/form-data` post itself and leaves its raw body empty, so read those uploads with `file()`.
+
 ### File and Streamed Responses
 
 `Response` holds its body as a string. For a large file or a body generated on the fly, return a response that implements `Marko\Routing\Http\StreamedResponseInterface` instead: its `body()` is `''`, and `Response::send()` emits the headers and then calls `sendBody()`, which writes the body in chunks. Runtimes and middleware check for the interface, so [`marko/page-cache`](/docs/packages/page-cache/) never caches one and [`marko/roadrunner`](/docs/packages/roadrunner/#file-downloads-and-streamed-responses) collects its body into a PSR-7 stream instead of reading the empty `body()`.
@@ -1671,10 +1712,12 @@ class Request
 | `file($key)` | One `UploadedFile`, or `null`. Dot-notation for nested fields. Throws `UploadedFileException` when the field holds several files, and `RequestBodyTooLargeException` (`413`) when the body is over `post_max_size` |
 | `files($key)` | With no key, every uploaded file keyed like its form field. With a key, that field's files as a list. Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
 | `hasFile($key)` | Whether at least one file was uploaded for the field (check `isValid()` before using it). Throws `RequestBodyTooLargeException` (`413`) over `post_max_size` |
+| `copyBodyTo($target)` | Copies the raw body into an open, writable stream in chunks and returns the bytes written. See [Streaming a Raw Body](#streaming-a-raw-body) |
+| `bodyStream()` | The raw body as a readable stream. Only the declared length is checked |
 
 The constructor accepts a `files` argument (`array<string, UploadedFile|array>`), so a request with uploads can be built without superglobals. Its `body` argument takes a string or a `RequestBody`.
 
-The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. When a request declares a `Content-Length` over `post_max_size`, the body is never read. `body()`, `post()`, `input()`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, and the pipeline renders a `413`. For a POST, PHP has already discarded `$_POST` and `$_FILES`, so there is nothing valid to return. Nothing is thrown until one of these methods is called. `query()`, `header()`, `cookie()`, `server()` and `json()` on a non-JSON request do not throw. An oversized upload never exhausts `memory_limit`.
+The body is read lazily. `fromGlobals()` does not read `php://input`: `body()`, `json()` and `input()` on a JSON request read it on first access, once, and the clone from `withRoute()` shares it. A request whose body is never read --- a form post, a multipart upload, a `GET` --- never copies it into memory. `copyBodyTo()` and `bodyStream()` serve the body without making it a string; after `body()` was read, they serve that string. When a request declares a `Content-Length` over `post_max_size`, the body is never read. `body()`, `post()`, `input()`, `file()`, `files()` and `hasFile()` throw `RequestBodyTooLargeException`, and the pipeline renders a `413`. For a POST, PHP has already discarded `$_POST` and `$_FILES`, so there is nothing valid to return. Nothing is thrown until one of these methods is called. `query()`, `header()`, `cookie()`, `server()` and `json()` on a non-JSON request do not throw. An oversized upload never exhausts `memory_limit`.
 
 An [HTTP exception responder](#http-exception-responders) that answers this `413` must not read the form fields or files, because that throws again.
 
@@ -1687,8 +1730,11 @@ use Marko\Routing\Http\RequestBody;
 
 RequestBody::fromString(string $contents): self;
 RequestBody::fromStream(string $uri, int $declaredLength = 0, int $maxLength = 0): self; // read on first access; 0 = no limit
+RequestBody::fromResource(mixed $resource, int $declaredLength = 0, int $maxLength = 0): self; // an open readable stream, rewound for each read when seekable
 RequestBody::fromGlobals(array $server): self;   // php://input, limited to post_max_size for every method
 public function contents(): string;              // throws RequestBodyTooLargeException over the limit
+public function copyTo(mixed $target): int;      // chunked copy into a writable stream; throws RequestBodyTooLargeException past the limit, RequestBodyStreamException on a stream fault
+public function stream(): mixed;                 // a readable stream of the body
 public function exceedsLimit(): bool;            // checks the declared length without reading
 public function ensureWithinLimit(): void;       // throws RequestBodyTooLargeException when the declared length is over the limit; never reads the body
 ```

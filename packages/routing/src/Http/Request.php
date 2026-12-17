@@ -6,6 +6,7 @@ namespace Marko\Routing\Http;
 
 use Marko\Core\Http\JsonNegotiation;
 use Marko\Routing\Exceptions\MalformedJsonException;
+use Marko\Routing\Exceptions\RequestBodyStreamException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Exceptions\UploadedFileException;
 use NoDiscard;
@@ -89,7 +90,7 @@ readonly class Request
      * parse) the body, read and parsed on first access.
      *
      * @return ($key is null ? array<string, mixed> : mixed)
-     * @throws RequestBodyTooLargeException
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
      */
     public function post(
         ?string $key = null,
@@ -121,11 +122,40 @@ readonly class Request
     /**
      * The raw request body, read on first access.
      *
-     * @throws RequestBodyTooLargeException when the declared or read body is over the limit (post_max_size)
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException when the declared or read body is over the limit (post_max_size)
      */
     public function body(): string
     {
         return $this->body->contents();
+    }
+
+    /**
+     * Copies the raw request body into an open, writable stream in chunks, without holding it as a string,
+     * and returns the bytes written. The limit (post_max_size) holds while copying; when it is passed the
+     * target holds an incomplete copy, which the caller deletes. Compare the count with `Content-Length`
+     * to detect an upload that was cut off. Neither the target nor the body stream is closed.
+     *
+     * @param resource $target
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
+     */
+    public function copyBodyTo(
+        mixed $target,
+    ): int {
+        return $this->body->copyTo($target);
+    }
+
+    /**
+     * The raw request body as a readable stream. Only the declared length (`Content-Length`) is checked on
+     * this path; a body without one is bounded by the server's own limits only. For a body built on a
+     * resource (RoadRunner) every call returns the same handle: a later bodyStream(), copyBodyTo() or
+     * first body() rewinds it, and closing it makes those throw.
+     *
+     * @return resource
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
+     */
+    public function bodyStream(): mixed
+    {
+        return $this->body->stream();
     }
 
     /**
@@ -210,7 +240,7 @@ readonly class Request
      * payload. The body is read and decoded on first access, once. A malformed JSON body
      * throws when it is read, never silently.
      *
-     * @throws MalformedJsonException|RequestBodyTooLargeException
+     * @throws MalformedJsonException|RequestBodyTooLargeException|RequestBodyStreamException
      */
     public function json(
         ?string $key = null,
@@ -235,7 +265,7 @@ readonly class Request
      * With no key, returns the query string merged with the body (body values win).
      *
      * @return ($key is null ? array<string, mixed> : mixed)
-     * @throws MalformedJsonException|RequestBodyTooLargeException
+     * @throws MalformedJsonException|RequestBodyTooLargeException|RequestBodyStreamException
      */
     public function input(
         ?string $key = null,
@@ -475,7 +505,7 @@ readonly class Request
 
     /**
      * @return array<mixed>
-     * @throws MalformedJsonException|RequestBodyTooLargeException
+     * @throws MalformedJsonException|RequestBodyTooLargeException|RequestBodyStreamException
      */
     private function bodyInput(): array
     {
@@ -490,7 +520,7 @@ readonly class Request
 
     /**
      * @return array<string, mixed>
-     * @throws RequestBodyTooLargeException
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
      */
     private function formFields(): array
     {

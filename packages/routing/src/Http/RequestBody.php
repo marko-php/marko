@@ -6,18 +6,26 @@ namespace Marko\Routing\Http;
 
 use Closure;
 use JsonException;
+use Marko\Core\Support\ErrorCapture;
+use Marko\Core\Support\StreamContext;
+use Marko\Routing\Exceptions\RequestBodyStreamException;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
+use StreamException;
 
 /**
  * The raw request body, read on first access rather than when the request is built.
  *
  * A request whose body is never read (a form post, a multipart upload, a GET) never copies
  * it into memory. The limit applies to every method: a body whose declared length is over it
- * is never read, and a stream is read at most one byte past it, so a body larger than the
- * limit (declared or not) throws a 413 instead of exhausting memory_limit.
+ * is never read, and the contents of a stream body are read at most one byte past it, so a body
+ * larger than the limit (declared or not) throws a 413 instead of exhausting memory_limit. A copy
+ * (copyTo()), or a read of a fromResource() body, reads at most one chunk past the limit and never
+ * writes past it.
  */
 class RequestBody
 {
+    private const int CHUNK_SIZE = 65536;
+
     private ?string $contents = null;
 
     /**
@@ -37,6 +45,7 @@ class RequestBody
         private readonly Closure $reader,
         private readonly int $declaredLength = 0,
         private readonly int $maxLength = 0,
+        private readonly ?Closure $opener = null,
     ) {}
 
     public static function fromString(
@@ -64,6 +73,72 @@ class RequestBody
             ),
             $declaredLength,
             $maxLength,
+            static fn (): mixed => self::open($uri),
+        );
+    }
+
+    /**
+     * A body held in an open stream resource (for example a PSR-7 stream), handed out as it is.
+     *
+     * @param resource $resource
+     * @throws RequestBodyStreamException when the body is read after the resource was closed or used up (inside the reader), or when $resource is not a readable stream
+     */
+    public static function fromResource(
+        mixed $resource,
+        int $declaredLength = 0,
+        int $maxLength = 0,
+    ): self {
+        if (
+            !is_resource($resource)
+            || get_resource_type($resource) !== 'stream'
+            || strpbrk((string) stream_get_meta_data($resource)['mode'], 'r+') === false
+        ) {
+            throw RequestBodyStreamException::notAStream($resource);
+        }
+
+        $handedOut = false;
+        $opener = static function () use ($resource, &$handedOut): mixed {
+            if (!is_resource($resource)) {
+                throw RequestBodyStreamException::alreadyConsumed();
+            }
+
+            if (stream_get_meta_data($resource)['seekable']) {
+                if (!rewind($resource)) {
+                    throw RequestBodyStreamException::alreadyConsumed();
+                }
+            } elseif (
+                $handedOut
+                || (int) ftell($resource) > 0
+            ) {
+                throw RequestBodyStreamException::alreadyConsumed();
+            }
+
+            $handedOut = true;
+
+            return $resource;
+        };
+
+        return new self(
+            static function () use ($opener, $maxLength): string {
+                $source = $opener();
+                $contents = '';
+
+                while (!feof($source)) {
+                    $contents .= self::readChunk($source);
+
+                    if (
+                        $maxLength > 0
+                        && strlen($contents) > $maxLength
+                    ) {
+                        break;
+                    }
+                }
+
+                return $contents;
+            },
+            $declaredLength,
+            $maxLength,
+            $opener,
         );
     }
 
@@ -119,7 +194,7 @@ class RequestBody
     }
 
     /**
-     * @throws RequestBodyTooLargeException when the declared or the actual length exceeds the limit
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException when the declared or the actual length exceeds the limit, or a stream body cannot be read
      */
     public function contents(): string
     {
@@ -142,11 +217,173 @@ class RequestBody
     }
 
     /**
+     * Copies the body into an open, writable stream in chunks, without holding it as a string, and returns the
+     * bytes written. Never closes the target or the source.
+     *
+     * @param resource $target
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
+     */
+    public function copyTo(
+        mixed $target,
+    ): int {
+        $this->assertWritable($target);
+        $this->ensureWithinLimit();
+
+        if ($this->readAsString()) {
+            return $this->write($target, $this->contents(), 0);
+        }
+
+        $source = ($this->opener)();
+        $total = 0;
+
+        while (!feof($source)) {
+            $chunk = self::readChunk($source);
+
+            if (
+                $this->maxLength > 0
+                && $total + strlen($chunk) > $this->maxLength
+            ) {
+                throw RequestBodyTooLargeException::whileCopying($total, $this->maxLength);
+            }
+
+            $total += $this->write($target, $chunk, $total);
+        }
+
+        return $total;
+    }
+
+    /**
+     * The body as a readable stream.
+     *
+     * @return resource
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
+     */
+    public function stream(): mixed
+    {
+        $this->ensureWithinLimit();
+
+        if (!$this->readAsString()) {
+            return ($this->opener)();
+        }
+
+        $stream = fopen('php://temp', 'w+b');
+        $this->write($stream, $this->contents(), 0);
+        rewind($stream);
+
+        return $stream;
+    }
+
+    /**
+     * @throws RequestBodyStreamException
+     */
+    private function assertWritable(
+        mixed $target,
+    ): void {
+        if (
+            !is_resource($target)
+            || get_resource_type($target) !== 'stream'
+        ) {
+            throw RequestBodyStreamException::targetNotWritable('it is ' . get_debug_type($target));
+        }
+
+        if (strpbrk((string) stream_get_meta_data($target)['mode'], 'waxc+') === false) {
+            throw RequestBodyStreamException::targetNotWritable('it was opened read-only');
+        }
+    }
+
+    /**
+     * @return resource
+     * @throws RequestBodyStreamException when the stream cannot be opened
+     */
+    private static function open(
+        string $uri,
+    ): mixed {
+        try {
+            $handle = fopen($uri, 'rb', context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw RequestBodyStreamException::unreadable("cannot open $uri: " . StreamContext::reason($e), $e);
+        }
+
+        if ($handle === false) {
+            throw RequestBodyStreamException::unreadable("cannot open $uri: " . StreamContext::lastReason());
+        }
+
+        return $handle;
+    }
+
+    /**
+     * Reads the next chunk. An empty chunk is only the end of the body when the stream says so after the read.
+     *
+     * @throws RequestBodyStreamException when the read fails or the source returns nothing before its end
+     */
+    private static function readChunk(
+        mixed $source,
+    ): string {
+        $chunk = ErrorCapture::run($reason, fn (): string|false => fread($source, self::CHUNK_SIZE));
+
+        if ($chunk === false) {
+            throw RequestBodyStreamException::unreadable($reason);
+        }
+
+        if (
+            $chunk === ''
+            && !feof($source)
+        ) {
+            throw RequestBodyStreamException::unreadable('the source returned no data before its end');
+        }
+
+        return $chunk;
+    }
+
+    /**
+     * Writes all of $data, repeating after a short write.
+     *
+     * @param int $writtenBefore the bytes already written to the target, for the error
+     * @throws RequestBodyStreamException when the target stops accepting bytes
+     */
+    private function write(
+        mixed $target,
+        string $data,
+        int $writtenBefore,
+    ): int {
+        $offset = 0;
+        $length = strlen($data);
+
+        while ($offset < $length) {
+            try {
+                $written = ErrorCapture::run(
+                    $reason,
+                    fn (): int|false => fwrite($target, substr($data, $offset)),
+                );
+            } catch (StreamException $e) {
+                throw RequestBodyStreamException::writeFailed($writtenBefore + $offset, StreamContext::reason($e), $e);
+            }
+
+            if (
+                $written === false
+                || $written === 0
+            ) {
+                throw RequestBodyStreamException::writeFailed($writtenBefore + $offset, $reason);
+            }
+
+            $offset += $written;
+        }
+
+        return $length;
+    }
+
+    private function readAsString(): bool
+    {
+        return $this->contents !== null
+            || $this->opener === null;
+    }
+
+    /**
      * Parse the body as urlencoded form data, once, on first call (used for the PUT, PATCH and
      * DELETE bodies PHP does not parse into `$_POST`).
      *
      * @return array<string, mixed>
-     * @throws RequestBodyTooLargeException
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
      */
     public function decodeForm(): array
     {
@@ -163,7 +400,7 @@ class RequestBody
      * Decode the body as JSON, once. An empty body decodes to an empty payload.
      *
      * @return array{0: mixed, 1: ?string} the decoded payload and the decoder error, if any
-     * @throws RequestBodyTooLargeException
+     * @throws RequestBodyTooLargeException|RequestBodyStreamException
      */
     public function decodeJson(): array
     {
