@@ -30,7 +30,7 @@ return [
     'channel' => Env::string('LOG_CHANNEL', 'app'),
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
-    'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
+    'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0), // days, 0 keeps files forever
     'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 1),
     'escape_newlines' => true,
     'redact_keys' => [
@@ -55,7 +55,7 @@ return [
 | `channel` | `LOG_CHANNEL` | `app` | Channel name in each record (and in log file names) |
 | `format`, `date_format`, `escape_newlines` | --- | see above | `LineFormatter` settings |
 | `redact_keys` | --- | see above | Context keys masked by both formatters |
-| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is. A `path` inside the project's `public/` directory is refused with `InsecureLogPathException`, because the web server would serve the log files |
+| `path`, `max_files`, `max_file_size`, `file_mode`, `dir_mode` | `LOG_PATH`, ... | see above | File settings, read by [`marko/log-file`](/docs/packages/log-file/) and `log:clear`. A relative `path` resolves against the project root, an absolute one is used as is. A `path` inside the project's `public/` directory is refused with `InsecureLogPathException`, because the web server would serve the log files. `max_files` is the number of days to keep log files: `marko/log-file` deletes older ones [by itself](/docs/packages/log-file/#automatic-cleanup), and `0` keeps them forever. A negative number throws `InvalidLogConfigException` |
 
 > **Upgrade note:** a relative `log.path` used to be resolved against the process working directory, which under PHP-FPM, CGI or mod_php is `public/`. Deployments that logged to `public/storage/logs` there now log to `<project>/storage/logs`. Delete the old `public/storage/logs` directory, since the web server could serve it.
 
@@ -183,6 +183,8 @@ class MyService
 |---------|-------------|
 | `marko log:clear` | Clear log files older than configured `max_files` days |
 | `marko log:clear --days=7` | Clear log files older than 7 days |
+
+You rarely need `log:clear`: `marko/log-file` [cleans up](/docs/packages/log-file/#automatic-cleanup) each time it starts a new file. The command is for what that leaves behind, such as the files of a channel that no longer logs. It looks at every `*.log` file in `log.path`, whatever its channel. With `max_files` set to `0` it deletes nothing unless you pass `--days`.
 
 `log:clear` measures file age against the PSR-20 `ClockInterface` bound by [`marko/clock`](/docs/packages/clock/), so the cutoff is "now" on the same clock the rest of the application uses (a [`FakeClock`](/docs/packages/testing/#fakeclock) in tests).
 
@@ -428,7 +430,7 @@ public function level(): LogLevel;
 public function channel(): string;
 public function format(): string;
 public function dateFormat(): string;
-public function maxFiles(): int;
+public function maxFiles(): int; // log.max_files, days to keep log files, 0 keeps them forever
 public function maxFileSize(): int;
 public function escapeNewlines(): bool; // log.escape_newlines, default true
 public function redactKeys(): array; // log.redact_keys, list of context keys to mask
@@ -436,7 +438,17 @@ public function fileMode(): int; // log.file_mode, default 0600
 public function dirMode(): int; // log.dir_mode, default 0700
 ```
 
-`handlers()` throws `InvalidLogConfigException` for an empty list, an unknown or duplicate name, or a map entry that does not implement `LogHandlerInterface`, and `NoDriverException` when no handler package is installed. `redactKeys()` throws `InvalidLogConfigException` for an entry that is not a non-empty string; `fileMode()` and `dirMode()` throw it for a mode outside `0`--`0777`.
+`handlers()` throws `InvalidLogConfigException` for an empty list, an unknown or duplicate name, or a map entry that does not implement `LogHandlerInterface`, and `NoDriverException` when no handler package is installed. `redactKeys()` throws `InvalidLogConfigException` for an entry that is not a non-empty string; `fileMode()` and `dirMode()` throw it for a mode outside `0`--`0777`, and `maxFiles()` for a negative number.
+
+### LogRetention
+
+```php
+use Marko\Log\LogRetention;
+
+public function isExpired(string $file): bool;
+```
+
+The one rule for when a log file is old enough to delete, shared by `log:clear` and [`marko/log-file`](/docs/packages/log-file/#automatic-cleanup): it was last written to more than `log.max_files` days before the bound clock's now. With `0` no file expires. Inject it into a file handler of your own to follow the same setting.
 
 ### Exceptions
 
@@ -444,7 +456,7 @@ public function dirMode(): int; // log.dir_mode, default 0700
 |-----------|-------------|
 | `LogException` | Base exception for all log errors --- includes `getContext()` and `getSuggestion()` methods |
 | `InvalidLogLevelException` | Thrown when a log level string does not match any valid level |
-| `InvalidLogConfigException` | Thrown when `log.handlers`, `log.handler_map`, `log.formatter`, `log.redact_keys`, `log.file_mode` or `log.dir_mode` holds an invalid value |
+| `InvalidLogConfigException` | Thrown when `log.handlers`, `log.handler_map`, `log.formatter`, `log.redact_keys`, `log.max_files`, `log.file_mode` or `log.dir_mode` holds an invalid value |
 | `InsecureLogPathException` | Thrown by `LogConfig::path()` when `log.path` resolves to the project's `public/` directory or inside it |
 | `LogWriteException` | Thrown when a handler cannot write a record (file permissions, a closed stream) |
 | `NoDriverException` | Thrown when `LoggerInterface` is resolved but no handler package is installed |

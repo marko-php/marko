@@ -253,3 +253,90 @@ describe('size rotation limit', function (): void {
             ->and(sizeRotationLineCount($this->base))->toBe(20);
     });
 });
+
+/**
+ * A log file of the given age in days, in the project's log directory.
+ */
+function sizeRotationSeed(
+    string $base,
+    string $name,
+    int $daysOld,
+): void {
+    if (!is_dir("$base/storage/logs")) {
+        mkdir("$base/storage/logs", 0700, true);
+    }
+
+    touch("$base/storage/logs/$name", time() - $daysOld * 86400);
+}
+
+describe('log file cleanup', function (): void {
+    beforeEach(function (): void {
+        $this->savedEnv = [];
+
+        foreach ([
+            'APP_ENV',
+            'MARKO_ENV',
+            'DISCOVERY_CACHE_ENABLED',
+            'DISCOVERY_CACHE_PATH',
+            'LOG_HANDLERS',
+            'LOG_PATH',
+            'LOG_CHANNEL',
+            'LOG_MAX_FILES',
+        ] as $key) {
+            $this->savedEnv[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+            unset($_ENV[$key]);
+            putenv($key);
+        }
+
+        $this->base = null;
+        $this->app = null;
+    });
+
+    afterEach(function (): void {
+        $this->app?->shutdown();
+
+        if ($this->base !== null) {
+            sizeRotationCleanup($this->base);
+        }
+
+        foreach ($this->savedEnv as $key => [$env, $process]) {
+            unset($_ENV[$key]);
+            putenv($key);
+
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+
+            if ($process !== false) {
+                putenv("$key=$process");
+            }
+        }
+    });
+
+    it('keeps every file when max_files is 0', function (): void {
+        $this->base = sizeRotationProject(bindSizeRotation: false);
+        $_ENV['LOG_MAX_FILES'] = '0';
+        sizeRotationSeed($this->base, 'app-2020-01-01.log', 2000);
+        $this->app = Application::boot($this->base);
+
+        sizeRotationLog($this->app, 1);
+
+        expect(sizeRotationFiles($this->base))
+            ->toHaveCount(2)
+            ->toContain('app-2020-01-01.log');
+    });
+
+    it('deletes expired files in a booted app', function (): void {
+        $this->base = sizeRotationProject(bindSizeRotation: false);
+        sizeRotationSeed($this->base, 'app-2020-01-01.log', 31);
+        sizeRotationSeed($this->base, 'app-2020-01-02.log', 29);
+        $this->app = Application::boot($this->base);
+
+        sizeRotationLog($this->app, 1);
+
+        expect(sizeRotationFiles($this->base))
+            ->toHaveCount(2)
+            ->toContain('app-2020-01-02.log')
+            ->not->toContain('app-2020-01-01.log');
+    });
+});

@@ -124,11 +124,17 @@ readonly class LogConfig
     }
 
     /**
-     * @throws ConfigNotFoundException
+     * @throws ConfigNotFoundException|InvalidLogConfigException
      */
     public function maxFiles(): int
     {
-        return $this->config->getInt('log.max_files');
+        $days = $this->config->getInt('log.max_files');
+
+        if ($days < 0) {
+            throw InvalidLogConfigException::negativeMaxFiles($days);
+        }
+
+        return $days;
     }
 
     /**

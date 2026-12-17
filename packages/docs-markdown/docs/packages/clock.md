@@ -93,7 +93,7 @@ These packages take an injected `ClockInterface` and so require `marko/clock`:
 - [`marko/authentication-token`](/docs/packages/authentication-token/) --- personal access token expiry checks, and the default expiry and `created_at` of new tokens
 - [`marko/authentication`](/docs/packages/authentication/) --- remember-token expiry and remember-cookie expiry
 - [`marko/errors-simple`](/docs/packages/errors-simple/) and [`marko/errors-advanced`](/docs/packages/errors-advanced/) --- `ErrorReport` timestamps (`ErrorReport::fromThrowable()` in [`marko/errors`](/docs/packages/errors/) takes the timestamp as an argument)
-- [`marko/log`](/docs/packages/log/) --- the `log:clear` age cutoff
+- [`marko/log`](/docs/packages/log/) --- the age cutoff of `log:clear` and of automatic log cleanup
 - [`marko/log-file`](/docs/packages/log-file/) --- record times and the daily file name
 - [`marko/testing`](/docs/packages/testing/) --- `TestClient`'s `REQUEST_TIME` and cookie expiry (falls back to `SystemClock` when no clock is bound)
 

@@ -12,6 +12,7 @@ use Marko\Log\Formatter\LogFormatterFactory;
 use Marko\Log\Logger;
 use Marko\Log\LoggerFactory;
 use Marko\Log\LogLevel;
+use Marko\Log\LogRetention;
 
 return [
     'bindings' => [
@@ -30,6 +31,9 @@ return [
             'minimumLevel' => fn (ContainerInterface $container): LogLevel => $container->get(
                 LogConfig::class,
             )->level(),
+        ],
+        LogRetention::class => [
+            'days' => fn (ContainerInterface $container): int => $container->get(LogConfig::class)->maxFiles(),
         ],
         LineFormatter::class => [
             'format' => fn (ContainerInterface $container): string => $container->get(LogConfig::class)->format(),

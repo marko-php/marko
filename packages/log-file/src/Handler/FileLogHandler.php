@@ -11,6 +11,7 @@ use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\Exceptions\LogWriteException;
 use Marko\Log\File\Rotation\RotationStrategyInterface;
 use Marko\Log\LogRecord;
+use Marko\Log\LogRetention;
 use StreamException;
 
 /**
@@ -25,6 +26,7 @@ readonly class FileLogHandler implements LogHandlerInterface
         private RotationStrategyInterface $rotation,
         private int $fileMode = 0600,
         private int $dirMode = 0700,
+        private ?LogRetention $retention = null,
     ) {}
 
     /**
@@ -38,7 +40,7 @@ readonly class FileLogHandler implements LogHandlerInterface
         $filePath = $this->rotation->getCurrentPath($this->path, $record->channel);
         $line = $this->formatter->format($record);
 
-        $this->ensureFileExists($filePath);
+        $this->ensureFileExists($filePath, $record->channel);
 
         // A short write (full disk) raises a plain warning no stream context stops, so capture it too.
         try {
@@ -68,6 +70,7 @@ readonly class FileLogHandler implements LogHandlerInterface
      */
     private function ensureFileExists(
         string $filePath,
+        string $channel,
     ): void {
         if (is_file($filePath)) {
             return;
@@ -80,6 +83,88 @@ readonly class FileLogHandler implements LogHandlerInterface
         if (!chmod($filePath, $this->fileMode)) {
             throw LogWriteException::forPath($filePath, sprintf('could not set mode 0%o', $this->fileMode));
         }
+
+        $this->deleteExpiredFiles($filePath, $channel);
+    }
+
+    /**
+     * Deletes the expired files of the channel that sit next to the file that was just started.
+     */
+    private function deleteExpiredFiles(
+        string $filePath,
+        string $channel,
+    ): void {
+        if ($this->retention === null) {
+            return;
+        }
+
+        $directory = dirname($filePath);
+
+        foreach ($this->listDirectory($directory) as $name) {
+            $file = $directory . '/' . $name;
+
+            // By base name: the new file's own modification time is real time, and the path may carry a trailing slash.
+            if (
+                $name !== basename($filePath)
+                && $this->rotation->ownsFile($file, $channel)
+                && $this->retention->isExpired($file)
+            ) {
+                $this->deleteExpiredFile($file);
+            }
+        }
+    }
+
+    /**
+     * @return list<string> The entry names, or none when the directory cannot be listed (reported, never thrown)
+     */
+    private function listDirectory(
+        string $directory,
+    ): array {
+        try {
+            $names = scandir($directory, context: StreamContext::throwing());
+            $reason = StreamContext::lastReason() ?? 'scandir() failed';
+        } catch (StreamException $e) {
+            $names = false;
+            $reason = StreamContext::reason($e);
+        }
+
+        if ($names === false) {
+            error_log("marko/log-file: could not list the log directory '$directory': $reason");
+
+            return [];
+        }
+
+        return $names;
+    }
+
+    /**
+     * A failed deletion is reported and never stops the log write.
+     */
+    private function deleteExpiredFile(
+        string $file,
+    ): void {
+        try {
+            $deleted = unlink($file, StreamContext::throwing());
+            $reason = $deleted ? null : (StreamContext::lastReason() ?? 'unlink() failed');
+        } catch (StreamException $e) {
+            $reason = StreamContext::reason($e);
+        }
+
+        if ($reason === null) {
+            return;
+        }
+
+        // Several processes start the same daily file at midnight, so a file that is gone is not a failure.
+        clearstatcache(true, $file);
+
+        if (
+            !file_exists($file)
+            && !is_link($file)
+        ) {
+            return;
+        }
+
+        error_log("marko/log-file: could not delete the expired log file '$file': $reason");
     }
 
     /**

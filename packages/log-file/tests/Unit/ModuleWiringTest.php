@@ -44,6 +44,7 @@ function logFileContainer(
         'log.file_mode' => 0600,
         'log.dir_mode' => 0700,
         'log.max_file_size' => 10 * 1024 * 1024,
+        'log.max_files' => 30,
     ]));
     $container->instance(LogFormatterInterface::class, new LineFormatter());
     $container->instance(ClockInterface::class, new FakeClock('2026-01-21 09:30:15'));
@@ -100,6 +101,7 @@ it('passes the configured file and directory modes to the handler', function () 
         'log.level' => 'debug',
         'log.file_mode' => 0640,
         'log.dir_mode' => 0750,
+        'log.max_files' => 30,
     ]));
 
     $container->get(LoggerInterface::class)->info('Hello');
@@ -132,6 +134,7 @@ it('builds FileLogHandler with the configured path and modes', function () {
         'log.path' => $dir,
         'log.file_mode' => 0640,
         'log.dir_mode' => 0750,
+        'log.max_files' => 30,
     ]));
 
     $handler = $container->get(FileLogHandler::class);

@@ -40,6 +40,15 @@ readonly class SizeRotation implements RotationStrategyInterface
         return "$basePath/$channel.$i.log";
     }
 
+    public function ownsFile(
+        string $filePath,
+        string $channel,
+    ): bool {
+        $name = preg_quote(basename($channel), '/');
+
+        return preg_match("/^$name(\.[1-9]\d*)?\.log$/D", basename($filePath)) === 1;
+    }
+
     public function needsRotation(
         string $filePath,
     ): bool {

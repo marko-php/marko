@@ -11,6 +11,7 @@ use Marko\Log\Contracts\LoggerInterface;
 use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\Logger;
+use Marko\Log\LogRetention;
 use Marko\Log\Tests\Fixtures\RecordingHandler;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -84,4 +85,22 @@ it('binds LogFormatterInterface to the formatter named in log.formatter', functi
         ->toBeInstanceOf(LineFormatter::class)
         ->and(logModuleContainer(['log.formatter' => 'json'])->get(LogFormatterInterface::class))
         ->toBeInstanceOf(JsonFormatter::class);
+});
+
+it('builds the retention from max_files', function (): void {
+    $directory = sys_get_temp_dir() . '/marko_log_module_' . bin2hex(random_bytes(8));
+    mkdir($directory, 0755, true);
+    $now = new FakeClock('2026-01-21 09:30:15')->now()->getTimestamp();
+    $expired = $directory . '/expired.log';
+    $kept = $directory . '/kept.log';
+    touch($expired, $now - 3 * 86400 - 1);
+    touch($kept, $now - 3 * 86400);
+
+    $retention = logModuleContainer(['log.max_files' => 3])->get(LogRetention::class);
+    $results = [$retention->isExpired($expired), $retention->isExpired($kept)];
+
+    array_map(unlink(?), glob($directory . '/*.log'));
+    rmdir($directory);
+
+    expect($results)->toBe([true, false]);
 });

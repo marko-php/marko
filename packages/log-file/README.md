@@ -1,6 +1,6 @@
 # marko/log-file
 
-File-based logging driver --- writes log messages to disk with daily or size-based rotation.
+File-based logging driver --- writes log messages to disk with daily or size-based rotation, and deletes old files by itself.
 
 ## Installation
 
