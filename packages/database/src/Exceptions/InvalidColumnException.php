@@ -38,6 +38,15 @@ class InvalidColumnException extends MarkoException
         );
     }
 
+    public static function noReturningColumns(): self
+    {
+        return new self(
+            message: 'updateReturning() needs at least one column to return',
+            context: 'Compiling the RETURNING list of an UPDATE',
+            suggestion: "Pass the columns to return, e.g. ['id', 'status'], or ['*'] for every column",
+        );
+    }
+
     public static function invalidColumn(
         string $column,
     ): self {

@@ -34,6 +34,7 @@ use Marko\Database\Exceptions\RepositoryException;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
 use Marko\Database\Query\QuerySpecification;
+use NoDiscard;
 use Psr\Clock\ClockInterface;
 use ReflectionClass;
 use ReflectionProperty;
@@ -319,6 +320,223 @@ abstract class Repository implements RepositoryInterface
             $this->update($entity);
             $this->eventDispatcher?->dispatch(new EntityUpdated($entity, static::ENTITY_CLASS));
         }
+    }
+
+    /**
+     * Save an entity's changes only if its row still holds the expected values, and say whether it did.
+     *
+     * An overridden save() or update() and a plugin on save() do not run for this method.
+     *
+     * MySQL and MariaDB report changed rows, not matched ones, so an UPDATE that matched a row already
+     * holding the new values reports 0. The row is then looked up by key, guard and the bound new values.
+     * A value the server stores differently from how it is bound (JSON, FLOAT, a rounded decimal) is not
+     * found, and the answer is false: the safe side.
+     *
+     * @param array<string, mixed> $expected The values the row must hold, keyed by property or column name
+     * @return bool True when the row matched and was saved, false when it did not match or is gone
+     *
+     * @throws EntityException|RepositoryException
+     */
+    #[NoDiscard]
+    public function saveIf(
+        Entity $entity,
+        array $expected,
+    ): bool {
+        $this->validateEntityType($entity);
+        $this->assertPersistedEntityHasPrimaryKey($entity);
+        $this->assertPrimaryKeyUnchanged($entity);
+
+        if ($this->hydrator->isNew($entity, $this->metadata)) {
+            throw RepositoryException::notSavedYet(static::ENTITY_CLASS);
+        }
+
+        [$guard, $guardBindings] = $this->compileGuard($expected);
+
+        $this->eventDispatcher?->dispatch(new EntityUpdating($entity, static::ENTITY_CLASS));
+
+        $assigned = $this->assignedProperties();
+        $before = $this->rollbackTracker->before($entity, $assigned);
+        ['data' => $data, 'dirty' => $dirty, 'companions' => $companions] = $this->collectChanges($entity);
+
+        $this->assertGuardedPropertiesCurrent($entity, $expected, $dirty);
+
+        $id = new ReflectionProperty($entity, $this->metadata->primaryKey)->getValue($entity);
+
+        if ($data === []) {
+            $matched = $this->rowMatches($id, $guard, $guardBindings);
+
+            if ($matched) {
+                $this->eventDispatcher?->dispatch(new EntityUpdated($entity, static::ENTITY_CLASS));
+            }
+
+            return $matched;
+        }
+
+        $touch = $this->updatedAtWrite($dirty);
+
+        if ($touch !== null) {
+            [, $updatedAtColumn, $updatedAtValue] = $touch;
+            $data[$updatedAtColumn] = $updatedAtValue;
+        }
+
+        $sql = $this->updateSql(array_keys($data), $guard);
+        $matched = $this->connection->execute($sql, [...array_values($data), $id, ...$guardBindings]) > 0;
+
+        // MySQL and MariaDB report changed rows: 0 may be a row that already holds the new values.
+        if (
+            !$matched
+            && $this->connection->driverName() === 'mysql'
+        ) {
+            $matched = $this->rowMatches($id, $guard, $guardBindings, $data);
+        }
+
+        if ($matched) {
+            if ($touch !== null) {
+                new ReflectionProperty($entity, $this->metadata->updatedAtProperty)->setValue($entity, $touch[0]);
+            }
+
+            $this->recordSaved($entity, $companions, $before, $assigned);
+            $this->eventDispatcher?->dispatch(new EntityUpdated($entity, static::ENTITY_CLASS));
+        }
+
+        return $matched;
+    }
+
+    /**
+     * Whether the row with the key holds the guarded values.
+     *
+     * It is read from the primary, with a locking read except on SQLite: a replica or the REPEATABLE READ
+     * snapshot of a transaction could answer with a state the row no longer has. SQLite has no row locks,
+     * and a write already locks the whole database.
+     *
+     * @param list<mixed> $guardBindings
+     * @param array<string, mixed> $values Columns that must hold these values too (null-safe)
+     */
+    private function rowMatches(
+        mixed $id,
+        string $guard,
+        array $guardBindings,
+        array $values = [],
+    ): bool {
+        $sql = sprintf(
+            'SELECT 1 FROM %s WHERE %s = ? AND %s',
+            $this->quote($this->metadata->tableName),
+            $this->quote($this->metadata->getPrimaryKeyProperty()->columnName),
+            $guard,
+        );
+
+        foreach (array_keys($values) as $column) {
+            $sql .= ' AND ' . $this->quote($column) . ' <=> ?';
+        }
+
+        if ($this->connection->driverName() !== 'sqlite') {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $bindings = [$id, ...$guardBindings, ...array_values($values)];
+
+        $rows = $this->connection instanceof PrimaryReadInterface
+            ? $this->connection->onPrimary(fn (): array => $this->connection->query($sql, $bindings))
+            : $this->connection->query($sql, $bindings);
+
+        return $rows !== [];
+    }
+
+    /**
+     * A guarded property that the entity did not change is not written, so the guard alone would answer
+     * true while the row keeps another value. An entity that holds such a property is out of date.
+     *
+     * @param array<string, mixed> $expected
+     * @param array<string> $dirty
+     * @throws EntityException|RepositoryException
+     */
+    private function assertGuardedPropertiesCurrent(
+        Entity $entity,
+        array $expected,
+        array $dirty,
+    ): void {
+        foreach ($expected as $key => $value) {
+            $property = $this->guardProperty($key);
+            $reflection = new ReflectionProperty($entity, $property->name);
+
+            if (
+                in_array($property->name, $dirty, true)
+                || $property->name === $this->metadata->updatedAtProperty
+                || $property->isPrimaryKey
+                || !array_key_exists($property->name, $this->hydrator->getOriginalValues($entity))
+                || !$reflection->isInitialized($entity)
+            ) {
+                continue;
+            }
+
+            $current = $this->hydrator->toDatabaseValue($reflection->getValue($entity), $property);
+
+            // An expected value goes through the property's type, as findBy() would match it: '3' for an int 3.
+            $expectedValue = $value === null
+                ? null
+                : $this->hydrator->toDatabaseValue(
+                    $this->hydrator->toPhpValue($this->criteriaValue($key, $value), $property),
+                    $property,
+                );
+
+            if ($current !== $expectedValue) {
+                throw RepositoryException::staleGuardedProperty(static::ENTITY_CLASS, $property->name);
+            }
+        }
+    }
+
+    /**
+     * The property an expected value of saveIf() is about, named by the property or its column.
+     *
+     * @throws RepositoryException
+     */
+    private function guardProperty(
+        string|int $key,
+    ): PropertyMetadata {
+        return $this->metadata->properties[$key]
+            ?? $this->metadata->getPropertyByColumn((string) $key)
+            ?? throw RepositoryException::unknownGuardKey(static::ENTITY_CLASS, (string) $key);
+    }
+
+    /**
+     * Turn the expected values of saveIf() into a WHERE condition and its bindings.
+     *
+     * @param array<string, mixed> $expected
+     * @return array{string, list<mixed>}
+     *
+     * @throws EntityException|RepositoryException
+     */
+    private function compileGuard(
+        array $expected,
+    ): array {
+        if ($expected === []) {
+            throw RepositoryException::emptyExpectation(static::class);
+        }
+
+        $conditions = [];
+        $bindings = [];
+
+        foreach ($expected as $key => $value) {
+            $columnName = $this->guardProperty($key)->columnName;
+            $column = $this->quote($columnName);
+
+            if ($value === null) {
+                $conditions[] = $column . ' IS NULL';
+
+                continue;
+            }
+
+            $binding = $this->criteriaValue($key, $value);
+
+            if ($binding === null) {
+                throw RepositoryException::nullCriterion(static::class, 'saveIf', (string) $key, $columnName);
+            }
+
+            $conditions[] = $column . ' = ?';
+            $bindings[] = $binding;
+        }
+
+        return [implode(' AND ', $conditions), $bindings];
     }
 
     /**
@@ -1242,7 +1460,102 @@ abstract class Repository implements RepositoryInterface
         $assigned = $this->assignedProperties();
         $before = $this->rollbackTracker->before($entity, $assigned);
 
-        $pkColumn = $this->metadata->getPrimaryKeyProperty()->columnName;
+        $reflection = new ReflectionClass($entity);
+
+        ['data' => $data, 'dirty' => $dirtyProperties, 'companions' => $participatingCompanions]
+            = $this->collectChanges($entity);
+
+        // Get the primary key value for the WHERE clause
+        $id = $reflection->getProperty($this->metadata->primaryKey)->getValue($entity);
+
+        // If no fields are dirty (parent + companions), skip the update. An entity without a
+        // snapshot was never loaded or saved: its key was set by hand, so the row may not exist.
+        if ($data === []) {
+            if (!$this->hydrator->hasOriginalValues($entity)) {
+                $this->assertRowExists($id);
+            }
+
+            return;
+        }
+
+        $touch = $this->updatedAtWrite($dirtyProperties);
+
+        if ($touch !== null) {
+            [$now, $updatedAtColumn, $updatedAtValue] = $touch;
+            $reflection->getProperty($this->metadata->updatedAtProperty)->setValue($entity, $now);
+            $data[$updatedAtColumn] = $updatedAtValue;
+        }
+
+        $bindings = array_values($data);
+        $bindings[] = $id;
+
+        if ($this->connection->execute($this->updateSql(array_keys($data)), $bindings) === 0) {
+            $this->assertRowExists($id);
+        }
+
+        $this->recordSaved($entity, $participatingCompanions, $before, $assigned);
+    }
+
+    /**
+     * The UPDATE of the columns, by the primary key and, when given, a guard condition.
+     *
+     * @param array<string> $columns
+     */
+    private function updateSql(
+        array $columns,
+        ?string $guard = null,
+    ): string {
+        $sql = sprintf(
+            'UPDATE %s SET %s WHERE %s = ?',
+            $this->quote($this->metadata->tableName),
+            implode(', ', array_map(fn (string $column): string => $this->quote($column) . ' = ?', $columns)),
+            $this->quote($this->metadata->getPrimaryKeyProperty()->columnName),
+        );
+
+        return $guard === null
+            ? $sql
+            : "$sql AND $guard";
+    }
+
+    /**
+     * The instant an update writes to the #[Timestamps] updated-at column, with that column and the value
+     * to bind. Null when the entity has no updated-at property or the caller changed it.
+     *
+     * @param array<string> $dirty
+     * @return array{DateTimeImmutable, string, mixed}|null
+     * @throws EntityException
+     */
+    private function updatedAtWrite(
+        array $dirty,
+    ): ?array {
+        $updatedAt = $this->metadata->updatedAtProperty;
+
+        if (
+            $updatedAt === null
+            || in_array($updatedAt, $dirty, true)
+        ) {
+            return null;
+        }
+
+        $now = $this->now();
+        $updatedAtMetadata = $this->metadata->properties[$updatedAt];
+
+        return [$now, $updatedAtMetadata->columnName, $this->hydrator->toDatabaseValue($now, $updatedAtMetadata)];
+    }
+
+    /**
+     * Collect what an update writes: the dirty columns of the entity and its companions, with their
+     * database values.
+     *
+     * A companion with a snapshot, even an empty one, writes its dirty properties. One without a
+     * snapshot was attached after loading, or to a new entity: it writes every initialised property.
+     *
+     * @return array{data: array<string, mixed>, dirty: array<string>, companions: array<array{Entity, EntityMetadata}>}
+     * @throws EntityException|RepositoryException
+     */
+    private function collectChanges(
+        Entity $entity,
+    ): array {
         $propertyToColumn = $this->metadata->getPropertyToColumnMap();
 
         // Get the dirty properties for the parent
@@ -1265,9 +1578,7 @@ abstract class Repository implements RepositoryInterface
             $data[$columnName] = $this->hydrator->toDatabaseValue($value, $this->metadata->properties[$propertyName]);
         }
 
-        // Collect the companion data. A companion with a snapshot, even an empty one, writes its
-        // dirty properties. One without a snapshot was attached after loading, or to a new
-        // entity: it writes every initialised property.
+        // Collect the companion data.
         $participatingCompanions = [];
 
         foreach ($entity->companions() as $companion) {
@@ -1298,54 +1609,27 @@ abstract class Repository implements RepositoryInterface
             $participatingCompanions[] = [$companion, $companionMetadata];
         }
 
-        // Get the primary key value for the WHERE clause
-        $id = $reflection->getProperty($this->metadata->primaryKey)->getValue($entity);
+        return ['data' => $data, 'dirty' => $dirtyProperties, 'companions' => $participatingCompanions];
+    }
 
-        // If no fields are dirty (parent + companions), skip the update. An entity without a
-        // snapshot was never loaded or saved: its key was set by hand, so the row may not exist.
-        if ($data === []) {
-            if (!$this->hydrator->hasOriginalValues($entity)) {
-                $this->assertRowExists($id);
-            }
-
-            return;
-        }
-
-        $updatedAt = $this->metadata->updatedAtProperty;
-
-        if (
-            $updatedAt !== null
-            && !in_array($updatedAt, $dirtyProperties, true)
-        ) {
-            $now = $this->now();
-            $reflection->getProperty($updatedAt)->setValue($entity, $now);
-            $updatedAtMetadata = $this->metadata->properties[$updatedAt];
-            $data[$updatedAtMetadata->columnName] = $this->hydrator->toDatabaseValue($now, $updatedAtMetadata);
-        }
-
-        $setClauses = array_map(
-            fn (string $column): string => $this->quote($column) . ' = ?',
-            array_keys($data),
-        );
-
-        $sql = sprintf(
-            'UPDATE %s SET %s WHERE %s = ?',
-            $this->quote($this->metadata->tableName),
-            implode(', ', $setClauses),
-            $this->quote($pkColumn),
-        );
-
-        $bindings = array_values($data);
-        $bindings[] = $id;
-
-        if ($this->connection->execute($sql, $bindings) === 0) {
-            $this->assertRowExists($id);
-        }
-
+    /**
+     * Refresh the snapshots of a saved entity and its participating companions, and record the save
+     * for a transaction rollback.
+     *
+     * @param array<array{Entity, EntityMetadata}> $companions
+     * @param list<string> $assigned
+     * @throws EntityException
+     */
+    private function recordSaved(
+        Entity $entity,
+        array $companions,
+        ?EntityState $before,
+        array $assigned,
+    ): void {
         $this->hydrator->registerOriginalValues($entity, $this->metadata);
 
         // Refresh original values snapshots for participating companions
-        $this->registerCompanionSnapshots($participatingCompanions);
+        $this->registerCompanionSnapshots($companions);
 
         $this->rollbackTracker->record($entity, $before, $assigned);
     }

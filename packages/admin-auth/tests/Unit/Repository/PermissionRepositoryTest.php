@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\AdminAuth\Tests\Unit\Repository;
 
 use Marko\AdminAuth\Entity\Permission;
+use Marko\AdminAuth\Exceptions\AdminAuthException;
 use Marko\AdminAuth\Repository\PermissionRepository;
 use Marko\AdminAuth\Repository\PermissionRepositoryInterface;
 use Marko\Database\Connection\ConnectionInterface;
@@ -61,6 +62,34 @@ it('can find a permission by id using inherited find method', function (): void 
         ->and($permission->key)->toBe('blog.posts.create')
         ->and($permission->label)->toBe('Create Posts')
         ->and($permission->group)->toBe('blog');
+});
+
+it('checks the permission key in saveIf()', function (): void {
+    $row = [
+        'id' => 1,
+        'key' => 'blog.posts.create',
+        'label' => 'Create Posts',
+        'group' => 'blog',
+        'created_at' => '2024-01-01 00:00:00',
+    ];
+    $queryHistory = [];
+    $metadataFactory = new EntityMetadataFactory();
+    $repository = new PermissionRepository(
+        createPermissionMockConnectionWithHistory([$row], $queryHistory),
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
+    );
+    $permission = $repository->find(1);
+    $permission->label = 'Add Posts';
+
+    $saved = $repository->saveIf($permission, ['label' => 'Create Posts']);
+    $queriesBefore = count($queryHistory);
+    $permission->key = 'Blog.Posts.Create';
+
+    expect($saved)->toBeTrue()
+        ->and(fn () => $repository->saveIf($permission, ['label' => 'Add Posts']))
+        ->toThrow(AdminAuthException::class, "Permission key 'Blog.Posts.Create' is not a valid permission key")
+        ->and(count($queryHistory))->toBe($queriesBefore);
 });
 
 it('finds permissions by key', function (): void {

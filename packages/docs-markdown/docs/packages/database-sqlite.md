@@ -129,7 +129,7 @@ Rebuilds need the table's current definition, which `marko/database` supplies to
 
 ## Query Builder
 
-The query builder supports the same surface as the other drivers: `INSERT ... ON CONFLICT` upserts, `RETURNING`, right joins, unions, subqueries, aggregates and pagination. SQLite needs `LIMIT` before `OFFSET`, so an offset-only query is compiled with `LIMIT -1`.
+The query builder supports the same surface as the other drivers: `INSERT ... ON CONFLICT` upserts, `RETURNING`, right joins, unions, subqueries, aggregates and pagination. SQLite needs `LIMIT` before `OFFSET`, so an offset-only query is compiled with `LIMIT -1`. `update()` accepts [`Sql::expr()`](/docs/packages/database/#updating-with-expressions) values, and `increment()` and `updateReturning()` work as on PostgreSQL.
 
 The builder converts dates and backed enums, see [Dates and enums in queries](/docs/packages/database/#dates-and-enums-in-queries). `SqliteQueryBuilder` and `SqliteQueryBuilderFactory` take an optional last constructor argument, `databaseTimezoneConfig`; dates are written in UTC when it is omitted. `SqliteConnection` and `SqliteStatement` throw a `ConnectionException` naming the parameter for an object that cannot be bound.
 

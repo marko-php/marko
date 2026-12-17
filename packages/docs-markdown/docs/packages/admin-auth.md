@@ -334,9 +334,9 @@ Permission keys, role slugs and admin emails are unique columns. MySQL and Maria
 
 | Value | Format | Enforced by |
 |-------|--------|-------------|
-| Permission key | Lowercase segments of `a-z`, `0-9`, `_` and `-` separated by dots (`catalog.products.view`). Segments after the first may contain `*` (`catalog.*`, `catalog.products.ed*`), and `*` alone grants everything | `PermissionRegistryInterface::register()`, `#[AdminPermission]` discovery, `PermissionRepository::save()`/`insertBatch()` throw `AdminAuthException::invalidPermissionKey()`; `findByKey()` returns `null` |
-| Role slug | Lowercase segments of `a-z`, `0-9`, `_` and `-` separated by dots (`content-editor`), no `*` | `RoleRepository::save()`/`insertBatch()` and `isSlugUnique()` throw `AdminAuthException::invalidRoleSlug()`; `findBySlug()` returns `null` |
-| Admin email | Lowercased with `mb_strtolower()` | `AdminUserRepository::save()`/`insertBatch()` store it lowercased and `findByEmail()` looks it up lowercased |
+| Permission key | Lowercase segments of `a-z`, `0-9`, `_` and `-` separated by dots (`catalog.products.view`). Segments after the first may contain `*` (`catalog.*`, `catalog.products.ed*`), and `*` alone grants everything | `PermissionRegistryInterface::register()`, `#[AdminPermission]` discovery, `PermissionRepository::save()`/`saveIf()`/`insertBatch()` throw `AdminAuthException::invalidPermissionKey()`; `findByKey()` returns `null` |
+| Role slug | Lowercase segments of `a-z`, `0-9`, `_` and `-` separated by dots (`content-editor`), no `*` | `RoleRepository::save()`/`saveIf()`/`insertBatch()` and `isSlugUnique()` throw `AdminAuthException::invalidRoleSlug()`; `findBySlug()` returns `null` |
+| Admin email | Lowercased with `mb_strtolower()` | `AdminUserRepository::save()`/`saveIf()`/`insertBatch()` store it lowercased and `findByEmail()` looks it up lowercased |
 
 The patterns are `IdentifierFormat::PERMISSION_KEY_PATTERN` and `IdentifierFormat::ROLE_SLUG_PATTERN`; check a value with `IdentifierFormat::isPermissionKey()` or `IdentifierFormat::isRoleSlug()`.
 

@@ -83,6 +83,27 @@ describe('DatabaseQueue attempt persistence', function (): void {
         expect((int) jobsRow($connection, $id)['attempts'])->toBe(1);
     });
 
+    it('reserves a job and counts the attempt in one guarded update', function (): void {
+        $connection = SqliteConnection::withQueueTables();
+        $clock = new FakeClock('2026-10-05 12:00:00');
+        $queue = attemptsQueue($connection, clock: $clock);
+        $id = $queue->push(new TestJob())->id;
+        $connection->statements = [];
+
+        $queue->pop();
+        $updates = array_values(array_filter(
+            $connection->statements,
+            fn (string $sql): bool => str_starts_with($sql, 'UPDATE'),
+        ));
+        $row = jobsRow($connection, $id);
+
+        expect($updates)->toHaveCount(1)
+            ->and($updates[0])->toContain('attempts')
+            ->and($updates[0])->toContain('reserved_at IS NULL OR reserved_at <=')
+            ->and($row['reserved_at'])->toBe('2026-10-05 12:00:00')
+            ->and((int) $row['attempts'])->toBe(1);
+    });
+
     it('rewrites the payload with the incremented attempt count on release', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $queue = attemptsQueue($connection);

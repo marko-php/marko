@@ -364,7 +364,9 @@ MySQL commits implicitly before any DDL statement (`CREATE`, `ALTER`, `DROP`, `T
 | `get(): array` | Execute and return all matching rows |
 | `first(): ?array` | Execute and return the first row, or `null` |
 | `insert(array $data, ?string $primaryKey = null): int` | Insert a row and return the last insert ID. The `$primaryKey` parameter is accepted for interface compatibility but ignored --- MySQL always uses `lastInsertId()`. |
-| `update(array $data): int` | Update matching rows and return the affected count |
+| `update(array $data): int` | Update matching rows and return the affected count. A value may be a [`Sql::expr()`](/docs/packages/database/#updating-with-expressions) |
+| `increment(string $column, int\|float $amount = 1): int` | Add to a column (a negative amount subtracts) and return the affected count |
+| `updateReturning(array $data, array $columns): array` | Not supported on MySQL and MariaDB: throws `UnsupportedFeatureException` |
 | `delete(): int` | Delete matching rows and return the affected count |
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
 | `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |

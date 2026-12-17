@@ -429,7 +429,9 @@ It converts dates and backed enums, see [Dates and enums in queries](/docs/packa
 | `get(): array` | Execute SELECT and return all rows |
 | `first(): ?array` | Execute SELECT with LIMIT 1 and return the row or `null` |
 | `insert(array $data, ?string $primaryKey = null): int` | Insert a row and return the generated primary key via `RETURNING`. Defaults to `id`; pass the column name when the table uses a non-`id` primary key. Throws `InsertReturningException` if the `RETURNING` clause does not produce the expected column. |
-| `update(array $data): int` | Update matching rows and return affected count |
+| `update(array $data): int` | Update matching rows and return affected count. A value may be a [`Sql::expr()`](/docs/packages/database/#updating-with-expressions) |
+| `increment(string $column, int\|float $amount = 1): int` | Add to a column (a negative amount subtracts) and return the affected count |
+| `updateReturning(array $data, array $columns): array` | Update matching rows and return the given columns (`UPDATE ... RETURNING`) |
 | `delete(): int` | Delete matching rows and return affected count |
 | `count(?string $column = null): int` | Return the count of matching rows (`COUNT(*)` or `COUNT(column)`) |
 | `sum(string $column): int\|float\|null` | Return the sum of a column, or `null` when no row matches |

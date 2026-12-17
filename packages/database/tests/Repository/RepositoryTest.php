@@ -1453,6 +1453,20 @@ function createMockQueryBuilder(
             return 1;
         }
 
+        public function updateReturning(
+            array $data,
+            array $columns,
+        ): array {
+            return [];
+        }
+
+        public function increment(
+            string $column,
+            int|float $amount = 1,
+        ): int {
+            return 1;
+        }
+
         public function delete(): int
         {
             return 1;

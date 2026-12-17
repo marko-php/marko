@@ -7,6 +7,7 @@ namespace Marko\AdminAuth\Tests\Unit\Repository;
 use Closure;
 use Marko\AdminAuth\Entity\Permission;
 use Marko\AdminAuth\Entity\Role;
+use Marko\AdminAuth\Events\RoleUpdated;
 use Marko\AdminAuth\Exceptions\AdminAuthException;
 use Marko\AdminAuth\Repository\RoleRepository;
 use Marko\AdminAuth\Repository\RoleRepositoryInterface;
@@ -16,6 +17,7 @@ use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Repository\Repository;
+use Marko\Testing\Fake\FakeEventDispatcher;
 use PDO;
 use ReflectionClass;
 use RuntimeException;
@@ -129,6 +131,60 @@ it('saves a role with a canonical slug', function (): void {
 
     expect($queryHistory[0]['sql'])->toStartWith('INSERT')
         ->and($queryHistory[0]['bindings'])->toContain('content-editor');
+});
+
+it('checks the role slug in saveIf() and dispatches the updated event only when it matched', function (): void {
+    $row = [
+        'id' => 1,
+        'name' => 'Administrator',
+        'slug' => 'admin',
+        'description' => 'Full access',
+        'is_super_admin' => '1',
+        'created_at' => '2024-01-01 00:00:00',
+        'updated_at' => '2024-01-01 00:00:00',
+    ];
+    $outcomes = [];
+
+    foreach ([[1, 'admins'], [0, 'admins'], [1, 'Admins']] as [$affectedRows, $slug]) {
+        $queryHistory = [];
+        $eventDispatcher = new FakeEventDispatcher();
+        $metadataFactory = new EntityMetadataFactory();
+        $repository = new RoleRepository(
+            createRoleMockConnectionWithHistory([$row], $queryHistory, $affectedRows),
+            $metadataFactory,
+            new EntityHydrator($metadataFactory),
+            eventDispatcher: $eventDispatcher,
+        );
+        $role = $repository->find(1);
+        $role->slug = $slug;
+        $historyBefore = count($queryHistory);
+
+        try {
+            $saved = $repository->saveIf($role, ['name' => 'Administrator']);
+            $failure = null;
+        } catch (AdminAuthException $exception) {
+            $saved = null;
+            $failure = $exception;
+        }
+
+        $outcomes[] = [
+            'saved' => $saved,
+            'failure' => $failure,
+            'queries' => count($queryHistory) - $historyBefore,
+            'updatedEvents' => count(array_filter(
+                $eventDispatcher->dispatched,
+                fn (object $event): bool => $event instanceof RoleUpdated,
+            )),
+        ];
+    }
+
+    expect($outcomes[0]['saved'])->toBeTrue()
+        ->and($outcomes[0]['updatedEvents'])->toBe(1)
+        ->and($outcomes[1]['saved'])->toBeFalse()
+        ->and($outcomes[1]['updatedEvents'])->toBe(0)
+        ->and($outcomes[2]['failure']?->getMessage())->toContain("Role slug 'Admins' is not a valid role slug")
+        ->and($outcomes[2]['queries'])->toBe(0)
+        ->and($outcomes[2]['updatedEvents'])->toBe(0);
 });
 
 it('throws invalidRoleSlug from insertBatch and inserts nothing when any slug is non-canonical', function (): void {
@@ -708,10 +764,11 @@ function createRoleMockConnection(
 function createRoleMockConnectionWithHistory(
     array $queryResult = [],
     ?array &$queryHistory = null,
+    int $affectedRows = 1,
 ): ConnectionInterface {
     $queryHistory ??= [];
 
-    return new class ($queryResult, $queryHistory) implements ConnectionInterface
+    return new class ($queryResult, $queryHistory, $affectedRows) implements ConnectionInterface
     {
         /**
          * @param array<array<string, mixed>> $queryResult
@@ -721,6 +778,7 @@ function createRoleMockConnectionWithHistory(
             private readonly array $queryResult,
             /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
             private array &$queryHistory,
+            private readonly int $affectedRows,
         ) {}
 
         public function connect(): void {}
@@ -750,7 +808,7 @@ function createRoleMockConnectionWithHistory(
         ): int {
             $this->queryHistory[] = ['sql' => $sql, 'bindings' => $bindings];
 
-            return 1;
+            return $this->affectedRows;
         }
 
         public function prepare(

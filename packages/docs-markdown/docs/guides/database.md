@@ -198,6 +198,8 @@ class PostRepository extends Repository
 
 `query()` returns a `RepositoryQueryBuilder` pre-scoped to the repository's table. It exposes the full query builder (`where`, `whereIn`, `whereNotNull`, joins, `orderBy`, `limit`, etc.), filters on relationships with `whereHas()` / `whereDoesntHave()`, and terminates with `getEntities()` for an `EntityCollection` or `firstEntity()` for a single hydrated entity. Fall back to `get()` / `first()` only when you want raw arrays (reports, aggregates).
 
+When several processes may change the same row, `saveIf($entity, ['status' => 'queued'])` saves only if the row still holds the expected values and returns whether it did. To let the database compute a value, pass `Sql::expr('attempts + 1')` to `update()`, or use `increment()`. See [Guarded Updates](/docs/packages/database/#guarded-updates) and [Updating with expressions](/docs/packages/database/#updating-with-expressions).
+
 Use `with()` to eager-load relationships and avoid N+1 queries. Nested relationships use dot notation:
 
 ```php

@@ -691,10 +691,106 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         array $data,
     ): int {
         $this->bindings = [];
+
+        return $this->executeUpdate($this->compileSetClause($data));
+    }
+
+    /**
+     * @throws InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    public function updateReturning(
+        array $data,
+        array $columns,
+    ): array {
+        $returning = $this->compileReturningColumns($columns);
+        $this->bindings = [];
+        $sql = $this->buildUpdateSql($this->compileSetClause($data));
+
+        return $this->connection->query($sql . ' RETURNING ' . $returning, $this->bindings);
+    }
+
+    /**
+     * @param list<string> $columns
+     * @throws InvalidColumnException
+     */
+    private function compileReturningColumns(
+        array $columns,
+    ): string {
+        if ($columns === []) {
+            throw InvalidColumnException::noReturningColumns();
+        }
+
+        if ($columns === ['*']) {
+            return '*';
+        }
+
+        foreach ($columns as $column) {
+            IdentifierValidator::assertValidIdentifier($column);
+        }
+
+        return implode(', ', array_map($this->quoteIdentifier(?), $columns));
+    }
+
+    /**
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    public function increment(
+        string $column,
+        int|float $amount = 1,
+    ): int {
+        IdentifierValidator::assertValidIdentifier($column);
+        $quotedColumn = $this->quoteIdentifier($column);
+        $this->bindings = [$amount];
+
+        return $this->executeUpdate(sprintf('%s = %s + ?', $quotedColumn, $quotedColumn));
+    }
+
+    /**
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    private function executeUpdate(
+        string $setClause,
+    ): int {
+        return $this->connection->execute($this->buildUpdateSql($setClause), $this->bindings);
+    }
+
+    /**
+     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     */
+    private function buildUpdateSql(
+        string $setClause,
+    ): string {
+        $sql = sprintf(
+            'UPDATE %s SET %s',
+            $this->compileTableReference(),
+            $setClause,
+        );
+
+        return $sql . $this->buildWhereClause();
+    }
+
+    /**
+     * The `col = ?, col = expr` list of an UPDATE, with its bindings added to $this->bindings in order.
+     *
+     * @param array<string, mixed> $data Column => value, or Column => Sql
+     * @throws InvalidBindingException|InvalidColumnException
+     */
+    private function compileSetClause(
+        array $data,
+    ): string {
         $setParts = [];
 
         foreach ($data as $column => $value) {
             IdentifierValidator::assertValidIdentifier($column);
+
+            if ($value instanceof Sql) {
+                IdentifierValidator::assertNoDangerousPatterns($value->sql, $this->hashStartsComment());
+                $setParts[] = sprintf('%s = %s', $this->quoteIdentifier($column), $value->sql);
+                array_push($this->bindings, ...array_values($this->bindingValues($value->bindings)));
+
+                continue;
+            }
+
             $setParts[] = sprintf(
                 '%s = ?',
                 $this->quoteIdentifier($column),
@@ -702,15 +798,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
             $this->bindings[] = $this->bindingValue($value, $column);
         }
 
-        $sql = sprintf(
-            'UPDATE %s SET %s',
-            $this->compileTableReference(),
-            implode(', ', $setParts),
-        );
-
-        $sql .= $this->buildWhereClause();
-
-        return $this->connection->execute($sql, $this->bindings);
+        return implode(', ', $setParts);
     }
 
     /**
