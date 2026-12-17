@@ -10,6 +10,7 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Exceptions\ChannelException;
 use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeUuidGenerator;
 
 test('it implements ChannelInterface', function (): void {
     $reflection = new ReflectionClass(DatabaseChannel::class);
@@ -45,6 +46,35 @@ test('it inserts notification record into database', function (): void {
     expect($capturedSql)->toContain('INSERT INTO "notifications"')
         ->and($capturedBindings)->toBeArray()
         ->and($capturedBindings)->toHaveCount(7);
+});
+
+test('it takes the notification id from the injected UUID generator', function (): void {
+    $capturedBindings = null;
+
+    $connection = $this->createStub(ConnectionInterface::class);
+    $connection->method('execute')
+        ->willReturnCallback(function (string $sql, array $bindings) use (&$capturedBindings) {
+            $capturedBindings = $bindings;
+
+            return 1;
+        });
+
+    $notifiable = $this->createStub(NotifiableInterface::class);
+    $notifiable->method('getNotifiableType')->willReturn('App\\Entity\\User');
+    $notifiable->method('getNotifiableId')->willReturn(1);
+
+    $notification = $this->createStub(NotificationInterface::class);
+    $notification->method('toDatabase')->willReturn(['key' => 'value']);
+
+    $channel = new DatabaseChannel(
+        $connection,
+        new FakeClock(),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        new FakeUuidGenerator(uuids: ['33333333-3333-4333-8333-333333333333']),
+    );
+    $channel->send($notifiable, $notification);
+
+    expect($capturedBindings[0])->toBe('33333333-3333-4333-8333-333333333333');
 });
 
 test('it stores notification type as class name', function (): void {

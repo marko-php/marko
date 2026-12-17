@@ -250,13 +250,13 @@ Reading the key back needs `INSERT ... RETURNING`, which the connection reports 
 Without `generated: true`, the key must be set before saving. A database default on the column still fills the key of rows inserted without one, such as rows from raw SQL or another application. On MySQL, set the key in PHP even when the column has a `UUID()` default:
 
 ```php
-use Ramsey\Uuid\Uuid;
-
 $article = new Article();
-$article->id = Uuid::uuid4()->toString();
+$article->id = $this->uuidGenerator->generate(); // Marko\Core\Id\UuidGeneratorInterface, injected
 $article->title = 'Hello';
-$articleRepository->save($article);
+$this->articleRepository->save($article);
 ```
+
+[`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids) comes with `marko/core` and returns version 4 UUIDs.
 
 Saving or batch-inserting an entity whose key is unset or `null`, when the key is neither `autoIncrement` nor `generated`, throws a `RepositoryException` saying to set the key or mark the column `generated: true`. The row never reaches the database as a `NULL` key.
 

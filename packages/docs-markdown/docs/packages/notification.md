@@ -522,7 +522,7 @@ class SmsChannel implements ChannelInterface, BatchChannelInterface
 }
 ```
 
-The built-in `DatabaseChannel` implements `BatchChannelInterface` and persists multiple recipients via chunked multi-row INSERTs inside one transaction, so a batch is stored whole or not at all. It stamps `created_at` from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that passes a [`FakeClock`](/docs/packages/testing/#fakeclock) gets a known timestamp. The time is converted to the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default) before it is written, whatever timezone the clock is in.
+The built-in `DatabaseChannel` implements `BatchChannelInterface` and persists multiple recipients via chunked multi-row INSERTs inside one transaction, so a batch is stored whole or not at all. It stamps `created_at` from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that passes a [`FakeClock`](/docs/packages/testing/#fakeclock) gets a known timestamp. The time is converted to the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default) before it is written, whatever timezone the clock is in. The `id` of each row comes from core's [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids).
 
 ```php
 use Marko\Notification\Contracts\BatchChannelInterface;

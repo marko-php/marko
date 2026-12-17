@@ -3,9 +3,9 @@ title: marko/testing
 description: Reusable fakes with built-in assertions that eliminate test boilerplate.
 ---
 
-Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, encryption, the clock, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
+Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
 
-Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeConfirmationPrompter`.
+Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
 
 ## Installation
 
@@ -354,6 +354,21 @@ $sleeper->assertNotSlept();
 ```
 
 The connection sleeps once per retry, including a `0` delay. It never sleeps after the last attempt, with `attempts: 1`, or in a nested `transaction()`. For repeatable default (jittered) delays, pass a seeded `new Randomizer(new Mt19937($seed))` as the second `TransactionBackoff` argument.
+
+### FakeUuidGenerator
+
+`FakeUuidGenerator` implements core's [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids) with values you know in advance. Pass the UUIDs to return, in order:
+
+```php
+use Marko\Testing\Fake\FakeUuidGenerator;
+
+$uuidGenerator = new FakeUuidGenerator(['5f0c1b52-6a0e-4d0f-8a59-6f2f3c1f7d10']);
+
+$uuidGenerator->generate(); // 5f0c1b52-6a0e-4d0f-8a59-6f2f3c1f7d10
+$uuidGenerator->generate(); // throws AssertionFailedException: none left
+```
+
+An empty list means that the code under test may not generate a UUID at all. Without a list, the fake never runs out: it counts up from `00000000-0000-4000-8000-000000000001`, so every test run sees the same valid version 4 UUIDs.
 
 ### FakeConfirmationPrompter
 
@@ -1485,6 +1500,15 @@ public function sleep(int $milliseconds): void;
 public function clear(): void;
 public function assertSlept(int ...$milliseconds): void;
 public function assertNotSlept(): void;
+```
+
+### FakeUuidGenerator
+
+```php
+public function __construct(
+    ?array $uuids = null, // list<string>; null counts up from 00000000-0000-4000-8000-000000000001
+);
+public function generate(): string;
 ```
 
 ### FakeConfirmationPrompter
