@@ -25,6 +25,7 @@ use Marko\Testing\Fake\Filesystem\FakeDirectUploads;
 use Marko\Testing\Fake\Filesystem\FakeRangedReads;
 use Marko\Testing\Fake\Filesystem\FakeSignedUrls;
 use Marko\Testing\Fake\Filesystem\FakeTemporaryUrls;
+use Marko\Testing\Http\AssertionCounter;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -515,6 +516,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         if (!$this->exists($path)) {
             throw AssertionFailedException::expectedPathExists($path);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -526,6 +529,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         if ($this->exists($path)) {
             throw AssertionFailedException::unexpectedPathExists($path);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -540,6 +545,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         if ($file['contents'] !== $expected) {
             throw AssertionFailedException::unexpectedContent($path, $expected, $file['contents']);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -559,6 +566,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         if ($children !== []) {
             throw AssertionFailedException::expectedDirectoryEmpty($path, $children);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -569,6 +578,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
     public function assertNoPendingUploads(): void
     {
         $this->directUploads?->assertNoPending();
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -582,6 +593,8 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('files written', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**

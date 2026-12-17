@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use DateMalformedStringException;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 /**
  * Records sleeps instead of pausing, so tests assert the waits code makes
@@ -63,6 +64,8 @@ class FakeSleeper implements SleeperInterface
         $expected = array_values($milliseconds);
 
         if ($expected === $this->sleeps) {
+            AssertionCounter::passed();
+
             return;
         }
 
@@ -82,6 +85,8 @@ class FakeSleeper implements SleeperInterface
     public function assertNotSlept(): void
     {
         if ($this->sleeps === []) {
+            AssertionCounter::passed();
+
             return;
         }
 

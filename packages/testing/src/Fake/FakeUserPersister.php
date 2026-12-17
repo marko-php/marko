@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\UserPersisterInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 /**
  * Records every user it is asked to persist instead of saving it.
@@ -59,6 +60,8 @@ class FakeUserPersister implements UserPersisterInterface
         if (!$this->wasPersisted($user)) {
             throw AssertionFailedException::expectedContains('persisted users', self::describe($user));
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -69,6 +72,8 @@ class FakeUserPersister implements UserPersisterInterface
         if ($this->persisted !== []) {
             throw AssertionFailedException::expectedEmpty('persisted users');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

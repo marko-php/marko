@@ -13,6 +13,7 @@ use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\Http\RecordedRequest;
+use Marko\Testing\Http\AssertionCounter;
 
 /**
  * In-memory HttpClientInterface for tests.
@@ -195,6 +196,8 @@ class FakeHttpClient implements HttpClientInterface
         if (!$matched) {
             throw AssertionFailedException::unexpectedEmpty('matching requests');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -208,6 +211,8 @@ class FakeHttpClient implements HttpClientInterface
         if (array_any($this->requests, fn (RecordedRequest $request): bool => (bool) $callback($request))) {
             throw AssertionFailedException::unexpectedContains('requests', 'a request matching the callback');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -221,6 +226,8 @@ class FakeHttpClient implements HttpClientInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('requests', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -231,6 +238,8 @@ class FakeHttpClient implements HttpClientInterface
         if ($this->requests !== []) {
             throw AssertionFailedException::expectedEmpty('requests');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

@@ -8,6 +8,7 @@ use Marko\Cache\AbstractInMemoryCache;
 use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Clock\SystemClock;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 
@@ -46,6 +47,8 @@ class FakeCache extends AbstractInMemoryCache
         ) {
             throw AssertionFailedException::unexpectedCacheValue($key, $value);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -57,6 +60,8 @@ class FakeCache extends AbstractInMemoryCache
         if ($this->has($key)) {
             throw AssertionFailedException::unexpectedCacheKey($key, $this->liveKeys());
         }
+
+        AssertionCounter::passed();
     }
 
     protected function defaultTtl(): Duration

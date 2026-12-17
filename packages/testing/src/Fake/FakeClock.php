@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use DateMalformedStringException;
 use DateTimeImmutable;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -70,6 +71,8 @@ class FakeClock implements ClockInterface
         $expected = $this->toDateTime($expected);
 
         if ($expected == $this->now) {
+            AssertionCounter::passed();
+
             return;
         }
 

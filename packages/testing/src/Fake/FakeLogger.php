@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Log\LogLevel;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 class FakeLogger implements LoggerInterface
 {
@@ -110,6 +111,8 @@ class FakeLogger implements LoggerInterface
         if (!$found) {
             throw AssertionFailedException::expectedContains('log entries', $message);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -120,6 +123,8 @@ class FakeLogger implements LoggerInterface
         if ($this->entries !== []) {
             throw AssertionFailedException::expectedEmpty('log entries');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

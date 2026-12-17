@@ -15,6 +15,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 use ReflectionException;
 use Time\Duration;
 
@@ -211,6 +212,8 @@ class FakeQueue implements QueueInterface
                 throw AssertionFailedException::expectedContains('queue', $jobClass);
             }
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -229,6 +232,8 @@ class FakeQueue implements QueueInterface
         if ($actual !== 1) {
             throw AssertionFailedException::expectedCount("$jobClass jobs pushed", 1, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -252,6 +257,8 @@ class FakeQueue implements QueueInterface
         if ($matches === []) {
             throw AssertionFailedException::expectedContains('skipped jobs', $jobClass);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -268,6 +275,8 @@ class FakeQueue implements QueueInterface
         if (count($matches) > 0) {
             throw AssertionFailedException::unexpectedContains('queue', $jobClass);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -281,6 +290,8 @@ class FakeQueue implements QueueInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('jobs pushed', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -291,6 +302,8 @@ class FakeQueue implements QueueInterface
         if (count($this->pushed) > 0) {
             throw AssertionFailedException::expectedEmpty('jobs');
         }
+
+        AssertionCounter::passed();
     }
 
     private function recordSkipped(

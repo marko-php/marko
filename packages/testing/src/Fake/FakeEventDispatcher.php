@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 class FakeEventDispatcher implements EventDispatcherInterface
 {
@@ -40,6 +41,8 @@ class FakeEventDispatcher implements EventDispatcherInterface
         if (count($this->dispatched($eventClass)) === 0) {
             throw AssertionFailedException::expectedDispatched($eventClass);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -51,6 +54,8 @@ class FakeEventDispatcher implements EventDispatcherInterface
         if (count($this->dispatched($eventClass)) > 0) {
             throw AssertionFailedException::unexpectedDispatched($eventClass);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -65,6 +70,8 @@ class FakeEventDispatcher implements EventDispatcherInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('dispatched ' . $eventClass, $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

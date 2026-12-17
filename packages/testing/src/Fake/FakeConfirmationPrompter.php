@@ -6,6 +6,7 @@ namespace Marko\Testing\Fake;
 
 use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 /**
  * A confirmation prompter that answers from a script and records the questions it was asked.
@@ -67,6 +68,8 @@ class FakeConfirmationPrompter implements ConfirmationPrompterInterface
         string $question,
     ): void {
         if (in_array($question, $this->asked, true)) {
+            AssertionCounter::passed();
+
             return;
         }
 
@@ -85,6 +88,8 @@ class FakeConfirmationPrompter implements ConfirmationPrompterInterface
     public function assertNothingAsked(): void
     {
         if ($this->asked === []) {
+            AssertionCounter::passed();
+
             return;
         }
 
