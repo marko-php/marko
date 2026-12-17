@@ -91,6 +91,54 @@ class AssertionFailedException extends MarkoException
         );
     }
 
+    /**
+     * @param list<string> $command
+     */
+    public static function strayProcess(
+        array $command,
+    ): self {
+        $quoted = self::quoteCommand($command);
+        $list = '[' . implode(', ', array_map(fn (string $word): string => var_export($word, true), $command)) . ']';
+
+        return new self(
+            message: "Unexpected process: $quoted",
+            context: 'FakeProcessRunner has no stub whose command is the start of this one.',
+            suggestion: "Register a result with stub($list, new ProcessResult()), "
+                . 'or stub([], new ProcessResult()) to answer every command.',
+        );
+    }
+
+    /**
+     * @param list<string> $command
+     * @param array<list<string>> $ran
+     */
+    public static function expectedProcess(
+        array $command,
+        array $ran,
+    ): self {
+        return new self(
+            message: 'Expected a process starting with ' . self::quoteCommand($command) . ' to run but none did.',
+            context: $ran === []
+                ? 'No process ran.'
+                : 'Commands that ran: '
+                    . implode('; ', array_map(fn (array $words): string => self::quoteCommand($words), $ran)),
+            suggestion: 'Ensure the code under test runs the command before asserting.',
+        );
+    }
+
+    /**
+     * @param list<string> $command
+     */
+    public static function unexpectedProcess(
+        array $command,
+    ): self {
+        return new self(
+            message: 'Expected no process starting with ' . self::quoteCommand($command) . ' to run but one did.',
+            context: 'Command: ' . self::quoteCommand($command),
+            suggestion: 'Remove the command or update your test expectation.',
+        );
+    }
+
     public static function strayRequest(
         string $method,
         string $url,
@@ -224,6 +272,15 @@ class AssertionFailedException extends MarkoException
             context: 'Entries: ' . count($entries),
             suggestion: 'Ensure the code under test removes these entries, or update your test expectation.',
         );
+    }
+
+    /**
+     * @param list<string> $command
+     */
+    private static function quoteCommand(
+        array $command,
+    ): string {
+        return implode(' ', array_map(fn (string $word): string => "'$word'", $command));
     }
 
     private static function bodyExcerpt(

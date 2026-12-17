@@ -338,6 +338,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 |---------|------|-------------|
 | `marko/clock` | Feature | PSR-20 `SystemClock` bound to `Psr\Clock\ClockInterface`; `FakeClock` lives in `marko/testing` |
 | `marko/hashing` | Feature | Password hashing |
+| `marko/process` | Feature | `ProcessRunnerInterface`: run an external command, capture its output, limit its time; `FakeProcessRunner` lives in `marko/testing` |
 | `marko/validation` | Feature | Input validation |
 | `marko/validation-database` | Driver | Database lookups for the `Exists` and `Unique` validation rules |
 | `marko/pagination` | Feature | Offset and cursor pagination |
