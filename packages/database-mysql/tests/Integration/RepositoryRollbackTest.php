@@ -47,7 +47,7 @@ function rollbackStartContender(): array
 
     $locked = trim((string) fgets($pipes[1]));
 
-    if ($locked !== 'locked') {
+    if (preg_match('/^locked \d+$/', $locked) !== 1) {
         throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
     }
 
