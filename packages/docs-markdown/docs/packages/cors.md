@@ -151,20 +151,25 @@ Processes the request: checks `paths` and the `Origin` header, answers preflight
 ### CorsConfig
 
 ```php
-use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Config\Attributes\ListOf;
 
-public function __construct(private ConfigRepositoryInterface $config);
-
-public function paths(): array;
-public function allowedOrigins(): array;
-public function allowedMethods(): array;
-public function allowedHeaders(): array;
-public function exposeHeaders(): array;
-public function supportsCredentials(): bool;
-public function maxAge(): int;
+#[ConfigSection('cors')]
+readonly class CorsConfig
+{
+    public function __construct(
+        #[ListOf('string')] public array $paths,
+        #[ListOf('string')] public array $allowedOrigins,
+        #[ListOf('string')] public array $allowedMethods,
+        #[ListOf('string')] public array $allowedHeaders,
+        #[ListOf('string')] public array $exposeHeaders,
+        public bool $supportsCredentials,
+        public int $maxAge,
+    ) {}
+}
 ```
 
-Reads CORS configuration from the [config](/docs/packages/config/) repository under the `cors.*` namespace. All methods throw `ConfigNotFoundException` if the underlying config key is missing.
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `cors.*` keys. Read the public properties, for example `$this->corsConfig->maxAge`. The container builds it from the [config](/docs/packages/config/) repository once and shares it. A missing key or a value of the wrong type stops the boot with the full key (`cors.max_age`) instead of failing on the first cross-origin request. To replace it, use a Preference and repeat `#[ConfigSection('cors')]` on the replacement, see [Replacing a section class](/docs/packages/config/#replacing-a-section-class).
 
 ### CorsException
 

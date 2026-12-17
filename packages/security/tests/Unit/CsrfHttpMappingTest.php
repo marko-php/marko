@@ -17,7 +17,6 @@ use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\Security\Exceptions\CsrfTokenMismatchException;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Security\Tests\Helpers;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 class OuterHeaderMiddleware implements MiddlewareInterface
 {
@@ -52,15 +51,15 @@ function csrfPipeline(): MiddlewarePipeline
 {
     $container = new Container(new PreferenceRegistry());
     $container->instance(OuterHeaderMiddleware::class, new OuterHeaderMiddleware());
-    $container->instance(CorsMiddleware::class, new CorsMiddleware(new CorsConfig(new FakeConfigRepository([
-        'cors.allowed_origins' => ['https://app.example.com'],
-        'cors.allowed_methods' => ['GET', 'POST'],
-        'cors.allowed_headers' => ['Content-Type'],
-        'cors.expose_headers' => [],
-        'cors.supports_credentials' => false,
-        'cors.max_age' => 0,
-        'cors.paths' => ['*'],
-    ]))));
+    $container->instance(CorsMiddleware::class, new CorsMiddleware(new CorsConfig(
+        paths: ['*'],
+        allowedOrigins: ['https://app.example.com'],
+        allowedMethods: ['GET', 'POST'],
+        allowedHeaders: ['Content-Type'],
+        exposeHeaders: [],
+        supportsCredentials: false,
+        maxAge: 0,
+    )));
     $container->instance(CsrfMiddleware::class, Helpers::createCsrfMiddleware(new RejectingTokenManager()));
 
     return new MiddlewarePipeline($container);

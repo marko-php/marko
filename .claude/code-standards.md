@@ -535,6 +535,22 @@ return $this->config->getInt('blog.posts_per_page');
 return $this->config->getInt('blog.posts_per_page', 10);
 ```
 
+### Typed Config Objects for Plain Reads
+When code only reads values from one config section, describe the section as a `#[ConfigSection('name')]` class with typed constructor parameters and inject it, instead of calling `ConfigRepositoryInterface` key by key. A missing key or a wrong type then stops the boot.
+
+```php
+// CORRECT
+#[ConfigSection('blog')]
+readonly class BlogConfig
+{
+    public function __construct(
+        public int $postsPerPage,
+    ) {}
+}
+```
+
+Keep a check that only matters when a feature is used where the value is used, not in the section class: an empty `ENCRYPTION_KEY` must not stop an app that never encrypts. Use `ConfigRepositoryInterface` for scoped (multi-tenant) values, since a section object holds one value per key. Give a section parameter no default: the default belongs in the config file.
+
 ### Environment Variables in Config Files Only
 `$_ENV` should only be referenced in `config/*.php` files, never in application code.
 

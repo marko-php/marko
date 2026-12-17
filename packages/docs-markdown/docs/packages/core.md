@@ -966,6 +966,30 @@ interface ObjectFactoryInterface
 
 `make()` builds a new instance of `$class` with constructor values you pass by parameter name. Preferences, plugins and `arguments` apply as for `get()`, so a factory that knows a value only at runtime can use it instead of `new`. `Container` implements it and the application registers the container under it, so inject it like any service. See [Building Objects with Runtime Values](/docs/concepts/dependency-injection/#building-objects-with-runtime-values).
 
+### BuildsInstanceInterface
+
+```php
+use Marko\Core\Container\BuildsInstanceInterface;
+use Marko\Core\Container\ContainerInterface;
+
+interface BuildsInstanceInterface
+{
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    public function build(
+        string $class,
+        ContainerInterface $container,
+    ): object;
+}
+```
+
+Implement it on a PHP attribute and put the attribute on a class, and the container builds that class by calling `build()` instead of autowiring its constructor. `marko/config` uses it for [`#[ConfigSection]`](/docs/packages/config/#typed-config-objects). The container looks at the class that is finally built, after Preferences and bindings, and only at attributes on the class itself: PHP does not inherit class attributes, so a subclass repeats the attribute. `$class` is that class, which may be a Preference's replacement and not the one that was requested.
+
+A `get()` shares the result, as for a singleton. The attribute never receives constructor values, so `arguments` in `module.php` and values passed to `make()` for such a class throw an `ArgumentException`. Plugins apply to the result as usual. See [Resolution Order](/docs/concepts/dependency-injection/#resolution-order).
+
 ### Console
 
 ```php

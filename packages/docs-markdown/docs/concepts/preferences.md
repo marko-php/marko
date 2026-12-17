@@ -104,6 +104,10 @@ When a Preference replaces a class, the replacement is built with the replaced c
 
 This applies only to Preferences. A subclass that merely `extends` a class, with no `#[Preference]`, inherits none of its parent's arguments.
 
+## Attributes Are Not Inherited
+
+PHP does not inherit class attributes, so a replacement does not get the attribute of the class it replaces. For a class marked `#[ConfigSection]`, the replacement repeats the attribute, or the container would try to autowire a constructor that only config can fill and boot stops. See [Replacing a section class](/docs/packages/config/#replacing-a-section-class).
+
 ## Preference Chains
 
 Preferences can chain. If module A prefers `PostController` → `CustomPostController`, and module B prefers `CustomPostController` → `AdvancedPostController`, the container follows the chain to the final replacement.

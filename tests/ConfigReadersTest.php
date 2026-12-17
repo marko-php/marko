@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Core\Discovery\ClassFileParser;
+
 /**
  * Every shipped config key has a reader (#403).
  *
@@ -50,7 +54,10 @@ function configReadersPackageSource(
     );
 
     foreach ($files as $file) {
-        if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
+        if (
+            $file instanceof SplFileInfo
+            && $file->getExtension() === 'php'
+        ) {
             $source .= (string) file_get_contents($file->getPathname());
         }
     }
@@ -80,11 +87,127 @@ function configReadersSourceReadsKey(
     string $source,
     string $key,
 ): bool {
-    return str_contains($source, "'$key") || str_contains($source, "\"$key");
+    return str_contains($source, "'$key")
+        || str_contains($source, "\"$key");
 }
 
 /**
- * Shipped config keys ('{name}.{key}') with no string-literal reader.
+ * Classes in packages/ src/ with a named #[ConfigSection], found with ClassFileParser.
+ *
+ * @return list<class-string>
+ */
+function configReadersSectionClasses(): array
+{
+    static $classes = null;
+
+    if ($classes === null) {
+        $classes = [];
+        $parser = new ClassFileParser();
+
+        foreach (glob(dirname(__DIR__) . '/packages/*/src', GLOB_ONLYDIR) ?: [] as $srcDir) {
+            $files = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($srcDir, FilesystemIterator::SKIP_DOTS),
+            );
+
+            foreach ($files as $file) {
+                if (
+                    !$file instanceof SplFileInfo
+                    || $file->getExtension() !== 'php'
+                    || !str_contains((string) file_get_contents($file->getPathname()), '#[ConfigSection(\'')
+                ) {
+                    continue;
+                }
+
+                foreach ($parser->extractClassNames($file->getPathname()) as $class) {
+                    if (
+                        class_exists($class)
+                        && (new ReflectionClass($class)->getAttributes(
+                            ConfigSection::class,
+                        )[0] ?? null)?->newInstance()->name !== null
+                    ) {
+                        $classes[] = $class;
+                    }
+                }
+            }
+        }
+    }
+
+    return $classes;
+}
+
+/**
+ * The config key ('{section}.{key}') of every constructor parameter of the given section classes, with the
+ * name of the property the hydrator fills.
+ *
+ * @param list<class-string> $classes
+ *
+ * @return array<string, string> key => property
+ */
+function configReadersSectionProperties(
+    array $classes,
+): array {
+    $properties = [];
+
+    foreach ($classes as $class) {
+        $reflection = new ReflectionClass($class);
+        $section = $reflection->getAttributes(ConfigSection::class)[0]->newInstance()->name;
+
+        foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+            $key = ($parameter->getAttributes(ConfigKey::class)[0] ?? null)?->newInstance()->key
+                ?? strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $parameter->getName()));
+
+            $properties["$section.$key"] = $parameter->getName();
+        }
+    }
+
+    return $properties;
+}
+
+/**
+ * Keys of section class properties that `$source` never reads (`->property`). The hydrator reads every
+ * key of a section class, so a key counts as read only when its property is.
+ *
+ * @param list<class-string> $classes
+ *
+ * @return list<string>
+ */
+function configReadersUnreadSectionKeys(
+    array $classes,
+    string $source,
+): array {
+    $unread = [];
+
+    foreach (configReadersSectionProperties($classes) as $key => $property) {
+        if (preg_match('/->\s*' . preg_quote($property, '/') . '\b/', $source) !== 1) {
+            $unread[] = $key;
+        }
+    }
+
+    return $unread;
+}
+
+/**
+ * Whether a section class reads `$key` or a key below it, and its property is read in `$source`.
+ */
+function configReadersSectionReadsKey(
+    string $source,
+    string $key,
+): bool {
+    $classes = configReadersSectionClasses();
+    $unread = configReadersUnreadSectionKeys($classes, $source);
+
+    return array_any(
+        array_keys(configReadersSectionProperties($classes)),
+        fn (string $sectionKey): bool => (
+            $sectionKey === $key
+            || str_starts_with($sectionKey, "$key.")
+        )
+            && !in_array($sectionKey, $unread, true),
+    );
+}
+
+/**
+ * Shipped config keys ('{name}.{key}') with no string-literal reader and no read section property.
  *
  * @return list<string>
  */
@@ -105,6 +228,7 @@ function configReadersUnreadKeys(): array
             if (
                 !configReadersSourceReadsKey($sources[$packageDir], $key)
                 && !configReadersSourceReadsKey($everything, $key)
+                && !configReadersSectionReadsKey($everything, $key)
             ) {
                 $unread[] = $key;
             }
@@ -137,7 +261,10 @@ function configReadersUncalledAccessors(): array
         );
 
         foreach ($files as $file) {
-            if (!$file instanceof SplFileInfo || !str_ends_with($file->getFilename(), 'Config.php')) {
+            if (
+                !$file instanceof SplFileInfo
+                || !str_ends_with($file->getFilename(), 'Config.php')
+            ) {
                 continue;
             }
 
@@ -154,7 +281,10 @@ function configReadersUncalledAccessors(): array
             preg_match_all('/public function (\w+)\(/', $code, $methods);
 
             foreach ($methods[1] as $method) {
-                if ($method !== '__construct' && preg_match('/(->|::)' . $method . '\(/', $everything) !== 1) {
+                if (
+                    $method !== '__construct'
+                    && preg_match('/(->|::)' . $method . '\(/', $everything) !== 1
+                ) {
                     $uncalled[] = "$namespace[1]\\$class[1]::$method";
                 }
             }
@@ -164,6 +294,16 @@ function configReadersUncalledAccessors(): array
     sort($uncalled);
 
     return $uncalled;
+}
+
+#[ConfigSection('example')]
+readonly class ConfigReadersExampleSection
+{
+    public function __construct(
+        public int $maxAge,
+        public string $unusedThing,
+        #[ConfigKey('cookie.same_site')] public string $sameSite,
+    ) {}
 }
 
 it('scans the shipped config files and config accessors', function (): void {
@@ -190,9 +330,23 @@ it('keeps only allowlist entries that are still needed, each with a reason', fun
     $allowlist = configReadersAllowlist();
 
     expect(array_values(array_diff(array_keys($allowlist['keys']), configReadersUnreadKeys())))->toBe([])
-        ->and(array_values(array_diff(array_keys($allowlist['accessors']), configReadersUncalledAccessors())))->toBe([])
-        ->and(array_filter([...$allowlist['keys'], ...$allowlist['accessors']], fn (string $reason): bool => trim($reason) === ''))
+        ->and(array_values(array_diff(array_keys($allowlist['accessors']), configReadersUncalledAccessors())))->toBe(
+            [],
+        )
+        ->and(
+            array_filter(
+                [...$allowlist['keys'], ...$allowlist['accessors']],
+                fn (string $reason): bool => trim($reason) === '',
+            ),
+        )
             ->toBe([]);
+});
+
+it('reports a section property that nothing reads as an unread config key', function (): void {
+    $source = "<?php\n\$delay = \$this->exampleSection->maxAge;\n\$site = \$section?->sameSite;\n";
+
+    expect(configReadersUnreadSectionKeys([ConfigReadersExampleSection::class], $source))
+        ->toBe(['example.unused_thing']);
 });
 
 it('reports the security-looking keys from #403 as unread until they are wired or removed', function (): void {

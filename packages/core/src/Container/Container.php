@@ -12,6 +12,7 @@ use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Plugin\PluginInterceptor;
 use NoDiscard;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionFunction;
@@ -121,14 +122,40 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             throw ArgumentException::abstractKey($class);
         }
 
-        $this->validateClassArguments($reflection);
+        $built = $reflection;
 
         if (
             $replacement !== null
             && $replacement !== $class
         ) {
-            $this->validateClassArguments(new ReflectionClass($replacement));
+            $built = new ReflectionClass($replacement);
         }
+
+        $builder = $this->buildingAttribute($built);
+
+        if ($builder !== null) {
+            throw ArgumentException::builtByAttribute($built->getName(), $builder->getName());
+        }
+
+        if ($this->buildingAttribute($reflection) === null) {
+            $this->validateClassArguments($reflection);
+        }
+
+        if ($built !== $reflection) {
+            $this->validateClassArguments($built);
+        }
+    }
+
+    /**
+     * The attribute of the class itself that builds it, if any. Attributes of parent classes do not count.
+     *
+     * @param ReflectionClass<object> $class
+     * @return ReflectionAttribute<BuildsInstanceInterface>|null
+     */
+    private function buildingAttribute(
+        ReflectionClass $class,
+    ): ?ReflectionAttribute {
+        return $class->getAttributes(BuildsInstanceInterface::class, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
     }
 
     public function setPluginInterceptor(
@@ -449,13 +476,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             throw ArgumentException::closureBound($id);
         }
 
-        $instance = $binding($this);
-
-        if ($this->pluginInterceptor !== null) {
-            $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
-        }
-
-        return $instance;
+        return $this->wrapWithPlugins($originalId, $id, $binding($this));
     }
 
     /**
@@ -475,6 +496,62 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         }
 
         return $instance;
+    }
+
+    /**
+     * Let the attribute of a class build it, then wrap the result.
+     *
+     * A get() shares the result under the requested id. The attribute never receives values.
+     *
+     * @param class-string $id
+     * @param ReflectionAttribute<BuildsInstanceInterface> $builder
+     * @param array<string, mixed>|null $runtimeArguments
+     * @throws ArgumentException|CircularDependencyException|ReflectionException|PluginException|PreferenceConflictException
+     */
+    private function buildThroughAttribute(
+        string $originalId,
+        string $id,
+        ReflectionAttribute $builder,
+        #[SensitiveParameter] ?array $runtimeArguments,
+    ): object {
+        if (
+            (
+                $runtimeArguments !== null
+                && $runtimeArguments !== []
+            )
+            || $this->effectiveArguments($id) !== []
+        ) {
+            throw ArgumentException::builtByAttribute($id, $builder->getName());
+        }
+
+        if ($runtimeArguments === null) {
+            $this->shared[$originalId] = true;
+        }
+
+        $this->resolving[$id] = true;
+
+        try {
+            $instance = $builder->newInstance()->build($id, $this);
+        } finally {
+            unset($this->resolving[$id]);
+        }
+
+        return $this->wrapWithPlugins($originalId, $id, $instance);
+    }
+
+    /**
+     * @throws PluginException|ReflectionException
+     */
+    private function wrapWithPlugins(
+        string $originalId,
+        string $id,
+        object $instance,
+    ): object {
+        if ($this->pluginInterceptor === null) {
+            return $instance;
+        }
+
+        return $this->pluginInterceptor->createProxy($originalId, $id, $instance);
     }
 
     /**
@@ -566,6 +643,12 @@ class Container implements ContainerInterface, ObjectFactoryInterface
 
         if ($reflectionClass->isEnum()) {
             throw BindingException::enumCannotBeBuilt($id, $requiredBy !== null ? (string) $requiredBy : null);
+        }
+
+        $builder = $this->buildingAttribute($reflectionClass);
+
+        if ($builder !== null) {
+            return $this->buildThroughAttribute($originalId, $id, $builder, $runtimeArguments);
         }
 
         $constructor = $reflectionClass->getConstructor();
@@ -672,10 +755,6 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             }
         }
 
-        if ($this->pluginInterceptor !== null) {
-            $instance = $this->pluginInterceptor->createProxy($originalId, $id, $instance);
-        }
-
-        return $instance;
+        return $this->wrapWithPlugins($originalId, $id, $instance);
     }
 }

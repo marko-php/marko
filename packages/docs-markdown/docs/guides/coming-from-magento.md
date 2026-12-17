@@ -677,6 +677,8 @@ class PostLimits
 
 Pass `scope:` per call, or call `withScope()` to get a repository bound to one scope. The scope cascade is **one level**: `scopes.{scope}`, then `default`, then the direct key. It is not Magento's default, website, store view hierarchy.
 
+For values that are the same everywhere, a class marked `#[ConfigSection('blog')]` gives you the whole section as typed properties, checked at boot. It holds one value per key, so scoped values still go through the repository. See [typed config objects](/docs/packages/config/#typed-config-objects).
+
 See [Merge Priority](/docs/packages/config/#merge-priority), [Environment Variables](/docs/getting-started/configuration/#environment-variables) and [Scoped Configuration](/docs/packages/config/#scoped-configuration-multi-tenant).
 
 ## Database Schema

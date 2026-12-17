@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\Queue\JobIdGenerator;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
@@ -47,7 +48,7 @@ function uniqueRedisQueue(
         'queue-redis.prefix' => $prefix,
         'queue-redis.block_for' => 0,
     ]);
-    $redisQueueConfig = new RedisQueueConfig($config);
+    $redisQueueConfig = new ConfigHydrator($config)->hydrate(RedisQueueConfig::class);
     $queueConfig = new QueueConfig($config);
 
     return $stack->wrap(new RedisQueue(
@@ -73,6 +74,7 @@ describe('RedisQueue unique jobs (no driver code)', function (): void {
         $pushed = $queue->push($first);
         $skipped = $queue->push(new UniqueTestJob());
         $size = $queue->size();
+        /** @var UniqueTestJob $popped */
         $popped = $queue->pop();
 
         expect($pushed->pushed)->toBeTrue()

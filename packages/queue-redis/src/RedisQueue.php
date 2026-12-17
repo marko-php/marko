@@ -16,7 +16,6 @@ use Marko\Queue\JobInterface;
 use Marko\Queue\PushResult;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
-use Marko\Queue\Redis\Exceptions\RedisQueueException;
 use Marko\Queue\RetryPolicy;
 use Marko\Redis\Exceptions\RedisConnectionException;
 use Marko\Redis\RedisConnectionFactoryInterface;
@@ -87,14 +86,14 @@ class RedisQueue implements QueueInterface
      * A job failed here that the failed-job repository cannot store stays reserved, and the handler's
      * FailedJobNotStoredException is thrown; the job is failed again once the reservation expires.
      *
-     * @throws FailedJobNotStoredException|InvalidDurationException|QueueException|RedisConnectionException|RedisQueueException|SerializationException
+     * @throws FailedJobNotStoredException|InvalidDurationException|QueueException|RedisConnectionException|SerializationException
      */
     public function pop(
         ?string $queue = null,
         bool $block = false,
     ): ?JobInterface {
         $queueName = $queue ?? $this->queueConfig->queue();
-        $blockFor = $block ? Durations::toSeconds($this->redisQueueConfig->blockFor()) : 0;
+        $blockFor = $block ? Durations::toSeconds($this->redisQueueConfig->blockFor) : 0;
 
         while (true) {
             $job = $this->reserveNext($queueName);
@@ -344,13 +343,13 @@ class RedisQueue implements QueueInterface
         string $queueName,
         ?string $suffix = null,
     ): string {
-        return $this->redisQueueConfig->prefix() . "queues:$queueName" . ($suffix === null ? '' : ":$suffix");
+        return $this->redisQueueConfig->prefix . "queues:$queueName" . ($suffix === null ? '' : ":$suffix");
     }
 
     private function jobKey(
         string $jobId,
     ): string {
-        return $this->redisQueueConfig->prefix() . "jobs:$jobId";
+        return $this->redisQueueConfig->prefix . "jobs:$jobId";
     }
 
     private function now(): int
@@ -363,6 +362,6 @@ class RedisQueue implements QueueInterface
      */
     private function client(): ClientInterface
     {
-        return $this->connectionFactory->connection($this->redisQueueConfig->connection())->client();
+        return $this->connectionFactory->connection($this->redisQueueConfig->connection)->client();
     }
 }

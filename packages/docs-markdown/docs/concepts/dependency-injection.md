@@ -406,9 +406,10 @@ When the container resolves a dependency, it follows this priority:
 3. **Binding** — registered under `bindings` in `module.php`. A closure binding ends the search: the container calls it
 4. **Fallback** — registered under `fallbacks`. It is used only when no module binds the interface, and it is resolved like a binding
 5. **Preference on the bound class** — when a binding or a fallback maps an interface to a class, that class's Preference is applied
-6. **Auto-resolution** — the container creates the class by resolving its constructor parameters
+6. **Building attribute**: when the class that is finally built has an attribute that implements `BuildsInstanceInterface`, the attribute builds it and the container shares the result
+7. **Auto-resolution**: the container creates the class by resolving its constructor parameters
 
-Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them.
+Whichever builds the class, parameters named in that class's `arguments` take the configured value and the rest autowire. Closure bindings build the class themselves, so `arguments` do not apply to them. The same goes for a class built by its attribute, such as a [typed config object](/docs/packages/config/#typed-config-objects): its values come from the attribute, so `arguments` for it and values passed to `make()` throw an `ArgumentException`. PHP does not inherit class attributes, so only an attribute on the class itself counts. See [`BuildsInstanceInterface`](/docs/packages/core/#buildsinstanceinterface).
 
 Say `CacheInterface` is bound to `FileCache`, and a Preference replaces `FileCache` with `CustomFileCache`. Requesting `CacheInterface` builds `CustomFileCache`. If the replacement has its own closure binding, the container calls that closure. A class binding on the replacement is not followed.
 
