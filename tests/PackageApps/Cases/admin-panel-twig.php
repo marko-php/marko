@@ -10,11 +10,18 @@ use Marko\View\Twig\TwigView;
 use Marko\View\ViewInterface;
 
 return new PackageCase(
-    with: ['database-sqlite', 'session-file', 'cache-array', 'hashing'],
+    with: ['database-sqlite', 'session-file', 'cache-array', 'hashing', 'forms'],
     env: [
         'BCRYPT_COST' => '4',
     ],
     files: [
+        'config/forms.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            return ['csrf_expired' => ['redirect' => true]];
+            PHP,
         'config/database.php' => <<<'PHP'
             <?php
 
@@ -53,5 +60,21 @@ return new PackageCase(
             ->and($refused->body())->toContain(
                 '<div class="login-error" role="alert">Invalid email or password.</div>',
             );
+
+        // The token of a session this visitor no longer has.
+        $visitor = TestClient::forApplication($app);
+        $expired = $visitor->post(
+            '/admin/login',
+            ['_token' => $token, 'email' => 'nobody@example.com', 'password' => 'wrong'],
+            ['Referer' => 'https://localhost/admin/login'],
+        );
+        $retry = $visitor->get('/admin/login');
+        $later = $visitor->get('/admin/login');
+        $message = '<div class="login-error" role="alert">Your session expired. Please try again.</div>';
+
+        expect($expired->status())->toBe(303)
+            ->and($expired->header('Location'))->toBe('/admin/login')
+            ->and(substr_count($retry->body(), $message))->toBe(1)
+            ->and($later->body())->not->toContain('login-error');
     },
 );
