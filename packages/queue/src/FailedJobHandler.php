@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Queue;
 
+use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Log\Contracts\LoggerInterface;
@@ -22,6 +23,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
+        private readonly LoggedExceptions $loggedExceptions = new LoggedExceptions(),
     ) {}
 
     /**
@@ -154,6 +156,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
             $exception::class,
             $exception->getMessage(),
         ));
+        $this->loggedExceptions->add($exception);
     }
 
     /**

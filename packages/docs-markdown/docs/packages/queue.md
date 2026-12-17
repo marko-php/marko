@@ -1185,7 +1185,7 @@ public function handleUndecodablePayload(
 ): void; // throws FailedJobNotStoredException
 ```
 
-`handleUndecodablePayload()` is called by the drivers for a payload that can't be verified or decoded; see [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded). Bound to `FailedJobHandler`, which is constructed with the failed-job repository, the `JobEnvelope`, the `JobRunnerInterface`, the `EventDispatcherInterface`, the clock and the `LoggerInterface`. `$note` is appended to the stored exception text. The handler never touches the queue: the caller deletes the job. When the repository can't store the job, `handle()` throws `FailedJobNotStoredException` without calling `failed()` or dispatching the event, and the caller must not delete the job. See [When a Job Fails for Good](#when-a-job-fails-for-good).
+`handleUndecodablePayload()` is called by the drivers for a payload that can't be verified or decoded; see [When a Payload Cannot Be Verified or Decoded](#when-a-payload-cannot-be-verified-or-decoded). Bound to `FailedJobHandler`, which is constructed with the failed-job repository, the `JobEnvelope`, the `JobRunnerInterface`, the `EventDispatcherInterface`, the clock and the `LoggerInterface`, and optionally [`LoggedExceptions`](/docs/packages/core/#loggedexceptions), to which it adds the exception it logged. `$note` is appended to the stored exception text. The handler never touches the queue: the caller deletes the job. When the repository can't store the job, `handle()` throws `FailedJobNotStoredException` without calling `failed()` or dispatching the event, and the caller must not delete the job. See [When a Job Fails for Good](#when-a-job-fails-for-good).
 
 ### FailableJobInterface
 
