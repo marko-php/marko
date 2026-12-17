@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Marko\Database\PgSql\Connection;
 
 use Closure;
+use Marko\Database\Connection\BindableValue;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Exceptions\LostConnectionException;
 use Marko\Database\Exceptions\QueryException;
+use Marko\Database\PgSql\Exceptions\ConnectionException;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -21,11 +23,13 @@ readonly class PgSqlStatement implements StatementInterface
     ) {}
 
     /**
-     * @throws QueryException
+     * @throws ConnectionException|QueryException
      */
     public function execute(
         array $bindings = [],
     ): bool {
+        $this->assertBindable($bindings);
+
         try {
             return $this->statement->execute($bindings);
         } catch (PDOException $e) {
@@ -39,6 +43,21 @@ readonly class PgSqlStatement implements StatementInterface
             }
 
             throw $translated;
+        }
+    }
+
+    /**
+     * @param array<int|string, mixed> $bindings
+     *
+     * @throws ConnectionException
+     */
+    private function assertBindable(
+        array $bindings,
+    ): void {
+        foreach ($bindings as $key => $value) {
+            if (!BindableValue::accepts($value)) {
+                throw ConnectionException::unbindableValue(is_int($key) ? $key + 1 : $key, $value);
+            }
         }
     }
 

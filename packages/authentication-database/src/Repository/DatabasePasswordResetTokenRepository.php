@@ -50,7 +50,7 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
                     'provider' => $this->authConfig->passwordResetProvider(),
                     'user_id' => (string) $userId,
                     'token_hash' => $tokenHash,
-                    'created_at' => $this->databaseTimezoneConfig->format($createdAt),
+                    'created_at' => $createdAt,
                 ]],
                 ['provider', 'user_id'],
                 ['token_hash', 'created_at'],

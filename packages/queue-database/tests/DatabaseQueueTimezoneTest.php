@@ -48,7 +48,11 @@ function zonedQueue(
             ]))),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
+        queryBuilderFactory: new PgSqlQueryBuilderFactory(
+            $connection,
+            new Container(),
+            databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
+        ),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
         retryPolicy: TestRetryPolicy::create(3, $clock),
@@ -98,6 +102,49 @@ describe('DatabaseQueue database timezone', function (): void {
                 ->and($due)->toBeInstanceOf(TestJob::class);
         },
     );
+
+    it(
+        'compares available_at and the reclaim cutoff in the database timezone',
+        function (string $databaseTimezone): void {
+            $connection = SqliteConnection::withQueueTables();
+            $retryAfter = Duration::fromSeconds(60);
+            zonedQueue($connection, zonedClock('2026-03-14T16:00:00Z', 'UTC'), $databaseTimezone)->later(
+                Duration::fromSeconds(3600),
+                new TestJob(),
+            );
+
+            $early = zonedQueue(
+                $connection,
+                zonedClock('2026-03-14T16:59:59Z', 'UTC'),
+                $databaseTimezone,
+                $retryAfter,
+            )->pop();
+            $reserver = zonedQueue(
+                $connection,
+                zonedClock('2026-03-14T17:00:00Z', 'UTC'),
+                $databaseTimezone,
+                $retryAfter,
+            );
+            $due = $reserver->pop();
+            $stillReserved = zonedQueue(
+                $connection,
+                zonedClock('2026-03-14T17:00:59Z', 'UTC'),
+                $databaseTimezone,
+                $retryAfter,
+            )->pop();
+            $reclaimed = zonedQueue(
+                $connection,
+                zonedClock('2026-03-14T17:01:00Z', 'UTC'),
+                $databaseTimezone,
+                $retryAfter,
+            )->pop();
+
+            expect($early)->toBeNull()
+                ->and($due)->toBeInstanceOf(TestJob::class)
+                ->and($stillReserved)->toBeNull()
+                ->and($reclaimed)->toBeInstanceOf(TestJob::class);
+        },
+    )->with(['ahead of UTC' => ['Asia/Tokyo'], 'behind UTC' => ['America/New_York']]);
 
     it('counts available jobs against a cutoff in the database timezone', function (): void {
         $connection = SqliteConnection::withQueueTables();

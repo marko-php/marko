@@ -153,11 +153,13 @@ readonly class PostRepository
             'title' => $title,
             'body' => $body,
             'published' => false,
-            'created_at' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
+            'created_at' => new DateTimeImmutable(),
         ]);
     }
 }
 ```
+
+A date is stored in the [database timezone](/docs/packages/database/#datetimes-and-timezones) and a backed enum as its backing value, in conditions too. See [Dates and enums](/docs/packages/database/#dates-and-enums-in-queries).
 
 ### Repositories
 
@@ -246,7 +248,7 @@ readonly class PostSeeder implements SeederInterface
             'title' => 'Hello World',
             'body' => 'Welcome to Marko.',
             'published' => true,
-            'created_at' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
+            'created_at' => new DateTimeImmutable(),
         ]);
     }
 }

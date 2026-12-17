@@ -9,6 +9,7 @@ use JsonException;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Support\StreamContext;
 use Marko\Database\Config\DatabaseConfig;
+use Marko\Database\Connection\BindableValue;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\EntityRollbackInterface;
 use Marko\Database\Connection\PendingAfterCommitInterface;
@@ -258,6 +259,10 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
     ): void {
         foreach ($bindings as $key => $value) {
             $param = is_int($key) ? $key + 1 : $key;
+
+            if (!BindableValue::accepts($value)) {
+                throw ConnectionException::unbindableValue($param, $value);
+            }
 
             if (is_array($value)) {
                 try {
