@@ -132,6 +132,28 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
             ->and($this->driver->get('role-alice'))->toBe('admin');
     })->skip(fn (): bool => IntegrationRedis::unavailable(), IntegrationRedis::skipReason());
 
+    it('clears keys with special characters under the prefix and nothing outside it', function (): void {
+        $client = $this->connection->client();
+        $outsideKey = 'marko:test:outside:' . bin2hex(random_bytes(6)) . ':wild*card';
+        $client->set($outsideKey, 'keep');
+
+        $keys = ['user:42', 'wild*card', '{braces}/[x]', 'path/to?key', 'back\\slash'];
+
+        foreach ($keys as $key) {
+            $this->driver->set($key, 'value');
+        }
+
+        $this->driver->clear();
+
+        foreach ($keys as $key) {
+            expect($this->driver->has($key))->toBeFalse();
+        }
+
+        expect($client->get($outsideKey))->toBe('keep');
+
+        $client->del([$outsideKey]);
+    })->skip(fn (): bool => IntegrationRedis::unavailable(), IntegrationRedis::skipReason());
+
     it('clears every prefixed key with SCAN and leaves other keys alone', function (): void {
         $client = $this->connection->client();
         $outsideKey = 'marko:test:outside:' . bin2hex(random_bytes(6));

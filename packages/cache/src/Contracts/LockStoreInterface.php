@@ -18,6 +18,12 @@ use Time\Duration;
 interface LockStoreInterface
 {
     /**
+     * The prefix a lock record is stored under, next to cache entries. A cache
+     * key that starts with it is refused, so a cache call can never touch a lock.
+     */
+    public const string KEY_PREFIX = 'lock:';
+
+    /**
      * Claim the lock for $owner when nobody holds it (or the holder's lock has
      * expired), expiring after $expiresAfter. Atomic: of any number of concurrent
      * callers exactly one gets true.

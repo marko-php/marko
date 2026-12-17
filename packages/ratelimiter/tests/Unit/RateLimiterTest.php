@@ -197,7 +197,7 @@ describe('RateLimiter', function (): void {
             ->and($second->retryAfter() > Duration::fromSeconds(0))->toBeTrue();
     });
 
-    it('hashes the caller key into a cache-safe key', function (): void {
+    it('hashes the caller key', function (): void {
         $this->limiter->attempt('login|user@example.com:{x}/y', 5, Duration::fromSeconds(60));
 
         expect($this->cache->has('rate_limit.' . hash('xxh128', 'login|user@example.com:{x}/y')))->toBeTrue();

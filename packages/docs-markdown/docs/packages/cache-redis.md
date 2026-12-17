@@ -134,7 +134,7 @@ The package also binds `LockStoreInterface` to `Marko\Cache\Redis\Lock\RedisLock
 
 - `acquire()` sends one `SET key owner NX PX ms`, so of any number of clients exactly one gets the lock, and Redis expires it on time. The expiry keeps its milliseconds.
 - `release()` runs a Lua compare-and-delete (`EVAL`): the key is deleted only when it still holds this owner's token, so a holder whose lock expired can't free the next owner's lock.
-- Lock keys are the cache `prefix` plus `lock:` (for example `marko:cache:lock:video-pipeline:42`), on the connection named by `cache-redis.connection`. They never collide with cache entries. `clear()` removes them along with the cache, because they share the prefix.
+- Lock keys are the cache `prefix` plus `lock:` (for example `marko:cache:lock:video-pipeline:42`), on the connection named by `cache-redis.connection`. They never collide with cache entries, because a [cache key cannot start with `lock:`](/docs/packages/cache/#key-validation). `clear()` removes them along with the cache, because they share the prefix.
 
 ## API Reference
 

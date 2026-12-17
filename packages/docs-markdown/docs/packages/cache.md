@@ -143,14 +143,18 @@ $users = $this->cache->getMultiple(['user.1', 'user.2']);
 
 ### Key Validation
 
-Cache keys are validated automatically. Keys cannot be empty or contain reserved characters: `/ \ : * ? " < > | { }`. Invalid keys throw an `InvalidKeyException` with a helpful message:
+A cache key can be any non-empty string. Every character is allowed, so `user:42:profile` and `reports/2026/q1` are valid keys.
+
+One prefix is reserved: a key cannot start with `lock:`. Drivers keep [atomic locks](#atomic-locks) next to the cache entries under that prefix, and a cache key that reached one could free a lock that another process holds.
+
+An empty key and a key with the reserved prefix throw an `InvalidKeyException`, with every driver:
 
 ```php
 use Marko\Cache\Exceptions\InvalidKeyException;
 
 // Check key validity without throwing
-$valid = InvalidKeyException::isValidKey('my.cache.key'); // true
-$valid = InvalidKeyException::isValidKey('invalid/key');  // false
+$valid = InvalidKeyException::isValidKey('user:42:profile'); // true
+$valid = InvalidKeyException::isValidKey('lock:video');      // false
 ```
 
 ### Configuration
@@ -437,7 +441,7 @@ public function name(): string;
 
 ### LockStoreInterface
 
-The only part a driver implements. Owner tokens, expiry validation, `block()` and `restore()` live once in `Lock` and `LockFactory`. A custom store receives the `Duration` as given, already checked to be at least one second, and decides how finely to keep it. Round a fraction up to whole seconds if the backend only stores whole seconds, as the file store does.
+The only part a driver implements. Owner tokens, expiry validation, `block()` and `restore()` live once in `Lock` and `LockFactory`. A custom store receives the `Duration` as given, already checked to be at least one second, and decides how finely to keep it. Round a fraction up to whole seconds if the backend only stores whole seconds, as the file store does. If your store shares its storage with cache entries, keep locks under `LockStoreInterface::KEY_PREFIX` (`lock:`), which no cache key can start with.
 
 ```php
 use Marko\Cache\Contracts\LockStoreInterface;
@@ -463,7 +467,7 @@ public function scope(): LockScope;                                       // Pro
 | Exception | Description |
 |-----------|-------------|
 | `CacheException` | Base exception for cache errors, except `NoDriverException` and `InvalidDurationException`, which extend `MarkoException` --- includes `getContext()` and `getSuggestion()` methods |
-| `InvalidKeyException` | Thrown when a cache key is empty or contains reserved characters |
+| `InvalidKeyException` | Thrown when a cache key is empty or starts with the reserved prefix `lock:` |
 | `ItemNotFoundException` | For custom drivers and application code. No bundled driver throws it: a missing key returns the default, or a miss from `getItem()` |
 | `LockException` | Thrown for an empty lock name or owner, an expiry below 1 second, a negative `block()` wait, or `acquire()` on a restored lock |
 | `Marko\Core\Exceptions\InvalidDurationException` | Thrown when a cache TTL or `cache.default_ttl` is negative |

@@ -6,16 +6,9 @@ use Marko\Cache\Exceptions\CacheException;
 use Marko\Cache\Exceptions\InvalidKeyException;
 
 it('extends CacheException', function () {
-    $exception = InvalidKeyException::forKey('bad/key');
+    $exception = InvalidKeyException::forKey('lock:video');
 
     expect($exception)->toBeInstanceOf(CacheException::class);
-});
-
-it('creates exception for invalid key', function () {
-    $exception = InvalidKeyException::forKey('bad/key');
-
-    expect($exception->getMessage())->toBe("Invalid cache key: 'bad/key'")
-        ->and($exception->getContext())->toBe('Key contains invalid characters');
 });
 
 it('creates exception for empty key', function () {
@@ -26,62 +19,36 @@ it('creates exception for empty key', function () {
         ->and($exception->getSuggestion())->toBe('Provide a non-empty string as the cache key');
 });
 
-it('validates empty key as invalid', function () {
+it('refuses an empty key', function () {
     expect(InvalidKeyException::isValidKey(''))->toBeFalse();
 });
 
-it('validates key with forward slash as invalid', function () {
-    expect(InvalidKeyException::isValidKey('path/to/key'))->toBeFalse();
+it('refuses a key that starts with the lock prefix', function () {
+    $exception = InvalidKeyException::forKey('lock:video');
+
+    expect(InvalidKeyException::isValidKey('lock:video'))->toBeFalse()
+        ->and(InvalidKeyException::isValidKey('locks:video'))->toBeTrue()
+        ->and(InvalidKeyException::isValidKey('my-lock:video'))->toBeTrue()
+        ->and(InvalidKeyException::isValidKey('lock'))->toBeTrue()
+        ->and($exception->getMessage())->toBe("Invalid cache key: 'lock:video'")
+        ->and($exception->getContext())->toContain('lock:')
+        ->and($exception->getSuggestion())->toContain('locks:');
 });
 
-it('validates key with backslash as invalid', function () {
-    expect(InvalidKeyException::isValidKey('path\\to\\key'))->toBeFalse();
-});
-
-it('validates key with colon as invalid', function () {
-    expect(InvalidKeyException::isValidKey('namespace:key'))->toBeFalse();
-});
-
-it('validates key with asterisk as invalid', function () {
-    expect(InvalidKeyException::isValidKey('wild*card'))->toBeFalse();
-});
-
-it('validates key with question mark as invalid', function () {
-    expect(InvalidKeyException::isValidKey('query?param'))->toBeFalse();
-});
-
-it('validates key with double quotes as invalid', function () {
-    expect(InvalidKeyException::isValidKey('with"quotes'))->toBeFalse();
-});
-
-it('validates key with angle brackets as invalid', function () {
-    expect(InvalidKeyException::isValidKey('with<angle>'))->toBeFalse();
-});
-
-it('validates key with pipe as invalid', function () {
-    expect(InvalidKeyException::isValidKey('pipe|char'))->toBeFalse();
-});
-
-it('validates key with curly braces as invalid', function () {
-    expect(InvalidKeyException::isValidKey('with{braces}'))->toBeFalse();
-});
-
-it('validates simple key as valid', function () {
-    expect(InvalidKeyException::isValidKey('valid-key'))->toBeTrue();
-});
-
-it('validates key with dots as valid', function () {
-    expect(InvalidKeyException::isValidKey('user.profile.settings'))->toBeTrue();
-});
-
-it('validates key with underscores as valid', function () {
-    expect(InvalidKeyException::isValidKey('user_profile_settings'))->toBeTrue();
-});
-
-it('validates key with numbers as valid', function () {
-    expect(InvalidKeyException::isValidKey('user123'))->toBeTrue();
-});
-
-it('validates alphanumeric key as valid', function () {
-    expect(InvalidKeyException::isValidKey('User123Data'))->toBeTrue();
-});
+it('accepts every character in a key', function (string $key) {
+    expect(InvalidKeyException::isValidKey($key))->toBeTrue();
+})->with([
+    'colon' => 'user:42',
+    'slash' => 'path/to/key',
+    'backslash' => 'back\\slash',
+    'asterisk' => 'wild*card',
+    'question mark' => 'query?x',
+    'double quote' => 'with"quotes',
+    'angle brackets' => '<angle>',
+    'pipe' => 'pipe|char',
+    'braces' => '{braces}',
+    'space' => 'with space',
+    'newline' => "line\nbreak",
+    'utf-8' => 'café-日本語',
+    'zero' => '0',
+]);

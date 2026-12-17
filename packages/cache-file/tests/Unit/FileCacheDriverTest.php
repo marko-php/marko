@@ -12,6 +12,8 @@ use Marko\Cache\Exceptions\InvalidKeyException;
 use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\File\Driver\FileCacheDriver;
 use Marko\Cache\File\Exceptions\FileCacheException;
+use Marko\Cache\File\Lock\FileLockStore;
+use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
@@ -306,9 +308,55 @@ it('throws exception for empty key', function (): void {
     $this->driver->get('');
 })->throws(InvalidKeyException::class, 'Cache key cannot be empty');
 
-it('throws exception for key with invalid characters', function (): void {
-    $this->driver->get('invalid/key');
-})->throws(InvalidKeyException::class, 'Invalid cache key');
+it('stores, reads, checks, deletes, increments and adds a key with special characters', function (
+    string $key,
+    string $lookalike,
+): void {
+    $ttl = Duration::fromSeconds(60);
+
+    $this->driver->set($lookalike, 'other');
+
+    expect($this->driver->set($key, 'value'))->toBeTrue()
+        ->and($this->driver->get($key))->toBe('value')
+        ->and($this->driver->has($key))->toBeTrue()
+        ->and($this->driver->get($lookalike))->toBe('other')
+        ->and($this->driver->delete($key))->toBeTrue()
+        ->and($this->driver->has($key))->toBeFalse()
+        ->and($this->driver->has($lookalike))->toBeTrue()
+        ->and($this->driver->increment($key, $ttl))->toBe(1)
+        ->and($this->driver->increment($key, $ttl))->toBe(2)
+        ->and($this->driver->add($key, 'again'))->toBeFalse()
+        ->and($this->driver->delete($key))->toBeTrue()
+        ->and($this->driver->add($key, 'fresh'))->toBeTrue()
+        ->and($this->driver->get($key))->toBe('fresh')
+        ->and($this->driver->get($lookalike))->toBe('other');
+})->with([
+    'colon' => ['user:42', 'user_42'],
+    'slash' => ['path/to/key', 'path_to_key'],
+    'open brace' => ['{user', '_user'],
+    'close brace' => ['user}', 'user_'],
+    'asterisk' => ['user*', 'user_'],
+]);
+
+it('refuses a key that would reach a lock', function (): void {
+    expect(fn (): mixed => $this->driver->get('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->set('lock:video', 'value'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->delete('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->has('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): int => $this->driver->increment('lock:video', Duration::fromSeconds(60)))
+        ->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->add('lock:video', 'value'))->toThrow(InvalidKeyException::class);
+});
+
+it('leaves a held lock alone when a cache key looks like it', function (): void {
+    $storage = new FileEntryStorage($this->config, $this->clock, $this->signer);
+    $locks = new FileLockStore($storage);
+    $locks->acquire('video', 'owner-a', Duration::fromSeconds(60));
+
+    expect(fn (): bool => $this->driver->delete('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and($locks->currentOwner('video'))->toBe('owner-a')
+        ->and($locks->acquire('video', 'owner-b', Duration::fromSeconds(60)))->toBeFalse();
+});
 
 it('creates cache directory if not exists', function (): void {
     $newPath = sys_get_temp_dir() . '/marko-cache-new-' . bin2hex(random_bytes(8));
@@ -901,7 +949,7 @@ it('stores the value with no expiry when add is given a ttl of 0 (file driver)',
 });
 
 it('validates the key on add (file driver)', function (): void {
-    expect(fn (): bool => $this->driver->add('invalid/key', 'value'))->toThrow(InvalidKeyException::class);
+    expect(fn (): bool => $this->driver->add('lock:video', 'value'))->toThrow(InvalidKeyException::class);
 });
 
 it('lets exactly one of several concurrent processes add the same key (file driver)', function (): void {

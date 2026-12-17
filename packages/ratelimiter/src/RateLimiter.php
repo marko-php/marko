@@ -86,7 +86,8 @@ readonly class RateLimiter implements RateLimiterInterface
 
     /**
      * Hash the caller's key so any string (an IPv6 address, an email, a route
-     * name) becomes a cache-safe key that every driver accepts.
+     * name) becomes a short, fixed-length cache key that keeps the identifier
+     * itself out of the cache.
      */
     private function getCacheKey(
         string $key,

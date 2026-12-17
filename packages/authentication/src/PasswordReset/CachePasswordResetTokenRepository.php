@@ -130,7 +130,8 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
     }
 
     /**
-     * Hash the identifier so any string identifier (a UUID, an email) is a valid cache key.
+     * Hash the identifier so the key stays short and the identifier (a UUID, an
+     * email) stays out of the cache.
      */
     private function key(
         int|string $userId,

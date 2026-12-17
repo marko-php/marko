@@ -78,6 +78,9 @@ $this->cache->has('key'); // bool
 // Remove a key
 $this->cache->delete('key');
 
+// Any characters work in a key; only the prefix "lock:" is reserved
+$this->cache->set("user:$userId:profile", $profile);
+
 // Store multiple values
 $this->cache->setMultiple(['key1' => $val1, 'key2' => $val2], ttl: Duration::fromHours(1));
 
