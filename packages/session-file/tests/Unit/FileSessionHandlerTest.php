@@ -163,7 +163,8 @@ class FailTruncateStream
 /**
  * Stream wrapper that maps race-session:// paths to real files. The first
  * exclusive lock removes the underlying file, standing for a request that
- * removed the session while this one was waiting for the lock.
+ * removed the session while this one was waiting for the lock. With
+ * $removeOnFirstSharedLock the first shared lock does the same.
  *
  * @noinspection PhpUnused - Used via stream_wrapper_register
  */
@@ -172,6 +173,8 @@ class RaceSessionStream
     public const string SCHEME = 'race-session';
 
     public static bool $removeOnFirstLock = true;
+
+    public static bool $removeOnFirstSharedLock = false;
 
     /** @var list<string> */
     public static array $events = [];
@@ -187,6 +190,7 @@ class RaceSessionStream
     public static function reset(): void
     {
         self::$removeOnFirstLock = true;
+        self::$removeOnFirstSharedLock = false;
         self::$events = [];
     }
 
@@ -227,6 +231,14 @@ class RaceSessionStream
             && ($operation & LOCK_EX) === LOCK_EX
         ) {
             self::$removeOnFirstLock = false;
+            unlink($this->realPath);
+        }
+
+        if (
+            self::$removeOnFirstSharedLock
+            && ($operation & LOCK_SH) === LOCK_SH
+        ) {
+            self::$removeOnFirstSharedLock = false;
             unlink($this->realPath);
         }
 
@@ -1038,6 +1050,31 @@ it('creates no file when the session is removed while update waits for the lock'
 
     expect($result)->toBeFalse()
         ->and(file_exists($this->sessionPath . '/sess_racing'))->toBeFalse();
+});
+
+it('reads a session removed while read waits for the lock as missing without a warning', function (): void {
+    mkdir($this->sessionPath, 0700, true);
+    file_put_contents($this->sessionPath . '/sess_racing', 'old');
+    RaceSessionStream::reset();
+    RaceSessionStream::$removeOnFirstSharedLock = true;
+    stream_wrapper_register(RaceSessionStream::SCHEME, RaceSessionStream::class);
+    $warnings = [];
+    set_error_handler(function (int $severity, string $message) use (&$warnings): bool {
+        $warnings[] = $message;
+
+        return true;
+    });
+
+    try {
+        $handler = createRaceHandler($this->sessionPath, $this->clock);
+        $result = $handler->read('racing');
+    } finally {
+        restore_error_handler();
+        stream_wrapper_unregister(RaceSessionStream::SCHEME);
+    }
+
+    expect($warnings)->toBeEmpty()
+        ->and($result)->toBe('');
 });
 
 it('creates no file when the session is removed while updateTimestamp waits for the lock', function (): void {
