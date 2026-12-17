@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Marko\Routing\Discovery\HttpExceptionResponderCacheContributor;
 use Marko\Routing\Http\UnhandledExceptionHandler;
 use Marko\Routing\Http\UnhandledExceptionHandlerInterface;
+use Marko\Routing\Redirector;
+use Marko\Routing\RedirectorInterface;
 use Marko\Routing\RouteCacheContributor;
 use Marko\Routing\Signing\HmacUrlSigner;
 use Marko\Routing\Signing\UrlSignerInterface;
@@ -18,6 +20,7 @@ return [
     ],
     'singletons' => [
         UrlGeneratorInterface::class => UrlGenerator::class,
+        RedirectorInterface::class => Redirector::class,
         UrlSignerInterface::class => HmacUrlSigner::class,
     ],
     'discovery' => [

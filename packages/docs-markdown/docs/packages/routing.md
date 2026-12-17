@@ -305,17 +305,17 @@ Give a route a `name` so links and redirects don't hard-code its path:
 public function show(int $id): Response { /* ... */ }
 ```
 
-Inject `UrlGeneratorInterface` to build URLs. There is no global `route()` helper:
+Inject `RedirectorInterface` to redirect to a named route:
 
 ```php title="ShowController.php"
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
-use Marko\Routing\UrlGeneratorInterface;
+use Marko\Routing\RedirectorInterface;
 
 class ShowController
 {
     public function __construct(
-        private UrlGeneratorInterface $urlGenerator,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Post('/shows')]
@@ -323,10 +323,16 @@ class ShowController
     {
         $show = $this->showService->create(/* ... */);
 
-        return Response::redirect($this->urlGenerator->route('shows.show', ['id' => $show->id]));
+        return $this->redirector->toRoute('shows.show', ['id' => $show->id]);
     }
 }
 ```
+
+`toRoute()` answers with `303 See Other`, so the browser loads the next page with a `GET` after a form post. Pass `status: 302` for another redirect status. `Response::redirect($url)` is for a URL you already have, and defaults to `302`.
+
+To flash a message with the redirect, or answer the same message as JSON to an API client, use the [message response](/docs/packages/session/#answering-with-a-message) from `marko/session`.
+
+Inject `UrlGeneratorInterface` to build the URL itself. There is no global `route()` helper:
 
 ```php
 $urlGenerator->route('shows.show', ['id' => 42]);                  // /shows/42
@@ -1498,6 +1504,22 @@ interface UrlGeneratorInterface
 ```
 
 Bound to `UrlGenerator` as a singleton.
+
+### RedirectorInterface
+
+```php
+interface RedirectorInterface
+{
+    /** @throws UrlGenerationException */
+    public function toRoute(
+        string $name,
+        array $parameters = [],
+        int $status = 303,
+    ): Response;
+}
+```
+
+Bound to `Redirector` as a singleton. The parameters are those of `UrlGeneratorInterface::route()`.
 
 ### UrlSignerInterface
 
