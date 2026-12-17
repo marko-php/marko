@@ -74,7 +74,7 @@ public function index(#[FromQuery] ?string $cursor = null): Response
 }
 ```
 
-`Cursor::decode()` throws a `PaginationException` for a string that is not a cursor. That is not an HTTP exception, so a client that sends a bad cursor would get a `500`. To answer with a `400` instead, catch it and throw `HttpException::badRequest()`.
+A string that is not a cursor makes `Cursor::decode()` throw `InvalidCursorException`, and the client gets a `400`. You do not need to catch it.
 
 ### API Response Serialization
 
@@ -182,3 +182,5 @@ Thrown when invalid values are provided. Extends [`MarkoException`](/docs/packag
 | `invalidPerPage(int $perPage)` | Per-page value less than 1 |
 | `invalidMaxPerPage(int $value)` | `pagination.max_per_page` less than 1 |
 | `invalidCursor(string $encoded)` | Cursor string that cannot be base64/JSON decoded |
+
+`invalidCursor()` returns `InvalidCursorException`, a subclass that is a `400` HTTP exception, so catching `PaginationException` still catches it. The other factories return plain `PaginationException` instances, which are not HTTP exceptions.
