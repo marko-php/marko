@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 use SensitiveParameter;
 
 /**
@@ -114,6 +115,8 @@ class FakeEncryptor implements EncryptorInterface
         if ($this->encrypted !== []) {
             throw AssertionFailedException::expectedEmpty('encrypted values');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -124,6 +127,8 @@ class FakeEncryptor implements EncryptorInterface
         if ($this->decrypted !== []) {
             throw AssertionFailedException::expectedEmpty('decrypted values');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void
@@ -158,6 +163,8 @@ class FakeEncryptor implements EncryptorInterface
         );
 
         if ($found) {
+            AssertionCounter::passed();
+
             return;
         }
 

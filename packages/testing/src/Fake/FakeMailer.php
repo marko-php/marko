@@ -7,6 +7,7 @@ namespace Marko\Testing\Fake;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 class FakeMailer implements MailerInterface
 {
@@ -44,12 +45,16 @@ class FakeMailer implements MailerInterface
                 throw AssertionFailedException::unexpectedEmpty('messages');
             }
 
+            AssertionCounter::passed();
+
             return;
         }
 
         if (!array_any($this->sent, fn ($message) => $callback($message))) {
             throw AssertionFailedException::unexpectedEmpty('messages');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -63,6 +68,8 @@ class FakeMailer implements MailerInterface
         ) {
             throw AssertionFailedException::expectedEmpty('messages');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -76,6 +83,8 @@ class FakeMailer implements MailerInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('messages', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

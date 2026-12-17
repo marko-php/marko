@@ -13,6 +13,7 @@ use Marko\RateLimiter\RateLimiter;
 use Marko\RateLimiter\RateLimitResult;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\RateLimiter\RecordedAttempt;
+use Marko\Testing\Http\AssertionCounter;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 use Time\TimeException;
@@ -109,6 +110,8 @@ class FakeRateLimiter implements RateLimiterInterface
         if ($failed) {
             throw AssertionFailedException::expectedRateLimitAttempt($key, $times, $actual, $this->attemptedKeys());
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -122,6 +125,8 @@ class FakeRateLimiter implements RateLimiterInterface
         if ($actual > 0) {
             throw AssertionFailedException::unexpectedRateLimitAttempt($key, $actual, $this->attemptedKeys());
         }
+
+        AssertionCounter::passed();
     }
 
     private function attemptCount(

@@ -12,6 +12,7 @@ use Marko\Cache\Lock\LockFactory;
 use Marko\Cache\Lock\LockScope;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\Cache\RecordingLockStore;
+use Marko\Testing\Http\AssertionCounter;
 use Random\RandomException;
 use Time\Duration;
 
@@ -86,6 +87,8 @@ readonly class FakeLockFactory implements LockFactoryInterface
         string $name,
     ): void {
         if (in_array($name, $this->store->acquired, true)) {
+            AssertionCounter::passed();
+
             return;
         }
 
@@ -99,6 +102,8 @@ readonly class FakeLockFactory implements LockFactoryInterface
         string $name,
     ): void {
         if (!in_array($name, $this->store->acquired, true)) {
+            AssertionCounter::passed();
+
             return;
         }
 
@@ -117,6 +122,8 @@ readonly class FakeLockFactory implements LockFactoryInterface
         $problem = $this->releaseProblem($name);
 
         if ($problem === null) {
+            AssertionCounter::passed();
+
             return;
         }
 

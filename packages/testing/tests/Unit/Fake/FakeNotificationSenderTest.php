@@ -45,7 +45,7 @@ it('passes assertSentTo when the notification was sent to the notifiable', funct
     $fake->send(new FixtureNotifiable(1), $notification);
 
     $fake->assertSentTo(new FixtureNotifiable(1), FixtureOrderShipped::class);
-})->throwsNoExceptions();
+});
 
 it('fails assertSentTo when nothing was sent to the notifiable', function (): void {
     $fake = new FakeNotificationSender();
@@ -113,7 +113,7 @@ it('passes assertNotSentTo when the notification went to someone else', function
     $fake->send(new FixtureNotifiable(2), $notification);
 
     $fake->assertNotSentTo(new FixtureNotifiable(1), FixtureOrderShipped::class);
-})->throwsNoExceptions();
+});
 
 it('fails assertNotSentTo when the notification was sent to the notifiable', function (): void {
     $fake = new FakeNotificationSender();
@@ -186,7 +186,7 @@ it('applies the filter in assertQueuedTo', function (): void {
 
 it('passes assertNothingSent when nothing was sent or queued', function (): void {
     new FakeNotificationSender()->assertNothingSent();
-})->throwsNoExceptions();
+});
 
 it('fails assertNothingSent when a notification was sent', function (): void {
     $fake = new FakeNotificationSender();
@@ -219,7 +219,7 @@ it('counts sent notifications per notifiable in assertSentTimes', function (): v
 
 it('passes assertSentTimes with zero when the class was never sent', function (): void {
     new FakeNotificationSender()->assertSentTimes(FixtureOrderShipped::class, 0);
-})->throwsNoExceptions();
+});
 
 it('clears every recorded notification', function (): void {
     $fake = new FakeNotificationSender();

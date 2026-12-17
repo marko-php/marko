@@ -9,6 +9,7 @@ use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 /**
  * Records notifications instead of delivering them.
@@ -86,6 +87,8 @@ class FakeNotificationSender implements NotificationSenderInterface
                 self::describe($notifiable, $notificationClass, $filter),
             );
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -113,6 +116,8 @@ class FakeNotificationSender implements NotificationSenderInterface
                 self::describe($notifiable, $notificationClass, $filter),
             );
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -130,6 +135,8 @@ class FakeNotificationSender implements NotificationSenderInterface
                 self::describe($notifiable, $notificationClass, $filter),
             );
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -142,6 +149,8 @@ class FakeNotificationSender implements NotificationSenderInterface
         if ($this->notifications !== []) {
             throw AssertionFailedException::expectedEmpty('sent or queued notifications');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -162,6 +171,8 @@ class FakeNotificationSender implements NotificationSenderInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount("sent $notificationClass notifications", $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

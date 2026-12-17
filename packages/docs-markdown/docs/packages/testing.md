@@ -7,6 +7,8 @@ Testing utilities for Marko — reusable fakes with built-in assertions that eli
 
 Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeCache`, `FakeLockFactory`, `FakeRateLimiter`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
 
+A passed `assertXxx()` call on a fake counts as a PHPUnit assertion. A test that checks only a fake needs no extra `expect()`.
+
 ## Installation
 
 ```bash

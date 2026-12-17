@@ -10,6 +10,7 @@ use Marko\Process\ProcessResult;
 use Marko\Process\ProcessRunnerInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Fake\Process\RecordedProcess;
+use Marko\Testing\Http\AssertionCounter;
 use SensitiveParameter;
 use Time\Duration;
 
@@ -106,6 +107,8 @@ class FakeProcessRunner implements ProcessRunnerInterface
                 array_map(fn (RecordedProcess $process): array => $process->command, $this->processes),
             );
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -119,6 +122,8 @@ class FakeProcessRunner implements ProcessRunnerInterface
         if ($this->hasRun($command)) {
             throw AssertionFailedException::unexpectedProcess($command);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -132,6 +137,8 @@ class FakeProcessRunner implements ProcessRunnerInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('processes', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -142,6 +149,8 @@ class FakeProcessRunner implements ProcessRunnerInterface
         if ($this->processes !== []) {
             throw AssertionFailedException::expectedEmpty('processes');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

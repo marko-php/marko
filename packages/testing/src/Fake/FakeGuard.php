@@ -8,6 +8,7 @@ use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 class FakeGuard implements GuardInterface
 {
@@ -108,6 +109,8 @@ class FakeGuard implements GuardInterface
         if (!$this->check()) {
             throw AssertionFailedException::expectedAuthenticated();
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -118,6 +121,8 @@ class FakeGuard implements GuardInterface
         if (!$this->guest()) {
             throw AssertionFailedException::unexpectedGuest();
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -142,6 +147,8 @@ class FakeGuard implements GuardInterface
                 throw AssertionFailedException::unexpectedEmpty('authentication attempts matching callback');
             }
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -152,6 +159,8 @@ class FakeGuard implements GuardInterface
         if ($this->attempts !== []) {
             throw AssertionFailedException::expectedEmpty('authentication attempts');
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -162,6 +171,8 @@ class FakeGuard implements GuardInterface
         if (!$this->logoutCalled) {
             throw AssertionFailedException::unexpectedEmpty('logout calls');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void

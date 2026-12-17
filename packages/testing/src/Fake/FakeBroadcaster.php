@@ -9,6 +9,7 @@ use Marko\Broadcasting\BroadcasterInterface;
 use Marko\Broadcasting\Channel;
 use Marko\Broadcasting\Exceptions\BroadcastException;
 use Marko\Testing\Exceptions\AssertionFailedException;
+use Marko\Testing\Http\AssertionCounter;
 
 class FakeBroadcaster implements BroadcasterInterface
 {
@@ -84,6 +85,8 @@ class FakeBroadcaster implements BroadcasterInterface
         if ($matches === []) {
             throw AssertionFailedException::expectedContains('broadcast', $this->describe($channel, $event));
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -96,6 +99,8 @@ class FakeBroadcaster implements BroadcasterInterface
         if ($this->broadcastsOf($channel, $event) !== []) {
             throw AssertionFailedException::unexpectedContains('broadcast', $this->describe($channel, $event));
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -109,6 +114,8 @@ class FakeBroadcaster implements BroadcasterInterface
         if ($actual !== $expected) {
             throw AssertionFailedException::expectedCount('broadcasts', $expected, $actual);
         }
+
+        AssertionCounter::passed();
     }
 
     /**
@@ -119,6 +126,8 @@ class FakeBroadcaster implements BroadcasterInterface
         if ($this->broadcasts !== []) {
             throw AssertionFailedException::expectedEmpty('broadcasts');
         }
+
+        AssertionCounter::passed();
     }
 
     public function clear(): void
