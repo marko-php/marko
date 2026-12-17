@@ -42,9 +42,11 @@ class Contender
         try {
             $locked = trim((string) fgets($pipes[1]));
 
-            if ($locked !== 'locked') {
+            if (preg_match('/^locked (\d+)$/', $locked, $matches) !== 1) {
                 throw new RuntimeException('Contender failed: ' . $locked . stream_get_contents($pipes[2]));
             }
+
+            $sessionId = (int) $matches[1];
 
             fwrite($pipes[0], "go\n");
             fflush($pipes[0]);
@@ -52,8 +54,8 @@ class Contender
             $deadline = microtime(true) + $timeoutSeconds;
 
             while ((int) $observer->query(
-                "SELECT COUNT(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                . 'AND datname = current_database()',
+                "SELECT COUNT(*) AS waiting FROM pg_stat_activity WHERE pid = ? AND wait_event_type = 'Lock'",
+                [$sessionId],
             )[0]['waiting'] === 0) {
                 if (microtime(true) > $deadline) {
                     throw new RuntimeException('Timed out waiting for the contender session to block');
