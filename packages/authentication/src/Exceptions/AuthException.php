@@ -344,6 +344,31 @@ class AuthException extends Exception
         ));
     }
 
+    public static function currentUserMissing(
+        string $guard,
+        string $controller,
+        string $action,
+        string $parameter,
+    ): self {
+        return new self(
+            message: "Guard '$guard' has no user for parameter '$parameter' of $controller::$action()",
+            context: "#[CurrentUser] on $controller::$action() needs a signed-in user, and nobody is signed in on guard '$guard'",
+            suggestion: "Add AuthMiddleware (or the middleware that protects guard '$guard') to the route so guests never reach the action, or make the parameter nullable to serve guests",
+        );
+    }
+
+    public static function currentUserTypeMismatch(
+        string $guard,
+        string $declaredClass,
+        string $userClass,
+    ): self {
+        return new self(
+            message: "Guard '$guard' signed in a $userClass, but the parameter declares $declaredClass",
+            context: "#[CurrentUser] gives the action the user of guard '$guard', and that user is not an instance of $declaredClass",
+            suggestion: "Declare the parameter as $userClass (or one of its parents or interfaces), or pass the name of the guard that signs in $declaredClass users: #[CurrentUser(guard: 'name')]",
+        );
+    }
+
     public function getContext(): string
     {
         return $this->context;

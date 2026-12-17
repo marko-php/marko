@@ -129,7 +129,8 @@ source.addEventListener('seat.sold', (e) => {
 Private channels need a short-lived signed token. Issue it from a controller with `AmphpSubscriberToken`. The token covers only the private channels that the `ChannelRegistry` authorizes for the user (see [Authorizing Private Channels](/docs/packages/broadcasting/#authorizing-private-channels)):
 
 ```php
-use Marko\Authentication\AuthManager;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\AuthenticatableInterface;
 use Marko\Broadcasting\Amphp\Subscriber\AmphpSubscriberToken;
 use Marko\Broadcasting\PrivateChannel;
 use Marko\Routing\Attributes\Get;
@@ -137,20 +138,22 @@ use Marko\Routing\Http\Response;
 
 public function __construct(
     private AmphpSubscriberToken $amphpSubscriberToken,
-    private AuthManager $authManager,
 ) {}
 
 #[Get('/orders/7/stream-url')]
-public function streamUrl(): Response
-{
+public function streamUrl(
+    #[CurrentUser] ?AuthenticatableInterface $user,
+): Response {
     return Response::json([
         'url' => $this->amphpSubscriberToken->streamUrl(
             ['shows.42', new PrivateChannel('orders.7')],
-            $this->authManager->user(),
+            $user,
         ),
     ]);
 }
 ```
+
+The nullable `#[CurrentUser]` parameter is `null` for a guest. See [The Current User in Controllers](/docs/packages/authentication/#the-current-user-in-controllers).
 
 The resulting URL looks like `https://realtime.example.com/stream?channels=shows.42%2Cprivate-orders.7&token=...`:
 

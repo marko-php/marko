@@ -82,7 +82,7 @@ await postJson('/login/passkey', { credential: await getPasskey(requestOptions) 
 
 ```php title="app/web/src/Controller/PasskeyController.php"
 use App\Web\Entity\User;
-use Marko\Authentication\AuthManager;
+use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\Middleware\RequirePasswordConfirmationMiddleware;
 use Marko\AuthenticationPasskey\Service\PasskeyRegistration;
@@ -96,15 +96,12 @@ class PasskeyController
 {
     public function __construct(
         private readonly PasskeyRegistration $passkeyRegistration,
-        private readonly AuthManager $authManager,
     ) {}
 
     #[Post('/passkeys/options')]
-    public function options(): Response
-    {
-        /** @var User $user */
-        $user = $this->authManager->user();
-
+    public function options(
+        #[CurrentUser] User $user,
+    ): Response {
         return Response::json($this->passkeyRegistration->creationOptions(
             userName: $user->email,
             displayName: $user->name,

@@ -190,6 +190,7 @@ return new PackageCase(
 
             namespace PackageApps\AuthenticationPasskey;
 
+            use Marko\Authentication\Attributes\CurrentUser;
             use Marko\Authentication\AuthManager;
             use Marko\Authentication\Contracts\PasswordConfirmationInterface;
             use Marko\AuthenticationPasskey\Exceptions\PasskeyVerificationException;
@@ -226,12 +227,11 @@ return new PackageCase(
                 }
 
                 #[Post('/passkeys/options')]
-                public function options(): Response
-                {
-                    $user = $this->authManager->user();
-
+                public function options(
+                    #[CurrentUser] ?User $user,
+                ): Response {
                     return Response::json($this->passkeyRegistration->creationOptions(
-                        userName: $user instanceof User ? $user->email : '',
+                        userName: $user?->email ?? '',
                         displayName: 'Ada',
                     ));
                 }

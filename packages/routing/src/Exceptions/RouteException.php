@@ -7,6 +7,7 @@ namespace Marko\Routing\Exceptions;
 use Error;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Routing\RouteDefinition;
+use ReflectionParameter;
 use Throwable;
 
 class RouteException extends MarkoException
@@ -232,6 +233,46 @@ class RouteException extends MarkoException
             message: "Controller parameter '$parameter' has more than one input attribute",
             context: "While dispatching $controller::$action()",
             suggestion: 'Keep one of #[FromQuery], #[FromBody] or #[FromInput]; use #[FromInput] to read the body with a query-string fallback',
+        );
+    }
+
+    /**
+     * @param list<string> $attributes Class names of the attributes on the parameter
+     */
+    public static function conflictingParameterAttributes(
+        string $controller,
+        string $action,
+        string $parameter,
+        array $attributes,
+    ): self {
+        $attributeList = implode(', ', $attributes);
+
+        return new self(
+            message: "Controller parameter '$parameter' has more than one attribute that supplies its value: $attributeList",
+            context: "While reading the attributes of $controller::$action()",
+            suggestion: 'Keep one attribute on the parameter: either a parameter attribute that resolves it (a class implementing ResolvesParameterInterface), or one of #[FromQuery], #[FromBody] or #[FromInput]',
+        );
+    }
+
+    /**
+     * For a ResolvesParameterInterface attribute that is used wrongly. The route is optional because
+     * resolve() has none.
+     */
+    public static function invalidParameterAttribute(
+        ReflectionParameter $parameter,
+        string $attribute,
+        string $reason,
+        string $suggestion,
+        ?RouteDefinition $route = null,
+    ): self {
+        $context = $route === null
+            ? "While resolving {$parameter->getDeclaringClass()?->getName()}::{$parameter->getDeclaringFunction()->getName()}()"
+            : "Route: $route->method $route->path ($route->controller::$route->action())";
+
+        return new self(
+            message: "#[$attribute] cannot be used on controller parameter '{$parameter->getName()}': $reason",
+            context: $context,
+            suggestion: $suggestion,
         );
     }
 

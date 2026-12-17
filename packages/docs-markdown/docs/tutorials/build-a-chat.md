@@ -237,9 +237,10 @@ declare(strict_types=1);
 
 namespace App\Chat\Controller;
 
+use App\Chat\Entity\User;
 use App\Chat\Repository\MessageRepository;
 use JsonException;
-use Marko\Authentication\AuthManager;
+use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
@@ -256,7 +257,6 @@ readonly class ChatController
     public function __construct(
         private MessageRepository $messageRepository,
         private PublisherInterface $publisher,
-        private AuthManager $authManager,
         private ViewInterface $view,
     ) {}
 
@@ -278,16 +278,16 @@ readonly class ChatController
     public function send(
         string $room,
         Request $request,
+        #[CurrentUser] User $user,
     ): Response {
         $data = json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR);
-        $username = (string) $this->authManager->id();
 
-        $message = $this->messageRepository->create($room, $username, $data['body']);
+        $message = $this->messageRepository->create($room, $user->username, $data['body']);
 
         $payload = json_encode([
             'id' => $message->id,
             'room' => $room,
-            'username' => $username,
+            'username' => $user->username,
             'body' => $message->body,
         ], JSON_THROW_ON_ERROR);
 
@@ -301,7 +301,7 @@ readonly class ChatController
 }
 ```
 
-The `#[Middleware(AuthMiddleware::class)]` attribute at the class level protects every endpoint in this controller. The `PublisherInterface` is injected by the DI container --- since `marko/pubsub-redis` is installed, it resolves to the `RedisPublisher` automatically. The `room` method renders a Latte template via `ViewInterface` --- the template name `'chat::message/room'` resolves to `resources/views/message/room.latte` within the chat module.
+The `#[Middleware(AuthMiddleware::class)]` attribute at the class level protects every endpoint in this controller. `#[CurrentUser]` gives `send` the logged-in user as an `App\Chat\Entity\User`, the entity you add in Step 9, so the message carries the user's name. The `PublisherInterface` is injected by the DI container --- since `marko/pubsub-redis` is installed, it resolves to the `RedisPublisher` automatically. The `room` method renders a Latte template via `ViewInterface` --- the template name `'chat::message/room'` resolves to `resources/views/message/room.latte` within the chat module.
 
 ## Step 6: Build the SSE Streaming Endpoint
 
@@ -557,7 +557,7 @@ Delivery has limits:
 
 `AuthMiddleware` sends browsers that are not logged in to `/login`, and the session guard loads users through your application's `UserProviderInterface`. Add both.
 
-The user entity uses the username as its identifier, so `$this->authManager->id()` in `ChatController` is the name shown next to each message. The chat has no "remember me" option, so those methods have nothing to store:
+The user entity uses the username as its identifier, so `$user->username` in `ChatController` is the name shown next to each message. The chat has no "remember me" option, so those methods have nothing to store:
 
 ```php title="app/chat/src/Entity/User.php"
 <?php

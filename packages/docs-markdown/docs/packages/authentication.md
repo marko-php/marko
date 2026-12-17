@@ -144,6 +144,59 @@ class DashboardController
 }
 ```
 
+### The Current User in Controllers
+
+To get the user into an action with its own type, put `#[CurrentUser]` on a parameter. The router passes the signed-in user of the default guard, so the action needs no `AuthManager` just to read it:
+
+```php title="ProfileController.php"
+use App\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
+use Marko\Routing\Http\Response;
+
+class ProfileController
+{
+    #[Get('/profile')]
+    #[Middleware(AuthMiddleware::class)]
+    public function show(
+        #[CurrentUser] User $user,
+    ): Response {
+        return new Response("Hello, $user->name");
+    }
+}
+```
+
+The parameter needs one class or interface type that exists. A parameter with no type, a builtin type such as `string`, a union or intersection type, or a class that does not exist throws a `RouteException` when routes are discovered (and again when the action runs, for an app booted from the discovery cache).
+
+**Guests.** A required parameter has no user to receive when nobody is signed in. That is a mistake in the route, not a login failure, so it throws an `AuthException` and does not answer `401`. The suggestion tells you to add `AuthMiddleware` (or the middleware that protects the guard) to the route. To serve guests as well, make the parameter nullable, or give it a default. A guest gets the default when there is one, and `null` otherwise:
+
+```php title="HomeController.php"
+use App\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+class HomeController
+{
+    #[Get('/')]
+    public function index(
+        #[CurrentUser] ?User $user,
+    ): Response {
+        return new Response($user === null ? 'Welcome' : "Welcome back, $user->name");
+    }
+}
+```
+
+**Named guard.** Pass `guard:` to read the user of a guard other than the default:
+
+```php
+#[CurrentUser(guard: 'api')] User $user
+```
+
+**Wrong class.** If the signed-in user is not an instance of the declared type, the action does not run. An `AuthException` names the declared class, the class of the user and the guard. This also applies to a nullable parameter: a user of the wrong class is not a guest. Declare the type the guard's provider returns, or set `guard:` to the guard that signs in that class.
+
 ### Commands and Queue Jobs
 
 A guard knows its user only while an HTTP request is being handled. In a command, a queue job or boot code, `user()` and `id()` throw an `AuthException`, `check()` returns `false` and `guest()` returns `true`. The session is not touched. Pass the user's id to the job and load the user from it, or ask `check()` first in code that runs both inside and outside a request:
@@ -1776,6 +1829,18 @@ public function reset(): void;
 ```
 
 `AuthManager` implements `ResettableInterface`: `reset()` clears the per-request state (the resolved user) of every guard it has built or been given, so a long-running worker never serves one request with the previous request's user. `useGuard()` puts a guard instance in place for a guard name, replacing any guard already built for it; `guard($name)` returns it from then on, even for a name that isn't in `authentication.guards`. The [marko/testing](/docs/packages/testing/) HTTP test client's `actingAs()` uses it to authenticate a user without a login request.
+
+### CurrentUser
+
+`Marko\Authentication\Attributes\CurrentUser` is a parameter attribute that implements `ResolvesParameterInterface` from marko/routing.
+
+```php
+public function __construct(
+    public ?string $guard = null, // null: the default guard
+);
+```
+
+It gives the parameter `AuthManager::guard($guard)->user()`. A guest gets the parameter's default, else `null` on a nullable parameter, else it throws `AuthException`. A user that is not an instance of the declared type throws `AuthException`. A parameter without a single existing class or interface type throws `RouteException`. See [The Current User in Controllers](#the-current-user-in-controllers).
 
 ### GuardInterface
 

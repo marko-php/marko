@@ -35,6 +35,7 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
 use Stringable;
+use Throwable;
 
 readonly class Router
 {
@@ -54,6 +55,7 @@ readonly class Router
         ExceptionRenderer $exceptionRenderer = new ExceptionRenderer(),
         private ?ActiveRequest $activeRequest = null,
         private ?Closure $trustedProxies = null,
+        private RouteAttributeReader $attributeReader = new RouteAttributeReader(),
     ) {
         $this->pipeline = new MiddlewarePipeline($container, $exceptionRenderer);
     }
@@ -67,7 +69,7 @@ readonly class Router
      * or — for OPTIONS — an automatic 204 with `Allow`. Responses to HEAD
      * never carry a body.
      *
-     * @throws ContainerExceptionInterface|ReflectionException|JsonException|ConfigNotFoundException|TrustedProxyException|RouteException
+     * @throws ContainerExceptionInterface|ReflectionException|JsonException|ConfigNotFoundException|TrustedProxyException|RouteException|Throwable
      */
     public function handle(
         Request $request,
@@ -113,7 +115,7 @@ readonly class Router
     }
 
     /**
-     * @throws ContainerExceptionInterface|ReflectionException|JsonException|RouteException
+     * @throws ContainerExceptionInterface|ReflectionException|JsonException|RouteException|Throwable
      */
     private function dispatch(
         Request $request,
@@ -243,16 +245,18 @@ readonly class Router
     /**
      * Resolve controller method parameters.
      *
-     * A parameter is bound from, in order: a `Request` type hint, an input
-     * attribute (#[FromQuery], #[FromBody], #[FromInput]), the route path, or
-     * the container for class and interface types (never for an enum, which is
-     * a value and not a service). Request input never reaches a parameter that
-     * has not opted in with an attribute. Anything left falls back to its
-     * default value, then to null when the type allows it.
+     * A parameter is bound from, in order: an attribute that resolves it
+     * (ResolvesParameterInterface, its value is passed on as it is), a
+     * `Request` type hint, an input attribute (#[FromQuery], #[FromBody],
+     * #[FromInput]), the route path, or the container for class and interface
+     * types (never for an enum, which is a value and not a service). Request
+     * input never reaches a parameter that has not opted in with an attribute.
+     * Anything left falls back to its default value, then to null when the
+     * type allows it.
      *
      * @param array<string, mixed> $routeParams
      * @return array<mixed>
-     * @throws ReflectionException|InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface
+     * @throws ReflectionException|InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface|Throwable
      */
     private function resolveParameters(
         object $controller,
@@ -282,7 +286,7 @@ readonly class Router
 
     /**
      * @param array<string, mixed> $routeParams
-     * @throws ReflectionException|InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface
+     * @throws ReflectionException|InvalidRouteParameterException|MalformedJsonException|HttpException|RouteException|ContainerExceptionInterface|Throwable
      */
     private function resolveParameter(
         ReflectionParameter $param,
@@ -291,6 +295,12 @@ readonly class Router
         string $controller,
         string $action,
     ): mixed {
+        $resolver = $this->attributeReader->parameterResolver($param, $controller, $action);
+
+        if ($resolver !== null) {
+            return $resolver->resolve($param, $routeParams, $request, $this->container);
+        }
+
         $name = $param->getName();
         $type = $param->getType();
         if (
