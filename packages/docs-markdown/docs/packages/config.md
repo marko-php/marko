@@ -231,7 +231,7 @@ readonly class GenerateApiSecretCommand implements CommandInterface
 }
 ```
 
-- `set()` fills a variable that is missing or empty. A variable with only a [comment](/docs/packages/env/#env-file-format) (`API_SECRET=  # set on the server`) is empty.
+- `set()` fills a variable that is missing or empty. A variable with only a [comment](/docs/packages/env/#env-file-format) (`KEY=  # note`) is empty.
 - `rotate()` replaces a value and puts the old one first in a comma-separated previous-keys variable.
 
 Both keep a comment that follows the value.
