@@ -77,6 +77,12 @@ Installing the package is enough. `marko/errors-simple` sees that it is installe
 
 On the command line, a script that ends with an uncaught exception exits with status 255, so cron jobs, deploy scripts and CI see a failed script. The `marko` command returns 1 for a failed command.
 
+## Reporting Unexpected Exceptions
+
+An exception that is not an HTTP exception, thrown while a request is handled, can be sent to a service such as Sentry. List a class that implements `ErrorReporterInterface` under `error_reporters` in `config/routing.php`. It gets an `ErrorReport` that also holds the request method, path and route. The list is empty by default and needs `marko/errors`.
+
+An app can also render its own page for these exceptions. See [Reporting and rendering unexpected exceptions](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) for the setup and for what is not covered.
+
 ## What Makes Errors "Loud"
 
 A loud error is one that:

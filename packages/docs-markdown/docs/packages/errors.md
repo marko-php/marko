@@ -124,6 +124,18 @@ class SentryReporter implements ErrorReporterInterface
 }
 ```
 
+Register the reporter in `config/routing.php` so [marko/routing](/docs/packages/routing/) calls it for every unexpected exception thrown while a request is handled:
+
+```php title="config/routing.php"
+return [
+    'error_reporters' => [
+        SentryReporter::class,
+    ],
+];
+```
+
+The reporter gets an `ErrorReport` with `$report->request` set to a `RequestContext`: the request method, the path without its query string, and the route as `Controller::action` (or `null` when no route matched). The path can hold a secret, such as `/reset/{token}`, so check it before you send it to another service. See [Reporting and rendering unexpected exceptions](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) for what is and is not covered.
+
 ### Custom Formatter
 
 Format error reports for different output targets (text, HTML, JSON, etc.):
@@ -204,12 +216,29 @@ readonly class ErrorReport
     public string $context;      // From MarkoException
     public string $suggestion;   // From MarkoException
     public ?Throwable $previous;
+    public ?RequestContext $request; // null outside the middleware pipeline
 
     public static function fromThrowable(
         Throwable $throwable,
         Severity $severity,
         DateTimeImmutable $timestamp,
+        ?RequestContext $request = null,
     ): self;
+}
+```
+
+### RequestContext
+
+The request that was running when the error happened. It has no query string, headers or body, because they can hold tokens and passwords.
+
+```php
+readonly class RequestContext
+{
+    public function __construct(
+        public string $method,
+        public string $path,           // without the query string
+        public ?string $route = null,  // Controller::action, or null
+    ) {}
 }
 ```
 
