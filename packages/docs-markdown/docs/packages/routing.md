@@ -1194,7 +1194,7 @@ One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionR
 
 #### HTTP exception responders
 
-A responder answers some HTTP exceptions with a response of its own instead of the error page --- for example [marko/forms](/docs/packages/forms/) redirects a failed HTML form back with its errors flashed. Implement `HttpExceptionResponderInterface` and mark the class with `#[HttpExceptionResponder]`; it is discovered in any module's `src/`. Return a `Response` to handle the exception, or `null` to pass:
+A responder answers some HTTP exceptions with a response of its own instead of the error page --- for example [marko/forms](/docs/packages/forms/) redirects a failed HTML form back with its errors flashed, and, when you turn it on, a form posted with an expired CSRF token back with a message instead of the `419`. Implement `HttpExceptionResponderInterface` and mark the class with `#[HttpExceptionResponder]`; it is discovered in any module's `src/`. Return a `Response` to handle the exception, or `null` to pass:
 
 ```php title="app/billing/src/Http/SubscriptionExpiredResponder.php"
 use App\Billing\Exceptions\SubscriptionExpiredException;
